@@ -185,6 +185,8 @@ internal sealed class PublicActionLinkBuilder(IOptions<PublicActionOriginOptions
 
     private const string TrainPath = "/train";
 
+    private const string ForgotPasswordPath = "/auth/forgot-password";
+
     private readonly PublicActionOriginOptions settings = options.Value;
 
     /// <summary>Whether a link can be built at all. False is a permanent dispatch failure, never a guess.</summary>
@@ -222,14 +224,15 @@ internal sealed class PublicActionLinkBuilder(IOptions<PublicActionOriginOptions
                 token);
 
     /// <summary>
-    /// The page an account notice with no token links to (T2a): no query, no id, nothing of the person it is sent to.
-    /// Null for a kind that carries a token, whose link only <see cref="BuildAccountActionUrl"/> builds.
+    /// The page an account notice with no token links to (T2a, T2a2): no query, no id, nothing of the person it is sent
+    /// to. Null for a kind that carries a token, whose link only <see cref="BuildAccountActionUrl"/> builds.
     /// </summary>
     public string? BuildAccountNoticeUrl(TB.Gym.Modules.Identity.AccountActionKind kind)
     {
         var path = kind switch
         {
             TB.Gym.Modules.Identity.AccountActionKind.SignUpAttempted => TrainPath,
+            TB.Gym.Modules.Identity.AccountActionKind.PasswordChanged => ForgotPasswordPath,
             _ => null,
         };
 

@@ -304,6 +304,18 @@ nothing: the mint guards now hold for the two kinds that carry a token, and
 stop it, since it carries no credential. One a day at most per account, counted under the account's lock as the
 confirmation link's limit is, and never materialized inline.
 
+### Amended by T2a2: a second notice, a password changed
+
+17 November 2026: after a password change, and after a reset of an account that already had a password, the account
+is told (`PasswordChanged`, the lead's call L27): "Your TB Gym password was changed", linking to `/auth/forgot-password`
+with no query. The first password an account is given (a sign-up's confirmation, an invitation, a registration) tells
+nobody. It is the same kind of notice as T2a's: nothing minted, the mint guards and
+`CK_AccountActionMailAttempts_NoticeMintsNothing` unchanged, sent only to a confirmed address nobody emptied, and not
+stopped by the stamp the change itself moves. One a change with no daily limit: only the account's password or its
+mailbox can cause one, and both routes are rate-limited. It is queued once the password is saved, outside the
+password's own write (the Identity module holds no transaction of the database), so a failure between the two loses
+the notice, never the change.
+
 ### Existing delivery evidence moves; it is not reconstructed
 
 The upgrade maps each legacy account and invitation delivery one-for-one into a request and attempt,

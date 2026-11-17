@@ -149,9 +149,19 @@ public enum AccountClosureStatus
 
     /// <summary>Something of the person's changed while it closed; nothing was closed, and closing may be tried again.</summary>
     Changed,
+
+    /// <summary>
+    /// The account is locked after too many wrong passwords, before this request or by its wrong password (T2a2):
+    /// nothing was closed, whatever was typed.
+    /// </summary>
+    Locked,
 }
 
-public sealed record AccountClosureResult(AccountClosureStatus Status, AccountClosureView? View = null);
+/// <param name="LockedUntil">When the lock ends, for <see cref="AccountClosureStatus.Locked"/> only.</param>
+public sealed record AccountClosureResult(
+    AccountClosureStatus Status,
+    AccountClosureView? View = null,
+    DateTimeOffset? LockedUntil = null);
 
 /// <summary>
 /// Closing an account (CLI-027). Identity owns the routes and the record; the closing itself reaches every module

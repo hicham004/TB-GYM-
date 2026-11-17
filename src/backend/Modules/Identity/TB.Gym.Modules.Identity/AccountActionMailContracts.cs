@@ -224,4 +224,10 @@ public static class AccountActionMailSources
 
     /// <summary>The house's sign-up form named a confirmed account: its owner is told, under a limit (T2a).</summary>
     public const string TraineeSignUpExistingAccount = "trainee-sign-up-existing-account";
+
+    /// <summary>The signed-in person changed their password: the account is told (T2a2).</summary>
+    public const string PasswordChange = "password-change";
+
+    /// <summary>A password was reset with a link: the account is told (T2a2).</summary>
+    public const string PasswordReset = "password-reset";
 }

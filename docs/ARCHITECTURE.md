@@ -331,7 +331,12 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
   (asking anyway only when the answer could not be read), so an ordinary page logs nothing.
 - Password lockout (five wrong passwords, fifteen minutes) and unique email are enabled; production
   requires confirmed email. A locked account answers 429 `account_locked` with the time left in
-  `Retry-After`, whichever password is typed.
+  `Retry-After`, whichever password is typed. Closing the account and changing the password count a
+  wrong password the same way, through one helper (`PasswordAttempts`); the closing checks it in a scope
+  of its own before its transaction, so a refusal never rolls the count back (T2a2).
+- The password rule beyond Identity's length is `PasswordRuleValidator` (Identity module), registered
+  in both roots: 12 to 128 characters, no kinds, refused when on the embedded list of common passwords
+  or holding the email's name (CLI-019).
 - Public authentication is rate-limited by source address. A limiter refusal answers 429 with
   `Retry-After` and a code: `too_many_attempts` on the public authentication routes,
   `too_many_requests` elsewhere. Sensitive authenticated writes (60 a
@@ -2360,9 +2365,9 @@ dead-letter view.
 
 | | `identity."ActionMailRequests"` | `invitations."ActionMailRequests"` |
 | --- | --- | --- |
-| Owns | Account confirmation, password reset | Client invitations |
+| Owns | Account confirmation, password reset, and two notices with no token: a sign-up tried with the account's email (T2a), a password changed (T2a2) | Client invitations |
 | Tenant | **No `TenantId` column at all** | `TenantId`, query filter, composite keys, write-scope guard |
-| Authorized by | The Identity account and its security stamp | The invitation aggregate, through a narrow module contract |
+| Authorized by | The Identity account and its security stamp, for the two kinds with a token; a notice with no token (T2a, T2a2) needs only a confirmed address nobody emptied on an unblocked account, whatever the stamp, since the change it reports moves it (NOT-028) | The invitation aggregate, through a narrow module contract |
 | Needs membership | No — the account may have none | No — the invitee is not a member yet |
 | Generations | None; Identity's security stamp invalidates outstanding tokens | One per deliberate send |
 

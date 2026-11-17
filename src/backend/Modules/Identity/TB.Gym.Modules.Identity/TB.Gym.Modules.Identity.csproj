@@ -12,4 +12,10 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\TB.Gym.SharedKernel\TB.Gym.SharedKernel.csproj" />
   </ItemGroup>
 
+  <!-- The password rule's list of common passwords (T2a2), read once from the assembly. -->
+  <ItemGroup>
+    <None Remove="CommonPasswords.txt" />
+    <EmbeddedResource Include="CommonPasswords.txt" LogicalName="TB.Gym.Modules.Identity.CommonPasswords.txt" />
+  </ItemGroup>
+
 </Project>

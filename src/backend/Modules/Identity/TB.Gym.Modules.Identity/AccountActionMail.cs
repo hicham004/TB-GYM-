@@ -590,6 +590,13 @@ public enum AccountActionKind
     /// its owner is told to sign in instead, and the form itself says nothing of whether the email has an account.
     /// </summary>
     SignUpAttempted = 3,
+
+    /// <summary>
+    /// A notice with no token (T2a2, L27): the account's password was changed, or reset with a link. Never sent for
+    /// the first password an account is given. Its one link is the password-recovery page, for the owner who did not
+    /// change it.
+    /// </summary>
+    PasswordChanged = 4,
 }
 
 /// <summary>What each account action kind carries.</summary>

@@ -10,7 +10,8 @@ param(
 #
 # The URL is the database's External Database URL (Render > tb-gym-test-db > Connect > External).
 # Every demo account gets the same new password, printed at the end, unless -Password gives one
-# (12 characters or more, with a capital letter, a digit and a symbol).
+# (12 to 128 characters, not a common password, and not holding the first part of a demo
+# account's email, such as karim, omar, nadim or joelle).
 #
 # The demo is built on this computer in a throwaway PostgreSQL 18 container, because building it
 # over the internet would take hours, and that container then copies it across and is removed. It is

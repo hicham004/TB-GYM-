@@ -35,8 +35,11 @@ public static class AccountActionEmailTemplates
 
     public const string SignUpAttemptedKey = "account.sign-up-attempted";
 
+    public const string PasswordChangedKey = "account.password-changed";
+
     /// <summary>Every published template key, for tests and for documentation of the allowlist.</summary>
-    public static IReadOnlyList<string> PublishedKeys { get; } = [ConfirmEmailKey, ResetPasswordKey, SignUpAttemptedKey];
+    public static IReadOnlyList<string> PublishedKeys { get; } =
+        [ConfirmEmailKey, ResetPasswordKey, SignUpAttemptedKey, PasswordChangedKey];
 
     /// <summary>
     /// Renders the wording for one action and one already-built action URL.
@@ -83,6 +86,17 @@ public static class AccountActionEmailTemplates
                     "Sign in, then open Train with TB Gym:\n\n",
                     actionUrl,
                     "\n\nIf this wasn't you, ignore this message.\n")),
+
+            // A notice (T2a2): sent after a change or a reset, never with the first password. Its link is the recovery
+            // page, which asks for the address again, so the mail carries nothing that resets anything by itself.
+            AccountActionKind.PasswordChanged => new AccountActionEmailContent(
+                PasswordChangedKey,
+                CurrentVersion,
+                "Your TB Gym password was changed",
+                string.Concat(
+                    "If this was you, nothing else is needed. If it wasn't, reset your password now.\n\n",
+                    actionUrl,
+                    "\n")),
 
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported account action kind."),
         };

@@ -24,7 +24,8 @@ public static class AccountClosureEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces(StatusCodes.Status429TooManyRequests);
 
         endpoints.MapPost("/api/platform-admin/accounts/close", CloseAccountOnRequestAsync)
             .WithTags(IdentityModule.Name)
@@ -70,6 +71,9 @@ public static class AccountClosureEndpoints
                 return Results.NoContent();
             case AccountClosureStatus.WrongPassword:
                 return PasswordProblem(AccountClosureText.PasswordWrong);
+            case AccountClosureStatus.Locked:
+                // Sign-in's answer and words, with the time left (T2a2).
+                return IdentityEndpoints.AccountLocked(context, result.LockedUntil);
             case AccountClosureStatus.NotFound:
                 return Results.Unauthorized();
             default:

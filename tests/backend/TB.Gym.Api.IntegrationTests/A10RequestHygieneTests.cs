@@ -64,6 +64,13 @@ public sealed class A10RequestHygieneTests
         Assert.AreEqual(("InvalidToken", "This link has expired or was already used."), Describe(words.InvalidToken()));
         Assert.AreEqual(("DuplicateEmail", "An account already uses this email."), Describe(words.DuplicateEmail("a@b.test")));
 
+        // The password rule's own refusals (T2a2) carry their codes in the same way, whichever root asks them.
+        Assert.AreEqual(("PasswordTooCommon", "This password is too common and easy to guess. Try a few words together."),
+            Describe(PasswordRule.Describe(PasswordRefusal.TooCommon)));
+        Assert.AreEqual(("PasswordHoldsEmailName", "Your password can't contain the first part of your email address."),
+            Describe(PasswordRule.Describe(PasswordRefusal.HoldsEmailName)));
+        Assert.AreEqual(("PasswordTooLong", "Use at most 128 characters."), Describe(PasswordRule.Describe(PasswordRefusal.TooLong)));
+
         static (string, string) Describe(Microsoft.AspNetCore.Identity.IdentityError error) => (error.Code, error.Description);
     }
 

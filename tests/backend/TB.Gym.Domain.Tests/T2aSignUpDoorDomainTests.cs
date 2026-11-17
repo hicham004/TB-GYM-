@@ -17,7 +17,7 @@ public sealed class T2aSignUpDoorDomainTests
     private static readonly Guid ProfileId = Guid.Parse("30000000-0000-0000-0000-000000002a01");
     private static readonly Guid RequestId = Guid.Parse("40000000-0000-0000-0000-000000002a01");
     private static readonly DateTimeOffset Now = new(2026, 11, 18, 9, 0, 0, TimeSpan.Zero);
-    private static readonly string[] AccountKinds = ["ConfirmEmail", "ResetPassword", "SignUpAttempted"];
+    private static readonly string[] AccountKinds = ["ConfirmEmail", "ResetPassword", "SignUpAttempted", "PasswordChanged"];
 
     [TestMethod]
     public void TheMailboxRuleIsNamedAndVersioned() =>
@@ -110,11 +110,12 @@ public sealed class T2aSignUpDoorDomainTests
     }
 
     [TestMethod]
-    public void OnlyTheTwoActionsMintATokenAndTheSignUpNoticeIsTheThirdKind()
+    public void OnlyTheTwoActionsMintATokenAndTheNoticesComeAfterThem()
     {
         Assert.IsTrue(AccountActionKinds.MintsToken(AccountActionKind.ConfirmEmail));
         Assert.IsTrue(AccountActionKinds.MintsToken(AccountActionKind.ResetPassword));
         Assert.IsFalse(AccountActionKinds.MintsToken(AccountActionKind.SignUpAttempted));
+        Assert.IsFalse(AccountActionKinds.MintsToken(AccountActionKind.PasswordChanged));
         CollectionAssert.AreEqual(AccountKinds, Enum.GetNames<AccountActionKind>());
     }
 

@@ -34,7 +34,8 @@ namespace TB.Gym.Infrastructure.Application;
 /// <para>
 /// Who may be closed here: an account that never owned or coached a space and is not a platform admin. A staff
 /// account carries the names of what it wrote in other people's records and is not closed by this (the row's Left
-/// out). The person's own password is asked again for a closing from Me; the platform admin's closing on request
+/// out). The person's own password is asked again for a closing from Me, and counted as sign-in counts it (T2a2);
+/// the platform admin's closing on request
 /// records the day the person asked. It logs counts only.
 /// </para>
 /// </remarks>
@@ -62,8 +63,54 @@ internal sealed class AccountClosureService(
             new EventId(6501, "AccountClosed"),
             "An account was closed ({Source}): {SpacesLeft} coaching spaces left, {RecordsAnonymised} client records anonymised, {PhotosRemoved} photos removed.");
 
-    public Task<AccountClosureResult> CloseOwnAsync(Guid userId, string password, CancellationToken cancellationToken) =>
-        CloseAsync(userId, password, AccountClosureSource.Self, requestedOn: null, actorUserId: userId, cancellationToken);
+    public async Task<AccountClosureResult> CloseOwnAsync(Guid userId, string password, CancellationToken cancellationToken)
+    {
+        if (await CountedPasswordRefusalAsync(userId, password, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        return await CloseAsync(userId, password, AccountClosureSource.Self, requestedOn: null, actorUserId: userId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The password typed to close, checked as sign-in checks it (T2a2, E19): a locked account is refused whatever is
+    /// typed, and a wrong password counts towards the lock. Done before the closing's transaction, in a scope of its
+    /// own, because a count written inside that transaction would roll back with the refusal. The closing checks the
+    /// password again under its row lock, without counting, in case it changed in between.
+    /// </summary>
+    /// <returns>Null when the closing may go on: a right password, or an account the closing itself answers for.</returns>
+    private async Task<AccountClosureResult?> CountedPasswordRefusalAsync(
+        Guid userId,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return null;
+        }
+
+        // An account closed already is answered by the closing (AlreadyClosed), never as locked or as a wrong password:
+        // a closed account has no password and a lock a century long, and a closing raced by another must read as done.
+        // The account is read before this check, so if the other closing committed in between, this check sees its
+        // record.
+        var db = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+        if (await db.AccountClosures.AnyAsync(item => item.UserId == userId, cancellationToken))
+        {
+            return null;
+        }
+
+        var attempt = await PasswordAttempts.CheckAsync(users, user, password);
+        return attempt.Outcome switch
+        {
+            PasswordAttemptOutcome.Locked => new AccountClosureResult(AccountClosureStatus.Locked, LockedUntil: attempt.LockedUntil),
+            PasswordAttemptOutcome.Wrong => new AccountClosureResult(AccountClosureStatus.WrongPassword),
+            _ => null,
+        };
+    }
 
     public async Task<AccountClosureResult> CloseOnRequestAsync(
         string email,

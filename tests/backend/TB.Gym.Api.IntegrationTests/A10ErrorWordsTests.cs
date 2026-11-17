@@ -252,7 +252,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var coach = CreateClient();
         await RegisterCoachAsync(coach, "a10-identity@example.test", "A10 Coach", "A10 Identity");
 
-        // A wrong current password was "Incorrect password." (audit AUTH-6); a new one that misses a rule says what to add.
+        // A wrong current password was "Incorrect password." (audit AUTH-6); a new one the rule refuses says why (T2a2).
         await RefreshCsrfAsync(coach);
         var wrong = await A3RefusalAsync(
             await coach.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = "Not-it-2026!", newPassword = "Another-Pass-2026!" }),
@@ -260,10 +260,15 @@ public sealed partial class Phase3TrainingWorkflowTests
         StringAssert.Contains(wrong, "Your current password isn't right.");
         await RefreshCsrfAsync(coach);
         var weak = await A3RefusalAsync(
-            await coach.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = Password, newPassword = "nosymbolsatall2026" }),
+            await coach.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = Password, newPassword = "passwordpassword" }),
             HttpStatusCode.BadRequest);
-        StringAssert.Contains(weak, "Add a symbol, such as ! or #.");
-        StringAssert.Contains(weak, "Add a capital letter.");
+        StringAssert.Contains(weak, "This password is too common and easy to guess. Try a few words together.");
+        Assert.DoesNotContain("Add a symbol", weak);
+        await RefreshCsrfAsync(coach);
+        var named = await A3RefusalAsync(
+            await coach.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = Password, newPassword = "my-a10-identity-pass" }),
+            HttpStatusCode.BadRequest);
+        StringAssert.Contains(named, "Your password can't contain the first part of your email address.");
 
         // A reset link that is spent or forged says so, not "Invalid token.", and an empty password is the password's.
         var me = await RequiredJsonAsync<A10Details>(await coach.GetAsync("/api/auth/me"));

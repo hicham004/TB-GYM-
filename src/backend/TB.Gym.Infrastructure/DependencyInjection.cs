@@ -76,6 +76,8 @@ public static class DependencyInjection
                 WorkerDependencyInjection.ConfigureIdentityOptions)
             .AddEntityFrameworkStores<GymDbContext>()
             .AddDefaultTokenProviders()
+            // The password rule beyond its length (T2a2), as the Worker composes it.
+            .AddPasswordValidator<PasswordRuleValidator>()
             // Identity's refusals in the app's words (audit AUTH-6); the codes stay Identity's.
             .AddErrorDescriber<PersonIdentityErrorDescriber>();
 

@@ -254,8 +254,22 @@ sets were given no weight its client logged near in those 15 days (audit BEB-2).
 long without use. Sign out everywhere and a password reset end every session of the account at once,
 and a password change every session but the one that made it. Five wrong passwords lock the account
 for 15 minutes, and a locked account is told so with the time left, whichever password is typed. A
+password asked again of someone signed in, to close the account (CLI-027) or to change the password,
+counts the same way: a wrong one counts towards the lock and the fifth starts it, a locked account
+answers 429 `account_locked` with the time left whatever is typed, and a right one clears the count
+(T2a2). A
 session that ends while the app is open takes the person to sign-in, says why in one sentence, and
-brings them back to the page and the workspace they were in.
+brings them back to the page and the workspace they were in. The password rule (T2a2, the lead's call
+L25), the same for coaches, clients and trainees: 12 to 128 characters with no rule
+about kinds, refused when it is on a bundled list of the 10,000 most common passwords of that length
+(`CommonPasswords.txt` in the Identity module, SecLists, MIT) or holds the email's name (the whole part
+before the "@" and any "+" tag, when 4 characters or more). It is asked whenever a password is set (a
+sign-up's confirmation, an invitation, a coach's registration, a reset, a change) and never at
+sign-in, so a password made under the earlier rule (four kinds of character) keeps working. Having no
+rule about kinds and checking common passwords follow NIST SP 800-63B-4; its 15 characters for a
+password used alone is not taken, and 12 is kept (L25). A changed
+or reset password tells the account by email, a notice with no token linking to password recovery,
+one a change; the first password an account is given tells nobody (L27, NOT-026).
 
 **CLI-020** Coach Today (critique B4b; decided overnight on 2026-10-29, for the owner to confirm) shows, beside Needs
 you (CLI-018, unchanged) and the feed, three parts, all over the clients the caller may manage (CLI-013: a Coach
@@ -428,7 +442,8 @@ its week), and their own profile read says `coachedByTheHouse` beside `selfDirec
 
 **CLI-027** Closing an account (notes plan N9e; `AccountClosure`). A client closes their own TB Gym account from Me,
 or from Password and security once they have no coaching space left (`POST /api/auth/account/close`, their password
-asked again), or the platform admin closes one on the person's
+asked again and counted towards the lock as sign-in counts it, before the closing's transaction: a locked account
+answers 429 and closes nothing, CLI-019), or the platform admin closes one on the person's
 request with the day they asked (`POST /api/platform-admin/accounts/close`). An account that owns or coaches, or
 ever did, in any space, and a platform admin's, is not closed here. Closing is one transaction: every space they
 are a current client of is left as CLI-015's leave leaves it (the reason "The client closed their TB Gym account.",
@@ -2445,15 +2460,16 @@ recipient address copied for delivery, a rendered subject or body, or provider a
 The token is minted **at materialization**, from the same Identity token provider for account mail and
 from a cryptographic random source for invitations, lives in a local variable for the duration of one
 transport call, and is dropped. Its mint instant is committed before either transport is invoked; the
-invitation queue additionally commits the token hash. The address is resolved at materialization too. A notice on the account queue (T2a: `SignUpAttempted`) carries no
-token at all: none is minted, the database refuses a mint recorded for it
+invitation queue additionally commits the token hash. The address is resolved at materialization too. A notice on the account queue (T2a: `SignUpAttempted`;
+T2a2: `PasswordChanged`) carries no token at all: none is minted, the database refuses a mint recorded for it
 (`CK_AccountActionMailAttempts_NoticeMintsNothing`; the mint guards hold for the two kinds that carry one), and its one
 link is a page with no query. A queue row that never
 held a credential cannot leak one, whatever a backup, a support export, an operator view or a log
 aggregator later does with it.
 
 **NOT-027** Action mail is mail the recipient asked for seconds earlier and cannot proceed without (or, for
-the account notice T2a adds, mail about their own account that somebody else's form caused, limited to one a day),
+the account notice T2a adds, mail about their own account that somebody else's form caused, limited to one a day;
+or, for T2a2's, word that their password was just changed or reset, one a change),
 so it is **not** subject to tenant notification preferences, marketing consent or commercial quiet
 hours, and it has no unsubscribe surface. It remains `ServiceTransactional`. Global Identity mail
 requires no workspace membership — requiring one would make an account unrecoverable precisely when it

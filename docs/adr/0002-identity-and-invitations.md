@@ -48,6 +48,11 @@ relationship.
   used. The security stamp still ends either at once after Sign out everywhere, a password change
   or a reset. A locked account and a rate-limited attempt each answer 429 with their own code and
   `Retry-After` (CLI-019).
+- **Since T2a2 (2026-11-17, the lead's calls L25 and L27).** Closing the account and changing the
+  password count a wrong password towards the lock as sign-in does. The password rule is 12 to 128
+  characters with no rule about kinds, refusing a common password (an embedded list) and one holding
+  the email's name; passwords already set keep working. A change or a reset emails the account a
+  notice with no token (ADR 0021).
 
 ## Consequences
 

@@ -109,7 +109,8 @@ public static class IdentityEndpoints
             .RequireRateLimiting(RateLimitPolicies.SensitiveWrite)
             .WithName("ChangePassword")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesValidationProblem();
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status429TooManyRequests);
         group.MapPost("/sessions/revoke-all", RevokeAllSessionsAsync)
             .RequireAuthorization()
             .RequireRateLimiting(RateLimitPolicies.SensitiveWrite)
@@ -176,23 +177,15 @@ public static class IdentityEndpoints
         HttpContext context,
         UserManager<ApplicationUser> userManager)
     {
-        if (await userManager.IsLockedOutAsync(user))
+        var attempt = await PasswordAttempts.CheckAsync(userManager, user, password);
+        return attempt.Outcome switch
         {
-            return AccountLocked(context, await userManager.GetLockoutEndDateAsync(user));
-        }
-
-        if (!await userManager.CheckPasswordAsync(user, password))
-        {
-            await userManager.AccessFailedAsync(user);
-            return await userManager.IsLockedOutAsync(user)
-                ? AccountLocked(context, await userManager.GetLockoutEndDateAsync(user))
-                : AuthenticationFailed();
-        }
-
-        await userManager.ResetAccessFailedCountAsync(user);
-        return Results.Json(
-            new { code = "email_not_confirmed", message = "Confirm your email before signing in." },
-            statusCode: StatusCodes.Status403Forbidden);
+            PasswordAttemptOutcome.Locked => AccountLocked(context, attempt.LockedUntil),
+            PasswordAttemptOutcome.Wrong => AuthenticationFailed(),
+            _ => Results.Json(
+                new { code = "email_not_confirmed", message = "Confirm your email before signing in." },
+                statusCode: StatusCodes.Status403Forbidden),
+        };
     }
 
     private static async Task<IResult> LogoutAsync(
@@ -438,7 +431,8 @@ public static class IdentityEndpoints
         ResetPasswordRequest request,
         HttpContext context,
         IAntiforgery antiforgery,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IAccountActionMailScheduler mail)
     {
         await antiforgery.ValidateRequestAsync(context);
         // Asked of every request alike, before the account is looked up, so it says nothing about one.
@@ -459,10 +453,17 @@ public static class IdentityEndpoints
             return InvalidResetLink();
         }
 
+        var hadPassword = await userManager.HasPasswordAsync(user);
         var result = await userManager.ResetPasswordAsync(user, token, request.NewPassword);
         if (result.Succeeded)
         {
             await userManager.UpdateSecurityStampAsync(user);
+            // The account is told (T2a2, L27), unless this gave it its first password.
+            if (hadPassword)
+            {
+                await PasswordChangedAsync(mail, user.Id, AccountActionMailSources.PasswordReset, requestedBy: null);
+            }
+
             return Results.NoContent();
         }
 
@@ -479,7 +480,8 @@ public static class IdentityEndpoints
         HttpContext context,
         IAntiforgery antiforgery,
         UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager)
+        SignInManager<ApplicationUser> signInManager,
+        IAccountActionMailScheduler mail)
     {
         await antiforgery.ValidateRequestAsync(context);
         if (string.IsNullOrEmpty(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
@@ -496,6 +498,17 @@ public static class IdentityEndpoints
             return Results.Unauthorized();
         }
 
+        // The current password counts as sign-in counts it (T2a2, E19): a locked account is refused whatever is typed,
+        // and the fifth wrong one locks it. The request's own manager and account, so the change below sees each count.
+        var attempt = await PasswordAttempts.CheckAsync(userManager, user, request.CurrentPassword);
+        switch (attempt.Outcome)
+        {
+            case PasswordAttemptOutcome.Locked:
+                return AccountLocked(context, attempt.LockedUntil);
+            case PasswordAttemptOutcome.Wrong:
+                return IdentityValidationProblem(IdentityResult.Failed(userManager.ErrorDescriber.PasswordMismatch()));
+        }
+
         var result = await userManager.ChangePasswordAsync(
             user,
             request.CurrentPassword,
@@ -506,8 +519,24 @@ public static class IdentityEndpoints
         }
 
         await signInManager.RefreshSignInAsync(user);
+        // The account is told (T2a2, L27): a change made in a session somebody else holds reaches the mailbox's owner.
+        await PasswordChangedAsync(mail, user.Id, AccountActionMailSources.PasswordChange, requestedBy: user.Id);
         return Results.NoContent();
     }
+
+    /// <summary>
+    /// Queues the notice that a password changed (T2a2): one a change, with no token, linking to password recovery. It
+    /// is queued once the password is saved, never inline, and the dispatcher sends it only to a confirmed address the
+    /// account still holds (ADR 0021).
+    /// </summary>
+    private static Task<AccountActionMailEnqueueResult> PasswordChangedAsync(
+        IAccountActionMailScheduler mail,
+        Guid userId,
+        string source,
+        Guid? requestedBy) =>
+        mail.RequestAsync(
+            new AccountActionMailCommand(userId, AccountActionKind.PasswordChanged, source, requestedBy),
+            CancellationToken.None);
 
     private static async Task<IResult> RevokeAllSessionsAsync(
         ClaimsPrincipal principal,
@@ -558,9 +587,9 @@ public static class IdentityEndpoints
     /// A locked account says so, whichever password was typed (audit AUTH-2), with the time left in
     /// Retry-After. Answered as wrong credentials, a person who knew their password reset it and was
     /// still refused until the lock ran out. Identity stamps the lock's end from the system clock, so
-    /// the time left is counted on that clock too.
+    /// the time left is counted on that clock too. Closing the account and changing the password answer it too (T2a2).
     /// </summary>
-    private static IResult AccountLocked(HttpContext context, DateTimeOffset? lockoutEnd)
+    internal static IResult AccountLocked(HttpContext context, DateTimeOffset? lockoutEnd)
     {
         var seconds = lockoutEnd is { } end
             ? Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.UtcNow).TotalSeconds))

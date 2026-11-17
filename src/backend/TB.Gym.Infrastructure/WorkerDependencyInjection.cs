@@ -78,7 +78,8 @@ public static class WorkerDependencyInjection
         // share the key ring and the application name, so both are configured identically.
         services.AddIdentityCore<ApplicationUser>(ConfigureIdentityOptions)
             .AddEntityFrameworkStores<GymDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddPasswordValidator<PasswordRuleValidator>();
         services.Configure<DataProtectionTokenProviderOptions>(ConfigureActionLinkLifespan);
         services.AddTbGymDataProtection(configuration, isProduction);
 
@@ -210,11 +211,14 @@ public static class WorkerDependencyInjection
     internal static void ConfigureIdentityOptions(IdentityOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        options.Password.RequiredLength = 12;
-        options.Password.RequireDigit = true;
-        options.Password.RequireLowercase = true;
-        options.Password.RequireUppercase = true;
-        options.Password.RequireNonAlphanumeric = true;
+        // No rule about kinds of character (T2a2, L25): Identity asks the length, and PasswordRuleValidator the rest.
+        // Identity's defaults ask all four kinds, so each is switched off here.
+        options.Password.RequiredLength = PasswordRule.MinimumLength;
+        options.Password.RequiredUniqueChars = 1;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         options.User.RequireUniqueEmail = true;

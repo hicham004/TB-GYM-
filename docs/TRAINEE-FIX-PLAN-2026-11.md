@@ -431,6 +431,27 @@ day the next starts; the Worker weighs the first address of each mailbox in its 
 under the house's lock. A confirmation whose commit landed but whose answer was lost is answered 204 on its retry.
 Migration `PasswordAfterTheEmailIsProven`. The web client is not regenerated: T2b does it.
 
+**As built, T2a2** (17 November 2026), for T2b and T2c. `POST /api/auth/account/close` and `POST /api/auth/change-password`
+count a wrong password as sign-in does, through one helper (`PasswordAttempts`, which unconfirmed sign-in now uses too):
+a wrong one answers as before (closing: 400 `password` "That password isn't right."; changing: 400 `identity` "Your
+current password isn't right.") and counts; the fifth, and any password while locked, answers 429 `account_locked`
+with `Retry-After` and sign-in's sentence; a right one clears the count. A check whose count or clearing loses a race with another write of the account is answered as a wrong password, as
+sign-in answers it. The closing checks it in a scope of its own before its transaction, and passes an account already
+closed on to the closing, so a closing raced by another is never refused for its password or as locked: it answers 204,
+or 401 once the first has ended the session (the stamp is checked on every request). The rule: Identity's four kinds are switched off, `PasswordRuleValidator` runs in both roots after
+Identity's length check, and gives at most one refusal, none under 12 characters (Identity's "Use at least 12
+characters." stands alone): `PasswordTooCommon` "This password is too common and easy to guess. Try a few words
+together.", `PasswordHoldsEmailName` "Your password can't contain the first part of your email address." and
+`PasswordTooLong` "Use at most 128 characters.". The list is
+`src/backend/Modules/Identity/TB.Gym.Modules.Identity/CommonPasswords.txt`, embedded, the 10,000 prepared for this row
+with its source and SecLists' MIT licence in its first lines. The screens still state the four kinds (section 3). The
+notice: `PasswordChanged` (4) on the account queue, template `account.password-changed` v1 with the row's words, its
+link `/auth/forgot-password`; sources `password-change` (asked by the account) and `password-reset` (by nobody); never
+for a registration, an invitation's new account, a confirmation's password, or a reset of an account that had none.
+Migration `PasswordChangedNotice` widens the two vocabulary checks; its Down stops with "roll forward" once one is
+queued. Changing the password and closing the account now declare a 429 answer, so the API document changes; the web
+client is still not regenerated: T2b regenerates it, with T2a1's changes.
+
 ### T2b · The public form made safe, on screen
 
 **Fixes** F15 (the screens), E21, and the second review's note on the closing dialog.
@@ -2117,6 +2138,27 @@ Rows add their lines here: the row, the question, what was built, the other way,
   starts (the waiting screen's "Your place is waiting"), and it is let in the next week, keeping its turn. The other
   way: refuse the second address at sign-up. Recommendation: keep; refusing it at the form would tell a stranger that a
   mailbox has a place.
+
+- **T2a2 · the rule's words, and what "the email's name" is.** The row gives no words for the refusals and does not
+  say which part of the address counts. Built: "This password is too common and easy to guess. Try a few words together.",
+  "Your password can't contain the first part of your email address." and "Use at most 128 characters."; the email's
+  name is the whole part before the "@" and before any "+" tag, looked for when it has 4 characters or more (a shorter
+  one, such as "lea", sits inside ordinary words), never the domain and never split on dots. The other way: other
+  words; or the name's pieces split on dots and dashes, which refuses more (a first name alone). Recommendation: keep.
+- **T2a2 · five screens still say "with upper, lower, number, and symbol".** Built: no screen changed, since the row is
+  the server's. The screens check only the length, so nothing they send is refused for its kinds; they ask more than the
+  rule. The five are the trainee sign-up form (whose password moves to the confirm page in T2b), reset password,
+  Password and security, an invitation's acceptance and a coach's registration. The words live in three places: each
+  screen's `help` attribute, the field error in `newPasswordReasons` (`features/auth/auth-reasons.ts`, with a comment
+  that "the server also checks the character mix"), and Password and security's own copy in `passwordErrors()`
+  (`features/account/account-security.ts`). The other way: change them in this row. Recommendation: T2b gives all five
+  its sentence "At least 12 characters. A few words together work well." (the sign-up form's on the confirm page) and
+  rewrites both error copies and that comment.
+- **T2a2 · the changed-password email has no daily limit, and is queued after the password is saved.** Built: one a
+  change, queued once the change is saved, outside its write (the Identity module holds no database transaction), so a
+  failure between the two loses the email, never the change. The other way: one a day, as the sign-up notice; or one
+  transaction through a new contract of Infrastructure's. Recommendation: keep: only the password or the mailbox can
+  cause one, and both routes are rate-limited.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
