@@ -79,6 +79,7 @@ public static class WorkerDependencyInjection
         services.AddIdentityCore<ApplicationUser>(ConfigureIdentityOptions)
             .AddEntityFrameworkStores<GymDbContext>()
             .AddDefaultTokenProviders();
+        services.Configure<DataProtectionTokenProviderOptions>(ConfigureActionLinkLifespan);
         services.AddTbGymDataProtection(configuration, isProduction);
 
         services.AddNotificationDispatch(configuration);
@@ -108,7 +109,7 @@ public static class WorkerDependencyInjection
         {
             // The binder's own refusal quotes the value it could not read; this one names the settings alone.
             throw new InvalidOperationException(
-                $"{TraineeSignUpOptions.SectionName}:RemoveUnconfirmedAfterDays and {TraineeSignUpOptions.SectionName}:SweepIntervalSeconds must be whole numbers, and {TraineeSignUpOptions.SectionName}:SweepEnabled true or false.");
+                $"{TraineeSignUpOptions.SectionName}:RemoveUnconfirmedAfterDays, {TraineeSignUpOptions.SectionName}:RemoveWaitingAfterDays and {TraineeSignUpOptions.SectionName}:SweepIntervalSeconds must be whole numbers, and {TraineeSignUpOptions.SectionName}:SweepEnabled true or false.");
         }
 
         services.AddOptions<TraineeSignUpOptions>()
@@ -118,6 +119,10 @@ public static class WorkerDependencyInjection
                 settings.Validate() ?? $"{TraineeSignUpOptions.SectionName} is not a valid trainee sign-up configuration.")
             .ValidateOnStart();
         services.TryAddScoped<ITraineeSignUpSweep, TraineeSignUpSweep>();
+        // The way into the house both roots share (T1a): a confirmation in the API, the Worker's admission of
+        // sign-ups that waited for a place (D13).
+        services.TryAddScoped<HouseJoin>();
+        services.TryAddScoped<ITraineeAdmission, TraineeAdmission>();
         // Free in the house (SUB-019, notes plan N9b1): started at a confirmation in the API, renewed by the Worker.
         services.TryAddScoped<HouseFreePlan>();
         services.TryAddScoped<IHouseFreePlanRenewal, HouseFreePlanRenewal>();
@@ -215,6 +220,20 @@ public static class WorkerDependencyInjection
         options.User.RequireUniqueEmail = true;
         options.SignIn.RequireConfirmedEmail = true;
     }
+
+    /// <summary>
+    /// How long an emailed link works: one day, said here rather than left to the framework's default, because the
+    /// screens and emails promise it (T1a). Confirmation and reset links share the default token provider, so this
+    /// is both. The API checks it when a link is used and the Worker mints the links, so both roots set it.
+    /// </summary>
+    internal static void ConfigureActionLinkLifespan(DataProtectionTokenProviderOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.TokenLifespan = ActionLinkLifespan;
+    }
+
+    /// <summary>One day: what "It works for one day" says.</summary>
+    internal static readonly TimeSpan ActionLinkLifespan = TimeSpan.FromDays(1);
 
     /// <summary>
     /// The shared data-protection key ring, named identically in both roots.

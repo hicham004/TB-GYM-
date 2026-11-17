@@ -51,10 +51,24 @@ public static class WorkspaceNoticeEmailTemplates
 
     public const string InvoiceOverdueKey = "workspace-notice.invoice-overdue";
 
+    public const string PlaceOpenedKey = "workspace-notice.place-opened";
+
     // The billing notices name no amount, date or workspace either: the Billing page, behind the
-    // owner's sign-in, shows the amount, the due date and how to pay (ADR 0028).
-    public static WorkspaceNoticeEmailContent Render(WorkspaceNoticeKind kind) => kind switch
+    // owner's sign-in, shows the amount, the due date and how to pay (ADR 0028). The one link any
+    // notice carries is the sign-in page's, built from the configured origin and the same for
+    // everybody (T1a); without an origin the notice says the same thing without it.
+    public static WorkspaceNoticeEmailContent Render(WorkspaceNoticeKind kind, string? signInUrl = null) => kind switch
     {
+        WorkspaceNoticeKind.PlaceOpened => new WorkspaceNoticeEmailContent(
+            PlaceOpenedKey,
+            CurrentVersion,
+            "Your place at TB Gym is open",
+            string.IsNullOrWhiteSpace(signInUrl)
+                ? "A place opened and your account is ready. Sign in to start training.\n"
+                : string.Concat(
+                    "A place opened and your account is ready. Sign in to start training.\n\n",
+                    signInUrl,
+                    "\n")),
         WorkspaceNoticeKind.InvoiceIssued => new WorkspaceNoticeEmailContent(
             InvoiceIssuedKey,
             CurrentVersion,

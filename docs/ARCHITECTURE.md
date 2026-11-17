@@ -442,8 +442,12 @@ the Website's form stamp under a purpose of its own, so Tenancy references none 
 stores the account and one sign-up row; `IEmailConfirmationService` (Identity's port, composed in Infrastructure)
 confirms the email and creates the membership and the self-directed profile in one transaction, taking the
 sign-up's row lock first. The Worker's hourly sweep (`TraineeSignUps:RemoveUnconfirmedAfterDays`, refused at start
-outside 1 to 90 days) takes the same lock first, deletes a sign-up never confirmed and empties its account, logging
-counts only.
+outside 1 to 90 days, and `RemoveWaitingAfterDays`, 1 to 365) takes the same lock first, deletes a sign-up never
+confirmed and empties its account, or deletes a confirmed one that waited for a place past its last day, logging
+counts only. On the same tick `TraineeAdmission` lets waiting sign-ups in (D13, T1a) through `HouseJoin`, the steps
+the confirmation and the signed-in join share, composed in both roots. `IConfirmationLinkRequests` (Identity's port,
+composed in Infrastructure) sends a confirmation link again, for `POST /api/auth/confirmation-link` (its own rate
+policy, ten an hour by source address) and for password recovery of an unconfirmed account.
 
 Free in the house (SUB-019, notes plan N9b1) is a Subscriptions plan whose tier the house's products name and each
 enrollment copies. `HouseFreePlan` in Infrastructure makes it when `house set` marks the house, starts it inside the
@@ -2369,9 +2373,12 @@ in-app-only intents (`CoachDeparted`, `ClientLeft`, `CoachResigned` to the owner
 owner gives a coach (and, since notes plan N9c5, to a self-directed trainee whom Max coaches that day) and
 `TraineeStaffChanged` to any other self-directed trainee whose record goes to someone else on the
 team, notes plan N9d1b). The notice queue is tenant-owned like the
-invitation queue and shares its claim, attempt, retry and dead-letter lifecycle, but mints no token
-and carries no link. Its recipient is a membership row, current or former, and eligibility is the
-notice's own fact re-checked before sending, not an active membership. The same Worker loop sweeps it.
+invitation queue and shares its claim, attempt, retry and dead-letter lifecycle, but mints no token.
+Since T1a it also tells a person whose house sign-up waited that a place opened (`PlaceOpened`, keyed by
+the sign-up, so once): the one notice with a link, the sign-in page's, built at send time from the
+configured origin, the same for everybody and never stored. Its recipient is a membership row, current or
+former, and eligibility is the notice's own fact re-checked before sending (for `PlaceOpened`, still an
+active client of the house through that sign-up). The same Worker loop sweeps it.
 
 The absence of a tenant column on the global queue is the design, not an omission. ADR 0021 refuses
 assigning a fabricated or "first available" workspace so that global mail can fit a tenant-shaped

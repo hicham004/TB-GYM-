@@ -731,7 +731,7 @@ public sealed class N9a1HouseSignUpDomainTests
 
         // The profile a confirmed sign-up becomes keeps a name of that length too.
         var profile = ClientProfile.CreateForHouseSignUp(
-            HouseId, TraineeUserId, HouseCoachUserId, longest, longest, "lina.haddad@oakhall.example", null);
+            HouseId, TraineeUserId, HouseCoachUserId, longest, longest, "lina.haddad@oakhall.example", Day(2001, 5, 3));
         Assert.AreEqual((100, 100), (profile.FirstName.Length, profile.LastName.Length));
     }
 
@@ -1295,7 +1295,7 @@ public sealed class N9a1HouseSignUpDomainTests
         var refusal = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
             tooYoung.UpdateIntake(Intake(eighteenToday.AddDays(1)), Today));
         Assert.Contains($"at least {HouseSettingRule.AdultAge} years old", refusal.PersonMessage());
-        Assert.IsNull(tooYoung.BirthDate);
+        Assert.AreEqual(SignUpBirthDate, tooYoung.BirthDate, "The date sign-up checked stays.");
 
         // And accepts 18 exactly.
         var adult = SelfDirectedProfile();
@@ -1404,9 +1404,12 @@ public sealed class N9a1HouseSignUpDomainTests
     private static CurrentLegalDocument Current(LegalDocumentKind kind, LegalConsentContext context) =>
         new(Guid.NewGuid(), kind, context, "en");
 
+    /// <summary>The date of birth sign-up checked, which a trainee's profile always keeps (T1a).</summary>
+    private static readonly DateOnly SignUpBirthDate = new(1990, 6, 1);
+
     private static ClientProfile SelfDirectedProfile() =>
         ClientProfile.CreateForHouseSignUp(
-            HouseId, TraineeUserId, HouseCoachUserId, "Lina", "Haddad", "lina.haddad@oakhall.example", null);
+            HouseId, TraineeUserId, HouseCoachUserId, "Lina", "Haddad", "lina.haddad@oakhall.example", SignUpBirthDate);
 
     private static ClientIntakeInput Intake(DateOnly? birthDate) =>
         new(

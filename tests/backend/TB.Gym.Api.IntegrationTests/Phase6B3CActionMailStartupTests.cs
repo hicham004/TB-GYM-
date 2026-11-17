@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -270,7 +271,38 @@ public sealed class Phase6B3CActionMailStartupTests
             "encoded-code"));
     }
 
+    /// <summary>
+    /// The Worker mints the links, and says itself that one works for one day (trainee fix plan T1a): under a
+    /// framework default other than a day it is still one day, as in the API, which checks the link when it is used.
+    /// </summary>
+    [TestMethod]
+    public void TheWorkerSaysItselfThatAnEmailedLinkWorksForOneDay()
+    {
+        using (var worker = ComposeWorker(WorkerOrigin, isProduction: true, isDevelopment: false))
+        {
+            Assert.AreEqual(
+                TimeSpan.FromDays(1),
+                worker.GetRequiredService<IOptions<DataProtectionTokenProviderOptions>>().Value.TokenLifespan);
+        }
+
+        using var otherDefault = ComposeWorker(
+            WorkerOrigin,
+            isProduction: true,
+            isDevelopment: false,
+            before: services => services.Configure<DataProtectionTokenProviderOptions>(
+                options => options.TokenLifespan = TimeSpan.FromDays(14)));
+        Assert.AreEqual(
+            TimeSpan.FromDays(1),
+            otherDefault.GetRequiredService<IOptions<DataProtectionTokenProviderOptions>>().Value.TokenLifespan);
+    }
+
     // ---------- helpers ----------
+
+    private static Dictionary<string, string?> WorkerOrigin => new()
+    {
+        ["Application:PublicBaseUrl"] = "https://app.tbgym.test",
+        ["Application:PublicOriginAllowlist:0"] = "https://app.tbgym.test",
+    };
 
     private static PublicActionOriginOptions Origin(string publicBaseUrl, string? allowlist = null)
     {
@@ -337,6 +369,21 @@ public sealed class Phase6B3CActionMailStartupTests
         bool isProduction,
         bool isDevelopment)
     {
+        using var provider = ComposeWorker(origin, isProduction, isDevelopment);
+        var resolved = provider.GetRequiredService<IOptions<PublicActionOriginOptions>>().Value;
+        Assert.IsNotNull(resolved.ResolvedOrigin);
+        return resolved.ResolvedOrigin!;
+    }
+
+    /// <summary>
+    /// Composes the Worker exactly as its entry point does, after anything <paramref name="before"/> registers.
+    /// </summary>
+    private static ServiceProvider ComposeWorker(
+        Dictionary<string, string?> origin,
+        bool isProduction,
+        bool isDevelopment,
+        Action<IServiceCollection>? before = null)
+    {
         var settings = new Dictionary<string, string?>(origin)
         {
             ["ConnectionStrings:Database"] = "Host=unused;Database=unused;Username=unused;Password=unused",
@@ -350,11 +397,9 @@ public sealed class Phase6B3CActionMailStartupTests
         };
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection();
+        before?.Invoke(services);
         services.AddTbGymNotificationWorkerInfrastructure(configuration, isProduction, isDevelopment);
 
-        using var provider = services.BuildServiceProvider(validateScopes: true);
-        var resolved = provider.GetRequiredService<IOptions<PublicActionOriginOptions>>().Value;
-        Assert.IsNotNull(resolved.ResolvedOrigin);
-        return resolved.ResolvedOrigin!;
+        return services.BuildServiceProvider(validateScopes: true);
     }
 }

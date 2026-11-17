@@ -728,7 +728,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             (first.EndDateExclusive, (Guid?)first.Id, (HouseTier?)HouseTier.Free, EnrollmentStatus.Active),
             (rows[1].StartDate, rows[1].RenewedFromEnrollmentId, rows[1].Tier, rows[1].Status));
         var log = RequiredEveryLogLine.Text;
-        Assert.Contains("The trainee sign-up sweep is disabled by configuration. Free's renewal still runs on every tick.", log);
+        Assert.Contains("The trainee sign-up sweep is disabled by configuration. Admission and Free's renewal still run on every tick.", log);
         Assert.DoesNotContain("The Free plan sweep failed", log);
 
         // And the sign-up waiting for its email was kept, with its account, though it was due: the sign-up sweep run

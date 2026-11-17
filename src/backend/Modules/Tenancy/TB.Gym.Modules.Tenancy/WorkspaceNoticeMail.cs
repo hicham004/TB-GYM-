@@ -63,8 +63,9 @@ public sealed class WorkspaceNoticeMailRequest : TenantEntity
     /// <summary>
     /// What the notice is about: for <see cref="WorkspaceNoticeKind.ClientReleased"/> the client
     /// profile, for <see cref="WorkspaceNoticeKind.CoachDeparted"/> the coach-history entry that moved
-    /// the client, so a client whose coach leaves twice is told twice, and for the billing kinds the
-    /// platform invoice (ADR 0028).
+    /// the client, so a client whose coach leaves twice is told twice, for the billing kinds the
+    /// platform invoice (ADR 0028), and for <see cref="WorkspaceNoticeKind.PlaceOpened"/> the house
+    /// sign-up that was let in.
     /// </summary>
     public Guid SubjectId { get; private set; }
 
@@ -131,6 +132,23 @@ public sealed class WorkspaceNoticeMailRequest : TenantEntity
             coachAssignmentId,
             requestedByUserId,
             requestedAtUtc);
+
+    /// <summary>
+    /// The notice that a sign-up which waited for a place in the house was let in (D13): the subject is the sign-up, so
+    /// a person let in once is told once. Requested by the house's own sweep, so it names no requester.
+    /// </summary>
+    public static WorkspaceNoticeMailRequest PlaceOpened(
+        Guid houseId,
+        Guid traineeUserId,
+        Guid signUpId,
+        DateTimeOffset admittedAtUtc) =>
+        new(
+            houseId,
+            WorkspaceNoticeKind.PlaceOpened,
+            traineeUserId,
+            signUpId,
+            requestedByUserId: null,
+            admittedAtUtc);
 
     /// <summary>
     /// A platform billing notice to the owner about one invoice: issued, due soon or overdue (ADR 0028).
@@ -455,6 +473,11 @@ public enum WorkspaceNoticeKind
 
     /// <summary>To the owner: a TB Gym invoice is past its due date.</summary>
     InvoiceOverdue = 5,
+
+    /// <summary>
+    /// To a person whose sign-up waited for a place in the house: a place opened and they are a trainee now (D13).
+    /// </summary>
+    PlaceOpened = 6,
 }
 
 public enum WorkspaceNoticeMailStatus

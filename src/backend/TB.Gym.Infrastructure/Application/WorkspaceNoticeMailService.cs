@@ -29,6 +29,7 @@ internal sealed class WorkspaceNoticeMailService(
     IClock clock,
     IOptions<ActionMailDispatchOptions> options,
     ILogger<WorkspaceNoticeMailService> logger,
+    PublicActionLinkBuilder links,
     IActionEmailTransport? transport = null)
     : IWorkspaceNoticeMailDispatchService
 {
@@ -299,7 +300,7 @@ internal sealed class WorkspaceNoticeMailService(
             return await FinalizeAsync(context, work, preparation, FinalOutcome.Suppression(suppression), cancellationToken);
         }
 
-        var content = WorkspaceNoticeEmailTemplates.Render(preparation.NoticeKind);
+        var content = WorkspaceNoticeEmailTemplates.Render(preparation.NoticeKind, links.BuildSignInUrl());
         var result = await transport.SendAsync(
             new ActionEmailMessage(
                 ActionMailScopes.WorkspaceNotice,
@@ -377,6 +378,25 @@ internal sealed class WorkspaceNoticeMailService(
                     cancellationToken),
             WorkspaceNoticeKind.InvoiceIssued or WorkspaceNoticeKind.InvoiceDueSoon or WorkspaceNoticeKind.InvoiceOverdue =>
                 await BillingNoticeStillTrueAsync(context, request, PaymentSchedule.Today(now), cancellationToken),
+            // The sign-up that waited took its place, and the person is still a client of the house through it:
+            // somebody who left before the mail went is not told a place is open.
+            WorkspaceNoticeKind.PlaceOpened =>
+                await (
+                    from signUp in context.TraineeSignUps.AsNoTracking()
+                    join client in context.ClientProfiles.AsNoTracking() on signUp.ClientProfileId equals client.Id
+                    where signUp.Id == request.SubjectId &&
+                          signUp.UserId == request.RecipientUserId &&
+                          signUp.ConfirmedAtUtc != null &&
+                          client.ReleasedAtUtc == null
+                    select signUp.Id)
+                    .AnyAsync(cancellationToken) &&
+                await context.TenantMemberships.AsNoTracking().AnyAsync(
+                    membership =>
+                        membership.TenantId == request.TenantId &&
+                        membership.UserId == request.RecipientUserId &&
+                        membership.Role == TenantRole.Client &&
+                        membership.Status == MembershipStatus.Active,
+                    cancellationToken),
             _ => false,
         };
 

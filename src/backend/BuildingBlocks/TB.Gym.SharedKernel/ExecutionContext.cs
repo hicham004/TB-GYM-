@@ -64,6 +64,12 @@ public static class RateLimitPolicies
     /// source address with an allowance of its own, tighter than <see cref="PublicAuthentication"/>'s.
     /// </summary>
     public const string TraineeSignUp = "TraineeSignUp";
+
+    /// <summary>
+    /// A confirmation link asked for again (T1a): a public route that sends an email, partitioned by source address
+    /// with an allowance of its own, ten an hour. Each account has its own limit besides, counted on its requests.
+    /// </summary>
+    public const string ConfirmationLink = "ConfirmationLink";
 }
 
 public static class TenantHeaders

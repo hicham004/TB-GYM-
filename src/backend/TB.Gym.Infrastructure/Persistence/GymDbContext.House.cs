@@ -62,6 +62,10 @@ public sealed partial class GymDbContext
                     "CK_TraineeSignUps_State",
                     "(\"ConfirmedAtUtc\" IS NULL AND \"ClientProfileId\" IS NULL AND \"FirstName\" IS NOT NULL AND \"LastName\" IS NOT NULL AND \"BirthDate\" IS NOT NULL) OR " +
                     "(\"ConfirmedAtUtc\" IS NOT NULL AND \"ConfirmedAtUtc\" >= \"RequestedAtUtc\" AND \"ClientProfileId\" IS NOT NULL AND \"FirstName\" IS NULL AND \"LastName\" IS NULL AND \"BirthDate\" IS NULL)");
+                // The email is proven after the form was sent, and before or when the place is given (T1a).
+                table.HasCheckConstraint(
+                    "CK_TraineeSignUps_EmailConfirmed",
+                    "\"EmailConfirmedAtUtc\" IS NULL OR (\"EmailConfirmedAtUtc\" >= \"RequestedAtUtc\" AND (\"ConfirmedAtUtc\" IS NULL OR \"EmailConfirmedAtUtc\" <= \"ConfirmedAtUtc\"))");
             });
             entity.HasKey(item => item.Id);
             entity.Property(item => item.FirstName).HasMaxLength(TraineeSignUp.NameMaximumLength);

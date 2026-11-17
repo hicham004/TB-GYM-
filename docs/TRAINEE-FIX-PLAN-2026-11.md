@@ -244,6 +244,16 @@ accounts answer alike with the same row count; the limits. `N9a1HouseTests`: the
 the constraint by raw SQL, the age read from the last value in force. `A11aSignUpTests`, `A2SessionTests`,
 `A10bApiSurfaceTests`. `N9eAccountClosureTests`: closing an account still empties the date.
 
+**As built** (17 November 2026), for T1b. `GET /api/auth/register/trainee` adds `waitingUntil` (a house date) beside
+`callerSignUp: "Waiting"`; while Closed that person gets only `{ status, callerSignUp, waitingUntil }`. The day is the
+house date the email was proven plus `TraineeSignUps:RemoveWaitingAfterDays` calendar days. The one-tap finish is
+`POST /api/auth/register/trainee` signed in with `email` and `formStamp` and no names or date (the stamp's three
+seconds still apply); a tap after the place was given answers 409 `trainee_already_joined`. `POST
+/api/auth/confirmation-link` takes `{ email }` or `{ userId }` and always answers 202 `{ message, developmentActionUrl:
+null, emailAvailable }`. The email is a workspace notice (`PlaceOpened`, ADR 0027), not account mail. A waiting
+sign-up whose account came into the house another way is removed, not admitted. The web client is not regenerated:
+T1b does it.
+
 ### T1b · Sign-up's dead ends, on screen
 
 **Fixes** F1 and F2 (the screens), V2, V11, V13, X10.
@@ -2035,6 +2045,22 @@ each is the owner's to overturn.
 ### Waiting for the owner
 
 Rows add their lines here: the row, the question, what was built, the other way, a recommendation.
+
+- **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
+  confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
+  is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one
+  day."). The other way: the same sentence on both, which then promises a link that never comes. Recommendation:
+  keep it; production always has email on, and the sentence only shows on a test copy.
+- **T1a · a confirmation link still confirms a password somebody else chose, until T2a and T2c.** The row says "Forgot
+  password for an unconfirmed account queues the confirmation link", and it does (by the review of 17 November 2026:
+  limited to one every two minutes and five a day, under a lock of the account's). Until T2a (trainees) and T2c
+  (coaches) move the password to after the email is proven, a stranger who typed someone's email and a password of
+  their own on a form gets an account the real owner's tap on any confirmation link (the first, one sent again, or
+  recovery's) confirms. T1a adds two more ways to ask for that link; it does not add the hole, which the first link
+  already has. Built: as the row says. The other way: recovery of an unconfirmed account sends a reset link that also
+  confirms, so the mailbox's owner picks the password; that is T2a's design and needs its confirm-with-password step.
+  Recommendation: keep the order GO-LIVE already gives (no sign-up setting filled before T2a and T2b ship), and open
+  the coaches' form to the public only after T2c.
 
 ## 4. Where each finding went
 

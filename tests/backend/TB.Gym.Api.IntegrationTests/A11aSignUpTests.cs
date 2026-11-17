@@ -159,6 +159,51 @@ public sealed class A11aSignUpTests
             body.GetProperty("message").GetString());
     }
 
+    /// <summary>
+    /// A confirmation link asked for again (trainee fix plan T1a) is answered alike for a waiting, a confirmed and an
+    /// unknown account, by address or by id, never with a link in the answer; and asking changes nothing about the
+    /// account, so the link it was first sent still confirms it.
+    /// </summary>
+    [TestMethod]
+    public async Task AskingForTheConfirmationLinkAgainAnswersAlikeForEveryAccountAndTheFirstLinkStillConfirms()
+    {
+        Start();
+        var waiting = await RegisterAsync("a11a-again-waiting@example.test");
+        var confirmed = await RegisterAsync("a11a-again-done@example.test");
+        using var visitor = CreateClient();
+        await AssertStatusAsync(await ConfirmAsync(visitor, confirmed.UserId, confirmed.Code), HttpStatusCode.NoContent);
+
+        var answers = new List<string>();
+        foreach (var body in new object[]
+        {
+            new { email = "a11a-again-waiting@example.test" },
+            new { email = "A11a-Again-Done@Example.test" },
+            new { email = "a11a-again-nobody@example.test" },
+            new { userId = waiting.UserId },
+            new { userId = confirmed.UserId },
+            new { userId = Guid.NewGuid() },
+        })
+        {
+            await RefreshCsrfAsync(visitor);
+            var asked = await visitor.PostAsJsonAsync("/api/auth/confirmation-link", body, TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.Accepted, asked.StatusCode, await asked.Content.ReadAsStringAsync());
+            answers.Add(await asked.Content.ReadAsStringAsync());
+        }
+
+        Assert.AreEqual(1, answers.Distinct().Count(), string.Join(Environment.NewLine, answers));
+        using (var answer = JsonDocument.Parse(answers[0]))
+        {
+            Assert.AreEqual(
+                "If that account is still waiting to be confirmed, a new link is on its way. It works for one day.",
+                answer.RootElement.GetProperty("message").GetString());
+            Assert.AreEqual(JsonValueKind.Null, answer.RootElement.GetProperty("developmentActionUrl").ValueKind);
+        }
+
+        // The first link still confirms the waiting account, and it signs in.
+        await AssertStatusAsync(await ConfirmAsync(visitor, waiting.UserId, waiting.Code), HttpStatusCode.NoContent);
+        Assert.AreEqual(HttpStatusCode.OK, (await SignInAsync(visitor, "a11a-again-waiting@example.test", Password)).StatusCode);
+    }
+
     // ---------- the host ----------
 
     private void Start()

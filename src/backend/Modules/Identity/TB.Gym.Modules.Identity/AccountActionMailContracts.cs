@@ -28,6 +28,28 @@ public interface IEmailConfirmationService
 }
 
 /// <summary>
+/// Sends a confirmation link again (T1a): asked for by the person, or by password recovery for an account still
+/// waiting for its confirmation. Infrastructure composes it, because its limits are counted on the mail requests.
+/// </summary>
+/// <remarks>
+/// Every call does the same bounded work whoever it names: one count of the account's recent confirmation requests
+/// and one request through <see cref="IAccountActionMailScheduler"/>. The request names the account only when it
+/// exists, is still unconfirmed, is not blocked and is under its own limit (one every two minutes, five a day);
+/// otherwise it is the unresolved request every unknown address gets. Nothing it answers differs between the two.
+/// </remarks>
+public interface IConfirmationLinkRequests
+{
+    /// <param name="account">The account the caller named, or null when the address or id named none.</param>
+    Task<AccountActionMailEnqueueResult> ResendAsync(ApplicationUser? account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Public password recovery: reset instructions for a confirmed account, the confirmation link for one still
+    /// waiting for it, under the same limit as <see cref="ResendAsync"/>.
+    /// </summary>
+    Task<AccountActionMailEnqueueResult> RecoverAsync(ApplicationUser? account, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// One request for one action email.
 /// </summary>
 /// <param name="SubjectUserId">
@@ -122,4 +144,10 @@ public static class AccountActionMailSources
 
     /// <summary>Somebody used the public password-recovery form.</summary>
     public const string PublicPasswordRecovery = "public-password-recovery";
+
+    /// <summary>Somebody asked for a confirmation link again (T1a).</summary>
+    public const string ConfirmationResend = "confirmation-resend";
+
+    /// <summary>The password-recovery form named an account still waiting for its confirmation: the link goes (T1a).</summary>
+    public const string PasswordRecoveryConfirmation = "password-recovery-confirmation";
 }

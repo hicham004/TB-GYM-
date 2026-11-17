@@ -58,7 +58,9 @@ Mechanism:
 - The email uses a third tenant-owned action-mail queue, `tenancy."NoticeMailRequests"`, with the
   invitation queue's claim, attempt, retry and dead-letter lifecycle but no token or link. Its
   recipient is a membership row (never deleted), one notice per workspace, kind and subject, and the
-  dispatcher re-checks that the notice still holds before sending.
+  dispatcher re-checks that the notice still holds before sending. Since T1a it also tells a person whose
+  house sign-up waited that a place opened (`PlaceOpened`, keyed by the sign-up, so once): the one notice with a
+  link, the sign-in page's, built from the configured origin and the same for everybody.
 - The in-app notices (`ClientLeft` here, `CoachDeparted` in ADR 0026) are in-app-only intents on the
   existing notification outbox, re-checked by the dispatcher like any other.
 

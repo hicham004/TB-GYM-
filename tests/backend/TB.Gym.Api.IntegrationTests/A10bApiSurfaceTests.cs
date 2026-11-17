@@ -24,6 +24,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         RateLimitPolicies.PublicContact,
         // The house's sign-up form has a limit of its own (notes plan N9a1, CLI-024).
         RateLimitPolicies.TraineeSignUp,
+        // A confirmation link asked for again has a limit of its own, ten an hour by address (trainee fix plan T1a).
+        RateLimitPolicies.ConfirmationLink,
         RateLimitPolicies.ProviderWebhook,
     ];
 
@@ -98,6 +100,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             ("CloseAccountOnRequest", RateLimitPolicies.SensitiveWrite),
             ("RecordOwnProgressPhoto", RateLimitPolicies.MediaUpload),
             ("Login", RateLimitPolicies.PublicAuthentication),
+            ("RequestConfirmationLink", RateLimitPolicies.ConfirmationLink),
         })
         {
             Assert.AreEqual(policy, A10bPolicy(writes.Single(route => A10bName(route) == name)), name);

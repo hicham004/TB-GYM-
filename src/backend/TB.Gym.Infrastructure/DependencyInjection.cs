@@ -79,6 +79,9 @@ public static class DependencyInjection
             // Identity's refusals in the app's words (audit AUTH-6); the codes stay Identity's.
             .AddErrorDescriber<PersonIdentityErrorDescriber>();
 
+        // The links the Worker mints are checked here when used: one day, as both roots say (T1a).
+        services.Configure<DataProtectionTokenProviderOptions>(WorkerDependencyInjection.ConfigureActionLinkLifespan);
+
         services.Configure<SecurityStampValidatorOptions>(options =>
             options.ValidationInterval = TimeSpan.Zero);
 
@@ -177,6 +180,8 @@ public static class DependencyInjection
         services.AddScoped<TraineeSignUpService>();
         services.AddScoped<ITraineeSignUpService>(provider => provider.GetRequiredService<TraineeSignUpService>());
         services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
+        // A confirmation link sent again, on its own or through password recovery (T1a), for coaches and trainees.
+        services.AddScoped<IConfirmationLinkRequests, ConfirmationLinkService>();
         services.AddScoped<IHouseAdminService, HouseAdminService>();
         services.AddTraineeSignUps(configuration);
         services.AddScoped<ITeamApplicationService, TeamApplicationService>();
@@ -463,6 +468,19 @@ public static class DependencyInjection
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 20,
+                        Window = TimeSpan.FromHours(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true,
+                    }));
+            // A confirmation link asked for again (T1a) sends an email, so it has an allowance of its own by source
+            // address: ten an hour, far inside public authentication's thirty a minute, which it therefore keeps as
+            // well. Each account is held besides to one link every two minutes and five a day.
+            options.AddPolicy(RateLimitPolicies.ConfirmationLink, context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
                         Window = TimeSpan.FromHours(1),
                         QueueLimit = 0,
                         AutoReplenishment = true,

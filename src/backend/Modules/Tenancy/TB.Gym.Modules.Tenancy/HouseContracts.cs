@@ -22,19 +22,38 @@ public interface IHouseAdminService
         CancellationToken cancellationToken);
 }
 
-/// <summary>Removes the house's sign-ups whose email was never confirmed (CLI-025). The Worker runs it.</summary>
+/// <summary>
+/// Removes the house's sign-ups whose email was never confirmed, and those confirmed that waited for a place longer
+/// than they are kept (CLI-025). The Worker runs it.
+/// </summary>
 public interface ITraineeSignUpSweep
 {
     Task<TraineeSignUpSweepResult> RunAsync(CancellationToken cancellationToken);
 }
 
-/// <param name="Removed">Sign-ups removed, each with its never-confirmed account emptied.</param>
+/// <param name="Removed">Sign-ups removed, a never-confirmed one with its account emptied.</param>
 /// <param name="Skipped">Sign-ups that changed while being swept, or failed, and wait for the next sweep.</param>
 public sealed record TraineeSignUpSweepResult(int Removed, int Skipped);
 
 /// <summary>
-/// What the public page reads before it shows a form. A closed sign-up says nothing else: not whether a house
-/// exists, nor its name.
+/// Lets confirmed sign-ups that wait for a place into the house as places open (D13, CLI-024): oldest first, while
+/// sign-up is open and the week has room, each emailed once. The Worker runs it on every tick.
+/// </summary>
+public interface ITraineeAdmission
+{
+    Task<TraineeAdmissionResult> RunAsync(CancellationToken cancellationToken);
+}
+
+/// <param name="Admitted">Sign-ups that became trainees of the house, each emailed once.</param>
+/// <param name="Skipped">
+/// Sign-ups passed over this time: still waiting when too young for the age in force, blocked or changed while being
+/// let in; removed as spent when the account came into the house another way (T1a).
+/// </param>
+public sealed record TraineeAdmissionResult(int Admitted, int Skipped);
+
+/// <summary>
+/// What the public page reads before it shows a form. A closed sign-up says nothing else to a stranger: not whether
+/// a house exists, nor its name. Its own waiting sign-up is said to the person signed in (T1a).
 /// </summary>
 /// <param name="WorkspaceName">The house's name, while sign-up is open or full.</param>
 /// <param name="TimeZoneId">The house's clock, which its training days follow; while open or full.</param>
@@ -42,8 +61,12 @@ public sealed record TraineeSignUpSweepResult(int Removed, int Skipped);
 /// <param name="OpensAgainOn">While full: the first day of the house's next week, in the house's time.</param>
 /// <param name="FormStamp">While open: the stamp the form sends back, proving it was on screen for a moment (WEB-002).</param>
 /// <param name="CallerSignUp">
-/// For someone signed in, while open or full: whether they are a client of the house already, or have a sign-up
-/// whose email was confirmed while the week was full and which waits for a place. Null for anyone else.
+/// For someone signed in, while open, full or closed: whether they are a client of the house already, or have a
+/// sign-up whose email was confirmed and which waits for a place. Null for anyone else.
+/// </param>
+/// <param name="WaitingUntil">
+/// With <see cref="TraineeCallerSignUp.Waiting"/>: the last house day the waiting sign-up is kept, after which the
+/// Worker removes it (D13, L4).
 /// </param>
 public sealed record TraineeSignUpStatusView(
     TraineeSignUpStatus Status,
@@ -52,7 +75,8 @@ public sealed record TraineeSignUpStatusView(
     int? MinimumAge = null,
     DateOnly? OpensAgainOn = null,
     string? FormStamp = null,
-    TraineeCallerSignUp? CallerSignUp = null);
+    TraineeCallerSignUp? CallerSignUp = null,
+    DateOnly? WaitingUntil = null);
 
 public enum TraineeCallerSignUp
 {
@@ -67,12 +91,15 @@ public enum TraineeCallerSignUp
 /// The sign-up form. Someone already signed in sends no password and joins at once with the account they have; a
 /// new person gets an account that waits for its email to be confirmed.
 /// </summary>
+/// <param name="FirstName">Required, except from someone signed in whose own sign-up waits: theirs is used (T1a).</param>
+/// <param name="LastName">As <paramref name="FirstName"/>.</param>
+/// <param name="BirthDate">As <paramref name="FirstName"/>.</param>
 /// <param name="Website">The honeypot: a field no person sees. Filled, the request is answered as accepted and kept nowhere.</param>
 /// <param name="FormStamp">The stamp the status read handed out.</param>
 /// <param name="LegalDocumentIds">The documents in force for a house trainee the person ticked (CLI-010); none while none is published.</param>
 public sealed record RegisterTraineeRequest(
-    string FirstName,
-    string LastName,
+    string? FirstName,
+    string? LastName,
     string Email,
     DateOnly? BirthDate,
     string? Password = null,

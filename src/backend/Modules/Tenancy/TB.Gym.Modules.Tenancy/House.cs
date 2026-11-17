@@ -313,6 +313,12 @@ public sealed class HouseSettingChange : TenantEntity
 /// and the typed details leave this row for the profile. A sign-up never confirmed is removed by the Worker; a
 /// confirmed one stays as the fact the week's count reads.
 /// </summary>
+/// <remarks>
+/// Two moments, two columns: <see cref="EmailConfirmedAtUtc"/> is when the person proved the email, and
+/// <see cref="ConfirmedAtUtc"/> when the sign-up took a place of the house's week. Between the two the sign-up waits
+/// for a place (D13): the Worker lets the oldest in as places open, and keeps it until
+/// <see cref="TraineeSignUpRule.WaitingUntil"/>.
+/// </remarks>
 public sealed class TraineeSignUp : TenantEntity
 {
     public const int NameMaximumLength = 100;
@@ -343,11 +349,24 @@ public sealed class TraineeSignUp : TenantEntity
 
     public DateTimeOffset RequestedAtUtc { get; private set; }
 
+    /// <summary>When the place of a week was given: the moment the week's count reads.</summary>
     public DateTimeOffset? ConfirmedAtUtc { get; private set; }
+
+    /// <summary>
+    /// When the email was proven through this sign-up's link. Null for a sign-up still waiting for it, for one that
+    /// joined signed in, and for one whose account was confirmed some other way.
+    /// </summary>
+    public DateTimeOffset? EmailConfirmedAtUtc { get; private set; }
 
     public Guid? ClientProfileId { get; private set; }
 
     public bool IsPending => ConfirmedAtUtc is null;
+
+    /// <summary>
+    /// Where a waiting sign-up's keeping is counted from, and its turn for a place: when its email was proven, or
+    /// when the form was sent for one confirmed some other way.
+    /// </summary>
+    public DateTimeOffset WaitingSinceUtc => EmailConfirmedAtUtc ?? RequestedAtUtc;
 
     /// <summary>A new account's sign-up, waiting for its email to be confirmed.</summary>
     public static TraineeSignUp Request(
@@ -384,6 +403,20 @@ public sealed class TraineeSignUp : TenantEntity
             ConfirmedAtUtc = joinedAtUtc,
             ClientProfileId = clientProfileId,
         };
+    }
+
+    /// <summary>
+    /// The email was proven through this sign-up's link. Set once: a link tapped again keeps the first moment, which
+    /// is the person's turn in the line for a place.
+    /// </summary>
+    public void MarkEmailConfirmed(DateTimeOffset confirmedAtUtc)
+    {
+        if (!IsPending || EmailConfirmedAtUtc is not null)
+        {
+            return;
+        }
+
+        EmailConfirmedAtUtc = confirmedAtUtc < RequestedAtUtc ? RequestedAtUtc : confirmedAtUtc;
     }
 
     /// <summary>The email was confirmed and the profile exists: the typed details now live there alone.</summary>
@@ -491,6 +524,26 @@ public static class TraineeSignUpRule
     }
 
     /// <summary>
+    /// The last house day a waiting sign-up is kept (D13, L4): <paramref name="keepDays"/> house calendar days after
+    /// the house day it started waiting, so a clock change never moves it. The Worker removes it once that day is
+    /// over, so "kept until" names a day it is still there.
+    /// </summary>
+    public static DateOnly WaitingUntil(DateTimeOffset waitingSinceUtc, int keepDays, TimeZoneInfo houseZone)
+    {
+        ArgumentNullException.ThrowIfNull(houseZone);
+        ArgumentOutOfRangeException.ThrowIfNegative(keepDays);
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(waitingSinceUtc, houseZone).DateTime).AddDays(keepDays);
+    }
+
+    /// <summary>Whether a waiting sign-up's last day (<see cref="WaitingUntil"/>) is over on the house's clock.</summary>
+    public static bool WaitingIsOver(DateTimeOffset waitingSinceUtc, int keepDays, TimeZoneInfo houseZone, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(houseZone);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, houseZone).DateTime);
+        return WaitingUntil(waitingSinceUtc, keepDays, houseZone) < today;
+    }
+
+    /// <summary>
     /// The first instant of a day in the house's zone. A midnight the clocks skip (Beirut moves forward at 00:00)
     /// starts the day when they land; a midnight they pass twice starts it at the first pass.
     /// </summary>
@@ -547,9 +600,10 @@ public static class TraineeSignUpRule
 
 /// <summary>
 /// The Worker's housekeeping for the house's sign-ups, section <c>TraineeSignUps</c> (CLI-025): how long a sign-up
-/// may wait for its email to be confirmed, and the sweep that removes the ones that waited longer. Read when a host
-/// starts; a host whose settings are wrong refuses to start, naming the setting and never quoting its value. The same
-/// Worker tick renews the house's Free (SUB-019): the interval paces both, and the switch stops the sign-up sweep alone.
+/// may wait for its email to be confirmed, how long a confirmed one waits for a place, and the sweep that removes the
+/// ones that waited longer. Read when a host starts; a host whose settings are wrong refuses to start, naming the
+/// setting and never quoting its value. The same Worker tick lets waiting sign-ups in as places open (D13) and renews
+/// the house's Free (SUB-019): the interval paces all three, and the switch stops the removal sweep alone.
 /// </summary>
 public sealed class TraineeSignUpOptions
 {
@@ -559,16 +613,26 @@ public sealed class TraineeSignUpOptions
 
     public const int MaximumRemoveAfterDays = 90;
 
+    public const int MinimumRemoveWaitingAfterDays = 1;
+
+    public const int MaximumRemoveWaitingAfterDays = 365;
+
     public const int MinimumSweepIntervalSeconds = 60;
 
     public const int MaximumSweepIntervalSeconds = 86_400;
 
     /// <summary>
-    /// Whole days a sign-up may wait for its confirmation before it is removed. A confirmation link works for a
-    /// day and nothing sends a second one, so two days leaves room for a late email and then frees the address
-    /// for the person to sign up again.
+    /// Whole days a sign-up may wait for its confirmation before it is removed, counted from the form or from the
+    /// last link asked for since (T1a). A link works for a day, so two days leaves room for a late email and then
+    /// frees the address for the person to sign up again.
     /// </summary>
     public int RemoveUnconfirmedAfterDays { get; set; } = 2;
+
+    /// <summary>
+    /// Whole days a sign-up whose email is confirmed waits for a place before it is removed (D13, L4): 90, counted
+    /// from the confirmation. Its account stays; only the waiting sign-up and what it holds go.
+    /// </summary>
+    public int RemoveWaitingAfterDays { get; set; } = 90;
 
     /// <summary>Whether the Worker runs the sign-up sweep at all. Free's renewal runs on the same tick either way.</summary>
     public bool SweepEnabled { get; set; } = true;
@@ -584,6 +648,13 @@ public sealed class TraineeSignUpOptions
             return string.Create(
                 CultureInfo.InvariantCulture,
                 $"{SectionName}:RemoveUnconfirmedAfterDays must be a whole number of days from {MinimumRemoveAfterDays} to {MaximumRemoveAfterDays}.");
+        }
+
+        if (RemoveWaitingAfterDays is < MinimumRemoveWaitingAfterDays or > MaximumRemoveWaitingAfterDays)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"{SectionName}:RemoveWaitingAfterDays must be a whole number of days from {MinimumRemoveWaitingAfterDays} to {MaximumRemoveWaitingAfterDays}.");
         }
 
         return SweepIntervalSeconds is < MinimumSweepIntervalSeconds or > MaximumSweepIntervalSeconds

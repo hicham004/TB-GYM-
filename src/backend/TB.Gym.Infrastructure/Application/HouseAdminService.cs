@@ -158,16 +158,17 @@ internal sealed class HouseAdminService(
 }
 
 /// <summary>
-/// Removes the house's sign-ups whose email was never confirmed (CLI-025): each waiting sign-up older than the
-/// configured days is deleted with the name and date of birth it held, and its never-confirmed account is emptied,
-/// so the email is free again and nothing of the person is kept. It touches nothing else: no coach's account, no
-/// confirmed trainee, and no append-only record.
+/// Removes the house's sign-ups that waited too long (CLI-025): one whose email was never confirmed, after the
+/// configured days counted from its form or from the last link asked for since, is deleted with the name and date of
+/// birth it held and its never-confirmed account emptied, so the email is free again and nothing of the person is
+/// kept; one whose email is confirmed and which waited for a place past its last day (D13, T1a) is deleted and its
+/// account left as it is. It touches nothing else: no coach's account, no trainee, and no append-only record.
 /// </summary>
 /// <remarks>
-/// A sign-up into the house creates no membership and no client profile until it is confirmed, so there is nothing
-/// of those to remove. The account row itself stays, emptied, because its confirmation mail history and any legal
-/// acceptance it recorded are append-only and name it; what it keeps identifies nobody. Each sign-up is removed in
-/// a scope and a transaction of its own, taking the sign-up's row lock first, as a confirmation does: whichever of
+/// A sign-up into the house creates no membership and no client profile until it takes its place, so there is
+/// nothing of those to remove. The emptied account row itself stays, because its confirmation mail history and any
+/// legal acceptance it recorded are append-only and name it; what it keeps identifies nobody. Each sign-up is removed
+/// in a scope and a transaction of its own, taking the sign-up's row lock first, as a confirmation does: whichever of
 /// the two gets there first wins, and the other finds nothing to do. It logs counts only.
 /// </remarks>
 internal sealed class TraineeSignUpSweep(
@@ -189,6 +190,12 @@ internal sealed class TraineeSignUpSweep(
             new EventId(6403, "TraineeSignUpsRemoved"),
             "Trainee sign-up sweep: {Removed} sign-ups never confirmed were removed.");
 
+    private static readonly Action<ILogger, int, Exception?> LogWaitingRemoved =
+        LoggerMessage.Define<int>(
+            LogLevel.Information,
+            new EventId(6420, "WaitingTraineeSignUpsRemoved"),
+            "Trainee sign-up sweep: {Removed} sign-ups that waited for a place past their last day were removed.");
+
     private static readonly Action<ILogger, int, Exception?> LogSkipped =
         LoggerMessage.Define<int>(
             LogLevel.Warning,
@@ -198,38 +205,71 @@ internal sealed class TraineeSignUpSweep(
     public async Task<TraineeSignUpSweepResult> RunAsync(CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
-        var cutOff = now.AddDays(-options.Value.RemoveUnconfirmedAfterDays);
-        var due = await dbContext.TraineeSignUps
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(signUp => signUp.ConfirmedAtUtc == null && signUp.RequestedAtUtc < cutOff)
-            .OrderBy(signUp => signUp.RequestedAtUtc)
-            .ThenBy(signUp => signUp.Id)
+        var keep = new Keeping(
+            now,
+            now.AddDays(-options.Value.RemoveUnconfirmedAfterDays),
+            options.Value.RemoveWaitingAfterDays);
+        var unconfirmedCutOff = keep.UnconfirmedCutOff;
+        // A first pass by instant; a confirmed sign-up is then weighed by its house's own day (Keeping.IsOver).
+        var waitingCutOff = now.AddDays(-keep.WaitingDays);
+        var candidates = await (
+                from signUp in dbContext.TraineeSignUps.IgnoreQueryFilters().AsNoTracking()
+                join user in dbContext.Users.AsNoTracking() on signUp.UserId equals user.Id
+                join tenant in dbContext.Tenants.AsNoTracking() on signUp.TenantId equals tenant.Id
+                where signUp.ConfirmedAtUtc == null &&
+                      ((user.EmailConfirmed &&
+                        (signUp.EmailConfirmedAtUtc ?? signUp.RequestedAtUtc) < waitingCutOff) ||
+                       (!user.EmailConfirmed &&
+                        signUp.RequestedAtUtc < unconfirmedCutOff &&
+                        !dbContext.AccountActionMailRequests.Any(request =>
+                            request.SubjectUserId == signUp.UserId &&
+                            request.ActionKind == AccountActionKind.ConfirmEmail &&
+                            request.RequestedAtUtc >= unconfirmedCutOff)))
+                orderby signUp.RequestedAtUtc, signUp.Id
+                select new
+                {
+                    signUp.Id,
+                    signUp.TenantId,
+                    user.EmailConfirmed,
+                    WaitingSinceUtc = signUp.EmailConfirmedAtUtc ?? signUp.RequestedAtUtc,
+                    tenant.TimeZoneId,
+                })
             .Take(BatchSize)
-            .Select(signUp => new { signUp.Id, signUp.TenantId })
             .ToListAsync(cancellationToken);
 
         var removed = 0;
+        var waitingRemoved = 0;
         var skipped = 0;
-        foreach (var signUp in due)
+        foreach (var signUp in candidates)
         {
-            bool gone;
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(signUp.TimeZoneId);
+            if (signUp.EmailConfirmed && !keep.IsOver(signUp.WaitingSinceUtc, zone))
+            {
+                // Its last day is not over yet on the house's clock: it is kept to the end of it.
+                continue;
+            }
+
+            Removal removal;
             try
             {
-                gone = await RemoveAsync(signUp.Id, signUp.TenantId, cutOff, now, cancellationToken);
+                removal = await RemoveAsync(signUp.Id, signUp.TenantId, zone, keep, cancellationToken);
             }
             catch (DbUpdateException)
             {
-                gone = false;
+                removal = Removal.Skipped;
             }
 
-            if (gone)
+            switch (removal)
             {
-                removed++;
-            }
-            else
-            {
-                skipped++;
+                case Removal.NeverConfirmed:
+                    removed++;
+                    break;
+                case Removal.Waited:
+                    waitingRemoved++;
+                    break;
+                default:
+                    skipped++;
+                    break;
             }
         }
 
@@ -238,19 +278,24 @@ internal sealed class TraineeSignUpSweep(
             LogRemoved(logger, removed, null);
         }
 
+        if (waitingRemoved > 0)
+        {
+            LogWaitingRemoved(logger, waitingRemoved, null);
+        }
+
         if (skipped > 0)
         {
             LogSkipped(logger, skipped, null);
         }
 
-        return new TraineeSignUpSweepResult(removed, skipped);
+        return new TraineeSignUpSweepResult(removed + waitingRemoved, skipped);
     }
 
-    private async Task<bool> RemoveAsync(
+    private async Task<Removal> RemoveAsync(
         Guid signUpId,
         Guid tenantId,
-        DateTimeOffset cutOff,
-        DateTimeOffset now,
+        TimeZoneInfo zone,
+        Keeping keep,
         CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -264,17 +309,30 @@ internal sealed class TraineeSignUpSweep(
             await house.Database.ExecuteSqlAsync(
                 $"""SELECT 1 FROM tenancy."TraineeSignUps" WHERE "Id" = {signUpId} FOR UPDATE /* trainee-sign-up */""",
                 cancellationToken);
-            // Read under the lock: a confirmation that got here first has made it a trainee's.
+            // Read under the lock: a confirmation that got here first has made it a trainee's, or started its wait.
             var signUp = await house.TraineeSignUps.SingleOrDefaultAsync(item => item.Id == signUpId, cancellationToken);
-            if (signUp is null || !signUp.IsPending || signUp.RequestedAtUtc >= cutOff)
+            if (signUp is null || !signUp.IsPending)
             {
-                return false;
+                return Removal.Skipped;
             }
 
-            // An account confirmed some other way is somebody's: only the waiting sign-up goes.
             var user = await users.FindByIdAsync(signUp.UserId.ToString());
+            Removal removal;
             if (user is { EmailConfirmed: false })
             {
+                // A link asked for since the cut-off restarted the count (T1a): the sign-up waits for that one.
+                var cutOff = keep.UnconfirmedCutOff;
+                if (signUp.RequestedAtUtc >= cutOff ||
+                    await house.AccountActionMailRequests.AnyAsync(
+                        request =>
+                            request.SubjectUserId == signUp.UserId &&
+                            request.ActionKind == AccountActionKind.ConfirmEmail &&
+                            request.RequestedAtUtc >= cutOff,
+                        cancellationToken))
+                {
+                    return Removal.Skipped;
+                }
+
                 var address = $"removed-{user.Id:N}@{RemovedAddressDomain}";
                 user.Email = address;
                 user.UserName = address;
@@ -282,19 +340,46 @@ internal sealed class TraineeSignUpSweep(
                 user.PhoneNumber = null;
                 user.PasswordHash = null;
                 user.LockoutEnabled = true;
-                user.LockoutEnd = now.AddYears(100);
-                user.UpdatedAtUtc = now;
+                user.LockoutEnd = keep.Now.AddYears(100);
+                user.UpdatedAtUtc = keep.Now;
                 // Saves the account, with its normalized address, and spends every link it was ever sent.
                 if (!(await users.UpdateSecurityStampAsync(user)).Succeeded)
                 {
-                    return false;
+                    return Removal.Skipped;
                 }
+
+                removal = Removal.NeverConfirmed;
+            }
+            else
+            {
+                // An account confirmed, through this sign-up's link or some other way, is somebody's: only the
+                // waiting sign-up goes, once its last day is over.
+                if (!keep.IsOver(signUp.WaitingSinceUtc, zone))
+                {
+                    return Removal.Skipped;
+                }
+
+                removal = Removal.Waited;
             }
 
             house.TraineeSignUps.Remove(signUp);
             await house.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return true;
+            return removal;
         });
+    }
+
+    /// <summary>The sweep's clock and its two keeping periods, read once per run.</summary>
+    private sealed record Keeping(DateTimeOffset Now, DateTimeOffset UnconfirmedCutOff, int WaitingDays)
+    {
+        public bool IsOver(DateTimeOffset waitingSinceUtc, TimeZoneInfo zone) =>
+            TraineeSignUpRule.WaitingIsOver(waitingSinceUtc, WaitingDays, zone, Now);
+    }
+
+    private enum Removal
+    {
+        Skipped,
+        NeverConfirmed,
+        Waited,
     }
 }

@@ -141,6 +141,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         var before = await N9eProfilesAsync(userId);
         Assert.HasCount(3, before);
         Assert.IsTrue(before.All(profile => profile.AnonymisedAtUtc is null));
+        // The house's record holds the date of birth sign-up checked, which nothing but the closing may empty (T1a).
+        Assert.AreEqual((DateOnly?)DateOnly.Parse(N9eBirthDate, System.Globalization.CultureInfo.InvariantCulture), before.Single(profile => profile.Id == houseId).BirthDate);
         Assert.AreEqual(N9eAllergies, before.Single(profile => profile.Id == oldId).Allergies);
         Assert.AreEqual(N9eCoachNotes, before.Single(profile => profile.Id == currentId).CoachNotes);
         Assert.AreEqual(2L, await N9eCountAsync("""SELECT count(*) FROM nutrition."ClientDeclaredAllergens" WHERE "ClientProfileId" = @id""", currentId));

@@ -282,6 +282,16 @@ and the failure is invisible until a recipient complains. Making the record olde
 the window. Production also refuses an unset `DataProtection:KeyPath`, because process-local key rings
 would let the Worker mint links the API cannot unprotect.
 
+### Amended by T1a: a confirmation link asked for again
+
+17 November 2026: a confirmation link can be asked for again
+(`POST /api/auth/confirmation-link`), and password recovery sends it to an account still unconfirmed. Both are
+`ConfirmEmail` requests under new sources, named only for an eligible account under its limit (one every two
+minutes, five a day, counted under a lock of the account's) and never materialized inline, so recovery's parity holds (NOT-029). The tokenless mail T1a
+needed, "your place is open", is a workspace notice (ADR 0027), not a new account kind: the account queue's mint
+guards stay exactly as they are. The link lifetime, one day, is now set in both roots instead of left to the
+framework's default.
+
 ### Existing delivery evidence moves; it is not reconstructed
 
 The upgrade maps each legacy account and invitation delivery one-for-one into a request and attempt,

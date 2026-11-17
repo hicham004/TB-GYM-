@@ -745,7 +745,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var house = await N9a1OpenHouseAsync("emptied");
 
         // Each way the admin closes sign-up between the form and the link: no number, a number of 0, no age.
-        var people = new List<(string Email, HttpClient Client, Guid RowId)>();
+        var people = new List<(string Email, HttpClient Client, Guid RowId, DateOnly KeptUntil)>();
+        var keepDays = RequiredFactory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<TB.Gym.Modules.Tenancy.TraineeSignUpOptions>>()
+            .Value.RemoveWaitingAfterDays;
         try
         {
             foreach (var (tag, setting, closedBy, restoredTo) in new[]
@@ -761,12 +763,14 @@ public sealed partial class Phase3TrainingWorkflowTests
                 await AssertStatusAsync(response, HttpStatusCode.Accepted);
                 var link = (await RequiredJsonAsync<N9a1Answer>(response)).DevelopmentConfirmationUrl!;
                 var before = (await N9a1PersonAsync(email)).SignUps.Single();
-                people.Add((email, person, before.Id));
 
                 await N9a1SettingAsync(house.Admin, setting, closedBy);
                 Assert.AreEqual("Closed", (await N9a1StatusAsync(person)).Status, tag);
 
-                // The link still confirms the email; nobody joins a sign-up that is closed.
+                // The link still confirms the email; nobody joins a sign-up that is closed. The sign-up is kept for the
+                // days a confirmed one waits, counted on the house's calendar from today (T1a).
+                var keptUntil = N9a1HouseToday().AddDays(keepDays);
+                people.Add((email, person, before.Id, keptUntil));
                 await AssertStatusAsync(await N9a1ConfirmAsync(person, link), HttpStatusCode.NoContent);
                 var after = await N9a1PersonAsync(email);
                 Assert.IsTrue(after.EmailConfirmed, tag);
@@ -777,13 +781,17 @@ public sealed partial class Phase3TrainingWorkflowTests
                 Assert.AreEqual(0, await N9a1ProfilesInAsync(house.TenantId), tag);
                 Assert.IsEmpty(await N9a1ClientsAsync(house.Owner), tag);
 
-                // The account signs in and belongs to no coaching space; the closed read tells it nothing more,
-                // and its form is refused like anybody's.
+                // The account signs in and belongs to no coaching space. The closed read tells it that its own
+                // sign-up waits and the house day it is kept to (T1a), and nothing of the house; its form is refused
+                // like anybody's.
                 await N9a1SignInAsync(person, email);
                 Assert.IsEmpty(await RequiredJsonAsync<N9a1Membership[]>(await person.GetAsync("/api/tenants")), tag);
                 var read = await RequiredJsonAsync<JsonElement>(await person.GetAsync(N9a1SignUpUrl));
-                Assert.AreEqual("Closed", read.GetProperty("status").GetString(), tag);
-                foreach (var property in read.EnumerateObject().Where(item => item.Name != "status"))
+                Assert.AreEqual(
+                    ("Closed", "Waiting", N9a1Day(keptUntil)),
+                    (read.GetProperty("status").GetString(), read.GetProperty("callerSignUp").GetString(), read.GetProperty("waitingUntil").GetString()),
+                    tag);
+                foreach (var property in read.EnumerateObject().Where(item => item.Name is not ("status" or "callerSignUp" or "waitingUntil")))
                 {
                     Assert.AreEqual(JsonValueKind.Null, property.Value.ValueKind, $"{tag}: the closed read tells {property.Name}.");
                 }
@@ -796,10 +804,10 @@ public sealed partial class Phase3TrainingWorkflowTests
             }
 
             // Open again, each is told their sign-up waits, sends the form signed in and joins on the row they had.
-            foreach (var (email, person, rowId) in people)
+            foreach (var (email, person, rowId, keptUntil) in people)
             {
                 var told = await N9a1StatusAsync(person);
-                Assert.AreEqual(("Open", "Waiting"), (told.Status, told.CallerSignUp), email);
+                Assert.AreEqual(("Open", "Waiting", (DateOnly?)keptUntil), (told.Status, told.CallerSignUp, told.WaitingUntil), email);
                 var response = await N9a1SignUpAsync(person, email, "Rana", "Karam", "1990-02-11", withPassword: false);
                 await AssertStatusAsync(response, HttpStatusCode.OK);
                 Assert.IsTrue((await RequiredJsonAsync<N9a1Answer>(response)).Joined, email);
@@ -812,7 +820,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         }
         finally
         {
-            foreach (var (_, person, _) in people)
+            foreach (var (_, person, _, _) in people)
             {
                 person.Dispose();
             }
@@ -2004,6 +2012,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     /// <param name="CallerSignUp">For someone signed in: "Joined", "Waiting", or nothing to say.</param>
+    /// <param name="WaitingUntil">With "Waiting": the last house day the waiting sign-up is kept (T1a).</param>
     private sealed record N9a1Status(
         string Status,
         string? WorkspaceName,
@@ -2011,7 +2020,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         int? MinimumAge,
         DateOnly? OpensAgainOn,
         string? FormStamp,
-        string? CallerSignUp);
+        string? CallerSignUp,
+        DateOnly? WaitingUntil = null);
 
     /// <summary>Any answer of the sign-up route: the accepted body, or a refusal's code with what it carries.</summary>
     private sealed record N9a1Answer(

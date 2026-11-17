@@ -274,9 +274,10 @@ public sealed class N9c5HealthStepDomainTests
         return found.HasDefaultValue && found.DefaultValue is bool value && value == expected;
     }
 
+    // Sign-up's date of birth, which the intake then corrects (T1a: a trainee's profile is never without one).
     private static ClientProfile Trainee() =>
         ClientProfile.CreateForHouseSignUp(
-            HouseId, TraineeUserId, HouseCoachUserId, "Lina", "Haddad", "lina.haddad@oakhall.example", null);
+            HouseId, TraineeUserId, HouseCoachUserId, "Lina", "Haddad", "lina.haddad@oakhall.example", new DateOnly(1990, 1, 1));
 
     /// <summary>A trainee who gave all three answers while their step was open (on Max), and a goal.</summary>
     private static ClientProfile TraineeWithStoredAnswers()

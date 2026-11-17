@@ -332,21 +332,27 @@ are the house's alone: a trigger refuses one for any other workspace.
 **CLI-024** Trainee sign-up v1 (`TraineeSignUp`; decisions 24, 25 and 34). `POST /api/auth/register/trainee` is
 public and lands in the house alone, whatever the request carries. It is closed (409 `trainee_sign_up_closed`,
 nothing stored) while no space is the house or either of CLI-023's two settings is empty; `GET` on the same address
-tells the public page open, full for the week or closed, and for a closed sign-up nothing else. It keeps Talk to
+tells the public page open, full for the week or closed, and for a closed sign-up nothing of the house. It keeps Talk to
 us's guards (WEB-002): antiforgery, a honeypot answered exactly as a sign-up that worked and kept nowhere, and a
 server-signed stamp of its own purpose refused inside three seconds and after a day; and a limit of its own,
 twenty an hour by source address. The age is checked on the house's day before any account is stored (the birthday
 itself is old enough; 409 `trainee_sign_up_age_not_met`), and nothing of a refused request is kept. The week is the
 house's calendar week in its own time, and its places are the sign-ups confirmed in it: a sign-up still waiting
 for its email holds none, so made-up addresses never fill a week. A full week takes no new form (409
-`trainee_sign_up_full`, with the day sign-up opens again; no waitlist), and the count and the place it allows are
+`trainee_sign_up_full`, with the day sign-up opens again), and the count and the place it allows are
 read and written under one lock, so the week's last place is given once. A new person gets an unconfirmed account,
 the acceptance of every document in force for a trainee (CLI-010) and a sign-up row holding the name and date of
 birth they typed, in one transaction, then the coach sign-up's confirmation email. The membership and the client
 profile are created when that email is confirmed, in the confirmation's transaction, which is when the place is
 taken: until then the house's staff see nobody and nothing can be attached to the person. A confirmation into a
-week that has filled, or a sign-up closed since, still confirms the email and leaves the sign-up waiting; the
-person then joins with the form while signed in, once there is room. The profile is self-directed (CLI-026) and
+week that has filled, or a sign-up closed since, still confirms the email and leaves the sign-up waiting for a
+place, marked with the moment the email was proven (T1a, D13): the waiting sign-ups are the line. On its hourly tick
+the Worker lets them in, oldest confirmation first, while sign-up is open and the week has room, under the same
+locks as a confirmation, with the name and date of birth the sign-up holds and the age checked again (one too young
+for the age in force stays waiting), and emails each person once ("Your place at TB Gym is open", a workspace notice
+keyed by the sign-up, ADR 0027). The person may also finish it at once with the form while signed in, sending no name
+or date: the sign-up's own are used. The status read tells a signed-in person whose sign-up waits, even while
+sign-up is closed, and the last house day it is kept (`waitingUntil`). The profile is self-directed (CLI-026) and
 names the house's Coach who joined first, or nobody while the house has none, and the trainee then waits for a
 coach (ADR 0026, CLI-012; notes plan N9d1b); its coach history starts with the reason `SignUp`. An email that already has an account signs in first (409 `existing_account_sign_in_required`) and then
 joins at once with only the new membership and profile, as an invitation does; a current client of another coach
@@ -355,19 +361,30 @@ and gets a new profile beside the ended one (CLI-016), once in a house week (409
 someone whose coaching the house ended, or who left while it had blocked their access, may not (409
 `trainee_sign_up_not_available`): coming back is then the house's invitation to give, so no block is undone by
 leaving (CLI-009). A former member of the house's team is refused too (409 `trainee_former_staff`). A self-directed
-trainee's intake keeps to the house's age. Free starts with the membership, in the same transaction (SUB-019).
+trainee's intake keeps to the house's age, the last age in force while that setting stands empty (E22), and their
+date of birth can be corrected but never emptied, by them or the staff (400 `intake`, "Your date of birth stays on
+your profile. Change it if it is wrong."; `CK_ClientProfiles_TraineeBirthDate` until the account is closed). Free
+starts with the membership, in the same transaction (SUB-019).
 
 **CLI-025** A house sign-up whose email is never confirmed is removed by the Worker after
-`TraineeSignUps:RemoveUnconfirmedAfterDays` days (2 by default, 1 to 90; housekeeping, not a house setting; a
-confirmation link works for one day and nothing sends a second, so the person signs up again afterwards): the
+`TraineeSignUps:RemoveUnconfirmedAfterDays` days (2 by default, 1 to 90; housekeeping, not a house setting),
+counted from the form or from the last confirmation link asked for since. A link works for one day, set in both
+hosts. Anybody may ask for a new one (`POST /api/auth/confirmation-link`, by address or by the id an expired link
+carried; and the password-recovery form sends it to an account still unconfirmed): the same 202 and the same work
+whoever is named, ten an hour by source address, and one link every two minutes and five a day to an account, for
+coaches and trainees alike (T1a). Once removed, the
 sign-up row goes with the name and date of birth it held, and the never-confirmed account is emptied, with no
 name, an address under a reserved domain no mail reaches, no password and every link spent, so the email can sign
 up afresh. The emptied account row stays, because the confirmation mail's history and any legal acceptance it
-recorded are append-only and name it. A sign-up whose email was confirmed while the week was full, and whose owner
-never came back for a place, is dropped the same way with its account left as it is. The sweep touches nothing
-else: no coach's account, no confirmed trainee. A confirmation, a signed-in join and the sweep take the sign-up's
-row lock first, so whichever comes first wins. It logs counts only. `TraineeSignUps:SweepEnabled` switches this sweep
-off alone: Free's renewal runs on the same tick regardless (SUB-019).
+recorded are append-only and name it. A sign-up whose email was confirmed and which waits for a place is kept
+`TraineeSignUps:RemoveWaitingAfterDays` days from its confirmation (90 by default, 1 to 365; L4), through the house
+day `waitingUntil` names, and then removed with its account left as it is. The sweep touches nothing else: no
+coach's account, no confirmed trainee. A confirmation, a signed-in join and the Worker's admission take the sign-up's
+row lock first, then the house's; the sweep takes the row lock alone, as it never touches the week's count; so
+whichever comes first wins. A waiting sign-up whose account has since come into the house another way (an
+invitation) is spent: the confirmation or the admission that finds it removes it. It logs counts only.
+`TraineeSignUps:SweepEnabled` switches the removal off alone: letting people in and Free's renewal run on the same
+tick regardless (D13, SUB-019).
 
 **CLI-026** A self-directed trainee is a client of the house who trains as their own coach (decision 25): the mark
 is on the profile, set at sign-up, and a trigger refuses it in any other workspace. They raise nothing on Coach
@@ -2440,8 +2457,12 @@ Production account-token composition also requires `DataProtection:KeyPath`; oth
 Worker could silently use different ephemeral key rings and reject every link the Worker minted.
 
 **NOT-029** Public password recovery answers identically for every address. The same status and the
-same body are returned whether or not the address belongs to an eligible account; both paths perform
-one index probe and one durable insert, so neither is measurably slower; the existing
+same body are returned whether or not the address belongs to an eligible account; every path performs
+one index probe, one count of the account's recent confirmation requests and one durable insert, so
+none is measurably slower; an account still unconfirmed is sent its confirmation link instead of reset
+instructions, under that link's own limit (CLI-025, T1a), and asking for a confirmation link again
+(`POST /api/auth/confirmation-link`, its own ten an hour by source address) holds to this rule in every
+word; the existing
 `RateLimitPolicies.PublicAuthentication` limit is unchanged; and no existence information reaches a
 log, a metric, a queue-visible error or a response when the provider or queue is unavailable. The
 unresolved request carries **no address, no digest of one and nothing reversible to one**, and

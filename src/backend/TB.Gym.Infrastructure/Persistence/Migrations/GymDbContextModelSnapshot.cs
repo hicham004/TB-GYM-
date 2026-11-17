@@ -1061,6 +1061,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_ClientProfiles_HeightCentimeters", "\"HeightCentimeters\" IS NULL OR (\"HeightCentimeters\" >= 50 AND \"HeightCentimeters\" <= 300)");
 
                             t.HasCheckConstraint("CK_ClientProfiles_ReleasedHasKeeper", "\"ReleasedAtUtc\" IS NULL OR \"AssignedCoachUserId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClientProfiles_TraineeBirthDate", "NOT \"IsSelfDirected\" OR \"AnonymisedAtUtc\" IS NOT NULL OR \"BirthDate\" IS NOT NULL");
                         });
                 });
 
@@ -10638,6 +10640,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("EmailConfirmedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("FirstName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -10683,6 +10688,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("TraineeSignUps", "tenancy", t =>
                         {
+                            t.HasCheckConstraint("CK_TraineeSignUps_EmailConfirmed", "\"EmailConfirmedAtUtc\" IS NULL OR (\"EmailConfirmedAtUtc\" >= \"RequestedAtUtc\" AND (\"ConfirmedAtUtc\" IS NULL OR \"EmailConfirmedAtUtc\" <= \"ConfirmedAtUtc\"))");
+
                             t.HasCheckConstraint("CK_TraineeSignUps_State", "(\"ConfirmedAtUtc\" IS NULL AND \"ClientProfileId\" IS NULL AND \"FirstName\" IS NOT NULL AND \"LastName\" IS NOT NULL AND \"BirthDate\" IS NOT NULL) OR (\"ConfirmedAtUtc\" IS NOT NULL AND \"ConfirmedAtUtc\" >= \"RequestedAtUtc\" AND \"ClientProfileId\" IS NOT NULL AND \"FirstName\" IS NULL AND \"LastName\" IS NULL AND \"BirthDate\" IS NULL)");
                         });
                 });
@@ -10911,7 +10918,7 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_NoticeMailRequests_Transport", "\"TransportAdapter\" IS NULL OR \"Status\" = 'Materialized'");
 
-                            t.HasCheckConstraint("CK_NoticeMailRequests_Vocabulary", "\"Kind\" IN ('ClientReleased', 'CoachDeparted', 'InvoiceIssued', 'InvoiceDueSoon', 'InvoiceOverdue') AND \"Status\" IN ('Pending', 'Processing', 'Materialized', 'Suppressed', 'DeadLettered')");
+                            t.HasCheckConstraint("CK_NoticeMailRequests_Vocabulary", "\"Kind\" IN ('ClientReleased', 'CoachDeparted', 'InvoiceIssued', 'InvoiceDueSoon', 'InvoiceOverdue', 'PlaceOpened') AND \"Status\" IN ('Pending', 'Processing', 'Materialized', 'Suppressed', 'DeadLettered')");
                         });
                 });
 

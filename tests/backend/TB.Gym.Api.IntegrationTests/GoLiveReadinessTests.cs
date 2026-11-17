@@ -447,8 +447,26 @@ public sealed class GoLiveReadinessTests
                 .GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<TB.Gym.Modules.Identity.ApplicationUser>>());
             var settings = scope.ServiceProvider.GetRequiredService<IOptions<TB.Gym.Modules.Tenancy.TraineeSignUpOptions>>().Value;
             Assert.AreEqual(
-                (2, true, 3_600),
-                (settings.RemoveUnconfirmedAfterDays, settings.SweepEnabled, settings.SweepIntervalSeconds));
+                (2, 90, true, 3_600),
+                (settings.RemoveUnconfirmedAfterDays, settings.RemoveWaitingAfterDays, settings.SweepEnabled, settings.SweepIntervalSeconds));
+            // The same tick lets waiting sign-ups in (T1a, D13), through the join a confirmation in the API takes, and
+            // emails each through the notice queue the Worker already sends.
+            Assert.IsInstanceOfType<TB.Gym.Infrastructure.Application.TraineeAdmission>(
+                scope.ServiceProvider.GetRequiredService<TB.Gym.Modules.Tenancy.ITraineeAdmission>());
+            Assert.IsNotNull(scope.ServiceProvider.GetRequiredService<TB.Gym.Infrastructure.Application.HouseJoin>());
+            Assert.IsNotNull(scope.ServiceProvider.GetRequiredService<TB.Gym.Modules.Tenancy.IWorkspaceNoticeMailDispatchService>());
+        }
+
+        // The days a confirmed sign-up is kept are the Worker's to read, at either end of their range.
+        foreach (var days in new[] { 1, 365 })
+        {
+            using var services = Worker(new Dictionary<string, string?>
+            {
+                ["TraineeSignUps:RemoveWaitingAfterDays"] = days.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            });
+            Assert.AreEqual(
+                days,
+                services.GetRequiredService<IOptions<TB.Gym.Modules.Tenancy.TraineeSignUpOptions>>().Value.RemoveWaitingAfterDays);
         }
 
         // Its entry point, on an empty content root so no appsettings file in the test output speaks for it.
@@ -495,8 +513,9 @@ public sealed class GoLiveReadinessTests
 
     /// <summary>
     /// The days a sign-up may wait and the sweep's interval are read when a host starts (notes plan N9a1): outside 1
-    /// to 90 days, or outside a minute to a day, the API refuses to start and the Worker's composition refuses its
-    /// settings, each naming the setting and never quoting its value.
+    /// to 90 days, outside 1 to 365 for one whose email is confirmed (T1a), or outside a minute to a day, the API
+    /// refuses to start and the Worker's composition refuses its settings, each naming the setting and never quoting
+    /// its value.
     /// </summary>
     [TestMethod]
     public void N9a1ATraineeSignUpSettingOutsideItsRangeRefusesStartup()
@@ -507,6 +526,10 @@ public sealed class GoLiveReadinessTests
                      ("TraineeSignUps:RemoveUnconfirmedAfterDays", "91"),
                      ("TraineeSignUps:RemoveUnconfirmedAfterDays", "-3"),
                      ("TraineeSignUps:RemoveUnconfirmedAfterDays", "365"),
+                     // The days a sign-up whose email is confirmed waits for a place (T1a): 1 to 365.
+                     ("TraineeSignUps:RemoveWaitingAfterDays", "0"),
+                     ("TraineeSignUps:RemoveWaitingAfterDays", "366"),
+                     ("TraineeSignUps:RemoveWaitingAfterDays", "-7"),
                      ("TraineeSignUps:SweepIntervalSeconds", "59"),
                      ("TraineeSignUps:SweepIntervalSeconds", "86401"),
                  })
@@ -528,6 +551,12 @@ public sealed class GoLiveReadinessTests
                 () => services.GetRequiredService<IOptions<TB.Gym.Modules.Tenancy.TraineeSignUpOptions>>().Value,
                 $"The Worker took {key} at {value}.");
             Assert.Contains(key, worker.Message);
+            if (key == "TraineeSignUps:RemoveWaitingAfterDays")
+            {
+                const string refusal = "TraineeSignUps:RemoveWaitingAfterDays must be a whole number of days from 1 to 365.";
+                Assert.Contains(refusal, api.Message);
+                Assert.Contains(refusal, worker.Message);
+            }
 
             // A zero is in the range's own words ("1 to 90"), so only the other values show none was quoted.
             if (value != "0")
@@ -550,6 +579,7 @@ public sealed class GoLiveReadinessTests
                  {
                      ("TraineeSignUps:RemoveUnconfirmedAfterDays", "a-fortnight"),
                      ("TraineeSignUps:RemoveUnconfirmedAfterDays", "2.5"),
+                     ("TraineeSignUps:RemoveWaitingAfterDays", "a-season"),
                      ("TraineeSignUps:SweepIntervalSeconds", "hourly"),
                      ("TraineeSignUps:SweepEnabled", "perhaps"),
                  })

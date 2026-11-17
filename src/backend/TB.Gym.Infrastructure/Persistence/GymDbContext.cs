@@ -554,6 +554,12 @@ public sealed partial class GymDbContext(
                 table.HasCheckConstraint(
                     "CK_ClientProfiles_ReleasedHasKeeper",
                     "\"ReleasedAtUtc\" IS NULL OR \"AssignedCoachUserId\" IS NOT NULL");
+                // T1a. A house trainee keeps the date of birth sign-up checked until their account is closed
+                // (CLI-024). Added NOT VALID by TraineeSignUpWaitingLine, so a row blanked before it does not stop
+                // the migration; every later write of such a row is held to it.
+                table.HasCheckConstraint(
+                    "CK_ClientProfiles_TraineeBirthDate",
+                    "NOT \"IsSelfDirected\" OR \"AnonymisedAtUtc\" IS NOT NULL OR \"BirthDate\" IS NOT NULL");
             });
             ConfigureAuditable(entity);
         });

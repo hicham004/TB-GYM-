@@ -109,6 +109,41 @@ public sealed class A2SessionTests
         await AssertTooManyAttemptsAsync(await RegisterAsync(client, "a2-limited@example.test"));
     }
 
+    /// <summary>
+    /// A confirmation link asked for again (trainee fix plan T1a) has an allowance of its own, ten an hour from one
+    /// network: the eleventh is refused with an hour's wait in the words of a limit that is not sign-in's, queues
+    /// nothing, and leaves sign-in's allowance alone.
+    /// </summary>
+    [TestMethod]
+    public async Task AConfirmationLinkAskedForAnEleventhTimeInAnHourIsRefusedWithAnHoursWaitAndLeavesSignInAlone()
+    {
+        Start();
+        using var client = CreateClient();
+        await RefreshCsrfAsync(client);
+        for (var attempt = 1; attempt <= 10; attempt++)
+        {
+            var asked = await AskForConfirmationLinkAsync(client, $"a2-link-{attempt}@example.test");
+            Assert.AreEqual(HttpStatusCode.Accepted, asked.StatusCode, $"Attempt {attempt}.");
+        }
+
+        var refused = await AskForConfirmationLinkAsync(client, "a2-link-11@example.test");
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        var body = await BodyAsync(refused);
+        Assert.AreEqual("too_many_requests", body.GetProperty("code").GetString());
+        Assert.AreEqual("Too many requests. Try again later.", body.GetProperty("message").GetString());
+        var retryAfter = refused.Headers.RetryAfter?.Delta
+            ?? throw new AssertFailedException("A refused request must say when to try again.");
+        Assert.IsTrue(
+            retryAfter > TimeSpan.FromMinutes(30) && retryAfter <= TimeSpan.FromHours(1),
+            $"Retry-After was {retryAfter}; the window is an hour.");
+        Assert.AreEqual(10L, await ActionMailRequestCountAsync(), "The refused request queued nothing.");
+
+        // Sign-in counts against an allowance of its own, untouched.
+        var signIn = await SignInAsync(client, "a2-link-nobody@example.test", Password);
+        Assert.AreEqual(HttpStatusCode.Unauthorized, signIn.StatusCode);
+        Assert.AreEqual("invalid_credentials", (await BodyAsync(signIn)).GetProperty("code").GetString());
+    }
+
     [TestMethod]
     public async Task KeepMeSignedInLastsThirtyDaysRenewedWhileUsedAndAnUntickedSignInStaysAnEightHourBrowserSession()
     {
@@ -282,6 +317,18 @@ public sealed class A2SessionTests
             "/api/auth/login",
             new { email, password, rememberMe },
             TestContext.CancellationToken);
+    }
+
+    private Task<HttpResponseMessage> AskForConfirmationLinkAsync(HttpClient client, string email) =>
+        client.PostAsJsonAsync("/api/auth/confirmation-link", new { email }, TestContext.CancellationToken);
+
+    private async Task<long> ActionMailRequestCountAsync()
+    {
+        await using var connection = new NpgsqlConnection(databaseConnection);
+        await connection.OpenAsync(TestContext.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """SELECT count(*) FROM identity."ActionMailRequests" """;
+        return (long)(await command.ExecuteScalarAsync(TestContext.CancellationToken))!;
     }
 
     private Task<HttpResponseMessage> MeAsync(HttpClient client) =>

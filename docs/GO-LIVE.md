@@ -127,8 +127,10 @@ web container after changing any of the three. Write the privacy note yourself; 
   age that may sign up. Before filling them, have the house's Coach accept their team invitation: a
   trainee's record names the Coach who had joined when their email was confirmed, else nobody: the trainee
   waits for a coach, nobody opens their training, and the Owner gives each one a coach one at a time. The Worker removes a sign-up whose email was never confirmed after
-  `TraineeSignUps:RemoveUnconfirmedAfterDays` days (2; 1 to 90, or neither process starts) (CLI-022 to CLI-025), and
-  renews each trainee's Free on the same hourly tick; `TraineeSignUps:SweepEnabled` switches off the removal alone.
+  `TraineeSignUps:RemoveUnconfirmedAfterDays` days (2; 1 to 90, or neither process starts), counted from the last
+  link asked for, and a confirmed one that waited for a place after `TraineeSignUps:RemoveWaitingAfterDays` days (90;
+  1 to 365; change it in both processes or neither, since the API tells the person the day) (CLI-022 to CLI-025); on the same hourly tick it lets waiting sign-ups in as places open, oldest first,
+  emailing each (D13), and renews each trainee's Free; `TraineeSignUps:SweepEnabled` switches off the removal alone.
 - **The house's library** (LIB-007): once the clips are bought and converted to MP4 or WebM, put them and their sheet
   (`exercises.csv`, the form `HouseLibraryCommand` and `ExerciseSheet` describe: a first line naming name, type,
   equipment, movement, muscles, instructions and clip) in one folder on the server, then check it with

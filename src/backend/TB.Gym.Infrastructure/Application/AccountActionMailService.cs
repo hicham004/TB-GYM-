@@ -114,10 +114,11 @@ internal sealed class AccountActionMailService(
         dbContext.AccountActionMailRequests.Add(request);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // Inline materialization is a development affordance and never applies to password recovery,
-        // in any environment. Doing it for recovery would make the known path measurably slower than
-        // the unknown one and would hand a caller a link for an address they only guessed at.
-        if (!ShouldDispatchInline(command.ActionKind))
+        // Inline materialization is a development affordance and never applies to password recovery or to
+        // a link asked for again, in any environment. Doing it for those would make the known path
+        // measurably slower than the unknown one and would hand a caller a link for an address they only
+        // guessed at.
+        if (!ShouldDispatchInline(command))
         {
             return new AccountActionMailEnqueueResult(request.Id, EmailAvailable: transport is not null);
         }
@@ -170,13 +171,15 @@ internal sealed class AccountActionMailService(
     /// adapter, which startup validation already refuses in Production — so there is no configuration
     /// a production deployment could get wrong here, and no flag anybody has to remember to turn off.
     /// <para>
-    /// Password recovery is excluded in every environment. Materializing it inline would make the
-    /// known-address path measurably slower than the unknown one, which is the enumeration difference
-    /// the rest of this design exists to remove.
+    /// Password recovery is excluded in every environment, and so is a confirmation link asked for
+    /// again or through recovery (T1a): only the link of a registration that just stored the account is
+    /// sent inline. Materializing the others inline would make the known-address path measurably slower
+    /// than the unknown one, which is the enumeration difference the rest of this design exists to remove.
     /// </para>
     /// </remarks>
-    private bool ShouldDispatchInline(AccountActionKind kind) =>
-        kind == AccountActionKind.ConfirmEmail &&
+    private bool ShouldDispatchInline(AccountActionMailCommand command) =>
+        command.ActionKind == AccountActionKind.ConfirmEmail &&
+        command.RequestSource is AccountActionMailSources.CoachRegistration or AccountActionMailSources.TraineeSignUp &&
         transport is CapturedActionEmailTransport;
 
     /// <summary>

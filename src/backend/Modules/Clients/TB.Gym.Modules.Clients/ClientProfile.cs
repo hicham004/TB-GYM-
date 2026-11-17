@@ -126,6 +126,9 @@ public sealed class ClientProfile : TenantEntity
     /// <summary>The reserved domain an anonymised record's address sits under: no mail can ever reach it.</summary>
     public const string ClosedAddressDomain = "closed.tbgym.invalid";
 
+    /// <summary>The refusal of an intake that would empty a house trainee's date of birth (T1a, CLI-024).</summary>
+    public const string BirthDateStaysSentence = "Your date of birth stays on your profile. Change it if it is wrong.";
+
     /// <summary>The address an anonymised record carries: unique to the record, and naming nobody.</summary>
     public static string ClosedAddress(Guid clientProfileId) => $"closed-{clientProfileId:N}@{ClosedAddressDomain}";
 
@@ -171,8 +174,8 @@ public sealed class ClientProfile : TenantEntity
     /// <summary>
     /// The profile of someone who signed up into the house (CLI-024): self-directed from its first day, with the
     /// name and date of birth they typed. Whether they are old enough was decided before this, against the house's
-    /// own age. <paramref name="assignedCoachUserId"/> is the house's Coach, or null while the house has none, and
-    /// the trainee then waits for one (CLI-024).
+    /// own age, and the date stays on the profile (T1a). <paramref name="assignedCoachUserId"/> is the house's Coach,
+    /// or null while the house has none, and the trainee then waits for one (CLI-024).
     /// </summary>
     public static ClientProfile CreateForHouseSignUp(
         Guid tenantId,
@@ -181,7 +184,7 @@ public sealed class ClientProfile : TenantEntity
         string firstName,
         string lastName,
         string email,
-        DateOnly? birthDate)
+        DateOnly birthDate)
     {
         var profile = CreateForAcceptedInvitation(
             tenantId,
@@ -211,6 +214,14 @@ public sealed class ClientProfile : TenantEntity
     {
         ArgumentNullException.ThrowIfNull(input);
         EnsureNotReleased();
+        // A house trainee's date of birth is what sign-up checked against the house's age (CLI-024, T1a): it can be
+        // corrected, never emptied, by the trainee or the staff. Refused even when an older row is already empty,
+        // so the write never meets the database's own check.
+        if (IsSelfDirected && input.BirthDate is null)
+        {
+            throw new ArgumentException(BirthDateStaysSentence);
+        }
+
         // What completing asked for stays (audit SEC-3): only the database's check said so before, as a
         // 500 for an update that left a field out. Refused before anything changes.
         if (OnboardingStatus == ClientOnboardingStatus.Completed &&

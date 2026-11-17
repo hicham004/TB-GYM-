@@ -41,7 +41,11 @@ changes and legal acceptances are append-only, so a profile made at sign-up coul
 and until confirmation the house's staff would read the name and email of somebody who may never have
 asked. **A place of the house's week is taken at that confirmation too**, under one advisory lock: a
 sign-up still waiting holds none, so made-up addresses cannot keep the week full, and a confirmation into
-a week that has filled leaves the sign-up waiting for the signed-in form. Someone already signed in has a
+a week that has filled leaves the sign-up waiting for a place. Amended by T1a (D13, 17 November 2026): the
+waiting sign-ups are a line, oldest confirmation first, which the Worker lets in on its hourly tick while sign-up
+is open and the week has room, under the same locks, checking the age again and emailing each person once (a
+workspace notice, ADR 0027); the person may also finish at once with the signed-in form, which then needs no name or
+date. A confirmed, waiting sign-up is kept `TraineeSignUps:RemoveWaitingAfterDays` days (90, L4). Someone already signed in has a
 confirmed account and joins at once, once in a week; an email that has an account signs in first (34).
 Whoever the house itself turned away (it ended their coaching, or they left while blocked) is not let back
 in by a sign-up: that stays the house's invitation. The consumer terms are a new
@@ -49,8 +53,9 @@ in by a sign-up: that stays the house's invitation. The consumer terms are a new
 the health intake consent is not asked at sign-up, since a trainee's health is asked only on Max (33).
 
 **A sign-up never confirmed is removed** by a Worker sweep after `TraineeSignUps:RemoveUnconfirmedAfterDays`
-days (2, since a confirmation link works for a day and nothing sends a second one; housekeeping, not the
-owner's figure): its row is deleted and its account emptied (no name, no
+days (2, since a confirmation link works for a day; housekeeping, not the owner's figure), counted since T1a from
+the last link asked for, because a link can now be asked for again (CLI-025): its row is deleted and its account
+emptied (no name, no
 address anyone can reach, no password, every link spent), which frees the email. The emptied account row
 stays, because its mail history and acceptances name it and are never deleted; it identifies nobody (CLI-025).
 
@@ -67,7 +72,9 @@ written. Their Health step opens only then (CLI-028).
 ## Consequences
 
 - Nothing opens by being deployed: the owner marks a space, then fills both settings in the app.
-- The public read tells a closed sign-up apart from nothing else: not whether a house exists, nor its name.
+- The public read tells a closed sign-up apart from nothing else to a stranger: not whether a house exists, nor its
+  name. Since T1a a signed-in person whose own sign-up waits is told that, and the last house day it is kept
+  (`waitingUntil`), and nothing more.
 - A coach's space never reads the house's rows, and database triggers keep the house's rows, and the
   self-directed mark, in the house alone; the mark cannot be cleared while the house holds anyone.
 - N9a2 built the screens on these routes: `/train` and `/train/sign-up` for a visitor or someone signed in,
@@ -96,4 +103,7 @@ marked; once a house, a setting, a sign-up, a self-directed profile or a consume
 its `Down` stops with "roll forward", since those are facts the earlier schema cannot hold. Since N9b1, `house set`
 also makes the house's Free plan, which `house clear` takes off sale but keeps, so `HouseFreePlan`'s own `Down` refuses
 first once a space has been marked. N9c3's `HousePrograms` reverts while no trainee has started a program; after that
-its `Down` stops with "roll forward" too.
+its `Down` stops with "roll forward" too. T1a's `TraineeSignUpWaitingLine` adds the email's moment to a sign-up, lets
+the guard trigger take it once, adds `PlaceOpened` to the notices and `CK_ClientProfiles_TraineeBirthDate` NOT VALID;
+its `Down` restores the guard and drops them while nobody has been let in by the Worker; once a `PlaceOpened` notice
+exists it stops with "roll forward".

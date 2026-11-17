@@ -273,6 +273,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         {
             """UPDATE tenancy."TraineeSignUps" SET "RequestedAtUtc" = "RequestedAtUtc" - interval '1 day' WHERE "Id" = @id""",
             """UPDATE tenancy."TraineeSignUps" SET "ConfirmedAtUtc" = "ConfirmedAtUtc" + interval '1 day' WHERE "Id" = @id""",
+            // The moment its email was proven is kept with the place it took (T1a).
+            """UPDATE tenancy."TraineeSignUps" SET "EmailConfirmedAtUtc" = NULL WHERE "Id" = @id""",
+            """UPDATE tenancy."TraineeSignUps" SET "EmailConfirmedAtUtc" = "EmailConfirmedAtUtc" - interval '1 minute' WHERE "Id" = @id""",
         })
         {
             var changed = await N9a1RefusedBySqlAsync(sql, ("id", confirmedRow.Id));
@@ -290,6 +293,36 @@ public sealed partial class Phase3TrainingWorkflowTests
             var edited = await N9a1RefusedBySqlAsync(sql, ("id", waitingRow.Id));
             Assert.AreEqual(("55000", "A sign-up can only be confirmed, once"), (edited.SqlState, edited.MessageText), sql);
         }
+
+        // ...or marked once with the moment its email was proven (T1a): never before its form, never with anything typed
+        // changed beside it, and once marked never moved, cleared, or edited after all.
+        var early = await N9a1RefusedBySqlAsync(
+            """UPDATE tenancy."TraineeSignUps" SET "EmailConfirmedAtUtc" = "RequestedAtUtc" - interval '1 minute' WHERE "Id" = @id""",
+            ("id", waitingRow.Id));
+        Assert.AreEqual(("23514", "CK_TraineeSignUps_EmailConfirmed"), (early.SqlState, early.ConstraintName));
+        var markedWithAName = await N9a1RefusedBySqlAsync(
+            """UPDATE tenancy."TraineeSignUps" SET "EmailConfirmedAtUtc" = "RequestedAtUtc" + interval '1 minute', "FirstName" = 'Somebody' WHERE "Id" = @id""",
+            ("id", waitingRow.Id));
+        Assert.AreEqual(("55000", "A sign-up can only be confirmed, once"), (markedWithAName.SqlState, markedWithAName.MessageText));
+        Assert.IsNull(await N9a1EmailConfirmedAtAsync(waitingRow.Id));
+        await Phase6ExecuteAsync(
+            """UPDATE tenancy."TraineeSignUps" SET "EmailConfirmedAtUtc" = "RequestedAtUtc" + interval '1 minute' WHERE "Id" = @id""",
+            ("id", waitingRow.Id));
+        var marked = await N9a1EmailConfirmedAtAsync(waitingRow.Id);
+        Assert.AreEqual((DateTimeOffset?)(await N9a1RequestedAtAsync(waitingRow.Id)).AddMinutes(1), marked);
+        foreach (var sql in new[]
+        {
+            """UPDATE tenancy."TraineeSignUps" SET "EmailConfirmedAtUtc" = "EmailConfirmedAtUtc" + interval '1 minute' WHERE "Id" = @id""",
+            """UPDATE tenancy."TraineeSignUps" SET "EmailConfirmedAtUtc" = NULL WHERE "Id" = @id""",
+            """UPDATE tenancy."TraineeSignUps" SET "FirstName" = 'Somebody' WHERE "Id" = @id""",
+            """UPDATE tenancy."TraineeSignUps" SET "BirthDate" = DATE '1980-01-01' WHERE "Id" = @id""",
+        })
+        {
+            var edited = await N9a1RefusedBySqlAsync(sql, ("id", waitingRow.Id));
+            Assert.AreEqual(("55000", "A sign-up can only be confirmed, once"), (edited.SqlState, edited.MessageText), sql);
+        }
+
+        Assert.AreEqual(marked, await N9a1EmailConfirmedAtAsync(waitingRow.Id));
 
         // A second waiting sign-up for the one account, in the house itself.
         var twice = await N9a1RefusedBySqlAsync(N9a1InsertSignUpSql, ("tenant", house.TenantId), ("user", waiting.UserId!.Value));
@@ -795,14 +828,18 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     [TestMethod]
-    public async Task N9a1TheSweepRemovesASignUpConfirmedIntoAFullWeekThatNeverCameBackAndLeavesItsAccountAsItWas()
+    public async Task N9a1TheSweepKeepsASignUpConfirmedIntoAFullWeekThroughItsLastDayThenRemovesItAndLeavesItsAccountAsItWas()
     {
         // A whole minute on a Monday morning in Beirut: the house's week runs from the 2nd to the 9th of November.
         RequiredTestClock.Set(new DateTimeOffset(2026, 11, 2, 7, 0, 0, TimeSpan.Zero));
         const string joinedEmail = "n9a1-kept-account-first@example.test";
         const string email = "n9a1-kept-account-second@example.test";
         using var house = await N9a1OpenHouseAsync("kept-account", signUpsPerWeek: "1");
-        var days = RequiredFactory.Services.GetRequiredService<IOptions<TraineeSignUpOptions>>().Value.RemoveUnconfirmedAfterDays;
+        var options = RequiredFactory.Services.GetRequiredService<IOptions<TraineeSignUpOptions>>().Value;
+        Assert.AreEqual(
+            (2, 90),
+            (options.RemoveUnconfirmedAfterDays, options.RemoveWaitingAfterDays),
+            "The test host sweeps on the default days.");
 
         // Two forms while the week's one place is free. The first confirms and takes it; the second's link then
         // confirms their email into a full week, and their sign-up waits for a place.
@@ -816,6 +853,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             await N9a1ConfirmAsync(first, (await RequiredJsonAsync<N9a1Answer>(firstResponse)).DevelopmentConfirmationUrl!),
             HttpStatusCode.NoContent);
         RequiredTestClock.Advance(TimeSpan.FromHours(5));
+        var confirmedAt = RequiredTestClock.UtcNow;
         await AssertStatusAsync(
             await N9a1ConfirmAsync(second, (await RequiredJsonAsync<N9a1Answer>(secondResponse)).DevelopmentConfirmationUrl!),
             HttpStatusCode.NoContent);
@@ -827,6 +865,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsEmpty(waiting.Profiles);
         var row = waiting.SignUps.Single();
         Assert.IsNull(row.ConfirmedAtUtc);
+        Assert.AreEqual((DateTimeOffset?)confirmedAt, await N9a1EmailConfirmedAtAsync(row.Id));
         var account = await N9a1AccountAsync(userId);
         Assert.AreEqual((email, email, true, true), (account.Email, account.UserName, account.HasPassword, account.EmailConfirmed));
         Assert.IsNull(account.LockoutEnd);
@@ -835,13 +874,29 @@ public sealed partial class Phase3TrainingWorkflowTests
         var joinedAccount = await N9a1AccountAsync(joinedBefore.UserId!.Value);
         Assert.AreEqual(2, await N9a1SignUpRowsAsync());
 
-        // The days are counted from the form, not from the confirmation. To the second they are not over.
-        RequiredTestClock.Set(requestedAt.AddDays(days));
+        // E17: the days a form waits for its link are not a confirmed sign-up's. Past them, and a month on, the sign-up
+        // waiting for a place is kept, and its owner is told until when.
+        foreach (var at in new[] { requestedAt.AddDays(options.RemoveUnconfirmedAfterDays).AddSeconds(1), confirmedAt.AddDays(30) })
+        {
+            RequiredTestClock.Set(at);
+            Assert.AreEqual(new TraineeSignUpSweepResult(0, 0), await N9a1SweepAsync(), $"{at:u}");
+            Assert.AreEqual(row, (await N9a1PersonAsync(email)).SignUps.Single(), $"{at:u}");
+        }
+
+        // Kept ninety days from the confirmation: to Sunday 31 January 2027, the house's day.
+        await N9a1SignInAsync(second, email);
+        var kept = await N9a1StatusAsync(second);
+        Assert.AreEqual(
+            ("Open", (string?)"Waiting", (DateOnly?)new DateOnly(2027, 1, 31)),
+            (kept.Status, kept.CallerSignUp, kept.WaitingUntil));
+
+        // The last second of that day in Beirut, 23:59:59: still kept.
+        RequiredTestClock.Set(new DateTimeOffset(2027, 1, 31, 21, 59, 59, TimeSpan.Zero));
         Assert.AreEqual(new TraineeSignUpSweepResult(0, 0), await N9a1SweepAsync());
         Assert.AreEqual(row, (await N9a1PersonAsync(email)).SignUps.Single());
 
-        // A second later the sign-up has waited longer than the days and nobody came back for it: the row goes.
-        RequiredTestClock.Advance(TimeSpan.FromSeconds(1));
+        // Midnight in Beirut, Monday 1 February: its last day is over, nobody came back for it, and the row goes.
+        RequiredTestClock.Set(new DateTimeOffset(2027, 1, 31, 22, 0, 0, TimeSpan.Zero));
         Assert.AreEqual(new TraineeSignUpSweepResult(1, 0), await N9a1SweepAsync());
         Assert.AreEqual(1, await N9a1SignUpRowsAsync(), "Only the confirmed sign-up, the week's fact, is left.");
 
@@ -867,14 +922,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(new TraineeSignUpSweepResult(0, 0), await N9a1SweepAsync());
 
         // The person signs in with the email and password they chose, belongs to no coaching space, and no
-        // sign-up of theirs waits any more.
+        // sign-up of theirs waits any more: the week is open, and nothing is said of them.
         await N9a1SignInAsync(second, email);
         Assert.IsEmpty(await RequiredJsonAsync<N9a1Membership[]>(await second.GetAsync("/api/tenants")));
         var told = await N9a1StatusAsync(second);
-        Assert.AreEqual(("Full", (string?)null), (told.Status, told.CallerSignUp));
+        Assert.AreEqual(("Open", (string?)null, (DateOnly?)null), (told.Status, told.CallerSignUp, told.WaitingUntil));
 
-        // And the account is theirs to sign up with: the next house week, signed in, they join on a row of its own.
-        RequiredTestClock.Set(new DateTimeOffset(2026, 11, 9, 7, 0, 0, TimeSpan.Zero));
+        // And the account is theirs to sign up with: signed in, typing the form again, they join on a row of its own.
         var response = await N9a1SignUpAsync(second, email, "Tarek", "Abboud", "1989-04-27", withPassword: false);
         await AssertStatusAsync(response, HttpStatusCode.OK);
         var joined = await N9a1PersonAsync(email);
@@ -883,9 +937,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreNotEqual(row.Id, joined.SignUps.Single().Id);
         Assert.AreEqual(joined.Profiles.Single().Id, joined.SignUps.Single().ClientProfileId);
 
-        // The sweep said how many, and nothing of who.
+        // The sweep said how many, in the words for a sign-up that waited for a place, and nothing of who.
         var log = RequiredEveryLogLine.Text;
-        Assert.Contains("Trainee sign-up sweep: 1 sign-ups never confirmed were removed.", log);
+        Assert.Contains("Trainee sign-up sweep: 1 sign-ups that waited for a place past their last day were removed.", log);
+        Assert.DoesNotContain("sign-ups never confirmed were removed", log);
         foreach (var secret in new[] { "n9a1-kept-account-first", "n9a1-kept-account-second", "Tarek", "Abboud", "Sfeir", "1989-04-27", "1992-10-09" })
         {
             Assert.DoesNotContain(secret, log, StringComparison.OrdinalIgnoreCase, $"The log holds '{secret}'.");
@@ -1738,6 +1793,17 @@ public sealed partial class Phase3TrainingWorkflowTests
         return await context.TraineeSignUps.IgnoreQueryFilters().AsNoTracking()
             .Where(item => item.Id == signUpId)
             .Select(item => item.RequestedAtUtc)
+            .SingleAsync();
+    }
+
+    /// <summary>When a sign-up's email was proven through its link (T1a), as the row holds it.</summary>
+    private async Task<DateTimeOffset?> N9a1EmailConfirmedAtAsync(Guid signUpId)
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+        return await context.TraineeSignUps.IgnoreQueryFilters().AsNoTracking()
+            .Where(item => item.Id == signUpId)
+            .Select(item => item.EmailConfirmedAtUtc)
             .SingleAsync();
     }
 

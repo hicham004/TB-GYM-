@@ -891,8 +891,9 @@ internal sealed class ClientProfileApplicationService(
 
     /// <summary>
     /// A self-directed trainee's date of birth keeps to the age the house asked at sign-up (CLI-024): an intake
-    /// that changes it to a younger one is refused, in the house's own words. Null for anyone else, and for an
-    /// unchanged or emptied date, which the profile's own rule weighs.
+    /// that changes it to a younger one is refused, in the house's own words, against the age last in force when
+    /// the setting stands empty (E22). Null for anyone else, and for an unchanged or emptied date, which the
+    /// profile's own rule refuses (T1a).
     /// </summary>
     private async Task<string?> HouseAgeRefusalAsync(
         ClientProfile profile,

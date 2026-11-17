@@ -84,6 +84,12 @@ public static class IdentityEndpoints
             .RequireRateLimiting(RateLimitPolicies.PublicAuthentication)
             .WithName("ForgotPassword")
             .Produces<EmailActionResponse>(StatusCodes.Status202Accepted);
+        // One policy per route, and this one is tighter than PublicAuthentication's: ten an hour by source address.
+        group.MapPost("/confirmation-link", RequestConfirmationLinkAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.ConfirmationLink)
+            .WithName("RequestConfirmationLink")
+            .Produces<EmailActionResponse>(StatusCodes.Status202Accepted);
         group.MapPost("/reset-password", ResetPasswordAsync)
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.PublicAuthentication)
@@ -311,7 +317,7 @@ public static class IdentityEndpoints
         HttpContext context,
         IAntiforgery antiforgery,
         UserManager<ApplicationUser> userManager,
-        IAccountActionMailScheduler actionMail,
+        IConfirmationLinkRequests links,
         CancellationToken cancellationToken)
     {
         await antiforgery.ValidateRequestAsync(context);
@@ -319,14 +325,10 @@ public static class IdentityEndpoints
             ? null
             : request.Email.Trim().ToLowerInvariant();
         var user = email is null ? null : await userManager.FindByEmailAsync(email);
-        var isEligible = user is not null && user.EmailConfirmed && !user.IsPlatformBlocked;
 
-        var dispatch = await actionMail.RequestAsync(
-            new AccountActionMailCommand(
-                isEligible ? user!.Id : null,
-                AccountActionKind.ResetPassword,
-                AccountActionMailSources.PublicPasswordRecovery),
-            cancellationToken);
+        // Reset instructions for a confirmed account; for one still waiting for its confirmation, the link that
+        // confirms it, under that link's own limit (T1a). The same work and the same answer either way.
+        var dispatch = await links.RecoverAsync(user, cancellationToken);
 
         // Whether email is off is a fact about the deployment, the same for every address, so saying
         // it tells a caller nothing about the account they asked for.
@@ -334,6 +336,38 @@ public static class IdentityEndpoints
             dispatch.EmailAvailable
                 ? "If the account is eligible, password reset instructions have been queued."
                 : "Email is off on this server, so no reset instructions can be sent.",
+            null,
+            dispatch.EmailAvailable));
+    }
+
+    /// <summary>
+    /// A confirmation link asked for again (T1a): by the address typed, or by the account id an expired link
+    /// carried. The same answer and the same work whoever is named, as password recovery: one lookup, one count and
+    /// one durable request, which names the account only when it is still unconfirmed, not blocked and under its own
+    /// limit. Never a development link, in any environment.
+    /// </summary>
+    private static async Task<IResult> RequestConfirmationLinkAsync(
+        ConfirmationLinkRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        UserManager<ApplicationUser> userManager,
+        IConfirmationLinkRequests links,
+        CancellationToken cancellationToken)
+    {
+        await antiforgery.ValidateRequestAsync(context);
+        var email = string.IsNullOrWhiteSpace(request.Email)
+            ? null
+            : request.Email.Trim().ToLowerInvariant();
+        // One lookup whoever asks; an empty id finds nobody, as an unknown address does.
+        var user = email is not null
+            ? await userManager.FindByEmailAsync(email)
+            : await userManager.FindByIdAsync((request.UserId ?? Guid.Empty).ToString());
+        var dispatch = await links.ResendAsync(user, cancellationToken);
+
+        return Results.Accepted(value: new EmailActionResponse(
+            dispatch.EmailAvailable
+                ? ConfirmationLinkQueued
+                : "Email is off on this server, so no confirmation link can be sent.",
             null,
             dispatch.EmailAvailable));
     }
@@ -484,6 +518,10 @@ public static class IdentityEndpoints
 
     private const string InvalidLinkCode = "invalid_or_expired_token";
 
+    /// <summary>The one answer to a confirmation link asked for again, whoever was named (T1a).</summary>
+    internal const string ConfirmationLinkQueued =
+        "If that account is still waiting to be confirmed, a new link is on its way. It works for one day.";
+
     private static IResult InvalidConfirmationLink() =>
         Results.Json(
             new { code = InvalidLinkCode, message = "This confirmation link has expired or was already used." },
@@ -525,6 +563,9 @@ public sealed record CsrfResponse(string Token);
 public sealed record ConfirmEmailRequest(Guid UserId, string Code);
 
 public sealed record ForgotPasswordRequest(string Email);
+
+/// <summary>A confirmation link asked for again: by the address, or by the account id an expired link carried.</summary>
+public sealed record ConfirmationLinkRequest(string? Email, Guid? UserId);
 
 public sealed record ResetPasswordRequest(Guid UserId, string Code, string NewPassword);
 

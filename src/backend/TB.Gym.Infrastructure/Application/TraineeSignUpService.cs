@@ -2,6 +2,7 @@ using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.Clients;
 using TB.Gym.Modules.Identity;
@@ -64,8 +65,9 @@ internal static class HouseReader
                 cancellationToken);
 
     /// <summary>
-    /// The age the house asks of someone signing up, for a workspace that is the house and has filled it; null
-    /// anywhere else, where the platform's own adults-only check stands alone.
+    /// The age a trainee's profile keeps to, for a workspace that is the house: the age in force, or while the admin
+    /// has emptied that setting the last age it held (E22, T1a), so emptying it never lowers the bar to the
+    /// platform's 18. Null anywhere else, and in a house that never had one, where the adults-only check stands alone.
     /// </summary>
     public static async Task<int?> MinimumSignUpAgeAsync(
         GymDbContext dbContext,
@@ -75,9 +77,23 @@ internal static class HouseReader
         var isHouse = await dbContext.Tenants
             .AsNoTracking()
             .AnyAsync(tenant => tenant.Id == tenantId && tenant.IsHouse, cancellationToken);
-        return isHouse
-            ? (await SettingsAsync(dbContext, tenantId, cancellationToken)).MinimumSignUpAge
-            : null;
+        if (!isHouse)
+        {
+            return null;
+        }
+
+        // The newest change that holds a value: the setting itself while it is filled, its last value once emptied.
+        var lastInForce = await dbContext.HouseSettingChanges
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(change =>
+                change.TenantId == tenantId &&
+                change.Setting == HouseSetting.MinimumSignUpAge &&
+                change.Value != null)
+            .OrderByDescending(change => change.Sequence)
+            .Select(change => change.Value)
+            .FirstOrDefaultAsync(cancellationToken);
+        return HouseSettingRule.Number(lastInForce);
     }
 
     /// <summary>
@@ -112,7 +128,8 @@ internal static class HouseReader
 /// and joins at once.
 /// <para>
 /// Locks, always in this order: the account's own waiting sign-up row, then the house's advisory lock. A
-/// confirmation, a signed-in join and the sweep all start with the row, so no two of them can wait on each other.
+/// confirmation, a signed-in join, the sweep and the Worker's admission all start with the row, so no two of them
+/// can wait on each other (<see cref="HouseJoin"/>).
 /// </para>
 /// <para>
 /// A log line names a reason code or an id, never a name, an email or a date of birth.
@@ -127,7 +144,8 @@ internal sealed class TraineeSignUpService(
     IClock clock,
     ICurrentUser currentUser,
     IMutableTenantContext tenantContext,
-    HouseFreePlan freePlan,
+    HouseJoin houseJoin,
+    IOptions<TraineeSignUpOptions> signUpOptions,
     ILogger<TraineeSignUpService> logger)
     : ITraineeSignUpService
 {
@@ -137,13 +155,11 @@ internal sealed class TraineeSignUpService(
     /// </summary>
     internal const long SignUpLockKey = 0x5442_484F_5553_4531L;
 
-    private static readonly Action<ILogger, Exception?> LogFreeNameTaken =
-        LoggerMessage.Define(
-            LogLevel.Warning,
-            new EventId(6415, "TraineeFreePlanNameTaken"),
-            "A trainee joined the house without Free: the house sells a plan of its own under Free's name. The Free plan sweep starts it once that plan is renamed.");
-
     private const string BirthDateMissing = "Enter your date of birth.";
+
+    private const string FirstNameMissing = "First name is required and cannot exceed 100 characters.";
+
+    private const string LastNameMissing = "Last name is required and cannot exceed 100 characters.";
 
     private const string BirthDateOutOfRange = "Check the year of your date of birth.";
 
@@ -170,11 +186,19 @@ internal sealed class TraineeSignUpService(
         var settings = await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken);
         if (!TraineeSignUpRule.IsOpenFor(settings))
         {
-            return new TraineeSignUpStatusView(TraineeSignUpStatus.Closed);
+            // Closed says nothing of the house to a stranger, and to the person signed in only their own waiting
+            // sign-up, so the page can tell them it is kept (T1a).
+            var waiting = await CallerSignUpAsync(house, cancellationToken);
+            return waiting.Kind == TraineeCallerSignUp.Waiting
+                ? new TraineeSignUpStatusView(
+                    TraineeSignUpStatus.Closed,
+                    CallerSignUp: TraineeCallerSignUp.Waiting,
+                    WaitingUntil: waiting.WaitingUntil)
+                : new TraineeSignUpStatusView(TraineeSignUpStatus.Closed);
         }
 
         var now = clock.UtcNow;
-        var week = WeekOf(house, now);
+        var week = HouseJoin.WeekOf(house, now);
         var taken = await HouseReader.ConfirmedBetweenAsync(
             dbContext,
             house.Id,
@@ -182,6 +206,7 @@ internal sealed class TraineeSignUpService(
             week.EndsAtUtc,
             cancellationToken);
         var status = TraineeSignUpRule.Status(hasHouse: true, settings, taken);
+        var caller = await CallerSignUpAsync(house, cancellationToken);
         return new TraineeSignUpStatusView(
             status,
             house.Name,
@@ -189,7 +214,8 @@ internal sealed class TraineeSignUpService(
             settings.MinimumSignUpAge,
             status == TraineeSignUpStatus.Full ? week.EndsOnExclusive : null,
             status == TraineeSignUpStatus.Open ? stamps.Issue(now) : null,
-            await CallerSignUpAsync(house.Id, cancellationToken));
+            caller.Kind,
+            caller.WaitingUntil);
     }
 
     public async Task<TraineeRegistrationResult> RegisterAsync(
@@ -219,6 +245,8 @@ internal sealed class TraineeSignUpService(
         }
 
         var signedInUserId = currentUser.UserId;
+        // Someone signed in whose own sign-up waits may send no name and no date: theirs is used (T1a), and the
+        // request is weighed once it is found, under the locks.
         var errors = Validate(request, email, newAccount: signedInUserId is null);
         if (errors.Count > 0)
         {
@@ -289,9 +317,7 @@ internal sealed class TraineeSignUpService(
     /// sign-up when it has one, so they never deadlock and never both act. Runs inside the caller's transaction.
     /// </summary>
     public Task LockPendingAsync(Guid userId, CancellationToken cancellationToken) =>
-        dbContext.Database.ExecuteSqlAsync(
-            $"""SELECT 1 FROM tenancy."TraineeSignUps" WHERE "UserId" = {userId} AND "ConfirmedAtUtc" IS NULL FOR UPDATE /* trainee-sign-up */""",
-            cancellationToken);
+        houseJoin.LockWaitingAsync(userId, cancellationToken);
 
     /// <summary>
     /// The email was confirmed: the account's waiting sign-up, when it has one, takes a place of the house's week
@@ -301,8 +327,8 @@ internal sealed class TraineeSignUpService(
     /// <remarks>
     /// The place is given here, under the house's lock, and only while sign-up is open and the week has room. A
     /// confirmation into a week that has filled, or into a sign-up closed since, still confirms the email and
-    /// leaves the sign-up waiting: the person joins with the signed-in form once there is room, and the sweep
-    /// drops a waiting sign-up nobody came back for.
+    /// leaves the sign-up waiting, marked with the moment (T1a): that is the person's turn in the line the Worker
+    /// lets in as places open (D13), and where the days it is kept are counted from.
     /// </remarks>
     public async Task CompleteAsync(ApplicationUser user, CancellationToken cancellationToken)
     {
@@ -313,23 +339,38 @@ internal sealed class TraineeSignUpService(
                 item => item.UserId == user.Id && item.ConfirmedAtUtc == null,
                 cancellationToken);
         // An account the platform blocked joins nothing, as the signed-in form refuses it too; its sign-up waits
-        // and is swept.
+        // unmarked, and the Worker passes it over until it is swept.
         if (signUp is null || user.IsPlatformBlocked)
         {
             return;
         }
 
         tenantContext.SetTenant(signUp.TenantId);
+        var now = clock.UtcNow;
+        // The first tap of the link sets the moment; a later one keeps it.
+        signUp.MarkEmailConfirmed(now);
         await LockHouseAsync(cancellationToken);
         var house = await HouseReader.FindAsync(dbContext, cancellationToken);
         if (house is null || house.Id != signUp.TenantId)
         {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        // A waiting sign-up belongs to an account its own form made, with no place in the house. A membership of the
+        // house now came another way (an invitation), so the sign-up is spent and removed, as the Worker's admission
+        // removes one (T1a): whether the person is still here or has left, it never lets them in again.
+        if (await dbContext.TenantMemberships.AnyAsync(
+                membership => membership.TenantId == house.Id && membership.UserId == user.Id,
+                cancellationToken))
+        {
+            dbContext.TraineeSignUps.Remove(signUp);
+            await dbContext.SaveChangesAsync(cancellationToken);
             return;
         }
 
         var settings = await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken);
-        var now = clock.UtcNow;
-        var week = WeekOf(house, now);
+        var week = HouseJoin.WeekOf(house, now);
         if (!TraineeSignUpRule.IsOpenFor(settings) ||
             await HouseReader.ConfirmedBetweenAsync(
                 dbContext,
@@ -338,24 +379,27 @@ internal sealed class TraineeSignUpService(
                 week.EndsAtUtc,
                 cancellationToken) >= settings.SignUpsPerWeek)
         {
+            await dbContext.SaveChangesAsync(cancellationToken);
             return;
         }
 
-        var (membership, standing) = await MembershipAsync(house.Id, user, cancellationToken);
+        var (membership, standing) = await houseJoin.StandingAsync(house.Id, user, cancellationToken);
         if (standing != HouseStanding.MayJoin)
         {
-            // The account became part of the house another way since it signed up. The waiting sign-up has
-            // nothing left to do, and the sweep drops it without touching the account.
+            // A profile of the house reached the person another way since they signed up (an invitation not yet
+            // accepted names their email): the sign-up waits, the Worker passes it over, and the sweep drops it in time.
+            await dbContext.SaveChangesAsync(cancellationToken);
             return;
         }
 
-        var profile = await JoinAsync(
+        // Read before the place is given, which empties the row's typed details.
+        var profile = await houseJoin.JoinAsync(
             house.Id,
             user,
             membership,
             signUp.FirstName!,
             signUp.LastName!,
-            signUp.BirthDate,
+            signUp.BirthDate!.Value,
             now,
             cancellationToken);
         signUp.Confirm(profile.Id, now);
@@ -412,10 +456,51 @@ internal sealed class TraineeSignUpService(
             return Outcome.Of(TraineeRegistrationStatus.Closed, email);
         }
 
+        // Someone signed in whose own sign-up waits finishes it with what it holds (T1a): a name or a date the
+        // request leaves out is the waiting sign-up's, read under its lock, and the age is checked again below.
+        var firstName = request.FirstName;
+        var lastName = request.LastName;
+        var typedBirthDate = request.BirthDate;
+        if (signedInUserId is { } waitingUserId &&
+            (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) || typedBirthDate is null))
+        {
+            var waiting = await dbContext.TraineeSignUps
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(signUp =>
+                    signUp.TenantId == house.Id &&
+                    signUp.UserId == waitingUserId &&
+                    signUp.ConfirmedAtUtc == null)
+                .Select(signUp => new { signUp.FirstName, signUp.LastName, signUp.BirthDate })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (waiting is not null)
+            {
+                firstName = string.IsNullOrWhiteSpace(firstName) ? waiting.FirstName : firstName;
+                lastName = string.IsNullOrWhiteSpace(lastName) ? waiting.LastName : lastName;
+                typedBirthDate ??= waiting.BirthDate;
+            }
+
+            var missing = MissingDetails(firstName, lastName, typedBirthDate);
+            if (missing.Count > 0)
+            {
+                // Nothing waits because the place was already given (the Worker, a link tapped late, or a second
+                // tap that lost the race): answered as a second join is, which the screen reads as done.
+                if (waiting is null &&
+                    await userManager.FindByIdAsync(waitingUserId.ToString()) is { } caller &&
+                    (await houseJoin.StandingAsync(house.Id, caller, cancellationToken)).Standing ==
+                        HouseStanding.AlreadyPart)
+                {
+                    return Outcome.Of(TraineeRegistrationStatus.AlreadyJoined, email);
+                }
+
+                return new Outcome(new TraineeRegistrationResult(TraineeRegistrationStatus.Invalid, email, Errors: missing));
+            }
+        }
+
         // The age check, before any account is stored. Nothing of an under-age request is kept.
-        var week = WeekOf(house, now);
+        var week = HouseJoin.WeekOf(house, now);
         var minimumAge = settings.MinimumSignUpAge!.Value;
-        var birthDate = request.BirthDate!.Value;
+        var birthDate = typedBirthDate!.Value;
         switch (TraineeSignUpRule.CheckBirthDate(birthDate, minimumAge, week.Today))
         {
             case TraineeBirthDateCheck.OutOfRange:
@@ -436,7 +521,7 @@ internal sealed class TraineeSignUpService(
             week.StartsAtUtc,
             week.EndsAtUtc,
             cancellationToken) >= settings.SignUpsPerWeek;
-        var names = TraineeSignUpRule.NormalizeNames(request.FirstName, request.LastName);
+        var names = TraineeSignUpRule.NormalizeNames(firstName, lastName);
         if (signedInUserId is { } userId)
         {
             return await JoinSignedInAsync(
@@ -547,7 +632,7 @@ internal sealed class TraineeSignUpService(
             return Outcome.Of(TraineeRegistrationStatus.WrongSignedInAccount, email);
         }
 
-        var (membership, standing) = await MembershipAsync(houseId, user, cancellationToken);
+        var (membership, standing) = await houseJoin.StandingAsync(houseId, user, cancellationToken);
         switch (standing)
         {
             case HouseStanding.AlreadyPart:
@@ -593,7 +678,7 @@ internal sealed class TraineeSignUpService(
             return Outcome.Of(TraineeRegistrationStatus.LegalAcceptanceRequired, email);
         }
 
-        var profile = await JoinAsync(
+        var profile = await houseJoin.JoinAsync(
             houseId,
             user,
             membership,
@@ -627,188 +712,68 @@ internal sealed class TraineeSignUpService(
     }
 
     /// <summary>
-    /// The person's one membership row in the house, and where they stand: whoever is part of it today is
-    /// refused; a former coach or owner of its team is refused, since their one row is a team member's; a former
-    /// client whose coaching the house ended, or who left while the house had blocked their access, is refused,
-    /// since coming back is then the house's choice (an invitation, CLI-016), never the person's own; a former
-    /// client who simply left rejoins on the row they had (ADR 0027); and anybody else may join.
-    /// </summary>
-    private async Task<(TenantMembership? Membership, HouseStanding Standing)> MembershipAsync(
-        Guid houseId,
-        ApplicationUser user,
-        CancellationToken cancellationToken)
-    {
-        var membership = await dbContext.TenantMemberships.SingleOrDefaultAsync(
-            item => item.TenantId == houseId && item.UserId == user.Id,
-            cancellationToken);
-        // Only a current profile is the person's: an ended one stays as it is.
-        var hasProfile = await dbContext.ClientProfiles.AnyAsync(
-            profile => profile.ReleasedAtUtc == null &&
-                (profile.UserId == user.Id || profile.NormalizedEmail == user.NormalizedEmail),
-            cancellationToken);
-        if (hasProfile)
-        {
-            return (membership, HouseStanding.AlreadyPart);
-        }
-
-        if (membership is null)
-        {
-            return (null, HouseStanding.MayJoin);
-        }
-
-        if (membership.Status != MembershipStatus.Removed)
-        {
-            return (membership, HouseStanding.AlreadyPart);
-        }
-
-        if (membership.Role != TenantRole.Client)
-        {
-            return (membership, HouseStanding.FormerStaff);
-        }
-
-        // The block is frozen on the ended record as it stood when the relationship ended (ADR 0027).
-        var ended = await dbContext.ClientProfiles
-            .AsNoTracking()
-            .Where(profile => profile.UserId == user.Id && profile.ReleasedAtUtc != null)
-            .OrderByDescending(profile => profile.ReleasedAtUtc)
-            .ThenByDescending(profile => profile.Id)
-            .Select(profile => new { profile.Id, profile.IsCoachBlocked })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (ended is not null &&
-            (ended.IsCoachBlocked ||
-             await dbContext.ClientRelationshipEvents.AsNoTracking().AnyAsync(
-                 item => item.ClientProfileId == ended.Id &&
-                         item.EventType == ClientRelationshipEventType.Released,
-                 cancellationToken)))
-        {
-            return (membership, HouseStanding.EndedByTheHouse);
-        }
-
-        return (membership, HouseStanding.MayJoin);
-    }
-
-    /// <summary>
-    /// The membership, the self-directed profile and the first entry of its coach history, added to the caller's
-    /// unit of work. The record names the house's Coach, or nobody while the house has none (ADR 0026, CLI-024).
-    /// </summary>
-    private async Task<ClientProfile> JoinAsync(
-        Guid houseId,
-        ApplicationUser user,
-        TenantMembership? membership,
-        string firstName,
-        string lastName,
-        DateOnly? birthDate,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var coachUserId = await HouseCoachAsync(houseId, cancellationToken);
-        var profile = ClientProfile.CreateForHouseSignUp(
-            houseId,
-            user.Id,
-            coachUserId,
-            firstName,
-            lastName,
-            user.Email!,
-            birthDate);
-        if (membership is not null)
-        {
-            membership.RejoinAsClient();
-        }
-        else
-        {
-            dbContext.TenantMemberships.Add(TenantMembership.Create(houseId, user.Id, TenantRole.Client));
-        }
-
-        dbContext.ClientProfiles.Add(profile);
-        dbContext.ClientCoachAssignments.Add(ClientCoachAssignment.ForSignUp(houseId, profile.Id, coachUserId, now));
-        dbContext.ClientProfileChanges.Add(ClientProfileChange.Create(
-            houseId,
-            profile.Id,
-            ClientChangeSource.SignUp,
-            [nameof(ClientProfile.UserId), nameof(ClientProfile.Email)]));
-
-        // Free starts the day they join, in the same unit of work (SUB-019). A plan of the staff's own already sold
-        // under Free's name stops it here without stopping the join: the sweep starts Free once that plan is renamed.
-        var house = await dbContext.Tenants.AsNoTracking().SingleAsync(tenant => tenant.Id == houseId, cancellationToken);
-        try
-        {
-            await freePlan.StartAsync(house, profile.Id, now, cancellationToken);
-        }
-        catch (ProductNameTakenException)
-        {
-            LogFreeNameTaken(logger, null);
-        }
-
-        return profile;
-    }
-
-    /// <summary>
-    /// The house's Coach: the active Coach who joined its team first, or nobody while it has none, and the trainee
-    /// waits for one (CLI-024; C8: the Owner never gets clients automatically). Locked like any assignment, so a
-    /// removal under way commits first or waits, and one that took that Coach leaves the trainee waiting too.
-    /// </summary>
-    private async Task<Guid?> HouseCoachAsync(Guid houseId, CancellationToken cancellationToken)
-    {
-        var coachUserId = await dbContext.TenantMemberships
-            .AsNoTracking()
-            .Where(membership =>
-                membership.TenantId == houseId &&
-                membership.Role == TenantRole.Coach &&
-                membership.Status == MembershipStatus.Active)
-            .OrderBy(membership => membership.CreatedAtUtc)
-            .ThenBy(membership => membership.Id)
-            .Select(membership => (Guid?)membership.UserId)
-            .FirstOrDefaultAsync(cancellationToken);
-        return await CoachTeam.ResolveStartingCoachAsync(dbContext, houseId, coachUserId, cancellationToken);
-    }
-
-    /// <summary>
     /// What the signed-in caller's own sign-up comes to, for the page that would otherwise offer them the form:
-    /// a client of the house today, a sign-up of theirs waiting for a place, or nothing to say.
+    /// a client of the house today, a sign-up of theirs waiting for a place with the last house day it is kept
+    /// (T1a), or nothing to say.
     /// </summary>
-    private async Task<TraineeCallerSignUp?> CallerSignUpAsync(Guid houseId, CancellationToken cancellationToken)
+    private async Task<(TraineeCallerSignUp? Kind, DateOnly? WaitingUntil)> CallerSignUpAsync(
+        Tenant house,
+        CancellationToken cancellationToken)
     {
         if (currentUser.UserId is not { } userId)
         {
-            return null;
+            return (null, null);
         }
 
         if (await dbContext.TenantMemberships.AsNoTracking().AnyAsync(
                 membership =>
-                    membership.TenantId == houseId &&
+                    membership.TenantId == house.Id &&
                     membership.UserId == userId &&
                     membership.Role == TenantRole.Client &&
                     membership.Status == MembershipStatus.Active,
                 cancellationToken))
         {
-            return TraineeCallerSignUp.Joined;
+            return (TraineeCallerSignUp.Joined, null);
         }
 
-        return await dbContext.TraineeSignUps.IgnoreQueryFilters().AsNoTracking().AnyAsync(
-            signUp => signUp.TenantId == houseId && signUp.UserId == userId && signUp.ConfirmedAtUtc == null,
-            cancellationToken)
-            ? TraineeCallerSignUp.Waiting
-            : null;
+        var waiting = await dbContext.TraineeSignUps
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(signUp => signUp.TenantId == house.Id && signUp.UserId == userId && signUp.ConfirmedAtUtc == null)
+            .Select(signUp => new { signUp.EmailConfirmedAtUtc, signUp.RequestedAtUtc })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (waiting is null)
+        {
+            return (null, null);
+        }
+
+        // Someone signed in has a confirmed email, so their sign-up is kept as the sweep keeps a confirmed one.
+        return (
+            TraineeCallerSignUp.Waiting,
+            TraineeSignUpRule.WaitingUntil(
+                waiting.EmailConfirmedAtUtc ?? waiting.RequestedAtUtc,
+                signUpOptions.Value.RemoveWaitingAfterDays,
+                TimeZoneInfo.FindSystemTimeZoneById(house.TimeZoneId)));
     }
 
-    private async Task LockHouseAsync(CancellationToken cancellationToken) =>
-        await dbContext.Database.ExecuteSqlAsync(
-            $"SELECT pg_advisory_xact_lock({SignUpLockKey}) /* house-sign-up */",
-            cancellationToken);
+    private Task LockHouseAsync(CancellationToken cancellationToken) => houseJoin.LockHouseAsync(cancellationToken);
 
+    /// <summary>
+    /// The form's fields, as far as they can be weighed before anything is read. A missing name or date of birth is
+    /// refused here for a new account only: someone signed in may be finishing their own waiting sign-up, which holds
+    /// them, and is weighed once it is read (<see cref="MissingDetails"/>).
+    /// </summary>
     private static Dictionary<string, string[]> Validate(RegisterTraineeRequest request, string email, bool newAccount)
     {
         var errors = new Dictionary<string, string[]>();
-        if (string.IsNullOrWhiteSpace(request.FirstName) ||
-            request.FirstName.Trim().Length > TraineeSignUp.NameMaximumLength)
+        if (NameIsWrong(request.FirstName, required: newAccount))
         {
-            errors["firstName"] = ["First name is required and cannot exceed 100 characters."];
+            errors["firstName"] = [FirstNameMissing];
         }
 
-        if (string.IsNullOrWhiteSpace(request.LastName) ||
-            request.LastName.Trim().Length > TraineeSignUp.NameMaximumLength)
+        if (NameIsWrong(request.LastName, required: newAccount))
         {
-            errors["lastName"] = ["Last name is required and cannot exceed 100 characters."];
+            errors["lastName"] = [LastNameMissing];
         }
 
         if (!MailAddress.TryCreate(email, out _) || email.Length > 320)
@@ -816,7 +781,7 @@ internal sealed class TraineeSignUpService(
             errors["email"] = ["A valid email address is required."];
         }
 
-        if (request.BirthDate is null)
+        if (newAccount && request.BirthDate is null)
         {
             errors["birthDate"] = [BirthDateMissing];
         }
@@ -828,6 +793,33 @@ internal sealed class TraineeSignUpService(
 
         return errors;
     }
+
+    /// <summary>What a signed-in join still lacks once its own waiting sign-up filled what it could.</summary>
+    private static Dictionary<string, string[]> MissingDetails(string? firstName, string? lastName, DateOnly? birthDate)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(firstName))
+        {
+            errors["firstName"] = [FirstNameMissing];
+        }
+
+        if (string.IsNullOrWhiteSpace(lastName))
+        {
+            errors["lastName"] = [LastNameMissing];
+        }
+
+        if (birthDate is null)
+        {
+            errors["birthDate"] = [BirthDateMissing];
+        }
+
+        return errors;
+    }
+
+    private static bool NameIsWrong(string? name, bool required) =>
+        string.IsNullOrWhiteSpace(name)
+            ? required
+            : name.Trim().Length > TraineeSignUp.NameMaximumLength;
 
     private TraineeRegistrationResult Refuse(TraineeRegistrationStatus status, string reason, string email)
     {
@@ -850,17 +842,6 @@ internal sealed class TraineeSignUpService(
         TraineeRegistrationStatus.LegalAcceptanceRequired => "legal",
         _ => "conflict",
     };
-
-    private static TraineeSignUpWeek WeekOf(Tenant house, DateTimeOffset now) =>
-        TraineeSignUpRule.WeekOf(now, TimeZoneInfo.FindSystemTimeZoneById(house.TimeZoneId), house.WeekStartsOn);
-
-    private enum HouseStanding
-    {
-        MayJoin,
-        AlreadyPart,
-        FormerStaff,
-        EndedByTheHouse,
-    }
 
     private sealed record Outcome(TraineeRegistrationResult Result, Guid UserId = default, Guid SignUpId = default)
     {
