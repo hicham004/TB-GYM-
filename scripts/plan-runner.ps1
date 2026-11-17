@@ -3,9 +3,14 @@
 Runs a plan's status table unattended: one fresh Claude chat per row.
 
 .DESCRIPTION
--Plan notes (the default since 2026-11-05) runs the Open rows in section 0 of
+-Plan trainee (the default since 2026-11-17) runs the Open rows in section 0 of
+docs/TRAINEE-FIX-PLAN-2026-11.md, the fixes from the two trainee reviews of 2026-11-15, each
+chat built as the notes plan's were, with ultracode on. The owner's go of 2026-11-17 covers its
+first group (T0 to T12b); the later rows read Waits until the owner opens them.
+-Plan notes runs the rows in section 0 of
 docs/NOTES-PLAN-2026-11.md, the builds the two owners decided on 2026-11-05 from the plan for
-the owner's notes of 2026-11-03, each chat with ultracode on (the owner's word that evening);
+the owner's notes of 2026-11-03, each chat with ultracode on (the owner's word that evening),
+all Done on 2026-11-14;
 -Plan motion runs the rows in section 0 of
 docs/MOTION-PLAN-2026-11.md, the motion and play the owner asked for on 2026-11-01 (its W rows
 run on Fable, the owner's word that night); -Plan critique runs the rows in section 0 of
@@ -66,8 +71,8 @@ to one fix chat, and the check runs once more after it. -FinalCheck runs only th
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('audit', 'ui', 'critique', 'motion', 'notes')]
-    [string]$Plan = 'notes',
+    [ValidateSet('audit', 'ui', 'critique', 'motion', 'notes', 'trainee')]
+    [string]$Plan = 'trainee',
     # A clock time such as 08:00: no step starts after its next occurrence (empty: no limit).
     [string]$NoNewStepAfter = '',
     # The session id of a chat a limit stopped: the first step resumes it, its changes still in the tree.
@@ -108,7 +113,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-$planFiles = @{ audit = 'docs\FULL-AUDIT-2026-10.md'; ui = 'docs\UI-REDESIGN-PLAN.md'; critique = 'docs\CRITIQUE-FIXES-2026-10.md'; motion = 'docs\MOTION-PLAN-2026-11.md'; notes = 'docs\NOTES-PLAN-2026-11.md' }
+$planFiles = @{ audit = 'docs\FULL-AUDIT-2026-10.md'; ui = 'docs\UI-REDESIGN-PLAN.md'; critique = 'docs\CRITIQUE-FIXES-2026-10.md'; motion = 'docs\MOTION-PLAN-2026-11.md'; notes = 'docs\NOTES-PLAN-2026-11.md'; trainee = 'docs\TRAINEE-FIX-PLAN-2026-11.md' }
 $planPath = Join-Path $repositoryRoot $planFiles[$Plan]
 $logDir = Join-Path $repositoryRoot 'artifacts\plan-runner'
 $stopFile = Join-Path $logDir 'STOP'
@@ -338,6 +343,83 @@ The owner's decisions for this run (2026-11-05, "start building what's decided")
 - Where a row changes a rule, update DOMAIN-RULES, the ADR or ARCHITECTURE in a few
   lines, as AGENTS.md asks.
 '@
+    trainee = @'
+Read docs/TRAINEE-FIX-PLAN-2026-11.md and do the next step: the first row of its section 0
+status table that is Open, passing over rows marked "Waits" or "Open, not blocking" and the
+lines that only name a group of rows (their Step cell is empty). Build it as section 2
+describes that row, under the rules of section 1.
+
+This chat runs unattended. scripts/plan-runner.ps1 started it, and nobody will see or
+answer anything until it has finished. The runner expects the next step to be <<ROW>>.
+If section 0 gives a different row, change nothing and say why.
+
+ultracode: every row of this plan is built the way the notes plan's rows were, with
+ultracode on (the owner's word of 2026-11-05 for that plan, kept for this one by its
+section 1). Use the Workflow tool as the workflow-authoring skill's Ultracode section
+says: understand the area with parallel readers, build, then review your own diff
+adversarially before the checks. Solo only for trivial edits. The owner's limits of
+2026-11-10 come before that section's "token cost is not a constraint": the review's
+agents were half of every row's tokens.
+- At most four readers, each on its own part of the area.
+- One adversarial review of the diff, with at most four finder lenses (correctness and
+  the domain rules; security, tenancy and money; the tests; the screens and the words).
+  One skeptic checks each finding, and a second only a finding on security, tenant
+  isolation or money. No second review round: the focused tests check the fixes.
+- Every agent runs on this chat's model and effort, Opus 5.5 at extra-high (the owner's
+  word of 2026-11-17; the runner sets both): give no agent another model.
+
+Traps on this laptop (your memory notes have more):
+- A backend test run started between 00:00 and 01:00 Beirut time fails R34a and R25b on
+  the day boundary: start it after 01:00 or rerun those two alone. The known flakes (the
+  rate-limit test, the Redis-outage SignalR test, the Step3Renewal double tap) pass when
+  rerun alone.
+- Until T0 is Done, a fresh package restore fails on GHSA-wr8v-9x5q-ggcm (the SignalR
+  packages at 10.0.13). T0 is that fix.
+- The live pass runs against a fresh demo in a throwaway database of your own
+  (ConnectionStrings__Database pointed at it), never against the owner's own API
+  (port 5134), web (port 4200) or the tbgym and tbgym_demo databases. Never drop a
+  database you did not create; name yours in your report.
+- The owner's bin/Debug may be locked: build and run Release or a scratch output of your
+  own for the API you start.
+- The first download is 518.53 kB against a 520 kB error budget (510 kB warning): measure
+  it before and after a web change and name both numbers. New trainee code goes in lazy
+  files, as section 1 says.
+
+The owner's decisions for this run (2026-11-17, the owner's go on the first group, T0 to
+T12b):
+- The rows follow the owner's decisions of 15 and 17 November 2026 (D1 to D21) and the
+  lead's calls, all in section 3; section 2 names each row's decisions. The row's third
+  column is the owner's word; an item it leaves out is not built. A row marked "Waits" is
+  not yours: the owner opens it.
+- Never stop the run for a decision. A technical question is yours (AGENTS.md). A product
+  choice the row and the docs do not settle (words, layout, a default, an edge case):
+  build the default the row names, or the way closest to the owner's decisions in
+  section 3, and add a line to section 3, "Waiting for the owner" (the row, the question,
+  what you built, the other way, your recommendation). A new money rule, legal wording or
+  work outside the row: leave that item out, add it to section 3 with your recommendation,
+  and build the rest of the row. The row's status says how many lines you added to
+  section 3.
+- No mockups (D12): the owner judges what is built. Every new or changed screen gets the
+  live pass and the stills section 1 names, in artifacts/trainee-plan/<row>/.
+- Tests in proportion (the owner, 2026-11-10; for a row this replaces AGENTS.md's full
+  backend suite). Never run the whole backend suite or the whole of Vitest in a row.
+  While you build, run only the tests you are writing or changing. Once at the end,
+  after the review's fixes: a row that changed server code builds the backend, runs the
+  domain and architecture test projects whole (seconds), and runs the integration test
+  classes it added or changed plus every class that calls an endpoint, service or table
+  its diff changed (search the test project for them), inside
+  Start/Stop-TbGymTestPostgres with a container name of your own; a row that changed web
+  code runs format:check, lint, the production build, the Vitest spec files of the code
+  it changed and the mocked Playwright specs of the screens it changed. A failure an
+  earlier row left is fixed first, in its own commit, and named in your report. When the
+  run ends, the runner itself runs the full backend suite and Vitest once and starts a
+  chat to fix what fails.
+- A row too big to finish well in one chat: split it into parts (T5 into T5a and T5b; a
+  row that already ends in a letter, T9a, into T9a1 and T9a2), each with its scope, build
+  and commit the first, and leave the others Open for the next chat.
+- Where a row changes a rule, update DOMAIN-RULES, the ADR or ARCHITECTURE in a few
+  lines, as AGENTS.md asks.
+'@
 }
 
 $sharedRules = @'
@@ -377,8 +459,8 @@ $resumePrompt = 'The run stopped ({0}). Servers you started may still be running
 $stoppedResumePrompt = 'A usage limit or the owner stopped this chat and ended that run of the runner. A new run resumes you now, so the clock has moved on: read it before a backend test run. Servers you started may still be running, test runs you started have ended, and other commits may have reached main. Uncommitted changes another session made in files outside your step may have been set aside since: commit only your own files. Carry on with step {0} from where you stopped. The unattended-run rules in the first message still apply.'
 # After -OnWeeklyLimit wait: the same run waited, possibly for days, while the chat was stopped.
 $weeklyResumePrompt = 'A weekly usage limit stopped this chat, and the runner waited for it to reset, so the clock has moved on: read it before a backend test run. Servers you started may still be running, and test runs you started have ended. Carry on with step {0} from where you stopped. The unattended-run rules in the first message still apply.'
-# A resumed chat runs in a new process: name ultracode again, as the notes plan's first message does.
-if ($Plan -eq 'notes') {
+# A resumed chat runs in a new process: name ultracode again, as the notes and trainee plans' first message does.
+if ($Plan -in 'notes', 'trainee') {
     $resumePrompt += ' ultracode stays on.'
     $stoppedResumePrompt += ' ultracode stays on.'
     $weeklyResumePrompt += ' ultracode stays on.'
@@ -564,7 +646,9 @@ function Get-PlanRows {
         if (-not $inStatus -or $line -notmatch '^\|') { continue }
         # Section 0's prose shows statuses in bold, so a chat may write **Done ...**.
         $cells = @($line.Trim().Trim('|').Split('|') | ForEach-Object { $_.Trim().Trim('*', '_', ' ') })
-        if ($cells.Count -lt 4 -or $cells[0] -eq 'Step' -or $cells[0] -match '^-+$') { continue }
+        # A line that only names a group of rows has an empty Step cell (the trainee plan, 2026-11-17):
+        # read as a row it would stop the run, since its status is empty too.
+        if ($cells.Count -lt 4 -or -not $cells[0] -or $cells[0] -eq 'Step' -or $cells[0] -match '^-+$') { continue }
         [pscustomobject]@{
             Id = $cells[0]
             What = $cells[1]
