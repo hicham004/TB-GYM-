@@ -45,7 +45,7 @@ runner passes over them, and the owner opens a group by saying so.
 | T1a | Sign-up's dead ends · the server | D13: people who confirmed on a full week are let in automatically when places open, oldest first, and emailed. | Done · 2026-11-17 · 592bffc; two lines added to section 3 |
 | T1b | Sign-up's dead ends · on screen | D12: no mockups, the owner judges the built screens (every row). | Done · 2026-11-17 · bd73a91; four lines added to section 3 |
 | T2a1 | The public form made safe · the server: nothing before the email is proven, one answer, one mailbox | The lead's call: the password is chosen after the email is proven. Left out: nothing. | Done · 2026-11-17 · 17f9e20; five lines added to section 3 |
-| T2a2 | The public form made safe · the server: wrong passwords count, the password rule, the changed-password email | L25: no rule about kinds, a list of common passwords, 12 characters. L27: an email when a password changes. | Open |
+| T2a2 | The public form made safe · the server: wrong passwords count, the password rule, the changed-password email | L25: no rule about kinds, a list of common passwords, 12 characters. L27: an email when a password changes. | Done · 2026-11-18 · f924cbf; three lines added to section 3 |
 | T2b | The public form made safe · on screen | | Open |
 | T2c | The coach's sign-up through the same door | D19: the same fix for the coaches' form. | Open |
 | T3 | One reader, true words | D6: TB Gym's coach may open what a trainee logs, and the trainee is told. D11: the note in a workout is a note to self. | Open |
