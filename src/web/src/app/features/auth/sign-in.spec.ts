@@ -1,10 +1,19 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ConfirmationLinkRequest } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import { CsrfService } from '../../core/security/csrf.service';
 import { button, field, fill, press, query, settle, tick } from '../../../testing/dom';
+import { ConfirmationLinkApi } from './confirmation-link-sender';
 import { SignIn } from './sign-in';
+
+const confirmationLinks = vi.fn((body: ConfirmationLinkRequest) => {
+  void body;
+  return of({ message: 'queued', developmentActionUrl: null, emailAvailable: true });
+});
 
 async function render(auth: Partial<AuthStore> = {}, url?: string) {
   await TestBed.configureTestingModule({
@@ -15,6 +24,8 @@ async function render(auth: Partial<AuthStore> = {}, url?: string) {
         provide: AuthStore,
         useValue: { login: vi.fn(() => Promise.resolve()), ...auth },
       },
+      { provide: ConfirmationLinkApi, useValue: { request: confirmationLinks } },
+      { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
     ],
   }).compileComponents();
 
@@ -129,6 +140,88 @@ describe('SignIn', () => {
 
     expect(host.textContent).toContain('Confirm your email before signing in.');
     expect(host.textContent).not.toContain('Email or password is incorrect.');
+  });
+
+  it('offers to send the confirmation link again, for the email refused, and only then (T1b)', async () => {
+    confirmationLinks.mockClear();
+    const unconfirmed = new HttpErrorResponse({
+      status: 401,
+      error: { code: 'email_not_confirmed' },
+    });
+    const { fixture, host } = await render({
+      login: vi.fn(() => Promise.reject(unconfirmed)),
+    });
+    expect(host.querySelector('app-confirmation-link-resend')).toBeNull();
+
+    fill(host, 'Email', 'trainee@example.test');
+    fill(host, 'Password', 'correct-horse-battery');
+    press(host, 'Sign in');
+    await settle(fixture);
+    // A change to the field afterwards does not change which account the link is for.
+    fill(host, 'Email', 'other@example.test');
+    press(host, 'Send the link again');
+    await settle(fixture);
+
+    expect(confirmationLinks).toHaveBeenCalledWith({
+      email: 'trainee@example.test',
+      userId: null,
+    });
+    expect(
+      host.querySelector('app-confirmation-link-resend [role="status"]')?.textContent,
+    ).toContain('a new link is on its way');
+  });
+
+  it('keeps the answer and the rest when the same unconfirmed email is refused again', async () => {
+    confirmationLinks.mockClear();
+    const unconfirmed = new HttpErrorResponse({
+      status: 403,
+      error: { code: 'email_not_confirmed' },
+    });
+    const { fixture, host } = await render({
+      login: vi.fn(() => Promise.reject(unconfirmed)),
+    });
+    fill(host, 'Email', 'trainee@example.test');
+    fill(host, 'Password', 'correct-horse-battery');
+    press(host, 'Sign in');
+    await settle(fixture);
+    press(host, 'Send the link again');
+    await settle(fixture);
+    const resend = host.querySelector('app-confirmation-link-resend');
+
+    press(host, 'Sign in');
+    await settle(fixture);
+
+    expect(host.querySelector('app-confirmation-link-resend')).toBe(resend);
+    expect(button(host, 'Send the link again').disabled).toBe(true);
+    expect(resend?.querySelector('[role="status"]')?.textContent).toContain(
+      'a new link is on its way',
+    );
+    expect(confirmationLinks).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the button away from a wrong password', async () => {
+    const { fixture, host } = await render({
+      login: vi.fn(() => Promise.reject(new HttpErrorResponse({ status: 401 }))),
+    });
+
+    fill(host, 'Email', 'coach@example.test');
+    fill(host, 'Password', 'wrong-horse-battery');
+    press(host, 'Sign in');
+    await settle(fixture);
+
+    expect(host.querySelector('app-confirmation-link-resend')).toBeNull();
+  });
+
+  it('notes where to ask for a confirmation email again', async () => {
+    const { host } = await render();
+
+    const link = [...host.querySelectorAll('a')].find(
+      (anchor) => anchor.textContent?.trim() === 'Send it again',
+    );
+    expect(link?.getAttribute('href')).toBe('/auth/confirmation-link');
+    expect(link?.closest('p')?.querySelector('span')?.textContent?.trim()).toBe(
+      'Waiting for a confirmation email?',
+    );
   });
 
   it('reports a rejected sign-in and stays on the form', async () => {

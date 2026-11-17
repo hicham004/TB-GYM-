@@ -9,7 +9,7 @@ import { AuthStore } from './core/auth/auth.store';
 import { MessageUnreadStore } from './core/messaging/message-unread.store';
 import { NotificationStore } from './core/notifications/notification.store';
 import { TenantStore } from './core/tenancy/tenant.store';
-import { FULL_SCREEN, WEBSITE_PAGE } from './core/theme/redesigned-route';
+import { FULL_SCREEN, REDESIGNED, WEBSITE_PAGE } from './core/theme/redesigned-route';
 import { settle } from '../testing/dom';
 import { fakeClientAccess } from '../testing/today-fixtures';
 
@@ -589,6 +589,36 @@ describe('App', () => {
     expect(host.querySelector('app-client-tabs')).toBeNull();
     expect(host.querySelector('.authenticated-nav')).not.toBeNull();
     expect(host.querySelector('.workspace-picker')).toBeNull();
+  });
+
+  /**
+   * The bar takes the mode of the page under it (V2): the person's own on Today and the redesigned
+   * pages, so no white band sits over a dark page, and light on /train and /legal, which stay light.
+   */
+  it('draws the member top bar in the mode of the page under it', async () => {
+    const { fixture, host } = await render({
+      signedIn: true,
+      memberships: [],
+      routes: [
+        { path: '', pathMatch: 'full', data: REDESIGNED, children: [] },
+        { path: 'train', children: [] },
+        { path: 'legal/:documentId', children: [] },
+        { path: '**', children: [] },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const mode = async (url: string) => {
+      await router.navigateByUrl(url);
+      await settle(fixture);
+      const bar = host.querySelector('header.topbar');
+      expect(bar, url).not.toBeNull();
+      return bar!.getAttribute('data-mode');
+    };
+
+    expect(await mode('/')).toBeNull();
+    expect(await mode('/train')).toBe('light');
+    expect(await mode('/legal/terms')).toBe('light');
+    expect(await mode('/')).toBeNull();
   });
 
   /**

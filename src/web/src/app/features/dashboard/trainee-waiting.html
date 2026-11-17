@@ -1,0 +1,38 @@
+<app-empty-state
+  data-trainee-waiting
+  [attr.data-status]="signUp().status"
+  [headingLevel]="1"
+  [heading]="heading()"
+  [description]="description()"
+>
+  <div class="waiting-action" empty-state-action>
+    @if (signUp().status === 'Open') {
+      <button
+        appButton
+        type="button"
+        size="touch"
+        class="waiting-finish"
+        [loading]="finishing()"
+        (click)="finish()"
+      >
+        @if (finishing()) {
+          <span i18n>Finishing…</span>
+        } @else {
+          <span i18n>Finish signing up</span>
+        }
+      </button>
+    }
+    <!-- Outside the open state: a tap refused because the week filled or sign-up closed says so here. -->
+    <p #answerLine class="waiting-answer" role="alert" tabindex="-1">
+      @if (answer(); as sentence) {
+        {{ sentence }}
+      }
+    </p>
+    @if (legal() && signUp().status === 'Open') {
+      <a class="waiting-link" routerLink="/train/sign-up" i18n>Open the sign-up page</a>
+    }
+    @if (clock(); as time) {
+      <p class="waiting-clock" data-clock>{{ time.line }} {{ time.abroad }}</p>
+    }
+  </div>
+</app-empty-state>

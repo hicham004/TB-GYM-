@@ -112,7 +112,7 @@ describe('active workspace persistence across a cold load', () => {
   /**
    * No session on a cold load is most often yesterday's sign-in that ran out. The choice stays for
    * the next sign-in (audit WEB-8), which keeps it only if that account is a member there; signing
-   * out is what forgets it.
+   * out keeps it too (X10). Only another account's session, or closing the account, forgets it.
    */
   it('keeps the stored workspace for the next sign-in when the session fails to load', async () => {
     localStorage.setItem(storageKey, 'workspace-a');

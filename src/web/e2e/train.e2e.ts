@@ -80,6 +80,37 @@ const CLOSED = {
   callerSignUp: null,
 };
 
+/** The last house day a waiting sign-up is kept (T1a): 90 days on, in the house's next year. */
+const WAITING_UNTIL = '2027-02-10';
+const KEPT = 'We keep your sign-up until 10 Feb 2027.';
+
+/**
+ * What the status read tells Nour while her confirmed sign-up waits for a place (trainee fix plan T1b).
+ * Closed still names no house, but tells the person waiting how long their sign-up is kept.
+ */
+const WAITING = {
+  Open: openStatus({ callerSignUp: 'Waiting', waitingUntil: WAITING_UNTIL }),
+  Full: { ...FULL, callerSignUp: 'Waiting', waitingUntil: WAITING_UNTIL },
+  Closed: { ...CLOSED, callerSignUp: 'Waiting', waitingUntil: WAITING_UNTIL },
+} as const;
+
+/** Today's heading and sentence for each. */
+const WAITING_WORDS: Record<keyof typeof WAITING, readonly [string, string]> = {
+  Open: ['A place is open', `Your email is confirmed and a place is open now. ${KEPT}`],
+  Full: [
+    'Your place is waiting',
+    `Your email is confirmed, but this week’s places are taken. TB Gym lets you in as soon as a place opens, and emails you. Sign-up opens again on Saturday. ${KEPT}`,
+  ],
+  Closed: [
+    'Sign-up is closed right now',
+    `Your email is confirmed, but TB Gym isn’t taking new sign-ups at the moment. You’ll get an email when a place opens. ${KEPT}`,
+  ],
+};
+
+/** The one answer to "Send the link again", whoever is named (T1a). */
+const LINK_ASKED =
+  'If that account is still waiting to be confirmed, a new link is on its way. It works for one day.';
+
 /** A new account, waiting for its emailed link (202). */
 const created = (email: string) => ({
   email,
@@ -170,10 +201,14 @@ const TRAINEE_TODAY: Record<string, Handler> = {
     }),
 };
 
-/** What the form sent, and the security token's reads and the sign-ups in the order the page made them. */
+/**
+ * What the form sent, the security token's reads and the sign-ups in the order the page made them, and
+ * each confirmation link asked for again.
+ */
 interface SignUps {
   readonly sent: Record<string, unknown>[];
   readonly order: string[];
+  readonly resent: Record<string, unknown>[];
 }
 
 /**
@@ -185,7 +220,7 @@ async function asVisitor(
   status: () => object = () => openStatus(),
   answers: Handler[] = [],
 ): Promise<SignUps> {
-  const record: SignUps = { sent: [], order: [] };
+  const record: SignUps = { sent: [], order: [], resent: [] };
   await page.clock.setFixedTime(new Date(NOW));
   await mockSignedOut(page, {
     'GET /api/auth/csrf': (route) => {
@@ -199,6 +234,14 @@ async function asVisitor(
       record.sent.push(body);
       const answer = answers.shift();
       return answer ? answer(route) : json(route, 202, created(String(body['email'])));
+    },
+    'POST /api/auth/confirmation-link': (route) => {
+      record.resent.push(route.request().postDataJSON() as Record<string, unknown>);
+      return json(route, 202, {
+        message: LINK_ASKED,
+        developmentActionUrl: null,
+        emailAvailable: true,
+      });
     },
   });
   return record;
@@ -254,11 +297,15 @@ async function target(link: Locator): Promise<{ path: string; returnUrl: string 
 
 /**
  * Beirut's midnight on this project's device clock in November: 22:00 in UTC, noon in Kiritimati. The
- * space before AM or PM may be a narrow one, so it is matched as any space.
+ * space before AM or PM may be a narrow one, so it is matched as any space. `lead`, a pattern, is the
+ * sentence before it where the two share a line.
  */
-function abroadLine(): RegExp {
+function abroadLine(lead = ''): RegExp {
   const time = test.info().project.use.timezoneId === 'Pacific/Kiritimati' ? '12:00' : '10:00';
-  return new RegExp(`^On your device’s clock, a new training day starts at ${time}\\sPM\\.$`);
+  const before = lead ? `${lead}\\s+` : '';
+  return new RegExp(
+    `^${before}On your device’s clock, a new training day starts at ${time}\\sPM\\.$`,
+  );
 }
 
 /** The form as Nour fills it; signed in, the email and passwords are not asked. */
@@ -491,7 +538,7 @@ for (const width of [390, 1440]) {
       'Sign-up is full for this week. It opens again on Saturday.',
     );
     await expect(page.locator('[data-waiting]')).toHaveText(
-      'Your email is confirmed and your sign-up is waiting for a place. Come back then to finish it.',
+      'Your email is confirmed and your sign-up is waiting for a place. TB Gym lets you in as soon as a place opens, and emails you.',
     );
     await expect(page.locator('.auth-submit')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
@@ -555,6 +602,15 @@ for (const width of [390, 1440]) {
     ]);
     // A fresh security token first: a mock accepts any, so the order is what is pinned.
     expect(record.order).toEqual(['token', 'sign-up']);
+
+    // The link never came, or ran out (T1b): one tap asks for another, for the address just used.
+    const resend = answer.getByRole('button', { name: 'Send the link again' });
+    await resend.click();
+    const line = answer.locator('app-confirmation-link-resend [role="status"]');
+    await expect(line).toHaveText(LINK_ASKED);
+    await expect(line).toBeFocused();
+    await expect(resend).toBeDisabled();
+    expect(record.resent).toEqual([{ email: 'nour@example.test', userId: null }]);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath(`train-sent-${width}.png`) });
@@ -602,7 +658,7 @@ test.describe('a refused sign-up', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
 
     await expect(summary).toContainText(
-      'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, sign up again in a few days.',
+      'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, ask for a new one on the sign-in page.',
     );
     await expect(summary).toBeFocused();
     expect(await target(summary.getByRole('link', { name: 'Sign in' }))).toEqual({
@@ -890,4 +946,197 @@ test('at 200% text on a phone /train and its form reflow, open, full, closed, re
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+/** Today's waiting screen in the given state: its words, and the tap or the clock line it carries. */
+async function expectWaiting(page: Page, status: keyof typeof WAITING): Promise<Locator> {
+  const waiting = page.locator('[data-trainee-waiting]');
+  await expect(waiting).toHaveAttribute('data-status', status);
+  const [heading, sentence] = WAITING_WORDS[status];
+  await expect(waiting.getByRole('heading', { level: 1 })).toHaveText(heading);
+  await expect(waiting.locator(':scope > p')).toHaveText(sentence);
+  await expect(waiting.getByRole('button', { name: 'Finish signing up' })).toHaveCount(
+    status === 'Open' ? 1 : 0,
+  );
+  // A full week opens again on the house's day: where the device keeps another clock, it says when.
+  if (status === 'Full') {
+    await expect(waiting.locator('[data-clock]')).toHaveText(
+      abroadLine('Training days follow Beirut time\.'),
+    );
+  } else {
+    await expect(waiting.locator('[data-clock]')).toHaveCount(0);
+  }
+  // Not the screen for someone whose coaching ended.
+  await expect(page.locator('[data-no-workspace]')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('ask your coach');
+  return waiting;
+}
+
+test.describe('Today while a confirmed sign-up waits for a place (trainee fix plan T1b)', () => {
+  for (const width of [320, 390]) {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`at ${width}px, ${scheme}, Today says where the sign-up stands, full, open and closed, and how long it is kept`, async ({
+        page,
+      }) => {
+        let status: object = WAITING.Full;
+        await page.emulateMedia({ colorScheme: scheme });
+        await asSignedIn(
+          page,
+          () => [],
+          () => status,
+        );
+        await open(page, '/', width);
+        await expect(page).toHaveTitle('Today | TB Gym');
+
+        for (const next of ['Full', 'Open', 'Closed'] as const) {
+          if (next !== 'Full') {
+            status = WAITING[next];
+            await page.reload();
+            await ready(page);
+          }
+          const waiting = await expectWaiting(page, next);
+          // Today and its bar follow the device's scheme for a person on "system".
+          await expect(page.locator('header.topbar')).toHaveCSS(
+            'background-color',
+            scheme === 'dark' ? 'rgb(22, 30, 27)' : 'rgb(255, 255, 255)',
+          );
+          await expect(waiting).toHaveCSS(
+            'color',
+            scheme === 'dark' ? 'rgb(232, 238, 233)' : 'rgb(24, 45, 39)',
+          );
+          await expectNoHorizontalOverflow(page);
+          await expectAccessible(page);
+          await page.screenshot({
+            path: test.info().outputPath(`today-waiting-${next}-${width}-${scheme}.png`),
+            fullPage: true,
+          });
+        }
+      });
+    }
+  }
+
+  test('at 200% text on a 320px phone the waiting screen reflows, open, full and closed', async ({
+    page,
+  }) => {
+    let status: object = WAITING.Open;
+    await asSignedIn(
+      page,
+      () => [],
+      () => status,
+    );
+    await open(page, '/', 320);
+
+    for (const next of ['Open', 'Full', 'Closed'] as const) {
+      if (next !== 'Open') {
+        status = WAITING[next];
+        await page.reload();
+        await ready(page);
+      }
+      await bigText(page);
+      await expectWaiting(page, next);
+      if (next === 'Open') {
+        const box = await page.getByRole('button', { name: 'Finish signing up' }).boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      }
+      await expectNoHorizontalOverflow(page);
+      await page.screenshot({
+        path: test.info().outputPath(`today-waiting-${next}-200-320.png`),
+        fullPage: true,
+      });
+    }
+  });
+
+  test('one tap on Finish signing up sends the waiting sign-up with no fields and opens Today in TB Gym’s space', async ({
+    page,
+  }) => {
+    let joined = false;
+    const sent: unknown[] = [];
+    const order: string[] = [];
+    const asked = spacesAsked(page);
+    await asSignedIn(
+      page,
+      () => (joined ? [HOUSE] : []),
+      () => (joined ? openStatus({ callerSignUp: 'Joined' }) : WAITING.Open),
+      {
+        'GET /api/auth/csrf': (route) => {
+          order.push('token');
+          return json(route, 200, { token: 'e2e-csrf' });
+        },
+        'POST /api/auth/register/trainee': (route) => {
+          order.push('sign-up');
+          sent.push(route.request().postDataJSON());
+          joined = true;
+          return json(route, 200, {
+            email: NOUR.email,
+            developmentConfirmationUrl: null,
+            emailAvailable: true,
+            joined: true,
+          });
+        },
+      },
+    );
+    await open(page, '/');
+    const waiting = await expectWaiting(page, 'Open');
+    // No space is chosen yet, so the read names none.
+    expect([...new Set(asked.status)]).toEqual([null]);
+    order.length = 0;
+    asked.today.length = 0;
+
+    await waiting.getByRole('button', { name: 'Finish signing up' }).click();
+    // The server refuses a sign-up sent within three seconds of the read, so the tap waits that out.
+    await expect(waiting.locator('.waiting-finish')).toHaveText('Finishing…');
+    await expect(waiting).toHaveCount(0, { timeout: 10_000 });
+    await expectTodayInTheHouse(page, asked);
+
+    // The server takes the name and the date of birth the sign-up already holds.
+    expect(sent).toEqual([
+      {
+        email: NOUR.email,
+        formStamp: 'e2e-form-stamp',
+        firstName: null,
+        lastName: null,
+        birthDate: null,
+        password: null,
+      },
+    ]);
+    // A fresh security token first: a mock accepts any, so the order is what is pinned.
+    expect(order.slice(0, 2)).toEqual(['token', 'sign-up']);
+  });
+
+  test.describe('a tap TB Gym answered first', () => {
+    // The refusal logs its failed request, which is the point of it.
+    test.use({ allowedConsoleErrors: { patterns: [/status of 409/] } });
+
+    test('“already joined”, because the place was given meanwhile, opens Today in TB Gym’s space too', async ({
+      page,
+    }) => {
+      let memberships: (typeof HOUSE)[] = [];
+      const sent: unknown[] = [];
+      const asked = spacesAsked(page);
+      await asSignedIn(
+        page,
+        () => memberships,
+        () => WAITING.Open,
+        {
+          'POST /api/auth/register/trainee': (route) => {
+            sent.push(route.request().postDataJSON());
+            memberships = [HOUSE];
+            return json(route, 409, {
+              code: 'trainee_already_joined',
+              message: 'You are already part of this coaching space.',
+            });
+          },
+        },
+      );
+      await open(page, '/');
+      const waiting = await expectWaiting(page, 'Open');
+      asked.today.length = 0;
+
+      await waiting.getByRole('button', { name: 'Finish signing up' }).click();
+      await expect(waiting).toHaveCount(0, { timeout: 10_000 });
+      await expectTodayInTheHouse(page, asked);
+      expect(sent).toHaveLength(1);
+    });
+  });
 });

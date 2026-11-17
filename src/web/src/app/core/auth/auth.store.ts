@@ -121,7 +121,9 @@ export class AuthStore {
     this.endedState.set(false);
     this.userState.set(null);
     this.theme.setMode('system');
-    this.tenants.clear();
+    // The chosen workspace is kept, as when a session ends by itself: signing in again lands where the
+    // person was (X10). `TenantStore.load` keeps it only for an account that is a member there.
+    this.tenants.unload();
     this.loadingState.set(false);
     this.initialization = Promise.resolve();
     await this.csrf.refresh();
@@ -136,7 +138,7 @@ export class AuthStore {
 
   /**
    * Clears a session that ended by itself, once the person has left the page they were on. It sends
-   * nothing, since the server has no session left to end, and unlike signing out it keeps the chosen
+   * nothing, since the server has no session left to end, and like signing out it keeps the chosen
    * workspace, so signing in again lands where they were (WEB-8).
    */
   expire(): void {

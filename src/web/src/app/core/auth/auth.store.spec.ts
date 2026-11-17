@@ -383,7 +383,7 @@ describe('AuthStore and the answer "nobody"', () => {
 
 /**
  * A session that ends by itself (WEB-1) keeps the chosen workspace, so signing in again lands where
- * the person was (WEB-8); signing out forgets it, as before.
+ * the person was (WEB-8); since the trainee fix plan's X10 signing out keeps it too.
  */
 describe('AuthStore when a session ends', () => {
   const workspaces = [
@@ -446,15 +446,39 @@ describe('AuthStore when a session ends', () => {
     expect(localStorage.getItem('tb-gym.active-tenant')).toBe('workspace-b');
   });
 
-  it('forgets it when the person signs out', async () => {
-    configureWithWorkspaces();
+  it('keeps it when the person signs out, and lands there on signing in again (X10)', async () => {
+    const { api } = configureWithWorkspaces();
     localStorage.setItem('tb-gym.active-tenant', 'workspace-b');
     const auth = TestBed.inject(AuthStore);
+    const tenants = TestBed.inject(TenantStore);
     await auth.initialize();
 
     await auth.logout();
 
-    expect(localStorage.getItem('tb-gym.active-tenant')).toBeNull();
+    expect(api.logout).toHaveBeenCalledTimes(1);
+    expect(auth.user()).toBeNull();
+    expect(tenants.memberships()).toEqual([]);
+    expect(tenants.selectedTenantId()).toBeNull();
+    expect(localStorage.getItem('tb-gym.active-tenant')).toBe('workspace-b');
+
+    // Not the first space by name: the one the person was in.
+    await auth.login('maya@example.test', 'correct-horse-battery', false);
+    expect(tenants.selectedTenantId()).toBe('workspace-b');
+  });
+
+  it('lets an account that is no member of the kept space land on its own first one', async () => {
+    const { api } = configureWithWorkspaces();
+    localStorage.setItem('tb-gym.active-tenant', 'workspace-b');
+    const auth = TestBed.inject(AuthStore);
+    const tenants = TestBed.inject(TenantStore);
+    await auth.initialize();
+    await auth.logout();
+
+    api.getTenants.mockImplementation(() => of([workspaces[0]]));
+    await auth.login('maya@example.test', 'correct-horse-battery', false);
+
+    expect(tenants.selectedTenantId()).toBe('workspace-a');
+    expect(localStorage.getItem('tb-gym.active-tenant')).toBe('workspace-a');
   });
 
   it('marks only a session that is shown as signed in', () => {

@@ -10,6 +10,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { field, fill, press, query, settle, tick, type } from '../../../testing/dom';
+import { ConfirmationLinkApi } from '../auth/confirmation-link-sender';
 import { LegalApi } from '../legal/legal-api';
 import type { LegalAudience, LegalToAccept } from '../legal/legal.models';
 import { TrainSignUpPage } from './train-sign-up';
@@ -28,6 +29,7 @@ const OPEN: TrainSignUp = {
   opensAgainOn: null,
   formStamp: 'stamp-1',
   caller: null,
+  waitingUntil: null,
 };
 
 const FULL: TrainSignUp = { ...OPEN, status: 'Full', opensAgainOn: '2026-11-23', formStamp: null };
@@ -118,6 +120,10 @@ interface Visit {
   readonly after?: TenantMembership[] | 'fails';
 }
 
+const confirmationLinks = vi.fn(() =>
+  of({ message: 'queued', developmentActionUrl: null, emailAvailable: true }),
+);
+
 async function render(visit: Visit = {}) {
   const user = signal<CurrentUser | null>(visit.user ?? null);
   const memberships = signal<TenantMembership[]>(visit.memberships ?? []);
@@ -161,6 +167,7 @@ async function render(visit: Visit = {}) {
       { provide: CsrfService, useValue: csrf },
       { provide: AuthStore, useValue: auth },
       { provide: TenantStore, useValue: tenants },
+      { provide: ConfirmationLinkApi, useValue: { request: confirmationLinks } },
     ],
   }).compileComponents();
 
@@ -745,7 +752,13 @@ describe('TrainSignUpPage', () => {
       await settle(fixture);
 
       const answer = query(host, '[data-registered]');
-      expect(answer.getAttribute('role')).toBe('status');
+      expect(answer.querySelector('h2')?.closest('[role="status"]')).not.toBeNull();
+      // The resend's own status line is not inside the answer's region (T1b).
+      expect(
+        answer
+          .querySelector('app-confirmation-link-resend')
+          ?.parentElement?.closest('[role="status"]'),
+      ).toBeNull();
       expect(textOf(answer.querySelector('h2'))).toBe('Check your email');
       expect(textOf(answer)).toContain(
         'We sent a link to nour@example.test. Open it to finish signing up.',
@@ -756,6 +769,22 @@ describe('TrainSignUpPage', () => {
       expect(links(answer)).toEqual([['Return to sign in', '/auth/sign-in']]);
       expect(host.querySelector('form')).toBeNull();
       expect(document.activeElement).toBe(answer.querySelector('h2'));
+    });
+
+    it('sends the link again for the email signed up with, once asked (T1b)', async () => {
+      confirmationLinks.mockClear();
+      const { fixture, host } = await render();
+      await fillVisitor(fixture, host);
+      press(host, 'Create account');
+      await settle(fixture);
+
+      press(query(host, '[data-registered]'), 'Send the link again');
+      await settle(fixture);
+
+      expect(confirmationLinks).toHaveBeenCalledWith({ email: 'nour@example.test', userId: null });
+      expect(textOf(query(host, '[data-registered] app-confirmation-link-resend'))).toContain(
+        'If that account is still waiting to be confirmed, a new link is on its way. It works for one day.',
+      );
     });
 
     it('says plainly that no link is coming when this server sends no email', async () => {
@@ -776,6 +805,8 @@ describe('TrainSignUpPage', () => {
         'If you were given a sign-in for this server, use that instead.',
       );
       expect(textOf(answer)).not.toContain('Check your email');
+      // No link can come, so none is offered again.
+      expect(answer.querySelector('app-confirmation-link-resend')).toBeNull();
     });
 
     it('offers the development confirmation when the server gives its link', async () => {
@@ -902,6 +933,8 @@ describe('TrainSignUpPage', () => {
       birthDate(host, '27', '3', '1989');
       await settle(fixture);
       expect(host.querySelector('app-date-input .tb-field__support--error')).toBeNull();
+      // The summary's sentence goes with it (V11): nothing is left to correct.
+      expect(lines(host)).toEqual([]);
     });
 
     it('puts each server field message under its field, and takes one away when that field changes', async () => {
@@ -940,13 +973,39 @@ describe('TrainSignUpPage', () => {
       expect(under(host, 'Password')).toBe(
         'At least 12 characters with upper, lower, number, and symbol.',
       );
+      // One field the server refused is still wrong, so the summary still says so (V11).
+      expect(lines(host)).toEqual(['Check the fields marked above.']);
+
+      fill(host, 'Email', 'noura@example.test');
+      await settle(fixture);
+      expect(lines(host)).toEqual([]);
+    });
+
+    it('keeps a sentence that did not come from the fields when the last field is corrected (V11)', async () => {
+      const { fixture, host } = await refusedWith(
+        new HttpErrorResponse({
+          status: 400,
+          error: { errors: { FirstName: ['First name has a character that is not allowed.'] } },
+        }),
+      );
+      // Sent again with passwords that differ: the page's own sentence replaces the fields' one.
+      fill(host, 'Confirm password', 'Another-horse-9!');
+      press(host, 'Create account');
+      await settle(fixture);
+      expect(lines(host)).toEqual(['Passwords do not match.']);
+
+      // The last field the server refused is corrected; the sentence that replaced its own stays.
+      fill(host, 'First name', 'Noura');
+      await settle(fixture);
+      expect(under(host, 'First name')).toBe('');
+      expect(lines(host)).toEqual(['Passwords do not match.']);
     });
 
     it('offers sign-in and a password reset for an email that has an account, and clears the passwords', async () => {
       const { host } = await refusedWith(refusal(409, 'existing_account_sign_in_required'));
 
       expect(textOf(summary(host).querySelector('span'))).toBe(
-        'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, sign up again in a few days.',
+        'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, ask for a new one on the sign-in page.',
       );
       expect(links(summary(host))).toEqual([
         ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain%2Fsign-up'],

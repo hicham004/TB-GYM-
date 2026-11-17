@@ -1695,6 +1695,11 @@ export type CompleteWorkoutRequest = {
   version: number | string;
 };
 
+export type ConfirmationLinkRequest = {
+  email: null | string;
+  userId: null | string;
+};
+
 export type ConfirmCoachCertificateLineRequest = {
   confirmedByName: null | string;
   version: null | number | string;
@@ -4404,8 +4409,8 @@ export type RegisterExternalMediaRequest = {
 };
 
 export type RegisterTraineeRequest = {
-  firstName: string;
-  lastName: string;
+  firstName: null | string;
+  lastName: null | string;
   email: string;
   birthDate: null | string;
   password?: null | string;
@@ -4879,6 +4884,7 @@ export type TraineeSignUpStatusView = {
   opensAgainOn?: null | string;
   formStamp?: null | string;
   callerSignUp?: null | TraineeCallerSignUp;
+  waitingUntil?: null | string;
 };
 
 export type TrainingLoadRoundingMode = 'Nearest' | 'Down' | 'Up';
@@ -6249,6 +6255,23 @@ export type ForgotPasswordResponses = {
 };
 
 export type ForgotPasswordResponse = ForgotPasswordResponses[keyof ForgotPasswordResponses];
+
+export type RequestConfirmationLinkData = {
+  body: ConfirmationLinkRequest;
+  path?: never;
+  query?: never;
+  url: '/api/auth/confirmation-link';
+};
+
+export type RequestConfirmationLinkResponses = {
+  /**
+   * Accepted
+   */
+  202: EmailActionResponse;
+};
+
+export type RequestConfirmationLinkResponse =
+  RequestConfirmationLinkResponses[keyof RequestConfirmationLinkResponses];
 
 export type ResetPasswordData = {
   body: ResetPasswordRequest;

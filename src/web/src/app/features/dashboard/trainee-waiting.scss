@@ -1,0 +1,46 @@
+.waiting-action {
+  display: grid;
+  gap: var(--space-12);
+  justify-items: center;
+  max-inline-size: 32rem;
+}
+
+.waiting-finish {
+  min-inline-size: min(100%, 16rem);
+}
+
+.waiting-answer {
+  background-color: var(--color-danger-subtle);
+  border-radius: var(--radius-6);
+  color: var(--color-danger);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: var(--space-12) var(--space-16);
+}
+
+// Empty, it stays in the page (an alert region has to be there before its sentence) but takes no room.
+.waiting-answer:empty {
+  margin-block-start: calc(-1 * var(--space-12));
+  padding: 0;
+}
+
+.waiting-answer:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-separation-gap);
+}
+
+.waiting-link {
+  color: var(--tb-accent-ink);
+  font-weight: var(--font-weight-strong);
+  text-underline-offset: 3px;
+}
+
+.waiting-clock {
+  color: var(--tb-muted);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  margin: 0;
+  overflow-wrap: anywhere;
+}

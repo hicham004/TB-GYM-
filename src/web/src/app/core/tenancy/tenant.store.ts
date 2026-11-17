@@ -75,7 +75,7 @@ export class TenantStore {
     }
   }
 
-  /** Signing out, or another account: the chosen workspace is forgotten with the session. */
+  /** Another account, or a closed one: the chosen workspace is forgotten with the session. */
   clear(): void {
     this.storage?.removeItem(tenantStorageKey);
     this.unload();
@@ -83,7 +83,7 @@ export class TenantStore {
 
   /**
    * Empties the memberships and the selection but remembers the chosen workspace, for a session that
-   * ended by itself or is being replaced by signing in (audit WEB-8). The next `load` offers it again,
+   * ended by itself, was signed out (X10) or is being replaced by signing in (audit WEB-8). The next `load` offers it again,
    * and keeps it only if the account that signs in is still a member there.
    */
   unload(): void {

@@ -11,8 +11,9 @@ import {
 } from './support';
 
 /**
- * The signed-out screens: sign-in, coach registration, forgot and reset password, email confirmation,
- * invitation acceptance and TB Gym's own sign-up at `/train`, which share `app-auth-frame`. Every API
+ * The signed-out screens: sign-in, coach registration, forgot and reset password, email confirmation
+ * and asking for its link again, invitation acceptance and TB Gym's own sign-up at `/train`, which
+ * share `app-auth-frame`. Every API
  * answer is a test-only mock; the screens' own guards and form logic run unchanged. Pixel baselines for
  * sign-in and registration live in `existing-routes.e2e.ts`; `/train` has its own checks in
  * `train.e2e.ts`.
@@ -140,6 +141,21 @@ const SCREENS: {
     },
   },
   {
+    // Trainee fix plan T1b: a new confirmation link, asked for by email.
+    name: 'confirmation link',
+    open: async (page) => {
+      await signedOutWith(page, 'POST', '/api/auth/confirmation-link', 500);
+      await page.goto('/auth/confirmation-link');
+    },
+    fail: async (page) => {
+      await page.getByLabel('Email').fill('nour@example.test');
+      await page.getByRole('button', { name: 'Send the link again' }).click();
+      await expect(page.locator('[data-answer="failed"]')).toHaveText(
+        'The link couldn’t be sent. Try again.',
+      );
+    },
+  },
+  {
     name: 'invitation',
     open: async (page) => {
       await signedOutWith(page, 'GET', '/api/invitations/public/invite-token', 200, INVITATION);
@@ -184,10 +200,11 @@ const SCREENS: {
   },
 ];
 
-// The error states log their failed request, which is the point of them.
+// The error states log their failed request, which is the point of them. An unconfirmed email is
+// refused with 403 (T1b's sign-in).
 test.use({
   allowedConsoleErrors: {
-    patterns: [/status of (400|401|409|500)/],
+    patterns: [/status of (400|401|403|409|500)/],
   },
 });
 
@@ -256,6 +273,7 @@ test('sign-in is keyboard operable with the design-system focus ring', async ({ 
     page.getByRole('link', { name: 'Forgot password?' }),
     page.getByRole('button', { name: 'Sign in' }),
     page.getByRole('link', { name: 'Create your coaching space' }),
+    page.getByRole('link', { name: 'Send it again' }),
   ];
   await expect(page.locator('main h1')).toBeFocused();
   // Arrival starts at the page heading; the preceding brand is still reachable by Shift+Tab.
@@ -302,6 +320,157 @@ test('every signed-out screen reflows at 200% text on a phone', async ({ page })
     await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
     await expectNoHorizontalOverflow(page);
   }
+});
+
+/** The one answer to a confirmation link asked for again, whoever is named (T1a). */
+const LINK_ASKED =
+  'If that account is still waiting to be confirmed, a new link is on its way. It works for one day.';
+/** The account a real confirmation link names. */
+const ACCOUNT_ID = '00000000-0000-4000-8000-0000000000c9';
+
+/** Signed out, recording each confirmation link asked for again, plus the answers a screen needs. */
+async function signedOutAsking(
+  page: Page,
+  extra: Parameters<typeof mockSignedOut>[1] = {},
+): Promise<unknown[]> {
+  const asked: unknown[] = [];
+  await mockSignedOut(page, {
+    'POST /api/auth/confirmation-link': (route) => {
+      asked.push(route.request().postDataJSON());
+      return json(route, 202, {
+        message: LINK_ASKED,
+        developmentActionUrl: null,
+        emailAvailable: true,
+      });
+    },
+    ...extra,
+  });
+  return asked;
+}
+
+test.describe('a confirmation link asked for again (trainee fix plan T1b)', () => {
+  test('a sign-in refused for an unconfirmed email offers Send the link again, for the email typed', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const asked = await signedOutAsking(page, {
+      // What the API answers the right password on an account whose email is not confirmed yet.
+      'POST /api/auth/login': (route) =>
+        json(route, 403, {
+          code: 'email_not_confirmed',
+          message: 'Confirm your email before signing in.',
+        }),
+    });
+    await page.goto('/auth/sign-in');
+    await ready(page);
+    const resend = page.getByRole('button', { name: 'Send the link again' });
+    await expect(resend).toHaveCount(0);
+
+    await page.getByLabel('Email').fill('nour@example.test');
+    await page.getByLabel('Password', { exact: true }).fill('Correct-Horse-2026!');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Confirm your email before signing in.');
+    await expect(resend).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+
+    await resend.click();
+    const line = page.locator('app-confirmation-link-resend [role="status"]');
+    await expect(line).toHaveText(LINK_ASKED);
+    await expect(line).toBeFocused();
+    await expect(resend).toBeDisabled();
+    expect(asked).toEqual([{ email: 'nour@example.test', userId: null }]);
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('sign-in-resend-390.png') });
+  });
+
+  test('a confirmation link that failed offers Send a new link for its own account, and one naming no account the page that asks by email', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const asked = await signedOutAsking(page, {
+      'POST /api/auth/confirm-email': (route) =>
+        json(route, 400, {
+          code: 'invalid_or_expired_token',
+          message: 'This confirmation link has expired or was already used.',
+        }),
+    });
+    await page.goto(`/auth/confirm-email?userId=${ACCOUNT_ID}&code=confirm-code`);
+    await ready(page);
+    await expect(page.locator('.auth-message--error')).toHaveText(
+      'This confirmation link has expired or was already used.',
+    );
+    // The code is a secret and still leaves the address; the account id was read before.
+    await expect.poll(() => new URL(page.url()).searchParams.get('code')).toBeNull();
+    const resend = page.getByRole('button', { name: 'Send a new link' });
+    await expect(resend).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Send a new link' })).toHaveCount(0);
+    await expectAccessible(page);
+
+    await resend.click();
+    const line = page.locator('app-confirmation-link-resend [role="status"]');
+    await expect(line).toHaveText(LINK_ASKED);
+    await expect(line).toBeFocused();
+    await expect(resend).toBeDisabled();
+    expect(asked).toEqual([{ email: null, userId: ACCOUNT_ID }]);
+    await expect(page.getByRole('link', { name: 'Return to sign in' })).toHaveAttribute(
+      'href',
+      '/auth/sign-in',
+    );
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('confirm-email-resend-390.png') });
+
+    // An id that is no account's would only be refused: the page that asks by email instead.
+    await page.goto('/auth/confirm-email?userId=user-1&code=confirm-code');
+    await ready(page);
+    await expect(page.locator('.auth-message--error')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Send a new link' })).toHaveAttribute(
+      'href',
+      '/auth/confirmation-link',
+    );
+    await expect(page.getByRole('button', { name: 'Send a new link' })).toHaveCount(0);
+    expect(asked).toHaveLength(1);
+  });
+
+  test('sign-in’s Send it again opens a page that asks for a new link by the email typed and keeps the answer under the form', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const asked = await signedOutAsking(page);
+    await page.goto('/auth/sign-in');
+    await ready(page);
+    // Sign-in's last note; its words and its link sit apart by the notes' gap, as the others do.
+    const note = page.locator('.auth-alt').last();
+    await expect(note.locator('span')).toHaveText('Waiting for a confirmation email?');
+    const again = note.getByRole('link', { name: 'Send it again' });
+    await expect(again).toHaveAttribute('href', '/auth/confirmation-link');
+    await again.click();
+
+    await expect(page).toHaveURL('/auth/confirmation-link');
+    await expect(page).toHaveTitle('Send the confirmation link again | TB Gym');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Send the link again.');
+    await page.getByLabel('Email').fill('nour@example.test');
+    const send = page.getByRole('button', { name: 'Send the link again' });
+    await send.click();
+
+    const line = page.locator('[data-answer]');
+    await expect(line).toHaveText(LINK_ASKED);
+    await expect(line).toHaveAttribute('data-answer', 'sent');
+    await expect(line).toBeFocused();
+    await expect(send).toBeDisabled();
+    expect(asked).toEqual([{ email: 'nour@example.test', userId: null }]);
+    // The form stays, so a mistyped address can be corrected once the button has rested.
+    await expect(page.getByLabel('Email')).toHaveValue('nour@example.test');
+    await expect(page.getByRole('link', { name: 'Return to sign in' })).toHaveAttribute(
+      'href',
+      '/auth/sign-in',
+    );
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('confirmation-link-sent-390.png') });
+  });
 });
 
 /** The kit's sheet, once its entrance has settled (it fades in). */
@@ -409,6 +578,7 @@ test('under a dark scheme the signed-out screens keep their light page and a lig
     '/auth/register',
     '/train',
     '/train/sign-up',
+    '/auth/confirmation-link',
     '/auth/forgot-password',
   ]) {
     await page.goto(path);

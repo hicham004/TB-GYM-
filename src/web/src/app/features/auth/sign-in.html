@@ -68,6 +68,11 @@
       }
     </p>
 
+    @if (needsConfirmation()) {
+      <!-- The link expired or never came (T1b): one tap asks for another, for the email refused. -->
+      <app-confirmation-link-resend [email]="unconfirmedEmail()" />
+    }
+
     <!-- Disabled until the app is live, so the pre-rendered page never submits natively. -->
     <button
       appButton
@@ -91,6 +96,10 @@
         <a class="auth-link" routerLink="/auth/register" i18n>Create your coaching space</a>
       </p>
       <p class="auth-alt" i18n>Clients join by invitation from their coach.</p>
+      <p class="auth-alt">
+        <span i18n>Waiting for a confirmation email?</span>
+        <a class="auth-link" routerLink="/auth/confirmation-link" i18n>Send it again</a>
+      </p>
     </div>
   </form>
 </app-auth-frame>

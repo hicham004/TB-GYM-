@@ -26,6 +26,7 @@ const OPEN: TrainSignUp = {
   opensAgainOn: null,
   formStamp: 'stamp-1',
   caller: null,
+  waitingUntil: null,
 };
 
 const FULL: TrainSignUp = { ...OPEN, status: 'Full', opensAgainOn: '2026-11-23', formStamp: null };
@@ -380,7 +381,7 @@ describe('Train', () => {
       'Sign-up is full for this week. It opens again on Monday.',
     );
     expect(textOf(query(host, '[data-waiting]'))).toBe(
-      'Your email is confirmed and your sign-up is waiting for a place. Come back then to finish it.',
+      'Your email is confirmed and your sign-up is waiting for a place. TB Gym lets you in as soon as a place opens, and emails you.',
     );
     expect(links(host)).toEqual([]);
   });

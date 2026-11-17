@@ -1,0 +1,32 @@
+@switch (state()) {
+  @case ('reading') {
+    <p class="tb-visually-hidden" role="status" i18n>Checking your sign-up…</p>
+  }
+  @case ('waiting') {
+    @if (signUp(); as view) {
+      <app-trainee-waiting
+        [signUp]="view"
+        [readAt]="readAt()"
+        (joined)="openTheHouse()"
+        (changed)="read()"
+      />
+    }
+  }
+  @case ('none') {
+    <!-- An account that left, was released, or resigned from its last workspace still signs in. -->
+    <app-empty-state
+      data-no-workspace
+      [headingLevel]="1"
+      heading="You are not part of a coaching space right now"
+      i18n-heading
+      description="Your TB Gym account still works, but it is not linked to any coaching space. This happens after you leave, or when your coaching ends. To join one again, ask your coach to send you a new invitation."
+      i18n-description
+    >
+      @if (auth.user()?.roles?.includes('PlatformAdmin')) {
+        <a appButton variant="outlined" routerLink="/admin/billing" empty-state-action i18n
+          >Open platform billing</a
+        >
+      }
+    </app-empty-state>
+  }
+}

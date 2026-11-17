@@ -62,8 +62,8 @@ describe('TenantStore', () => {
   });
 
   /**
-   * An ended session empties the memberships and keeps the choice, so the next sign-in lands in the
-   * same workspace (audit WEB-8); signing out forgets it.
+   * An ended or signed-out session empties the memberships and keeps the choice, so the next sign-in
+   * lands in the same workspace (audit WEB-8, X10); another account's session forgets it.
    */
   it('offers the remembered workspace again after unloading, and forgets it when cleared', async () => {
     const store = TestBed.inject(TenantStore);

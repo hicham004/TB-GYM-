@@ -15,8 +15,20 @@
       }
       @case ('error') {
         <p class="auth-message auth-message--error">{{ error() }}</p>
-        <p><a class="auth-link" routerLink="/auth/sign-in" i18n>Return to sign in</a></p>
       }
     }
   </div>
+  @if (state() === 'error') {
+    <!-- Outside the polite region above: the resend's own line is the one that announces its answer. -->
+    <div class="auth-stack auth-follow" data-resend>
+      @if (resendUserId(); as userId) {
+        <app-confirmation-link-resend [userId]="userId" label="Send a new link" i18n-label />
+      } @else {
+        <p>
+          <a class="auth-link" routerLink="/auth/confirmation-link" i18n>Send a new link</a>
+        </p>
+      }
+      <p><a class="auth-link" routerLink="/auth/sign-in" i18n>Return to sign in</a></p>
+    </div>
+  }
 </app-auth-frame>

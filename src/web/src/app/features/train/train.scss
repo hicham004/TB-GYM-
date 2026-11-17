@@ -11,3 +11,8 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+// "We sent a link to rana@example.com": the same, or a phone at 200% text scrolls sideways (T1b).
+.train-registered {
+  overflow-wrap: anywhere;
+}

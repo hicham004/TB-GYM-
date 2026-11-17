@@ -43,22 +43,30 @@
         }
 
         @if (registration(); as result) {
-          <div class="auth-stack" role="status" data-registered>
+          <div class="auth-stack train-registered" data-registered>
+            <!-- The answer is its own status region; the resend below has its own line (T1b), not nested. -->
+            <div class="auth-stack" role="status">
+              @if (result.emailAvailable) {
+                <h2 class="auth-subtitle" #answer tabindex="-1" i18n>Check your email</h2>
+                <p i18n>We sent a link to {{ result.email }}. Open it to finish signing up.</p>
+                <p class="auth-muted" i18n>
+                  The link works for one day. This week’s places go to the people who open their
+                  link first.
+                </p>
+              } @else {
+                <!-- A deployment with email off (audit LOST-1): the account exists, the link never comes. -->
+                <h2 class="auth-subtitle" #answer tabindex="-1" i18n>
+                  Email is off on this server
+                </h2>
+                <p i18n>
+                  Your account for {{ result.email }} is created, but this server sends no email, so
+                  the confirmation link you need to sign in can’t reach you.
+                </p>
+                <p i18n>If you were given a sign-in for this server, use that instead.</p>
+              }
+            </div>
             @if (result.emailAvailable) {
-              <h2 class="auth-subtitle" #answer tabindex="-1" i18n>Check your email</h2>
-              <p i18n>We sent a link to {{ result.email }}. Open it to finish signing up.</p>
-              <p class="auth-muted" i18n>
-                The link works for one day. This week’s places go to the people who open their link
-                first.
-              </p>
-            } @else {
-              <!-- A deployment with email off (audit LOST-1): the account exists, the link never comes. -->
-              <h2 class="auth-subtitle" #answer tabindex="-1" i18n>Email is off on this server</h2>
-              <p i18n>
-                Your account for {{ result.email }} is created, but this server sends no email, so
-                the confirmation link you need to sign in can’t reach you.
-              </p>
-              <p i18n>If you were given a sign-in for this server, use that instead.</p>
+              <app-confirmation-link-resend [email]="result.email" />
             }
             @if (result.developmentConfirmationUrl) {
               <a

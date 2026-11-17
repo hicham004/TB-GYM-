@@ -28,11 +28,12 @@
     </div>
   }
 } @else if (chrome() === 'member') {
-  <!-- An account with no workspace keeps the existing top bar, light like the pages it serves.
+  <!-- An account with no workspace keeps the existing top bar, in the mode of the page it serves (V2):
+       the person's own on Today and the redesigned pages, light on /train and /legal.
        Signed-out pages (the homepage, sign-in and the rest of /auth, invitations) draw their own
        header. A later wait, such as signing in, draws nothing over the page: the sign-in button
        already says it is signing in (audit WEB-9). -->
-  <header class="topbar" data-mode="light">
+  <header class="topbar" [attr.data-mode]="contentMode()">
     <a class="brand" routerLink="/" aria-label="TB Gym home" i18n-aria-label>
       <span class="brand-mark" aria-hidden="true">TB</span>
       <span>TB Gym</span>

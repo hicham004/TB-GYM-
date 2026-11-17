@@ -148,6 +148,8 @@ test('someone signed in gets the shell at all three pre-rendered addresses, howe
       const response = await request.get(path, { headers: { cookie } });
       expect(response.headers()['cache-control'], `${path} ${cookie}`).toBe('no-cache');
       const html = await response.text();
+      // The shell's own title, not the pre-rendered page's (trainee fix plan T1b, V13).
+      expect(html, `${path} ${cookie}`).toMatch(/<title>TB Gym<\/title>/);
       expect(html, `${path} ${cookie}`).toContain('<app-root></app-root>');
       expect(html, `${path} ${cookie}`).not.toMatch(/<h1[\s>]/);
       expect(pageText(html), `${path} ${cookie}`).not.toMatch(HEADLINE);

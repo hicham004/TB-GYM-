@@ -298,6 +298,15 @@ waiting screen's next read finds a membership and opens Today.
 `tenant-selection-persistence.spec.ts`; `train.e2e.ts` at 320 and 390, dark, 200%; `auth.e2e.ts`;
 `member-bar.e2e.ts` in dark at 390 and 1440.
 
+**As built** (17 November 2026), for T2b and T2c. "Send the link again" is one component,
+`features/auth/confirmation-link-resend.ts` (`[email]` or `[userId]`, `label`), over `ConfirmationLinkSender` and
+`ConfirmationLinkApi` in `confirmation-link-sender.ts`, kept out of `ApiClient` and the first download; the page
+`/auth/confirmation-link` uses the same sender. Its line is a status region of its own, never inside another one.
+Today with no space defers `NoSpace` (`features/dashboard/no-space.ts`), signed in only, which reads the sign-up and
+shows `TraineeWaiting` or N9's screen; a read that comes back after signing out changes nothing. The web client is
+regenerated (`waitingUntil`, `ConfirmationLinkRequest`). Signing out now keeps `tb-gym.active-tenant`, as an ended
+session does; only another account's session or closing the account forgets it.
+
 ### T2a · The public form made safe, the server
 
 **Fixes** F15 (all four), E19, E20. The second review makes the first of the four its own launch gate.
@@ -2061,6 +2070,27 @@ Rows add their lines here: the row, the question, what was built, the other way,
   confirms, so the mailbox's owner picks the password; that is T2a's design and needs its confirm-with-password step.
   Recommendation: keep the order GO-LIVE already gives (no sign-up setting filled before T2a and T2b ship), and open
   the coaches' form to the public only after T2c.
+- **T1b · words the row did not give.** Built: the new page `/auth/confirmation-link` reads "Send the link again."
+  over "Enter the email you signed up with. If its account is still waiting to be confirmed, we email it a new
+  confirmation link.", with "Already confirmed? Return to sign in"; the one tap reads "Finishing…" while it works; and
+  a person who must first accept a TB Gym document published after they signed up is told "TB Gym's documents changed
+  since you signed up. Accept them on the sign-up page to finish." with a link to the sign-up form. The other way:
+  other words, or the documents shown on the waiting screen itself. Recommendation: keep; the documents case happens
+  only if a trainee document is published while somebody waits.
+- **T1b · two sentences T1a had made untrue, rewritten.** `/train` told a person waiting on a full week "Come back
+  then to finish it."; it now says "TB Gym lets you in as soon as a place opens, and emails you." (D13). The sign-up
+  form's answer for an email that already has an account ended "if that link has stopped working, sign up again in a
+  few days"; it now ends "ask for a new one on the sign-in page" (F2). The other way: leave both to T3's words.
+  Recommendation: keep.
+- **T1b · "Finish signing up" on `/train` still opens the form.** The one tap is on Today, where a person with no
+  space lands. A person who is also a coach's client lands on that coach's Today instead, so for them `/train`'s
+  button still opens the sign-up form, which asks the name and date of birth again (the server keeps the ones it
+  holds only when none are sent). The other way: the one tap on `/train` too. Recommendation: build it with T4,
+  which reworks `/train`.
+- **T1b · when the waiting screen looks again.** Built: it reads the sign-up when Today opens and again whenever the
+  tab comes back into view (the memberships first), so a person TB Gym let in on its hourly tick sees Today on their
+  next visit or tab switch, and the email tells them; no timer polls. The other way: also poll every few minutes
+  while the screen is open. Recommendation: keep.
 
 ## 4. Where each finding went
 

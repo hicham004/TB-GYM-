@@ -148,6 +148,16 @@ a:focus-visible,
   margin-block-start: calc(-1 * var(--space-24));
 }
 
+// A second stack under the first, as far from it as the stack's own lines are apart.
+.auth-follow {
+  margin-block-start: var(--space-24);
+}
+
+// A status line that is announced when it fills: present from the start, so empty it gives back its gap.
+.auth-answer:empty {
+  margin-block-start: calc(-1 * var(--space-24));
+}
+
 .auth-summary:not(:empty),
 .auth-message {
   border-radius: var(--radius-6);

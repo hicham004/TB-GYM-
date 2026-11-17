@@ -30,6 +30,7 @@ import { Control, Field } from '../../ui/field';
 import { PasswordReveal } from '../../ui/password-reveal';
 import { AuthFrame } from '../auth/auth-frame';
 import { emailReasons, newPasswordReasons, requiredReason } from '../auth/auth-reasons';
+import { ConfirmationLinkResend } from '../auth/confirmation-link-resend';
 import { LegalAcceptance } from '../legal/legal-acceptance';
 import { LegalApi } from '../legal/legal-api';
 import { LegalChoices } from '../legal/legal.models';
@@ -64,6 +65,7 @@ class SignUpNoLongerOpen extends Error {}
     AuthFrame,
     Button,
     ButtonLink,
+    ConfirmationLinkResend,
     Control,
     DateInput,
     Field,
@@ -89,6 +91,8 @@ export class TrainSignUpPage {
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
   private readonly answer = viewChild<ElementRef<HTMLElement>>('answer');
   private stampedAt = 0;
+  /** The summary's sentence a field refusal put there, which goes once no field message is left (V11). */
+  private fieldSummary: string | null = null;
 
   protected readonly attempt = new FormAttempt();
   protected readonly state = signal<'loading' | 'failed' | 'ready'>('loading');
@@ -250,6 +254,7 @@ export class TrainSignUpPage {
     this.error.set(null);
     this.next.set(null);
     this.serverErrors.set({});
+    this.fieldSummary = null;
     const before = new Set(this.tenants.memberships().map((membership) => membership.tenantId));
     try {
       const result = await this.send(
@@ -358,6 +363,7 @@ export class TrainSignUpPage {
       case 'age':
         this.serverErrors.set({ birthDate: [ageSentence(refusal.minimumAge)] });
         this.error.set(refusalSentence(refusal, this.locale));
+        this.fieldSummary = this.error();
         break;
       case 'fields':
         if (this.signedIn() && (refusal.errors.password || refusal.errors.email)) {
@@ -366,6 +372,7 @@ export class TrainSignUpPage {
         }
         this.serverErrors.set(refusal.errors);
         this.error.set(refusalSentence(refusal, this.locale));
+        this.fieldSummary = this.error();
         break;
       case 'existing-account':
         this.clearPasswords();
@@ -466,11 +473,18 @@ export class TrainSignUpPage {
 
   private forget(field: TrainField): void {
     if (this.serverErrors()[field] === undefined) return;
-    this.serverErrors.update((errors) => {
-      const rest = { ...errors };
-      delete rest[field];
-      return rest;
-    });
+    const rest = { ...this.serverErrors() };
+    delete rest[field];
+    this.serverErrors.set(rest);
+    // The last field the server refused is corrected: its sentence leaves the summary too, and only it.
+    if (
+      Object.keys(rest).length === 0 &&
+      this.error() !== null &&
+      this.error() === this.fieldSummary
+    ) {
+      this.error.set(null);
+      this.fieldSummary = null;
+    }
   }
 
   private clearPasswords(): void {

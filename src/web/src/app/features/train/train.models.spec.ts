@@ -50,6 +50,7 @@ describe('toTrainSignUp', () => {
       opensAgainOn: null,
       formStamp: 'stamp-1',
       caller: null,
+      waitingUntil: null,
     });
   });
 
@@ -62,6 +63,13 @@ describe('toTrainSignUp', () => {
       toTrainSignUp({ status: 'Full', opensAgainOn: '2026-11-23', callerSignUp: 'Waiting' }),
     ).toMatchObject({ status: 'Full', opensAgainOn: '2026-11-23', caller: 'Waiting' });
     expect(toTrainSignUp({ status: 'Open', callerSignUp: 'Joined' }).caller).toBe('Joined');
+  });
+
+  it('keeps the last day a waiting sign-up is kept, which a closed answer names too (T1a)', () => {
+    expect(
+      toTrainSignUp({ status: 'Closed', callerSignUp: 'Waiting', waitingUntil: '2027-02-14' }),
+    ).toEqual({ ...CLOSED_SIGN_UP, caller: 'Waiting', waitingUntil: '2027-02-14' });
+    expect(toTrainSignUp({ status: 'Open' }).waitingUntil).toBeNull();
   });
 
   it('reads the age whether the server writes it as a number or as text, and drops one that is no number', () => {
@@ -86,6 +94,7 @@ describe('CLOSED_SIGN_UP', () => {
       opensAgainOn: null,
       formStamp: null,
       caller: null,
+      waitingUntil: null,
     });
   });
 });
@@ -447,7 +456,7 @@ describe('refusalSentence', () => {
     [
       'an email that has an account',
       { kind: 'existing-account' },
-      'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, sign up again in a few days.',
+      'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, ask for a new one on the sign-in page.',
     ],
     [
       'another account signed in',

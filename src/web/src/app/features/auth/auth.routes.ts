@@ -17,6 +17,11 @@ export const authRoutes: Routes = [
     loadComponent: () => import('./forgot-password').then((module) => module.ForgotPassword),
   },
   {
+    path: 'confirmation-link',
+    title: $localize`Send the confirmation link again | TB Gym`,
+    loadComponent: () => import('./confirmation-link').then((module) => module.ConfirmationLink),
+  },
+  {
     path: 'reset-password',
     title: $localize`Reset password | TB Gym`,
     loadComponent: () => import('./reset-password').then((module) => module.ResetPassword),

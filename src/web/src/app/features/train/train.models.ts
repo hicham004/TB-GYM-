@@ -23,6 +23,8 @@ export interface TrainSignUp {
   readonly formStamp: string | null;
   /** For someone signed in: already a trainee here, or confirmed and waiting for a place. */
   readonly caller: TraineeCallerSignUp | null;
+  /** The house's last calendar day a waiting sign-up is kept, `YYYY-MM-DD`; only for the person waiting. */
+  readonly waitingUntil: string | null;
 }
 
 export function toTrainSignUp(view: TraineeSignUpStatusView): TrainSignUp {
@@ -36,6 +38,7 @@ export function toTrainSignUp(view: TraineeSignUpStatusView): TrainSignUp {
     opensAgainOn: view.opensAgainOn ?? null,
     formStamp: view.formStamp ?? null,
     caller: view.callerSignUp ?? null,
+    waitingUntil: view.waitingUntil ?? null,
   };
 }
 
@@ -48,6 +51,7 @@ export const CLOSED_SIGN_UP: TrainSignUp = {
   opensAgainOn: null,
   formStamp: null,
   caller: null,
+  waitingUntil: null,
 };
 
 /**
@@ -243,7 +247,7 @@ export function refusalSentence(refusal: TrainRefusal, locale: string): string |
     case 'stamp':
       return $localize`The form needs to be opened again before it can be sent. Reload the page and send it again.`;
     case 'existing-account':
-      return $localize`An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, sign up again in a few days.`;
+      return $localize`An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, ask for a new one on the sign-in page.`;
     case 'wrong-account':
       return $localize`You are signed in with a different email. Use that email, or sign out first.`;
     case 'already-joined':

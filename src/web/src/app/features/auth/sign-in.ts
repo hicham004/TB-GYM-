@@ -21,6 +21,7 @@ import { Control, Field } from '../../ui/field';
 import { PasswordReveal } from '../../ui/password-reveal';
 import { AuthFrame } from './auth-frame';
 import { emailReasons, requiredReason } from './auth-reasons';
+import { ConfirmationLinkResend } from './confirmation-link-resend';
 
 @Component({
   selector: 'app-sign-in',
@@ -28,6 +29,7 @@ import { emailReasons, requiredReason } from './auth-reasons';
     AuthFrame,
     Button,
     Checkbox,
+    ConfirmationLinkResend,
     Control,
     Field,
     PasswordReveal,
@@ -62,6 +64,8 @@ export class SignIn implements OnInit {
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly needsConfirmation = signal(false);
+  /** The email a sign-in was refused for because it is not confirmed yet: "Send the link again" names it. */
+  protected readonly unconfirmedEmail = signal<string | null>(null);
   protected readonly form = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
@@ -103,15 +107,17 @@ export class SignIn implements OnInit {
     this.attempt.reset();
     this.submitting.set(true);
     this.error.set(null);
-    this.needsConfirmation.set(false);
+    const value = this.form.getRawValue();
+    // The same unconfirmed email again keeps its "Send the link again", with its answer and its rest.
+    if (value.email !== this.unconfirmedEmail()) this.needsConfirmation.set(false);
     try {
-      const value = this.form.getRawValue();
       await this.auth.login(value.email, value.password, value.rememberMe);
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
       await this.router.navigateByUrl(returnUrl?.startsWith('/') ? returnUrl : '/');
     } catch (error) {
       const code = error instanceof HttpErrorResponse ? error.error?.code : null;
       this.needsConfirmation.set(code === 'email_not_confirmed');
+      this.unconfirmedEmail.set(code === 'email_not_confirmed' ? value.email : null);
       this.error.set(signInFailure(error));
     } finally {
       this.submitting.set(false);
