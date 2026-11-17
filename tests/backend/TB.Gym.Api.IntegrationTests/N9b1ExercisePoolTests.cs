@@ -566,7 +566,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         // A trainee signs up once a house week, so they come back in the next one: still signed in, they join at once
         // with a new record beside the ended one, and Free starts again for it.
         N9b1PNextHouseWeek();
-        var back = await N9a1SignUpAsync(trainee.Client, email, "Lina", "Saad", withPassword: false);
+        var back = await N9a1SignUpAsync(trainee.Client, email, "Lina", "Saad");
         await AssertStatusAsync(back, HttpStatusCode.OK);
         Assert.IsTrue((await RequiredJsonAsync<N9a1Answer>(back)).Joined);
         var profiles = (await N9a1PersonAsync(email)).Profiles;

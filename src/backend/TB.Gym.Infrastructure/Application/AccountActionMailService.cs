@@ -455,6 +455,35 @@ internal sealed class AccountActionMailService(
                 cancellationToken);
         }
 
+        // A notice carries no credential (T2a): nothing is minted or recorded as minted, and its one link is a page.
+        // A resumed attempt may send it again under the same provider key, which the provider deduplicates.
+        if (!AccountActionKinds.MintsToken(work.ActionKind))
+        {
+            var noticeUrl = links.BuildAccountNoticeUrl(work.ActionKind);
+            if (noticeUrl is null)
+            {
+                return await FinalizeAsync(
+                    context,
+                    work,
+                    preparation,
+                    FinalOutcome.Permanent(AccountActionMailCodes.PublicOriginUnavailable),
+                    cancellationToken);
+            }
+
+            var notice = AccountActionEmailTemplates.Render(work.ActionKind, noticeUrl);
+            var sent = await transport.SendAsync(
+                new ActionEmailMessage(
+                    ActionMailScopes.Account,
+                    work.RequestId,
+                    preparation.AttemptNumber,
+                    preparation.IdempotencyKey!,
+                    authorization.EmailAddress!,
+                    notice.Subject,
+                    notice.Body),
+                cancellationToken);
+            return await FinalizeAsync(context, work, preparation, Classify(sent), cancellationToken);
+        }
+
         string rawToken;
         try
         {
@@ -688,6 +717,15 @@ internal sealed class AccountActionMailService(
     }
 
     /// <summary>
+    /// An address the sign-up sweep or a closing emptied sits under a reserved domain no mail reaches (CLI-025,
+    /// CLI-027): nothing is sent to it.
+    /// </summary>
+    internal static bool IsEmptiedAddress(string? email) =>
+        email is null ||
+        email.EndsWith("@" + TraineeSignUpSweep.RemovedAddressDomain, StringComparison.OrdinalIgnoreCase) ||
+        email.EndsWith("@" + AccountClosureService.ClosedAddressDomain, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Re-establishes that this action is still wanted, immediately before a token is minted.
     /// </summary>
     /// <remarks>
@@ -697,7 +735,7 @@ internal sealed class AccountActionMailService(
     /// blocked. Reset stops if the security stamp moved — which Identity rotates on a password change,
     /// an email change, a successful reset and an explicit session revocation — because the token would
     /// be refused at redemption anyway and a credential nobody can use is still a credential in a
-    /// mailbox.
+    /// mailbox. A notice with no token (T2a) needs only a confirmed address that was not emptied.
     /// </remarks>
     private static async Task<Authorization> AuthorizeAsync(
         GymDbContext context,
@@ -733,6 +771,15 @@ internal sealed class AccountActionMailService(
         if (string.IsNullOrWhiteSpace(account.Email))
         {
             return Authorization.Refused(AccountActionMailCodes.AddressUnavailable);
+        }
+
+        // A notice (T2a) goes to a proven mailbox only, never to one the sweep or a closing emptied. It carries no
+        // credential, so a moved security stamp does not stop it: the stamp guards tokens, not telling the owner.
+        if (!AccountActionKinds.MintsToken(request.ActionKind))
+        {
+            return !account.EmailConfirmed || IsEmptiedAddress(account.Email)
+                ? Authorization.Refused(AccountActionMailCodes.AddressUnavailable)
+                : Authorization.Allowed(subjectUserId, account.Email);
         }
 
         if (account.SecurityStamp is null ||

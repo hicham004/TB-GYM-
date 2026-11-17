@@ -61,6 +61,40 @@ internal sealed class LegalAcceptanceGate(GymDbContext dbContext)
     }
 
     /// <summary>
+    /// The documents to show someone joining as <paramref name="audience"/>, each with the sentence beside its box:
+    /// those in force for them that their acceptances counted here (<see cref="AcceptedAsync"/>) do not cover yet.
+    /// </summary>
+    public async Task<IReadOnlyList<LegalDocumentToAccept>> ToAcceptAsync(
+        LegalAudience audience,
+        Guid? userId,
+        Guid? tenantId,
+        CancellationToken cancellationToken)
+    {
+        var current = await CurrentAsync(cancellationToken);
+        if (current.Count == 0)
+        {
+            return [];
+        }
+
+        var accepted = await AcceptedAsync(userId, tenantId, cancellationToken);
+        var shown = LegalAcceptanceRule.ToShow(current, audience, accepted).Select(item => item.Id).ToArray();
+        var documents = await dbContext.LegalDocumentVersions
+            .AsNoTracking()
+            .Where(item => shown.Contains(item.Id))
+            .Select(item => new LegalDocumentToAccept(
+                item.Id,
+                item.Kind,
+                item.VersionLabel,
+                item.Culture,
+                item.Context,
+                item.AcceptanceStatement,
+                item.ContentUri,
+                item.PublishedAtUtc!.Value))
+            .ToListAsync(cancellationToken);
+        return documents.OrderBy(item => Array.IndexOf(shown, item.Id)).ToArray();
+    }
+
+    /// <summary>
     /// The versions to record for someone joining <paramref name="tenantId"/> as <paramref name="audience"/>,
     /// or null when what they named does not cover every document in force for them.
     /// </summary>

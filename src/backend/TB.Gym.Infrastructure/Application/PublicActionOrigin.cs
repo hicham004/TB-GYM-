@@ -166,7 +166,7 @@ public sealed class PublicActionOriginOptions
 }
 
 /// <summary>
-/// Builds the three action URLs and the sign-in page's, and only from the validated configured origin.
+/// Builds the three action URLs and the pages a notice links to, and only from the validated configured origin.
 /// </summary>
 /// <remarks>
 /// It takes no <c>HttpContext</c>, holds no reference to one, and is registered as a singleton usable
@@ -182,6 +182,8 @@ internal sealed class PublicActionLinkBuilder(IOptions<PublicActionOriginOptions
     private const string AcceptInvitationPath = "/invite";
 
     private const string SignInPath = "/auth/sign-in";
+
+    private const string TrainPath = "/train";
 
     private readonly PublicActionOriginOptions settings = options.Value;
 
@@ -218,6 +220,21 @@ internal sealed class PublicActionLinkBuilder(IOptions<PublicActionOriginOptions
                 Combine(settings.ResolvedOrigin, AcceptInvitationPath),
                 "token",
                 token);
+
+    /// <summary>
+    /// The page an account notice with no token links to (T2a): no query, no id, nothing of the person it is sent to.
+    /// Null for a kind that carries a token, whose link only <see cref="BuildAccountActionUrl"/> builds.
+    /// </summary>
+    public string? BuildAccountNoticeUrl(TB.Gym.Modules.Identity.AccountActionKind kind)
+    {
+        var path = kind switch
+        {
+            TB.Gym.Modules.Identity.AccountActionKind.SignUpAttempted => TrainPath,
+            _ => null,
+        };
+
+        return path is null || settings.ResolvedOrigin is null ? null : Combine(settings.ResolvedOrigin, path);
+    }
 
     /// <summary>The sign-in page: a notice's one link, carrying nothing of the person it is sent to (T1a).</summary>
     public string? BuildSignInUrl() =>

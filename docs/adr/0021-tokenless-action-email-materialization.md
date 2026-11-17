@@ -292,6 +292,18 @@ needed, "your place is open", is a workspace notice (ADR 0027), not a new accoun
 guards stay exactly as they are. The link lifetime, one day, is now set in both roots instead of left to the
 framework's default.
 
+### Amended by T2a: a notice with no token on the account queue
+
+17 November 2026: when somebody types a confirmed account's email on the house's sign-up form, the form answers as
+for any address and the account's owner is told by email (`SignUpAttempted`). That fact belongs to the account, not to
+a workspace, so it is the account queue's first notice rather than a workspace notice: no membership exists to send
+it through, and a tenant given to it would tell the house's staff that somebody's account was targeted. It mints
+nothing: the mint guards now hold for the two kinds that carry a token, and
+`CK_AccountActionMailAttempts_NoticeMintsNothing` refuses a mint recorded for any other. Its one link is a page
+(`/train`) with no query; it is sent only to a confirmed address nobody emptied, and a moved security stamp does not
+stop it, since it carries no credential. One a day at most per account, counted under the account's lock as the
+confirmation link's limit is, and never materialized inline.
+
 ### Existing delivery evidence moves; it is not reconstructed
 
 The upgrade maps each legacy account and invitation delivery one-for-one into a request and attempt,

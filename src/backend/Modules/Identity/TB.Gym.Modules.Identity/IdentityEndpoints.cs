@@ -73,11 +73,19 @@ public static class IdentityEndpoints
             .Produces<CurrentUserResponse>()
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized);
+        // Reads a link without spending it, so the page knows whether to ask for a password and which documents.
+        group.MapPost("/confirm-email/check", CheckConfirmationLinkAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.PublicAuthentication)
+            .WithName("CheckConfirmationLink")
+            .Produces<ConfirmEmailCheckResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapPost("/confirm-email", ConfirmEmailAsync)
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.PublicAuthentication)
             .WithName("ConfirmEmail")
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapPost("/forgot-password", ForgotPasswordAsync)
             .AllowAnonymous()
@@ -267,11 +275,32 @@ public static class IdentityEndpoints
             : IdentityValidationProblem(result);
     }
 
+    /// <summary>
+    /// What confirming a link will ask (T2a): a password, for an account a sign-up made, and the documents in force
+    /// for the person. Judged on the link alone, as confirming is, and nothing is spent.
+    /// </summary>
+    private static async Task<IResult> CheckConfirmationLinkAsync(
+        ConfirmEmailCheckRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IEmailConfirmationService confirmation,
+        CancellationToken cancellationToken)
+    {
+        await antiforgery.ValidateRequestAsync(context);
+        var token = DecodeToken(request.Code);
+        var check = token is null ? null : await confirmation.CheckAsync(request.UserId, token, cancellationToken);
+        return check is null
+            ? InvalidConfirmationLink()
+            : Results.Ok(new ConfirmEmailCheckResponse(check.PasswordNeeded, check.Documents));
+    }
+
     private static async Task<IResult> ConfirmEmailAsync(
         ConfirmEmailRequest request,
         HttpContext context,
         IAntiforgery antiforgery,
         IEmailConfirmationService confirmation,
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
         CancellationToken cancellationToken)
     {
         await antiforgery.ValidateRequestAsync(context);
@@ -281,14 +310,47 @@ public static class IdentityEndpoints
             return InvalidConfirmationLink();
         }
 
-        // Only the link itself is judged. A confirmed account once answered 204 to any code, which told
-        // a caller holding its id that it was confirmed (audit SEC-9). The real link tapped again still
-        // answers 204: confirming changes no security stamp, so its token stays valid for its day.
-        // An unknown account answers like a wrong code. What a confirmation completes besides the account,
-        // a sign-up into the house (CLI-024), is done with it or not at all.
-        return await confirmation.ConfirmAsync(request.UserId, token, cancellationToken)
-            ? Results.NoContent()
-            : InvalidConfirmationLink();
+        // The link is judged first, so nothing else answered (a password asked for, a document) tells a caller
+        // without the real link anything about the account (audit SEC-9). An unknown account answers like a wrong
+        // code. A coach's link tapped again still answers 204: confirming changes no security stamp. A password
+        // chosen here does change it, so that link, and every older one, is spent (T2a). What a confirmation
+        // completes besides the account, a sign-up into the house (CLI-024), is done with it or not at all.
+        var result = await confirmation.ConfirmAsync(
+            new EmailConfirmationCommand(request.UserId, token, request.Password, request.LegalDocumentIds),
+            cancellationToken);
+        switch (result.Status)
+        {
+            case EmailConfirmationStatus.InvalidLink:
+                return InvalidConfirmationLink();
+            case EmailConfirmationStatus.PasswordRequired:
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["password"] = ["Choose a password to finish."],
+                });
+            case EmailConfirmationStatus.PasswordRefused:
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["password"] = [.. result.PasswordErrors ?? []],
+                });
+            case EmailConfirmationStatus.LegalAcceptanceRequired:
+                return Results.Json(
+                    new
+                    {
+                        code = "legal_acceptance_required",
+                        message = "Read and accept the documents shown before you continue. They may have changed since the page opened.",
+                    },
+                    statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        // The person who proved the mailbox and chose the password is signed in (L26), as an invitation's
+        // acceptance does; a blocked account is confirmed and nothing more.
+        if (result.PasswordChosen &&
+            await userManager.FindByIdAsync(request.UserId.ToString()) is { IsPlatformBlocked: false } user)
+        {
+            await signInManager.SignInAsync(user, isPersistent: false);
+        }
+
+        return Results.NoContent();
     }
 
     /// <summary>
@@ -560,7 +622,22 @@ public sealed record LoginRequest(string Email, string Password, bool RememberMe
 
 public sealed record CsrfResponse(string Token);
 
-public sealed record ConfirmEmailRequest(Guid UserId, string Code);
+/// <param name="Password">
+/// The password chosen with the link: required for an account with none, and for one still unconfirmed whose sign-up
+/// into the house waits (T2a); ignored for any other.
+/// </param>
+/// <param name="LegalDocumentIds">The documents in force the person ticked on the confirmation page (CLI-010).</param>
+public sealed record ConfirmEmailRequest(
+    Guid UserId,
+    string Code,
+    string? Password = null,
+    IReadOnlyList<Guid>? LegalDocumentIds = null);
+
+public sealed record ConfirmEmailCheckRequest(Guid UserId, string Code);
+
+/// <param name="PasswordNeeded">Whether confirming this link asks for a password, chosen on the page.</param>
+/// <param name="Documents">The documents in force the person accepts by confirming; empty when none.</param>
+public sealed record ConfirmEmailCheckResponse(bool PasswordNeeded, IReadOnlyList<LegalDocumentToAccept> Documents);
 
 public sealed record ForgotPasswordRequest(string Email);
 

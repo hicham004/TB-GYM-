@@ -9,8 +9,8 @@ public sealed record AccountActionEmailContent(string TemplateKey, int TemplateV
 /// <remarks>
 /// An allowlist compiled into the assembly: no Razor, no HTML, no database-authored markup, and no
 /// format string a caller can influence. The only value composed into a body is the action URL, which
-/// this application builds from its own validated configured origin and a token it just minted — never
-/// from a request header, a query string or anything a caller supplied.
+/// this application builds from its own validated configured origin and, for an action, a token it just
+/// minted — never from a request header, a query string or anything a caller supplied.
 /// <para>
 /// The wording is deliberately generic and says the minimum the action needs. It names no workspace,
 /// no coach, no client, no product, no amount and no health-adjacent fact, because a mailbox is shown
@@ -33,8 +33,10 @@ public static class AccountActionEmailTemplates
 
     public const string ResetPasswordKey = "account.reset-password";
 
+    public const string SignUpAttemptedKey = "account.sign-up-attempted";
+
     /// <summary>Every published template key, for tests and for documentation of the allowlist.</summary>
-    public static IReadOnlyList<string> PublishedKeys { get; } = [ConfirmEmailKey, ResetPasswordKey];
+    public static IReadOnlyList<string> PublishedKeys { get; } = [ConfirmEmailKey, ResetPasswordKey, SignUpAttemptedKey];
 
     /// <summary>
     /// Renders the wording for one action and one already-built action URL.
@@ -70,6 +72,17 @@ public static class AccountActionEmailTemplates
                     actionUrl,
                     "\n\nThe link can be used once and expires. If you did not ask for this, ignore this\n",
                     "message: your password stays as it is and no action is needed.\n")),
+
+            // A notice (T2a): its one link is a page, and it repeats nothing the stranger typed on the form.
+            AccountActionKind.SignUpAttempted => new AccountActionEmailContent(
+                SignUpAttemptedKey,
+                CurrentVersion,
+                "Somebody tried to sign up with your TB Gym email",
+                string.Concat(
+                    "Somebody tried to sign up to train with TB Gym with this email, which already has an account.\n\n",
+                    "Sign in, then open Train with TB Gym:\n\n",
+                    actionUrl,
+                    "\n\nIf this wasn't you, ignore this message.\n")),
 
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported account action kind."),
         };

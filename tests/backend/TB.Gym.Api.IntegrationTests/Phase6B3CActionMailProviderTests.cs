@@ -43,7 +43,7 @@ namespace TB.Gym.Api.IntegrationTests;
 /// </para>
 /// </remarks>
 [TestClass]
-public sealed class Phase6B3CActionMailProviderTests
+public sealed partial class Phase6B3CActionMailProviderTests
 {
     private static readonly string Password = $"Aa1!{Guid.NewGuid():N}";
 

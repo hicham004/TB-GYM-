@@ -124,7 +124,8 @@ web container after changing any of the three. Write the privacy note yourself; 
   the house's Free plan (SUB-019) and refuses while the space sells a plan of its own called Free, until that plan is
   renamed; clearing takes Free off sale and is refused while a plan of the house's tiers is booked. Sign-up stays
   closed until the platform admin fills the house's two settings in the app, new sign-ups a week and the
-  age that may sign up. Before filling them, have the house's Coach accept their team invitation: a
+  age that may sign up. Fill neither before the trainee fix plan's T2a and T2b have shipped: until then the web's
+  confirmation page does not ask for the password a trainee now chooses there. Before filling them, have the house's Coach accept their team invitation: a
   trainee's record names the Coach who had joined when their email was confirmed, else nobody: the trainee
   waits for a coach, nobody opens their training, and the Owner gives each one a coach one at a time. The Worker removes a sign-up whose email was never confirmed after
   `TraineeSignUps:RemoveUnconfirmedAfterDays` days (2; 1 to 90, or neither process starts), counted from the last

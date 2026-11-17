@@ -88,21 +88,24 @@ public enum TraineeCallerSignUp
 }
 
 /// <summary>
-/// The sign-up form. Someone already signed in sends no password and joins at once with the account they have; a
-/// new person gets an account that waits for its email to be confirmed.
+/// The sign-up form. Someone already signed in joins at once with the account they have; a new person gets an
+/// account with no password, which waits for its email to be confirmed. The password and the documents are chosen
+/// at that confirmation, once the mailbox is proven (T2a, L1), so the form asks for neither.
 /// </summary>
 /// <param name="FirstName">Required, except from someone signed in whose own sign-up waits: theirs is used (T1a).</param>
 /// <param name="LastName">As <paramref name="FirstName"/>.</param>
 /// <param name="BirthDate">As <paramref name="FirstName"/>.</param>
 /// <param name="Website">The honeypot: a field no person sees. Filled, the request is answered as accepted and kept nowhere.</param>
 /// <param name="FormStamp">The stamp the status read handed out.</param>
-/// <param name="LegalDocumentIds">The documents in force for a house trainee the person ticked (CLI-010); none while none is published.</param>
+/// <param name="LegalDocumentIds">
+/// Read only from someone signed in, who joins at once: the documents in force for a house trainee they ticked
+/// (CLI-010). A new person accepts them when they confirm their email, so from anyone else they are ignored.
+/// </param>
 public sealed record RegisterTraineeRequest(
     string? FirstName,
     string? LastName,
     string Email,
     DateOnly? BirthDate,
-    string? Password = null,
     string? FormStamp = null,
     string? Website = null,
     IReadOnlyList<Guid>? LegalDocumentIds = null);
@@ -128,7 +131,11 @@ public sealed record TraineeRegistrationResult(
 
 public enum TraineeRegistrationStatus
 {
-    /// <summary>A new account was stored and its confirmation email queued.</summary>
+    /// <summary>
+    /// Answered for every new form from someone signed out (T2a): a new account stored, an unconfirmed one given the
+    /// latest details and its link again, or a confirmed one told by email; one answer, so the form says nothing of
+    /// whether the email has an account.
+    /// </summary>
     Created = 1,
 
     /// <summary>A signed-in account joined the house at once.</summary>
@@ -152,9 +159,6 @@ public enum TraineeRegistrationStatus
     /// <summary>The date of birth has not reached the house's age.</summary>
     AgeNotMet = 9,
 
-    /// <summary>The email already has an account, and nobody is signed in with it.</summary>
-    ExistingAccountSignInRequired = 10,
-
     /// <summary>The form names a different email from the account that is signed in.</summary>
     WrongSignedInAccount = 11,
 
@@ -175,7 +179,10 @@ public enum TraineeRegistrationStatus
     /// </summary>
     EndedByTheHouse = 16,
 
-    /// <summary>The signed-in account already took a place of this house week; it signs up again from the next.</summary>
+    /// <summary>
+    /// The signed-in account, or another address of the same mailbox (<see cref="TraineeMailboxRule"/>), already took
+    /// a place of this house week; it signs up again from the next.
+    /// </summary>
     AlreadySignedUpThisWeek = 17,
 }
 

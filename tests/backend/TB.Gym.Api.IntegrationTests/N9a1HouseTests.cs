@@ -282,17 +282,24 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.AreEqual(("55000", "A sign-up can only be confirmed, once"), (changed.SqlState, changed.MessageText), sql);
         }
 
-        // A waiting sign-up may only be confirmed: its typed name is not edited, and it is not made to look newer,
-        // which would keep it from the sweep.
-        foreach (var sql in new[]
-        {
-            """UPDATE tenancy."TraineeSignUps" SET "FirstName" = 'Somebody' WHERE "Id" = @id""",
+        // A waiting sign-up is not made to look newer, which would keep it from the sweep. While its email is unproven it
+        // may take new details (T2a: the form sent again for the same address), never an empty one.
+        var newer = await N9a1RefusedBySqlAsync(
             """UPDATE tenancy."TraineeSignUps" SET "RequestedAtUtc" = "RequestedAtUtc" + interval '1 day' WHERE "Id" = @id""",
-        })
-        {
-            var edited = await N9a1RefusedBySqlAsync(sql, ("id", waitingRow.Id));
-            Assert.AreEqual(("55000", "A sign-up can only be confirmed, once"), (edited.SqlState, edited.MessageText), sql);
-        }
+            ("id", waitingRow.Id));
+        Assert.AreEqual(("55000", "A sign-up can only be confirmed, once"), (newer.SqlState, newer.MessageText));
+        var emptied = await N9a1RefusedBySqlAsync(
+            """UPDATE tenancy."TraineeSignUps" SET "FirstName" = NULL WHERE "Id" = @id""",
+            ("id", waitingRow.Id));
+        Assert.AreEqual("23514", emptied.SqlState);
+        await Phase6ExecuteAsync(
+            """UPDATE tenancy."TraineeSignUps" SET "FirstName" = 'Someone', "BirthDate" = DATE '1981-02-02' WHERE "Id" = @id""",
+            ("id", waitingRow.Id));
+        await Phase6ExecuteAsync(
+            """UPDATE tenancy."TraineeSignUps" SET "FirstName" = @first, "BirthDate" = @born WHERE "Id" = @id""",
+            ("id", waitingRow.Id),
+            ("first", waitingRow.FirstName!),
+            ("born", waitingRow.BirthDate!.Value));
 
         // ...or marked once with the moment its email was proven (T1a): never before its form, never with anything typed
         // changed beside it, and once marked never moved, cleared, or edited after all.
@@ -685,13 +692,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         // and a coach whose own registration is never confirmed either.
         const string dueEmail = "n9a1-sweep-ottilie@example.test";
         using var due = CreateClient();
-        var dueResponse = await N9a1SignUpAsync(due, dueEmail, "Ottilie", "Marchbanks", "1987-05-13", legalDocumentIds: asked);
+        var dueResponse = await N9a1SignUpAsync(due, dueEmail, "Ottilie", "Marchbanks", "1987-05-13");
         await AssertStatusAsync(dueResponse, HttpStatusCode.Accepted);
         var dueLink = (await RequiredJsonAsync<N9a1Answer>(dueResponse)).DevelopmentConfirmationUrl!;
         var dueBefore = await N9a1PersonAsync(dueEmail);
         var dueId = dueBefore.UserId!.Value;
         var dueAccountBefore = await N9a1AccountAsync(dueId);
-        Assert.IsTrue(dueAccountBefore.HasPassword);
+        Assert.IsFalse(dueAccountBefore.HasPassword, "A sign-up holds no password until its email is proven (T2a).");
         var requestedAt = await N9a1RequestedAtAsync(dueBefore.SignUps.Single().Id);
         using var trainee = await N9a1TraineeAsync(house.TenantId, "n9a1-sweep-trainee@example.test", legalDocumentIds: asked);
         const string coachEmail = "n9a1-sweep-zeina@example.test";
@@ -717,7 +724,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         const string recentEmail = "n9a1-sweep-caspian@example.test";
         using var recent = CreateClient();
         await AssertStatusAsync(
-            await N9a1SignUpAsync(recent, recentEmail, "Caspian", "Thornbury", "1990-09-09", legalDocumentIds: asked),
+            await N9a1SignUpAsync(recent, recentEmail, "Caspian", "Thornbury", "1990-09-09"),
             HttpStatusCode.Accepted);
 
         var traineeBefore = await N9a1PersonAsync("n9a1-sweep-trainee@example.test");
@@ -729,7 +736,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         var recentAccount = await N9a1AccountAsync(recentBefore.UserId!.Value);
         var houseKey = house.TenantId.ToString("N");
         var accepted = new[] { (terms.Id, "platform", (Guid?)null), (consumer.Id, houseKey, (Guid?)house.TenantId) };
-        CollectionAssert.AreEquivalent(accepted, await A16aAcceptancesAsync(dueEmail));
+        CollectionAssert.AreEquivalent(accepted, await A16aAcceptancesAsync("n9a1-sweep-trainee@example.test"));
+        Assert.IsEmpty(await A16aAcceptancesAsync(dueEmail), "Nothing is accepted before the email is proven (T2a).");
         Assert.AreEqual(3, await N9a1SignUpRowsAsync());
 
         // To the second, the days are not over: nothing is due.
@@ -757,8 +765,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsEmpty(left.SignUps);
         Assert.IsEmpty(left.Memberships);
         Assert.IsEmpty(left.Profiles);
-        // What it accepted is append-only and stays with the emptied account.
-        CollectionAssert.AreEquivalent(accepted, await A16aAcceptancesAsync(removedAddress));
+        // It accepted nothing, and nothing was recorded for it since.
+        Assert.IsEmpty(await A16aAcceptancesAsync(removedAddress));
 
         // The link that was sent confirms nothing, and the old email and password sign nobody in.
         var spent = await N9a1ConfirmAsync(due, dueLink);
@@ -792,12 +800,15 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         // The same email signs up afresh, as a new account, and this time confirms.
         using var afresh = CreateClient();
-        var again = await N9a1SignUpAsync(afresh, dueEmail, "Ottilie", "Marchbanks", "1987-05-13", legalDocumentIds: asked);
+        var again = await N9a1SignUpAsync(afresh, dueEmail, "Ottilie", "Marchbanks", "1987-05-13");
         await AssertStatusAsync(again, HttpStatusCode.Accepted);
         var fresh = await N9a1PersonAsync(dueEmail);
         Assert.AreNotEqual(dueId, fresh.UserId);
         await AssertStatusAsync(
-            await N9a1ConfirmAsync(afresh, (await RequiredJsonAsync<N9a1Answer>(again)).DevelopmentConfirmationUrl!),
+            await N9a1ConfirmAsync(
+                afresh,
+                (await RequiredJsonAsync<N9a1Answer>(again)).DevelopmentConfirmationUrl!,
+                legalDocumentIds: asked),
             HttpStatusCode.NoContent);
         var joined = await N9a1PersonAsync(dueEmail);
         Assert.AreEqual((house.TenantId, "Client", "Active"), joined.Memberships.Single());
@@ -929,7 +940,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(("Open", (string?)null, (DateOnly?)null), (told.Status, told.CallerSignUp, told.WaitingUntil));
 
         // And the account is theirs to sign up with: signed in, typing the form again, they join on a row of its own.
-        var response = await N9a1SignUpAsync(second, email, "Tarek", "Abboud", "1989-04-27", withPassword: false);
+        var response = await N9a1SignUpAsync(second, email, "Tarek", "Abboud", "1989-04-27");
         await AssertStatusAsync(response, HttpStatusCode.OK);
         var joined = await N9a1PersonAsync(email);
         Assert.AreEqual((house.TenantId, "Client", "Active"), joined.Memberships.Single());
@@ -965,7 +976,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             var userId = (await N9a1PersonAsync(email)).UserId!.Value;
             RequiredTestClock.Advance(TimeSpan.FromDays(days) + TimeSpan.FromMinutes(1));
             await RefreshCsrfAsync(person);
-            var body = new { userId = Guid.Parse(QueryValue(link, "userId")), code = QueryValue(link, "code") };
+            var body = N9a1ConfirmationBody(link);
             // Whichever takes the sign-up's row first wins. The sweep starts and the link is tapped a little later
             // each round (0, 20, 40 ... milliseconds), so the rounds meet at different points; every one must hold.
             var sweeping = N9a1SweepAsync();

@@ -517,6 +517,11 @@ public sealed class AccountActionMailAttempt : AuditableEntity
             throw new InvalidOperationException("One attempt mints one token.");
         }
 
+        if (!AccountActionKinds.MintsToken(ActionKind))
+        {
+            throw new InvalidOperationException("A notice carries no token, so none is minted for it.");
+        }
+
         TokenMintedAtUtc = now;
     }
 
@@ -571,13 +576,31 @@ public sealed class AccountActionMailAttempt : AuditableEntity
 /// The global Identity actions that produce an email.
 /// </summary>
 /// <remarks>
-/// Both belong to the account rather than to a workspace, and neither may be given a tenant to make it
-/// fit a tenant-shaped queue. See ADR 0021.
+/// Each belongs to the account rather than to a workspace, and none may be given a tenant to make it
+/// fit a tenant-shaped queue. See ADR 0021. The first two carry a token minted at materialization; the
+/// notices after them carry none (<see cref="AccountActionKinds.MintsToken"/>).
 /// </remarks>
 public enum AccountActionKind
 {
     ConfirmEmail = 1,
     ResetPassword = 2,
+
+    /// <summary>
+    /// A notice with no token (T2a): somebody typed this confirmed account's email on the house's sign-up form, so
+    /// its owner is told to sign in instead, and the form itself says nothing of whether the email has an account.
+    /// </summary>
+    SignUpAttempted = 3,
+}
+
+/// <summary>What each account action kind carries.</summary>
+public static class AccountActionKinds
+{
+    /// <summary>
+    /// Whether the kind's email carries a credential minted at materialization. A notice does not: it is sent with
+    /// a plain link to a page, and the database refuses a mint recorded for it.
+    /// </summary>
+    public static bool MintsToken(AccountActionKind kind) =>
+        kind is AccountActionKind.ConfirmEmail or AccountActionKind.ResetPassword;
 }
 
 public enum AccountActionMailStatus

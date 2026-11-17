@@ -121,7 +121,7 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         // The same person is also a trainee of the house, signed up from their signed-in account.
         using var house = await N9a1OpenHouseAsync("n9e-whole");
-        var joined = await N9a1SignUpAsync(client, email, N9eFirstName, N9eLastName, N9eBirthDate, withPassword: false);
+        var joined = await N9a1SignUpAsync(client, email, N9eFirstName, N9eLastName, N9eBirthDate);
         await AssertStatusAsync(joined, HttpStatusCode.OK);
         SetTenant(client, house.TenantId);
         var houseId = (await RequiredJsonAsync<N9a1Self>(await client.GetAsync("/api/client-profile/me"))).Id;

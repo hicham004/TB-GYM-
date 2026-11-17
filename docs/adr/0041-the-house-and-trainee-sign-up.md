@@ -47,6 +47,15 @@ is open and the week has room, under the same locks, checking the age again and 
 workspace notice, ADR 0027); the person may also finish at once with the signed-in form, which then needs no name or
 date. A confirmed, waiting sign-up is kept `TraineeSignUps:RemoveWaitingAfterDays` days (90, L4). Someone already signed in has a
 confirmed account and joins at once, once in a week; an email that has an account signs in first (34).
+Amended by T2a (L1, L20, 17 November 2026): a signed-out form sets no password and records no acceptance, since
+both would stay on the account of whoever owns the mailbox (someone signed in, who joins at once and never opens a
+link, still accepts the documents on the form); the link is read without being spent, and confirming it chooses the
+password, accepts the documents and signs the person in, in the confirmation's transaction, spending every older
+link. A signed-out form is answered alike whatever the address: a waiting one takes the latest details and its link
+again, a confirmed one stores nothing and its owner gets a notice with no token. One mailbox (`TraineeMailboxRule`
+v1: Gmail without dots or tags, Proton and Fastmail without tags, every other address as typed) takes one place a
+week. T2a's `PasswordAfterTheEmailIsProven` lets an unproven waiting sign-up take new details and adds the notice
+kind; its `Down` stops with "roll forward" once a notice is queued.
 Whoever the house itself turned away (it ended their coaching, or they left while blocked) is not let back
 in by a sign-up: that stays the house's invitation. The consumer terms are a new
 `LegalDocumentKind`, asked of the new `LegalAudience.Trainee` alone and published by the platform admin;

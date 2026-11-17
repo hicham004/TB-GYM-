@@ -1567,6 +1567,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_AccountActionMailAttempts_Completion", "(\"Outcome\" = 'Started') = (\"CompletedAtUtc\" IS NULL)");
 
+                            t.HasCheckConstraint("CK_AccountActionMailAttempts_NoticeMintsNothing", "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword') OR \"TokenMintedAtUtc\" IS NULL");
+
                             t.HasCheckConstraint("CK_AccountActionMailAttempts_ProviderEvidence", "\"ProviderMessageId\" IS NULL OR \"Outcome\" = 'Succeeded'");
 
                             t.HasCheckConstraint("CK_AccountActionMailAttempts_ProviderKeyShape", "\"ProviderIdempotencyKey\" = 'account-action:' || replace(\"RequestId\"::text, '-', '') || ':a' || \"AttemptNumber\"::text || ':v1:' || right(\"ProviderIdempotencyKey\", 32) AND right(\"ProviderIdempotencyKey\", 32) ~ '^[0-9a-f]{32}$'");
@@ -1575,7 +1577,7 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_AccountActionMailAttempts_TokenMinted", "\"TokenMintedAtUtc\" IS NULL OR \"TokenMintedAtUtc\" >= \"StartedAtUtc\"");
 
-                            t.HasCheckConstraint("CK_AccountActionMailAttempts_Vocabulary", "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword') AND \"Outcome\" IN ('Started', 'Succeeded', 'TransientFailure', 'PermanentFailure', 'Abandoned', 'Suppressed')");
+                            t.HasCheckConstraint("CK_AccountActionMailAttempts_Vocabulary", "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword', 'SignUpAttempted') AND \"Outcome\" IN ('Started', 'Succeeded', 'TransientFailure', 'PermanentFailure', 'Abandoned', 'Suppressed')");
                         });
                 });
 
@@ -1712,7 +1714,7 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_AccountActionMailRequests_Transport", "\"TransportAdapter\" IS NULL OR \"Status\" = 'Materialized'");
 
-                            t.HasCheckConstraint("CK_AccountActionMailRequests_Vocabulary", "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword') AND \"Status\" IN ('Pending', 'Processing', 'Materialized', 'Suppressed', 'DeadLettered')");
+                            t.HasCheckConstraint("CK_AccountActionMailRequests_Vocabulary", "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword', 'SignUpAttempted') AND \"Status\" IN ('Pending', 'Processing', 'Materialized', 'Suppressed', 'DeadLettered')");
                         });
                 });
 

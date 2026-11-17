@@ -44,7 +44,8 @@ runner passes over them, and the owner opens a group by saying so.
 | | **Before any stranger signs up** | | |
 | T1a | Sign-up's dead ends · the server | D13: people who confirmed on a full week are let in automatically when places open, oldest first, and emailed. | Done · 2026-11-17 · 592bffc; two lines added to section 3 |
 | T1b | Sign-up's dead ends · on screen | D12: no mockups, the owner judges the built screens (every row). | Done · 2026-11-17 · bd73a91; four lines added to section 3 |
-| T2a | The public form made safe · the server | The lead's call: the password is chosen after the email is proven. Left out: nothing. | Open |
+| T2a1 | The public form made safe · the server: nothing before the email is proven, one answer, one mailbox | The lead's call: the password is chosen after the email is proven. Left out: nothing. | Open |
+| T2a2 | The public form made safe · the server: wrong passwords count, the password rule, the changed-password email | L25: no rule about kinds, a list of common passwords, 12 characters. L27: an email when a password changes. | Open |
 | T2b | The public form made safe · on screen | | Open |
 | T2c | The coach's sign-up through the same door | D19: the same fix for the coaches' form. | Open |
 | T3 | One reader, true words | D6: TB Gym's coach may open what a trainee logs, and the trainee is told. D11: the note in a workout is a note to self. | Open |
@@ -392,6 +393,43 @@ rule: twelve small letters accepted; a common password refused; one holding the 
 password made under the old rule still signs in. The changed-password email: once a change, never at the
 first password.
 `A11aSignUpTests`, `A16aLegalConsentTests`, and a `CapturedTestLog` check that no line names an email.
+
+**Split** (17 November 2026), as section 1 allows for a row too big for one chat. **T2a1** builds 1, 2 and 3: nothing
+set before the mailbox is proven, one answer at sign-up, one mailbox one place. **T2a2** builds 4, 5 and 6: wrong
+passwords count when closing an account and changing a password, the password rule with its list, and the email when a
+password changes. T2a2 reuses T2a1's notice with no token (a new kind on the account queue, its migration and the
+dispatcher's branch): it adds `PasswordChanged` to the enum and the two vocabulary checks, its words to
+`AccountActionEmailTemplates` and its page (`/auth/forgot-password`) to `BuildAccountNoticeUrl`; the mint guards
+already hold only for the two kinds that carry a token, and `CK_AccountActionMailAttempts_NoticeMintsNothing` refuses
+a mint for every other kind, so neither changes. The list for build 5 is prepared in
+`artifacts/trainee-plan/T2a/CommonPasswords-for-T2a2.txt` (git-ignored), with its source and licence in its first
+lines: the row's "10,000 most common passwords" are taken as the 10,000 most common of 12 to 128 characters, since the
+usual list of 10,000 holds only 10 that long (section 3).
+
+**As built, T2a1** (17 November 2026), for T2a2, T2b and T2c. The form takes `firstName`, `lastName`, `email`,
+`birthDate`, `formStamp` and the honeypot; `RegisterTraineeRequest.Password` is gone, and `legalDocumentIds` stays,
+read only from someone signed in who joins at once (section 3). Signed out, after closed, the fields, the stamp, the
+age and a full week, every address is answered 202 `{ email, developmentConfirmationUrl, emailAvailable, joined: false
+}`: a new one gets an account with no password and a waiting sign-up (its link in `developmentConfirmationUrl` under
+the capture adapter only); an unconfirmed one's waiting sign-up takes the latest name and date of birth and its link
+goes again under T1a's limit (source `trainee-sign-up-again`, never inline); a confirmed one stores nothing and its
+owner gets `SignUpAttempted`, a notice with no token on the account queue, one a day at most, subject "Somebody tried
+to sign up with your TB Gym email", linking to `/train`. `existing_account_sign_in_required` is no longer answered by
+this route. `POST /api/auth/confirm-email/check { userId, code }` answers `200 { passwordNeeded, documents }`
+(documents in the shape of `GET /api/legal/documents/to-accept`) or 400 `invalid_or_expired_token`, spending nothing.
+`POST /api/auth/confirm-email { userId, code, password?, legalDocumentIds? }` judges the link first; a password is
+needed for an account with none and for an unconfirmed one whose sign-up waits (400 validation `password`: "Choose a
+password to finish." or the rule's words), then the documents (400 `legal_acceptance_required`); then confirms, sets
+the password, clears the failed count and the lock, takes the sign-up's name as the account's, records the
+acceptances, gives the place, and signs the person in unless blocked (204, a new cookie: the page refreshes its
+antiforgery token). A coach's link (a password from registration, no sign-up) confirms as before with no session. The
+second tab, and every older link, answers 400 `invalid_or_expired_token`. Until T2a2 the password rule is today's
+(four kinds). Sign-in of an unconfirmed trainee now answers as a wrong password (`invalid_credentials`, and the lock
+after five): there is no password to read before saying the email waits; confirming clears a stranger's count and
+lock. A waiting address of a mailbox that took the week's place reads the week as Full on the status read, with the
+day the next starts; the Worker weighs the first address of each mailbox in its line and passes such an address over
+under the house's lock. A confirmation whose commit landed but whose answer was lost is answered 204 on its retry.
+Migration `PasswordAfterTheEmailIsProven`. The web client is not regenerated: T2b does it.
 
 ### T2b · The public form made safe, on screen
 
@@ -2054,6 +2092,31 @@ each is the owner's to overturn.
 ### Waiting for the owner
 
 Rows add their lines here: the row, the question, what was built, the other way, a recommendation.
+
+- **T2a1 · the document ids stay on the sign-up request, for someone signed in.** The row says the ids leave the
+  request. Someone already signed in joins at once and never passes through a confirmation link, so without them a
+  signed-in join (and T1b's "accept them on the sign-up page to finish") could not accept a document published for
+  trainees. Built: `legalDocumentIds` stays, read only from someone signed in; from anyone else it is ignored and
+  nothing is recorded. The other way: remove it, and ask a signed-in person's documents on a page of their own.
+  Recommendation: keep.
+- **T2a1 · the notice's limit and subject.** The row gives the notice's words but no limit and no subject. Built: one a
+  day per account (the words never change, and a stranger must not use the form to fill somebody's inbox), counted
+  under the account's lock, and the subject "Somebody tried to sign up with your TB Gym email". The other way: the
+  confirmation link's own limit (one every two minutes, five a day). Recommendation: keep.
+- **T2a1 · signing in before opening the link.** A person who signed up has no password until they open the link, so
+  signing in first answers "Email or password is incorrect." rather than "Confirm your email before signing in." Built:
+  as that; saying "confirm your email" whatever password is typed would tell a stranger that an account waits there.
+  The other way: say it for any password. Recommendation: keep; T2b's "Check your email" and sign-in's "Waiting for a
+  confirmation email? Send it again" (T1b) are the way back.
+- **T2a1 · the list of common passwords (for T2a2).** The row says "a bundled list of the 10,000 most common
+  passwords". The usual list of 10,000 (SecLists' `10k-most-common`) holds only 10 passwords of 12 characters or
+  more, which the length rule already refuses otherwise. Prepared for T2a2: the 10,000 most common passwords of 12 to
+  128 characters, in rank order, from the same collection's ten-million list (MIT licence). The other way: the literal
+  list. Recommendation: the prepared one.
+- **T2a1 · a second address of one mailbox.** Built: its page reads the week as full, with the day the next week
+  starts (the waiting screen's "Your place is waiting"), and it is let in the next week, keeping its turn. The other
+  way: refuse the second address at sign-up. Recommendation: keep; refusing it at the form would tell a stranger that a
+  mailbox has a place.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

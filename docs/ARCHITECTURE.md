@@ -2484,8 +2484,11 @@ password before it says an account is waiting for its email to be confirmed: a w
 an account answers 401 `invalid_credentials`, byte for byte what an unknown email gets, and counts
 towards the lock as a confirmed account's does; Identity's own order refused it first. Confirmation
 judges only the link: a code that is not the link's answers 400 `invalid_or_expired_token` alike for an
-unknown, a waiting and a confirmed account, where a confirmed one answered 204 to any code; the real
-link tapped again still answers 204. Registration alone still says an email is taken (409
+unknown, a waiting and a confirmed account, where a confirmed one answered 204 to any code; a coach's real link tapped again still answers 204, since confirming it changes no security
+stamp. A sign-up's link (T2a) is spent by the password chosen with it, so a second tap or tab answers 400
+`invalid_or_expired_token`. Only once the link has been judged does confirmation ask for the password (400 validation
+`password`) and the documents (400 `legal_acceptance_required`); `POST /api/auth/confirm-email/check` reads the same
+answer without spending the link. Registration alone still says an email is taken (409
 `email_already_registered`, its sentence naming signing in or a reset as the next step): the accepted
 trade-off of a registration form.
 

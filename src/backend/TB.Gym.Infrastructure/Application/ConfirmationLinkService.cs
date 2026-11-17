@@ -6,8 +6,10 @@ using TB.Gym.SharedKernel;
 namespace TB.Gym.Infrastructure.Application;
 
 /// <summary>
-/// A confirmation link sent again (T1a, CLI-025): asked for on its own, or by password recovery for an account still
-/// waiting for its confirmation. The coaches' and the trainees' accounts are treated alike.
+/// A confirmation link sent again (T1a, CLI-025): asked for on its own, by password recovery for an account still
+/// waiting for its confirmation, or by the house's sign-up form sent again for one (T2a). The coaches' and the
+/// trainees' accounts are treated alike. The same form naming a confirmed account sends its owner a notice instead,
+/// under a limit of its own (T2a).
 /// </summary>
 /// <remarks>
 /// Every call does the same work whoever it names, as public recovery does (NOT-029): one count of the named
@@ -33,8 +35,43 @@ internal sealed class ConfirmationLinkService(
     /// <summary>The least time between two confirmation links to one account.</summary>
     internal static readonly TimeSpan LinkSpacing = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// Notices that somebody tried to sign up with a confirmed account's email, a day at most (T2a): its words never
+    /// change, and the form must not become a way to fill somebody's inbox.
+    /// </summary>
+    internal const int SignUpAttemptNoticesPerDay = 1;
+
     public Task<AccountActionMailEnqueueResult> ResendAsync(
         ApplicationUser? account,
+        CancellationToken cancellationToken) =>
+        LinkAgainAsync(account, AccountActionMailSources.ConfirmationResend, cancellationToken);
+
+    public Task<AccountActionMailEnqueueResult> SignUpAgainAsync(
+        ApplicationUser? account,
+        CancellationToken cancellationToken) =>
+        LinkAgainAsync(account, AccountActionMailSources.TraineeSignUpAgain, cancellationToken);
+
+    public Task<AccountActionMailEnqueueResult> SignUpAttemptedAsync(
+        ApplicationUser? account,
+        CancellationToken cancellationToken) =>
+        UnderTheAccountsLockAsync(account, async () =>
+        {
+            // The count runs for every address, so the notice costs the same whatever the form named.
+            var recent = await RecentAsync(account, AccountActionKind.SignUpAttempted, cancellationToken);
+            var mayBeSent = account is { EmailConfirmed: true, IsPlatformBlocked: false } &&
+                            !AccountActionMailService.IsEmptiedAddress(account.Email) &&
+                            recent.Count < SignUpAttemptNoticesPerDay;
+            return await scheduler.RequestAsync(
+                new AccountActionMailCommand(
+                    mayBeSent ? account!.Id : null,
+                    AccountActionKind.SignUpAttempted,
+                    AccountActionMailSources.TraineeSignUpExistingAccount),
+                cancellationToken);
+        }, cancellationToken);
+
+    private Task<AccountActionMailEnqueueResult> LinkAgainAsync(
+        ApplicationUser? account,
+        string source,
         CancellationToken cancellationToken) =>
         UnderTheAccountsLockAsync(account, async () =>
         {
@@ -43,7 +80,7 @@ internal sealed class ConfirmationLinkService(
                 new AccountActionMailCommand(
                     mayBeSent ? account!.Id : null,
                     AccountActionKind.ConfirmEmail,
-                    AccountActionMailSources.ConfirmationResend),
+                    source),
                 cancellationToken);
         }, cancellationToken);
 
@@ -104,28 +141,33 @@ internal sealed class ConfirmationLinkService(
     private async Task<bool> MayBeSentLinkAsync(ApplicationUser? account, CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
-        var since = now.AddDays(-1);
-        // Deliberately unconditional, and keyed on an id that may be empty, as the scheduler's own probe is.
+        var recent = await RecentAsync(account, AccountActionKind.ConfirmEmail, cancellationToken);
+        return account is { EmailConfirmed: false, IsPlatformBlocked: false } &&
+               !AccountActionMailService.IsEmptiedAddress(account.Email) &&
+               recent.Count < LinksPerDay &&
+               (recent.Count == 0 || recent[0] <= now - LinkSpacing);
+    }
+
+    /// <summary>
+    /// The moments of the account's requests of one kind in the last day, newest first, at most a day's worth of
+    /// links. Deliberately unconditional, and keyed on an id that may be empty, as the scheduler's own probe is.
+    /// </summary>
+    private async Task<List<DateTimeOffset>> RecentAsync(
+        ApplicationUser? account,
+        AccountActionKind kind,
+        CancellationToken cancellationToken)
+    {
+        var since = clock.UtcNow.AddDays(-1);
         var subjectId = account?.Id ?? Guid.Empty;
-        var recent = await dbContext.AccountActionMailRequests
+        return await dbContext.AccountActionMailRequests
             .AsNoTracking()
             .Where(request =>
                 request.SubjectUserId == subjectId &&
-                request.ActionKind == AccountActionKind.ConfirmEmail &&
+                request.ActionKind == kind &&
                 request.RequestedAtUtc > since)
             .OrderByDescending(request => request.RequestedAtUtc)
             .Select(request => request.RequestedAtUtc)
             .Take(LinksPerDay)
             .ToListAsync(cancellationToken);
-        return account is { EmailConfirmed: false, IsPlatformBlocked: false } &&
-               !IsEmptied(account) &&
-               recent.Count < LinksPerDay &&
-               (recent.Count == 0 || recent[0] <= now - LinkSpacing);
     }
-
-    /// <summary>An account the sweep emptied or its owner closed sits under a reserved domain no mail reaches.</summary>
-    private static bool IsEmptied(ApplicationUser account) =>
-        account.Email is not { } email ||
-        email.EndsWith("@" + TraineeSignUpSweep.RemovedAddressDomain, StringComparison.OrdinalIgnoreCase) ||
-        email.EndsWith("@" + AccountClosureService.ClosedAddressDomain, StringComparison.OrdinalIgnoreCase);
 }

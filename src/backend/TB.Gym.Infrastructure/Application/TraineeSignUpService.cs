@@ -65,6 +65,39 @@ internal static class HouseReader
                 cancellationToken);
 
     /// <summary>
+    /// Whether another address of the same mailbox (<see cref="TraineeMailboxRule"/>) already took a place of the
+    /// house's <paramref name="week"/> (T2a): one mailbox, one place a week. Read under the house's lock, from the
+    /// week's places alone, so it compares at most a week's number of addresses; no key is stored.
+    /// </summary>
+    public static async Task<bool> MailboxHasPlaceAsync(
+        GymDbContext dbContext,
+        Guid houseId,
+        TraineeSignUpWeek week,
+        Guid userId,
+        string? email,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return false;
+        }
+
+        var placed = await (
+                from signUp in dbContext.TraineeSignUps.IgnoreQueryFilters().AsNoTracking()
+                join user in dbContext.Users.AsNoTracking() on signUp.UserId equals user.Id
+                where signUp.TenantId == houseId &&
+                      signUp.ConfirmedAtUtc >= week.StartsAtUtc &&
+                      signUp.ConfirmedAtUtc < week.EndsAtUtc &&
+                      signUp.UserId != userId
+                select user.Email)
+            .ToListAsync(cancellationToken);
+        var key = TraineeMailboxRule.KeyOf(email);
+        return placed.Any(address =>
+            address is not null &&
+            string.Equals(TraineeMailboxRule.KeyOf(address), key, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// The age a trainee's profile keeps to, for a workspace that is the house: the age in force, or while the admin
     /// has emptied that setting the last age it held (E22, T1a), so emptying it never lowers the bar to the
     /// platform's 18. Null anywhere else, and in a house that never had one, where the adults-only check stands alone.
@@ -120,12 +153,14 @@ internal static class HouseReader
 /// mail), Clients (the profile) and the Website's form stamp, as only Infrastructure may.
 /// </summary>
 /// <remarks>
-/// A new account's sign-up stores the account, its legal acceptances and one <see cref="TraineeSignUp"/> row, and
-/// nothing else: the membership and the client profile are created when the email is confirmed
-/// (<see cref="CompleteAsync"/>), and that is also when a place of the week is taken. Until then the house's staff
-/// see nobody, nothing can be attached to the person, a made-up address holds no place, and a sign-up never
-/// confirmed is removed without touching one append-only record. Someone already signed in has a confirmed account
-/// and joins at once.
+/// A new account's sign-up stores the account, with no password, and one <see cref="TraineeSignUp"/> row, and
+/// nothing else: the password and the legal acceptances are given with the confirmation link
+/// (<see cref="EmailConfirmationService"/>, T2a), and the membership and the client profile are created then too
+/// (<see cref="CompleteAsync"/>), which is also when a place of the week is taken. Until then the house's staff see
+/// nobody, nothing can be attached to the person, a made-up address holds no place, a stranger who typed somebody
+/// else's email holds no password, and a sign-up never confirmed is removed without touching one append-only
+/// record. Someone signed out is answered alike whether the email is new, waits for its confirmation or has an
+/// account already (T2a); someone already signed in has a confirmed account and joins at once.
 /// <para>
 /// Locks, always in this order: the account's own waiting sign-up row, then the house's advisory lock. A
 /// confirmation, a signed-in join, the sweep and the Worker's admission all start with the row, so no two of them
@@ -139,6 +174,8 @@ internal sealed class TraineeSignUpService(
     GymDbContext dbContext,
     UserManager<ApplicationUser> userManager,
     IAccountActionMailScheduler accountActionMail,
+    IConfirmationLinkRequests links,
+    IEmailDeliveryStatus delivery,
     LegalAcceptanceGate legal,
     TraineeSignUpStamps stamps,
     IClock clock,
@@ -175,6 +212,12 @@ internal sealed class TraineeSignUpService(
             new EventId(6402, "TraineeSignUpRefused"),
             "A house sign-up was refused: {Reason}.");
 
+    private static readonly Action<ILogger, string, Exception?> LogAnsweredAlike =
+        LoggerMessage.Define<string>(
+            LogLevel.Information,
+            new EventId(6421, "TraineeSignUpAnsweredAlike"),
+            "A house sign-up named an address that already has an account ({Reason}); it was answered as a new one.");
+
     public async Task<TraineeSignUpStatusView> GetStatusAsync(CancellationToken cancellationToken)
     {
         var house = await HouseReader.FindAsync(dbContext, cancellationToken);
@@ -207,6 +250,22 @@ internal sealed class TraineeSignUpService(
             cancellationToken);
         var status = TraineeSignUpRule.Status(hasHouse: true, settings, taken);
         var caller = await CallerSignUpAsync(house, cancellationToken);
+        // A waiting address of a mailbox that took this week's place (T2a) reads the week as full: its place comes with
+        // the next week, so "a place is open" would only lead to a refusal.
+        if (status == TraineeSignUpStatus.Open &&
+            caller.Kind == TraineeCallerSignUp.Waiting &&
+            await userManager.FindByIdAsync(currentUser.UserId!.Value.ToString()) is { } waitingAccount &&
+            await HouseReader.MailboxHasPlaceAsync(
+                dbContext,
+                house.Id,
+                week,
+                waitingAccount.Id,
+                waitingAccount.Email,
+                cancellationToken))
+        {
+            status = TraineeSignUpStatus.Full;
+        }
+
         return new TraineeSignUpStatusView(
             status,
             house.Name,
@@ -232,7 +291,10 @@ internal sealed class TraineeSignUpService(
         if (!string.IsNullOrWhiteSpace(request.Website))
         {
             LogRefused(logger, "honeypot", null);
-            return new TraineeRegistrationResult(TraineeRegistrationStatus.Dropped, email);
+            return new TraineeRegistrationResult(
+                TraineeRegistrationStatus.Dropped,
+                email,
+                EmailAvailable: delivery.IsAvailable);
         }
 
         // Closed before anything else is weighed: while no workspace is the house, or a setting that opens
@@ -266,14 +328,16 @@ internal sealed class TraineeSignUpService(
         // The sign-up lands in the house, whatever the request carries: the route reads no workspace header,
         // and every tenant-owned row below is written inside the house's scope.
         tenantContext.SetTenant(house.Id);
-        // The new account's id is chosen once, outside the retries: an attempt whose commit landed but whose
-        // answer was lost is recognised by the next one, which then still asks for the confirmation email.
-        var newUserId = Guid.CreateVersion7();
+        if (signedInUserId is null)
+        {
+            return await SignUpAsync(house.Id, request, email, now, cancellationToken);
+        }
+
         Outcome outcome;
         try
         {
             outcome = await dbContext.Database.CreateExecutionStrategy().ExecuteAsync(
-                () => RegisterCoreAsync(house.Id, request, email, signedInUserId, newUserId, now, cancellationToken));
+                () => RegisterCoreAsync(house.Id, request, email, signedInUserId.Value, now, cancellationToken));
         }
         catch (DbUpdateException)
         {
@@ -283,33 +347,245 @@ internal sealed class TraineeSignUpService(
         }
 
         var result = outcome.Result;
-        if (result.Status is not (TraineeRegistrationStatus.Created or TraineeRegistrationStatus.Joined))
+        if (result.Status != TraineeRegistrationStatus.Joined)
         {
             LogRefused(logger, ReasonOf(result.Status), null);
             return result;
         }
 
         LogStored(logger, outcome.SignUpId, null);
-        if (result.Status == TraineeRegistrationStatus.Joined)
+        return result;
+    }
+
+    /// <summary>
+    /// The form from someone signed out (T2a). Past the checks every form meets (closed, fields, stamp, age, full),
+    /// one answer whatever the address is, and the same work: one lookup, one transaction, then one mail request.
+    /// A new address gets an account with no password and a sign-up waiting for its link; an address still waiting
+    /// for its confirmation gets the latest name and date of birth on its sign-up and its link again, under the
+    /// link's limit; a confirmed address gets nothing stored, and its owner a notice, one a day at most.
+    /// </summary>
+    private async Task<TraineeRegistrationResult> SignUpAsync(
+        Guid houseId,
+        RegisterTraineeRequest request,
+        string email,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var account = await userManager.FindByEmailAsync(email);
+        // The new account's id is chosen once, outside the retries: an attempt whose commit landed but whose
+        // answer was lost is recognised by the next one, which then still asks for the confirmation email.
+        var newUserId = Guid.CreateVersion7();
+        Anonymous outcome;
+        try
         {
+            outcome = await dbContext.Database.CreateExecutionStrategy().ExecuteAsync(
+                () => SignUpCoreAsync(houseId, request, email, account, newUserId, now, cancellationToken));
+        }
+        catch (DbUpdateException)
+        {
+            // Two forms for one new address met at a unique index: the loser stored nothing, and is answered as the
+            // winner is, with an unresolved request in place of a mail.
+            dbContext.ChangeTracker.Clear();
+            outcome = new Anonymous(new TraineeRegistrationResult(TraineeRegistrationStatus.Created, email), Mail.Nobody);
+        }
+
+        var result = outcome.Result;
+        if (result.Status != TraineeRegistrationStatus.Created)
+        {
+            LogRefused(logger, ReasonOf(result.Status), null);
             return result;
         }
 
-        // As for a coach: a durable request for the confirmation email, materialized by the dispatcher. Outside
-        // Production the captured adapter hands the link back to the caller who typed the address. The account
-        // is stored by now, so a caller who went away does not stop its email from being asked for.
-        var dispatch = await accountActionMail.RequestAsync(
-            new AccountActionMailCommand(
-                outcome.UserId,
-                AccountActionKind.ConfirmEmail,
-                AccountActionMailSources.TraineeSignUp,
-                outcome.UserId),
-            CancellationToken.None);
+        AccountActionMailEnqueueResult dispatch;
+        switch (outcome.Mail)
+        {
+            case Mail.NewAccount:
+                LogStored(logger, outcome.SignUpId, null);
+                // As for a coach: a durable request for the confirmation email, materialized by the dispatcher.
+                // Outside Production the captured adapter hands the link back to the caller who typed the new
+                // address, and only for a new one. The account is stored by now, so a caller who went away does not
+                // stop its email from being asked for.
+                dispatch = await accountActionMail.RequestAsync(
+                    new AccountActionMailCommand(
+                        outcome.UserId,
+                        AccountActionKind.ConfirmEmail,
+                        AccountActionMailSources.TraineeSignUp,
+                        outcome.UserId),
+                    CancellationToken.None);
+                break;
+            case Mail.LinkAgain:
+                LogAnsweredAlike(logger, "unconfirmed-account", null);
+                dispatch = await links.SignUpAgainAsync(account, CancellationToken.None);
+                break;
+            case Mail.Notice:
+                LogAnsweredAlike(logger, "confirmed-account", null);
+                dispatch = await links.SignUpAttemptedAsync(account, CancellationToken.None);
+                break;
+            default:
+                LogAnsweredAlike(logger, "account-race", null);
+                dispatch = await links.SignUpAgainAsync(null, CancellationToken.None);
+                break;
+        }
+
         return result with
         {
-            DevelopmentConfirmationUrl = dispatch.DevelopmentActionUrl,
+            DevelopmentConfirmationUrl = outcome.Mail == Mail.NewAccount ? dispatch.DevelopmentActionUrl : null,
             EmailAvailable = dispatch.EmailAvailable,
         };
+    }
+
+    private async Task<Anonymous> SignUpCoreAsync(
+        Guid houseId,
+        RegisterTraineeRequest request,
+        string email,
+        ApplicationUser? account,
+        Guid newUserId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // A retry starts from what is stored.
+        dbContext.ChangeTracker.Clear();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        if (account is null &&
+            await dbContext.Users.AsNoTracking().AnyAsync(user => user.Id == newUserId, cancellationToken))
+        {
+            // An earlier attempt of this same request was committed and only its answer was lost.
+            var storedSignUp = await dbContext.TraineeSignUps
+                .AsNoTracking()
+                .Where(signUp => signUp.UserId == newUserId)
+                .Select(signUp => signUp.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            return new Anonymous(
+                new TraineeRegistrationResult(TraineeRegistrationStatus.Created, email),
+                Mail.NewAccount,
+                newUserId,
+                storedSignUp);
+        }
+
+        // An unconfirmed account's waiting sign-up first, then the house: the order a confirmation takes them in.
+        if (account is { EmailConfirmed: false })
+        {
+            await LockPendingAsync(account.Id, cancellationToken);
+        }
+
+        // The week's count and the place it allows are read and written under one lock, so the last place of a
+        // week is given once however many ask for it together.
+        await LockHouseAsync(cancellationToken);
+
+        // Read again under the lock: the mark and the settings are the admin's to change at any moment.
+        var house = await HouseReader.FindAsync(dbContext, cancellationToken);
+        if (house is null || house.Id != houseId)
+        {
+            return Anonymous.Of(TraineeRegistrationStatus.Closed, email);
+        }
+
+        var settings = await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken);
+        if (!TraineeSignUpRule.IsOpenFor(settings))
+        {
+            return Anonymous.Of(TraineeRegistrationStatus.Closed, email);
+        }
+
+        // The age check, before anything is stored. Nothing of an under-age request is kept.
+        var week = HouseJoin.WeekOf(house, now);
+        var minimumAge = settings.MinimumSignUpAge!.Value;
+        var birthDate = request.BirthDate!.Value;
+        switch (TraineeSignUpRule.CheckBirthDate(birthDate, minimumAge, week.Today))
+        {
+            case TraineeBirthDateCheck.OutOfRange:
+                return new Anonymous(new TraineeRegistrationResult(
+                    TraineeRegistrationStatus.Invalid,
+                    email,
+                    Errors: new Dictionary<string, string[]> { ["birthDate"] = [BirthDateOutOfRange] }));
+            case TraineeBirthDateCheck.TooYoung:
+                return new Anonymous(new TraineeRegistrationResult(
+                    TraineeRegistrationStatus.AgeNotMet,
+                    email,
+                    MinimumAge: minimumAge));
+        }
+
+        // A full week takes no new form, whoever the address is. A form sent while there was room may still find
+        // the week full when its email is confirmed; the place is given then (CompleteAsync) or later (D13).
+        if (await HouseReader.ConfirmedBetweenAsync(
+                dbContext,
+                house.Id,
+                week.StartsAtUtc,
+                week.EndsAtUtc,
+                cancellationToken) >= settings.SignUpsPerWeek)
+        {
+            return new Anonymous(new TraineeRegistrationResult(
+                TraineeRegistrationStatus.Full,
+                email,
+                OpensAgainOn: week.EndsOnExclusive));
+        }
+
+        var names = TraineeSignUpRule.NormalizeNames(request.FirstName, request.LastName);
+        var created = new TraineeRegistrationResult(TraineeRegistrationStatus.Created, email);
+        if (account is { EmailConfirmed: true })
+        {
+            // Sign-up asks nothing about other coaching spaces (decision 34): the owner of a confirmed address signs
+            // in and joins from there. Nothing is stored; the notice tells them so.
+            await transaction.CommitAsync(cancellationToken);
+            return new Anonymous(created, Mail.Notice, account.Id);
+        }
+
+        if (account is not null)
+        {
+            // Still waiting for its confirmation: the mailbox's owner is the one who will open the link, so the
+            // latest details are theirs to keep. Read under the row lock, since the link may have been opened since
+            // the lookup. A sign-up whose email was proven, a coach's registration (which has no sign-up here) and a
+            // blocked account take nothing new; each is answered alike and its link goes under the link's limit.
+            var waiting = await dbContext.TraineeSignUps
+                .IgnoreQueryFilters()
+                .SingleOrDefaultAsync(
+                    signUp => signUp.UserId == account.Id && signUp.ConfirmedAtUtc == null,
+                    cancellationToken);
+            if (waiting is { EmailConfirmedAtUtc: null } &&
+                waiting.TenantId == house.Id &&
+                !account.IsPlatformBlocked)
+            {
+                waiting.ReplaceDetails(names.FirstName, names.LastName, birthDate);
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return new Anonymous(created, Mail.LinkAgain, account.Id, waiting?.Id ?? Guid.Empty);
+        }
+
+        var user = new ApplicationUser
+        {
+            Id = newUserId,
+            UserName = email,
+            Email = email,
+            EmailConfirmed = false,
+            DisplayName = $"{names.FirstName} {names.LastName}",
+            PreferredCulture = house.DefaultCulture,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+        };
+        // No password (T2a, L1): it is chosen with the link, once the mailbox is proven.
+        var stored = await userManager.CreateAsync(user);
+        if (!stored.Succeeded)
+        {
+            // A second form with the same new address can create the account between the lookup and this insert;
+            // the loser is answered as the winner is.
+            return stored.Errors.Any(error =>
+                error.Code is nameof(IdentityErrorDescriber.DuplicateUserName)
+                    or nameof(IdentityErrorDescriber.DuplicateEmail))
+                ? new Anonymous(created, Mail.Nobody)
+                : new Anonymous(new TraineeRegistrationResult(
+                    TraineeRegistrationStatus.Invalid,
+                    email,
+                    Errors: new Dictionary<string, string[]>
+                    {
+                        ["identity"] = stored.Errors.Select(error => error.Description).ToArray(),
+                    }));
+        }
+
+        var signUp = TraineeSignUp.Request(house.Id, user.Id, names.FirstName, names.LastName, birthDate, now);
+        dbContext.TraineeSignUps.Add(signUp);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new Anonymous(created, Mail.NewAccount, user.Id, signUp.Id);
     }
 
     /// <summary>
@@ -383,6 +659,13 @@ internal sealed class TraineeSignUpService(
             return;
         }
 
+        // One mailbox, one place a week (T2a): an address of a mailbox that took this week's place waits for the next.
+        if (await HouseReader.MailboxHasPlaceAsync(dbContext, house.Id, week, user.Id, user.Email, cancellationToken))
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
         var (membership, standing) = await houseJoin.StandingAsync(house.Id, user, cancellationToken);
         if (standing != HouseStanding.MayJoin)
         {
@@ -406,38 +689,24 @@ internal sealed class TraineeSignUpService(
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// The form from someone signed in: their account is confirmed, so they join at once, or, when their own sign-up
+    /// waits for a place, finish it with what it holds (T1a).
+    /// </summary>
     private async Task<Outcome> RegisterCoreAsync(
         Guid houseId,
         RegisterTraineeRequest request,
         string email,
-        Guid? signedInUserId,
-        Guid newUserId,
+        Guid signedInUserId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         // A retry starts from what is stored.
         dbContext.ChangeTracker.Clear();
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        if (signedInUserId is null &&
-            await dbContext.Users.AsNoTracking().AnyAsync(user => user.Id == newUserId, cancellationToken))
-        {
-            // An earlier attempt of this same request was committed and only its answer was lost.
-            var stored = await dbContext.TraineeSignUps
-                .AsNoTracking()
-                .Where(signUp => signUp.UserId == newUserId)
-                .Select(signUp => signUp.Id)
-                .FirstOrDefaultAsync(cancellationToken);
-            return new Outcome(
-                new TraineeRegistrationResult(TraineeRegistrationStatus.Created, email),
-                newUserId,
-                stored);
-        }
 
         // The caller's own waiting sign-up first, then the house: the order a confirmation takes them in.
-        if (signedInUserId is { } callerId)
-        {
-            await LockPendingAsync(callerId, cancellationToken);
-        }
+        await LockPendingAsync(signedInUserId, cancellationToken);
 
         // The week's count and the place it allows are read and written under one lock, so the last place of a
         // week is given once however many ask for it together.
@@ -461,15 +730,14 @@ internal sealed class TraineeSignUpService(
         var firstName = request.FirstName;
         var lastName = request.LastName;
         var typedBirthDate = request.BirthDate;
-        if (signedInUserId is { } waitingUserId &&
-            (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) || typedBirthDate is null))
+        if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) || typedBirthDate is null)
         {
             var waiting = await dbContext.TraineeSignUps
                 .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(signUp =>
                     signUp.TenantId == house.Id &&
-                    signUp.UserId == waitingUserId &&
+                    signUp.UserId == signedInUserId &&
                     signUp.ConfirmedAtUtc == null)
                 .Select(signUp => new { signUp.FirstName, signUp.LastName, signUp.BirthDate })
                 .SingleOrDefaultAsync(cancellationToken);
@@ -486,7 +754,7 @@ internal sealed class TraineeSignUpService(
                 // Nothing waits because the place was already given (the Worker, a link tapped late, or a second
                 // tap that lost the race): answered as a second join is, which the screen reads as done.
                 if (waiting is null &&
-                    await userManager.FindByIdAsync(waitingUserId.ToString()) is { } caller &&
+                    await userManager.FindByIdAsync(signedInUserId.ToString()) is { } caller &&
                     (await houseJoin.StandingAsync(house.Id, caller, cancellationToken)).Standing ==
                         HouseStanding.AlreadyPart)
                 {
@@ -497,7 +765,7 @@ internal sealed class TraineeSignUpService(
             }
         }
 
-        // The age check, before any account is stored. Nothing of an under-age request is kept.
+        // The age check, before anything is stored. Nothing of an under-age request is kept.
         var week = HouseJoin.WeekOf(house, now);
         var minimumAge = settings.MinimumSignUpAge!.Value;
         var birthDate = typedBirthDate!.Value;
@@ -522,90 +790,18 @@ internal sealed class TraineeSignUpService(
             week.EndsAtUtc,
             cancellationToken) >= settings.SignUpsPerWeek;
         var names = TraineeSignUpRule.NormalizeNames(firstName, lastName);
-        if (signedInUserId is { } userId)
-        {
-            return await JoinSignedInAsync(
-                house.Id,
-                userId,
-                request,
-                email,
-                names,
-                birthDate,
-                week,
-                full,
-                now,
-                transaction,
-                cancellationToken);
-        }
-
-        // A full week takes no new form. A form sent while there was room may still find the week full when its
-        // email is confirmed; the place is given then (CompleteAsync).
-        if (full)
-        {
-            return new Outcome(new TraineeRegistrationResult(
-                TraineeRegistrationStatus.Full,
-                email,
-                OpensAgainOn: week.EndsOnExclusive));
-        }
-
-        // Sign-up asks nothing about other coaching spaces (decision 34): an email that already has an account
-        // signs in first and then gains only the membership and the profile, as an invitation works.
-        if (await userManager.FindByEmailAsync(email) is not null)
-        {
-            return Outcome.Of(TraineeRegistrationStatus.ExistingAccountSignInRequired, email);
-        }
-
-        // Asked before the account exists, so a refusal leaves nothing behind (CLI-010). With no document
-        // published for a house trainee, none is asked.
-        var acceptances = await legal.CheckAsync(
-            LegalAudience.Trainee,
-            existingUserId: null,
+        return await JoinSignedInAsync(
             house.Id,
-            request.LegalDocumentIds,
+            signedInUserId,
+            request,
+            email,
+            names,
+            birthDate,
+            week,
+            full,
+            now,
+            transaction,
             cancellationToken);
-        if (acceptances is null)
-        {
-            return Outcome.Of(TraineeRegistrationStatus.LegalAcceptanceRequired, email);
-        }
-
-        var user = new ApplicationUser
-        {
-            Id = newUserId,
-            UserName = email,
-            Email = email,
-            EmailConfirmed = false,
-            DisplayName = $"{names.FirstName} {names.LastName}",
-            PreferredCulture = house.DefaultCulture,
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now,
-        };
-        var created = await userManager.CreateAsync(user, request.Password!);
-        if (!created.Succeeded)
-        {
-            // A second sign-up with the same email can create the account between the check above and this
-            // insert; the loser answers exactly like the caller who found it already there.
-            return created.Errors.Any(error =>
-                error.Code is nameof(IdentityErrorDescriber.DuplicateUserName)
-                    or nameof(IdentityErrorDescriber.DuplicateEmail))
-                ? Outcome.Of(TraineeRegistrationStatus.ExistingAccountSignInRequired, email)
-                : new Outcome(new TraineeRegistrationResult(
-                    TraineeRegistrationStatus.Invalid,
-                    email,
-                    Errors: new Dictionary<string, string[]>
-                    {
-                        ["identity"] = created.Errors.Select(error => error.Description).ToArray(),
-                    }));
-        }
-
-        var signUp = TraineeSignUp.Request(house.Id, user.Id, names.FirstName, names.LastName, birthDate, now);
-        dbContext.TraineeSignUps.Add(signUp);
-        legal.Record(acceptances, user.Id, house.Id, now);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return new Outcome(
-            new TraineeRegistrationResult(TraineeRegistrationStatus.Created, email),
-            user.Id,
-            signUp.Id);
     }
 
     private async Task<Outcome> JoinSignedInAsync(
@@ -651,6 +847,15 @@ internal sealed class TraineeSignUpService(
                     signUp.ConfirmedAtUtc >= week.StartsAtUtc &&
                     signUp.ConfirmedAtUtc < week.EndsAtUtc,
                 cancellationToken))
+        {
+            return new Outcome(new TraineeRegistrationResult(
+                TraineeRegistrationStatus.AlreadySignedUpThisWeek,
+                email,
+                OpensAgainOn: week.EndsOnExclusive));
+        }
+
+        // One mailbox, one place a week (T2a): another address of theirs that took this week's place counts as theirs.
+        if (await HouseReader.MailboxHasPlaceAsync(dbContext, houseId, week, user.Id, user.Email, cancellationToken))
         {
             return new Outcome(new TraineeRegistrationResult(
                 TraineeRegistrationStatus.AlreadySignedUpThisWeek,
@@ -786,11 +991,6 @@ internal sealed class TraineeSignUpService(
             errors["birthDate"] = [BirthDateMissing];
         }
 
-        if (newAccount && string.IsNullOrWhiteSpace(request.Password))
-        {
-            errors["password"] = ["A password is required for a new account."];
-        }
-
         return errors;
     }
 
@@ -833,7 +1033,6 @@ internal sealed class TraineeSignUpService(
         TraineeRegistrationStatus.Full => "full",
         TraineeRegistrationStatus.Invalid => "validation",
         TraineeRegistrationStatus.AgeNotMet => "age",
-        TraineeRegistrationStatus.ExistingAccountSignInRequired => "existing-account",
         TraineeRegistrationStatus.WrongSignedInAccount => "wrong-account",
         TraineeRegistrationStatus.AlreadyJoined => "already-joined",
         TraineeRegistrationStatus.FormerStaff => "former-staff",
@@ -848,42 +1047,241 @@ internal sealed class TraineeSignUpService(
         public static Outcome Of(TraineeRegistrationStatus status, string email) =>
             new(new TraineeRegistrationResult(status, email));
     }
+
+    /// <summary>What a form from someone signed out came to, and which mail it asks for once committed.</summary>
+    private sealed record Anonymous(
+        TraineeRegistrationResult Result,
+        Mail Mail = Mail.Nobody,
+        Guid UserId = default,
+        Guid SignUpId = default)
+    {
+        public static Anonymous Of(TraineeRegistrationStatus status, string email) =>
+            new(new TraineeRegistrationResult(status, email));
+    }
+
+    private enum Mail
+    {
+        /// <summary>No account is named: an unresolved request, the same work as any other.</summary>
+        Nobody,
+
+        /// <summary>A new account: its first confirmation link.</summary>
+        NewAccount,
+
+        /// <summary>An account still waiting for its confirmation: its link again, under the link's limit.</summary>
+        LinkAgain,
+
+        /// <summary>A confirmed account: a notice to its owner, under the notice's limit.</summary>
+        Notice,
+    }
 }
 
 /// <summary>
-/// Confirms an email and, in the same transaction, completes what the confirmation was waiting for: a sign-up
-/// into the house (CLI-024). An account with no waiting sign-up is confirmed exactly as before.
+/// Confirms an email and, in the same transaction, completes what the confirmation was waiting for: a sign-up into
+/// the house (CLI-024), whose password and documents are given here (T2a). An account with a password and no waiting
+/// sign-up, a coach's, is confirmed exactly as before.
 /// </summary>
+/// <remarks>
+/// The link is judged before anything else is answered, so a caller without it learns nothing of the account. The
+/// password chosen here replaces any the account had, which also rotates its security stamp, so this link and every
+/// older one are spent and a session nobody proved the mailbox for cannot exist. A stranger's wrong passwords before
+/// that count for nothing afterwards: the failed count and any lock are cleared with it.
+/// <para>
+/// Locks, in the order a sign-up, the sweep and a closing take them: the account's waiting sign-up row, the account's
+/// row, then the house's lock and the legal documents' shared one. Two tabs confirming at once queue on the first,
+/// and the second finds its link spent.
+/// </para>
+/// </remarks>
 internal sealed class EmailConfirmationService(
     GymDbContext dbContext,
     UserManager<ApplicationUser> userManager,
-    TraineeSignUpService signUps)
+    TraineeSignUpService signUps,
+    HouseJoin houseJoin,
+    LegalAcceptanceGate legal,
+    IMutableTenantContext tenantContext,
+    IClock clock)
     : IEmailConfirmationService
 {
-    public async Task<bool> ConfirmAsync(Guid userId, string token, CancellationToken cancellationToken) =>
-        await dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+    public async Task<EmailConfirmationCheck?> CheckAsync(
+        Guid userId,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        var user = await FindAsync(userId);
+        if (user is null || !await IsValidAsync(user, token))
         {
-            // A retry starts from what is stored: the account is read again inside each attempt.
+            return null;
+        }
+
+        var signUp = await WaitingSignUpAsync(user.Id, cancellationToken);
+        var completesSignUp = CompletesSignUp(user, signUp);
+        var documents = completesSignUp
+            ? await legal.ToAcceptAsync(LegalAudience.Trainee, user.Id, signUp!.TenantId, cancellationToken)
+            : [];
+        return new EmailConfirmationCheck(PasswordNeeded(user, completesSignUp), documents);
+    }
+
+    public async Task<EmailConfirmationResult> ConfirmAsync(
+        EmailConfirmationCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        // The stamp an attempt wrote with the password, kept across the strategy's retries: an attempt whose commit
+        // landed but whose answer was lost is recognised by the next, which would otherwise find its own new stamp
+        // and call the link spent.
+        string? stampWritten = null;
+        return await dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            // A retry starts from what is stored: the account is read again inside each attempt. Every refusal below
+            // returns before the commit, so it changes nothing, the link included.
             dbContext.ChangeTracker.Clear();
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-            // The waiting sign-up first, then the account: the order the sweep takes them in too. A link tapped
-            // twice at once waits here and then finds nothing waiting; a sweep that got here first has emptied
-            // the account, and its changed stamp refuses the code below.
-            await signUps.LockPendingAsync(userId, cancellationToken);
-            var user = await userManager.FindByIdAsync(userId.ToString());
-            if (user is null)
+            await signUps.LockPendingAsync(command.UserId, cancellationToken);
+            await dbContext.Database.ExecuteSqlAsync(
+                $"""SELECT 1 FROM identity."Users" WHERE "Id" = {command.UserId} FOR UPDATE /* email-confirmation */""",
+                cancellationToken);
+            var user = await FindAsync(command.UserId);
+            if (stampWritten is not null &&
+                user is { EmailConfirmed: true } &&
+                string.Equals(user.SecurityStamp, stampWritten, StringComparison.Ordinal))
             {
-                return false;
+                return new EmailConfirmationResult(EmailConfirmationStatus.Confirmed, PasswordChosen: true);
             }
 
-            var result = await userManager.ConfirmEmailAsync(user, token);
-            if (!result.Succeeded)
+            if (user is null || !await IsValidAsync(user, command.Token))
             {
-                return false;
+                return new EmailConfirmationResult(EmailConfirmationStatus.InvalidLink);
+            }
+
+            var signUp = await WaitingSignUpAsync(user.Id, cancellationToken);
+            var completesSignUp = CompletesSignUp(user, signUp);
+            var passwordNeeded = PasswordNeeded(user, completesSignUp);
+            if (passwordNeeded)
+            {
+                if (string.IsNullOrEmpty(command.Password))
+                {
+                    return new EmailConfirmationResult(EmailConfirmationStatus.PasswordRequired);
+                }
+
+                var refused = await PasswordErrorsAsync(user, command.Password);
+                if (refused.Count > 0)
+                {
+                    return new EmailConfirmationResult(EmailConfirmationStatus.PasswordRefused, PasswordErrors: refused);
+                }
+            }
+
+            IReadOnlyList<CurrentLegalDocument> acceptances = [];
+            if (completesSignUp)
+            {
+                // The order a signed-in join takes: the house's lock, then the documents' (CLI-010).
+                tenantContext.SetTenant(signUp!.TenantId);
+                await houseJoin.LockHouseAsync(cancellationToken);
+                var named = await legal.CheckAsync(
+                    LegalAudience.Trainee,
+                    user.Id,
+                    signUp.TenantId,
+                    command.LegalDocumentIds,
+                    cancellationToken);
+                if (named is null)
+                {
+                    return new EmailConfirmationResult(EmailConfirmationStatus.LegalAcceptanceRequired);
+                }
+
+                acceptances = named;
+            }
+
+            // Confirmed before the password changes the stamp the link was minted against.
+            if (!(await userManager.ConfirmEmailAsync(user, command.Token)).Succeeded)
+            {
+                return new EmailConfirmationResult(EmailConfirmationStatus.InvalidLink);
+            }
+
+            if (passwordNeeded)
+            {
+                if (await userManager.HasPasswordAsync(user))
+                {
+                    Ensure(await userManager.RemovePasswordAsync(user));
+                }
+
+                var added = await userManager.AddPasswordAsync(user, command.Password!);
+                if (!added.Succeeded)
+                {
+                    return new EmailConfirmationResult(
+                        EmailConfirmationStatus.PasswordRefused,
+                        PasswordErrors: added.Errors.Select(error => error.Description).ToArray());
+                }
+
+                user.AccessFailedCount = 0;
+                user.LockoutEnd = null;
+                if (completesSignUp)
+                {
+                    // The name the mailbox's owner gave last, which a form sent again may have replaced.
+                    user.DisplayName = $"{signUp!.FirstName} {signUp.LastName}";
+                }
+
+                Ensure(await userManager.UpdateAsync(user));
+            }
+
+            if (completesSignUp)
+            {
+                legal.Record(acceptances, user.Id, signUp!.TenantId, clock.UtcNow);
             }
 
             await signUps.CompleteAsync(user, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            stampWritten = passwordNeeded ? user.SecurityStamp : null;
             await transaction.CommitAsync(cancellationToken);
-            return true;
+            return new EmailConfirmationResult(EmailConfirmationStatus.Confirmed, PasswordChosen: passwordNeeded);
         });
+    }
+
+    /// <summary>
+    /// The sign-up a confirmation completes: the account's own, still waiting, while its email is unproven. Once it
+    /// is proven the account chose its password with that link, and its sign-up waits for a place alone.
+    /// </summary>
+    private static bool CompletesSignUp(ApplicationUser user, TraineeSignUp? signUp) =>
+        signUp is not null && !user.EmailConfirmed;
+
+    /// <summary>An account with no password, and one whose sign-up this confirmation completes, choose one here.</summary>
+    private static bool PasswordNeeded(ApplicationUser user, bool completesSignUp) =>
+        user.PasswordHash is null || completesSignUp;
+
+    private async Task<ApplicationUser?> FindAsync(Guid userId) =>
+        userId == Guid.Empty ? null : await userManager.FindByIdAsync(userId.ToString());
+
+    /// <summary>Whether the code is this account's live confirmation code. Spends nothing.</summary>
+    private Task<bool> IsValidAsync(ApplicationUser user, string token) =>
+        userManager.VerifyUserTokenAsync(
+            user,
+            userManager.Options.Tokens.EmailConfirmationTokenProvider,
+            UserManager<ApplicationUser>.ConfirmEmailTokenPurpose,
+            token);
+
+    private Task<TraineeSignUp?> WaitingSignUpAsync(Guid userId, CancellationToken cancellationToken) =>
+        dbContext.TraineeSignUps
+            .IgnoreQueryFilters()
+            .SingleOrDefaultAsync(
+                signUp => signUp.UserId == userId && signUp.ConfirmedAtUtc == null,
+                cancellationToken);
+
+    /// <summary>The password rule's refusals in the app's own words, before anything is written.</summary>
+    private async Task<IReadOnlyList<string>> PasswordErrorsAsync(ApplicationUser user, string password)
+    {
+        var errors = new List<string>();
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var result = await validator.ValidateAsync(userManager, user, password);
+            errors.AddRange(result.Errors.Select(error => error.Description));
+        }
+
+        return errors;
+    }
+
+    /// <summary>A write that cannot fail for a reason the person could fix; one that does stops the confirmation.</summary>
+    private static void Ensure(IdentityResult result)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException("The account could not be updated while confirming its email.");
+        }
+    }
 }

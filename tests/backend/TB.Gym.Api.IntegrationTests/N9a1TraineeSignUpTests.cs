@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TB.Gym.Infrastructure.Persistence;
+using TB.Gym.Modules.Identity;
 using TB.Gym.SharedKernel;
 
 namespace TB.Gym.Api.IntegrationTests;
@@ -50,9 +51,9 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static readonly string[] N9a1AnswerFields = ["developmentConfirmationUrl", "email", "emailAvailable", "joined"];
 
-    private static readonly string[] N9a1EveryFormField = ["birthDate", "email", "firstName", "lastName", "password"];
+    private static readonly string[] N9a1EveryFormField = ["birthDate", "email", "firstName", "lastName"];
 
-    private static readonly string[] N9a1IdentityField = ["identity"];
+    private static readonly string[] N9a1PasswordField = ["password"];
 
     private static readonly string[] N9a1BirthDateField = ["birthDate"];
 
@@ -60,11 +61,11 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static readonly string[] N9a1ClientTwice = ["Client", "Client"];
 
-    private static readonly HttpStatusCode[] N9a1OneAcceptedOneRefused = [HttpStatusCode.Accepted, HttpStatusCode.Conflict];
+    private static readonly HttpStatusCode[] N9a1BothAccepted = [HttpStatusCode.Accepted, HttpStatusCode.Accepted];
 
     private static readonly HttpStatusCode[] N9a1BothConfirmed = [HttpStatusCode.NoContent, HttpStatusCode.NoContent];
 
-    private static readonly string[] N9a1OneAccountCodes = ["existing_account_sign_in_required", "registration_conflict"];
+    private static readonly HttpStatusCode[] N9a1OneConfirmedOneSpent = [HttpStatusCode.NoContent, HttpStatusCode.BadRequest];
 
     // ---------- 1. closed, and opened ----------
 
@@ -150,10 +151,10 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.IsEmpty(await N9a1ClientsAsync(staff), "The house's staff see nobody until the email is confirmed.");
         }
 
-        // The password is right and the account still cannot sign in.
+        // The account has no password until the link is opened (T2a): any password is a wrong one, as for any address.
         await RefreshCsrfAsync(person);
         var early = await person.PostAsJsonAsync("/api/auth/login", new { email, password = Password, rememberMe = false });
-        Assert.AreEqual("email_not_confirmed", (await N9a1AnswerAsync(early, HttpStatusCode.Forbidden)).Code);
+        Assert.AreEqual("invalid_credentials", (await N9a1AnswerAsync(early, HttpStatusCode.Unauthorized)).Code);
 
         // A code that is not the link's confirms nothing and joins nobody.
         await RefreshCsrfAsync(person);
@@ -216,9 +217,11 @@ public sealed partial class Phase3TrainingWorkflowTests
             await house.Owner.GetAsync($"/api/clients/{profile.Id}/coach-assignments"));
         Assert.AreEqual((1, house.CoachUserId.Value, (Guid?)null, "SignUp"), (history.Single().Sequence, history.Single().CoachUserId, history.Single().PreviousCoachUserId, history.Single().Reason));
 
-        // The link tapped again answers alike and makes nothing more.
+        // The link tapped again is spent, since choosing the password changed the account's stamp (T2a), and makes
+        // nothing more.
         using var again = CreateClient();
-        await AssertStatusAsync(await N9a1ConfirmAsync(again, answer.DevelopmentConfirmationUrl), HttpStatusCode.NoContent);
+        var spent = await N9a1ConfirmAsync(again, answer.DevelopmentConfirmationUrl);
+        Assert.AreEqual("invalid_or_expired_token", (await N9a1AnswerAsync(spent, HttpStatusCode.BadRequest)).Code);
         var after = await N9a1PersonAsync(email);
         Assert.AreEqual(
             (1, 1, 1, 1, 1),
@@ -237,15 +240,16 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(response, HttpStatusCode.Accepted);
         var link = (await RequiredJsonAsync<N9a1Answer>(response)).DevelopmentConfirmationUrl!;
 
-        // The link opened in two tabs at once: both are answered, and one confirmation happened.
+        // The link opened in two tabs at once: one confirms, and the other finds the link spent by the password the
+        // first chose (T2a). One confirmation happened.
         using var otherTab = CreateClient();
         await RefreshCsrfAsync(person);
         await RefreshCsrfAsync(otherTab);
-        var body = new { userId = Guid.Parse(QueryValue(link, "userId")), code = QueryValue(link, "code") };
+        var body = N9a1ConfirmationBody(link);
         var answers = await Task.WhenAll(
             person.PostAsJsonAsync("/api/auth/confirm-email", body),
             otherTab.PostAsJsonAsync("/api/auth/confirm-email", body));
-        CollectionAssert.AreEqual(N9a1BothConfirmed, answers.Select(item => item.StatusCode).ToArray());
+        CollectionAssert.AreEquivalent(N9a1OneConfirmedOneSpent, answers.Select(item => item.StatusCode).ToArray());
 
         var joined = await N9a1PersonAsync(email);
         Assert.IsTrue(joined.EmailConfirmed);
@@ -434,7 +438,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     // ---------- 4. the fields and the age ----------
 
     [TestMethod]
-    public async Task N9a1EachMissingFieldIsRefusedByItsKeyAndAWeakPasswordUnderIdentity()
+    public async Task N9a1EachMissingFieldIsRefusedByItsKeyAndTheFormAsksNoPassword()
     {
         const string email = "n9a1-fields-visitor@example.test";
         using var house = await N9a1OpenHouseAsync("fields");
@@ -450,7 +454,6 @@ public sealed partial class Phase3TrainingWorkflowTests
             (N9a1Body("not-an-email", stamp), "email"),
             (N9a1Body(" ", stamp), "email"),
             (N9a1Body(email, stamp, birthDate: null), "birthDate"),
-            (N9a1Body(email, stamp, withPassword: false), "password"),
         })
         {
             var refused = await N9a1PostAsync(visitor, body);
@@ -461,16 +464,11 @@ public sealed partial class Phase3TrainingWorkflowTests
         // Every field wrong at once: each is named.
         var all = await N9a1PostAsync(
             visitor,
-            N9a1Body(string.Empty, stamp, firstName: string.Empty, lastName: " ", birthDate: null, withPassword: false));
+            N9a1Body(string.Empty, stamp, firstName: string.Empty, lastName: " ", birthDate: null));
         await AssertStatusAsync(all, HttpStatusCode.BadRequest);
         CollectionAssert.AreEqual(
             N9a1EveryFormField,
             (await RequiredJsonAsync<N9a1Problem>(all)).Errors.Keys.Order(StringComparer.Ordinal).ToArray());
-
-        // A password the account rules refuse comes back under their own key.
-        var weak = await N9a1PostAsync(visitor, N9a1Body(email, stamp, password: "weak"));
-        await AssertStatusAsync(weak, HttpStatusCode.BadRequest);
-        CollectionAssert.AreEqual(N9a1IdentityField, (await RequiredJsonAsync<N9a1Problem>(weak)).Errors.Keys.ToArray());
 
         // No date of birth at all is asked for in words of its own.
         var missing = await N9a1PostAsync(visitor, N9a1Body(email, stamp, birthDate: null));
@@ -664,7 +662,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsNull((await N9a1StatusAsync(visitor)).CallerSignUp);
 
         // Signed in, in the week that is full, the form is refused like anybody's and the sign-up goes on waiting.
-        var sameWeek = await N9a1SignUpAsync(second, secondEmail, "Tarek", "Abboud", "1989-04-27", withPassword: false, formStamp: heldStamp);
+        var sameWeek = await N9a1SignUpAsync(second, secondEmail, "Tarek", "Abboud", "1989-04-27", formStamp: heldStamp);
         var refusal = await N9a1AnswerAsync(sameWeek, HttpStatusCode.Conflict);
         Assert.AreEqual(("trainee_sign_up_full", (DateOnly?)nextWeek), (refusal.Code, refusal.OpensAgainOn));
         Assert.AreEqual(row, (await N9a1PersonAsync(secondEmail)).SignUps.Single());
@@ -675,7 +673,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         RequiredTestClock.Set(new DateTimeOffset(2026, 11, 15, 22, 30, 0, TimeSpan.Zero));
         var reopened = await N9a1StatusAsync(second);
         Assert.AreEqual(("Open", "Waiting"), (reopened.Status, reopened.CallerSignUp));
-        var response = await N9a1SignUpAsync(second, secondEmail, "Tarek", "Abboud", "1989-04-27", withPassword: false);
+        var response = await N9a1SignUpAsync(second, secondEmail, "Tarek", "Abboud", "1989-04-27");
         await AssertStatusAsync(response, HttpStatusCode.OK);
         var answer = await RequiredJsonAsync<N9a1Answer>(response);
         Assert.AreEqual((secondEmail, (bool?)true), (answer.Email, answer.Joined));
@@ -796,7 +794,7 @@ public sealed partial class Phase3TrainingWorkflowTests
                     Assert.AreEqual(JsonValueKind.Null, property.Value.ValueKind, $"{tag}: the closed read tells {property.Name}.");
                 }
 
-                var refused = await N9a1SignUpAsync(person, email, "Rana", "Karam", "1990-02-11", withPassword: false);
+                var refused = await N9a1SignUpAsync(person, email, "Rana", "Karam", "1990-02-11");
                 Assert.AreEqual("trainee_sign_up_closed", (await N9a1AnswerAsync(refused, HttpStatusCode.Conflict)).Code, tag);
                 Assert.AreEqual(before, (await N9a1PersonAsync(email)).SignUps.Single(), tag);
 
@@ -808,7 +806,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             {
                 var told = await N9a1StatusAsync(person);
                 Assert.AreEqual(("Open", "Waiting", (DateOnly?)keptUntil), (told.Status, told.CallerSignUp, told.WaitingUntil), email);
-                var response = await N9a1SignUpAsync(person, email, "Rana", "Karam", "1990-02-11", withPassword: false);
+                var response = await N9a1SignUpAsync(person, email, "Rana", "Karam", "1990-02-11");
                 await AssertStatusAsync(response, HttpStatusCode.OK);
                 Assert.IsTrue((await RequiredJsonAsync<N9a1Answer>(response)).Joined, email);
                 var joined = await N9a1PersonAsync(email);
@@ -837,15 +835,15 @@ public sealed partial class Phase3TrainingWorkflowTests
         // Wednesday too, and Beirut's clocks do not change before the spring: no round straddles two weeks.
         RequiredTestClock.Set(new DateTimeOffset(2026, 11, 11, 9, 0, 0, TimeSpan.Zero));
         using var house = await N9a1OpenHouseAsync("last", signUpsPerWeek: "1");
-        using var one = CreateClient();
-        one.DefaultRequestHeaders.Add("X-Test-Remote-Ip", "198.51.100.61");
-        using var other = CreateClient();
-        other.DefaultRequestHeaders.Add("X-Test-Remote-Ip", "198.51.100.62");
 
         // One place a week. Two people sent the form while it was free, and tap their links at the same moment;
-        // three weeks running.
+        // three weeks running, each pair in browsers of their own (confirming signs a browser in, T2a).
         for (var week = 1; week <= 3; week++)
         {
+            using var one = CreateClient();
+            one.DefaultRequestHeaders.Add("X-Test-Remote-Ip", "198.51.100.61");
+            using var other = CreateClient();
+            other.DefaultRequestHeaders.Add("X-Test-Remote-Ip", "198.51.100.62");
             var emails = new[] { $"n9a1-last-{week}-a@example.test", $"n9a1-last-{week}-b@example.test" };
             var links = new List<string>();
             foreach (var (client, email) in new[] { (one, emails[0]), (other, emails[1]) })
@@ -892,22 +890,25 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var rami = CreateClient();
         var ramisSpace = await RegisterCoachAsync(rami, "n9a1-known-rami@example.test", "Rami Tabet", "N9a1 Known Rami Gym");
 
-        // Nobody signed in: the form says to sign in, and keeps nothing.
+        // Nobody signed in: the form answers as for a new address and keeps nothing (T2a); the account's owner is
+        // emailed to sign in instead.
         using var visitor = CreateClient();
         var asked = await N9a1SignUpAsync(visitor, "n9a1-known-rami@example.test");
-        var signInFirst = await N9a1AnswerAsync(asked, HttpStatusCode.Conflict);
-        Assert.AreEqual("existing_account_sign_in_required", signInFirst.Code);
-        // One sentence for an account of one's own and for a sign-up here whose link has stopped working.
-        Assert.StartsWith("An account already uses this email. Sign in with it, then sign up from there.", signInFirst.Message!);
-        Assert.Contains("sign up again in a few days", signInFirst.Message!);
+        var alike = await N9a1AnswerAsync(asked, HttpStatusCode.Accepted);
+        Assert.AreEqual(
+            ("n9a1-known-rami@example.test", (string?)null, (bool?)true, (bool?)false),
+            (alike.Email, alike.DevelopmentConfirmationUrl, alike.EmailAvailable, alike.Joined));
         var before = await N9a1PersonAsync("n9a1-known-rami@example.test");
+        Assert.AreEqual(
+            ((Guid?)before.UserId, "SignUpAttempted", AccountActionMailSources.TraineeSignUpExistingAccount),
+            (await T2aRequestsSinceAsync(RequiredTestClock.UtcNow)).Single());
         Assert.IsEmpty(before.SignUps);
         Assert.AreEqual((ramisSpace, "Owner", "Active"), before.Memberships.Single());
 
         // Signed in, with another email in the form: refused, whoever's email it is.
         foreach (var typed in new[] { "n9a1-known-somebody@example.test", "n9a1-known-owner@example.test" })
         {
-            var wrong = await N9a1SignUpAsync(rami, typed, withPassword: false);
+            var wrong = await N9a1SignUpAsync(rami, typed);
             Assert.AreEqual("wrong_signed_in_account", (await N9a1AnswerAsync(wrong, HttpStatusCode.Forbidden)).Code, typed);
         }
 
@@ -916,7 +917,7 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         // Signed in, with their own email and no password: they join at once. The browser still names their own
         // coaching space in its header, and the sign-up lands in the house all the same.
-        var response = await N9a1SignUpAsync(rami, "N9a1-Known-Rami@example.test", "Rami", "Tabet", "1988-02-29", withPassword: false);
+        var response = await N9a1SignUpAsync(rami, "N9a1-Known-Rami@example.test", "Rami", "Tabet", "1988-02-29");
         await AssertStatusAsync(response, HttpStatusCode.OK);
         var answer = await RequiredJsonAsync<N9a1Answer>(response);
         Assert.AreEqual(("n9a1-known-rami@example.test", (bool?)true), (answer.Email, answer.Joined));
@@ -959,7 +960,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             (house.Coach!, "n9a1-known-coach@example.test"),
         })
         {
-            var again = await N9a1SignUpAsync(member, email, withPassword: false);
+            var again = await N9a1SignUpAsync(member, email);
             Assert.AreEqual("trainee_already_joined", (await N9a1AnswerAsync(again, HttpStatusCode.Conflict)).Code, email);
         }
 
@@ -978,7 +979,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var coachedProfileId = await InviteAndAcceptAsync(coach, client, email, true);
 
         // Sign-up asks nothing about other coaching spaces: being somebody's client elsewhere changes nothing.
-        var response = await N9a1SignUpAsync(client, email, "Karim", "Nassar", "1990-12-05", withPassword: false);
+        var response = await N9a1SignUpAsync(client, email, "Karim", "Nassar", "1990-12-05");
         await AssertStatusAsync(response, HttpStatusCode.OK);
         Assert.IsTrue((await RequiredJsonAsync<N9a1Answer>(response)).Joined);
 
@@ -1025,9 +1026,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         var answers = await Task.WhenAll(
             one.PostAsJsonAsync(N9a1SignUpUrl, N9a1Body(email, stamp)),
             other.PostAsJsonAsync(N9a1SignUpUrl, N9a1Body(email, stamp, firstName: "Somebody", lastName: "Else")));
-        CollectionAssert.AreEquivalent(N9a1OneAcceptedOneRefused, answers.Select(item => item.StatusCode).ToArray());
-        var refused = await N9a1AnswerAsync(answers.Single(item => item.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict);
-        CollectionAssert.Contains(N9a1OneAccountCodes, refused.Code);
+        // Both are answered alike (T2a); only the form that made the account carries its development link.
+        CollectionAssert.AreEqual(N9a1BothAccepted, answers.Select(item => item.StatusCode).ToArray());
+        var bodies = await Task.WhenAll(answers.Select(item => RequiredJsonAsync<N9a1Answer>(item)));
+        Assert.AreEqual(1, bodies.Count(item => item.DevelopmentConfirmationUrl is not null));
 
         Assert.AreEqual(1, await N9a1AccountsAsync(email));
         var person = await N9a1PersonAsync(email);
@@ -1036,7 +1038,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsEmpty(person.Memberships);
 
         // The one link that was sent still confirms the one account.
-        var taken = await RequiredJsonAsync<N9a1Answer>(answers.Single(item => item.StatusCode == HttpStatusCode.Accepted));
+        var taken = bodies.Single(item => item.DevelopmentConfirmationUrl is not null);
         await AssertStatusAsync(await N9a1ConfirmAsync(one, taken.DevelopmentConfirmationUrl!), HttpStatusCode.NoContent);
         Assert.AreEqual(1, await N9a1ProfilesInAsync(house.TenantId));
     }
@@ -1051,7 +1053,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var trainee = await N9a1TraineeAsync(house.TenantId, email, "Lina", "Saad");
 
         // While they are a trainee, signing up again is refused.
-        var again = await N9a1SignUpAsync(trainee.Client, email, withPassword: false);
+        var again = await N9a1SignUpAsync(trainee.Client, email);
         Assert.AreEqual("trainee_already_joined", (await N9a1AnswerAsync(again, HttpStatusCode.Conflict)).Code);
 
         // They leave the house.
@@ -1065,7 +1067,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         foreach (var later in new[] { TimeSpan.FromHours(3), TimeSpan.FromDays(3) })
         {
             RequiredTestClock.Advance(later);
-            var sameWeek = await N9a1SignUpAsync(trainee.Client, email, "Lina", "Saad-Khoury", "1996-01-30", withPassword: false);
+            var sameWeek = await N9a1SignUpAsync(trainee.Client, email, "Lina", "Saad-Khoury", "1996-01-30");
             var refusal = await N9a1AnswerAsync(sameWeek, HttpStatusCode.Conflict);
             Assert.AreEqual("trainee_sign_up_once_a_week", refusal.Code);
             Assert.AreEqual(new DateOnly(2026, 11, 16), refusal.OpensAgainOn, "The first day of the house's next week.");
@@ -1084,7 +1086,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         // Monday 16 November, half past midnight in Beirut, the house's next week: a new relationship beside the
         // ended one.
         RequiredTestClock.Set(new DateTimeOffset(2026, 11, 15, 22, 30, 0, TimeSpan.Zero));
-        var response = await N9a1SignUpAsync(trainee.Client, email, "Lina", "Saad-Khoury", "1996-01-30", withPassword: false);
+        var response = await N9a1SignUpAsync(trainee.Client, email, "Lina", "Saad-Khoury", "1996-01-30");
         await AssertStatusAsync(response, HttpStatusCode.OK);
         Assert.IsTrue((await RequiredJsonAsync<N9a1Answer>(response)).Joined);
 
@@ -1172,7 +1174,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var coach = house.Coach!;
 
         // On the team, the Coach is part of the house; removed from it, their one membership row is a team member's.
-        var onTheTeam = await N9a1SignUpAsync(coach, email, "Lea", "Khoury", withPassword: false);
+        var onTheTeam = await N9a1SignUpAsync(coach, email, "Lea", "Khoury");
         Assert.AreEqual("trainee_already_joined", (await N9a1AnswerAsync(onTheTeam, HttpStatusCode.Conflict)).Code);
         await RemoveCoachForBillingAsync(house.Owner, house.CoachUserId!.Value);
         Assert.AreEqual((house.TenantId, "Coach", "Removed"), (await N9a1PersonAsync(email)).Memberships.Single());
@@ -1184,7 +1186,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             RequiredTestClock.Set(at);
             var told = await N9a1StatusAsync(coach);
             Assert.AreEqual(("Open", (string?)null), (told.Status, told.CallerSignUp));
-            var again = await N9a1SignUpAsync(coach, email, "Lea", "Khoury", withPassword: false);
+            var again = await N9a1SignUpAsync(coach, email, "Lea", "Khoury");
             var refusal = await N9a1AnswerAsync(again, HttpStatusCode.Conflict);
             Assert.AreEqual("trainee_former_staff", refusal.Code);
             Assert.AreEqual(
@@ -1409,7 +1411,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     // ---------- 8. legal documents ----------
 
     [TestMethod]
-    public async Task N9a1TheConsumerTermsAreAskedOnlyAtAHouseSignUpAndKeptWithTheAccount()
+    public async Task N9a1TheConsumerTermsAreAskedOnlyOfAHouseTraineeAndKeptWhenTheirEmailIsProven()
     {
         using var house = await N9a1OpenHouseAsync("legal");
         var terms = await A16aPublishAsync(house.Admin, "TermsOfService", "Platform", "n9a1-1", null);
@@ -1429,20 +1431,38 @@ public sealed partial class Phase3TrainingWorkflowTests
             new[] { terms.Id, privacy.Id, health.Id },
             (await A16aToAcceptAsync(visitor, "Client")).Select(item => item.Id).ToArray());
 
-        // Naming none, leaving the consumer terms out, or adding the health consent is refused, and no account is made.
+        // The form takes no documents (T2a, E20): ticks a stranger sent would stay on the mailbox owner's account, so
+        // the documents are accepted with the confirmation link instead. Whatever the form names, nothing is kept.
         const string email = "n9a1-legal-trainee@example.test";
-        foreach (var ids in new Guid[]?[] { null, [], [terms.Id, privacy.Id], [terms.Id, privacy.Id, consumer.Id, health.Id] })
-        {
-            var refused = await N9a1SignUpAsync(visitor, email, legalDocumentIds: ids);
-            Assert.AreEqual("legal_acceptance_required", (await N9a1AnswerAsync(refused, HttpStatusCode.Conflict)).Code);
-        }
-
-        Assert.AreEqual(0, await N9a1AccountsAsync(email));
-        Assert.AreEqual(0, await N9a1SignUpRowsAsync());
-
-        // Named, they are kept with the account as it signs up: the Terms for the platform, the house's two for the house.
         var response = await N9a1SignUpAsync(visitor, email, legalDocumentIds: [terms.Id, privacy.Id, consumer.Id]);
         await AssertStatusAsync(response, HttpStatusCode.Accepted);
+        Assert.IsEmpty(await A16aAcceptancesAsync(email));
+        var link = (await RequiredJsonAsync<N9a1Answer>(response)).DevelopmentConfirmationUrl!;
+
+        // The link names what confirming asks: the Terms, the Privacy Policy and the consumer terms, never the health
+        // consent, each with the sentence beside its box.
+        var check = await T2aCheckAsync(visitor, link);
+        Assert.IsTrue(check.PasswordNeeded);
+        CollectionAssert.AreEqual(new[] { terms.Id, privacy.Id, consumer.Id }, check.Documents.Select(item => item.Id).ToArray());
+        Assert.IsTrue(check.Documents.All(item => !string.IsNullOrWhiteSpace(item.AcceptanceStatement)));
+
+        // Naming none, leaving the consumer terms out, or adding the health consent is refused, and nothing is spent:
+        // the email stays unproven, nothing is accepted and the link still reads.
+        foreach (var ids in new Guid[]?[] { null, [], [terms.Id, privacy.Id], [terms.Id, privacy.Id, consumer.Id, health.Id] })
+        {
+            var refused = await N9a1ConfirmAsync(visitor, link, legalDocumentIds: ids);
+            await AssertStatusAsync(refused, HttpStatusCode.BadRequest);
+            Assert.AreEqual("legal_acceptance_required", (await RequiredJsonAsync<N9a1Answer>(refused)).Code);
+        }
+
+        Assert.IsFalse((await N9a1PersonAsync(email)).EmailConfirmed);
+        Assert.IsEmpty(await A16aAcceptancesAsync(email));
+        Assert.IsTrue((await T2aCheckAsync(visitor, link)).PasswordNeeded);
+
+        // Named, they are kept as the email is proven: the Terms for the platform, the house's two for the house.
+        await AssertStatusAsync(
+            await N9a1ConfirmAsync(visitor, link, legalDocumentIds: [terms.Id, privacy.Id, consumer.Id]),
+            HttpStatusCode.NoContent);
         var houseKey = house.TenantId.ToString("N");
         var kept = new[]
         {
@@ -1452,9 +1472,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         };
         CollectionAssert.AreEquivalent(kept, await A16aAcceptancesAsync(email));
         await AssertStatusAsync(
-            await N9a1ConfirmAsync(visitor, (await RequiredJsonAsync<N9a1Answer>(response)).DevelopmentConfirmationUrl!),
-            HttpStatusCode.NoContent);
-        CollectionAssert.AreEquivalent(kept, await A16aAcceptancesAsync(email), "The confirmation records nothing twice.");
+            await N9a1ConfirmAsync(visitor, link, legalDocumentIds: [terms.Id, privacy.Id, consumer.Id]),
+            HttpStatusCode.BadRequest);
+        CollectionAssert.AreEquivalent(kept, await A16aAcceptancesAsync(email), "A spent link records nothing twice.");
 
         // The trainee reads the consumer terms among the house's documents, accepted.
         await N9a1SignInAsync(visitor, email);
@@ -1489,13 +1509,13 @@ public sealed partial class Phase3TrainingWorkflowTests
             (await A16aToAcceptAsync(coach, "Trainee")).Select(item => item.Id).ToArray());
         foreach (var ids in new Guid[][] { [], [privacy.Id] })
         {
-            var refused = await N9a1SignUpAsync(coach, "n9a1-legal-coach@example.test", withPassword: false, legalDocumentIds: ids);
+            var refused = await N9a1SignUpAsync(coach, "n9a1-legal-coach@example.test", legalDocumentIds: ids);
             Assert.AreEqual("legal_acceptance_required", (await N9a1AnswerAsync(refused, HttpStatusCode.Conflict)).Code);
         }
 
         Assert.IsEmpty((await N9a1PersonAsync("n9a1-legal-coach@example.test")).SignUps);
         await AssertStatusAsync(
-            await N9a1SignUpAsync(coach, "n9a1-legal-coach@example.test", withPassword: false, legalDocumentIds: [privacy.Id, consumer.Id]),
+            await N9a1SignUpAsync(coach, "n9a1-legal-coach@example.test", legalDocumentIds: [privacy.Id, consumer.Id]),
             HttpStatusCode.OK);
         var coachesKey = coachesSpace.ToString("N");
         CollectionAssert.AreEquivalent(
@@ -1537,22 +1557,22 @@ public sealed partial class Phase3TrainingWorkflowTests
             await N9a1PostAsync(visitor, N9a1Body("n9a1-log-nostamp@example.test", "forged", "Ottoline", "Brackenridge", "1987-05-13")),
             HttpStatusCode.BadRequest);
         await AssertStatusAsync(
-            await N9a1PostAsync(visitor, N9a1Body("n9a1-log-weak@example.test", stamp, "Isambard", "Fotheringay", "1985-10-27", password: "weak")),
+            await N9a1PostAsync(visitor, N9a1Body("n9a1-log-weak@example.test", stamp, " ", "Fotheringay", "1985-10-27")),
             HttpStatusCode.BadRequest);
         await AssertStatusAsync(
             await N9a1PostAsync(visitor, N9a1Body("n9a1-log-known@example.test", stamp, "Clementine", "Wetherby", "1984-12-02")),
-            HttpStatusCode.Conflict);
+            HttpStatusCode.Accepted);
         await AssertStatusAsync(
-            await N9a1PostAsync(known, N9a1Body("n9a1-log-other@example.test", stamp, "Barnaby", "Ravenscroft", "1983-03-08", withPassword: false)),
+            await N9a1PostAsync(known, N9a1Body("n9a1-log-other@example.test", stamp, "Barnaby", "Ravenscroft", "1983-03-08")),
             HttpStatusCode.Forbidden);
         // A sign-up that waits holds no place; a second person who joins signed in takes the week's last, and the
         // next is told it is full.
         await AssertStatusAsync(await N9a1PostAsync(visitor, N9a1Body("n9a1-log-waits@example.test", stamp, "Seraphina", "Holloway", "1992-06-18")), HttpStatusCode.Accepted);
-        await AssertStatusAsync(await N9a1PostAsync(known, N9a1Body("n9a1-log-known@example.test", stamp, "Hadi", "Fairweather", "1986-08-11", withPassword: false)), HttpStatusCode.OK);
+        await AssertStatusAsync(await N9a1PostAsync(known, N9a1Body("n9a1-log-known@example.test", stamp, "Hadi", "Fairweather", "1986-08-11")), HttpStatusCode.OK);
         var full = await N9a1PostAsync(visitor, N9a1Body("n9a1-log-full@example.test", stamp, "Leopold", "Winterbourne", "1981-01-24"));
         Assert.AreEqual("trainee_sign_up_full", (await N9a1AnswerAsync(full, HttpStatusCode.Conflict)).Code);
         // And the one who joined, sending the form once more, is told they are part of the house.
-        var twice = await N9a1PostAsync(known, N9a1Body("n9a1-log-known@example.test", stamp, "Hadi", "Fairweather", "1986-08-11", withPassword: false));
+        var twice = await N9a1PostAsync(known, N9a1Body("n9a1-log-known@example.test", stamp, "Hadi", "Fairweather", "1986-08-11"));
         Assert.AreEqual("trainee_already_joined", (await N9a1AnswerAsync(twice, HttpStatusCode.Conflict)).Code);
 
         var log = RequiredEveryLogLine.Text;
@@ -1571,10 +1591,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         }
 
         // What the log does say: a reason code, or an id.
-        foreach (var reason in new[] { "honeypot", "age", "stamp-invalid", "validation", "existing-account", "wrong-account", "full", "already-joined" })
+        foreach (var reason in new[] { "honeypot", "age", "stamp-invalid", "validation", "wrong-account", "full", "already-joined" })
         {
             Assert.Contains($"A house sign-up was refused: {reason}.", log);
         }
+
+        // An address that has an account is answered as a new one (T2a), and the log says why without naming it.
+        Assert.Contains("A house sign-up named an address that already has an account (confirmed-account); it was answered as a new one.", log);
 
         var stored = (await N9a1PersonAsync("n9a1-log-zephyr@example.test")).SignUps.Single();
         Assert.Contains($"House sign-up {stored.Id} was stored.", log);
@@ -1652,7 +1675,8 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     /// <summary>
     /// Sends the sign-up form as a person does: the stamp the page was handed (or <paramref name="formStamp"/>), five
-    /// seconds on the clock, then the post. Someone signed in sends no password.
+    /// seconds on the clock, then the post. Nobody sends a password: a new account chooses it with its link (T2a), and
+    /// only someone signed in names documents here.
     /// </summary>
     private async Task<HttpResponseMessage> N9a1SignUpAsync(
         HttpClient client,
@@ -1660,7 +1684,6 @@ public sealed partial class Phase3TrainingWorkflowTests
         string firstName = "Dalia",
         string lastName = "Mansour",
         string? birthDate = N9a1BirthDate,
-        bool withPassword = true,
         Guid[]? legalDocumentIds = null,
         string? formStamp = null)
     {
@@ -1668,7 +1691,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         RequiredTestClock.Advance(TimeSpan.FromSeconds(5));
         return await N9a1PostAsync(
             client,
-            N9a1Body(email, stamp, firstName, lastName, birthDate, withPassword: withPassword, legalDocumentIds: legalDocumentIds));
+            N9a1Body(email, stamp, firstName, lastName, birthDate, legalDocumentIds: legalDocumentIds));
     }
 
     /// <summary>The form's post with the antiforgery token, whatever the body.</summary>
@@ -1684,8 +1707,6 @@ public sealed partial class Phase3TrainingWorkflowTests
         string firstName = "Dalia",
         string lastName = "Mansour",
         string? birthDate = N9a1BirthDate,
-        string? password = null,
-        bool withPassword = true,
         Guid[]? legalDocumentIds = null,
         string? website = null) => new
         {
@@ -1693,24 +1714,38 @@ public sealed partial class Phase3TrainingWorkflowTests
             lastName,
             email,
             birthDate,
-            password = password ?? (withPassword ? Password : null),
             formStamp,
             website,
             legalDocumentIds,
         };
 
-    /// <summary>Taps the development confirmation link: its account and code, posted as the page does.</summary>
-    private static async Task<HttpResponseMessage> N9a1ConfirmAsync(HttpClient client, string confirmationUrl)
+    /// <summary>
+    /// Taps the development confirmation link as the page does (T2a): its account and code, with the password the
+    /// person chooses there (the test password unless one is given; an empty one sends none) and the documents they
+    /// tick. Choosing the password signs this client in.
+    /// </summary>
+    private static async Task<HttpResponseMessage> N9a1ConfirmAsync(
+        HttpClient client,
+        string confirmationUrl,
+        string? password = null,
+        Guid[]? legalDocumentIds = null)
     {
         await RefreshCsrfAsync(client);
-        return await client.PostAsJsonAsync("/api/auth/confirm-email", N9a1ConfirmationBody(confirmationUrl));
+        return await client.PostAsJsonAsync(
+            "/api/auth/confirm-email",
+            N9a1ConfirmationBody(confirmationUrl, password, legalDocumentIds));
     }
 
-    /// <summary>What the confirmation page posts: the account and the code its link carries.</summary>
-    private static object N9a1ConfirmationBody(string confirmationUrl) => new
+    /// <summary>What the confirmation page posts: the account and the code its link carries, the password and the documents.</summary>
+    private static object N9a1ConfirmationBody(
+        string confirmationUrl,
+        string? password = null,
+        Guid[]? legalDocumentIds = null) => new
     {
         userId = Guid.Parse(QueryValue(confirmationUrl, "userId")),
         code = QueryValue(confirmationUrl, "code"),
+        password = password ?? Password,
+        legalDocumentIds,
     };
 
     private static async Task N9a1SignInAsync(HttpClient client, string email)
@@ -1740,10 +1775,12 @@ public sealed partial class Phase3TrainingWorkflowTests
             client.DefaultRequestHeaders.Add("X-Test-Remote-Ip", address);
         }
 
-        var response = await N9a1SignUpAsync(client, email, firstName, lastName, birthDate, legalDocumentIds: legalDocumentIds);
+        var response = await N9a1SignUpAsync(client, email, firstName, lastName, birthDate);
         await AssertStatusAsync(response, HttpStatusCode.Accepted);
         var answer = await RequiredJsonAsync<N9a1Answer>(response);
-        await AssertStatusAsync(await N9a1ConfirmAsync(client, answer.DevelopmentConfirmationUrl!), HttpStatusCode.NoContent);
+        await AssertStatusAsync(
+            await N9a1ConfirmAsync(client, answer.DevelopmentConfirmationUrl!, legalDocumentIds: legalDocumentIds),
+            HttpStatusCode.NoContent);
         await N9a1SignInAsync(client, email);
         SetTenant(client, houseId);
         var self = await RequiredJsonAsync<N9a1Self>(await client.GetAsync("/api/client-profile/me"));
@@ -1816,7 +1853,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             RequiredTestClock.Set(at);
             var told = await N9a1StatusAsync(trainee.Client);
             Assert.AreEqual(("Open", (string?)null), (told.Status, told.CallerSignUp), $"{at:u}");
-            var again = await N9a1SignUpAsync(trainee.Client, email, withPassword: false);
+            var again = await N9a1SignUpAsync(trainee.Client, email);
             var refusal = await N9a1AnswerAsync(again, HttpStatusCode.Conflict);
             Assert.AreEqual("trainee_sign_up_not_available", refusal.Code, $"{at:u}");
             Assert.AreEqual(

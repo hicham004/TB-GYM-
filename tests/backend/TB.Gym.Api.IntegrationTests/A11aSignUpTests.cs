@@ -128,6 +128,11 @@ public sealed class A11aSignUpTests
             var refused = await ConfirmAsync(visitor, userId, code);
             Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, $"User {userId}.");
             answers.Add(await refused.Content.ReadAsStringAsync());
+
+            // Reading the link without spending it (T2a) answers the same.
+            var unread = await CheckAsync(visitor, userId, code);
+            Assert.AreEqual(HttpStatusCode.BadRequest, unread.StatusCode, $"User {userId}.");
+            answers.Add(await unread.Content.ReadAsStringAsync());
         }
 
         Assert.AreEqual(1, answers.Distinct().Count(), string.Join(Environment.NewLine, answers));
@@ -137,8 +142,19 @@ public sealed class A11aSignUpTests
             Assert.AreEqual("This confirmation link has expired or was already used.", answer.RootElement.GetProperty("message").GetString());
         }
 
+        // A coach's real link asks for no password (theirs was typed at registration until T2c) and no document, and
+        // confirming it signs nobody in.
+        var read = await CheckAsync(visitor, waiting.UserId, waiting.Code);
+        Assert.AreEqual(HttpStatusCode.OK, read.StatusCode);
+        using (var check = JsonDocument.Parse(await read.Content.ReadAsStringAsync()))
+        {
+            Assert.IsFalse(check.RootElement.GetProperty("passwordNeeded").GetBoolean());
+            Assert.AreEqual(0, check.RootElement.GetProperty("documents").GetArrayLength());
+        }
+
         // The real link still confirms, and tapped again still answers 204.
         await AssertStatusAsync(await ConfirmAsync(visitor, waiting.UserId, waiting.Code), HttpStatusCode.NoContent);
+        Assert.AreEqual("null", await visitor.GetStringAsync("/api/auth/me", TestContext.CancellationToken));
         await AssertStatusAsync(await ConfirmAsync(visitor, confirmed.UserId, confirmed.Code), HttpStatusCode.NoContent);
         Assert.AreEqual(HttpStatusCode.OK, (await SignInAsync(visitor, "a11a-confirm-waiting@example.test", Password)).StatusCode);
     }
@@ -283,6 +299,15 @@ public sealed class A11aSignUpTests
         return await client.PostAsJsonAsync(
             "/api/auth/login",
             new { email, password, rememberMe = false },
+            TestContext.CancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> CheckAsync(HttpClient client, Guid userId, string code)
+    {
+        await RefreshCsrfAsync(client);
+        return await client.PostAsJsonAsync(
+            "/api/auth/confirm-email/check",
+            new { userId, code },
             TestContext.CancellationToken);
     }
 

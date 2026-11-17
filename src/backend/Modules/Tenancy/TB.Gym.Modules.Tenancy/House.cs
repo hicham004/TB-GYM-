@@ -406,6 +406,24 @@ public sealed class TraineeSignUp : TenantEntity
     }
 
     /// <summary>
+    /// The form was sent again for an address whose email is still unproven (T2a): the latest name and date of birth
+    /// replace the ones it held, since the mailbox's owner is the one who will confirm it. Nothing else changes, its
+    /// form's moment included, and a sign-up whose email was proven or which has its place takes no new details.
+    /// </summary>
+    public void ReplaceDetails(string firstName, string lastName, DateOnly birthDate)
+    {
+        if (!IsPending || EmailConfirmedAtUtc is not null)
+        {
+            throw new InvalidOperationException("Only a sign-up still waiting for its email takes new details.");
+        }
+
+        var names = TraineeSignUpRule.NormalizeNames(firstName, lastName);
+        FirstName = names.FirstName;
+        LastName = names.LastName;
+        BirthDate = birthDate;
+    }
+
+    /// <summary>
     /// The email was proven through this sign-up's link. Set once: a link tapped again keeps the first moment, which
     /// is the person's turn in the line for a place.
     /// </summary>

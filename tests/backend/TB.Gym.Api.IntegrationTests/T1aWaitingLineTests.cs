@@ -575,7 +575,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     [TestMethod]
-    public async Task T1aTheLinkTappedAgainBySomeoneWhoJoinedByInvitationRemovesTheirWaitingSignUp()
+    public async Task T1aTheWaitingSignUpOfSomeoneWhoJoinedByInvitationIsSpentAndTheWorkerRemovesIt()
     {
         RequiredTestClock.Set(new DateTimeOffset(2026, 11, 11, 9, 0, 0, TimeSpan.Zero));
         const string email = "t1a-again-member-ghada@example.test";
@@ -583,11 +583,16 @@ public sealed partial class Phase3TrainingWorkflowTests
         var (person, link, row, invitedProfile) = await T1aWaitingThenInvitedAsync(house, email, "198.51.100.111", "198.51.100.112");
         using var personClient = person;
 
-        // The admin opens a second place in the week, so a confirmation weighs where the person stands. Their link,
-        // still good for its day, tapped again: the email stays confirmed, and the sign-up, spent, is removed.
-        await N9a1SettingAsync(house.Admin, N9a1PlacesSetting, "2");
+        // Their link tapped again is spent by the password they chose with it (T2a) and changes nothing.
         RequiredTestClock.Advance(TimeSpan.FromMinutes(5));
-        await AssertStatusAsync(await N9a1ConfirmAsync(person, link), HttpStatusCode.NoContent);
+        var spent = await N9a1ConfirmAsync(person, link);
+        Assert.AreEqual("invalid_or_expired_token", (await N9a1AnswerAsync(spent, HttpStatusCode.BadRequest)).Code);
+        Assert.AreEqual(row, (await N9a1PersonAsync(email)).SignUps.Single());
+
+        // The admin opens a second place in the week: the Worker weighs where the person stands, and the sign-up,
+        // spent, is removed rather than let in.
+        await N9a1SettingAsync(house.Admin, N9a1PlacesSetting, "2");
+        Assert.AreEqual(new TraineeAdmissionResult(0, 1), await T1aAdmitAsync());
         var after = await N9a1PersonAsync(email);
         Assert.IsEmpty(after.SignUps, "The spent sign-up is removed.");
         Assert.AreEqual((house.TenantId, "Client", "Active"), after.Memberships.Single());
@@ -606,7 +611,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     [TestMethod]
-    public async Task T1aTheLinkTappedAgainAfterLeavingAHouseJoinedByInvitationDoesNotLetTheSpentSignUpIn()
+    public async Task T1aAfterLeavingAHouseJoinedByInvitationTheSpentSignUpLetsNobodyIn()
     {
         RequiredTestClock.Set(new DateTimeOffset(2026, 11, 11, 9, 0, 0, TimeSpan.Zero));
         const string email = "t1a-again-left-wissam@example.test";
@@ -622,15 +627,17 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(row, gone.SignUps.Single());
         await N9a1SettingAsync(house.Admin, N9a1PlacesSetting, "2");
 
-        // The old link, still good for its day, tapped again: the sign-up is spent, as the Worker's admission treats
-        // it, so it is removed and lets nobody back in. Coming back is a sign-up of the person's own.
+        // The old link tapped again is spent (T2a). The Worker finds the sign-up spent too, so it is removed and lets
+        // nobody back in. Coming back is a sign-up of the person's own.
         RequiredTestClock.Advance(TimeSpan.FromMinutes(5));
-        await AssertStatusAsync(await N9a1ConfirmAsync(person, link), HttpStatusCode.NoContent);
+        var spent = await N9a1ConfirmAsync(person, link);
+        Assert.AreEqual("invalid_or_expired_token", (await N9a1AnswerAsync(spent, HttpStatusCode.BadRequest)).Code);
+        Assert.AreEqual(new TraineeAdmissionResult(0, 1), await T1aAdmitAsync());
         var after = await N9a1PersonAsync(email);
         Assert.AreEqual(
             (0, "Removed", 1),
             (after.SignUps.Length, after.Memberships.Single().Status, after.Profiles.Length),
-            "(waiting or confirmed sign-up rows, the membership's status, profiles) after the late tap.");
+            "(waiting or confirmed sign-up rows, the membership's status, profiles) after the Worker's tick.");
         CollectionAssert.AreEqual(gone.Profiles, after.Profiles);
         Assert.AreEqual(2, await N9a1ProfilesInAsync(house.TenantId));
     }

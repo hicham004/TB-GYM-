@@ -298,7 +298,7 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         // Back the next house week, still signed in: she joins at once on a new record beside the ended one.
         N9b1PNextHouseWeek();
-        var back = await N9a1SignUpAsync(client, email, "Lina", "Saad", withPassword: false);
+        var back = await N9a1SignUpAsync(client, email, "Lina", "Saad");
         await AssertStatusAsync(back, HttpStatusCode.OK);
         Assert.IsTrue((await RequiredJsonAsync<N9a1Answer>(back)).Joined);
         var profiles = (await N9a1PersonAsync(email)).Profiles;

@@ -21,10 +21,61 @@ public interface IAccountActionMailScheduler
 /// completes lives outside this module: a sign-up into the house becomes a membership and a client profile in the
 /// same transaction (CLI-024), so the two never part.
 /// </summary>
+/// <remarks>
+/// Nothing that lets a person in is set before the mailbox is proven (T2a, L1): an account a sign-up made has no
+/// password and has accepted nothing, and its password and the documents are given here, with the link. So a
+/// stranger who typed somebody else's email on a form never holds a password the owner's tap would bring to life.
+/// </remarks>
 public interface IEmailConfirmationService
 {
-    /// <returns>False for an unknown account or a code that is wrong, spent by a changed stamp or expired.</returns>
-    Task<bool> ConfirmAsync(Guid userId, string token, CancellationToken cancellationToken);
+    /// <summary>
+    /// Reads a link without spending it: whether confirming it asks for a password, and the documents to accept.
+    /// </summary>
+    /// <returns>Null for an unknown account or a code that is wrong, spent by a changed stamp or expired.</returns>
+    Task<EmailConfirmationCheck?> CheckAsync(Guid userId, string token, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Confirms the email and, in the same transaction, sets the password chosen here, records the documents accepted
+    /// here and completes what the confirmation waited for. A refusal changes nothing, the link included.
+    /// </summary>
+    Task<EmailConfirmationResult> ConfirmAsync(EmailConfirmationCommand command, CancellationToken cancellationToken);
+}
+
+/// <param name="PasswordNeeded">
+/// True for an account with no password, and for one still unconfirmed whose sign-up into the house waits: its
+/// password is chosen with the link, and replaces any it had.
+/// </param>
+/// <param name="Documents">The documents in force for the person that confirming accepts; empty when none.</param>
+public sealed record EmailConfirmationCheck(bool PasswordNeeded, IReadOnlyList<LegalDocumentToAccept> Documents);
+
+public sealed record EmailConfirmationCommand(
+    Guid UserId,
+    string Token,
+    string? Password,
+    IReadOnlyCollection<Guid>? LegalDocumentIds);
+
+/// <param name="PasswordChosen">True when the password was set at this confirmation, which then signs the person in.</param>
+/// <param name="PasswordErrors">Why the password chosen was refused, in the app's own words.</param>
+public sealed record EmailConfirmationResult(
+    EmailConfirmationStatus Status,
+    bool PasswordChosen = false,
+    IReadOnlyList<string>? PasswordErrors = null);
+
+public enum EmailConfirmationStatus
+{
+    Confirmed = 1,
+
+    /// <summary>An unknown account, or a code that is wrong, spent by a changed stamp or expired.</summary>
+    InvalidLink = 2,
+
+    /// <summary>The account needs a password chosen with the link, and none was sent.</summary>
+    PasswordRequired = 3,
+
+    /// <summary>The password chosen breaks the password rule.</summary>
+    PasswordRefused = 4,
+
+    /// <summary>A document in force was not named, or one named has since been replaced.</summary>
+    LegalAcceptanceRequired = 5,
 }
 
 /// <summary>
@@ -47,6 +98,20 @@ public interface IConfirmationLinkRequests
     /// waiting for it, under the same limit as <see cref="ResendAsync"/>.
     /// </summary>
     Task<AccountActionMailEnqueueResult> RecoverAsync(ApplicationUser? account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The house's sign-up form named an account still waiting for its confirmation (T2a): its link goes again, under
+    /// the same limit as <see cref="ResendAsync"/>, and never inline.
+    /// </summary>
+    Task<AccountActionMailEnqueueResult> SignUpAgainAsync(ApplicationUser? account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The house's sign-up form named a confirmed account (T2a): its owner is told by a notice with no token, one a
+    /// day at most, so the form cannot be used to fill somebody's inbox. The same work whoever is named.
+    /// </summary>
+    Task<AccountActionMailEnqueueResult> SignUpAttemptedAsync(
+        ApplicationUser? account,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -150,4 +215,13 @@ public static class AccountActionMailSources
 
     /// <summary>The password-recovery form named an account still waiting for its confirmation: the link goes (T1a).</summary>
     public const string PasswordRecoveryConfirmation = "password-recovery-confirmation";
+
+    /// <summary>
+    /// The house's sign-up form named an account still waiting for its confirmation: the link goes again, under its
+    /// limit (T2a). Never dispatched inline, so no development link reaches whoever typed the address.
+    /// </summary>
+    public const string TraineeSignUpAgain = "trainee-sign-up-again";
+
+    /// <summary>The house's sign-up form named a confirmed account: its owner is told, under a limit (T2a).</summary>
+    public const string TraineeSignUpExistingAccount = "trainee-sign-up-existing-account";
 }

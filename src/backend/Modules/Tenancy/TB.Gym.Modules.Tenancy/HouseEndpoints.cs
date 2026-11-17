@@ -82,14 +82,8 @@ public static class HouseEndpoints
                         $"Sign-up is open to people aged {result.MinimumAge} or older."),
                     minimumAge = result.MinimumAge,
                 }),
-                // Saying the email has an account is the accepted trade-off of a registration form (audit BEB-4),
-                // as the coach's sign-up and an invitation make it; the sentence says what to do next, in one
-                // wording whether the account is somebody's own or a sign-up here still waiting for its link.
-                TraineeRegistrationStatus.ExistingAccountSignInRequired => Results.Conflict(new
-                {
-                    code = "existing_account_sign_in_required",
-                    message = "An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, sign up again in a few days.",
-                }),
+                // An email that already has an account is answered as a new one (T2a): the owner of the mailbox is
+                // told by email, so the form itself says nothing of who has an account.
                 TraineeRegistrationStatus.WrongSignedInAccount => Results.Json(
                     new
                     {

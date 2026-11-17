@@ -53,7 +53,7 @@ internal sealed class TraineeAdmission(
 
         // Waiting for a place: not given one yet, and the account's email is confirmed. The line is the order the
         // emails were proven in; a sign-up confirmed some other way queues from its form.
-        var line = await (
+        var waiting = await (
                 from signUp in dbContext.TraineeSignUps.IgnoreQueryFilters().AsNoTracking()
                 join user in dbContext.Users.AsNoTracking() on signUp.UserId equals user.Id
                 where signUp.TenantId == house.Id &&
@@ -61,9 +61,19 @@ internal sealed class TraineeAdmission(
                       user.EmailConfirmed &&
                       !user.IsPlatformBlocked
                 orderby signUp.EmailConfirmedAtUtc ?? signUp.RequestedAtUtc, signUp.Id
-                select signUp.Id)
-            .Take(BatchSize)
+                select new { signUp.Id, user.Email })
             .ToListAsync(cancellationToken);
+
+        // One mailbox, one place a week (T2a): only the first address of each mailbox in the line is weighed on this
+        // tick, so a mailbox's other addresses at the head of the line never hold back the people behind them; each
+        // keeps its turn for the weeks to come. Whether the mailbox already has this week's place is weighed by the
+        // admission itself, under the house's lock.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var line = waiting
+            .Where(entry => entry.Email is not null && seen.Add(TraineeMailboxRule.KeyOf(entry.Email)))
+            .Select(entry => entry.Id)
+            .Take(BatchSize)
+            .ToList();
 
         var admitted = 0;
         var skipped = 0;
@@ -183,6 +193,12 @@ internal sealed class TraineeAdmission(
                     birthDate,
                     settings.MinimumSignUpAge!.Value,
                     week.Today) != TraineeBirthDateCheck.Valid)
+            {
+                return Turn.PassedOver;
+            }
+
+            // One mailbox, one place a week (T2a): another address of this mailbox took this week's place.
+            if (await HouseReader.MailboxHasPlaceAsync(context, house.Id, week, user.Id, user.Email, cancellationToken))
             {
                 return Turn.PassedOver;
             }

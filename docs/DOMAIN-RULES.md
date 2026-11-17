@@ -106,7 +106,9 @@ version published by mistake can be withdrawn, so nobody is asked for it, its ac
 Terms of Service and the Privacy Policy are asked of everyone, the health intake consent of clients only; a
 platform document once per person, a workspace one in each space joined. Registration and an invitation's
 acceptance are refused (409 `legal_acceptance_required`) until every document in force for the person is
-named, and the acceptances are recorded in the same transaction as the account or membership; joins and
+named, and the acceptances are recorded in the same transaction as the account or membership; a house trainee's
+sign-up accepts them instead when its email is confirmed, with the password (400 `legal_acceptance_required` there,
+nothing spent; T2a), so ticks a stranger sent never stay on the mailbox owner's account; joins and
 publishes are serialized by one advisory lock, so nobody joins on a version replaced in between. Members
 who joined before a version was published are not asked yet. The consumer terms (notes plan N9a1, ADR 0041)
 are a fourth kind, asked only of a trainee signing up into the house (CLI-024) and of nobody else: no owner,
@@ -338,11 +340,22 @@ server-signed stamp of its own purpose refused inside three seconds and after a 
 twenty an hour by source address. The age is checked on the house's day before any account is stored (the birthday
 itself is old enough; 409 `trainee_sign_up_age_not_met`), and nothing of a refused request is kept. The week is the
 house's calendar week in its own time, and its places are the sign-ups confirmed in it: a sign-up still waiting
-for its email holds none, so made-up addresses never fill a week. A full week takes no new form (409
+for its email holds none, so made-up addresses never fill a week. One mailbox takes one place a week
+(`TraineeMailboxRule` v1, T2a, L20): Gmail and Googlemail addresses compare without dots or a "+" tag, Proton and
+Fastmail ones without a "+" tag, every other address as typed; the key only compares, under the house's lock, with the
+week's places, and is never stored or mailed to. A second address of a mailbox that took the week's place waits for the
+next week (a confirmation leaves it waiting, the Worker passes it over, and a signed-in tap answers 409
+`trainee_sign_up_once_a_week`). A full week takes no new form (409
 `trainee_sign_up_full`, with the day sign-up opens again), and the count and the place it allows are
-read and written under one lock, so the week's last place is given once. A new person gets an unconfirmed account,
-the acceptance of every document in force for a trainee (CLI-010) and a sign-up row holding the name and date of
-birth they typed, in one transaction, then the coach sign-up's confirmation email. The membership and the client
+read and written under one lock, so the week's last place is given once. A new person gets an unconfirmed account with no
+password and a sign-up row holding the name and date of birth they typed, in one transaction, then the coach sign-up's
+confirmation email (T2a, L1). Nothing that lets a person in is set before the mailbox is proven: the link is read
+without being spent (`POST /api/auth/confirm-email/check`, which says a password is needed and which documents), and
+confirming it (`POST /api/auth/confirm-email` with `password` and `legalDocumentIds`) checks the password rule and
+the documents in force for a trainee (CLI-010) before anything is written, then in one transaction confirms the email,
+replaces any password with the one chosen (which rotates the security stamp, so that link and every older one are
+spent), clears the failed count and any lock, takes the name the sign-up holds, records the acceptances and gives the
+place; the person is then signed in, unless the platform blocked the account (L26). The membership and the client
 profile are created when that email is confirmed, in the confirmation's transaction, which is when the place is
 taken: until then the house's staff see nobody and nothing can be attached to the person. A confirmation into a
 week that has filled, or a sign-up closed since, still confirms the email and leaves the sign-up waiting for a
@@ -354,7 +367,12 @@ keyed by the sign-up, ADR 0027). The person may also finish it at once with the 
 or date: the sign-up's own are used. The status read tells a signed-in person whose sign-up waits, even while
 sign-up is closed, and the last house day it is kept (`waitingUntil`). The profile is self-directed (CLI-026) and
 names the house's Coach who joined first, or nobody while the house has none, and the trainee then waits for a
-coach (ADR 0026, CLI-012; notes plan N9d1b); its coach history starts with the reason `SignUp`. An email that already has an account signs in first (409 `existing_account_sign_in_required`) and then
+coach (ADR 0026, CLI-012; notes plan N9d1b); its coach history starts with the reason `SignUp`. Someone signed out is answered alike, 202 with one body, whether the address is new, still waiting
+for its confirmation or has an account (T2a): a waiting one's sign-up takes the latest name and date of birth and its
+link goes again under CLI-025's limit, and a confirmed one stores nothing and its owner is emailed a notice with no
+token (one a day at most): "Somebody tried to sign up to train with TB Gym with this email, which already has an
+account. Sign in, then open Train with TB Gym." Only a new address's own development link comes back, and only from
+the capture adapter. The owner of an account signs in and then
 joins at once with only the new membership and profile, as an invitation does; a current client of another coach
 joins the same way and neither space learns of the other (CLI-001). Someone who left the house may sign up again
 and gets a new profile beside the ended one (CLI-016), once in a house week (409 `trainee_sign_up_once_a_week`);
@@ -370,8 +388,9 @@ starts with the membership, in the same transaction (SUB-019).
 `TraineeSignUps:RemoveUnconfirmedAfterDays` days (2 by default, 1 to 90; housekeeping, not a house setting),
 counted from the form or from the last confirmation link asked for since. A link works for one day, set in both
 hosts. Anybody may ask for a new one (`POST /api/auth/confirmation-link`, by address or by the id an expired link
-carried; and the password-recovery form sends it to an account still unconfirmed): the same 202 and the same work
-whoever is named, ten an hour by source address, and one link every two minutes and five a day to an account, for
+carried; the password-recovery form sends it to an account still unconfirmed, and so does the house's sign-up form
+sent again for one, T2a, under the form's own limit): the same 202 and the same work whoever is named, ten an hour by
+source address, and one link every two minutes and five a day to an account, for
 coaches and trainees alike (T1a). Once removed, the
 sign-up row goes with the name and date of birth it held, and the never-confirmed account is emptied, with no
 name, an address under a reserved domain no mail reaches, no password and every link spent, so the email can sign
@@ -2426,11 +2445,15 @@ recipient address copied for delivery, a rendered subject or body, or provider a
 The token is minted **at materialization**, from the same Identity token provider for account mail and
 from a cryptographic random source for invitations, lives in a local variable for the duration of one
 transport call, and is dropped. Its mint instant is committed before either transport is invoked; the
-invitation queue additionally commits the token hash. The address is resolved at materialization too. A queue row that never
+invitation queue additionally commits the token hash. The address is resolved at materialization too. A notice on the account queue (T2a: `SignUpAttempted`) carries no
+token at all: none is minted, the database refuses a mint recorded for it
+(`CK_AccountActionMailAttempts_NoticeMintsNothing`; the mint guards hold for the two kinds that carry one), and its one
+link is a page with no query. A queue row that never
 held a credential cannot leak one, whatever a backup, a support export, an operator view or a log
 aggregator later does with it.
 
-**NOT-027** Action mail is mail the recipient asked for seconds earlier and cannot proceed without,
+**NOT-027** Action mail is mail the recipient asked for seconds earlier and cannot proceed without (or, for
+the account notice T2a adds, mail about their own account that somebody else's form caused, limited to one a day),
 so it is **not** subject to tenant notification preferences, marketing consent or commercial quiet
 hours, and it has no unsubscribe surface. It remains `ServiceTransactional`. Global Identity mail
 requires no workspace membership — requiring one would make an account unrecoverable precisely when it
@@ -2449,7 +2472,10 @@ authorization either. Every attempt re-establishes authorization after that comm
 before minting. Confirmation is suppressed once the address is confirmed,
 changed, removed or the account is blocked; password reset once the password or security stamp has
 moved, the reset has been used, or the account is removed or blocked; an invitation once it is
-accepted, revoked, expired, retargeted or superseded by a later generation. Suppression is not
+accepted, revoked, expired, retargeted or superseded by a later generation. A notice with no token goes only to a
+confirmed address the sweep or a closing did not empty and the account not blocked; a moved security stamp does not
+stop it, since it carries no credential and the stamp moves exactly when somebody else might want it unseen.
+Suppression is not
 failure: it costs no attempt when discovered before a claim, closes the already-started attempt when
 discovered after one, and never produces a dead letter.
 
@@ -2462,7 +2488,9 @@ one index probe, one count of the account's recent confirmation requests and one
 none is measurably slower; an account still unconfirmed is sent its confirmation link instead of reset
 instructions, under that link's own limit (CLI-025, T1a), and asking for a confirmation link again
 (`POST /api/auth/confirmation-link`, its own ten an hour by source address) holds to this rule in every
-word; the existing
+word; the house's sign-up form, for a signed-out caller (CLI-024, T2a), holds to its answer: the same status and body for
+every address under the provider adapter, and in each branch one lookup, one transaction and one mail-request insert
+(a new address's own link is still sent inline and handed back by the capture adapter outside Production); the existing
 `RateLimitPolicies.PublicAuthentication` limit is unchanged; and no existence information reaches a
 log, a metric, a queue-visible error or a response when the provider or queue is unavailable. The
 unresolved request carries **no address, no digest of one and nothing reversible to one**, and

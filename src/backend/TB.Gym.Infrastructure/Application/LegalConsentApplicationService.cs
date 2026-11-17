@@ -17,34 +17,15 @@ internal sealed class LegalConsentApplicationService(
         LegalAudience audience,
         CancellationToken cancellationToken)
     {
-        var current = await gate.CurrentAsync(cancellationToken);
-        if (current.Count == 0)
-        {
-            return [];
-        }
-
         // A signed-in person is not asked again for a platform document they accepted. A workspace one is
         // shown again to someone rejoining it, since this read names no workspace; ticking it again
         // records nothing new. A new owner always registers a new account, so their session counts for
         // nothing there.
-        var accepted = audience == LegalAudience.Owner
-            ? new HashSet<Guid>()
-            : await gate.AcceptedAsync(currentUser.UserId, null, cancellationToken);
-        var shown = LegalAcceptanceRule.ToShow(current, audience, accepted).Select(item => item.Id).ToArray();
-        var documents = await dbContext.LegalDocumentVersions
-            .AsNoTracking()
-            .Where(item => shown.Contains(item.Id))
-            .Select(item => new LegalDocumentToAccept(
-                item.Id,
-                item.Kind,
-                item.VersionLabel,
-                item.Culture,
-                item.Context,
-                item.AcceptanceStatement,
-                item.ContentUri,
-                item.PublishedAtUtc!.Value))
-            .ToListAsync(cancellationToken);
-        return documents.OrderBy(item => Array.IndexOf(shown, item.Id)).ToArray();
+        return await gate.ToAcceptAsync(
+            audience,
+            audience == LegalAudience.Owner ? null : currentUser.UserId,
+            null,
+            cancellationToken);
     }
 
     public async Task<LegalDocumentText?> GetPublishedAsync(

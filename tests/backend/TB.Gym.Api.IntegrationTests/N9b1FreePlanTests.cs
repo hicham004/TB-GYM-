@@ -223,8 +223,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         // While the email waits there is no profile, and so nothing of Free.
         Assert.AreEqual(0L, await A7ScalarAsync("""SELECT count(*) FROM subscriptions."ClientEnrollments" """));
 
-        // The link opened in two tabs at once: both are answered, one profile is made, and Free starts once (its
-        // command id is the profile's own, unique in the house).
+        // The link opened in two tabs at once: one confirms and the other finds it spent (T2a), one profile is made,
+        // and Free starts once (its command id is the profile's own, unique in the house).
         RequiredTestClock.Advance(TimeSpan.FromMinutes(3));
         using var otherTab = CreateClient();
         await RefreshCsrfAsync(person);
@@ -233,7 +233,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var answers = await Task.WhenAll(
             person.PostAsJsonAsync("/api/auth/confirm-email", body),
             otherTab.PostAsJsonAsync("/api/auth/confirm-email", body));
-        CollectionAssert.AreEqual(N9a1BothConfirmed, answers.Select(item => item.StatusCode).ToArray());
+        CollectionAssert.AreEquivalent(N9a1OneConfirmedOneSpent, answers.Select(item => item.StatusCode).ToArray());
         var profileId = (await N9a1PersonAsync(email)).Profiles.Single().Id;
         var row = (await N9b1FRowsAsync(profileId)).Single();
         Assert.AreEqual(
@@ -246,10 +246,10 @@ public sealed partial class Phase3TrainingWorkflowTests
             (HouseFreePlanRule.StartCommandId(profileId), (Guid?)null),
             (row.AssignmentCommandId, row.RenewedFromEnrollmentId));
 
-        // The link tapped again an hour on answers alike and adds nothing.
+        // The link tapped again an hour on is spent and adds nothing.
         RequiredTestClock.Advance(TimeSpan.FromHours(1));
         using var again = CreateClient();
-        await AssertStatusAsync(await N9a1ConfirmAsync(again, link), HttpStatusCode.NoContent);
+        await AssertStatusAsync(await N9a1ConfirmAsync(again, link), HttpStatusCode.BadRequest);
         Assert.AreEqual(row, (await N9b1FRowsAsync(profileId)).Single());
 
         // Free asks for no money, never ends and renews by itself: no plan notice of any kind is queued for it.
@@ -311,7 +311,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var coachesPlan = await A7EnrollAsync(coach, coachedId, coaching.Offers[0].Id, today);
 
         // A coach's client, signed in with the coach's space in their header, joins the house with the signed-in form.
-        var response = await N9a1SignUpAsync(client, email, "Karim", "Nassar", "1990-12-05", withPassword: false);
+        var response = await N9a1SignUpAsync(client, email, "Karim", "Nassar", "1990-12-05");
         await AssertStatusAsync(response, HttpStatusCode.OK);
         Assert.IsTrue((await RequiredJsonAsync<N9a1Answer>(response)).Joined);
         var houseProfileId = (await N9a1PersonAsync(email)).Profiles.Single(item => item.TenantId == house.TenantId).Id;
@@ -327,7 +327,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((coachesPlan.Id, (HouseTier?)null), (coached.Id, coached.Tier));
 
         // Asked again, they are told they joined already, and Free is still the one row.
-        var twice = await N9a1SignUpAsync(client, email, withPassword: false);
+        var twice = await N9a1SignUpAsync(client, email);
         Assert.AreEqual("trainee_already_joined", (await N9a1AnswerAsync(twice, HttpStatusCode.Conflict)).Code);
         Assert.AreEqual(free, (await N9b1FRowsAsync(houseProfileId)).Single());
 
