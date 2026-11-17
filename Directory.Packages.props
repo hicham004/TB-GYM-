@@ -21,14 +21,17 @@
          replica holds hub connections: without it a frame reaches only the replica that published
          it. It is not a cache and not a source of truth — a send lost during a Redis outage is lost,
          which is why the durable event lives in PostgreSQL and catch-up can replay it. Both SignalR
-         packages sit two patches ahead of the other Microsoft packages here: 10.0.11 pulled
-         Microsoft.AspNetCore.SignalR.Common 10.0.11, whose advisory GHSA-334f-vvp4-7g6p (NU1903)
-         fails the restore under TreatWarningsAsErrors; 10.0.13 carries the fix. -->
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.13" />
+         packages sit four patches ahead of the other Microsoft packages here and move in lockstep,
+         because an advisory (NU1903) fails the restore under TreatWarningsAsErrors: 10.0.11 pulled
+         Microsoft.AspNetCore.SignalR.Common 10.0.11 (GHSA-334f-vvp4-7g6p), and GHSA-wr8v-9x5q-ggcm
+         names this package up to 10.0.14. 10.0.15 carries both fixes. A no-op restore replays its
+         old audit and hides a new advisory, so prove a bump with dotnet restore's force-evaluate
+         switch. -->
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.15" />
     <!-- MIT-licensed, Microsoft-published. The SignalR client, referenced only by the integration
          test project, so the real WebSocket path is exercised over a real network rather than
          through TestServer internals or a mocked hub context. -->
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.11" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.11" />
     <!-- MIT-licensed, Microsoft-published. The generic host the Microsoft.NET.Sdk.Worker template
