@@ -42,7 +42,7 @@ runner passes over them, and the owner opens a group by saying so.
 | --- | --- | --- | --- |
 | T0 | Fresh restores build again | Housekeeping, no decision. The SignalR packages go to 10.0.15, which a worktree already tested. | Done · 2026-11-17 · 2aadca3; no lines added to section 3 |
 | | **Before any stranger signs up** | | |
-| T1a | Sign-up's dead ends · the server | D13: people who confirmed on a full week are let in automatically when places open, oldest first, and emailed. | Open |
+| T1a | Sign-up's dead ends · the server | D13: people who confirmed on a full week are let in automatically when places open, oldest first, and emailed. | Done · 2026-11-17 · 592bffc; two lines added to section 3 |
 | T1b | Sign-up's dead ends · on screen | D12: no mockups, the owner judges the built screens (every row). | Open |
 | T2a | The public form made safe · the server | The lead's call: the password is chosen after the email is proven. Left out: nothing. | Open |
 | T2b | The public form made safe · on screen | | Open |
