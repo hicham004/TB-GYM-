@@ -1143,6 +1143,11 @@ Work follows this order; anything outside it needs the user's approval first.
   fills the setting that governs it, and no trainee pays before the company's Whish account exists. Its
   N9d rows change every coaching space: an owner sees the business side of another coach's client and no
   longer the private side (C8 in `docs/CONCERNS-BRIEF.md`, decided 2026-10-14).
+- The trainee fix plan (the owner's go 2026-11-17, outside this track's order): two reviews of 2026-11-15
+  found the house not ready for a stranger, nor to take money. The rows in section 0 of
+  `docs/TRAINEE-FIX-PLAN-2026-11.md` come next, in their order, one chat each. Its first group (T0 to T12b:
+  safe sign-up, true words, logging, corrections, routines, records) is open; the later groups (money, Max,
+  every coaching space) wait for the owner. Everything stays switched off until the owner fills its setting.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed
