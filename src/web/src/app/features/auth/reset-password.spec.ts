@@ -99,6 +99,21 @@ describe('ResetPassword', () => {
     await settle(fixture);
 
     expect(api.resetPassword).not.toHaveBeenCalled();
+    expect(query(host, '#reset-summary').textContent).toContain(
+      'Use at least 12 characters. A few words together work well.',
+    );
+  });
+
+  // The rule T2a2 built, said before typing (T2b): no kinds of character, and a few words work well.
+  it('says the password rule under the field before anything is typed', async () => {
+    const { host } = await render(VALID_LINK);
+
+    const password = query<HTMLInputElement>(host, '#reset-password');
+    const help = query(host, `#${password.getAttribute('aria-describedby')}`);
+    expect(help.textContent?.trim()).toBe(
+      'At least 12 characters. A few words together work well.',
+    );
+    expect(host.textContent).not.toContain('upper, lower');
   });
 
   it('offers no form at all when the link is missing its code', async () => {

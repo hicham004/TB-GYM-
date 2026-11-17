@@ -131,13 +131,27 @@ const SCREENS: {
     },
   },
   {
+    // T2b: the link is read, then the password chosen; a coach's link (no password) is covered by its spec.
     name: 'confirm email',
     open: async (page) => {
-      await signedOutWith(page, 'POST', '/api/auth/confirm-email', 400);
-      await page.goto('/auth/confirm-email?userId=user-1&code=confirm-code');
+      await mockSignedOut(page, {
+        'POST /api/auth/confirm-email/check': (route) =>
+          json(route, 200, { passwordNeeded: true, documents: [] }),
+        'POST /api/auth/confirm-email': (route) =>
+          json(route, 400, {
+            code: 'invalid_or_expired_token',
+            message: 'This confirmation link has expired or was already used.',
+          }),
+      });
+      await page.goto(`/auth/confirm-email?userId=${ACCOUNT_ID}&code=confirm-code`);
+      await expect(page.getByRole('button', { name: 'Confirm and sign in' })).toBeVisible();
     },
     fail: async (page) => {
-      await expect(page.getByText('invalid or expired')).toBeVisible();
+      await page.getByLabel('Password', { exact: true }).fill('cedar and sea at dawn');
+      await page.getByLabel('Confirm password').fill('cedar and sea at dawn');
+      await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+      await expect(page.getByRole('alert')).toContainText('expired or was already used');
+      await expect(page.getByRole('button', { name: 'Send a new link' })).toBeVisible();
     },
   },
   {
@@ -389,8 +403,9 @@ test.describe('a confirmation link asked for again (trainee fix plan T1b)', () =
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    // The link is read first (T2b), and the read finds it spent.
     const asked = await signedOutAsking(page, {
-      'POST /api/auth/confirm-email': (route) =>
+      'POST /api/auth/confirm-email/check': (route) =>
         json(route, 400, {
           code: 'invalid_or_expired_token',
           message: 'This confirmation link has expired or was already used.',
@@ -422,10 +437,18 @@ test.describe('a confirmation link asked for again (trainee fix plan T1b)', () =
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath('confirm-email-resend-390.png') });
 
-    // An id that is no account's would only be refused: the page that asks by email instead.
+    // An id that is no account's cannot be read by the server (400 request_invalid), so the page asks it
+    // nothing and offers the page that asks by email instead.
+    const checks: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/auth/confirm-email/check')) checks.push(request.url());
+    });
     await page.goto('/auth/confirm-email?userId=user-1&code=confirm-code');
     await ready(page);
-    await expect(page.locator('.auth-message--error')).toBeVisible();
+    await expect(page.locator('.auth-message--error')).toHaveText(
+      'This confirmation link is invalid or expired.',
+    );
+    expect(checks).toEqual([]);
     await expect(page.getByRole('link', { name: 'Send a new link' })).toHaveAttribute(
       'href',
       '/auth/confirmation-link',

@@ -153,7 +153,7 @@ describe('Settings › Password and security', () => {
     press(host, 'Change password');
     await settle(fixture);
     expect(host.textContent).toContain(
-      'Use at least 12 characters with upper, lower, number, and symbol.',
+      'Use at least 12 characters. A few words together work well.',
     );
 
     await typePasswords(fixture, host, 'Old-horse-1!', 'Correct-horse-2!', 'Correct-horse-3!');

@@ -27,9 +27,8 @@ import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
 import { type DateInputStatus, DateInput } from '../../ui/date-input';
 import { Control, Field } from '../../ui/field';
-import { PasswordReveal } from '../../ui/password-reveal';
 import { AuthFrame } from '../auth/auth-frame';
-import { emailReasons, newPasswordReasons, requiredReason } from '../auth/auth-reasons';
+import { emailReasons } from '../auth/auth-reasons';
 import { ConfirmationLinkResend } from '../auth/confirmation-link-resend';
 import { LegalAcceptance } from '../legal/legal-acceptance';
 import { LegalApi } from '../legal/legal-api';
@@ -55,9 +54,12 @@ class SignUpNoLongerOpen extends Error {}
 
 /**
  * `/train/sign-up` (notes plan N9a2): the form on the model of the coach's registration. A visitor
- * creates an account, which waits for its emailed link; someone signed in signs up with the account
- * they have and joins at once (decision 34). Each refusal of N9a1's API is said in words, and one that
- * closes or fills sign-up turns the page into what `/train` says then.
+ * gives a name, an email and a date of birth, and nothing more: the password and the documents are
+ * chosen on the confirm page, once the mailbox is proven (trainee fix plan T2b, L1). The server answers
+ * every address alike, so the page says one thing whatever it did. Someone signed in signs up with the
+ * account they have, ticking the documents here, and joins at once (decision 34). Each refusal of
+ * N9a1's API is said in words, and one that closes or fills sign-up turns the page into what `/train`
+ * says then.
  */
 @Component({
   selector: 'app-train-sign-up',
@@ -70,7 +72,6 @@ class SignUpNoLongerOpen extends Error {}
     DateInput,
     Field,
     LegalAcceptance,
-    PasswordReveal,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -119,14 +120,15 @@ export class TrainSignUpPage {
   protected readonly full = computed(() =>
     fullSentence(this.signUp()?.opensAgainOn ?? null, this.locale),
   );
-  /** The documents in force for a trainee (CLI-010), none while none is published. */
+  /**
+   * The documents in force for a trainee (CLI-010), none while none is published. Asked only of someone
+   * signed in, who joins at once; a visitor accepts them on the confirm page (T2b).
+   */
   protected readonly legal = new LegalChoices(() => this.legalApi.toAccept('Trainee'));
   protected readonly form = this.formBuilder.nonNullable.group({
     firstName: ['', [Validators.required, Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(12)]],
-    confirmPassword: ['', Validators.required],
   });
 
   constructor() {
@@ -136,18 +138,16 @@ export class TrainSignUpPage {
       const robots = meta.addTag({ name: 'robots', content: 'noindex' });
       this.destroyRef.onDestroy(() => robots?.remove());
     }
-    // Signed in, the account's own email is sent and no password is asked: those fields step aside.
+    // Signed in, the account's own email is sent: that field steps aside.
     effect(() => {
       const signedIn = this.signedIn();
       untracked(() => {
-        for (const name of ['email', 'password', 'confirmPassword'] as const) {
-          const control = this.form.controls[name];
-          if (signedIn) control.disable({ emitEvent: false });
-          else control.enable({ emitEvent: false });
-        }
+        const control = this.form.controls.email;
+        if (signedIn) control.disable({ emitEvent: false });
+        else control.enable({ emitEvent: false });
       });
     });
-    for (const name of ['firstName', 'lastName', 'email', 'password'] as const) {
+    for (const name of ['firstName', 'lastName', 'email'] as const) {
       this.form.controls[name].valueChanges
         .pipe(takeUntilDestroyed())
         .subscribe(() => this.forget(name));
@@ -162,7 +162,9 @@ export class TrainSignUpPage {
       if (this.destroyRef.destroyed) return;
       this.stampedAt = Date.now();
       this.signUp.set(signUp);
-      if (signUp.status === 'Open' && signUp.caller !== 'Joined') await this.legal.load();
+      if (signUp.status === 'Open' && signUp.caller !== 'Joined' && this.signedIn()) {
+        await this.legal.load();
+      }
       this.state.set('ready');
     } catch {
       if (!this.destroyRef.destroyed && this.signUp() === null) this.state.set('failed');
@@ -183,17 +185,6 @@ export class TrainSignUpPage {
     return emailReasons(this.form.controls.email);
   }
 
-  protected passwordReasons(): string[] {
-    return newPasswordReasons(this.form.controls.password);
-  }
-
-  protected confirmPasswordReasons(): string[] {
-    return requiredReason(
-      this.form.controls.confirmPassword,
-      $localize`Enter the same password again.`,
-    );
-  }
-
   protected birthReasons(): string[] {
     const zone = this.signUp()?.timeZoneId ?? null;
     return birthDateReasons(this.birthStatus(), this.birthDate(), dayInZone(new Date(), zone));
@@ -204,20 +195,15 @@ export class TrainSignUpPage {
       ...this.firstNameReasons(),
       ...this.lastNameReasons(),
       ...this.emailReasons(),
-      ...this.passwordReasons(),
-      ...this.confirmPasswordReasons(),
       ...this.birthReasons(),
-      ...this.legal.missing(),
+      ...(this.signedIn() ? this.legal.missing() : []),
     ];
   }
 
   /** A field's messages on screen: the page's own once earned, else what the server said of it. */
-  protected shown(
-    field: TrainField | 'confirmPassword',
-    messages: readonly string[],
-  ): readonly string[] | null {
+  protected shown(field: TrainField, messages: readonly string[]): readonly string[] | null {
     if (this.attempt.shows(field, messages)) return messages;
-    const server = field === 'confirmPassword' ? undefined : this.serverErrors()[field];
+    const server = this.serverErrors()[field];
     return server && server.length > 0 ? server : null;
   }
 
@@ -242,12 +228,6 @@ export class TrainSignUpPage {
 
     const signedIn = this.signedIn();
     const value = this.form.getRawValue();
-    if (!signedIn && value.password !== value.confirmPassword) {
-      this.error.set($localize`Passwords do not match.`);
-      this.next.set(null);
-      this.focus(this.summary);
-      return;
-    }
 
     this.attempt.reset();
     this.submitting.set(true);
@@ -263,9 +243,8 @@ export class TrainSignUpPage {
           lastName: value.lastName,
           email: signedIn ? this.accountEmail() : value.email,
           birthDate: this.birthDate(),
-          password: signedIn ? null : value.password,
           website: this.website(),
-          legalDocumentIds: this.legal.ids(),
+          legalDocumentIds: signedIn ? this.legal.ids() : null,
         },
         true,
       );
@@ -275,7 +254,13 @@ export class TrainSignUpPage {
         await this.openTheHouse(before);
         return;
       }
-      this.clearPasswords();
+      // Sent as the account signed in, answered as a visitor's: the server saw no session, so nothing was
+      // signed up (an account's own email stores nothing). The page says so instead of "Check your email".
+      if (signedIn) {
+        await this.sessionEnded();
+        this.focus(this.summary);
+        return;
+      }
       this.registration.set(result);
       this.focus(this.answer);
     } catch (error) {
@@ -366,18 +351,13 @@ export class TrainSignUpPage {
         this.fieldSummary = this.error();
         break;
       case 'fields':
-        if (this.signedIn() && (refusal.errors.password || refusal.errors.email)) {
+        if (this.signedIn() && refusal.errors.email) {
           await this.sessionEnded();
           break;
         }
         this.serverErrors.set(refusal.errors);
         this.error.set(refusalSentence(refusal, this.locale));
         this.fieldSummary = this.error();
-        break;
-      case 'existing-account':
-        this.clearPasswords();
-        this.next.set('sign-in');
-        this.error.set(refusalSentence(refusal, this.locale));
         break;
       case 'wrong-account':
         this.next.set('sign-out');
@@ -404,9 +384,9 @@ export class TrainSignUpPage {
   }
 
   /**
-   * The signed-in form asks for no email or password, so a refusal of either means the server saw no
-   * session: it ended on its own (a password changed elsewhere, the session ran out). The session is read
-   * again and, signed out, the page becomes a visitor's, keeping the names and date of birth typed.
+   * The signed-in form asks for no email, so a refusal of it, or a visitor's answer, means the server saw
+   * no session: it ended on its own (a password changed elsewhere, the session ran out). The session is
+   * read again and, signed out, the page becomes a visitor's, keeping the names and date of birth typed.
    */
   private async sessionEnded(): Promise<void> {
     await this.auth.initialize(true);
@@ -485,11 +465,6 @@ export class TrainSignUpPage {
       this.error.set(null);
       this.fieldSummary = null;
     }
-  }
-
-  private clearPasswords(): void {
-    this.form.controls.password.reset('');
-    this.form.controls.confirmPassword.reset('');
   }
 
   // What is about to be said renders on the next change detection; focus waits for it.

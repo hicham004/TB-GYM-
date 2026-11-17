@@ -50,6 +50,8 @@ async function confirmedCoach(page: Page, prefix: string): Promise<string> {
     'The API returned no development confirmation link (a production mail provider sends it).',
   );
   await page.goto(registered.body.developmentConfirmationUrl as string);
+  // Opening the link confirms nothing (T2b): a coach's link, with its password already set, takes one tap.
+  await page.getByRole('button', { name: 'Confirm my email' }).click();
   await expect(page.getByText('Email confirmed')).toBeVisible();
   return email;
 }

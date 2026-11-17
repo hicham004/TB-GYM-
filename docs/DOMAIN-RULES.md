@@ -369,7 +369,9 @@ confirming it (`POST /api/auth/confirm-email` with `password` and `legalDocument
 the documents in force for a trainee (CLI-010) before anything is written, then in one transaction confirms the email,
 replaces any password with the one chosen (which rotates the security stamp, so that link and every older one are
 spent), clears the failed count and any lock, takes the name the sign-up holds, records the acceptances and gives the
-place; the person is then signed in, unless the platform blocked the account (L26). The membership and the client
+place; the person is then signed in, unless the platform blocked the account (L26). The page the link opens confirms
+nothing by being opened (T2b, E21), so a mail scanner that runs it takes no place: it reads the link, asks the password
+and the documents, and confirms on the person's tap (a coach's link, which asks neither, takes one tap). The membership and the client
 profile are created when that email is confirmed, in the confirmation's transaction, which is when the place is
 taken: until then the house's staff see nobody and nothing can be attached to the person. A confirmation into a
 week that has filled, or a sign-up closed since, still confirms the email and leaves the sign-up waiting for a

@@ -135,7 +135,6 @@ export class TraineeWaiting {
               firstName: null,
               lastName: null,
               birthDate: null,
-              password: null,
             }),
           );
           if (this.destroyRef.destroyed) return;

@@ -77,8 +77,9 @@ test('a coach registers in a zone and currency they pick, confirms, signs in and
   const confirmUrl = body.developmentConfirmationUrl as string;
   expect(confirmUrl).toContain('/auth/confirm-email?');
 
-  // The link confirms the address, and the token is removed from the address bar.
+  // Opening the link confirms nothing (T2b); one tap does, and the token is removed from the address bar.
   await page.goto(confirmUrl);
+  await page.getByRole('button', { name: 'Confirm my email' }).click();
   await expect(page.getByText('Email confirmed')).toBeVisible();
   expect(page.url()).not.toContain('code=');
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(

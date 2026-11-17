@@ -255,7 +255,7 @@ describe('RegisterCoach', () => {
   it('states the password rule under the field, and again when the password breaks it', async () => {
     const { fixture, host, api } = await render();
     const password = field(host, 'Password');
-    const rule = 'At least 12 characters with upper, lower, number, and symbol.';
+    const rule = 'At least 12 characters. A few words together work well.';
     expect(query(host, `#${password.getAttribute('aria-describedby')}`).textContent).toContain(
       rule,
     );
@@ -268,7 +268,7 @@ describe('RegisterCoach', () => {
     expect(api.registerCoach).not.toHaveBeenCalled();
     expect(password.getAttribute('aria-invalid')).toBe('true');
     expect(query(host, `#${password.getAttribute('aria-describedby')}`).textContent).toContain(
-      'Use at least 12 characters with upper, lower, number, and symbol.',
+      'Use at least 12 characters. A few words together work well.',
     );
     expect(document.activeElement).toBe(query(host, '[role="alert"]'));
   });

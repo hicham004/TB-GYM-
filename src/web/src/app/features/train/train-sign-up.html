@@ -44,23 +44,24 @@
 
         @if (registration(); as result) {
           <div class="auth-stack train-registered" data-registered>
-            <!-- The answer is its own status region; the resend below has its own line (T1b), not nested. -->
+            <!-- The answer is its own status region; the resend below has its own line (T1b), not nested.
+                 One screen whatever the server did (T2b): it answers every address alike. -->
             <div class="auth-stack" role="status">
               @if (result.emailAvailable) {
                 <h2 class="auth-subtitle" #answer tabindex="-1" i18n>Check your email</h2>
-                <p i18n>We sent a link to {{ result.email }}. Open it to finish signing up.</p>
+                <p i18n>We sent a message to {{ result.email }}.</p>
                 <p class="auth-muted" i18n>
-                  The link works for one day. This week’s places go to the people who open their
-                  link first.
+                  No email after a few minutes? You may already have an account: sign in, or send
+                  the link again.
                 </p>
               } @else {
-                <!-- A deployment with email off (audit LOST-1): the account exists, the link never comes. -->
+                <!-- A deployment with email off (audit LOST-1): the link that finishes signing up never comes. -->
                 <h2 class="auth-subtitle" #answer tabindex="-1" i18n>
                   Email is off on this server
                 </h2>
                 <p i18n>
-                  Your account for {{ result.email }} is created, but this server sends no email, so
-                  the confirmation link you need to sign in can’t reach you.
+                  This server sends no email, so the link that finishes signing up can’t reach
+                  {{ result.email }}.
                 </p>
                 <p i18n>If you were given a sign-in for this server, use that instead.</p>
               }
@@ -78,7 +79,15 @@
                 >Open development confirmation</a
               >
             }
-            <p><a class="auth-link" routerLink="/auth/sign-in" i18n>Return to sign in</a></p>
+            <p>
+              <a
+                class="auth-link"
+                routerLink="/auth/sign-in"
+                [queryParams]="{ returnUrl: '/train/sign-up' }"
+                i18n
+                >Return to sign in</a
+              >
+            </p>
           </div>
         } @else if (view.status === 'Closed') {
           <div class="auth-stack" data-closed>
@@ -150,45 +159,6 @@
                   (blur)="attempt.touch('email')"
                 />
               </app-field>
-
-              <div class="auth-pair">
-                @let passwordMessages = passwordReasons();
-                <app-field
-                  label="Password"
-                  i18n-label
-                  help="At least 12 characters with upper, lower, number, and symbol."
-                  i18n-help
-                  [errors]="shown('password', passwordMessages)"
-                >
-                  <app-password-reveal>
-                    <input
-                      appControl
-                      id="train-password"
-                      type="password"
-                      formControlName="password"
-                      autocomplete="new-password"
-                      (blur)="attempt.touch('password')"
-                    />
-                  </app-password-reveal>
-                </app-field>
-                @let confirmMessages = confirmPasswordReasons();
-                <app-field
-                  label="Confirm password"
-                  i18n-label
-                  [errors]="shown('confirmPassword', confirmMessages)"
-                >
-                  <app-password-reveal>
-                    <input
-                      appControl
-                      id="train-confirm-password"
-                      type="password"
-                      formControlName="confirmPassword"
-                      autocomplete="new-password"
-                      (blur)="attempt.touch('confirmPassword')"
-                    />
-                  </app-password-reveal>
-                </app-field>
-              </div>
             }
 
             @let birthMessages = birthReasons();
@@ -203,7 +173,8 @@
               (touched)="attempt.touch('birthDate')"
             />
 
-            @if (legal.documents().length > 0) {
+            <!-- Only someone signed in, who joins at once, ticks them here; a visitor does on the confirm page. -->
+            @if (signedIn() && legal.documents().length > 0) {
               <app-legal-acceptance
                 [documents]="legal.documents()"
                 [accepted]="legal.accepted()"

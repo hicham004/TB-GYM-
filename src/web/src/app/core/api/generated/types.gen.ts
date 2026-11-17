@@ -1705,9 +1705,21 @@ export type ConfirmCoachCertificateLineRequest = {
   version: null | number | string;
 };
 
+export type ConfirmEmailCheckRequest = {
+  userId: string;
+  code: string;
+};
+
+export type ConfirmEmailCheckResponse = {
+  passwordNeeded: boolean;
+  documents: Array<LegalDocumentToAccept>;
+};
+
 export type ConfirmEmailRequest = {
   userId: string;
   code: string;
+  password?: null | string;
+  legalDocumentIds?: null | Array<string>;
 };
 
 export type ContactFormStampView = {
@@ -4413,7 +4425,6 @@ export type RegisterTraineeRequest = {
   lastName: null | string;
   email: string;
   birthDate: null | string;
-  password?: null | string;
   formStamp?: null | string;
   website?: null | string;
   legalDocumentIds?: null | Array<string>;
@@ -5397,6 +5408,10 @@ export type CloseOwnAccountErrors = {
    * Conflict
    */
   409: ProblemDetails;
+  /**
+   * Too Many Requests
+   */
+  429: unknown;
 };
 
 export type CloseOwnAccountError = CloseOwnAccountErrors[keyof CloseOwnAccountErrors];
@@ -6215,6 +6230,33 @@ export type UpdateOwnWeightUnitResponses = {
 export type UpdateOwnWeightUnitResponse =
   UpdateOwnWeightUnitResponses[keyof UpdateOwnWeightUnitResponses];
 
+export type CheckConfirmationLinkData = {
+  body: ConfirmEmailCheckRequest;
+  path?: never;
+  query?: never;
+  url: '/api/auth/confirm-email/check';
+};
+
+export type CheckConfirmationLinkErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails;
+};
+
+export type CheckConfirmationLinkError =
+  CheckConfirmationLinkErrors[keyof CheckConfirmationLinkErrors];
+
+export type CheckConfirmationLinkResponses = {
+  /**
+   * OK
+   */
+  200: ConfirmEmailCheckResponse;
+};
+
+export type CheckConfirmationLinkResponse =
+  CheckConfirmationLinkResponses[keyof CheckConfirmationLinkResponses];
+
 export type ConfirmEmailData = {
   body: ConfirmEmailRequest;
   path?: never;
@@ -6310,6 +6352,10 @@ export type ChangePasswordErrors = {
    * Bad Request
    */
   400: HttpValidationProblemDetails;
+  /**
+   * Too Many Requests
+   */
+  429: unknown;
 };
 
 export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];

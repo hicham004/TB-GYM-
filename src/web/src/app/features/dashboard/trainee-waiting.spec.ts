@@ -181,7 +181,6 @@ describe('TraineeWaiting', () => {
         firstName: null,
         lastName: null,
         birthDate: null,
-        password: null,
       });
       expect(joined).toHaveBeenCalledTimes(1);
     });

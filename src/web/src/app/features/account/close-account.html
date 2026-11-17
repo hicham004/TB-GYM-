@@ -76,9 +76,20 @@
     </app-field>
     <p class="close-error" role="alert">{{ error() }}</p>
   </form>
+  <!-- Keeping the account is the filled button; closing it is outlined in the danger colour (T2b, L24). -->
   <ng-template appModalFooter>
-    <button appButton variant="text" type="button" (click)="cancel()" i18n>Keep my account</button>
-    <button appButton type="submit" [attr.form]="formId" [loading]="closing()">
+    <button appButton type="button" (click)="cancel()" data-keep-account i18n>
+      Keep my account
+    </button>
+    <button
+      appButton
+      variant="outlined"
+      class="close-danger"
+      type="submit"
+      [attr.form]="formId"
+      [loading]="closing()"
+      data-confirm-close
+    >
       @if (closing()) {
         <ng-container i18n>Closing…</ng-container>
       } @else {

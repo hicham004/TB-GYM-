@@ -17,10 +17,13 @@ export function emailReasons(control: AbstractControl): string[] {
   return [];
 }
 
-/** Matches the help under a new password: the server also checks the character mix. */
+/**
+ * Matches the help under a new password. The server alone refuses a common password and one holding the
+ * email's name (T2a2), in its own words.
+ */
 export function newPasswordReasons(control: AbstractControl): string[] {
   if (control.hasError('required') || control.hasError('minlength')) {
-    return [$localize`Use at least 12 characters with upper, lower, number, and symbol.`];
+    return [$localize`Use at least 12 characters. A few words together work well.`];
   }
   return [];
 }

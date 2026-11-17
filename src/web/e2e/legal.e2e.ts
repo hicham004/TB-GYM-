@@ -13,8 +13,8 @@ import {
 
 /**
  * The legal documents (audit INV-3, CLI-010) in a real browser: the platform admin's page and its Publish
- * a version sheet, a version as anyone reads it, and the Legal documents block of registration, of TB Gym's
- * own sign-up and of an invitation. Every answer is a test-only mock, and every document text a
+ * a version sheet, a version as anyone reads it, and the Legal documents block of registration, of the
+ * confirm page a trainee's emailed link opens (T2b), and of an invitation. Every answer is a test-only mock, and every document text a
  * placeholder, not legal wording.
  */
 const ADMIN = { ...SIGNED_IN_USER, displayName: 'Hicham Haddad', roles: ['PlatformAdmin'] };
@@ -79,13 +79,11 @@ function traineeSignUp(sent: unknown[]): Record<string, (route: Route) => Promis
   };
 }
 
-/** The trainee form, filled but for its boxes. */
+/** The trainee form as a visitor fills it: no password and no box there since T2b. */
 async function fillTraineeForm(page: Page): Promise<void> {
   await page.getByLabel('First name').fill('Legal');
   await page.getByLabel('Last name').fill('Trainee');
   await page.getByLabel('Email').fill('trainee@example.test');
-  await page.getByLabel('Password', { exact: true }).fill('Legal-Pass-2026!x');
-  await page.getByLabel('Confirm password').fill('Legal-Pass-2026!x');
   await page.getByLabel('Day', { exact: true }).fill('27');
   await page.getByLabel('Month', { exact: true }).fill('3');
   await page.getByLabel('Year', { exact: true }).fill('1995');
@@ -287,23 +285,33 @@ for (const width of [1440, 390]) {
       ]);
     });
 
-    test('the trainee sign-up asks for the documents in force for a trainee and sends the ticked ones', async ({
+    // A trainee accepts the documents on the confirm page, once the mailbox is proven (T2b, L1): the
+    // documents come with the link's check, which names the ones in force for that person.
+    test('the confirm page asks a trainee for the documents in force and sends the ticked ones', async ({
       page,
     }) => {
-      const audiences: (string | null)[] = [];
+      const checks: unknown[] = [];
       const sent: unknown[] = [];
       await mockSignedOut(page, {
-        ...traineeSignUp(sent),
-        'GET /api/legal/documents/to-accept': (route) => {
-          audiences.push(new URL(route.request().url()).searchParams.get('audience'));
-          return json(route, 200, [
-            toAccept('terms-2', 'TermsOfService'),
-            toAccept('privacy-2', 'PrivacyPolicy'),
-            toAccept('consumer-1', 'ConsumerTerms'),
-          ]);
+        'POST /api/auth/confirm-email/check': (route) => {
+          checks.push(route.request().postDataJSON());
+          return json(route, 200, {
+            passwordNeeded: true,
+            documents: [
+              toAccept('terms-2', 'TermsOfService'),
+              toAccept('privacy-2', 'PrivacyPolicy'),
+              toAccept('consumer-1', 'ConsumerTerms'),
+            ],
+          });
+        },
+        'POST /api/auth/confirm-email': (route) => {
+          sent.push(route.request().postDataJSON());
+          return route.fulfill({ status: 204 });
         },
       });
-      await page.goto('/train/sign-up');
+      await page.goto(
+        '/auth/confirm-email?userId=6f1c2a8e-1d2b-4c3d-9e4f-5a6b7c8d9e0f&code=confirm-code',
+      );
       const block = page.locator('fieldset[data-legal]');
       await expect(block.locator('[data-legal-document]')).toHaveCount(3);
       expect(
@@ -311,14 +319,17 @@ for (const width of [1440, 390]) {
           .locator('[data-legal-document]')
           .evaluateAll((items) => items.map((item) => item.getAttribute('data-legal-document'))),
       ).toEqual(['TermsOfService', 'PrivacyPolicy', 'ConsumerTerms']);
-      expect(audiences).toEqual(['Trainee']);
+      expect(checks).toEqual([
+        { userId: '6f1c2a8e-1d2b-4c3d-9e4f-5a6b7c8d9e0f', code: 'confirm-code' },
+      ]);
       await expect(
         block.getByRole('link', { name: /^Read the Consumer terms \(version 2026-11\)/ }),
       ).toHaveAttribute('href', '/legal/consumer-1');
-      await fillTraineeForm(page);
-      await page.getByRole('button', { name: 'Create account' }).click();
+      await page.getByLabel('Password', { exact: true }).fill('cedar and sea at dawn');
+      await page.getByLabel('Confirm password').fill('cedar and sea at dawn');
+      await page.getByRole('button', { name: 'Confirm and sign in' }).click();
 
-      const summary = page.locator('#train-summary');
+      const summary = page.locator('#confirm-email-summary');
       await expect(summary).toContainText('Tick the box for the Terms of Service.');
       await expect(summary).toContainText('Tick the box for the Privacy Policy.');
       await expect(summary).toContainText('Tick the box for the Consumer terms.');
@@ -334,14 +345,20 @@ for (const width of [1440, 390]) {
       await page.screenshot({ path: test.info().outputPath(`legal-trainee-${width}.png`) });
 
       for (const box of await block.locator('input[type="checkbox"]').all()) await box.check();
-      await page.getByRole('button', { name: 'Create account' }).click();
-      await expect(page.getByText('Check your email')).toBeVisible();
+      await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+      // Signed out here (the mock gives no session), so the page goes on to sign in.
+      await expect(page.getByText('Email confirmed')).toBeVisible();
       expect(sent).toEqual([
-        expect.objectContaining({ legalDocumentIds: ['terms-2', 'privacy-2', 'consumer-1'] }),
+        {
+          userId: '6f1c2a8e-1d2b-4c3d-9e4f-5a6b7c8d9e0f',
+          code: 'confirm-code',
+          password: 'cedar and sea at dawn',
+          legalDocumentIds: ['terms-2', 'privacy-2', 'consumer-1'],
+        },
       ]);
     });
 
-    test('the trainee sign-up asks no box while nothing is published for a trainee, and sends none', async ({
+    test('the trainee sign-up asks a visitor for no box, even with documents in force, and sends none', async ({
       page,
     }) => {
       const audiences: (string | null)[] = [];
@@ -350,19 +367,19 @@ for (const width of [1440, 390]) {
         ...traineeSignUp(sent),
         'GET /api/legal/documents/to-accept': (route) => {
           audiences.push(new URL(route.request().url()).searchParams.get('audience'));
-          return json(route, 200, []);
+          return json(route, 200, [toAccept('consumer-1', 'ConsumerTerms')]);
         },
       });
       await page.goto('/train/sign-up');
-      // The form shows once the documents are read.
       await expect(page.getByLabel('First name')).toBeVisible();
-      expect(audiences).toEqual(['Trainee']);
+      // The documents wait for the confirm page (T2b): none is read or asked here.
       await expect(page.locator('fieldset[data-legal]')).toHaveCount(0);
+      expect(audiences).toEqual([]);
       await fillTraineeForm(page);
       await page.getByRole('button', { name: 'Create account' }).click();
 
       await expect(page.getByText('Check your email')).toBeVisible();
-      expect(sent).toEqual([expect.objectContaining({ legalDocumentIds: [] })]);
+      expect(sent).toEqual([expect.objectContaining({ legalDocumentIds: null })]);
     });
 
     test.describe('an invitation', () => {

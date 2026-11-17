@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -225,6 +225,53 @@ describe('CloseAccount', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  // The fifth wrong password, and any while locked, answer 429 (T2a2): said where the password is, as sign-in says it.
+  it('says a locked account under the password field in sign-in’s words, with the time left', async () => {
+    const locked = new HttpErrorResponse({
+      status: 429,
+      error: { code: 'account_locked', message: 'Server words.' },
+      headers: new HttpHeaders({ 'Retry-After': '840' }),
+    });
+    const { fixture, host, initialize } = await render({ close: () => throwError(() => locked) });
+
+    press(host, 'Close your TB Gym account');
+    await settle(fixture);
+    fill(dialog()!, 'Your password', 'wrong again');
+    await settle(fixture);
+    press(dialog()!, 'Close my account');
+    await settle(fixture);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    const sentence =
+      'This account is locked after too many wrong passwords. Try again in 14 minutes.';
+    expect(document.getElementById('close-account-password-error')?.textContent?.trim()).toBe(
+      sentence,
+    );
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent?.trim()).toBe('');
+    expect(document.activeElement?.id).toBe('close-account-password');
+    expect(initialize).not.toHaveBeenCalled();
+  });
+
+  // The second review's note: keeping the account is the filled button; closing it is outlined, in the danger colour.
+  it('fills Keep my account and outlines Close my account', async () => {
+    const { fixture, host } = await render();
+
+    press(host, 'Close your TB Gym account');
+    await settle(fixture);
+
+    const buttons = [
+      ...(dialog()?.querySelectorAll<HTMLButtonElement>('.tb-modal__footer button') ?? []),
+    ];
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      'Keep my account',
+      'Close my account',
+    ]);
+    expect(buttons[0].classList).toContain('tb-button--filled');
+    expect(buttons[1].classList).toContain('tb-button--outlined');
+    expect(buttons[1].classList).toContain('close-danger');
+    expect(buttons[1].type).toBe('submit');
+  });
+
   it('says why a staff account is refused, for the whole dialog', async () => {
     const refusal = new HttpErrorResponse({
       status: 409,
@@ -269,6 +316,11 @@ describe('closeAccountRefusal', () => {
     expect(refused(409, { code: 'account_closure_changed' }).message).toContain(
       'nothing was closed. Try again.',
     );
+    const locked = refused(429, { code: 'account_locked' });
+    expect(locked.password).toBe(
+      'This account is locked after too many wrong passwords. Try again later.',
+    );
+    expect(locked.message).toBeNull();
     expect(refused(500, null).message).toBe(
       'Your account couldn’t be closed, and nothing was changed. Try again.',
     );

@@ -50,7 +50,6 @@ const ATLAS = {
   tenantSlug: 'atlas-performance',
   role: 'Client',
 };
-const PASSWORD = 'Correct-Horse-2026!';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
 /** `GET /api/auth/register/trainee` while sign-up is open, from age 19. */
@@ -308,7 +307,7 @@ function abroadLine(lead = ''): RegExp {
   );
 }
 
-/** The form as Nour fills it; signed in, the email and passwords are not asked. */
+/** The form as Nour fills it; signed in, the email is not asked. No password is, ever (T2b). */
 async function fillForm(
   page: Page,
   options: { birth?: [string, string, string]; signedIn?: boolean } = {},
@@ -318,8 +317,6 @@ async function fillForm(
   await page.getByLabel('Last name').fill('Khalil');
   if (!options.signedIn) {
     await page.getByLabel('Email').fill(NOUR.email);
-    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-    await page.getByLabel('Confirm password').fill(PASSWORD);
   }
   await page.getByLabel('Day', { exact: true }).fill(day);
   await page.getByLabel('Month', { exact: true }).fill(month);
@@ -416,10 +413,11 @@ for (const width of [390, 1440]) {
     await expect(page).toHaveTitle('Sign up | Train with TB Gym');
     await expect(page.locator('.auth-eyebrow')).toHaveText(HOUSE_NAME);
     await expectTraineeFrame(page, width);
-    for (const label of ['First name', 'Last name', 'Email', 'Confirm password']) {
+    for (const label of ['First name', 'Last name', 'Email']) {
       await expect(page.getByLabel(label)).toBeVisible();
     }
-    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+    // The password is chosen on the confirm page, once the mailbox is proven (T2b, L1).
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Date of birth' })).toContainText(
       'For example, 27 3 1990.',
     );
@@ -574,16 +572,15 @@ for (const width of [390, 1440]) {
 
     const answer = page.locator('[data-registered]');
     await expect(answer.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+    // One screen whatever the server did (T2b): it answers every address alike.
+    await expect(answer).toContainText('We sent a message to nour@example.test.');
     await expect(answer).toContainText(
-      'We sent a link to nour@example.test. Open it to finish signing up.',
+      'No email after a few minutes? You may already have an account: sign in, or send the link again.',
     );
-    await expect(answer).toContainText(
-      'The link works for one day. This week’s places go to the people who open their link first.',
-    );
-    await expect(answer.getByRole('link', { name: 'Return to sign in' })).toHaveAttribute(
-      'href',
-      '/auth/sign-in',
-    );
+    expect(await target(answer.getByRole('link', { name: 'Return to sign in' }))).toEqual({
+      path: '/auth/sign-in',
+      returnUrl: '/train/sign-up',
+    });
     await expect(answer.getByRole('link', { name: 'Open development confirmation' })).toHaveCount(
       0,
     );
@@ -594,9 +591,8 @@ for (const width of [390, 1440]) {
         lastName: 'Khalil',
         email: 'nour@example.test',
         birthDate: '1995-03-27',
-        password: PASSWORD,
         website: '',
-        legalDocumentIds: [],
+        legalDocumentIds: null,
         formStamp: 'e2e-form-stamp',
       },
     ]);
@@ -621,7 +617,7 @@ test.describe('a refused sign-up', () => {
   // A refusal logs its failed request, which is the point of it.
   test.use({ allowedConsoleErrors: { patterns: [/status of (400|403|409|429)/] } });
 
-  test('an age under the house’s is said under Date of birth, and an email with an account offers signing in back to the form', async ({
+  test('an age under the house’s is said under Date of birth, and the form sent again gets the one answer', async ({
     page,
   }) => {
     const record = await asVisitor(page, () => openStatus(), [
@@ -629,10 +625,6 @@ test.describe('a refused sign-up', () => {
         code: 'trainee_sign_up_age_not_met',
         message: 'Sign-up is open to people aged 19 or older.',
         minimumAge: 19,
-      }),
-      refuse(409, {
-        code: 'existing_account_sign_in_required',
-        message: 'An account already uses this email. Sign in with it, then sign up from there.',
       }),
     ]);
     await open(page, '/train/sign-up');
@@ -657,24 +649,14 @@ test.describe('a refused sign-up', () => {
     await expect(birth.locator('.tb-field__support--error')).toHaveCount(0);
     await page.getByRole('button', { name: 'Create account' }).click();
 
-    await expect(summary).toContainText(
-      'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, ask for a new one on the sign-in page.',
+    // An address that has an account is answered as any other (T2b): the page cannot tell, and says so.
+    const answer = page.locator('[data-registered]');
+    await expect(answer.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+    await expect(answer).toContainText(
+      'You may already have an account: sign in, or send the link again.',
     );
-    await expect(summary).toBeFocused();
-    expect(await target(summary.getByRole('link', { name: 'Sign in' }))).toEqual({
-      path: '/auth/sign-in',
-      returnUrl: '/train/sign-up',
-    });
-    await expect(summary.getByRole('link', { name: 'Reset your password' })).toHaveAttribute(
-      'href',
-      '/auth/forgot-password',
-    );
-    // Sent once more, the passwords are asked again; the rest stays as typed.
-    await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
-    await expect(page.getByLabel('Confirm password')).toHaveValue('');
-    await expect(page.getByLabel('Email')).toHaveValue('nour@example.test');
     expect(record.sent).toHaveLength(2);
-    expect(record.sent[1]).toMatchObject({ birthDate: '1995-05-14' });
+    expect(record.sent[1]).toMatchObject({ birthDate: '1995-05-14', email: 'nour@example.test' });
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath('train-refused-account-390.png') });
@@ -871,7 +853,6 @@ test('signed in, signing up with the account joins at once and opens Today in TB
       lastName: 'Khalil',
       email: 'nour@example.test',
       birthDate: '1995-03-27',
-      password: null,
       website: '',
       legalDocumentIds: [],
       formStamp: 'e2e-form-stamp',
@@ -911,6 +892,122 @@ for (const path of ['/train', '/train/sign-up']) {
     await expectTodayInTheHouse(page, asked);
   });
 }
+
+/** The account a trainee's emailed link names, and its code. */
+const LINK = { userId: '00000000-0000-4000-8000-0000000000c9', code: 'confirm-code' };
+/** A document in force for a trainee, with a placeholder sentence, not legal wording. */
+const CONSUMER_TERMS = {
+  id: 'consumer-1',
+  kind: 'ConsumerTerms',
+  version: '2026-11',
+  culture: 'en',
+  context: 'Platform',
+  acceptanceStatement: 'Placeholder sentence for the Consumer terms, not legal wording.',
+  contentUri: '/legal/consumer-1',
+  publishedAtUtc: '2026-11-01T09:00:00Z',
+};
+const CHOSEN = 'cedar and sea at dawn';
+
+for (const width of [390, 1440]) {
+  test(`the emailed link at ${width}px confirms nothing until a password is chosen, then Enter signs Nour in on Today`, async ({
+    page,
+  }) => {
+    let confirmed = false;
+    const checks: unknown[] = [];
+    const sent: unknown[] = [];
+    const asked = spacesAsked(page);
+    await page.clock.setFixedTime(new Date(NOW));
+    await mockSession(page, {
+      user: NOUR,
+      extra: {
+        // Signed out until the confirmation signs Nour in (L26), then a member of the house.
+        'GET /api/auth/me': (route) => json(route, 200, confirmed ? NOUR : null),
+        'GET /api/tenants': (route) => json(route, 200, confirmed ? [HOUSE] : []),
+        'GET /api/auth/register/trainee': (route) => json(route, 200, openStatus()),
+        'POST /api/auth/confirm-email/check': (route) => {
+          checks.push(route.request().postDataJSON());
+          return json(route, 200, { passwordNeeded: true, documents: [CONSUMER_TERMS] });
+        },
+        'POST /api/auth/confirm-email': (route) => {
+          sent.push(route.request().postDataJSON());
+          confirmed = true;
+          return route.fulfill({ status: 204 });
+        },
+        ...TRAINEE_TODAY,
+      },
+    });
+    await open(page, `/auth/confirm-email?userId=${LINK.userId}&code=${LINK.code}`, width);
+
+    // Opening the link only reads it (E21): nothing is confirmed and no place is taken.
+    await expect(page.locator('.auth-lead')).toHaveText(
+      'Choose a password to finish. You’ll use it to sign in.',
+    );
+    expect(checks).toEqual([LINK]);
+    expect(sent).toEqual([]);
+    const password = page.getByLabel('Password', { exact: true });
+    await expect(password).toHaveAccessibleDescription(
+      'At least 12 characters. A few words together work well.',
+    );
+    await expect(page.locator('fieldset[data-legal]')).toContainText(
+      'Placeholder sentence for the Consumer terms, not legal wording.',
+    );
+    await expect(page.getByRole('button', { name: 'Confirm and sign in' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({
+      path: test.info().outputPath(`confirm-password-${width}.png`),
+      fullPage: true,
+    });
+
+    await password.fill(CHOSEN);
+    await page.getByLabel('Confirm password').fill(CHOSEN);
+    await page
+      .getByLabel('Placeholder sentence for the Consumer terms, not legal wording.')
+      .check();
+    // Enter in the password field sends the form (T2b).
+    await page.getByLabel('Confirm password').press('Enter');
+
+    await expectTodayInTheHouse(page, asked);
+    expect(sent).toEqual([{ ...LINK, password: CHOSEN, legalDocumentIds: ['consumer-1'] }]);
+    expect(new URL(page.url()).searchParams.get('code')).toBeNull();
+  });
+}
+
+test.describe('the emailed link, refused', () => {
+  test.use({ allowedConsoleErrors: { patterns: [/status of 400/] } });
+
+  test('a password the rule refuses is said under the field in its words, and both fields empty', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date(NOW));
+    await mockSignedOut(page, {
+      'POST /api/auth/confirm-email/check': (route) =>
+        json(route, 200, { passwordNeeded: true, documents: [] }),
+      'POST /api/auth/confirm-email': (route) =>
+        json(route, 400, {
+          title: 'One or more validation errors occurred.',
+          status: 400,
+          errors: {
+            password: ['This password is too common and easy to guess. Try a few words together.'],
+          },
+        }),
+    });
+    await open(page, `/auth/confirm-email?userId=${LINK.userId}&code=${LINK.code}`);
+    await page.getByLabel('Password', { exact: true }).fill('passwordpassword');
+    await page.getByLabel('Confirm password').fill('passwordpassword');
+    await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+
+    const words = 'This password is too common and easy to guess. Try a few words together.';
+    await expect(page.locator('#confirm-email-summary')).toHaveText(words);
+    await expect(page.locator('#confirm-email-summary')).toBeFocused();
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAccessibleDescription(words);
+    await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+    await expect(page.getByLabel('Confirm password')).toHaveValue('');
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('confirm-password-refused-390.png') });
+  });
+});
 
 test('at 200% text on a phone /train and its form reflow, open, full, closed, refused by the form and sent', async ({
   page,
@@ -1097,7 +1194,6 @@ test.describe('Today while a confirmed sign-up waits for a place (trainee fix pl
         firstName: null,
         lastName: null,
         birthDate: null,
-        password: null,
       },
     ]);
     // A fresh security token first: a mock accepts any, so the order is what is pinned.

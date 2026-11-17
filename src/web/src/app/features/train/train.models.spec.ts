@@ -311,7 +311,6 @@ describe('trainRefusal', () => {
     ['trainee_sign_up_age_not_met', 409, { minimumAge: 19 }, { kind: 'age', minimumAge: 19 }],
     ['sign_up_form_too_fast', 400, {}, { kind: 'too-fast' }],
     ['sign_up_form_stamp_invalid', 400, {}, { kind: 'stamp' }],
-    ['existing_account_sign_in_required', 409, {}, { kind: 'existing-account' }],
     ['wrong_signed_in_account', 403, {}, { kind: 'wrong-account' }],
     ['trainee_already_joined', 409, {}, { kind: 'already-joined' }],
     ['trainee_former_staff', 409, {}, { kind: 'former-staff' }],
@@ -356,7 +355,7 @@ describe('trainRefusal', () => {
     });
   });
 
-  it('puts each server field message under the form’s own field, the password rules under Password', () => {
+  it('puts each server field message under the form’s own field, and none under a password it no longer asks (T2b)', () => {
     const refusal = trainRefusal(
       refused(400, {
         title: 'One or more validation errors occurred.',
@@ -378,16 +377,12 @@ describe('trainRefusal', () => {
         firstName: ['First name has a character that is not allowed.'],
         lastName: ['Last name has a character that is not allowed.'],
         email: ['Use another email address.'],
-        password: [
-          'Passwords must have at least one digit.',
-          'Passwords must have at least one non alphanumeric character.',
-        ],
         birthDate: ['Check the date of birth.'],
       },
     });
     expect(
       trainRefusal(refused(400, { errors: { identity: ['Use an upper-case letter.'] } })),
-    ).toEqual({ kind: 'fields', errors: { password: ['Use an upper-case letter.'] } });
+    ).toEqual({ kind: 'other' });
   });
 
   it('keeps only the text messages of the form’s own fields, and reads a refusal left with none as other', () => {
@@ -452,11 +447,6 @@ describe('refusalSentence', () => {
       'a stamp the server no longer takes',
       { kind: 'stamp' },
       'The form needs to be opened again before it can be sent. Reload the page and send it again.',
-    ],
-    [
-      'an email that has an account',
-      { kind: 'existing-account' },
-      'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, ask for a new one on the sign-in page.',
     ],
     [
       'another account signed in',

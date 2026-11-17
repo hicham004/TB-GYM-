@@ -1,0 +1,106 @@
+import type { Page } from '@playwright/test';
+import {
+  acceptLegalDocuments,
+  api,
+  expect,
+  requireLive,
+  signIn,
+  test,
+  uniqueEmail,
+} from './support';
+
+/**
+ * TB Gym's own sign-up from end to end (trainee fix plan T2b, on T2a's API): the form asks a name, an email
+ * and a date of birth and nothing more; the emailed link opens a page that confirms nothing until the person
+ * chooses a password there; confirming signs them in on Today in TB Gym's space. The house's sign-up opens
+ * only once a platform admin fills its settings, so the admin comes from the environment, as in
+ * platform-admin-payment.e2e.ts; without it the file is skipped. A fresh demo's house has room, and the
+ * admin makes sure of it: the week's places are set one above the ones taken.
+ */
+requireLive();
+
+const ADMIN_EMAIL = process.env['TB_GYM_LIVE_ADMIN_EMAIL'];
+const ADMIN_PASSWORD = process.env['TB_GYM_LIVE_ADMIN_PASSWORD'];
+/** Twelve characters or more, not on the list of common passwords, and nothing of the email's name. */
+const PASSWORD = 'cedar and sea at dawn';
+
+interface HouseView {
+  readonly settings: readonly { setting: string; value: string | null; version: unknown }[];
+  readonly signUp: { readonly signUpsThisWeek: number } | null;
+}
+
+async function setting(admin: Page, name: string, value: string): Promise<void> {
+  const house = await api<HouseView>(admin, 'GET', '/api/platform-admin/house');
+  const current = house.body.settings.find((item) => item.setting === name);
+  if (current?.value === value) return;
+  const put = await api(admin, 'PUT', `/api/platform-admin/house/settings/${name}`, {
+    body: { value, expectedVersion: current?.version ?? null },
+  });
+  expect(put.status, `${name} ${JSON.stringify(put.body)}`).toBe(200);
+}
+
+test('a visitor signs up with six fields, chooses a password on the confirm page and lands on Today', async ({
+  browser,
+  page,
+}) => {
+  test.skip(
+    !ADMIN_EMAIL || !ADMIN_PASSWORD,
+    'Set TB_GYM_LIVE_ADMIN_EMAIL and TB_GYM_LIVE_ADMIN_PASSWORD to a platform admin.',
+  );
+  const adminContext = await browser.newContext({
+    baseURL: process.env['TB_GYM_LIVE_URL'],
+    timezoneId: 'Asia/Beirut',
+  });
+  const admin = await adminContext.newPage();
+  await signIn(admin, ADMIN_EMAIL as string, ADMIN_PASSWORD);
+  await setting(admin, 'MinimumSignUpAge', '18');
+  const house = await api<HouseView>(admin, 'GET', '/api/platform-admin/house');
+  await setting(admin, 'SignUpsPerWeek', String((house.body.signUp?.signUpsThisWeek ?? 0) + 1));
+  await adminContext.close();
+
+  const email = uniqueEmail('trainee');
+  await page.goto('/train/sign-up');
+  await page.getByLabel('First name').fill('Rana');
+  await page.getByLabel('Last name').fill('Live');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Day', { exact: true }).fill('14');
+  await page.getByLabel('Month', { exact: true }).fill('2');
+  await page.getByLabel('Year', { exact: true }).fill('1998');
+  // No password and no box on the form: both wait for the proven mailbox.
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+  await expect(page.locator('fieldset[data-legal]')).toHaveCount(0);
+
+  // The form waits out its three seconds by itself, so the answer that counts is the 202.
+  const [registered] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/auth/register/trainee') &&
+        response.request().method() === 'POST' &&
+        response.status() === 202,
+      { timeout: 30_000 },
+    ),
+    page.getByRole('button', { name: 'Create account' }).click(),
+  ]);
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await expect(page.getByText(`We sent a message to ${email}.`)).toBeVisible();
+  const body = (await registered.json()) as { developmentConfirmationUrl: string | null };
+  test.skip(
+    !body.developmentConfirmationUrl,
+    'The API returned no development confirmation link (a production mail provider sends it).',
+  );
+
+  // Opening the link spends nothing and confirms nothing: it asks for the password.
+  await page.goto(body.developmentConfirmationUrl as string);
+  await expect(
+    page.getByText('Choose a password to finish. You’ll use it to sign in.'),
+  ).toBeVisible();
+  await acceptLegalDocuments(page);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('Confirm password').fill(PASSWORD);
+  // Enter in the password field sends the form.
+  await page.getByLabel('Confirm password').press('Enter');
+
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+  expect(page.url()).not.toContain('code=');
+  await expect(page.locator('.today-coach[data-self-directed]')).toBeVisible({ timeout: 30_000 });
+});

@@ -109,10 +109,6 @@ export class ApiClient {
     return this.http.put<CurrentUser>('/api/auth/me/weight-unit', { unit });
   }
 
-  confirmEmail(userId: string, code: string): Observable<void> {
-    return this.http.post<void>('/api/auth/confirm-email', { userId, code });
-  }
-
   forgotPassword(email: string): Observable<EmailActionResponse> {
     return this.http.post<EmailActionResponse>('/api/auth/forgot-password', { email });
   }

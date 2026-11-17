@@ -57,6 +57,18 @@
   font-weight: 600;
 }
 
+// "Close my account": outlined, its ink and border the danger colour in both modes (trainee fix plan T2b). The
+// dialog styles its own: a kit-wide danger button would reach coaches' dialogs (section 3, L24).
+.close-danger {
+  border-color: var(--tb-danger);
+  color: var(--tb-danger);
+
+  &:active:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--tb-danger-soft);
+    box-shadow: inset 0 0 0 1px var(--tb-danger);
+  }
+}
+
 .close-error {
   color: var(--tb-danger);
   font-size: 0.875rem;

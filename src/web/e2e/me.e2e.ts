@@ -761,21 +761,44 @@ test('Me reflows at 200% text without sideways scrolling', async ({ page }) => {
 
 // ---------- closing the account (notes plan N9e) ----------
 
-/** Me with the close route answered: a wrong password first when asked, then closed; the session ends with it. */
+/**
+ * Me with the close route answered: a wrong password first when asked, or a locked account (T2a2), then
+ * closed; the session ends with it. `mode` sets the account's light or dark.
+ */
 async function openMeToClose(
   page: Page,
-  options: { width?: number; height?: number; wrongPasswordFirst?: boolean } = {},
+  options: {
+    width?: number;
+    height?: number;
+    wrongPasswordFirst?: boolean;
+    locked?: boolean;
+    mode?: 'light' | 'dark';
+  } = {},
 ) {
   const sent: string[] = [];
   let closed = false;
+  const user = options.mode ? { ...MAYA, preferredThemeMode: options.mode } : MAYA;
   await openMe(page, {
     width: options.width,
     height: options.height,
+    user: options.mode ? { preferredThemeMode: options.mode } : undefined,
     extra: {
-      'GET /api/auth/me': (route) => json(route, 200, closed ? null : MAYA),
+      'GET /api/auth/me': (route) => json(route, 200, closed ? null : user),
       'POST /api/auth/account/close': (route) => {
         const { password } = route.request().postDataJSON() as { password: string };
         sent.push(password);
+        if (options.locked) {
+          return route.fulfill({
+            status: 429,
+            contentType: 'application/json',
+            headers: { 'Retry-After': '840' },
+            body: JSON.stringify({
+              code: 'account_locked',
+              message:
+                'This account is locked after too many wrong passwords. Try again in 14 minutes.',
+            }),
+          });
+        }
         if (options.wrongPasswordFirst && sent.length === 1) {
           return json(route, 400, {
             title: 'One or more validation errors occurred.',
@@ -823,6 +846,69 @@ for (const [width, height] of [
     await expect(open).toBeFocused();
   });
 }
+
+// The second review's note on the closing dialog (T2b): keeping the account is the filled button, and
+// "Close my account" is outlined, its ink and border the danger colour in both modes.
+for (const dark of [false, true]) {
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    const mode = dark ? 'dark' : 'light';
+    test(`the closing dialog at ${width}px in ${mode} fills Keep my account and outlines Close my account in the danger colour`, async ({
+      page,
+    }) => {
+      await openMeToClose(page, { width, height, mode });
+      await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+      await page.getByRole('button', { name: 'Close your TB Gym account' }).click();
+      const dialog = page.getByRole('dialog');
+      const keep = dialog.getByRole('button', { name: 'Keep my account' });
+      const close = dialog.getByRole('button', { name: 'Close my account' });
+      await expect(keep).toHaveClass(/tb-button--filled/);
+      await expect(close).toHaveClass(/tb-button--outlined/);
+      const danger = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--tb-danger)';
+        document.querySelector('[role="dialog"]')?.append(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+      });
+      expect(danger).toBe(dark ? 'rgb(244, 163, 143)' : 'rgb(155, 58, 35)');
+      const look = await close.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return { color: style.color, border: style.borderTopColor };
+      });
+      expect(look).toEqual({ color: danger, border: danger });
+      await expectNoAxeViolations(page);
+      await page.screenshot({ path: `test-results/t2b-close-dialog-${width}-${mode}.png` });
+    });
+  }
+}
+
+test.describe('when the account is locked', () => {
+  test.use({ allowedConsoleErrors: { patterns: [/status of 429 .*\/api\/auth\/account\/close/] } });
+
+  test('the lock is said under the password field in sign-in’s words, and the dialog stays', async ({
+    page,
+  }) => {
+    const sent = await openMeToClose(page, { locked: true });
+    await page.getByRole('button', { name: 'Close your TB Gym account' }).click();
+    const dialog = page.getByRole('dialog');
+
+    await dialog.getByLabel('Your password').fill('not-it-again');
+    await dialog.getByRole('button', { name: 'Close my account' }).click();
+    const sentence =
+      'This account is locked after too many wrong passwords. Try again in 14 minutes.';
+    await expect(dialog.getByLabel('Your password')).toHaveAccessibleDescription(sentence);
+    await expect(dialog.getByLabel('Your password')).toBeFocused();
+    await expect(dialog.locator('.close-error')).toHaveText('');
+    await expect(page).toHaveURL('/me');
+    expect(sent).toEqual(['not-it-again']);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: 'test-results/t2b-close-dialog-locked-390.png' });
+  });
+});
 
 test.describe('when the first password is wrong', () => {
   test.use({ allowedConsoleErrors: { patterns: [/status of 400 .*\/api\/auth\/account\/close/] } });

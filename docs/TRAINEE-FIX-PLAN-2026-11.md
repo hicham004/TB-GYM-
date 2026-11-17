@@ -481,6 +481,23 @@ is added: it would reach coaches' dialogs and needs a line in the UI plan (secti
 live `train-sign-up.e2e.ts` (sign up, open the link, choose a password, land on Today); `me.e2e.ts`, light and
 dark.
 
+**As built** (18 November 2026), for T2c. A visitor's form sends `firstName`, `lastName`, `email`, `birthDate`, the
+stamp and the honeypot, with `legalDocumentIds: null`; someone signed in still ticks the documents on it (section 3,
+T2a1). Its answer is one screen, T1b's resend under it, and its "Return to sign in" comes back to the form; a
+signed-in form answered 202 and not joined means the session ended, and the page reads it again as before. `/auth/confirm-email` calls `confirm-email/check` on opening and confirms
+nothing: `passwordNeeded` shows the row's sentence, Password and Confirm password with the rule's sentence, the
+documents from the check and "Confirm and sign in"; a link that needs no password, a coach's, shows "Confirm my email"
+alone. Confirming scrubs the code, reads the session again (`auth.initialize(true)`) and opens Today with `replaceUrl`;
+with no session (a blocked account, a coach) it shows "Email confirmed" and "Continue to sign in". A refused password
+shows the server's words under the field, `legal_acceptance_required` reads the documents again through the check, and
+a spent link shows "Send a new link"; a link whose account is not a real id asks the server nothing and offers the
+email page. The calls are `ConfirmEmailApi` (`features/auth/confirm-email-api.ts`), out of the first download;
+`ApiClient.confirmEmail` is gone. T2c needs no change to this page: once the coach's form drops its
+password, its link answers `passwordNeeded` and the page asks for one (then signs in, as the server decides). The
+closing dialog's footer is "Keep my account" filled and "Close my account" outlined (`.close-danger`, `--tb-danger`),
+and 429 `account_locked` shows under the password field. The five screens state "At least 12 characters. A few words
+together work well." The web client is regenerated with T2a1's and T2a2's changes.
+
 ### T2c · The coach's sign-up through the same door
 
 **Fixes** D19, E18. Changes the coaches' sign-up.
@@ -2159,6 +2176,30 @@ Rows add their lines here: the row, the question, what was built, the other way,
   failure between the two loses the email, never the change. The other way: one a day, as the sign-up notice; or one
   transaction through a new contract of Infrastructure's. Recommendation: keep: only the password or the mailbox can
   cause one, and both routes are rate-limited.
+
+- **T2b · a coach's link waits for a tap too.** The row says the confirm page no longer confirms on load; a coach's
+  link asks no password until T2c. Built: such a link shows "Confirm my email" alone, and one tap confirms it and shows
+  "Email confirmed" with "Continue to sign in", as before; the two live coach specs tap it. The other way: confirm a
+  coach's link on load until T2c. Recommendation: keep; a scanner that opens links confirms nothing, and T2c replaces
+  the tap with the password.
+- **T2b · words the row did not give.** Built: "Checking your link…" while the link is read; "This link couldn’t be
+  checked. Check your connection and try again." with "Try again" when it could not be; "Confirming…" on the button;
+  "Your account can't be confirmed yet:" over the page's own reasons. On a server with email off the sign-up's answer
+  now says "This server sends no email, so the link that finishes signing up can’t reach {email}." (it said the account
+  was created, which the one answer can no longer say), and "Check your email" drops "The link works for one day.
+  This week’s places go to the people who open their link first." for the row's three sentences. The other way: other
+  words, or keep the dropped line. Recommendation: keep.
+- **T2b · the five screens' words, as T2a2's line recommended.** Built: the trainee confirm page, reset password,
+  Password and security, an invitation's acceptance and a coach's registration say "At least 12 characters. A few
+  words together work well."; a short password is told "Use at least 12 characters. A few words together work well.";
+  a password over 128 characters, a common one or one holding the email's name is refused by the server alone, in its
+  words. The other way: a 128 check on each screen too. Recommendation: keep.
+- **T2b · a signed-in form whose session ended.** The server answers it as a visitor's (202, not joined), and for the
+  account's own confirmed email it stores nothing and sends the owner T2a1's "Somebody tried to sign up" notice, so the
+  person gets that notice about themself. Built: the page reads the session again and, signed out, says "You were
+  signed out, so this form now creates a new account. To sign up with the account you have, sign in again." rather
+  than "Check your email". The other way: read the session before every signed-in send, one more request each time.
+  Recommendation: keep; it happens only when a session ends while the page is open.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

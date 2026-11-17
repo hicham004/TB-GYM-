@@ -218,7 +218,7 @@ function passwordErrors(draft: PasswordDraft): Record<PasswordField, readonly st
     current: draft.current === '' ? [$localize`Type the password you use now.`] : [],
     next:
       draft.next.length < 12
-        ? [$localize`Use at least 12 characters with upper, lower, number, and symbol.`]
+        ? [$localize`Use at least 12 characters. A few words together work well.`]
         : draft.next === draft.current
           ? [$localize`Choose a password different from the one you use now.`]
           : [],

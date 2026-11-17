@@ -138,7 +138,7 @@ export function houseClock(
 }
 
 /** The form's fields a refusal can name. */
-export type TrainField = 'firstName' | 'lastName' | 'email' | 'password' | 'birthDate';
+export type TrainField = 'firstName' | 'lastName' | 'email' | 'birthDate';
 
 /** What a refused sign-up means for the page. */
 export type TrainRefusal =
@@ -148,7 +148,6 @@ export type TrainRefusal =
   | { readonly kind: 'fields'; readonly errors: Partial<Record<TrainField, readonly string[]>> }
   | { readonly kind: 'too-fast' }
   | { readonly kind: 'stamp' }
-  | { readonly kind: 'existing-account' }
   | { readonly kind: 'wrong-account' }
   | { readonly kind: 'already-joined' }
   | { readonly kind: 'former-staff' }
@@ -187,8 +186,6 @@ export function trainRefusal(error: unknown): TrainRefusal {
       return { kind: 'too-fast' };
     case 'sign_up_form_stamp_invalid':
       return { kind: 'stamp' };
-    case 'existing_account_sign_in_required':
-      return { kind: 'existing-account' };
     case 'wrong_signed_in_account':
       return { kind: 'wrong-account' };
     case 'trainee_already_joined':
@@ -209,7 +206,7 @@ export function trainRefusal(error: unknown): TrainRefusal {
   return { kind: 'other' };
 }
 
-/** The server's field messages under the form's own fields: its password rules come as `identity`. */
+/** The server's field messages under the form's own fields (the form asks no password since T2b). */
 function fieldErrors(
   errors: Record<string, unknown>,
 ): Partial<Record<TrainField, readonly string[]>> {
@@ -221,11 +218,9 @@ function fieldErrors(
     if (messages.length === 0) continue;
     const name = key.charAt(0).toLowerCase() + key.slice(1);
     const field: TrainField | null =
-      name === 'identity'
-        ? 'password'
-        : ((['firstName', 'lastName', 'email', 'password', 'birthDate'] as const).find(
-            (candidate) => candidate === name,
-          ) ?? null);
+      (['firstName', 'lastName', 'email', 'birthDate'] as const).find(
+        (candidate) => candidate === name,
+      ) ?? null;
     if (field) fields[field] = [...(fields[field] ?? []), ...messages];
   }
   return fields;
@@ -246,8 +241,6 @@ export function refusalSentence(refusal: TrainRefusal, locale: string): string |
       return $localize`That was quick. Give it a moment and send again.`;
     case 'stamp':
       return $localize`The form needs to be opened again before it can be sent. Reload the page and send it again.`;
-    case 'existing-account':
-      return $localize`An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, ask for a new one on the sign-in page.`;
     case 'wrong-account':
       return $localize`You are signed in with a different email. Use that email, or sign out first.`;
     case 'already-joined':

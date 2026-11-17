@@ -1,48 +1,118 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiClient } from '../../core/api/api-client';
-import type { ConfirmationLinkRequest } from '../../core/api/generated';
+import type {
+  ConfirmationLinkRequest,
+  ConfirmEmailCheckRequest,
+  ConfirmEmailCheckResponse,
+  ConfirmEmailRequest,
+  LegalDocumentToAccept,
+} from '../../core/api/generated';
+import { AuthStore } from '../../core/auth/auth.store';
 import { ActionTokenScrubber } from '../../core/security/action-token.service';
 import { CsrfService } from '../../core/security/csrf.service';
-import { press, query, settle } from '../../../testing/dom';
+import { button, fill, press, query, settle, tick } from '../../../testing/dom';
 import { ConfirmEmail } from './confirm-email';
+import { ConfirmEmailApi } from './confirm-email-api';
 import { ConfirmationLinkApi } from './confirmation-link-sender';
 
 const ACCOUNT = '6f1c2a8e-1d2b-4c3d-9e4f-5a6b7c8d9e0f';
+const LINK = { userId: ACCOUNT, code: 'confirm-code-1' };
+const PASSWORD = 'cedar and sea at dawn';
+const RULE = 'At least 12 characters. A few words together work well.';
+const TERMS: LegalDocumentToAccept = {
+  id: 'terms-1',
+  kind: 'ConsumerTerms',
+  version: '1',
+  culture: 'en',
+  context: 'Platform',
+  acceptanceStatement: 'Placeholder sentence for the Consumer terms.',
+  contentUri: '/api/legal/documents/terms-1',
+  publishedAtUtc: '2026-11-01T00:00:00Z',
+};
+const TRAINEE: ConfirmEmailCheckResponse = { passwordNeeded: true, documents: [] };
+const COACH: ConfirmEmailCheckResponse = { passwordNeeded: false, documents: [] };
+const SPENT = new HttpErrorResponse({
+  status: 400,
+  error: {
+    code: 'invalid_or_expired_token',
+    message: 'This confirmation link has expired or was already used.',
+  },
+});
+
 const confirmationLinks = vi.fn((body: ConfirmationLinkRequest) => {
   void body;
   return of({ message: 'queued', developmentActionUrl: null, emailAvailable: true });
 });
 
-function link(params: Record<string, string>) {
-  return { snapshot: { queryParamMap: convertToParamMap(params) } };
+interface Visit {
+  readonly params?: Record<string, string>;
+  readonly check?: (request: ConfirmEmailCheckRequest) => Observable<ConfirmEmailCheckResponse>;
+  readonly confirm?: (request: ConfirmEmailRequest) => Observable<void>;
+  /** Who the session read finds after confirming: the person, or nobody (a blocked account). */
+  readonly signedInAfter?: boolean;
 }
 
-async function render(params: Record<string, string>, api: Partial<ApiClient> = {}) {
+async function render(visit: Visit = {}) {
   const scrubber = { scrub: vi.fn(() => Promise.resolve()) };
+  const user = signal<{ email: string } | null>(null);
+  const auth = {
+    user,
+    initialize: vi.fn(() => {
+      if (visit.signedInAfter ?? true) user.set({ email: 'rana@mail.example' });
+      return Promise.resolve();
+    }),
+  };
+  const csrf = { refresh: vi.fn(() => Promise.resolve()) };
+  const api = {
+    check: vi.fn<(request: ConfirmEmailCheckRequest) => Observable<ConfirmEmailCheckResponse>>(
+      visit.check ?? (() => of(TRAINEE)),
+    ),
+    confirm: vi.fn<(request: ConfirmEmailRequest) => Observable<void>>(
+      visit.confirm ?? (() => of(undefined)),
+    ),
+  };
   await TestBed.configureTestingModule({
     imports: [ConfirmEmail],
     providers: [
       provideRouter([]),
-      { provide: ActivatedRoute, useValue: link(params) },
-      { provide: ApiClient, useValue: { confirmEmail: vi.fn(() => of(undefined)), ...api } },
-      { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
+      { provide: ActivatedRoute, useValue: link(visit.params ?? LINK) },
+      { provide: ConfirmEmailApi, useValue: api },
+      { provide: AuthStore, useValue: auth },
+      { provide: CsrfService, useValue: csrf },
       { provide: ActionTokenScrubber, useValue: scrubber },
       { provide: ConfirmationLinkApi, useValue: { request: confirmationLinks } },
     ],
   }).compileComponents();
 
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   const fixture = TestBed.createComponent(ConfirmEmail);
   await settle(fixture);
   return {
     fixture,
     host: fixture.nativeElement as HTMLElement,
-    api: TestBed.inject(ApiClient),
+    api,
+    auth,
+    csrf,
     scrubber,
+    navigate,
   };
+}
+
+function link(params: Record<string, string>) {
+  return { snapshot: { queryParamMap: convertToParamMap(params) } };
+}
+
+function summary(host: HTMLElement): HTMLElement {
+  return query<HTMLElement>(host, '#confirm-email-summary');
+}
+
+function choosePassword(host: HTMLElement, again = PASSWORD): void {
+  fill(host, 'Password', PASSWORD);
+  fill(host, 'Confirm password', again);
 }
 
 describe('ConfirmEmail', () => {
@@ -50,92 +120,352 @@ describe('ConfirmEmail', () => {
     TestBed.resetTestingModule();
   });
 
-  /**
-   * This screen has no controls: arriving on it is the action, so the assertion is that landing on
-   * the link confirms the account and offers the way onward. A confirmation that renders "working"
-   * forever is the same dead end as a button that never enables.
-   */
-  it('confirms the account from the link and offers the way on to sign in', async () => {
-    const { host, api } = await render({ userId: 'user-1', code: 'confirm-code-1' });
+  describe('opening the link', () => {
+    /**
+     * E21: a mail scanner that opens the link and runs its scripts used to confirm the account and take a
+     * week's place. Now the page only reads the link, which spends nothing, and waits for the person.
+     */
+    it('reads the link without confirming it, then asks for a password before anything is confirmed', async () => {
+      const { host, api, csrf, scrubber } = await render();
 
-    expect(api.confirmEmail).toHaveBeenCalledWith('user-1', 'confirm-code-1');
-    expect(host.textContent).toContain('Email confirmed');
-    expect(query<HTMLAnchorElement>(host, 'a.tb-button').getAttribute('href')).toBe(
-      '/auth/sign-in',
-    );
-    expect(host.textContent).not.toContain('Confirming your email…');
-  });
+      expect(csrf.refresh).toHaveBeenCalled();
+      expect(api.check).toHaveBeenCalledExactlyOnceWith({
+        userId: ACCOUNT,
+        code: 'confirm-code-1',
+      });
+      expect(api.confirm).not.toHaveBeenCalled();
+      // The code stays in the address while nothing has been presented for good: a reload still works.
+      expect(scrubber.scrub).not.toHaveBeenCalled();
+      expect(query(host, '.auth-lead').textContent?.trim()).toBe(
+        'Choose a password to finish. You’ll use it to sign in.',
+      );
+      const password = query<HTMLInputElement>(host, '#confirm-email-password');
+      expect(password.type).toBe('password');
+      expect(password.autocomplete).toBe('new-password');
+      expect(query<HTMLInputElement>(host, '#confirm-email-password-again').autocomplete).toBe(
+        'new-password',
+      );
+      // The rule is said before typing (T2b), in the words of the rule T2a2 built.
+      expect(host.textContent).toContain(RULE);
+      expect(host.textContent).not.toContain('upper, lower');
+      expect(button(host, 'Confirm and sign in')).toBeTruthy();
+      expect(host.querySelector('fieldset[data-legal]')).toBeNull();
+    });
 
-  it('says it is confirming while the server works, with the ellipsis character', async () => {
-    const { host } = await render(
-      { userId: 'user-1', code: 'confirm-code-1' },
-      { confirmEmail: vi.fn(() => new Subject<void>()) },
-    );
+    it('says it is reading the link while the server works, with the ellipsis character', async () => {
+      const { host, api } = await render({ check: () => new Subject<ConfirmEmailCheckResponse>() });
 
-    // Audit WEB-16: the app writes "…", never three dots.
-    expect(query(host, '.auth-muted').textContent?.trim()).toBe('Confirming your email…');
-  });
+      // Audit WEB-16: the app writes "…", never three dots.
+      expect(query(host, '[role="status"]').textContent?.trim()).toBe('Checking your link…');
+      expect(api.confirm).not.toHaveBeenCalled();
+    });
 
-  it('says the link is incomplete instead of calling the server with nothing', async () => {
-    const { host, api, scrubber } = await render({ userId: 'user-1' });
-
-    expect(api.confirmEmail).not.toHaveBeenCalled();
-    expect(host.textContent).toContain('This confirmation link is incomplete.');
-    expect(scrubber.scrub).toHaveBeenCalledOnce();
-  });
-
-  it('reports a spent or expired link rather than claiming the email is confirmed', async () => {
-    const { host } = await render(
-      { userId: 'user-1', code: 'stale' },
-      { confirmEmail: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 400 }))) },
-    );
-
-    expect(host.textContent).toContain('This confirmation link is invalid or expired.');
-    expect(host.textContent).not.toContain('Email confirmed');
-  });
-
-  it('sends a new link for the account the failed link named, read before the scrub (T1b)', async () => {
-    confirmationLinks.mockClear();
-    const { fixture, host, scrubber } = await render(
-      { userId: ACCOUNT, code: 'stale' },
-      { confirmEmail: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 400 }))) },
-    );
-    expect(scrubber.scrub).toHaveBeenCalledOnce();
-
-    press(host, 'Send a new link');
-    await settle(fixture);
-
-    expect(confirmationLinks).toHaveBeenCalledWith({ email: null, userId: ACCOUNT });
-    expect(host.querySelector('[data-resend] [role="status"]')?.textContent).toContain(
-      'a new link is on its way',
-    );
-    // Outside the page's polite region, so the answer is announced once.
-    expect(host.querySelector('[aria-live] [data-resend]')).toBeNull();
-  });
-
-  it('sends a link that names no account to the page that asks for the email', async () => {
-    const links: Record<string, string>[] = [
-      { userId: 'user-1', code: 'stale' },
-      { code: 'stale' },
-    ];
-    for (const params of links) {
-      const { host } = await render(params, {
-        confirmEmail: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 400 }))),
+    it('shows the documents in force beside their own sentences, from the link itself', async () => {
+      const { host } = await render({
+        check: () => of({ passwordNeeded: true, documents: [TERMS] }),
       });
 
-      expect(host.querySelector('app-confirmation-link-resend')).toBeNull();
-      const link = [...host.querySelectorAll('a')].find(
-        (anchor) => anchor.textContent?.trim() === 'Send a new link',
+      const legal = query(host, 'fieldset[data-legal]');
+      expect(legal.textContent).toContain('Placeholder sentence for the Consumer terms.');
+      expect(query<HTMLAnchorElement>(legal, 'a').getAttribute('href')).toBe('/legal/terms-1');
+    });
+
+    it('says the link is incomplete instead of calling the server with nothing', async () => {
+      const { host, api, scrubber } = await render({ params: { userId: 'user-1' } });
+
+      expect(api.check).not.toHaveBeenCalled();
+      expect(host.textContent).toContain('This confirmation link is incomplete.');
+      expect(scrubber.scrub).toHaveBeenCalledOnce();
+      expect(host.querySelector('form')).toBeNull();
+    });
+
+    it('reports a spent or expired link, and takes its code out of the address', async () => {
+      const { host, api, scrubber } = await render({ check: () => throwError(() => SPENT) });
+
+      expect(host.textContent).toContain('This confirmation link has expired or was already used.');
+      expect(host.querySelector('form')).toBeNull();
+      expect(api.confirm).not.toHaveBeenCalled();
+      expect(scrubber.scrub).toHaveBeenCalledOnce();
+    });
+
+    it('offers Try again when the link could not be read, and keeps the code for it', async () => {
+      const answers = [
+        () => throwError(() => new HttpErrorResponse({ status: 0 })),
+        () => of(TRAINEE),
+      ];
+      const { fixture, host, api, scrubber } = await render({
+        check: () => (answers.shift() ?? (() => of(TRAINEE)))(),
+      });
+
+      expect(query(host, '[role="alert"]').textContent).toContain('connection');
+      expect(host.querySelector('[data-resend]')).toBeNull();
+      expect(scrubber.scrub).not.toHaveBeenCalled();
+
+      press(host, 'Try again');
+      await settle(fixture);
+
+      expect(api.check).toHaveBeenCalledTimes(2);
+      expect(button(host, 'Confirm and sign in')).toBeTruthy();
+      // The pressed button went with the failure; focus goes on to the page's heading, not to the page.
+      expect(document.activeElement).toBe(query(host, 'h1'));
+    });
+
+    it('asks nothing of the server for a link whose account is not a real id, and offers the email page', async () => {
+      // The server cannot read such an id (400 request_invalid), so Try again could never help.
+      const { host, api, scrubber } = await render({ params: { userId: 'user-1', code: 'abc' } });
+
+      expect(api.check).not.toHaveBeenCalled();
+      expect(host.textContent).toContain('This confirmation link is invalid or expired.');
+      expect(host.textContent).not.toContain('Try again');
+      expect(scrubber.scrub).toHaveBeenCalledOnce();
+      const anchor = [...host.querySelectorAll('a')].find(
+        (candidate) => candidate.textContent?.trim() === 'Send a new link',
       );
-      expect(link?.getAttribute('href')).toBe('/auth/confirmation-link');
-      TestBed.resetTestingModule();
-    }
+      expect(anchor?.getAttribute('href')).toBe('/auth/confirmation-link');
+    });
   });
 
-  it('offers no new link once the email is confirmed', async () => {
-    const { host } = await render({ userId: ACCOUNT, code: 'fresh' });
+  describe('choosing the password', () => {
+    it('asks for the password twice and each document before sending anything', async () => {
+      const { fixture, host, api } = await render({
+        check: () => of({ passwordNeeded: true, documents: [TERMS] }),
+      });
 
-    expect(host.textContent).toContain('Email confirmed');
-    expect(host.querySelector('[data-resend]')).toBeNull();
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(api.confirm).not.toHaveBeenCalled();
+      const said = summary(host).textContent ?? '';
+      expect(said).toContain('Your account can');
+      expect(said).toContain('Use at least 12 characters. A few words together work well.');
+      expect(said).toContain('Enter the same password again.');
+      expect(said).toContain('Tick the box for the Consumer terms.');
+    });
+
+    it('refuses two different passwords without calling the server', async () => {
+      const { fixture, host, api } = await render();
+
+      choosePassword(host, 'cedar and sea at dusk');
+      await settle(fixture);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(api.confirm).not.toHaveBeenCalled();
+      expect(summary(host).textContent).toContain('Passwords do not match.');
+    });
+
+    it('confirms with the password and the ticked documents, reads the session again and opens Today', async () => {
+      const { fixture, host, api, auth, csrf, scrubber, navigate } = await render({
+        check: () => of({ passwordNeeded: true, documents: [TERMS] }),
+      });
+
+      choosePassword(host);
+      tick(host, 'Placeholder sentence for the Consumer terms.');
+      await settle(fixture);
+      csrf.refresh.mockClear();
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(csrf.refresh).toHaveBeenCalled();
+      expect(api.confirm).toHaveBeenCalledExactlyOnceWith({
+        userId: ACCOUNT,
+        code: 'confirm-code-1',
+        password: PASSWORD,
+        legalDocumentIds: ['terms-1'],
+      });
+      // The new session's antiforgery token comes with reading the session again (L26).
+      expect(auth.initialize).toHaveBeenCalledWith(true);
+      expect(navigate).toHaveBeenCalledWith('/', { replaceUrl: true });
+      expect(scrubber.scrub).toHaveBeenCalledOnce();
+    });
+
+    it('says Confirming… while the server works and sends one confirmation for two taps', async () => {
+      const pending = new Subject<void>();
+      const { fixture, host, api } = await render({ confirm: () => pending });
+
+      choosePassword(host);
+      await settle(fixture);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+      expect(host.textContent).toContain('Confirming…');
+      query<HTMLButtonElement>(host, 'button[type="submit"]').click();
+      await settle(fixture);
+
+      expect(api.confirm).toHaveBeenCalledOnce();
+    });
+
+    it('puts the rule’s own words for a refused password under the field and empties both fields', async () => {
+      const refused = new HttpErrorResponse({
+        status: 400,
+        error: {
+          errors: {
+            password: ['This password is too common and easy to guess. Try a few words together.'],
+          },
+        },
+      });
+      const { fixture, host, auth } = await render({ confirm: () => throwError(() => refused) });
+
+      choosePassword(host);
+      await settle(fixture);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      const words = 'This password is too common and easy to guess. Try a few words together.';
+      expect(query(host, '#confirm-email-password-error').textContent).toContain(words);
+      expect(summary(host).textContent).toContain(words);
+      expect(query<HTMLInputElement>(host, '#confirm-email-password').value).toBe('');
+      expect(query<HTMLInputElement>(host, '#confirm-email-password-again').value).toBe('');
+      expect(auth.initialize).not.toHaveBeenCalled();
+      expect(document.activeElement?.id).toBe('confirm-email-summary');
+
+      // Leaving the emptied field (Enter sent the form from it, then focus moved) keeps the server's words.
+      query<HTMLInputElement>(host, '#confirm-email-password').dispatchEvent(new Event('blur'));
+      await settle(fixture);
+      expect(query(host, '#confirm-email-password-error').textContent).toContain(words);
+
+      // A new password puts the help back, and takes the refusal out of the summary too (V11).
+      fill(host, 'Password', 'a different long password');
+      await settle(fixture);
+      expect(host.querySelector('#confirm-email-password-error')).toBeNull();
+      expect(host.textContent).toContain(RULE);
+      expect(summary(host).textContent?.trim()).toBe('');
+    });
+
+    it('leaves a page the person already left alone when the answer comes', async () => {
+      const pending = new Subject<void>();
+      const { fixture, host, scrubber, auth } = await render({ confirm: () => pending });
+
+      choosePassword(host);
+      await settle(fixture);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+      fixture.destroy();
+      pending.next();
+      pending.complete();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      // Scrubbing a page left would navigate back to it.
+      expect(scrubber.scrub).not.toHaveBeenCalled();
+      expect(auth.initialize).not.toHaveBeenCalled();
+    });
+
+    it('reads the documents again from the link when the server says they changed', async () => {
+      const answers = [
+        { passwordNeeded: true, documents: [] },
+        { passwordNeeded: true, documents: [TERMS] },
+      ];
+      const { fixture, host, api } = await render({
+        check: () => of(answers.shift() ?? { passwordNeeded: true, documents: [TERMS] }),
+        confirm: () =>
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 400,
+                error: { code: 'legal_acceptance_required', message: 'Read and accept.' },
+              }),
+          ),
+      });
+
+      choosePassword(host);
+      await settle(fixture);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(api.check).toHaveBeenCalledTimes(2);
+      expect(summary(host).textContent).toContain(
+        'The documents to accept changed while this page was open.',
+      );
+      expect(host.querySelector('fieldset[data-legal]')).not.toBeNull();
+    });
+
+    it('goes on to sign in when the account is confirmed without a session (a blocked account)', async () => {
+      const { fixture, host, navigate } = await render({ signedInAfter: false });
+
+      choosePassword(host);
+      await settle(fixture);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(host.textContent).toContain('Email confirmed');
+      expect(query<HTMLAnchorElement>(host, 'a.tb-button').getAttribute('href')).toBe(
+        '/auth/sign-in',
+      );
+    });
+  });
+
+  describe('a link that needs no password', () => {
+    it('confirms with one tap and goes on to sign in, with no session read', async () => {
+      const { fixture, host, api, auth } = await render({ check: () => of(COACH) });
+
+      expect(host.querySelector('input[type="password"]')).toBeNull();
+      expect(host.querySelector('.auth-lead')).toBeNull();
+      expect(api.confirm).not.toHaveBeenCalled();
+
+      press(host, 'Confirm my email');
+      await settle(fixture);
+
+      expect(api.confirm).toHaveBeenCalledExactlyOnceWith({
+        userId: ACCOUNT,
+        code: 'confirm-code-1',
+        password: null,
+        legalDocumentIds: null,
+      });
+      expect(auth.initialize).not.toHaveBeenCalled();
+      expect(host.textContent).toContain('Email confirmed');
+      expect(document.activeElement?.textContent?.trim()).toBe('Email confirmed');
+      // Nothing to send again once the email is confirmed.
+      expect(host.querySelector('[data-resend]')).toBeNull();
+    });
+  });
+
+  describe('a link that stopped working', () => {
+    it('offers a new link when it was spent before the person confirmed', async () => {
+      const { fixture, host } = await render({ confirm: () => throwError(() => SPENT) });
+
+      choosePassword(host);
+      await settle(fixture);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(host.querySelector('form')).toBeNull();
+      expect(host.textContent).toContain('This confirmation link has expired or was already used.');
+      expect(host.querySelector('app-confirmation-link-resend')).not.toBeNull();
+      expect(document.activeElement?.getAttribute('role')).toBe('alert');
+    });
+
+    it('sends a new link for the account the failed link named, read before the scrub (T1b)', async () => {
+      confirmationLinks.mockClear();
+      const { fixture, host, scrubber } = await render({ check: () => throwError(() => SPENT) });
+      expect(scrubber.scrub).toHaveBeenCalledOnce();
+
+      press(host, 'Send a new link');
+      await settle(fixture);
+
+      expect(confirmationLinks).toHaveBeenCalledWith({ email: null, userId: ACCOUNT });
+      expect(host.querySelector('[data-resend] [role="status"]')?.textContent).toContain(
+        'a new link is on its way',
+      );
+      // Outside the page's own alert, so the answer is announced once.
+      expect(host.querySelector('[role="alert"] [data-resend]')).toBeNull();
+    });
+
+    it('sends a link that names no account to the page that asks for the email', async () => {
+      const visits: Visit[] = [
+        { params: { userId: 'user-1', code: 'stale' } },
+        { params: { code: 'stale' } },
+      ];
+      for (const visit of visits) {
+        const { host, api } = await render(visit);
+
+        expect(api.check).not.toHaveBeenCalled();
+        expect(host.querySelector('app-confirmation-link-resend')).toBeNull();
+        const anchor = [...host.querySelectorAll('a')].find(
+          (candidate) => candidate.textContent?.trim() === 'Send a new link',
+        );
+        expect(anchor?.getAttribute('href')).toBe('/auth/confirmation-link');
+        TestBed.resetTestingModule();
+      }
+    });
   });
 });

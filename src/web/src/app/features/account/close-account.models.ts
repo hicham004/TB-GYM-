@@ -11,7 +11,8 @@ export interface CloseAccountRefusal {
 export const PASSWORD_NEEDED = $localize`Type your password to close your account.`;
 
 /**
- * The words for a closing the server refused (CLI-027). A wrong password is said under its field; an
+ * The words for a closing the server refused (CLI-027). A wrong password is said under its field, and so
+ * is an account locked by too many of them, in sign-in's words with the time left (T2a2, T2b); an
  * account that owns or coaches a space, a platform admin, or a closing that met a change are said for
  * the dialog. Anything else falls back to the API's own words.
  */
@@ -31,6 +32,14 @@ export function closeAccountRefusal(error: unknown): CloseAccountRefusal {
     }
 
     switch (body?.code) {
+      case 'account_locked':
+        return {
+          password: apiErrorMessage(
+            error,
+            $localize`This account is locked after too many wrong passwords. Try again later.`,
+          ),
+          message: null,
+        };
       case 'account_closure_staff':
         return {
           password: null,

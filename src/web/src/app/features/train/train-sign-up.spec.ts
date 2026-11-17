@@ -224,13 +224,11 @@ async function fillVisitor(fixture: ComponentFixture<unknown>, host: HTMLElement
   fill(host, 'First name', 'Nour');
   fill(host, 'Last name', 'Sample');
   fill(host, 'Email', 'nour@example.test');
-  fill(host, 'Password', 'Correct-horse-9');
-  fill(host, 'Confirm password', 'Correct-horse-9');
   birthDate(host, '27', '3', '1990');
   await settle(fixture);
 }
 
-/** The same for someone signed in, who is asked no email and no password. */
+/** The same for someone signed in, who is asked no email. */
 async function fillSignedIn(fixture: ComponentFixture<unknown>, host: HTMLElement) {
   fill(host, 'First name', 'Nour');
   fill(host, 'Last name', 'Sample');
@@ -244,9 +242,8 @@ const VISITOR_BODY: RegisterTraineeRequest = {
   lastName: 'Sample',
   email: 'nour@example.test',
   birthDate: '1990-03-27',
-  password: 'Correct-horse-9',
   website: '',
-  legalDocumentIds: [],
+  legalDocumentIds: null,
   formStamp: 'stamp-1',
 };
 
@@ -415,7 +412,8 @@ describe('TrainSignUpPage', () => {
       press(host, 'Try again');
       await settle(fixture);
       expect(api.status).toHaveBeenCalledTimes(2);
-      expect(legal.toAccept).toHaveBeenCalledWith('Trainee');
+      // A visitor accepts the documents on the confirm page (T2b), so none is read here.
+      expect(legal.toAccept).not.toHaveBeenCalled();
       expect(host.querySelector('form')).not.toBeNull();
     });
 
@@ -434,17 +432,21 @@ describe('TrainSignUpPage', () => {
   });
 
   describe('a visitor’s form', () => {
-    it('asks for a name, an email, a password twice and a date of birth, under the house’s name', async () => {
+    it('asks for a name, an email and a date of birth, and no password or document, under the house’s name', async () => {
       const { host, legal } = await render();
 
-      expect(legal.toAccept).toHaveBeenCalledWith('Trainee');
+      // The password and the documents wait for the proven mailbox, on the confirm page (T2b, L1).
+      expect(legal.toAccept).not.toHaveBeenCalled();
       expect(textOf(host.querySelector('.auth-eyebrow'))).toBe('Juniper Yard');
       expect(textOf(host.querySelector('h1'))).toBe('Create your account.');
       expect(
-        ['First name', 'Last name', 'Email', 'Password', 'Confirm password'].map((label) =>
+        ['First name', 'Last name', 'Email'].map((label) =>
           field(host, label).getAttribute('autocomplete'),
         ),
-      ).toEqual(['given-name', 'family-name', 'email', 'new-password', 'new-password']);
+      ).toEqual(['given-name', 'family-name', 'email']);
+      expect(host.querySelector('input[type="password"]')).toBeNull();
+      // Eight typed fields became six: the names, the email, and the date's day, month and year.
+      expect(host.querySelectorAll('form input:not(#train-website)')).toHaveLength(6);
       const birth = query(host, 'app-date-input');
       expect(textOf(birth.querySelector('legend'))).toBe('Date of birth');
       expect(textOf(birth.querySelector('.tb-field__support'))).toBe('For example, 27 3 1990.');
@@ -479,8 +481,6 @@ describe('TrainSignUpPage', () => {
         'Enter your first name.',
         'Enter your last name.',
         'Enter your email address.',
-        'Use at least 12 characters with upper, lower, number, and symbol.',
-        'Enter the same password again.',
         'Enter your date of birth.',
       ]);
       expect(document.activeElement).toBe(summary(host));
@@ -515,12 +515,10 @@ describe('TrainSignUpPage', () => {
       );
     });
 
-    it('asks for an email address and a password of 12 characters, then for the same password twice', async () => {
+    it('asks for an email address in its format before sending', async () => {
       const { fixture, host, api } = await render();
       await fillVisitor(fixture, host);
       fill(host, 'Email', 'nour.example.test');
-      fill(host, 'Password', 'Short-pw-9');
-      fill(host, 'Confirm password', 'Short-pw-9');
       await settle(fixture);
 
       press(host, 'Create account');
@@ -528,16 +526,7 @@ describe('TrainSignUpPage', () => {
       expect(lines(host)).toEqual([
         "Your account can't be created yet:",
         'Enter an email address in the format name@example.com.',
-        'Use at least 12 characters with upper, lower, number, and symbol.',
       ]);
-
-      fill(host, 'Email', 'nour@example.test');
-      fill(host, 'Password', 'Correct-horse-9');
-      fill(host, 'Confirm password', 'Correct-horse-8');
-      await settle(fixture);
-      press(host, 'Create account');
-      await settle(fixture);
-      expect(lines(host)).toEqual(['Passwords do not match.']);
       expect(document.activeElement).toBe(summary(host));
       expect(api.register).not.toHaveBeenCalled();
     });
@@ -636,29 +625,15 @@ describe('TrainSignUpPage', () => {
       });
     });
 
-    it('asks for each published document to be ticked, and sends the ones ticked', async () => {
-      const { fixture, host, api } = await render({ toAccept: () => of([CONSUMER, PRIVACY]) });
-      expect(textOf(query(host, 'fieldset[data-legal] legend'))).toBe('Legal documents');
+    it('asks a visitor for no document even while one is published: the confirm page asks it', async () => {
+      const { fixture, host, api, legal } = await render({ toAccept: () => of([CONSUMER]) });
+      expect(legal.toAccept).not.toHaveBeenCalled();
+      expect(host.querySelector('fieldset[data-legal]')).toBeNull();
       await fillVisitor(fixture, host);
 
       press(host, 'Create account');
       await settle(fixture);
-      expect(api.register).not.toHaveBeenCalled();
-      expect(lines(host)).toEqual([
-        "Your account can't be created yet:",
-        'Tick the box for the Consumer terms.',
-        'Tick the box for the Privacy Policy.',
-      ]);
-
-      tick(host, 'Placeholder sentence for the Consumer terms.');
-      tick(host, 'Placeholder sentence for the Privacy Policy.');
-      await settle(fixture);
-      press(host, 'Create account');
-      await settle(fixture);
-      expect(api.register.mock.calls[0][0]).toStrictEqual({
-        ...VISITOR_BODY,
-        legalDocumentIds: ['consumer-1', 'privacy-1'],
-      });
+      expect(api.register.mock.calls[0][0]).toStrictEqual(VISITOR_BODY);
     });
 
     it('says it is signing you up while the server works, with the ellipsis character', async () => {
@@ -679,7 +654,7 @@ describe('TrainSignUpPage', () => {
   });
 
   describe('someone signed in', () => {
-    it('signs up with the account’s own email and no password, asking for neither', async () => {
+    it('signs up with the account’s own email, asking for no email and no password', async () => {
       const { fixture, host, api } = await render({ user: MEMBER });
 
       expect(textOf(host.querySelector('h1'))).toBe('Sign up to train.');
@@ -703,11 +678,38 @@ describe('TrainSignUpPage', () => {
         lastName: 'Sample',
         email: 'member@example.test',
         birthDate: '1990-03-27',
-        password: null,
         website: '',
         legalDocumentIds: [],
         formStamp: 'stamp-1',
       });
+    });
+
+    it('asks someone signed in for each published document to be ticked, and sends the ones ticked', async () => {
+      const { fixture, host, api, legal } = await render({
+        user: MEMBER,
+        toAccept: () => of([CONSUMER, PRIVACY]),
+      });
+      expect(legal.toAccept).toHaveBeenCalledWith('Trainee');
+      expect(textOf(query(host, 'fieldset[data-legal] legend'))).toBe('Legal documents');
+      await fillSignedIn(fixture, host);
+
+      press(host, 'Sign up');
+      await settle(fixture);
+      expect(api.register).not.toHaveBeenCalled();
+      expect(lines(host)).toEqual([
+        "You can't sign up yet:",
+        'Tick the box for the Consumer terms.',
+        'Tick the box for the Privacy Policy.',
+      ]);
+
+      tick(host, 'Placeholder sentence for the Consumer terms.');
+      tick(host, 'Placeholder sentence for the Privacy Policy.');
+      await settle(fixture);
+      press(host, 'Sign up');
+      await settle(fixture);
+      expect(api.register.mock.calls[0][0]).toStrictEqual(
+        expect.objectContaining({ legalDocumentIds: ['consumer-1', 'privacy-1'] }),
+      );
     });
 
     it('asks only for the names and the date of birth before sending, as a sign-up, not an account', async () => {
@@ -725,7 +727,7 @@ describe('TrainSignUpPage', () => {
       ]);
     });
 
-    it('treats a session that ended by itself as a visitor’s: the email and passwords are asked and sent', async () => {
+    it('treats a session that ended by itself as a visitor’s: the email is asked and sent', async () => {
       const { fixture, host, api } = await render({ user: MEMBER, ended: true });
 
       expect(textOf(host.querySelector('h1'))).toBe('Create your account.');
@@ -733,7 +735,7 @@ describe('TrainSignUpPage', () => {
       expect(host.querySelector('.auth--embedded')).toBeNull();
       expect(textOf(submit(host))).toBe('Create account');
 
-      // fillVisitor fails if Email, Password or Confirm password is not drawn.
+      // fillVisitor fails if Email is not drawn.
       await fillVisitor(fixture, host);
       press(host, 'Create account');
       await settle(fixture);
@@ -760,13 +762,18 @@ describe('TrainSignUpPage', () => {
           ?.parentElement?.closest('[role="status"]'),
       ).toBeNull();
       expect(textOf(answer.querySelector('h2'))).toBe('Check your email');
-      expect(textOf(answer)).toContain(
-        'We sent a link to nour@example.test. Open it to finish signing up.',
-      );
-      expect(textOf(answer)).toContain(
-        'The link works for one day. This week’s places go to the people who open their link first.',
-      );
-      expect(links(answer)).toEqual([['Return to sign in', '/auth/sign-in']]);
+      // One screen whatever the server did (T2b): it answers every address alike.
+      expect(
+        Array.from(answer.querySelectorAll('[role="status"] > *')).map((line) => textOf(line)),
+      ).toEqual([
+        'Check your email',
+        'We sent a message to nour@example.test.',
+        'No email after a few minutes? You may already have an account: sign in, or send the link again.',
+      ]);
+      // Signing in brings the person back to the form, to sign up with the account they have.
+      expect(links(answer)).toEqual([
+        ['Return to sign in', '/auth/sign-in?returnUrl=%2Ftrain%2Fsign-up'],
+      ]);
       expect(host.querySelector('form')).toBeNull();
       expect(document.activeElement).toBe(answer.querySelector('h2'));
     });
@@ -798,9 +805,11 @@ describe('TrainSignUpPage', () => {
 
       const answer = query(host, '[data-registered]');
       expect(textOf(answer.querySelector('h2'))).toBe('Email is off on this server');
+      // Nothing says an account was made: the server answers an address with one alike (T2b).
       expect(textOf(answer)).toContain(
-        'Your account for nour@example.test is created, but this server sends no email, so the confirmation link you need to sign in can’t reach you.',
+        'This server sends no email, so the link that finishes signing up can’t reach nour@example.test.',
       );
+      expect(textOf(answer)).not.toContain('created');
       expect(textOf(answer)).toContain(
         'If you were given a sign-in for this server, use that instead.',
       );
@@ -821,7 +830,7 @@ describe('TrainSignUpPage', () => {
 
       expect(links(query(host, '[data-registered]'))).toEqual([
         ['Open development confirmation', link],
-        ['Return to sign in', '/auth/sign-in'],
+        ['Return to sign in', '/auth/sign-in?returnUrl=%2Ftrain%2Fsign-up'],
       ]);
     });
 
@@ -947,7 +956,6 @@ describe('TrainSignUpPage', () => {
             errors: {
               FirstName: ['First name has a character that is not allowed.'],
               Email: ['Use an email address you can open.'],
-              Identity: ['Passwords must have at least one non alphanumeric character.'],
             },
           },
         }),
@@ -958,21 +966,11 @@ describe('TrainSignUpPage', () => {
       expect(field(host, 'First name').getAttribute('aria-invalid')).toBe('true');
       expect(under(host, 'Last name')).toBe('');
       expect(under(host, 'Email')).toBe('Use an email address you can open.');
-      expect(under(host, 'Password')).toBe(
-        'Passwords must have at least one non alphanumeric character.',
-      );
 
       fill(host, 'First name', 'Noura');
       await settle(fixture);
       expect(under(host, 'First name')).toBe('');
       expect(under(host, 'Email')).toBe('Use an email address you can open.');
-
-      fill(host, 'Password', 'Correct-horse-9!');
-      await settle(fixture);
-      // The help is back under the password once its message goes.
-      expect(under(host, 'Password')).toBe(
-        'At least 12 characters with upper, lower, number, and symbol.',
-      );
       // One field the server refused is still wrong, so the summary still says so (V11).
       expect(lines(host)).toEqual(['Check the fields marked above.']);
 
@@ -981,40 +979,18 @@ describe('TrainSignUpPage', () => {
       expect(lines(host)).toEqual([]);
     });
 
-    it('keeps a sentence that did not come from the fields when the last field is corrected (V11)', async () => {
-      const { fixture, host } = await refusedWith(
-        new HttpErrorResponse({
-          status: 400,
-          error: { errors: { FirstName: ['First name has a character that is not allowed.'] } },
+    it('ignores a field the form no longer draws, keeping the summary to the fields it has', async () => {
+      // A server older than T2a may still name the password: nothing here can be corrected for it.
+      const { host } = await refusedWith(
+        fieldsRefused({
+          FirstName: ['First name has a character that is not allowed.'],
+          Password: ['Passwords must be at least 12 characters.'],
         }),
       );
-      // Sent again with passwords that differ: the page's own sentence replaces the fields' one.
-      fill(host, 'Confirm password', 'Another-horse-9!');
-      press(host, 'Create account');
-      await settle(fixture);
-      expect(lines(host)).toEqual(['Passwords do not match.']);
 
-      // The last field the server refused is corrected; the sentence that replaced its own stays.
-      fill(host, 'First name', 'Noura');
-      await settle(fixture);
-      expect(under(host, 'First name')).toBe('');
-      expect(lines(host)).toEqual(['Passwords do not match.']);
-    });
-
-    it('offers sign-in and a password reset for an email that has an account, and clears the passwords', async () => {
-      const { host } = await refusedWith(refusal(409, 'existing_account_sign_in_required'));
-
-      expect(textOf(summary(host).querySelector('span'))).toBe(
-        'An account already uses this email. Sign in with it, then sign up from there. If you already signed up here, open the link in the email we sent you; if that link has stopped working, ask for a new one on the sign-in page.',
-      );
-      expect(links(summary(host))).toEqual([
-        ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain%2Fsign-up'],
-        ['Reset your password', '/auth/forgot-password'],
-      ]);
-      expect(field(host, 'Password').value).toBe('');
-      expect(field(host, 'Confirm password').value).toBe('');
-      expect(field(host, 'Email').value).toBe('nour@example.test');
-      expect(document.activeElement).toBe(summary(host));
+      expect(under(host, 'First name')).toBe('First name has a character that is not allowed.');
+      expect(host.querySelector('input[type="password"]')).toBeNull();
+      expect(host.textContent).not.toContain('Passwords must be at least 12 characters.');
     });
 
     it('signs the wrong account out on request and reads the sign-up again as a visitor', async () => {
@@ -1125,12 +1101,13 @@ describe('TrainSignUpPage', () => {
           () => of([replaced, PRIVACY]),
         ),
         register: () => throwError(() => refusal(409, 'legal_acceptance_required')),
+        user: MEMBER,
       });
-      await fillVisitor(fixture, host);
+      await fillSignedIn(fixture, host);
       tick(host, 'Placeholder sentence for the Consumer terms.');
       await settle(fixture);
 
-      press(host, 'Create account');
+      press(host, 'Sign up');
       await settle(fixture);
 
       expect(api.register).toHaveBeenCalledWith(
@@ -1182,17 +1159,13 @@ describe('TrainSignUpPage', () => {
       expect(host.querySelector('form')).not.toBeNull();
     });
 
-    // The signed-in form sends no password, so a refusal naming the password or the email means the
-    // server saw no session (it ended on another device, or ran out with the page left open).
-    describe('of a signed-in form, for a field it does not draw', () => {
-      const NO_PASSWORD = fieldsRefused({
-        Password: ['A password is required for a new account.'],
-      });
-
+    // A signed-in form answered as a visitor's (202, not joined), or refused for the email it does not
+    // draw, means the server saw no session (it ended on another device, or ran out with the page open).
+    describe('of a signed-in form, answered as a visitor’s', () => {
       it('reads the session again and, signed out, becomes a visitor’s form keeping the names and date of birth', async () => {
         const { fixture, host, api, auth } = await render({
           user: MEMBER,
-          register: () => throwError(() => NO_PASSWORD),
+          register: () => of(REGISTERED),
         });
         // Read again, the session is gone.
         auth.initialize.mockImplementation(() => {
@@ -1220,6 +1193,8 @@ describe('TrainSignUpPage', () => {
           ),
         ).toEqual(['27', '3', '1990']);
         expect(field(host, 'Email').value).toBe('');
+        // Nothing was signed up, so the page does not say to check the email.
+        expect(host.querySelector('[data-registered]')).toBeNull();
         expect(textOf(summary(host).querySelector('span'))).toBe(
           'You were signed out, so this form now creates a new account. To sign up with the account you have, sign in again.',
         );
@@ -1227,30 +1202,41 @@ describe('TrainSignUpPage', () => {
           ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain%2Fsign-up'],
           ['Reset your password', '/auth/forgot-password'],
         ]);
-        // The server's word was about the form it took for a new account, not this one's empty box.
-        expect(under(host, 'Password')).toBe(
-          'At least 12 characters with upper, lower, number, and symbol.',
-        );
         expect(document.activeElement).toBe(summary(host));
       });
 
-      it.each([
-        ['the password', NO_PASSWORD],
-        ['the email', fieldsRefused({ Email: ['Enter an email address.'] })],
-      ])(
-        'asks to try again when a form refused for %s finds the session still there',
-        async (_field, error) => {
-          const { host, api, auth } = await refusedWith(error, { user: MEMBER });
+      it('asks to try again when a visitor’s answer finds the session still there', async () => {
+        const { fixture, host, api, auth } = await render({
+          user: MEMBER,
+          register: () => of(REGISTERED),
+        });
+        await fillSignedIn(fixture, host);
 
-          expect(auth.initialize).toHaveBeenCalledWith(true);
-          expect(api.status).toHaveBeenCalledTimes(2);
-          expect(textOf(host.querySelector('h1'))).toBe('Sign up to train.');
-          expect(lines(host)).toEqual(['You couldn’t be signed up. Try again.']);
-          expect(links(summary(host))).toEqual([]);
-          expect(() => field(host, 'Email')).toThrow();
-          expect(document.activeElement).toBe(summary(host));
-        },
-      );
+        press(host, 'Sign up');
+        await settle(fixture);
+
+        expect(auth.initialize).toHaveBeenCalledWith(true);
+        expect(api.status).toHaveBeenCalledTimes(2);
+        expect(textOf(host.querySelector('h1'))).toBe('Sign up to train.');
+        expect(host.querySelector('[data-registered]')).toBeNull();
+        expect(lines(host)).toEqual(['You couldn’t be signed up. Try again.']);
+        expect(document.activeElement).toBe(summary(host));
+      });
+
+      it('asks to try again when a form refused for the email finds the session still there', async () => {
+        const { host, api, auth } = await refusedWith(
+          fieldsRefused({ Email: ['Enter an email address.'] }),
+          { user: MEMBER },
+        );
+
+        expect(auth.initialize).toHaveBeenCalledWith(true);
+        expect(api.status).toHaveBeenCalledTimes(2);
+        expect(textOf(host.querySelector('h1'))).toBe('Sign up to train.');
+        expect(lines(host)).toEqual(['You couldn’t be signed up. Try again.']);
+        expect(links(summary(host))).toEqual([]);
+        expect(() => field(host, 'Email')).toThrow();
+        expect(document.activeElement).toBe(summary(host));
+      });
 
       it('keeps a refusal of a field it draws under that field, without reading the session again', async () => {
         const { host, api, auth } = await refusedWith(
