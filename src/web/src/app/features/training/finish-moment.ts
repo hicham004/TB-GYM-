@@ -35,10 +35,19 @@ export interface FinishCount {
   readonly format: (value: number) => string;
 }
 
+/**
+ * The sets logged, as the summary shows them: "3 / 3" for a program's workout, whose sets were set out
+ * for it, and "3" for a workout of one's own, whose every set was the person's own (trainee fix plan T5a).
+ */
+export function finishSetsFigure(logged: number, total: number, own: boolean): string {
+  return own ? String(logged) : `${logged} / ${total}`;
+}
+
 /** What each number counts to, from the summary's fields (a number or a string on the wire). */
 export function planFinishCounts(
   summary: WorkoutFinishSummaryView,
   formats: FinishFormats,
+  own = false,
 ): FinishCount[] {
   const total = Number(summary.totalSetCount);
   return [
@@ -53,7 +62,7 @@ export function planFinishCounts(
       to: Number(summary.completedSetCount),
       duration: 900,
       // One text node holds both figures, so only the first moves inside it.
-      format: (value) => `${Math.round(value)} / ${total}`,
+      format: (value) => finishSetsFigure(Math.round(value), total, own),
     },
     {
       stat: 'records',
@@ -82,6 +91,7 @@ export function playFinishMoment(
   summary: WorkoutFinishSummaryView,
   motion: Motion,
   formats: FinishFormats,
+  own = false,
 ): void {
   const panel = host.querySelector<HTMLElement>('.finish-summary');
   if (!panel) return;
@@ -105,7 +115,7 @@ export function playFinishMoment(
     ),
   );
   const seen = new Map<FinishCount['stat'], number>();
-  for (const count of planFinishCounts(summary, formats)) {
+  for (const count of planFinishCounts(summary, formats, own)) {
     const index = seen.get(count.stat) ?? 0;
     seen.set(count.stat, index + 1);
     const number = panel.querySelectorAll<HTMLElement>(

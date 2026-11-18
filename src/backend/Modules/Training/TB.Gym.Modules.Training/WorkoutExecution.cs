@@ -220,7 +220,14 @@ public sealed class WorkoutExecution : TenantEntity
         bool isCompleted,
         string? clientNote)
     {
-        GetSet(performanceId).RecordActual(
+        var set = GetSet(performanceId);
+        // TRN-033 (T5a): on a workout of one's own a tick holds reps or a weight; a program's mobility tick stays valid.
+        if (IsOwn && isCompleted && repetitions is null && load is null)
+        {
+            throw new ArgumentException(OwnWorkoutRule.NothingTypedRefusal);
+        }
+
+        set.RecordActual(
             repetitions,
             load,
             loadUnit,

@@ -1227,7 +1227,10 @@ reps but not the load, which the coach wrote for another lift, and its Target li
 logged set keeps what was logged, typing wins over all of it, and the row shows exactly what ✓ sends; last
 time's numbers stay on screen as a reference. A last time + step set (TRN-032) is the one exception for
 reps: its reps box starts empty, taking neither the prescribed reps nor last time's, and ✓ with it empty
-says "Type your reps first." and sends nothing; its load starts as any set's. The workout's kg or lb
+says "Type your reps first." and sends nothing; its load starts as any set's. In a workout of one's own
+(trainee fix plan T5a) a set that last time has nothing for starts from the nearest set logged above it on the
+exercise, its load again only in the workout's unit; while its boxes hold that set's numbers the line beside them
+reads "Same as set 1" instead of "Last time —", and sets not touched below a set just logged pick it up. The workout's kg or lb
 choice (v3) starts on the unit tapped in this workout, else the prescribed unit, else the unit of this
 workout's last logged load, else the unit last time's loads brought into the sets, else the account's unit
 once chosen (CLI-017), else on neither (TRN-016). The first unit a person picks in a workout while their
@@ -1238,7 +1241,7 @@ unit, the coach's load only when written in it, else last time's on the set in i
 and pounds are never converted, so choosing back brings the coach's number back; the player says when the
 coach's loads are in the other unit, every load names its unit, and the choice holds for that workout
 through every reload. Last time's set stays beside each set on a phone too. Web only: the server records
-what it is sent.
+what it is sent, except a tick with nothing typed on a workout of one's own (TRN-033).
 
 **TRN-030** Share cards of records and programs (R6.1a, M9; the owner's decision of 2026-10-11). A client
 may turn a personal record from a workout's finish summary (TRN-019) or a finished program into a picture
@@ -1302,7 +1305,9 @@ answers 409 `exercise_library_empty`, "TB Gym hasn't added any exercises yet, so
 soon.", after the unfinished one's answer and before the day's count, with nothing stored. While it runs the client adds exercises in use in the house's pool (LIB-006), each its own prescribed one,
 locked, with its demos read from the pool (MED-017), adds empty sets, logs them through the set route (typed
 weights only, each with its unit, TRN-016), and takes away an exercise with its sets, unless a note names it, or an
-exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). Every write asks Training
+exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). A set ticked done with neither
+reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with
+nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Every write asks Training
 again and the workout's version. It is finished through the finish route, even with nothing logged, and is then
 as frozen as a program's workout (TRN-012). Its name is "Workout" and its day the house's day it started. It counts
 in history, records (TRN-019, the coach's read and Coach Today's too), last time (TRN-029), the finish summary a
@@ -1320,7 +1325,13 @@ nothing prescribed, and the workout triggers refuse any other shape. The house k
 screen (notes plan N9b3) a self-directed trainee's Today and Training offer "Start a workout", Today "Carry on" while one
 is unfinished, and history "Start from this workout"; the player shows nothing prescribed, its sets starting at last
 time's numbers in the unit the workout shows (TRN-029, which nothing prescribed leaves open; once known, the unit holds
-for every set as a chosen one does), and asks before a finish with nothing logged. The server answers every refusal.
+for every set as a chosen one does), and asks before a finish with nothing logged. Since T5a ✓ with neither reps nor
+a weight says "Type your reps first." and sends nothing; a weight more than twice last time's heaviest set of the
+exercise and at least 10 kg or 20 lb above it, in its own unit, is asked about first ("Is that right?", Log it or Fix
+it), unless a set already logged on it in this workout holds as much; the player opens on the exercise the exercise
+page added, else the first with work left, else the last, the picker landing on the first it added; an empty workout
+gives the accent to Add an exercise; and the finish summary has no "SESSION COMPLETE", no name line for "Workout"
+and counts the sets logged alone. The server answers every refusal.
 
 **TRN-034** The house's programs and Start (notes plan N9c3; decisions 29 and 30, and the fix of 11 Nov 2026: a long
 program is written as blocks). The house's Owner or Coach offers a published program to its self-directed trainees

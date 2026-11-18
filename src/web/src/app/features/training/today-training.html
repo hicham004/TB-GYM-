@@ -53,16 +53,21 @@
   </p>
   @if (finishSummary(); as summary) {
     <section class="finish-summary" aria-label="Workout summary" i18n-aria-label>
-      <p class="eyebrow" i18n>SESSION COMPLETE</p>
+      <!-- A workout of one's own was no session set out for it, and its name is only "Workout" (T5a). -->
+      @if (!finishedOwn()) {
+        <p class="eyebrow" i18n>SESSION COMPLETE</p>
+      }
       <h2 i18n>Workout <em>done.</em></h2>
-      <p dir="auto">{{ finishedWorkoutName() }}</p>
+      @if (finishedNameLine(); as name) {
+        <p dir="auto">{{ name }}</p>
+      }
       <div class="summary-stats">
         <div data-stat="time">
           <strong>{{ clockLabel(summary.durationSeconds) }}</strong
           ><span i18n>time</span>
         </div>
         <div data-stat="sets">
-          <strong>{{ summary.completedSetCount }} / {{ summary.totalSetCount }}</strong
+          <strong>{{ setsFigure(summary) }}</strong
           ><span i18n>sets logged</span>
         </div>
         <div data-stat="records">
@@ -341,12 +346,18 @@
                         [attr.data-set-id]="set.performanceId"
                       >
                         <span class="set-number">{{ setIndex + 1 }}</span
-                        ><!-- Last time's set stays beside it on a phone too (TRN-029, WEA-7). -->
-                        <span class="set-previous"
-                          ><span class="set-previous-label" i18n>Last time</span>&ngsp;{{
-                            previousLabel(priorSet)
-                          }}</span
-                        >
+                        ><!-- Last time's set stays beside it on a phone too (TRN-029, WEA-7); a set
+                             of one's own holding the set above's numbers says so instead (T5a). -->
+                        @let copied = copiedFrom(workout, exercise, set, draft);
+                        @if (copied) {
+                          <span class="set-previous set-copied">{{ copied }}</span>
+                        } @else {
+                          <span class="set-previous"
+                            ><span class="set-previous-label" i18n>Last time</span>&ngsp;{{
+                              previousLabel(priorSet)
+                            }}</span
+                          >
+                        }
                         @if (collapsed(set) || workout.status === 'Completed') {
                           <span class="logged-set"
                             >{{ set.actualLoad ?? '—' }}
@@ -443,9 +454,11 @@
                                   inputmode="numeric"
                                   aria-label="Actual repetitions"
                                   i18n-aria-label
-                                  [attr.aria-invalid]="repsAsked(set, draft) || null"
+                                  [attr.aria-invalid]="repsAsked(workout, set, draft) || null"
                                   [attr.aria-describedby]="
-                                    repsAsked(set, draft) ? 'set-error-' + set.performanceId : null
+                                    repsAsked(workout, set, draft)
+                                      ? 'set-error-' + set.performanceId
+                                      : null
                                   "
                                   [ngModel]="
                                     draft
@@ -479,7 +492,7 @@
                               !set.performanceId ||
                               savingSetIds().has(set.performanceId)
                             "
-                            (click)="logSet(workout, set, $event)"
+                            (click)="logSet(workout, exercise, set, $event)"
                             i18n
                           >
                             Log set
@@ -714,9 +727,11 @@
               }
             }
             @if (own && !readOnly) {
+              <!-- The one thing to do in an empty workout takes the accent (T5a). -->
               <button
                 type="button"
                 class="own-add"
+                [class.own-add-first]="!workout.exercises.length"
                 data-add-exercise
                 aria-haspopup="dialog"
                 [disabled]="workout.exercises.length >= exerciseLimit"
@@ -784,13 +799,28 @@
               }
             </footer>
           }
+          <!-- One accent ends the exercise (T5a, V5): Next while there is a next exercise, with Finish
+               grey before it, else Finish. An empty workout's accent is Add an exercise. -->
+          @let hasNext = activeExerciseIndex() < workout.exercises.length - 1;
           <div class="player-actions">
             @if (activeExerciseIndex() > 0) {
               <button type="button" (click)="showExercise(activeExerciseIndex() - 1)" i18n>
                 Previous exercise
               </button>
             }
-            @if (activeExerciseIndex() < workout.exercises.length - 1) {
+            @if (workout.workoutExecutionId && workout.status !== 'Completed') {
+              <button
+                type="button"
+                class="finish-button"
+                [class.finish-quiet]="hasNext || !workout.exercises.length"
+                [disabled]="busy()"
+                (click)="requestFinish(workout)"
+                i18n
+              >
+                Finish workout
+              </button>
+            }
+            @if (hasNext) {
               <button
                 type="button"
                 class="next-button"
@@ -801,17 +831,6 @@
                   aria-hidden="true"
                   >→</span
                 >
-              </button>
-            }
-            @if (workout.workoutExecutionId && workout.status !== 'Completed') {
-              <button
-                type="button"
-                class="finish-button"
-                [disabled]="busy()"
-                (click)="requestFinish(workout)"
-                i18n
-              >
-                Finish workout
               </button>
             }
           </div>
@@ -944,12 +963,13 @@
   />
 </ng-template>
 
-<!-- A workout of one's own: the question before something logged is taken away. -->
+<!-- A workout of one's own: the question before something logged is taken away, or a far-off load is
+     logged (T5a). -->
 <ng-template #removeDialog let-dialog>
   <app-confirm
     [message]="removeMessage()"
     [confirmLabel]="removeConfirm()"
-    [cancelLabel]="removeCancel"
+    [cancelLabel]="removeCancel()"
     (answer)="dialog.close($event)"
   />
 </ng-template>

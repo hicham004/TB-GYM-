@@ -2683,3 +2683,191 @@ describe('TodayTraining, a program’s workout in the words of who reads it (T3b
     expect(textOf(query(unknown.host, 'app-empty-state p'))).toBe('Your access is paused.');
   });
 });
+
+/**
+ * Trainee fix plan T5a changed the player of a workout of one's own; a program's workout, a coach's
+ * client's, keeps how it logs, opens and finishes. Only the one accent at the end of an exercise is
+ * shared (item 6).
+ */
+describe('TodayTraining, a program’s workout through the player’s basics (trainee fix plan T5a)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** Back squat, then Row, each with one set. */
+  function twoExercises(squat: Partial<ClientSetView> = {}): ClientTrainingDayResult {
+    return day({
+      workouts: [
+        workout({
+          exercises: [
+            exercise({ sets: [set(squat)] }),
+            exercise({
+              prescriptionId: 'prescription-row',
+              performanceId: 'exercise-performance-2',
+              prescribedExerciseId: 'exercise-3',
+              prescribedExerciseName: 'Row',
+              actualExerciseId: 'exercise-3',
+              actualExerciseName: 'Row',
+              sets: [
+                set({ prescriptionId: 'prescription-row-1', performanceId: 'performance-row-1' }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+  }
+
+  const shown = (host: HTMLElement) => [
+    textOf(query(host, '.workout-exercise .eyebrow')),
+    textOf(query(host, '.workout-exercise h2')),
+  ];
+  const actions = (host: HTMLElement) =>
+    Array.from(host.querySelectorAll('.player-actions button')).map((item) => textOf(item));
+
+  it('keeps its finish screen: SESSION COMPLETE, the session’s name and n / m', async () => {
+    const { fixture, host } = await render({ completeMyWorkout: finishedWith() });
+    press(host, 'Log set');
+    await settle(fixture);
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(host, 'Confirm finish');
+    await settle(fixture);
+
+    const summary = query<HTMLElement>(host, '.finish-summary');
+    expect(Array.from(summary.querySelectorAll(':scope > p')).map((line) => textOf(line))).toEqual([
+      'SESSION COMPLETE',
+      'Lower A',
+    ]);
+    expect(query(summary, ':scope > p').classList).toContain('eyebrow');
+    expect(textOf(query(summary, 'h2'))).toBe('Workout done.');
+    expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1 / 1');
+  });
+
+  it('opens on the first exercise even when it is all logged', async () => {
+    const { host } = await render(
+      {},
+      twoExercises({
+        isCompleted: true,
+        actualRepetitions: 6,
+        actualLoad: 60,
+        actualLoadUnit: 'Kilogram',
+      }),
+    );
+
+    expect(shown(host)).toEqual(['EXERCISE 1 OF 2', 'Back squat']);
+  });
+
+  it('ends each exercise with one accent: Finish grey before Next, and the accent on the last', async () => {
+    const { fixture, host } = await render({}, twoExercises());
+
+    expect(actions(host)).toEqual(['Finish workout', 'Next exercise →']);
+    expect(button(host, 'Finish workout').classList).toContain('finish-quiet');
+
+    press(host, 'Next exercise →');
+    await settle(fixture);
+
+    expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Row']);
+    expect(actions(host)).toEqual(['Previous exercise', 'Finish workout']);
+    expect(button(host, 'Finish workout').classList).not.toContain('finish-quiet');
+  });
+
+  it('logs a set with nothing typed, which means something on a program’s set', async () => {
+    const { fixture, host, api } = await render(
+      {},
+      day({
+        workouts: [
+          workout({
+            exercises: [
+              exercise({
+                sets: [
+                  set({
+                    prescribedLoad: null,
+                    prescribedLoadUnit: null,
+                    prescribedRepetitionsMinimum: null,
+                    prescribedRepetitionsMaximum: null,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(field(host, 'Actual repetitions').value).toBe('');
+    expect(field(host, 'Actual load').value).toBe('');
+
+    press(host, 'Log set');
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+      'execution-1',
+      'performance-1',
+      expect.objectContaining({ repetitions: null, load: null, isCompleted: true }),
+    );
+    expect(host.textContent).not.toContain('Type your reps first.');
+  });
+
+  it('starts a set below a logged one empty, with last time’s line, and asks nothing of a load far off', async () => {
+    const open = {
+      prescribedLoad: null,
+      prescribedLoadUnit: null,
+      prescribedRepetitionsMinimum: null,
+      prescribedRepetitionsMaximum: null,
+    };
+    const { fixture, host, api } = await render(
+      {},
+      day({
+        workouts: [
+          workout({
+            exercises: [
+              exercise({
+                previousPerformance: {
+                  date: '2026-08-18',
+                  bestLoad: 57.5,
+                  unit: 'Kilogram',
+                  repetitions: 7,
+                  rpe: 8,
+                  sets: [{ position: 1, repetitions: 7, load: 57.5, loadUnit: 'Kilogram', rpe: 8 }],
+                },
+                sets: [
+                  set({
+                    ...open,
+                    isCompleted: true,
+                    actualRepetitions: 7,
+                    actualLoad: 60,
+                    actualLoadUnit: 'Kilogram',
+                  }),
+                  set({
+                    ...open,
+                    prescriptionId: 'prescription-2',
+                    performanceId: 'performance-2',
+                    position: 2,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    const second = query<HTMLElement>(host, '.set-card[data-set-id="performance-2"]');
+    expect(textOf(query(second, '.set-previous'))).toBe('Last time —');
+    expect(field(second, 'Actual repetitions').value).toBe('');
+    expect(field(second, 'Actual load').value).toBe('');
+
+    fill(second, 'Actual load', '800');
+    fill(second, 'Actual repetitions', '1');
+    await settle(fixture);
+    press(second, 'Log set');
+    await settle(fixture);
+
+    expect(dialog()).toBeNull();
+    expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+      'execution-1',
+      'performance-2',
+      expect.objectContaining({ repetitions: 1, load: 800, loadUnit: 'Kilogram' }),
+    );
+  });
+});

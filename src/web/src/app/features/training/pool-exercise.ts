@@ -197,17 +197,23 @@ export class PoolExercise {
       let started: OwnWorkoutView | null = null;
       try {
         let workout: OwnWorkoutView;
+        let row: string | null;
         try {
           await owner.wait(this.csrf.refresh());
           if (!unfinished) started = await owner.wait(firstValueFrom(this.ownApi.start()));
-          workout = await this.addWithSet(owner, (unfinished ?? started)!, exercise);
+          ({ workout, row } = await this.addWithSet(owner, (unfinished ?? started)!, exercise));
         } catch (error) {
           if (owner.current) await this.refused(owner, error, exercise, unfinished, started);
           return;
         }
+        // The player opens on the exercise just added (T5a); a workout started with it holds only it.
+        const queryParams =
+          unfinished && row
+            ? { sessionId: workout.workoutExecutionId, exercise: row }
+            : { sessionId: workout.workoutExecutionId };
         // A player that could not be opened is said by the app's own toast (D5), with Try again.
         const opened = await this.router
-          .navigate(['/training/today'], { queryParams: { sessionId: workout.workoutExecutionId } })
+          .navigate(['/training/today'], { queryParams })
           .catch(() => false);
         // Still here: a next press adds to the workout that now runs.
         if (!opened && owner.current) this.unfinished.set(workout);
@@ -217,12 +223,15 @@ export class PoolExercise {
     });
   }
 
-  /** The exercise into the workout, with one empty set when the server added none (TRN-033). */
+  /**
+   * The exercise into the workout, with one empty set when the server added none (TRN-033), and the row it
+   * added, which the player opens on.
+   */
   private async addWithSet(
     owner: TenantOperation,
     workout: OwnWorkoutView,
     exercise: PoolExerciseView,
-  ): Promise<OwnWorkoutView> {
+  ): Promise<{ workout: OwnWorkoutView; row: string | null }> {
     const before = new Set(workout.exercises.map((item) => item.performanceId));
     const added = await owner.wait(
       firstValueFrom(
@@ -233,17 +242,21 @@ export class PoolExercise {
     const row = added.exercises
       .filter((item) => item.exerciseId === exercise.id && !before.has(item.performanceId))
       .at(-1);
-    if (!row || row.sets.length > 0) return added;
+    const result = { workout: added, row: row?.performanceId ?? null };
+    if (!row || row.sets.length > 0) return result;
     try {
-      return await owner.wait(
-        firstValueFrom(
-          this.ownApi.addSet(added.workoutExecutionId, row.performanceId, Number(added.version)),
+      return {
+        ...result,
+        workout: await owner.wait(
+          firstValueFrom(
+            this.ownApi.addSet(added.workoutExecutionId, row.performanceId, Number(added.version)),
+          ),
         ),
-      );
+      };
     } catch {
       // The exercise is in, and the player offers Add set: it opens all the same.
       owner.check();
-      return added;
+      return result;
     }
   }
 

@@ -342,6 +342,7 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
         1,
       );
       expect(ownApi.addSet).toHaveBeenCalledExactlyOnceWith('own-new', 'own-exercise-new', 2);
+      // A workout started with it holds only it: no row is named (T5a).
       expect(navigate).toHaveBeenCalledExactlyOnceWith(['/training/today'], {
         queryParams: { sessionId: 'own-new' },
       });
@@ -380,7 +381,7 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
       });
     });
 
-    it('adds it to the workout not finished yet, saying where it goes, at that workout’s version', async () => {
+    it('adds it to the workout not finished yet, saying where it goes, at that workout’s version, and opens the player on that row (T5a)', async () => {
       const unfinished = ownWorkout({ workoutExecutionId: 'own-1', version: 3 });
       const { host, ownApi, navigate, settle } = await render({
         api: { getMyTrainingToday: vi.fn(() => of(dayWithOwn(unfinished))) },
@@ -398,9 +399,11 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
       expect(ownApi.start).not.toHaveBeenCalled();
       expect(ownApi.addExercise).toHaveBeenCalledExactlyOnceWith('own-1', 'pool-walking-lunge', 3);
       expect(ownApi.addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-new', 4);
+      // The player opens on the exercise just added, not where work was left before it (T5a).
       expect(navigate).toHaveBeenCalledExactlyOnceWith(['/training/today'], {
-        queryParams: { sessionId: 'own-1' },
+        queryParams: { sessionId: 'own-1', exercise: 'own-exercise-new' },
       });
+      expect(url()).toBe('/training/today?sessionId=own-1&exercise=own-exercise-new');
     });
 
     it('starts a new one when Today’s workout of one’s own is finished', async () => {
@@ -412,7 +415,7 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
       expect(textOf(action(host))).toBe('Start a workout with Walking lunge');
     });
 
-    it('gives a second of the same exercise its own empty set, found among the rows already there', async () => {
+    it('gives a second of the same exercise its own empty set, found among the rows already there, and opens on it (T5a)', async () => {
       const unfinished = ownWorkout({
         workoutExecutionId: 'own-1',
         version: 3,
@@ -420,7 +423,7 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
           ownExerciseView({ performanceId: 'own-lunge-1', exerciseId: 'pool-walking-lunge' }),
         ],
       });
-      const { host, ownApi, settle } = await render({
+      const { host, ownApi, navigate, settle } = await render({
         api: { getMyTrainingToday: vi.fn(() => of(dayWithOwn(unfinished))) },
         own: {
           addExercise: vi.fn(() =>
@@ -450,6 +453,10 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
       await settle();
 
       expect(ownApi.addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-lunge-2', 4);
+      // The second row, the one this press added, never the first of the same exercise.
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/training/today'], {
+        queryParams: { sessionId: 'own-1', exercise: 'own-lunge-2' },
+      });
     });
 
     it('starts one workout when pressed twice before the page redraws, busy until it is in', async () => {

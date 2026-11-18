@@ -1,15 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import type {
+  ClientExerciseView,
   ClientSetView,
   ClientTrainingDayResult,
+  ClientWorkoutView,
+  OwnWorkoutSetView,
   PreviousExercisePerformanceView,
   PreviousSetPerformanceView,
+  TrainingLoadUnit,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
 import {
+  loggedOwnSetView,
+  ownExerciseView,
+  ownSetView,
+  ownWorkoutView,
+} from '../../../testing/own-workout-fixtures';
+import { ownWorkoutAsPlayed } from './own-workout.models';
+import {
   applyWorkoutSetSave,
+  copiedSetNumber,
   effortOutOfRange,
+  farAboveLastTime,
   hasLoadUnitForActualLoad,
+  nothingTyped,
   previousSetFor,
   reconcileWorkoutSetDrafts,
   repsMissing,
@@ -19,6 +33,7 @@ import {
   toRecordSetRequest,
   updateWorkoutSetDraft,
   withWorkoutUnit,
+  type WorkoutSetDrafts,
 } from './workout-set-drafts';
 
 describe('workout set drafts', () => {
@@ -317,6 +332,22 @@ describe('workout set drafts', () => {
       expect(withWorkoutUnit(drafts, day.workouts[0], 'Pound')['set-2']).toBe(drafts['set-2']);
     });
 
+    // T5a's review: a set logged with reps alone while another set's save settles the workout's unit must
+    // still be settled by its own save, so a draft with no load keeps its revision.
+    it('leaves a typed draft with no load as it is, so a save on its way still settles it', () => {
+      const day = trainingDay();
+      let drafts = reconcileWorkoutSetDrafts(day, {});
+      drafts = updateWorkoutSetDraft(drafts, 'set-2', {
+        actualLoad: null,
+        actualLoadUnit: null,
+        actualRepetitions: 12,
+        isCompleted: true,
+      });
+      const typed = drafts['set-2'];
+
+      expect(withWorkoutUnit(drafts, day.workouts[0], 'Kilogram')['set-2']).toBe(typed);
+    });
+
     it('starts from last time’s load in the unit chosen, and leaves logged sets alone', () => {
       const day = trainingDay();
       const exercise = day.workouts[0].exercises[0];
@@ -535,7 +566,343 @@ describe('workout set drafts', () => {
       expect(effort(null, null)).toBeNull();
     });
   });
+
+  /**
+   * Trainee fix plan T5a (TRN-029, TRN-033): with nothing prescribed and nothing last time, a set of
+   * one's own starts from the set logged above it and says so; ✓ asks for something typed, and asks
+   * before a load far above last time.
+   */
+  describe('a set of one’s own (trainee fix plan T5a)', () => {
+    const LOGGED_60_X_8 = loggedOwnSetView({
+      performanceId: 'own-set-1',
+      actualRepetitions: 8,
+      actualLoad: 60,
+    });
+    const second = () => ownSetView({ performanceId: 'own-set-2', position: 2 });
+
+    it('starts a set last time has nothing for from the nearest set logged above it', () => {
+      const day = ownDay([
+        LOGGED_60_X_8,
+        // Logged with neither reps nor a weight: nothing to start from.
+        loggedOwnSetView({
+          performanceId: 'own-set-2',
+          position: 2,
+          actualRepetitions: null,
+          actualLoad: null,
+          actualLoadUnit: null,
+        }),
+        // Saved but not logged: what it holds is never copied.
+        ownSetView({
+          performanceId: 'own-set-3',
+          position: 3,
+          actualRepetitions: 12,
+          actualLoad: 70,
+          actualLoadUnit: 'Kilogram',
+        }),
+        ownSetView({ performanceId: 'own-set-4', position: 4 }),
+      ]);
+
+      const drafts = reconcileWorkoutSetDrafts(day, {});
+
+      expect(drafts['own-set-4']).toMatchObject({
+        actualRepetitions: 8,
+        actualLoad: 60,
+        actualLoadUnit: 'Kilogram',
+        dirty: false,
+      });
+      // The first set has nothing above it: empty, as before.
+      expect(reconcileWorkoutSetDrafts(ownDay([ownSetView()]), {})['own-set-1']).toMatchObject({
+        actualRepetitions: null,
+        actualLoad: null,
+        actualLoadUnit: null,
+      });
+    });
+
+    it('copies the load only in the workout’s unit, and the reps in either', () => {
+      const day = ownDay([LOGGED_60_X_8, second()]);
+      const workout = day.workouts[0];
+
+      expect(
+        reconcileWorkoutSetDrafts(day, {}, new Map([['own-1', 'Kilogram']]))['own-set-2'],
+      ).toMatchObject({ actualRepetitions: 8, actualLoad: 60, actualLoadUnit: 'Kilogram' });
+      // Kilograms are never pounds: in lb the set keeps the reps and waits for a weight.
+      expect(
+        reconcileWorkoutSetDrafts(day, {}, new Map([['own-1', 'Pound']]))['own-set-2'],
+      ).toMatchObject({
+        actualRepetitions: 8,
+        actualLoad: null,
+        actualLoadUnit: 'Pound',
+        dirty: false,
+      });
+      // The kg or lb choice restarts it by the same rule, and back again.
+      const pounds = withWorkoutUnit(reconcileWorkoutSetDrafts(day, {}), workout, 'Pound');
+      expect(pounds['own-set-2']).toMatchObject({
+        actualRepetitions: 8,
+        actualLoad: null,
+        actualLoadUnit: 'Pound',
+        dirty: false,
+      });
+      expect(withWorkoutUnit(pounds, workout, 'Kilogram')['own-set-2']).toMatchObject({
+        actualRepetitions: 8,
+        actualLoad: 60,
+        actualLoadUnit: 'Kilogram',
+        dirty: false,
+      });
+    });
+
+    it('keeps last time at a set’s position over the set above', () => {
+      const day = ownDay(
+        [LOGGED_60_X_8, second(), ownSetView({ performanceId: 'own-set-3', position: 3 })],
+        lastTime([
+          { position: 1, repetitions: 10, load: 50, loadUnit: 'Kilogram', rpe: null },
+          { position: 2, repetitions: 6, load: 55, loadUnit: 'Kilogram', rpe: null },
+        ]),
+      );
+
+      const drafts = reconcileWorkoutSetDrafts(day, {});
+
+      expect(drafts['own-set-2']).toMatchObject({ actualRepetitions: 6, actualLoad: 55 });
+      // Last time had no third set: the one logged above, never set 2's untouched boxes.
+      expect(drafts['own-set-3']).toMatchObject({ actualRepetitions: 8, actualLoad: 60 });
+    });
+
+    it('leaves a program’s set with nothing prescribed and no last time empty, whatever is logged above it', () => {
+      const day = trainingDay();
+      const exercise = day.workouts[0].exercises[0];
+      exercise.sets = exercise.sets.map((set) => ({
+        ...set,
+        prescribedLoad: null,
+        prescribedLoadUnit: null,
+        prescribedRepetitionsMinimum: null,
+        prescribedRepetitionsMaximum: null,
+        actualLoadUnit: null,
+      }));
+      exercise.sets[0] = {
+        ...exercise.sets[0],
+        isCompleted: true,
+        actualRepetitions: 8,
+        actualLoad: 60,
+        actualLoadUnit: 'Kilogram',
+      };
+
+      const drafts = reconcileWorkoutSetDrafts(day, {});
+
+      expect(drafts['set-2']).toMatchObject({
+        actualRepetitions: null,
+        actualLoad: null,
+        actualLoadUnit: null,
+      });
+    });
+
+    it('names the set above whose logged numbers a set holds, until a number differs (copiedSetNumber)', () => {
+      const day = ownDay([LOGGED_60_X_8, second()]);
+      const workout = day.workouts[0];
+      const exercise = workout.exercises[0];
+      const [first, next] = exercise.sets;
+      const drafts = reconcileWorkoutSetDrafts(day, {});
+      const copied = (now: WorkoutSetDrafts, on: ClientWorkoutView = workout) =>
+        copiedSetNumber(on, exercise, next, now['own-set-2']);
+      const typed = (changes: Parameters<typeof updateWorkoutSetDraft>[2]) =>
+        copied(updateWorkoutSetDraft(drafts, 'own-set-2', changes));
+
+      expect(copied(drafts)).toBe(1);
+      // The API's strings are the same numbers.
+      expect(typed({ actualRepetitions: '8', actualLoad: '60' })).toBe(1);
+      // A number typed differently, a weight taken away, or the same weight in the other unit, is no copy.
+      expect(typed({ actualRepetitions: 6 })).toBeNull();
+      expect(typed({ actualLoad: 62.5 })).toBeNull();
+      expect(typed({ actualLoad: null })).toBeNull();
+      expect(typed({ actualLoadUnit: 'Pound' })).toBeNull();
+      // A logged set, a finished workout, a program's workout and a set with no draft say last time.
+      expect(copiedSetNumber(workout, exercise, first, drafts['own-set-1'])).toBeNull();
+      expect(copied(drafts, { ...workout, status: 'Completed' })).toBeNull();
+      expect(copied(drafts, { ...workout, own: false } as ClientWorkoutView)).toBeNull();
+      expect(copiedSetNumber(workout, exercise, next, null)).toBeNull();
+    });
+
+    it('says the copy of a set logged with no weight while the weight stays empty, and never over last time', () => {
+      const bodyweight = ownDay([
+        loggedOwnSetView({ actualRepetitions: 12, actualLoad: null, actualLoadUnit: null }),
+        second(),
+      ]);
+      const workout = bodyweight.workouts[0];
+      const exercise = workout.exercises[0];
+      const drafts = reconcileWorkoutSetDrafts(bodyweight, {});
+
+      expect(drafts['own-set-2']).toMatchObject({ actualRepetitions: 12, actualLoad: null });
+      expect(copiedSetNumber(workout, exercise, exercise.sets[1], drafts['own-set-2'])).toBe(1);
+      expect(
+        copiedSetNumber(
+          workout,
+          exercise,
+          exercise.sets[1],
+          updateWorkoutSetDraft(drafts, 'own-set-2', { actualLoad: 20 })['own-set-2'],
+        ),
+      ).toBeNull();
+
+      // Last time has this set: its line is last time's, even where the numbers match the set above.
+      const remembered = ownDay(
+        [LOGGED_60_X_8, second()],
+        lastTime([{ position: 2, repetitions: 8, load: 60, loadUnit: 'Kilogram', rpe: null }]),
+      );
+      const rememberedExercise = remembered.workouts[0].exercises[0];
+      expect(
+        copiedSetNumber(
+          remembered.workouts[0],
+          rememberedExercise,
+          rememberedExercise.sets[1],
+          reconcileWorkoutSetDrafts(remembered, {})['own-set-2'],
+        ),
+      ).toBeNull();
+    });
+
+    it('finds a set with neither reps nor a weight typed, 0 counting as typed (nothingTyped)', () => {
+      const typed = (actualRepetitions: unknown, actualLoad: unknown) =>
+        nothingTyped({
+          actualRepetitions: actualRepetitions as ClientSetView['actualRepetitions'],
+          actualLoad: actualLoad as ClientSetView['actualLoad'],
+        });
+
+      expect(nothingTyped(null)).toBe(true);
+      expect(nothingTyped(undefined)).toBe(true);
+      expect(
+        [
+          typed(null, null),
+          typed('', ''),
+          typed(undefined, undefined),
+          typed('  ', null),
+          typed(Number.NaN, ''),
+        ],
+        'blank',
+      ).toEqual([true, true, true, true, true]);
+      // A weight alone or reps alone logs; the − stepper's 0 is typed.
+      expect(
+        [
+          typed(0, null),
+          typed(null, 0),
+          typed('0', ''),
+          typed(8, null),
+          typed(null, 20),
+          typed('', '22.5'),
+        ],
+        'typed',
+      ).toEqual([false, false, false, false, false, false]);
+    });
+
+    describe('a load far above last time (farAboveLastTime)', () => {
+      /** Goblet squat, last time as given, with the sets of this workout given. */
+      const exerciseWith = (
+        previous: PreviousExercisePerformanceView | null,
+        sets: OwnWorkoutSetView[] = [ownSetView()],
+      ): ClientExerciseView => ownDay(sets, previous).workouts[0].exercises[0];
+      const far = (
+        exercise: ClientExerciseView,
+        actualLoad: number | string | null,
+        actualLoadUnit: TrainingLoadUnit | null = 'Kilogram',
+      ) => farAboveLastTime(exercise, { actualLoad, actualLoadUnit });
+      const at = (load: number | null, loadUnit: TrainingLoadUnit | null = 'Kilogram') =>
+        lastTime([{ position: 1, repetitions: 5, load, loadUnit, rpe: null }]);
+
+      it('asks past twice last time’s heaviest set and at least 10 kg above it', () => {
+        const squat = exerciseWith(at(80));
+
+        expect(far(squat, 800)).toEqual({ load: 800, heaviest: 80, unit: 'Kilogram' });
+        expect(far(squat, '161')).toEqual({ load: 161, heaviest: 80, unit: 'Kilogram' });
+        // Twice is not more than twice.
+        expect(far(squat, 160)).toBeNull();
+        expect(far(squat, 150)).toBeNull();
+        // Over twice a light weight, but under 10 kg above it: 13 kg after 4 kg is no slip.
+        const light = exerciseWith(at(4));
+        expect(far(light, 13)).toBeNull();
+        expect(far(light, 14)).toEqual({ load: 14, heaviest: 4, unit: 'Kilogram' });
+      });
+
+      it('asks in lb from 20 lb above, in the load’s own unit, and never across units', () => {
+        const pounds = exerciseWith(at(10, 'Pound'));
+
+        expect(far(pounds, 29, 'Pound')).toBeNull();
+        expect(far(pounds, 30, 'Pound')).toEqual({ load: 30, heaviest: 10, unit: 'Pound' });
+        // Nothing is converted: last time's 80 kg says nothing of 800 lb, nor its 10 lb of 800 kg.
+        expect(far(exerciseWith(at(80)), 800, 'Pound')).toBeNull();
+        expect(far(pounds, 800, 'Kilogram')).toBeNull();
+      });
+
+      it('asks nothing with no weight last time, nor with no load or no unit in the box', () => {
+        expect(far(exerciseWith(null), 800)).toBeNull();
+        expect(far(exerciseWith(at(0)), 800)).toBeNull();
+        expect(far(exerciseWith(at(null, null)), 800)).toBeNull();
+        const squat = exerciseWith(at(80));
+        expect(far(squat, 800, null)).toBeNull();
+        expect(far(squat, null)).toBeNull();
+        expect(far(squat, '')).toBeNull();
+        expect(farAboveLastTime(squat, null)).toBeNull();
+      });
+
+      it('reads last time’s heaviest set, else its best load in the same unit when it has no sets', () => {
+        const two = exerciseWith(
+          lastTime([
+            { position: 1, repetitions: 8, load: 60, loadUnit: 'Kilogram', rpe: null },
+            { position: 2, repetitions: 5, load: 80, loadUnit: 'Kilogram', rpe: null },
+          ]),
+        );
+        // 150 kg is over twice the 60 kg set, not the heaviest.
+        expect(far(two, 150)).toBeNull();
+        expect(far(two, 170)).toEqual({ load: 170, heaviest: 80, unit: 'Kilogram' });
+
+        const best = (sets: PreviousSetPerformanceView[] | null, unit: TrainingLoadUnit) =>
+          exerciseWith({ date: '2026-11-10', bestLoad: 80, unit, repetitions: 5, rpe: null, sets });
+        expect(far(best([], 'Kilogram'), 800)).toEqual({
+          load: 800,
+          heaviest: 80,
+          unit: 'Kilogram',
+        });
+        expect(far(best(null, 'Kilogram'), 800)).toEqual({
+          load: 800,
+          heaviest: 80,
+          unit: 'Kilogram',
+        });
+        expect(far(best([], 'Pound'), 800)).toBeNull();
+      });
+
+      it('asks once: nothing when a set logged on the exercise in this workout holds that load or more', () => {
+        const after = (set: OwnWorkoutSetView) =>
+          exerciseWith(at(80), [set, ownSetView({ performanceId: 'own-set-2', position: 2 })]);
+        const logged = (actualLoad: number, actualLoadUnit: TrainingLoadUnit = 'Kilogram') =>
+          after(loggedOwnSetView({ actualRepetitions: 5, actualLoad, actualLoadUnit }));
+
+        expect(far(logged(800), 800)).toBeNull();
+        expect(far(logged(800), 700)).toBeNull();
+        expect(far(logged(800), 900)).toEqual({ load: 900, heaviest: 80, unit: 'Kilogram' });
+        // 800 lb logged says nothing of 800 kg, and a set not logged has said nothing yet.
+        expect(far(logged(800, 'Pound'), 800)).toEqual({
+          load: 800,
+          heaviest: 80,
+          unit: 'Kilogram',
+        });
+        expect(
+          far(after(ownSetView({ actualLoad: 800, actualLoadUnit: 'Kilogram' })), 800),
+        ).toEqual({ load: 800, heaviest: 80, unit: 'Kilogram' });
+      });
+    });
+  });
 });
+
+/** A workout of one's own (TRN-033) as the player holds it: Goblet squat with the sets given. */
+function ownDay(
+  sets: OwnWorkoutSetView[],
+  previousPerformance: PreviousExercisePerformanceView | null = null,
+): ClientTrainingDayResult {
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    localDate: '2026-11-13',
+    workouts: [
+      ownWorkoutAsPlayed(
+        ownWorkoutView({ exercises: [ownExerciseView({ previousPerformance, sets })] }),
+      ),
+    ],
+  };
+}
 
 function trainingDay(): ClientTrainingDayResult {
   return {

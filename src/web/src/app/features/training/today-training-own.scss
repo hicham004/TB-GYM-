@@ -43,3 +43,9 @@
   background: transparent;
   color: #fff;
 }
+// An empty workout's one thing to do takes the accent; Finish stays grey (trainee fix plan T5a).
+.own-add-first {
+  border-color: transparent;
+  background: var(--tb-accent, #d9ed94);
+  color: var(--tb-on-accent, #11201b);
+}

@@ -3,6 +3,7 @@ import type { WorkoutFinishSummaryView } from '../../core/api/generated';
 import type { Motion } from '../../core/motion/motion';
 import {
   FINISH_MOMENT,
+  finishSetsFigure,
   planFinishCounts,
   playFinishMoment,
   type FinishFormats,
@@ -62,21 +63,42 @@ describe('planFinishCounts', () => {
       100, 220,
     ]);
   });
+
+  /** Trainee fix plan T5a: every set of a workout of one's own was the person's own, so no "of". */
+  it('counts a workout of one’s own sets as one number, a program’s as n / m (T5a)', () => {
+    const sets = (own?: boolean) =>
+      planFinishCounts(summary(), formats, own).find((count) => count.stat === 'sets')!;
+    expect(sets(true).format(5.4)).toBe('5');
+    expect(sets(true).format(11)).toBe('11');
+    expect(sets(true).to).toBe(11);
+    expect(sets(false).format(5.4)).toBe('5 / 12');
+    expect(sets().format(5.4)).toBe('5 / 12');
+  });
+});
+
+describe('finishSetsFigure (T5a)', () => {
+  it('writes the sets logged as "3" after one’s own workout and "3 / 3" after a program’s', () => {
+    expect(finishSetsFigure(3, 3, true)).toBe('3');
+    expect(finishSetsFigure(0, 1, true)).toBe('0');
+    expect(finishSetsFigure(3, 3, false)).toBe('3 / 3');
+    expect(finishSetsFigure(0, 1, false)).toBe('0 / 1');
+  });
 });
 
 describe('playFinishMoment', () => {
   const host = document.createElement('div');
   const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel: vi.fn() }));
 
-  function page(): void {
+  /** The summary as the player draws it; one's own has no eyebrow, no name line and no "of" (T5a). */
+  function page(own = false): void {
     host.innerHTML = `
       <section class="finish-summary">
-        <p class="eyebrow">SESSION COMPLETE</p>
+        ${own ? '' : '<p class="eyebrow">SESSION COMPLETE</p>'}
         <h2>Workout <em>done.</em></h2>
-        <p>Lower A</p>
+        ${own ? '' : '<p>Lower A</p>'}
         <div class="summary-stats">
           <div data-stat="time"><strong>50:00</strong><span>time</span></div>
-          <div data-stat="sets"><strong>11 / 12</strong><span>sets logged</span></div>
+          <div data-stat="sets"><strong>${own ? '11' : '11 / 12'}</strong><span>sets logged</span></div>
           <div data-stat="records"><strong>2</strong><span>personal records</span></div>
           <div data-stat="volume"><strong>2,187.5</strong><span>kg lifted</span></div>
         </div>
@@ -159,6 +181,51 @@ describe('playFinishMoment', () => {
       ['2', 2, { moment: FINISH_MOMENT, duration: 900 }],
       ['2,187.5', 2187.5, { moment: FINISH_MOMENT, duration: 1300 }],
     ]);
+  });
+
+  it('counts a workout of one’s own sets up to its own figure, never putting n / m back (T5a)', () => {
+    page(true);
+    const stub = motion(true);
+    playFinishMoment(host, summary(), stub, formats, true);
+
+    const calls = stub.countUp.mock.calls as unknown as [
+      Element,
+      number,
+      (value: number) => string,
+      unknown,
+    ][];
+    const sets = calls.find(([element]) => element.closest('[data-stat="sets"]'))!;
+    expect(sets[0].textContent).toBe('11');
+    expect(sets[1]).toBe(11);
+    // Every step of the count, and where it ends, reads one number.
+    expect(sets[2](4.6)).toBe('5');
+    expect(sets[2](sets[1])).toBe('11');
+    // Its parts still rise in turn, with no eyebrow or name line to rise.
+    expect((animate.mock.contexts as Element[]).map(name)).toEqual([
+      'section.finish-summary',
+      'h2',
+      'div.summary-stats',
+      'h3',
+      'li',
+      'li',
+      'button',
+      'a.finish-home',
+    ]);
+  });
+
+  it('ends a program’s count on n / m, as before (T5a)', () => {
+    page();
+    const stub = motion(true);
+    playFinishMoment(host, summary(), stub, formats);
+
+    const calls = stub.countUp.mock.calls as unknown as [
+      Element,
+      number,
+      (value: number) => string,
+      unknown,
+    ][];
+    const sets = calls.find(([element]) => element.closest('[data-stat="sets"]'))!;
+    expect(sets[2](sets[1])).toBe('11 / 12');
   });
 
   it('holds each number at its final size while the digits run, then lets it go', () => {

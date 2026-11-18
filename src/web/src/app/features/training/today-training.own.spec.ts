@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { config, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
@@ -168,6 +168,8 @@ interface Options {
   readonly pool?: Partial<ExercisePoolApi>;
   /** The kg or lb the account chose (T4b); none unless told, as for someone who never chose. */
   readonly accountUnit?: 'Kilogram' | 'Pound' | null;
+  /** The address's query, as the exercise page's "Add to your workout" opens the player (T5a). */
+  readonly route?: Record<string, string>;
 }
 
 async function render(options: Options = {}) {
@@ -214,6 +216,14 @@ async function render(options: Options = {}) {
       { provide: TenantStore, useValue: { selectedTenantId: tenant } },
       { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
       { provide: AccountWeightUnit, useValue: units },
+      ...(options.route
+        ? [
+            {
+              provide: ActivatedRoute,
+              useValue: { snapshot: { queryParamMap: convertToParamMap(options.route) } },
+            },
+          ]
+        : []),
     ],
   }).compileComponents();
 
@@ -460,7 +470,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(errorLine(host)).toBe('');
     });
 
-    it('gives each of two exercises picked before the first is answered its own empty set, and shows the last', async () => {
+    it('gives each of two exercises picked before the first is answered its own empty set, and shows the first of them (T5a)', async () => {
       const answer = new Subject<OwnWorkoutView>();
       const addExercise = vi
         .fn<OwnWorkoutApi['addExercise']>()
@@ -521,17 +531,17 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       press(sheet(), 'Done');
       await settle(fixture);
-      // The player shows the last one added, with its set to type into.
-      expect(shown(host)).toEqual(['EXERCISE 3 OF 3', 'Plank']);
-      expect(setCards(host)).toHaveLength(1);
-      press(host, 'Previous exercise');
-      await settle(fixture);
+      // The player shows the first one this visit added, where to start, with its set to type into (T5a).
       expect(shown(host)).toEqual(['EXERCISE 2 OF 3', 'Bench press']);
+      expect(setCards(host)).toHaveLength(1);
+      press(host, 'Next exercise →');
+      await settle(fixture);
+      expect(shown(host)).toEqual(['EXERCISE 3 OF 3', 'Plank']);
       expect(setCards(host)).toHaveLength(1);
       expect(errorLine(host)).toBe('');
     });
 
-    it('adds the same exercise again as a row of its own, seen and heard as a second', async () => {
+    it('adds the same exercise again as a row of its own, seen and heard as a second, showing the first added (T5a)', async () => {
       const set9 = [ownSetView({ performanceId: 'own-set-9' })];
       const addExercise = vi
         .fn<OwnWorkoutApi['addExercise']>()
@@ -577,8 +587,10 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       press(sheet(), 'Done');
       await settle(fixture);
-      expect(shown(host)).toEqual(['EXERCISE 3 OF 3', 'Bench press']);
+      // The first row this visit added, not the second of the same name (T5a).
+      expect(shown(host)).toEqual(['EXERCISE 2 OF 3', 'Bench press']);
       expect(setCards(host)).toHaveLength(1);
+      expect(setCards(host)[0].dataset['setId']).toBe('own-set-9');
 
       // Opened again, the picker counts from nothing: the workout's own mark is back.
       press(host, 'Add an exercise');
@@ -1464,7 +1476,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
       expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
-      expect(textOf(query(host, '.finish-summary [data-stat="sets"] strong'))).toBe('0 / 1');
+      // Every set of one's own was the person's own: the count has no "of" (T5a).
+      expect(textOf(query(host, '.finish-summary [data-stat="sets"] strong'))).toBe('0');
     });
 
     it('counts the sets logged before finishing once something is logged', async () => {
@@ -1688,6 +1701,558 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       );
       expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
       expect(textOf(query(host, 'app-empty-state h2'))).toBe('No workout in progress');
+    });
+  });
+
+  /**
+   * Trainee fix plan T5a, items 1 to 7: a set starts from the one logged above it, ✓ asks for something
+   * typed and before a load far off, the empty player's accent, where the player opens, the one accent at
+   * the end of an exercise, and the finish screen of a workout of one's own.
+   */
+  describe('the player’s basics (trainee fix plan T5a)', () => {
+    /** Goblet squat never done before: nothing last time to start a set from. */
+    const fresh = (sets: OwnWorkoutSetView[]) => ownExerciseView({ sets });
+    /** Set 1 logged at 60 kg × 8. */
+    const LOGGED = loggedOwnSetView({ actualRepetitions: 8, actualLoad: 60 });
+    /** Goblet squat last time: 80 kg × 5. */
+    const LAST_80: PreviousExercisePerformanceView = {
+      date: '2026-11-10',
+      bestLoad: 80,
+      unit: 'Kilogram',
+      repetitions: 5,
+      rpe: null,
+      sets: [{ position: 1, repetitions: 5, load: 80, loadUnit: 'Kilogram', rpe: null }],
+    };
+    const squat80 = (sets: OwnWorkoutSetView[] = [ownSetView()]) =>
+      ownExerciseView({ previousPerformance: LAST_80, sets });
+    /** Plank, third in the workout, with its one set. */
+    const plankThird = () =>
+      ownExerciseView({
+        performanceId: 'own-exercise-3',
+        exerciseId: POOL_PLANK.id,
+        exerciseName: 'Plank',
+        position: 3,
+        sets: [ownSetView({ performanceId: 'own-set-3' })],
+      });
+    /** The buttons that end an exercise, in their order on the page. */
+    const actions = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('.player-actions button')).map((item) => textOf(item));
+    /** A set's weight box, where Fix it sends focus. */
+    const loadBox = (host: HTMLElement, setId: string) =>
+      query<HTMLInputElement>(host, `input[data-set-focus="input"][data-set-id="${setId}"]`);
+    const conflict = () =>
+      throwError(() =>
+        refused('concurrency_conflict', 'Training data was changed by another request.'),
+      );
+
+    describe('where it opens', () => {
+      it('opens on the next exercise with a set to log when the first is all logged', async () => {
+        const { host } = await render({
+          today: ownDay(
+            gobletWorkout({
+              exercises: [
+                goblet([loggedOwnSetView()]),
+                deadlift([ownSetView({ performanceId: 'own-set-2' })]),
+              ],
+            }),
+          ),
+        });
+
+        expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Romanian deadlift']);
+      });
+
+      it('opens on the last exercise once everything is logged, where Finish is the accent', async () => {
+        const { host } = await render({
+          today: ownDay(
+            gobletWorkout({
+              exercises: [
+                goblet([loggedOwnSetView()]),
+                deadlift([loggedOwnSetView({ performanceId: 'own-set-2' })]),
+              ],
+            }),
+          ),
+        });
+
+        expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Romanian deadlift']);
+        expect(button(host, 'Finish workout').classList).not.toContain('finish-quiet');
+      });
+
+      it('opens on the row the exercise page added, named in the address, once', async () => {
+        const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+        try {
+          const addSet = vi.fn<OwnWorkoutApi['addSet']>(conflict);
+          const { fixture, host, api } = await render({
+            today: ownDay(
+              gobletWorkout({
+                exercises: [goblet(), deadlift([ownSetView({ performanceId: 'own-set-2' })])],
+              }),
+            ),
+            own: { addSet },
+            route: { sessionId: 'own-1', exercise: 'own-exercise-2' },
+          });
+          // Goblet squat still has its set to log: the row named wins.
+          expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Romanian deadlift']);
+          // The row leaves the address in place, so a reload or Back opens where work is left.
+          expect(navigate).toHaveBeenCalledTimes(1);
+          expect(navigate).toHaveBeenCalledWith(
+            [],
+            expect.objectContaining({
+              queryParams: { exercise: null },
+              queryParamsHandling: 'merge',
+              replaceUrl: true,
+            }),
+          );
+
+          press(host, 'Previous exercise');
+          await settle(fixture);
+          press(host, 'Add set');
+          await settle(fixture);
+
+          // Read again: the address is not followed a second time.
+          expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+          expect(shown(host)).toEqual(['EXERCISE 1 OF 2', 'Goblet squat']);
+          expect(navigate).toHaveBeenCalledTimes(1);
+        } finally {
+          navigate.mockRestore();
+        }
+      });
+
+      it('keeps its place when the workout is read again', async () => {
+        const addSet = vi.fn<OwnWorkoutApi['addSet']>(conflict);
+        const { fixture, host, api } = await render({
+          today: ownDay(
+            gobletWorkout({
+              exercises: [
+                goblet([loggedOwnSetView()]),
+                deadlift([ownSetView({ performanceId: 'own-set-2' })]),
+              ],
+            }),
+          ),
+          own: { addSet },
+        });
+        expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Romanian deadlift']);
+        press(host, 'Previous exercise');
+        await settle(fixture);
+        expect(shown(host)).toEqual(['EXERCISE 1 OF 2', 'Goblet squat']);
+
+        // Refused for a change made elsewhere: the workout is read again, and the player stays put.
+        press(host, 'Add set');
+        await settle(fixture);
+
+        expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+        expect(shown(host)).toEqual(['EXERCISE 1 OF 2', 'Goblet squat']);
+      });
+
+      it('gives focus back to Add an exercise however the picker closes: Done, × or Escape', async () => {
+        const { fixture, host } = await render();
+        const add = () => query<HTMLButtonElement>(host, '[data-add-exercise]');
+        const close = async (how: () => void) => {
+          // A tap on a phone's Safari focuses nothing, so the sheet has nothing of its own to give back.
+          (document.activeElement as HTMLElement | null)?.blur();
+          press(host, 'Add an exercise');
+          await settle(fixture);
+          expect(sheet().contains(document.activeElement)).toBe(true);
+          how();
+          await settle(fixture);
+          expect(document.querySelector('.tb-modal-pane--sheet')).toBeNull();
+        };
+
+        await close(() => press(sheet(), 'Done'));
+        expect(document.activeElement, 'Done').toBe(add());
+
+        await close(() => query<HTMLButtonElement>(sheet(), 'button[aria-label="Close"]').click());
+        expect(document.activeElement, '×').toBe(add());
+
+        await close(() =>
+          document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+          ),
+        );
+        expect(document.activeElement, 'Escape').toBe(add());
+      });
+
+      it('closes the picker with the player when it goes, throwing nothing on the way', async () => {
+        const { fixture, host } = await render();
+        press(host, 'Add an exercise');
+        await settle(fixture);
+        // RxJS reports an error thrown in a subscriber on a later task, through this hook.
+        const unhandled = vi.fn();
+        const before = config.onUnhandledError;
+        config.onUnhandledError = unhandled;
+        try {
+          fixture.destroy();
+          await new Promise((resolve) => setTimeout(resolve));
+        } finally {
+          config.onUnhandledError = before;
+        }
+
+        expect(document.querySelector('.tb-modal-pane--sheet')).toBeNull();
+        expect(unhandled).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('a set', () => {
+      it('starts a set added below a logged one from it, says “Same as set 1”, and last time again once a number differs', async () => {
+        const addSet = vi.fn<OwnWorkoutApi['addSet']>(() =>
+          of(gobletWorkout({ version: 6, exercises: [fresh([LOGGED, secondSet()])] })),
+        );
+        const { fixture, host } = await render({
+          today: ownDay(gobletWorkout({ exercises: [fresh([LOGGED])] })),
+          own: { addSet },
+        });
+
+        press(host, 'Add set');
+        await settle(fixture);
+
+        const [first, second] = setCards(host);
+        expect(textOf(query(second, '.set-previous'))).toBe('Same as set 1');
+        expect(query(second, '.set-previous').classList).toContain('set-copied');
+        expect(field(second, 'Actual repetitions').value).toBe('8');
+        expect(field(second, 'Actual load').value).toBe('60');
+        // The set logged above keeps its own line.
+        expect(textOf(query(first, '.set-previous'))).toBe('Last time —');
+
+        fill(second, 'Actual repetitions', '6');
+        await settle(fixture);
+        expect(textOf(query(setCards(host)[1], '.set-previous'))).toBe('Last time —');
+        expect(setCards(host)[1].querySelector('.set-copied')).toBeNull();
+      });
+
+      it('starts an untouched set from the set just logged above it, and keeps one typed as typed', async () => {
+        const recordMyTrainingSet = vi.fn(() =>
+          of(saved({ actualRepetitions: 8, actualLoad: 60 })),
+        );
+        const { fixture, host } = await render({
+          today: ownDay(
+            gobletWorkout({
+              exercises: [
+                fresh([
+                  ownSetView(),
+                  secondSet(),
+                  ownSetView({ performanceId: 'own-set-3', position: 3 }),
+                ]),
+              ],
+            }),
+          ),
+          api: { recordMyTrainingSet },
+          accountUnit: 'Kilogram',
+        });
+        const [first, , third] = setCards(host);
+        fill(first, 'Actual load', '60');
+        fill(first, 'Actual repetitions', '8');
+        fill(third, 'Actual repetitions', '5');
+        await settle(fixture);
+        expect(textOf(query(setCards(host)[1], '.set-previous'))).toBe('Last time —');
+        expect(field(setCards(host)[1], 'Actual repetitions').value).toBe('');
+
+        press(first, 'Log set');
+        await settle(fixture);
+
+        expect(recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+          'own-1',
+          'own-set-1',
+          expect.objectContaining({ repetitions: 8, load: 60, loadUnit: 'Kilogram' }),
+        );
+        const [, second, typed] = setCards(host);
+        expect(textOf(query(second, '.set-previous'))).toBe('Same as set 1');
+        expect(field(second, 'Actual repetitions').value).toBe('8');
+        expect(field(second, 'Actual load').value).toBe('60');
+        expect(field(typed, 'Actual repetitions').value).toBe('5');
+        expect(field(typed, 'Actual load').value).toBe('');
+        expect(textOf(query(typed, '.set-previous'))).toBe('Last time —');
+      });
+
+      it('asks for the reps when ✓ is pressed with nothing typed, and sends nothing', async () => {
+        const { fixture, host, api } = await render({
+          today: ownDay(gobletWorkout({ exercises: [fresh([ownSetView()])] })),
+        });
+        const [card] = setCards(host);
+        expect(field(card, 'Actual repetitions').value).toBe('');
+        expect(field(card, 'Actual load').value).toBe('');
+
+        press(card, 'Log set');
+        await settle(fixture);
+
+        expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+        const summary = query(host, '#training-error-summary');
+        expect(textOf(summary)).toBe('Type your reps first.');
+        expect(document.activeElement).toBe(summary);
+        const error = query(card, '.player-error');
+        expect(textOf(error)).toBe('Type your reps first.');
+        const reps = field(card, 'Actual repetitions');
+        expect(reps.getAttribute('aria-invalid')).toBe('true');
+        expect(error.id).not.toBe('');
+        expect(reps.getAttribute('aria-describedby')).toBe(error.id);
+        // The set is untouched: ✓ is still there, and leaving asks nothing.
+        expect(button(card, 'Log set').disabled).toBe(false);
+        expect(await fixture.componentInstance.canLeave()).toBe(true);
+      });
+
+      it('logs reps alone, with no weight', async () => {
+        const { fixture, host, api } = await render({
+          today: ownDay(gobletWorkout({ exercises: [fresh([ownSetView()])] })),
+        });
+        const [card] = setCards(host);
+        press(card, 'Log set');
+        await settle(fixture);
+
+        fill(card, 'Actual repetitions', '8');
+        await settle(fixture);
+        // A number in the box ends the mark on it.
+        expect(field(card, 'Actual repetitions').getAttribute('aria-invalid')).toBeNull();
+        press(card, 'Log set');
+        await settle(fixture);
+
+        expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+          'own-1',
+          'own-set-1',
+          expect.objectContaining({ repetitions: 8, load: null, isCompleted: true }),
+        );
+        expect(errorLine(host)).toBe('');
+      });
+
+      it('logs a weight alone, with no reps', async () => {
+        const { fixture, host, api } = await render({
+          today: ownDay(gobletWorkout({ exercises: [fresh([ownSetView()])] })),
+          accountUnit: 'Kilogram',
+        });
+        const [card] = setCards(host);
+        fill(card, 'Actual load', '20');
+        await settle(fixture);
+
+        press(card, 'Log set');
+        await settle(fixture);
+
+        expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+          'own-1',
+          'own-set-1',
+          expect.objectContaining({
+            repetitions: null,
+            load: 20,
+            loadUnit: 'Kilogram',
+            isCompleted: true,
+          }),
+        );
+        expect(host.textContent).not.toContain('Type your reps first.');
+      });
+    });
+
+    describe('a load far above last time', () => {
+      it('asks “Is that right?” before 800 kg after last time’s 80 kg; Fix it or × sends nothing and goes back to the weight', async () => {
+        const { fixture, host, api } = await render({
+          today: ownDay(gobletWorkout({ exercises: [squat80()] })),
+        });
+        const [card] = setCards(host);
+        expect(field(card, 'Actual load').value).toBe('80');
+        fill(card, 'Actual load', '800');
+        await settle(fixture);
+
+        press(card, 'Log set');
+        await settle(fixture);
+
+        const question = dialog()!;
+        expect(textOf(query(question, 'h2'))).toBe('Is that right?');
+        expect(textOf(question)).toContain('800 kg is far above your last 80 kg.');
+        expect(button(question, 'Log it').disabled).toBe(false);
+        expect(button(question, 'Fix it').disabled).toBe(false);
+        expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+
+        press(question, 'Fix it');
+        await settle(fixture);
+
+        expect(dialog()).toBeNull();
+        expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(loadBox(host, 'own-set-1'));
+        expect(loadBox(host, 'own-set-1').value).toBe('800');
+        expect(errorLine(host)).toBe('');
+
+        // Closed by ×, the question is answered as Fix it.
+        press(setCards(host)[0], 'Log set');
+        await settle(fixture);
+        query<HTMLButtonElement>(dialog()!, 'button[aria-label="Close"]').click();
+        await settle(fixture);
+
+        expect(dialog()).toBeNull();
+        expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(loadBox(host, 'own-set-1'));
+      });
+
+      it('logs it on Log it, and asks no more for a set below that holds the same weight', async () => {
+        const recordMyTrainingSet = vi
+          .fn()
+          .mockReturnValueOnce(of(saved({ actualRepetitions: 5, actualLoad: 800 })))
+          .mockReturnValueOnce(
+            of(
+              saved({
+                setPerformanceId: 'own-set-2',
+                executionVersion: 9,
+                actualRepetitions: 5,
+                actualLoad: 800,
+              }),
+            ),
+          );
+        const logged800 = loggedOwnSetView({ actualRepetitions: 5, actualLoad: 800 });
+        const addSet = vi.fn<OwnWorkoutApi['addSet']>(() =>
+          of(gobletWorkout({ version: 8, exercises: [squat80([logged800, secondSet()])] })),
+        );
+        const { fixture, host } = await render({
+          today: ownDay(gobletWorkout({ exercises: [squat80()] })),
+          api: { recordMyTrainingSet },
+          own: { addSet },
+        });
+        fill(setCards(host)[0], 'Actual load', '800');
+        await settle(fixture);
+        press(setCards(host)[0], 'Log set');
+        await settle(fixture);
+
+        press(dialog()!, 'Log it');
+        await settle(fixture);
+
+        expect(dialog()).toBeNull();
+        expect(recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-1', {
+          repetitions: 5,
+          load: 800,
+          loadUnit: 'Kilogram',
+          rpe: null,
+          rir: null,
+          isCompleted: true,
+          clientNote: null,
+          version: 5,
+        });
+        expect(saidLine(host)).toBe('Set saved.');
+
+        // Set 2 starts from set 1's 800 kg, which the person already said was right.
+        press(host, 'Add set');
+        await settle(fixture);
+        const second = setCards(host)[1];
+        expect(field(second, 'Actual load').value).toBe('800');
+        press(second, 'Log set');
+        await settle(fixture);
+
+        expect(dialog()).toBeNull();
+        expect(recordMyTrainingSet).toHaveBeenLastCalledWith(
+          'own-1',
+          'own-set-2',
+          expect.objectContaining({ load: 800, loadUnit: 'Kilogram', version: 8 }),
+        );
+      });
+
+      it('asks nothing below the line: 150 kg is not more than twice last time’s 80 kg', async () => {
+        const { fixture, host, api } = await render({
+          today: ownDay(gobletWorkout({ exercises: [squat80()] })),
+        });
+        fill(setCards(host)[0], 'Actual load', '150');
+        await settle(fixture);
+
+        press(setCards(host)[0], 'Log set');
+        await settle(fixture);
+
+        expect(dialog()).toBeNull();
+        expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+          'own-1',
+          'own-set-1',
+          expect.objectContaining({ load: 150, loadUnit: 'Kilogram', repetitions: 5 }),
+        );
+      });
+    });
+
+    describe('the buttons that end an exercise', () => {
+      it('gives an empty workout’s accent to Add an exercise, with Finish grey', async () => {
+        const { host } = await render({ today: ownDay(gobletWorkout({ exercises: [] })) });
+
+        expect(button(host, 'Add an exercise').classList).toContain('own-add-first');
+        const finish = button(host, 'Finish workout');
+        expect(finish.classList).toContain('finish-quiet');
+        expect(finish.disabled).toBe(false);
+        expect(actions(host)).toEqual(['Finish workout']);
+      });
+
+      it('ends each exercise with one accent: Next while there is one, Finish grey before it, else Finish', async () => {
+        const { fixture, host } = await render({
+          today: ownDay(
+            gobletWorkout({
+              exercises: [
+                goblet(),
+                deadlift([ownSetView({ performanceId: 'own-set-2' })]),
+                plankThird(),
+              ],
+            }),
+          ),
+        });
+        // With an exercise in, Add an exercise is no longer the accent.
+        expect(button(host, 'Add an exercise').classList).not.toContain('own-add-first');
+        expect(actions(host)).toEqual(['Finish workout', 'Next exercise →']);
+        expect(button(host, 'Finish workout').classList).toContain('finish-quiet');
+
+        press(host, 'Next exercise →');
+        await settle(fixture);
+        expect(actions(host)).toEqual(['Previous exercise', 'Finish workout', 'Next exercise →']);
+        expect(button(host, 'Finish workout').classList).toContain('finish-quiet');
+
+        press(host, 'Next exercise →');
+        await settle(fixture);
+        expect(shown(host)).toEqual(['EXERCISE 3 OF 3', 'Plank']);
+        expect(actions(host)).toEqual(['Previous exercise', 'Finish workout']);
+        expect(button(host, 'Finish workout').classList).not.toContain('finish-quiet');
+      });
+    });
+
+    describe('the finish screen', () => {
+      const oneLogged = (name = 'Workout') =>
+        ownDay(gobletWorkout({ name, exercises: [goblet([loggedOwnSetView()])] }));
+      const completeMyWorkout = () =>
+        vi.fn(() =>
+          of({
+            ...finished(),
+            finishSummary: {
+              durationSeconds: 900,
+              completedSetCount: 1,
+              totalSetCount: 1,
+              volume: [],
+              personalRecords: [],
+            },
+          }),
+        );
+      const finish = async (fixture: Awaited<ReturnType<typeof render>>['fixture']) => {
+        const host = fixture.nativeElement as HTMLElement;
+        press(host, 'Finish workout');
+        await settle(fixture);
+        press(host, 'Confirm finish');
+        await settle(fixture);
+        return query<HTMLElement>(host, '.finish-summary');
+      };
+
+      it('says no SESSION COMPLETE, no name line saying Workout again, and its sets as one number', async () => {
+        const { fixture } = await render({
+          today: oneLogged(),
+          api: { completeMyWorkout: completeMyWorkout() },
+        });
+
+        const summary = await finish(fixture);
+
+        expect(textOf(query(summary, 'h2'))).toBe('Workout done.');
+        expect(summary.querySelector('.eyebrow')).toBeNull();
+        expect(textOf(summary)).not.toContain('SESSION COMPLETE');
+        // Nothing between "Workout done." and the numbers: the name would only say "Workout" again.
+        expect(summary.querySelectorAll(':scope > p')).toHaveLength(0);
+        expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1');
+        expect(textOf(query(summary, '[data-stat="sets"] span'))).toBe('sets logged');
+      });
+
+      it('keeps the name line of a workout of one’s own named otherwise', async () => {
+        const { fixture } = await render({
+          today: oneLogged('Legs'),
+          api: { completeMyWorkout: completeMyWorkout() },
+        });
+
+        const summary = await finish(fixture);
+
+        expect(summary.querySelector('.eyebrow')).toBeNull();
+        expect(
+          Array.from(summary.querySelectorAll(':scope > p')).map((line) => textOf(line)),
+        ).toEqual(['Legs']);
+        expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1');
+      });
     });
   });
 

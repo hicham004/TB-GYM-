@@ -8,6 +8,7 @@ import type {
   TrainingLoadUnit,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
+import { isOwnWorkout } from './own-workout.models';
 import { nullableNumeric } from './training-builder.models';
 
 export interface WorkoutSetDraft {
@@ -48,6 +49,7 @@ export function reconcileWorkoutSetDrafts(
 
   for (const workout of day.workouts) {
     const unit = chosenUnits.get(workout.sessionId) ?? null;
+    const own = isOwnWorkout(workout);
     for (const exercise of workout.exercises) {
       for (const set of exercise.sets) {
         if (!set.performanceId) {
@@ -57,7 +59,7 @@ export function reconcileWorkoutSetDrafts(
         const draft = current[set.performanceId];
         next[set.performanceId] = draft?.dirty
           ? draft
-          : draftFromSet(set, exercise, draft?.revision ?? 0, unit);
+          : draftFromSet(set, exercise, draft?.revision ?? 0, unit, own);
       }
     }
   }
@@ -78,14 +80,16 @@ export function withWorkoutUnit(
   unit: TrainingLoadUnit,
 ): WorkoutSetDrafts {
   const next: Record<string, WorkoutSetDraft> = { ...current };
+  const own = isOwnWorkout(workout);
   for (const exercise of workout.exercises) {
     for (const set of exercise.sets) {
       const draft = set.performanceId ? current[set.performanceId] : undefined;
       if (!draft || set.isCompleted) continue;
       if (!draft.dirty) {
-        next[set.performanceId!] = draftFromSet(set, exercise, draft.revision, unit);
-      } else if (draft.actualLoadUnit !== unit) {
-        // A new revision, so a save already on its way for the old unit cannot settle this draft.
+        next[set.performanceId!] = draftFromSet(set, exercise, draft.revision, unit, own);
+      } else if (!blank(draft.actualLoad) && draft.actualLoadUnit !== unit) {
+        // A new revision, so a save already on its way for the old unit cannot settle this draft. A draft
+        // with no load sends no unit, so it has nothing to relabel and a save on its way still settles it.
         next[set.performanceId!] = { ...draft, actualLoadUnit: unit, revision: draft.revision + 1 };
       }
     }
@@ -188,13 +192,79 @@ export function repsMissing(
   draft: Pick<WorkoutSetDraft, 'actualRepetitions'> | null | undefined,
 ): boolean {
   if (!startsWithoutReps(set)) return false;
-  const reps = draft?.actualRepetitions;
+  return blank(draft?.actualRepetitions);
+}
+
+/**
+ * A set of one's own whose boxes hold neither reps nor a weight (TRN-033, trainee fix plan T5a): ✓ asks
+ * for the reps and sends nothing, as the server would refuse it. A weight alone, or reps alone, logs;
+ * 0 is typed. A program's set is never asked so: a tick with nothing typed means something there.
+ */
+export function nothingTyped(
+  draft: Pick<WorkoutSetDraft, 'actualRepetitions' | 'actualLoad'> | null | undefined,
+): boolean {
+  return blank(draft?.actualRepetitions) && blank(draft?.actualLoad);
+}
+
+/** A box with no number in it: empty, never typed, or something that is not a number. */
+function blank(value: number | string | null | undefined): boolean {
   return (
-    reps === null ||
-    reps === undefined ||
-    (typeof reps === 'string' && reps.trim() === '') ||
-    !Number.isFinite(Number(reps))
+    value === null ||
+    value === undefined ||
+    (typeof value === 'string' && value.trim() === '') ||
+    !Number.isFinite(Number(value))
   );
+}
+
+/** The same number in two places, the API's strings read as numbers; two empty ones match. */
+function sameNumber(
+  a: number | string | null | undefined,
+  b: number | string | null | undefined,
+): boolean {
+  return blank(a) || blank(b) ? blank(a) && blank(b) : Number(a) === Number(b);
+}
+
+/** A load far above last time's heaviest set, in that load's unit (trainee fix plan T5a). */
+export interface FarAboveLastTime {
+  readonly load: number;
+  readonly heaviest: number;
+  readonly unit: TrainingLoadUnit;
+}
+
+/**
+ * A load far above last time on a set of one's own (TRN-033, trainee fix plan T5a), which the player asks
+ * about before it is logged: more than twice last time's heaviest set of the exercise and at least 10 kg
+ * or 20 lb above it, in the load's own unit, since nothing is converted. Nothing is asked with no weight
+ * last time in that unit, nor when a set already logged on the exercise in this workout holds this load
+ * or more in that unit: the person said it was right once.
+ */
+export function farAboveLastTime(
+  exercise: ClientExerciseView,
+  draft: Pick<WorkoutSetDraft, 'actualLoad' | 'actualLoadUnit'> | null | undefined,
+): FarAboveLastTime | null {
+  const unit = draft?.actualLoadUnit;
+  if (!draft || !unit || blank(draft.actualLoad)) return null;
+  const load = Number(draft.actualLoad);
+  const previous = exercise.previousPerformance;
+  const sets = previous?.sets ?? [];
+  const lastLoads = sets.length
+    ? sets
+        .filter((item) => item.loadUnit === unit && !blank(item.load))
+        .map((item) => Number(item.load))
+    : previous?.unit === unit && !blank(previous.bestLoad)
+      ? [Number(previous.bestLoad)]
+      : [];
+  const heaviest = Math.max(0, ...lastLoads);
+  const step = unit === 'Pound' ? 20 : 10;
+  if (heaviest <= 0 || load <= 2 * heaviest || load - heaviest < step) return null;
+  const said = exercise.sets.some(
+    (set) =>
+      set.isCompleted &&
+      set.actualLoadUnit === unit &&
+      !blank(set.actualLoad) &&
+      Number(set.actualLoad) >= load,
+  );
+  return said ? null : { load, heaviest, unit };
 }
 
 /**
@@ -285,6 +355,50 @@ export function previousSetFor(
 }
 
 /**
+ * The nearest set logged above this one on the same exercise that holds reps or a weight: where a set of
+ * one's own starts when last time has nothing for it (TRN-029, trainee fix plan T5a). Logged values
+ * only, never what another box holds.
+ */
+export function loggedSetAbove(
+  exercise: ClientExerciseView,
+  set: ClientSetView,
+): ClientSetView | null {
+  for (let index = exercise.sets.indexOf(set) - 1; index >= 0; index--) {
+    const above = exercise.sets[index];
+    if (above.isCompleted && (!blank(above.actualRepetitions) || !blank(above.actualLoad))) {
+      return above;
+    }
+  }
+  return null;
+}
+
+/**
+ * The number of the set above whose logged numbers this set's boxes hold, so the line beside them reads
+ * "Same as set 1" rather than "Last time —" (trainee fix plan T5a): a set of one's own not yet logged,
+ * with nothing last time, whose reps, weight and unit are the set above's. Null otherwise.
+ */
+export function copiedSetNumber(
+  workout: ClientWorkoutView,
+  exercise: ClientExerciseView,
+  set: ClientSetView,
+  draft: WorkoutSetDraft | null | undefined,
+): number | null {
+  if (!isOwnWorkout(workout) || workout.status === 'Completed' || set.isCompleted || !draft) {
+    return null;
+  }
+  if (previousSetFor(exercise, set)) return null;
+  const above = loggedSetAbove(exercise, set);
+  if (!above) return null;
+  const sameLoad = blank(above.actualLoad)
+    ? blank(draft.actualLoad)
+    : sameNumber(draft.actualLoad, above.actualLoad) &&
+      draft.actualLoadUnit === above.actualLoadUnit;
+  return sameLoad && sameNumber(draft.actualRepetitions, above.actualRepetitions)
+    ? exercise.sets.indexOf(above) + 1
+    : null;
+}
+
+/**
  * The unit the workout's kg/lb choice starts on (TRN-029 v3), when no tap in this workout chose one:
  * the coach's, else the unit of the last load logged in this workout (by the sets' order, since a set
  * carries no time), else the one last time's loads brought into the drafts, else the account's unit
@@ -319,8 +433,9 @@ function draftFromSet(
   exercise: ClientExerciseView,
   revision: number,
   unit: TrainingLoadUnit | null = null,
+  own = false,
 ): WorkoutSetDraft {
-  const start = set.isCompleted ? null : startingValues(set, exercise, unit);
+  const start = set.isCompleted ? null : startingValues(set, exercise, unit, own);
   const saved =
     set.isCompleted || (set.actualLoad != null && (!unit || set.actualLoadUnit === unit));
   return {
@@ -347,13 +462,17 @@ function draftFromSet(
  * the set's unit: the coach's load counts only when written in it, else last time's in it.
  * Version 2 (notes plan N6a): a last time + step set starts with no reps, neither the prescribed
  * ones nor last time's, so ✓ asks for the reps done; its load starts as any set's.
+ * Trainee fix plan T5a: a set of one's own that last time has nothing for starts from the nearest set
+ * logged above it, its load again only in the workout's unit.
  */
 function startingValues(
   set: ClientSetView,
   exercise: ClientExerciseView,
   chosenUnit: TrainingLoadUnit | null,
+  own: boolean,
 ) {
-  const previous = previousSetFor(exercise, set);
+  const previous =
+    previousSetFor(exercise, set) ?? (own ? setAboveAsPrevious(exercise, set) : null);
   const unit = chosenUnit ?? set.prescribedLoadUnit;
   const previousLoad =
     previous?.load != null && (!unit || previous.loadUnit === unit) ? previous : null;
@@ -371,4 +490,21 @@ function startingValues(
     load: coachLoad ?? previousLoad?.load ?? null,
     loadUnit: unit ?? previousLoad?.loadUnit ?? null,
   };
+}
+
+/** The set logged above, read as last time's set is, so its load follows the same unit rule. */
+function setAboveAsPrevious(
+  exercise: ClientExerciseView,
+  set: ClientSetView,
+): PreviousSetPerformanceView | null {
+  const above = loggedSetAbove(exercise, set);
+  return above
+    ? {
+        position: set.position,
+        repetitions: above.actualRepetitions,
+        load: above.actualLoad,
+        loadUnit: above.actualLoadUnit,
+        rpe: null,
+      }
+    : null;
 }

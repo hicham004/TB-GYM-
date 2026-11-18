@@ -2321,12 +2321,19 @@ limited to the coach's assigned clients.
   nothing in the workout names one, and a first pick becomes the account's (TRN-029 v3).
   A weight the coach applied says why under the lift's Last time, outside the sets: "Up 2 kg · all 3 × 10
   done on Tue", or "Same weight as last time · set 1 reached 11 of 12 on Tue 3 Nov" (notes plan N6c).
+  In a workout of one's own (trainee fix plan T5a) a set with nothing last time starts from the set logged above it
+  and says "Same as set 1"; ✓ with nothing typed asks for the reps; a weight more than twice last time's heaviest
+  (and 10 kg or 20 lb above it) is asked about first ("Is that right?", Log it or Fix it); the player opens on the
+  first exercise with work left, or the one the exercise page added, and the picker lands on the first it added.
+- The exercise ends on **one accent button** (trainee fix plan T5a): Next exercise, with Finish grey before it, or
+  Finish on the last exercise; an empty workout of one's own gives the accent to Add an exercise.
 - A **rest timer ring** starts automatically, keeps time while the phone is locked, and keeps the
   screen awake (Wake Lock).
 - Exercise demo media, a note to the coach, and a PR badge with a vibration on Android.
   Built in notes plan N9b4: the shown exercise's demo plays like a GIF under its name (muted, looping, small,
   with its own pause button); Watch demo still opens it bigger with the browser's controls, now looping too.
-- A **finish summary**: duration, volume, PRs and completed sets, with a share card (§5 M9).
+- A **finish summary**: duration, volume, PRs and completed sets, with a share card (§5 M9). After a workout of
+  one's own it has no "SESSION COMPLETE", no name line for "Workout", and counts "3" sets logged, not "3 / 3" (T5a).
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).

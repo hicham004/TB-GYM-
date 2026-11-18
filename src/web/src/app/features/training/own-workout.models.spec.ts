@@ -13,6 +13,7 @@ import {
   changeRefusalWords,
   exerciseHasNote,
   isOwnWorkout,
+  landingExerciseIndex,
   OWN_EXERCISE_LIMIT,
   OWN_SET_LIMIT,
   ownRefusal,
@@ -211,6 +212,55 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
   it('holds the server’s limits, so the buttons say so before it refuses', () => {
     expect(OWN_EXERCISE_LIMIT).toBe(40);
     expect(OWN_SET_LIMIT).toBe(20);
+  });
+});
+
+describe('the exercise a workout of one’s own opens on (trainee fix plan T5a)', () => {
+  /** Exercise n of the workout, with the sets given: one empty set unless told. */
+  const row = (n: number, sets = [ownSetView({ performanceId: `own-set-${n}` })]) =>
+    ownExerciseView({ performanceId: `own-exercise-${n}`, position: n, sets });
+  const logged = (n: number) => row(n, [loggedOwnSetView({ performanceId: `own-set-${n}` })]);
+  const played = (...exercises: ReturnType<typeof row>[]) =>
+    ownWorkoutAsPlayed(ownWorkoutView({ exercises }));
+
+  it('opens on the row the exercise page names', () => {
+    const workout = played(row(1), row(2), row(3));
+
+    expect(landingExerciseIndex(workout, 'own-exercise-3')).toBe(2);
+    expect(landingExerciseIndex(workout, 'own-exercise-1')).toBe(0);
+  });
+
+  it('else on the first exercise with a set still to log, one with no set yet counting as work left', () => {
+    expect(landingExerciseIndex(played(logged(1), row(2), row(3)))).toBe(1);
+    expect(landingExerciseIndex(played(logged(1), row(2, []), row(3)))).toBe(1);
+    // A set logged and one not: work is left there.
+    const partly = row(1, [
+      loggedOwnSetView({ performanceId: 'own-set-1' }),
+      ownSetView({ performanceId: 'own-set-2', position: 2 }),
+    ]);
+    expect(landingExerciseIndex(played(partly, row(2)))).toBe(0);
+  });
+
+  it('else on the last, where Finish is, and on the first of an empty workout', () => {
+    expect(landingExerciseIndex(played(logged(1), logged(2), logged(3)))).toBe(2);
+    expect(landingExerciseIndex(played())).toBe(0);
+  });
+
+  it('falls back to where work is left when the row named is not in the workout', () => {
+    expect(landingExerciseIndex(played(logged(1), row(2)), 'own-exercise-9')).toBe(1);
+    expect(landingExerciseIndex(played(logged(1), row(2)), null)).toBe(1);
+  });
+
+  it('opens a program’s workout and a finished one on the first, as before', () => {
+    const program = { ...played(logged(1), row(2)), own: false } as unknown as ClientWorkoutView;
+    expect(landingExerciseIndex(program)).toBe(0);
+    expect(landingExerciseIndex(program, 'own-exercise-2')).toBe(0);
+
+    const finished = ownWorkoutAsPlayed(
+      ownWorkoutView({ status: 'Completed', exercises: [logged(1), row(2)] }),
+    );
+    expect(landingExerciseIndex(finished)).toBe(0);
+    expect(landingExerciseIndex(finished, 'own-exercise-2')).toBe(0);
   });
 });
 

@@ -268,6 +268,7 @@ public sealed class N9b2OwnWorkoutDomainTests
             ("take a set that is not the last away", () => workout.RemoveOwnSet(logged.Id)),
             ("save a logged set", () => workout.RecordSetActual(logged.Id, 6, 100m, TrainingLoadUnit.Kilogram, null, true, null)),
             ("save an open set", () => workout.RecordSetActual(open.Id, 5, 100m, TrainingLoadUnit.Kilogram, null, true, null)),
+            ("tick an open set with nothing typed", () => workout.RecordSetActual(open.Id, null, null, null, null, true, null)),
             ("finish again", () => workout.Complete(Now.AddHours(2))),
         })
         {
@@ -430,6 +431,55 @@ public sealed class N9b2OwnWorkoutDomainTests
         Assert.ThrowsExactly<ArgumentException>(() => workout.RemoveOwnSet(elsewhere.Sets.Single().Id));
         Assert.AreEqual((1, 1), (workout.MutationSequence, other.MutationSequence));
         Assert.HasCount(1, other.Exercises);
+    }
+
+    /// <summary>TRN-033 (T5a): an own set ticked done needs reps or a weight; a program's tick with nothing typed stays valid.</summary>
+    [TestMethod]
+    public void T5aAnEmptyTickOnAWorkoutOfOnesOwnIsRefusedAndAProgramsIsNot()
+    {
+        var workout = StartOwn();
+        var squat = workout.AddOwnExercise(SquatId, "Back Squat", 4);
+        var sets = squat.Sets.ToArray();
+        var sequence = workout.MutationSequence;
+
+        foreach (var (name, change) in new (string, Action)[]
+        {
+            ("nothing typed", () => workout.RecordSetActual(sets[0].Id, null, null, null, null, true, null)),
+            ("an effort alone", () => workout.RecordSetActual(sets[0].Id, null, null, null, 8m, true, null)),
+            ("a note alone", () => workout.RecordSetActual(sets[0].Id, null, null, null, null, true, "Felt quick")),
+            ("a unit alone", () => workout.RecordSetActual(sets[0].Id, null, null, TrainingLoadUnit.Kilogram, null, true, null)),
+        })
+        {
+            var refused = Assert.ThrowsExactly<ArgumentException>(change, name);
+            Assert.AreEqual("Type your reps or a weight before logging this set.", refused.Message, name);
+        }
+
+        AssertNothingTyped(sets[0]);
+        Assert.AreEqual(sequence, workout.MutationSequence);
+
+        // Reps alone, a weight alone (0 is typed) and an untick with nothing typed are each saved.
+        workout.RecordSetActual(sets[0].Id, 8, null, null, null, isCompleted: true, null);
+        workout.RecordSetActual(sets[1].Id, null, 60m, TrainingLoadUnit.Kilogram, null, isCompleted: true, null);
+        workout.RecordSetActual(sets[2].Id, 0, null, null, null, isCompleted: true, null);
+        workout.RecordSetActual(sets[3].Id, null, 0m, TrainingLoadUnit.Pound, null, isCompleted: true, null);
+        Assert.AreEqual(((int?)8, (decimal?)null, (TrainingLoadUnit?)null, (decimal?)null, true, (string?)null), Actuals(sets[0]));
+        Assert.AreEqual(
+            ((int?)null, (decimal?)60m, (TrainingLoadUnit?)TrainingLoadUnit.Kilogram, (decimal?)null, true, (string?)null),
+            Actuals(sets[1]));
+        Assert.AreEqual(((int?)0, (decimal?)null, (TrainingLoadUnit?)null, (decimal?)null, true, (string?)null), Actuals(sets[2]));
+        Assert.AreEqual(
+            ((int?)null, (decimal?)0m, (TrainingLoadUnit?)TrainingLoadUnit.Pound, (decimal?)null, true, (string?)null),
+            Actuals(sets[3]));
+        workout.RecordSetActual(sets[0].Id, null, null, null, null, isCompleted: false, null);
+        AssertNothingTyped(sets[0]);
+        Assert.AreEqual(sequence + 5, workout.MutationSequence);
+
+        // A program's set ticked with nothing typed, a mobility set, is saved as done.
+        var program = StartProgram();
+        var programSet = program.Exercises.Single().Sets.First();
+        program.RecordSetActual(programSet.Id, null, null, null, null, isCompleted: true, null);
+        Assert.AreEqual(((int?)null, (decimal?)null, (TrainingLoadUnit?)null, (decimal?)null, true, (string?)null), Actuals(programSet));
+        Assert.AreEqual(1, program.MutationSequence);
     }
 
     private static WorkoutExecution StartOwn() => WorkoutExecution.StartOwn(HouseId, ProfileId, Day, Now);

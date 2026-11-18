@@ -14,6 +14,8 @@ export type OwnPlayedWorkout = ClientWorkoutView & { readonly own: true };
 /** The server's limits (TRN-024, TRN-033), so the buttons say so before the server refuses. */
 export const OWN_EXERCISE_LIMIT = 40;
 export const OWN_SET_LIMIT = 20;
+/** The name every workout of one's own has for now (the server's `OwnWorkoutRule.Name`). */
+export const OWN_WORKOUT_NAME = 'Workout';
 
 export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
   return {
@@ -78,6 +80,26 @@ export function isOwnWorkout(
   workout: ClientWorkoutView | null | undefined,
 ): workout is OwnPlayedWorkout {
   return (workout as Partial<OwnPlayedWorkout> | null | undefined)?.own === true;
+}
+
+/**
+ * The exercise a workout of one's own opens on (trainee fix plan T5a): the one named (the exercise page's
+ * "Add to your workout" names the row it added), else the first with work left, a set still to log or
+ * none yet, else the last, where Finish is. A program's workout and a finished one open on the first.
+ */
+export function landingExerciseIndex(
+  workout: ClientWorkoutView,
+  performanceId: string | null = null,
+): number {
+  if (!isOwnWorkout(workout) || workout.status === 'Completed') return 0;
+  const named = performanceId
+    ? workout.exercises.findIndex((exercise) => exercise.performanceId === performanceId)
+    : -1;
+  if (named >= 0) return named;
+  const open = workout.exercises.findIndex(
+    (exercise) => !exercise.sets.length || exercise.sets.some((set) => !set.isCompleted),
+  );
+  return open >= 0 ? open : Math.max(0, workout.exercises.length - 1);
 }
 
 /** Whether a note on the workout names this exercise, which then stays in it (TRN-033). */

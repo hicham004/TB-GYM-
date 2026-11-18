@@ -61,6 +61,12 @@
 .set-card:has(.set-step) .set-previous {
   color: #42554a;
 }
+// "Same as set 1" is not last time (T5a): on a wide row, whose column head says Last time, it sits under the
+// row; a phone's row puts it beside the number, as it does last time.
+.set-copied {
+  grid-row: 2;
+  grid-column: 2 / -1;
+}
 // The column head says it on a wide row; a phone's row says it itself.
 .set-previous-label {
   position: absolute;

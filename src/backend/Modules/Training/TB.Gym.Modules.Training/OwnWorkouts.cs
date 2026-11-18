@@ -23,6 +23,12 @@ public static class OwnWorkoutRule
     public const int MaximumStartedPerDay = 10;
 
     /// <summary>
+    /// The refusal of a set ticked done with neither reps nor a weight (T5a): a program's tick with nothing typed stays
+    /// valid, as a mobility set, but here nothing would be logged.
+    /// </summary>
+    public const string NothingTypedRefusal = "Type your reps or a weight before logging this set.";
+
+    /// <summary>
     /// The empty sets an exercise starts with in a workout started from a finished one: as many as were done there, at
     /// least one and at most the limit. No weight, rep or effort is carried in.
     /// </summary>

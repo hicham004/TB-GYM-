@@ -6,6 +6,7 @@ import type {
   OwnWorkoutSetView,
   OwnWorkoutView,
   PoolExerciseView,
+  PreviousExercisePerformanceView,
   RecordSetActualRequest,
 } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
@@ -657,12 +658,27 @@ test.describe('Workout player', () => {
       await expect(page.getByText('Rest is over', { exact: true })).toBeVisible();
       await accessible(page);
       await page.getByRole('button', { name: 'Dismiss' }).click();
+      // One accent ends the exercise (trainee fix plan T5a, V5): while a next exercise waits, Finish is
+      // grey before Next; on the last, Finish is the accent.
+      const finish = page.getByRole('button', { name: 'Finish workout' });
+      const actions = page.locator('.player-actions button');
+      await expect(actions).toHaveText(['Finish workout', /Next exercise/]);
+      await expect(finish).toHaveClass(/finish-quiet/);
       await page.getByRole('button', { name: /Next exercise/ }).click();
       await expect(page.getByRole('heading', { name: 'Row' })).toBeVisible();
-      await page.getByRole('button', { name: 'Finish workout' }).click();
+      await expect(actions).toHaveText(['Previous exercise', 'Finish workout']);
+      await expect(finish).not.toHaveClass(/finish-quiet/);
+      await finish.click();
       await page.getByRole('button', { name: 'Confirm finish' }).click();
       await expect(page.getByRole('heading', { name: /Workout done/ })).toBeVisible();
       await expect(page.getByText('525')).toBeVisible();
+      // A program's summary keeps its eyebrow, its name and "n / m" (T5a changed only one's own).
+      const summary = page.getByRole('region', { name: 'Workout summary' });
+      await expect(summary.locator(':scope > p')).toHaveText([
+        'SESSION COMPLETE',
+        'Full Body Strength',
+      ]);
+      await expect(summary.locator('[data-stat="sets"] strong')).toHaveText('1 / 2');
       await waitForFonts(page);
       await accessible(page);
       await docsPicture(page, `r22-workout-finish-${width}.png`, { fullPage: true });
@@ -1372,6 +1388,16 @@ function pastTheEdge(page: Page, selector: string): Promise<string[]> {
   }, selector);
 }
 
+/** The colour a button is filled with, as the browser draws it. */
+function background(locator: Locator): Promise<string> {
+  return locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+}
+
+/** Each set logged or changed (`PUT …/sets/…`) that the server was sent. */
+function setPuts(server: ReturnType<typeof ownServer>): string[] {
+  return server.writes.map((write) => write.route).filter((route) => route.startsWith('PUT '));
+}
+
 test.describe('A workout of one’s own (N9b3)', () => {
   for (const width of [390, 1440]) {
     test(`at ${width}px a trainee starts one, adds an exercise from TB Gym’s exercise library, logs it and finishes`, async ({
@@ -1539,7 +1565,13 @@ test.describe('A workout of one’s own (N9b3)', () => {
       expect((await finished).postDataJSON()).toEqual({ version: 4 });
       await expect(page.getByRole('heading', { name: /Workout done/ })).toBeVisible();
       const summary = page.getByRole('region', { name: 'Workout summary' });
-      await expect(summary.locator('[data-stat="sets"] strong')).toHaveText('1 / 1');
+      // No session was set out for it and its name is only "Workout": no eyebrow, no name line, and
+      // its sets are counted without "of" (trainee fix plan T5a).
+      await expect(summary.getByText('SESSION COMPLETE')).toHaveCount(0);
+      await expect(summary.locator('.eyebrow')).toHaveCount(0);
+      await expect(summary.locator(':scope > p')).toHaveCount(0);
+      await expect(summary.locator('[data-stat="sets"] strong')).toHaveText('1');
+      await expect(summary.locator('[data-stat="sets"]')).toHaveText(/^1\s*sets logged$/);
       await expect(summary.locator('[data-stat="volume"] strong')).toHaveText('200');
       // Once: logging and finishing sent no other unit.
       expect(unitSaves).toEqual([{ unit: 'Kilogram' }]);
@@ -1671,12 +1703,13 @@ test.describe('A workout of one’s own (N9b3)', () => {
     await sheet.getByRole('button', { name: 'Done' }).click();
     await expect(sheet).toHaveCount(0);
 
-    // The player shows the last one added; each row holds the one set it came with.
-    await expect(page.getByText('EXERCISE 2 OF 2')).toBeVisible();
+    // The player shows the first one this visit added, where to start (trainee fix plan T5a); each row
+    // holds the one set it came with.
+    await expect(page.getByText('EXERCISE 1 OF 2')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
     await expect(page.locator('.set-card')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Previous exercise' }).click();
-    await expect(page.getByText('EXERCISE 1 OF 2')).toBeVisible();
+    await page.getByRole('button', { name: /Next exercise/ }).click();
+    await expect(page.getByText('EXERCISE 2 OF 2')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
     await expect(page.locator('.set-card')).toHaveCount(1);
   });
@@ -1720,13 +1753,14 @@ test.describe('A workout of one’s own (N9b3)', () => {
     await sheet.getByRole('button', { name: 'Done' }).click();
     await expect(sheet).toHaveCount(0);
 
-    // The player shows the last one added, and each has the one empty set it came with.
-    await expect(page.getByText('EXERCISE 2 OF 2')).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Seated cable row' })).toBeVisible();
-    await expect(page.locator('.set-card')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Previous exercise' }).click();
+    // The player shows the first one this visit added (trainee fix plan T5a), and each has the one
+    // empty set it came with.
     await expect(page.getByText('EXERCISE 1 OF 2')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    await expect(page.locator('.set-card')).toHaveCount(1);
+    await page.getByRole('button', { name: /Next exercise/ }).click();
+    await expect(page.getByText('EXERCISE 2 OF 2')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Seated cable row' })).toBeVisible();
     await expect(page.locator('.set-card')).toHaveCount(1);
     await accessible(page);
   });
@@ -1756,6 +1790,12 @@ test.describe('A workout of one’s own (N9b3)', () => {
     await traineeSession(page, server.handlers);
     await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
     await page.goto(`/training/today?sessionId=${OWN}`);
+    // Every set of the goblet squat is logged, so the player opens on the row, the first exercise with
+    // a set to log (trainee fix plan T5a); Previous exercise goes back to it.
+    await expect(page.getByText('EXERCISE 2 OF 2')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Seated cable row' })).toBeVisible();
+    await page.getByRole('button', { name: 'Previous exercise' }).click();
+    await expect(page.getByText('EXERCISE 1 OF 2')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
     await expect(page.locator('.logged-set')).toHaveText(['20 kg × 10', '20 kg × 10']);
 
@@ -1808,6 +1848,273 @@ test.describe('A workout of one’s own (N9b3)', () => {
       { route: `POST ${OWN_ROUTE}/exercises/perf-row/sets`, body: { version: 8 } },
     ]);
     await accessible(page);
+  });
+
+  // Trainee fix plan T5a, the player's basics (items 1 to 7): what a trainee meets first in a workout
+  // of their own. The account chose kg, so nothing asks for a unit.
+  test.describe('the player’s basics (T5a)', () => {
+    const kg = { weightUnitChosen: true };
+    const load = (scope: Page | Locator) =>
+      scope.getByRole('spinbutton', { name: 'Actual load', exact: true });
+    const reps = (scope: Page | Locator) =>
+      scope.getByRole('spinbutton', { name: 'Actual repetitions', exact: true });
+    const setLogged = (page: Page, setId: string) =>
+      page.waitForRequest(
+        (request) => request.method() === 'PUT' && request.url().endsWith(`/sets/${setId}`),
+      );
+
+    test('at 390px an empty workout’s accent is Add an exercise, Finish stays grey, and the picker gives focus back to the add', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const server = ownServer(ownWorkout());
+      await traineeSession(page, server.handlers, kg);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { name: 'No exercises yet' })).toBeVisible();
+
+      const add = page.getByRole('button', { name: 'Add an exercise' });
+      const finish = page.getByRole('button', { name: 'Finish workout' });
+      await expect(add).toHaveClass(/own-add-first/);
+      // Finish stays drawn, grey, until there is something to finish.
+      await expect(page.locator('.player-actions button')).toHaveText(['Finish workout']);
+      await expect(finish).toBeVisible();
+      await expect(finish).toHaveClass(/finish-quiet/);
+      const accent = await background(add);
+      expect(await background(finish)).not.toBe(accent);
+      await waitForFonts(page);
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath('t5a-own-empty-390.png') });
+
+      // With an exercise in, the add is the dashed one again, Finish takes the accent, and the picker,
+      // however it closed, gave the focus back to the add.
+      await add.click();
+      const sheet = page.getByRole('dialog', { name: 'Add an exercise' });
+      await sheet.getByRole('button', { name: 'Add Goblet squat', exact: true }).click();
+      await expect.poll(() => server.writes.length).toBe(2);
+      await sheet.getByRole('button', { name: 'Done' }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+      await expect(add).toBeFocused();
+      await expect(add).not.toHaveClass(/own-add-first/);
+      await expect(finish).not.toHaveClass(/finish-quiet/);
+      await page.mouse.move(0, 0);
+      expect(await background(finish)).toBe(accent);
+      await accessible(page);
+    });
+
+    test('at 390px a set added under a logged one starts from its numbers and says “Same as set 1”', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3));
+      await traineeSession(page, server.handlers, kg);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'kg' })).toBeChecked();
+      const first = page.locator('.set-card[data-set-id="set-goblet-1"]');
+      // Nothing last time and nothing above it: the first set's line has nothing to show.
+      await expect(first.locator('.set-previous')).toHaveText(/^Last time\s*—$/);
+      await load(first).fill('22.5');
+      await reps(first).fill('8');
+      const logged = setLogged(page, 'set-goblet-1');
+      await first.getByRole('button', { name: 'Log set' }).click();
+      expect((await logged).postDataJSON()).toMatchObject({
+        repetitions: 8,
+        load: 22.5,
+        loadUnit: 'Kilogram',
+        isCompleted: true,
+        version: 3,
+      });
+      await expect(first.locator('.logged-set')).toHaveText('22.5 kg × 8');
+
+      // Add set: set 2 holds set 1's numbers, and its line says where they came from.
+      await page.getByRole('button', { name: 'Add set' }).click();
+      const second = page.locator('.set-card[data-set-id="set-goblet-2"]');
+      await expect(second).toBeVisible();
+      await expect(load(second)).toHaveValue('22.5');
+      await expect(reps(second)).toHaveValue('8');
+      const line = second.locator('.set-previous');
+      await expect(line).toHaveText('Same as set 1');
+      await expect(line).toHaveClass(/set-copied/);
+      expect(server.writes.map((write) => write.route)).toEqual([
+        `PUT ${OWN_ROUTE}/sets/set-goblet-1`,
+        `POST ${OWN_ROUTE}/exercises/perf-goblet/sets`,
+      ]);
+      await waitForFonts(page);
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath('t5a-own-same-as-set-1-390.png') });
+
+      // A different number typed is no longer set 1's: the line is last time's again.
+      await reps(second).fill('6');
+      await expect(line).toHaveText(/^Last time\s*—$/);
+      await expect(second.locator('.set-copied')).toHaveCount(0);
+      await accessible(page);
+    });
+
+    test('at 390px ✓ on a set with nothing typed asks for the reps and sends nothing, and a weight alone logs', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3));
+      await traineeSession(page, server.handlers, kg);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+      await expect(load(page)).toHaveValue('');
+      await expect(reps(page)).toHaveValue('');
+
+      await page.getByRole('button', { name: 'Log set' }).click();
+      const summary = page.locator('#training-error-summary');
+      await expect(page.locator('.set-card .player-error')).toHaveText('Type your reps first.');
+      await expect(summary).toHaveText('Type your reps first.');
+      await expect(summary).toBeFocused();
+      await expect(reps(page)).toHaveAttribute('aria-invalid', 'true');
+      await expect(reps(page)).toHaveAttribute('aria-describedby', 'set-error-set-goblet-1');
+      await expect(page.locator('.logged-set')).toHaveCount(0);
+      await waitForFonts(page);
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath('t5a-own-nothing-typed-390.png') });
+      expect(setPuts(server)).toEqual([]);
+      expect(server.writes).toEqual([]);
+
+      // A weight alone is something to log.
+      await load(page).fill('20');
+      await expect(reps(page)).not.toHaveAttribute('aria-invalid');
+      const logged = setLogged(page, 'set-goblet-1');
+      await page.getByRole('button', { name: 'Log set' }).click();
+      const body = (await logged).postDataJSON() as RecordSetActualRequest;
+      expect(body).toMatchObject({ load: 20, loadUnit: 'Kilogram', isCompleted: true, version: 3 });
+      expect(body.repetitions ?? null).toBeNull();
+      await expect(page.locator('.logged-set')).toHaveText('20 kg × —');
+      expect(setPuts(server)).toEqual([`PUT ${OWN_ROUTE}/sets/set-goblet-1`]);
+    });
+
+    test('at 390px a weight far above last time is asked about first: Fix it sends nothing and goes back to the weight, Log it logs it', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const lastTime: PreviousExercisePerformanceView = {
+        date: '2026-09-23',
+        bestLoad: 80,
+        unit: 'Kilogram',
+        repetitions: 8,
+        rpe: null,
+        sets: [{ position: 1, repetitions: 8, load: 80, loadUnit: 'Kilogram', rpe: null }],
+      };
+      const server = ownServer(
+        ownWorkout(
+          [{ ...ownExercise(POOL[0], 1, [ownSet('goblet', 1)]), previousPerformance: lastTime }],
+          3,
+        ),
+      );
+      await traineeSession(page, server.handlers, kg);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+      await expect(page.locator('.set-previous')).toHaveText('Last time 80 kg × 8');
+      await expect(load(page)).toHaveValue('80');
+
+      // 800 for 80: a slip of a zero, asked about before anything is sent.
+      await load(page).fill('800');
+      const logSet = page.getByRole('button', { name: 'Log set' });
+      await logSet.click();
+      const ask = page.getByRole('dialog', { name: 'Is that right?' });
+      await expect(ask).toContainText('800 kg is far above your last 80 kg.');
+      await expect(ask.getByRole('button')).toContainText(['Fix it', 'Log it']);
+      await expectDark(page, 'Is that right?');
+      // The kit's dialog fades in.
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: test.info().outputPath('t5a-own-far-ask-390.png') });
+      await accessible(page);
+      expect(setPuts(server)).toEqual([]);
+
+      // Fix it: nothing is sent, the set stays as it was, and its weight is ready to be typed over.
+      await ask.getByRole('button', { name: 'Fix it' }).click();
+      await expect(ask).toHaveCount(0);
+      const box = page.locator('input[data-set-focus="input"][data-set-id="set-goblet-1"]');
+      await expect(box).toBeFocused();
+      await expect(load(page)).toHaveValue('800');
+      await expect(page.locator('.logged-set')).toHaveCount(0);
+      expect(setPuts(server)).toEqual([]);
+
+      // Escape is the safe answer too.
+      await logSet.click();
+      await expect(ask).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(ask).toHaveCount(0);
+      await expect(box).toBeFocused();
+      expect(setPuts(server)).toEqual([]);
+
+      // Log it logs it as typed.
+      await logSet.click();
+      const logged = setLogged(page, 'set-goblet-1');
+      await ask.getByRole('button', { name: 'Log it' }).click();
+      expect((await logged).postDataJSON()).toMatchObject({
+        repetitions: 8,
+        load: 800,
+        loadUnit: 'Kilogram',
+        isCompleted: true,
+        version: 3,
+      });
+      await expect(ask).toHaveCount(0);
+      await expect(page.locator('.logged-set')).toHaveText('800 kg × 8');
+      expect(setPuts(server)).toEqual([`PUT ${OWN_ROUTE}/sets/set-goblet-1`]);
+      await accessible(page);
+    });
+
+    for (const width of [390, 1440]) {
+      test(`at ${width}px one accent ends each exercise: Finish grey before Next exercise, and Finish on the last`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+        const server = ownServer(
+          ownWorkout(
+            [
+              ownExercise(POOL[0], 1, [ownSet('goblet', 1)]),
+              ownExercise(POOL[1], 2, [ownSet('row', 1)]),
+            ],
+            4,
+          ),
+        );
+        await traineeSession(page, server.handlers, kg);
+        await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+        await page.goto(`/training/today?sessionId=${OWN}`);
+        await expect(page.getByText('EXERCISE 1 OF 2')).toBeVisible();
+        await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+
+        const actions = page.locator('.player-actions button');
+        const finish = page.getByRole('button', { name: 'Finish workout' });
+        const next = page.getByRole('button', { name: /Next exercise/ });
+        await expect(actions).toHaveText(['Finish workout', /^Next exercise\s*→$/]);
+        await expect(finish).toHaveClass(/finish-quiet/);
+        await expect(next).toHaveClass(/next-button/);
+        const quiet = await background(finish);
+        const accent = await background(next);
+        expect(quiet).not.toBe(accent);
+        await waitForFonts(page);
+        await accessible(page);
+        await page.locator('.player-actions').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: test.info().outputPath(`t5a-own-order-first-${width}.png`) });
+
+        await next.click();
+        await expect(page.getByText('EXERCISE 2 OF 2')).toBeVisible();
+        await expect(
+          page.getByRole('heading', { level: 2, name: 'Seated cable row' }),
+        ).toBeVisible();
+        await expect(actions).toHaveText(['Previous exercise', 'Finish workout']);
+        await expect(finish).not.toHaveClass(/finish-quiet/);
+        await page.mouse.move(0, 0);
+        expect(await background(finish)).toBe(accent);
+        expect(await background(page.getByRole('button', { name: 'Previous exercise' }))).toBe(
+          quiet,
+        );
+        await accessible(page);
+        await page.locator('.player-actions').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: test.info().outputPath(`t5a-own-order-last-${width}.png`) });
+      });
+    }
   });
 
   test.describe('a change the server refuses', () => {

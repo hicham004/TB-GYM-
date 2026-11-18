@@ -933,9 +933,15 @@ test('with a workout not finished, the page adds the exercise to it instead, wit
 
   await add.click();
 
+  // The player opens on the row just added, not on the workout's first exercise, which still has a set to
+  // log (trainee fix plan T5a); the row then leaves the address, so a reload opens where work is left.
   await expect(page).toHaveURL(`/training/today?sessionId=${OWN}`);
   await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
-  await expect(page.locator('.exercise-heading .eyebrow')).toContainText('OF 2');
+  await expect(page.locator('.exercise-heading .eyebrow')).toHaveText('EXERCISE 2 OF 2');
+  await expect(page.getByRole('heading', { level: 2, name: POOL_DUMBBELL_ROW.name })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: POOL_GOBLET_SQUAT.name })).toHaveCount(
+    0,
+  );
   // No new workout: the exercise and its set go into the one running, on its version.
   expect(scene.writes).toEqual([
     {

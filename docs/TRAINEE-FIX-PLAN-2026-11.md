@@ -52,7 +52,8 @@ runner passes over them, and the owner opens a group by saying so.
 | T3b | One reader, true words · the words on screen | D6: TB Gym's coach may open what a trainee logs, and the trainee is told. D11: the note in a workout is a note to self. | Done · 2026-11-18 · cc46e8d; ten lines added to section 3 |
 | T4a | The first run, the unit asked once, the public page · the server: the unit's moment, the load check, the empty library | Split from T4 by its chat (2026-11-18). L2, L3. D7 and every screen are T4b's. | Done · 2026-11-18 · ed7091d; two lines added to section 3 |
 | T4b | The first run, the unit asked once, the public page · on screen | D7: one quiet link on the homepage and on sign-in. Left out: pictures on the public page, and "days a week". | Done · 2026-11-18 · f9f9a53; five lines added to section 3 |
-| T5 | The player's basics | | Open |
+| T5a | The player's basics · logging: the set above, ✓ with nothing typed, a far-off weight, the empty player, landing, one accent, the finish screen | Split from T5 by its chat (2026-11-18): items 1 to 7. Items 8 to 15 are T5b's. | Open |
+| T5b | The player's basics · on every phone: the screen reader's line, the wake lock, a logged set's unit, the swipe, the finish question, ×, touch sizes, the boxes' limits | Split from T5 by its chat (2026-11-18): items 8 to 15. | Open |
 | T6 | Small fixes on Today, the picker, the library and Progress | | Open |
 | T7 | Instructions where the lifting happens | | Open |
 | T8 | The day a workout was done, and what comes next | The lead's call: every coaching space shows the day a late session was really done. | Open |
@@ -759,6 +760,13 @@ default. `firstRunRequest` (intake.models.ts) keeps every other answer.
 **Fixes** F8, F9, V5, V7, V12, X3, X8, X9, E12, E13, E14, E16, and the second review's row on the empty
 player. The player is shared: items 6, 8, 9, 11, 12 and 13 change it for coaches' clients too.
 
+**Split (2026-11-18).** Its chat split the row in two, each a chat's work. **T5a** builds items 1 to 7 (how a set is
+logged in a workout of one's own, the server's refusal of item 2 included, the empty player, landing, the one accent and
+the finish screen) with their tests. **T5b** builds items 8 to 15 (the screen reader's "Workout started.", the wake
+lock, a logged set's unit, the swipe, the finish question as the kit's dialog, ×, the touch sizes and the boxes'
+limits) with theirs; `ui/field.spec.ts`, `ui/confirm.spec.ts`, `weigh-in-sheets.spec.ts` and the wake-lock case of
+`today-training.interaction.spec.ts` are T5b's, as is the real iPhone of items 9 and 14.
+
 **Builds.**
 
 1. A new set, in a workout of one's own. In `startingValues`
@@ -814,6 +822,21 @@ outside `coachMode`. Items 9 and 14 need a real iPhone to prove; the report says
 that has not been started"); `finish-moment.spec.ts`; `ui/field.spec.ts`, `ui/confirm.spec.ts`;
 `weigh-in-sheets.spec.ts`. `N9b2OwnWorkoutDomainTests` and `N9b2OwnWorkoutTests`: an empty done set refused
 on a workout of one's own, accepted on a program's, reps-only accepted. `workout-progress.e2e.ts`.
+
+**As built, T5a** (18 November 2026), for T5b and later rows. Items 1 to 7. The server: `WorkoutExecution.RecordSetActual`
+refuses, on a workout of one's own only, a tick with neither reps nor a weight (400 `set`,
+`OwnWorkoutRule.NothingTypedRefusal`), after the finished workout's 409; no migration; the new integration test is
+`T5aPlayerBasicsServerTests.cs`. The web: `workout-set-drafts.ts` knows a workout of one's own (`loggedSetAbove`,
+`copiedSetNumber`, `nothingTyped`, `farAboveLastTime`), and `withWorkoutUnit` re-revisions a typed draft only when it holds
+a load; the player's `followLoggedSet` rebuilds the untouched drafts after a save. `landingExerciseIndex`
+(`own-workout.models.ts`) lands a workout once per showing (`landedSessionId`); `/training/today?exercise=<performanceId>`
+names a row, which the exercise page sends when it adds to an unfinished workout and the player then takes out of the
+address. The picker shows the first exercise a visit added and gives focus back to Add an exercise however it closes;
+`closePickerQuietly` closes it without moving focus when the page goes or the workspace changes. `ask(title, message,
+confirm, cancel)` takes its cancel words ("Keep it" by default), so item 12 can reuse its dialog. `.player-actions` reads
+Previous, Finish (`finish-quiet` while a next exercise exists or the workout is empty), Next; `logSet` takes the exercise.
+For T5b: the inline `.finish-confirmation` is unchanged (item 12), and the "Workout started." pill still draws over the
+sets (item 8; the live pass's axe caught its contrast mid-fade on a coach's client's player).
 
 ### T6 · Small fixes on Today, the picker, the library and Progress
 
@@ -2436,6 +2459,20 @@ Rows add their lines here: the row, the question, what was built, the other way,
   asked once, in the player or on the first run. Any first pick in a workout becomes the account's, a coach's client's
   too (L2), so a client who taps lb once then reads body weight in lb. The other way: Me shows neither until a choice,
   or only a trainee's pick is kept. Recommendation: keep; it is one unit, asked once, as L2 says.
+- **T5a · where the player opens when nothing is left to log.** The row says "the first exercise with a set still to
+  log". Built: an exercise with no set yet counts as work left too, and when every exercise is logged the player opens
+  on the last one, where Finish is the accent. The other way: open on the first exercise then. Recommendation: keep.
+- **T5a · the far-off weight asked once.** The row asks before a load more than twice last time's heaviest set and 10
+  kg or 20 lb above it. Built: as that, in the load's own unit; nothing is asked when last time held no weight above 0
+  in that unit, nor when a set already logged on the exercise in this workout holds that load or more, so set 2, which
+  now starts from set 1, is not asked again. The other way: ask on every set over the line. Recommendation: keep.
+- **T5a · where Finish sits beside Next.** The row gives one accent button after the note. Built: the last row reads
+  Previous exercise, Finish workout (grey) and Next exercise → (the accent), so the accent always ends the row; on the
+  last exercise Previous and Finish (the accent). This changes coaches' clients' player too. The other way: Next, then
+  Finish grey after it. Recommendation: keep.
+- **T5a · "Same as set 1" only for an exact copy.** Built: the line says it while the boxes hold the set above's reps,
+  weight and unit; a set whose copy lost its weight to another unit (reps only) reads "Last time —". The other way:
+  "Same as set 1" for a part copy too. Recommendation: keep; the line then never claims what the boxes do not hold.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

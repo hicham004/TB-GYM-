@@ -16,7 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
@@ -67,15 +67,17 @@ import {
   changeRefusalWords,
   exerciseHasNote,
   isOwnWorkout,
+  landingExerciseIndex,
   OWN_EXERCISE_LIMIT,
   OWN_SET_LIMIT,
+  OWN_WORKOUT_NAME,
   ownRefusal,
   ownWorkoutAsPlayed,
   startRefusalWords,
   type OwnPlayedWorkout,
 } from './own-workout.models';
 import { PlatesSheet } from './plates-sheet';
-import { type FinishFormats, playFinishMoment } from './finish-moment';
+import { type FinishFormats, finishSetsFigure, playFinishMoment } from './finish-moment';
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestTimer } from './rest-timer';
@@ -90,8 +92,11 @@ import {
 import {
   applyWorkoutSetSave,
   applyWorkoutSetSaveToDay,
+  copiedSetNumber,
   effortOutOfRange,
+  farAboveLastTime,
   hasLoadUnitForActualLoad,
+  nothingTyped,
   previousSetFor,
   reconcileWorkoutSetDrafts,
   repsMissing,
@@ -198,6 +203,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   private readonly sheets = inject(UiSheet);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly locale = inject(LOCALE_ID);
   private readonly motion = inject(Motion);
   /** The one pause every demo clip follows; the overlay's bigger view starts as the clips do (N9b4). */
@@ -238,7 +244,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly pickerProblem = signal<string | null>(null);
   protected readonly removeMessage = signal('');
   protected readonly removeConfirm = signal('');
-  protected readonly removeCancel = $localize`Keep it`;
+  protected readonly removeCancel = signal('');
   /**
    * Who reads the player, asked once on each arrival (T3b) and set before the page is drawn: the words of
    * its notes, its loads and its closed access follow it, and with nothing to train a trainee of TB Gym's
@@ -292,6 +298,14 @@ export class TodayTraining implements HoldsUnsavedWork {
     ];
   });
   protected readonly finishedWorkoutName = signal('');
+  /** The finished workout was one's own: its summary has no eyebrow, and counts sets without "of" (T5a). */
+  protected readonly finishedOwn = signal(false);
+  /** The name under "Workout done.", left out where it would only say "Workout" again (T5a). */
+  protected readonly finishedNameLine = computed(() =>
+    this.finishedOwn() && this.finishedWorkoutName() === OWN_WORKOUT_NAME
+      ? null
+      : this.finishedWorkoutName(),
+  );
   /** How the summary writes its time and its volume, so the count ends on the page's own strings (W4). */
   private readonly finishFormats: FinishFormats = {
     time: (seconds) => this.clockLabel(seconds),
@@ -306,6 +320,10 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly selectedSession = signal(
     this.route?.snapshot.queryParamMap.get('sessionId') ?? null,
   );
+  /** The row the exercise page just added (`?exercise=`), which the player opens on once (T5a). */
+  private landingExercise = this.route?.snapshot.queryParamMap.get('exercise') ?? null;
+  /** The workout the player last chose an exercise to open on, so a read again never moves it. */
+  private landedSessionId: string | null = null;
   protected readonly shownWorkouts = computed(() => {
     const workouts = this.day()?.workouts ?? [];
     const selected = workouts.find((item) => item.sessionId === this.selectedSession());
@@ -409,7 +427,7 @@ export class TodayTraining implements HoldsUnsavedWork {
       if (this.timerHandle) clearInterval(this.timerHandle);
       void this.wakeLock?.release();
       this.platesRef?.close();
-      this.pickerRef?.close();
+      this.closePickerQuietly();
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
     });
     document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -488,7 +506,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected openPicker(): void {
     const template = this.pickerSheet();
     if (!template) return;
-    this.pickerRef?.close();
+    this.closePickerQuietly();
     this.pickerAdded.set(new Map());
     this.pickerAnnouncement.set(null);
     this.pickerProblem.set(null);
@@ -499,12 +517,23 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
     this.pickerRef = ref;
     ref.closed.subscribe(() => {
-      if (this.pickerRef === ref) this.pickerRef = null;
+      if (this.pickerRef !== ref) return;
+      this.pickerRef = null;
+      // However it closed (Done, × or Escape), focus is back on Add an exercise, also where a tapped button
+      // took none to give back (a phone's Safari).
+      this.focusSoon('[data-add-exercise]');
     });
   }
 
   protected closePicker(): void {
     this.pickerRef?.close();
+  }
+
+  /** The picker closed by the page itself (it goes, or the workspace changes): focus is not put anywhere. */
+  private closePickerQuietly(): void {
+    const ref = this.pickerRef;
+    this.pickerRef = null;
+    ref?.close();
   }
 
   /**
@@ -530,10 +559,12 @@ export class TodayTraining implements HoldsUnsavedWork {
         .filter((item) => item.actualExerciseId === exercise.id && !before.has(item.performanceId))
         .at(-1);
       if (!added || !fresh?.performanceId) return;
+      // The player shows the first exercise this visit added, so the picker closes on where to start (T5a).
+      const first = this.pickerAdded().size === 0;
       this.pickerAdded.update((counts) =>
         new Map(counts).set(exercise.id, (counts.get(exercise.id) ?? 0) + 1),
       );
-      this.showExercise(added.exercises.indexOf(fresh));
+      if (first) this.showExercise(added.exercises.indexOf(fresh));
       const performanceId = fresh.performanceId;
       if (fresh.sets.length === 0) {
         await this.changeOwn(
@@ -681,10 +712,19 @@ export class TodayTraining implements HoldsUnsavedWork {
     );
   }
 
-  /** The kit's question, dark over the player, before something logged is taken away. */
-  private async ask(title: string, message: string, confirm: string): Promise<boolean> {
+  /**
+   * The kit's question, dark over the player, before something logged is taken away or a far-off load is
+   * logged; closing it is the safe answer.
+   */
+  private async ask(
+    title: string,
+    message: string,
+    confirm: string,
+    cancel = $localize`Keep it`,
+  ): Promise<boolean> {
     this.removeMessage.set(message);
     this.removeConfirm.set(confirm);
+    this.removeCancel.set(cancel);
     const dialog = this.dialogs.open<boolean>(this.removeDialog(), {
       title,
       closeLabel: $localize`Close`,
@@ -811,6 +851,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   private showOwn(played: OwnPlayedWorkout): void {
     this.selectedSession.set(played.sessionId);
     this.activeExerciseIndex.set(0);
+    this.landedSessionId = played.sessionId;
     this.workoutUnit.set(this.unitFor(played));
     this.unitSessionId = played.sessionId;
     this.settleOwnUnit(played);
@@ -934,6 +975,7 @@ export class TodayTraining implements HoldsUnsavedWork {
             this.setDrafts.update((drafts) =>
               applyWorkoutSetSave(drafts, recorded, snapshot.revision),
             );
+            this.followLoggedSet(workoutId);
             this.prSetIds.update((ids) => {
               const next = new Set(ids);
               if (recorded.isPersonalRecord) next.add(setId);
@@ -1029,6 +1071,22 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
   }
 
+  /**
+   * In a workout of one's own the sets below a set just logged, untouched and with nothing last time,
+   * start from it (TRN-029, trainee fix plan T5a), as a read again would start them; typed ones stay. Its
+   * unit, once logged, holds for the workout as on every read.
+   */
+  private followLoggedSet(workoutId: string): void {
+    const day = this.day();
+    const workout = day?.workouts.find((item) => item.workoutExecutionId === workoutId);
+    if (!day || !isOwnWorkout(workout) || workout.status === 'Completed') return;
+    this.setDrafts.update((drafts) => ({
+      ...drafts,
+      ...reconcileWorkoutSetDrafts({ ...day, workouts: [workout] }, drafts, this.chosenUnits),
+    }));
+    this.settleOwnUnit(workout);
+  }
+
   /** Why a set was not saved, in words the client can act on. */
   private saveFailure(error: unknown, workoutId: string): string {
     if (isPlanClosed(error)) {
@@ -1060,27 +1118,47 @@ export class TodayTraining implements HoldsUnsavedWork {
 
   protected async logSet(
     workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
     set: ClientSetView,
     event: Event,
   ): Promise<void> {
     // One lane per set: a second set ticked while the first saves must not cancel the first set's
     // rest timer and focus return (WEA-11).
     return this.scope.run(`logSet:${set.performanceId}`, async (owner) => {
-      if (
+      const cannotLog = () =>
         !this.day()?.isAllowed ||
         this.busy() ||
-        (set.performanceId && this.savingSetIds().has(set.performanceId))
-      )
-        return;
-      // A last time + step set counts only with the reps done (TRN-029 v2). Asked before the set is
-      // marked logged, so it stays untouched: nothing is sent, no rest starts, Finish and leaving
-      // wait for nothing.
-      if (set.performanceId && repsMissing(set, this.setDraft(set))) {
+        (set.performanceId !== null && this.savingSetIds().has(set.performanceId));
+      if (cannotLog()) return;
+      // A last time + step set counts only with the reps done (TRN-029 v2), and a set of one's own with
+      // reps or a weight (TRN-033, T5a). Asked before the set is marked logged, so it stays untouched:
+      // nothing is sent, no rest starts, Finish and leaving wait for nothing.
+      const draft = this.setDraft(set);
+      if (set.performanceId && this.repsWanted(workout, set, draft)) {
         this.reportSetError(set.performanceId, this.repsFirst, true);
         return;
       }
+      // Read inside the tap: once the question below has been answered the event is gone.
       const trigger = event.currentTarget as HTMLElement | null;
       const restoreFocus = trigger !== null && document.activeElement === trigger;
+      // A load far above last time on a set of one's own is asked about first (TRN-033, T5a); Fix it,
+      // or closing the question, leaves the set untouched with its weight ready to change.
+      const far = isOwnWorkout(workout) ? farAboveLastTime(exercise, draft) : null;
+      if (far && set.performanceId) {
+        const confirmed = await owner.wait(
+          this.ask(
+            $localize`Is that right?`,
+            $localize`${this.loadWords(far.load, far.unit)}:load: is far above your last ${this.loadWords(far.heaviest, far.unit)}:lastLoad:.`,
+            $localize`Log it`,
+            $localize`Fix it`,
+          ),
+        );
+        if (!confirmed) {
+          this.focusLoad(set.performanceId);
+          return;
+        }
+        if (cannotLog()) return;
+      }
       const rest = Number(set.restSeconds ?? 0);
       // Still inside the tap: a phone plays the rest's closing tone only once a tap allowed sound.
       if (rest > 0) this.restTimer()?.prepareSound();
@@ -1091,6 +1169,23 @@ export class TodayTraining implements HoldsUnsavedWork {
         this.restoreSetFocus(set.performanceId, 'edit', trigger, restoreFocus);
       }
     });
+  }
+
+  /** "800 kg", in the page's locale, for the question about a far-off load. */
+  private loadWords(load: number, unit: TrainingLoadUnit): string {
+    return `${formatNumber(load, this.locale, '1.0-2')} ${unitWord(unit)}`;
+  }
+
+  /**
+   * The set's weight box, focused with its number selected so it can be typed over (Fix it, T5a). Called
+   * once the question has closed, which has already given focus back to ✓, so nothing moves it again.
+   */
+  private focusLoad(setId: string): void {
+    const box = (this.host.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      `input[data-set-focus="input"][data-set-id="${setId}"]`,
+    );
+    box?.focus();
+    box?.select();
   }
 
   protected editSet(set: ClientSetView, event: Event): void {
@@ -1195,8 +1290,9 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected selectWorkout(sessionId: string): void {
     if (sessionId === this.activeWorkout()?.sessionId) return;
     this.selectedSession.set(sessionId);
-    this.activeExerciseIndex.set(0);
     const workout = this.day()?.workouts.find((item) => item.sessionId === sessionId);
+    this.activeExerciseIndex.set(workout ? landingExerciseIndex(workout) : 0);
+    this.landedSessionId = sessionId;
     this.workoutUnit.set(workout ? this.unitFor(workout) : null);
     this.unitSessionId = sessionId;
     this.settleOwnUnit(workout);
@@ -1313,6 +1409,15 @@ export class TodayTraining implements HoldsUnsavedWork {
     } catch {
       // The workout remains usable when the browser or device refuses Wake Lock.
     }
+  }
+
+  /** The summary's sets logged: "3 / 3" after a program's workout, "3" after one's own (T5a). */
+  protected setsFigure(summary: WorkoutFinishSummaryView): string {
+    return finishSetsFigure(
+      Number(summary.completedSetCount),
+      Number(summary.totalSetCount),
+      this.finishedOwn(),
+    );
   }
 
   protected loggedSetCount(workout: ClientWorkoutView): number {
@@ -1467,13 +1572,40 @@ export class TodayTraining implements HoldsUnsavedWork {
     return draft ? effortOutOfRange(draft) : null;
   }
 
-  /** The reps box ✓ asked for (TRN-029 v2), marked until a number is in it. */
-  protected repsAsked(set: ClientSetView, draft: WorkoutSetDraft | null): boolean {
+  /** The reps box ✓ asked for (TRN-029 v2, TRN-033), marked until a number is in it, or a weight. */
+  protected repsAsked(
+    workout: ClientWorkoutView,
+    set: ClientSetView,
+    draft: WorkoutSetDraft | null,
+  ): boolean {
     return (
       set.performanceId !== null &&
       this.setErrors()[set.performanceId] === this.repsFirst &&
-      repsMissing(set, draft)
+      this.repsWanted(workout, set, draft)
     );
+  }
+
+  /**
+   * Whether ✓ asks for the reps before anything is sent: a last time + step set with its reps box empty
+   * (TRN-029 v2), or a set of one's own with neither reps nor a weight (TRN-033, trainee fix plan T5a).
+   */
+  private repsWanted(
+    workout: ClientWorkoutView,
+    set: ClientSetView,
+    draft: WorkoutSetDraft | null,
+  ): boolean {
+    return repsMissing(set, draft) || (isOwnWorkout(workout) && nothingTyped(draft));
+  }
+
+  /** "Same as set 1" while a set of one's own holds the numbers of the set logged above (T5a). */
+  protected copiedFrom(
+    workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
+    set: ClientSetView,
+    draft: WorkoutSetDraft | null,
+  ): string | null {
+    const number = copiedSetNumber(workout, exercise, set, draft);
+    return number === null ? null : $localize`Same as set ${number}:setNumber:`;
   }
 
   protected optionsShown(set: ClientSetView): boolean {
@@ -1657,6 +1789,8 @@ export class TodayTraining implements HoldsUnsavedWork {
               : day,
           );
           this.finishConfirmation.set(null);
+          const own = isOwnWorkout(workout);
+          this.finishedOwn.set(own);
           this.finishedWorkoutName.set(workout.name);
           this.finishSummary.set(response.finishSummary ?? null);
           this.restTimer()?.stop();
@@ -1671,7 +1805,13 @@ export class TodayTraining implements HoldsUnsavedWork {
             // The summary is complete in this render; its moment runs after it (W4).
             afterNextRender(
               () =>
-                playFinishMoment(this.host.nativeElement, summary, this.motion, this.finishFormats),
+                playFinishMoment(
+                  this.host.nativeElement,
+                  summary,
+                  this.motion,
+                  this.finishFormats,
+                  own,
+                ),
               { injector: this.injector },
             );
           }
@@ -1869,6 +2009,13 @@ export class TodayTraining implements HoldsUnsavedWork {
         const active =
           combined.workouts.find((item) => item.sessionId === this.selectedSession()) ??
           combined.workouts[0];
+        // A workout shown for the first time opens where work is left (T5a); a read again keeps the place.
+        if (active && active.sessionId !== this.landedSessionId) {
+          this.activeExerciseIndex.set(landingExerciseIndex(active, this.landingExercise));
+          if (this.landingExercise) this.forgetLandingInAddress();
+          this.landingExercise = null;
+          this.landedSessionId = active.sessionId;
+        }
         // A unit nobody tapped is worked out again on every read: Start and a swap bring last time's loads
         // into the sets, which outrank the account's unit (TRN-029 v3), so the label follows the drafts.
         if (
@@ -1895,6 +2042,26 @@ export class TodayTraining implements HoldsUnsavedWork {
         }
       }
     });
+  }
+
+  /**
+   * The exercise page's row is followed once (T5a): it leaves the address, in place, so a reload or Back
+   * opens where work is left. Only the query changes, so the leave question is not asked.
+   */
+  private forgetLandingInAddress(): void {
+    if (!this.router || !this.route) return;
+    try {
+      void this.router
+        .navigate([], {
+          relativeTo: this.route,
+          queryParams: { exercise: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        })
+        .catch(() => undefined);
+    } catch {
+      /* An address the router did not build (a test's) has nothing to take it out of. */
+    }
   }
 
   /**
@@ -1972,7 +2139,10 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishConfirmation.set(null);
     this.finishSummary.set(null);
     this.finishedWorkoutName.set('');
+    this.finishedOwn.set(false);
     this.activeExerciseIndex.set(0);
+    // The exercise asked for in the address (T5a) stays for the first read, which comes after this.
+    this.landedSessionId = null;
     this.workoutUnit.set(null);
     this.unitSessionId = null;
     this.chosenUnits.clear();
@@ -1989,8 +2159,7 @@ export class TodayTraining implements HoldsUnsavedWork {
 
   /** A workout of one's own: the picker and its marks, and who the page was for, start again. */
   private resetOwn(): void {
-    this.pickerRef?.close();
-    this.pickerRef = null;
+    this.closePickerQuietly();
     this.pickerAdded.set(new Map());
     this.pickerPending.clear();
     this.pickerAnnouncement.set(null);
@@ -2111,7 +2280,10 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishConfirmation.set(null);
     this.finishSummary.set(null);
     this.finishedWorkoutName.set('');
+    this.finishedOwn.set(false);
     this.activeExerciseIndex.set(0);
+    this.landedSessionId = null;
+    this.landingExercise = null;
     this.workoutUnit.set(null);
     this.unitSessionId = null;
     this.chosenUnits.clear();
