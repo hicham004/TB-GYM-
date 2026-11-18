@@ -48,7 +48,7 @@ runner passes over them, and the owner opens a group by saying so.
 | T2a2 | The public form made safe · the server: wrong passwords count, the password rule, the changed-password email | L25: no rule about kinds, a list of common passwords, 12 characters. L27: an email when a password changes. | Done · 2026-11-18 · f924cbf; three lines added to section 3 |
 | T2b | The public form made safe · on screen | | Done · 2026-11-18 · 668e525; four lines added to section 3 |
 | T2c | The coach's sign-up through the same door | D19: the same fix for the coaches' form. | Done · 2026-11-18 · bd7a1d3; five lines added to section 3 |
-| T3a | One reader, true words · the server and the one read: the profile read once, Try again, the space's mark, `/me/coach`, the notices | Split from T3 by its chat (2026-11-18). D6 and D11 are T3b's. | Open |
+| T3a | One reader, true words · the server and the one read: the profile read once, Try again, the space's mark, `/me/coach`, the notices | Split from T3 by its chat (2026-11-18). D6 and D11 are T3b's. | Done · 2026-11-18 · c8eb6e9; six lines added to section 3 |
 | T3b | One reader, true words · the words on screen | D6: TB Gym's coach may open what a trainee logs, and the trainee is told. D11: the note in a workout is a note to self. | Open |
 | T4 | The first run, the unit asked once, the public page | D7: one quiet link on the homepage and on sign-in. Left out: pictures on the public page, and "days a week". | Open |
 | T5 | The player's basics | | Open |
