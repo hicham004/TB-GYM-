@@ -359,6 +359,23 @@ public sealed class Phase3TrainingDomainTests
                 mp4Header));
     }
 
+    // Reference test (trainee fix plan T6, SR5): the exercise sheet no longer offers WebP because the
+    // server refuses it, as a WebP or dressed as a PNG. A decoder would be a decision of its own.
+    [TestMethod]
+    public void MediaPolicyRefusesWebP()
+    {
+        var webpHeader = new byte[]
+        {
+            (byte)'R', (byte)'I', (byte)'F', (byte)'F', 0x24, 0, 0, 0,
+            (byte)'W', (byte)'E', (byte)'B', (byte)'P', (byte)'V', (byte)'P', (byte)'8', (byte)' ',
+        };
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            MediaUploadPolicy.Validate("demo.webp", "image/webp", 1_024, webpHeader));
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            MediaUploadPolicy.Validate("demo.png", "image/png", 1_024, webpHeader));
+    }
+
     private static TrainingMesocycle CreateMesocycle(
         ProgramBlueprint blueprint,
         Guid? templateId = null,

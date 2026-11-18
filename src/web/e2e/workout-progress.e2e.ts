@@ -321,8 +321,25 @@ for (const width of [390, 1440]) {
     await page.goto('/progress/dashboard');
     const reach = page.locator('[data-reach]');
     await expect(reach).toHaveText(
-      'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan.',
+      'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan. See My plan.',
     );
+    // The sentence ends on the way to a paid plan (T6, V9), and 90 days offer every range.
+    await expect(reach.getByRole('link', { name: 'My plan' })).toHaveAttribute('href', '/plan');
+    await expect(page.getByRole('group', { name: 'Chart range' }).getByRole('button')).toHaveText([
+      '4 w',
+      '12 w',
+      'All',
+    ]);
+    // The page's content sits on the shell's own margin, as the other tabs do: 16 px on a phone; on a
+    // wide screen it is centred, at least the shell's 32 px in.
+    const pageBox = await page.locator('.progress-page .toolbar').boundingBox();
+    const main = await page.locator('main').boundingBox();
+    const start = Math.round((pageBox?.x ?? 0) - (main?.x ?? 0));
+    const end = Math.round(
+      (main?.x ?? 0) + (main?.width ?? 0) - ((pageBox?.x ?? 0) + (pageBox?.width ?? 0)),
+    );
+    if (width === 390) expect([start, end]).toEqual([16, 16]);
+    else expect(start >= 32 && Math.abs(start - end) <= 1, `${start} and ${end}`).toBe(true);
     const own = page.locator('[data-own-workouts]');
     await expect(own).toContainText('3 workouts finished in the last 7 days');
     await expect(own).toContainText('14 workouts finished in this period');
@@ -343,6 +360,48 @@ for (const width of [390, 1440]) {
     await accessible(page);
   });
 }
+
+test('a Free trainee whose Progress reaches 30 days is offered no range, and Log weight keeps its place (T6, V9)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const thirty = { ...freeDashboard.reach, windowDays: 30, earliestShown: '2026-09-01' };
+  await traineeSession(page, {
+    'GET /api/progress/me/dashboard': (route) =>
+      json(route, 200, { ...freeDashboard, from: '2026-09-01', windowDayCount: 30, reach: thirty }),
+    'GET /api/progress/me': (route) => json(route, 200, { ...progress, from: '2026-09-01' }),
+    'GET /api/training/me/personal-records': (route) =>
+      json(route, 200, { isAllowed: true, accessReason: 'Granted', items: [] }),
+  });
+  await page.goto('/progress/dashboard');
+  const reach = page.locator('[data-reach]');
+  await expect(reach).toHaveText(
+    'On Free, Progress shows your last 30 days. Everything you log is kept, and all of it shows here again on a paid plan. See My plan.',
+  );
+  await expect(page.getByRole('group', { name: 'Chart range' })).toHaveCount(0);
+  await expect(
+    page.locator('.toolbar').getByRole('button', { name: '+ Log weight' }),
+  ).toBeVisible();
+
+  // A focus ring at the content's edge has room inside the page's clip, in any browser: Log weight's ring
+  // (3 px, 3 px out) ends inside the page's own box, which clips sideways.
+  const room = await page.evaluate(() => {
+    const clip = document.querySelector('.progress-page')!.getBoundingClientRect();
+    const button = document.querySelector('.toolbar .log-button')!.getBoundingClientRect();
+    const content = document.querySelector('.toolbar')!.getBoundingClientRect();
+    return { start: content.left - clip.left, end: clip.right - button.right };
+  });
+  expect(room.end, 'room for the ring beside Log weight').toBeGreaterThanOrEqual(6);
+  expect(room.start, 'room for a ring at the content’s start').toBeGreaterThanOrEqual(6);
+  const link = reach.getByRole('link', { name: 'My plan' });
+  await link.focus();
+  await expect(link).toBeFocused();
+  await waitForFonts(page);
+  await accessible(page);
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+  expect(await pastTheEdge(page, '[data-reach], .toolbar')).toEqual([]);
+  await accessible(page);
+});
 
 const workoutSet = (position: number, id: string) => ({
   prescriptionId: `prescription-${id}`,
@@ -1670,6 +1729,28 @@ test.describe('A workout of one’s own (N9b3)', () => {
     await expect(sheet.locator('.mark.added')).toHaveText('Added ×2');
     await page.screenshot({ path: test.info().outputPath('n9b3-own-200-picker-added-2.png') });
     expect.soft(await pastTheEdge(page, picker), 'with “Added ×2”').toEqual([]);
+    await accessible(page);
+  });
+
+  test('with no demo in the list, the picker’s cards reach the sheet’s edge (T6, V1)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // The second of the pool alone: an exercise with no demo.
+    const server = ownServer(ownWorkout(), { pool: [POOL[1]] });
+    await traineeSession(page, server.handlers);
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await page.getByRole('button', { name: 'Add an exercise' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add an exercise' });
+    const row = sheet.locator('li.row');
+    await expect(row).toHaveCount(1);
+
+    await expect(sheet.locator('.demo-slot')).toHaveCount(0);
+    const card = await row.locator('button.pick').boundingBox();
+    const line = await row.boundingBox();
+    expect(
+      Math.abs((card?.x ?? 0) + (card?.width ?? 0) - ((line?.x ?? 0) + (line?.width ?? 0))),
+    ).toBeLessThanOrEqual(1);
     await accessible(page);
   });
 

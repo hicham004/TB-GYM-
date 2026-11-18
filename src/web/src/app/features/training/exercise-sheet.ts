@@ -345,7 +345,7 @@ import {
               <input
                 type="file"
                 class="file"
-                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                accept="image/jpeg,image/png,video/mp4,video/webm"
                 [disabled]="uploading()"
                 (change)="upload($event)"
               />
@@ -799,7 +799,7 @@ export class ExerciseSheet implements OnInit {
         this.mediaError.set(
           exerciseWriteError(
             error,
-            $localize`The file could not be uploaded. Try a JPEG, PNG, WebP, MP4 or WebM file.`,
+            $localize`The file could not be uploaded. Try a JPEG, PNG, MP4 or WebM file.`,
           ),
         );
       } finally {

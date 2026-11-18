@@ -19,6 +19,7 @@ import {
   sessionsRow,
   trainingCard,
   weekDayDone,
+  weekDayShare,
 } from './today.models';
 
 describe('Today training card', () => {
@@ -284,7 +285,7 @@ describe('Today and workouts of one’s own (notes plan N9b3, TRN-033)', () => {
     });
   });
 
-  it('calls a day done by its program’s sessions when it has any, and by a workout of one’s own otherwise', () => {
+  it('ticks a day once every session is done and anything was done, a session or a workout of one’s own (T6, V6)', () => {
     const counts = (scheduled: number, completed: number, ownCompleted: number) => ({
       date: TODAY,
       scheduled,
@@ -300,6 +301,25 @@ describe('Today and workouts of one’s own (notes plan N9b3, TRN-033)', () => {
     expect(weekDayDone(counts(0, 0, 1))).toBe(true);
     expect(weekDayDone(counts(0, 0, 2))).toBe(true);
     expect(weekDayDone(counts(0, 0, 0))).toBe(false);
+  });
+
+  it('fills a day’s ring by its sessions and the workouts of one’s own beside them (T6, V6)', () => {
+    const counts = (scheduled: number, completed: number, ownCompleted: number) => ({
+      date: TODAY,
+      scheduled,
+      completed,
+      ownCompleted,
+    });
+
+    // An open session beside a finished workout of one's own is half the ring, not an empty one.
+    expect(weekDayShare(counts(1, 0, 1))).toBe(50);
+    expect(weekDayShare(counts(2, 1, 0))).toBe(50);
+    expect(weekDayShare(counts(2, 0, 1))).toBeCloseTo(100 / 3);
+    expect(weekDayShare(counts(1, 1, 1))).toBe(100);
+    expect(weekDayShare(counts(0, 0, 2))).toBe(100);
+    expect(weekDayShare(counts(1, 0, 0))).toBe(0);
+    // Nothing planned and nothing done: an empty ring, never NaN.
+    expect(weekDayShare(counts(0, 0, 0))).toBe(0);
   });
 });
 

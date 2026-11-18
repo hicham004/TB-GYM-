@@ -1461,7 +1461,7 @@ describe('ClientToday', () => {
         [...host.querySelectorAll('.today-week-days li .tb-visually-hidden')]
           .slice(0, 2)
           .map(textOf),
-      ).toEqual(['1 workout done', 'No workout']);
+      ).toEqual(['Monday: 1 workout done', 'Tuesday: No workout']);
       expect(textOf(host.querySelector('.today-week-top'))).not.toContain('sessions done');
     });
 
@@ -2094,6 +2094,18 @@ describe('ClientToday', () => {
       const weekOf = (counts: Parameters<typeof trainingWeek>[0]) => ({
         getMyTrainingWeek: vi.fn(() => of(trainingWeek(counts))),
       });
+      const WEEKDAYS = [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday',
+      ];
+      /** The lines heard from Monday on: each day's whole name first, then what it holds (T6, V4). */
+      const lines = (...states: string[]) =>
+        states.map((state, index) => `${WEEKDAYS[index]}: ${state}`);
 
       it('counts a trainee’s week in workouts when nothing is scheduled: none yet, then their own done', async () => {
         const none = await render({
@@ -2105,7 +2117,7 @@ describe('ClientToday', () => {
           'No workouts yet',
         );
         expect(textOf(none.host.querySelector('.today-week-top'))).not.toContain('sessions done');
-        expect(heard(none.host)).toEqual(Array(7).fill('No workout'));
+        expect(heard(none.host)).toEqual(lines(...Array<string>(7).fill('No workout')));
         TestBed.resetTestingModule();
 
         const two = await render({
@@ -2116,15 +2128,17 @@ describe('ClientToday', () => {
         expect(textOf(two.host.querySelector('.today-week-top [data-own-week]'))).toBe(
           '2 workouts done',
         );
-        expect(heard(two.host)).toEqual([
-          '1 workout done',
-          'No workout',
-          '1 workout done',
-          'No workout',
-          'No workout',
-          'No workout',
-          'No workout',
-        ]);
+        expect(heard(two.host)).toEqual(
+          lines(
+            '1 workout done',
+            'No workout',
+            '1 workout done',
+            'No workout',
+            'No workout',
+            'No workout',
+            'No workout',
+          ),
+        );
       });
 
       it('draws a day with a workout of one’s own done as done, and says how many', async () => {
@@ -2135,11 +2149,9 @@ describe('ClientToday', () => {
         });
 
         expect(textOf(host.querySelector('[data-own-week]'))).toBe('3 workouts done');
-        expect(heard(host).slice(0, 3)).toEqual([
-          '1 workout done',
-          'No workout',
-          '2 workouts done',
-        ]);
+        expect(heard(host).slice(0, 3)).toEqual(
+          lines('1 workout done', 'No workout', '2 workouts done'),
+        );
         for (const index of [0, 2]) {
           expect(ring(host, index).classList).toContain('is-done');
           expect(ring(host, index).classList).not.toContain('is-planned');
@@ -2156,15 +2168,17 @@ describe('ClientToday', () => {
 
         expect(host.querySelector('[data-own-week]')).toBeNull();
         expect(textOf(host.querySelector('.today-week-top span'))).toBe('0 of 1 sessions done');
-        expect(heard(host)).toEqual([
-          '0 of 1 sessions done',
-          'No session',
-          'No session',
-          'No session',
-          'No session',
-          'No session',
-          'No session',
-        ]);
+        expect(heard(host)).toEqual(
+          lines(
+            '0 of 1 sessions done',
+            'No session',
+            'No session',
+            'No session',
+            'No session',
+            'No session',
+            'No session',
+          ),
+        );
         expect(ring(host, 0).classList).toContain('is-planned');
         expect(ring(host, 0).classList).not.toContain('is-done');
       });
@@ -2177,15 +2191,72 @@ describe('ClientToday', () => {
         expect(textOf(host.querySelector('.today-week-top [data-own-week]'))).toBe(
           '1 of 2 sessions done · 1 of your own',
         );
-        expect(heard(host).slice(0, 3)).toEqual([
-          '1 of 1 sessions done, and 1 workout of your own',
-          '0 of 1 sessions done',
-          'No session',
-        ]);
+        expect(heard(host).slice(0, 3)).toEqual(
+          lines(
+            '1 of 1 sessions done, and 1 workout of your own',
+            '0 of 1 sessions done',
+            'No session',
+          ),
+        );
         expect(ring(host, 0).classList).toContain('is-done');
         expect(ring(host, 1).classList).toContain('is-planned');
         expect(ring(host, 1).classList).not.toContain('is-done');
         expect(ring(host, 1).style.getPropertyValue('--done')).toBe('0');
+      });
+
+      it('draws an open session beside a finished workout of one’s own as half a ring, with no tick (T6, V6)', async () => {
+        const { host } = await render({
+          ...trainee(
+            weekOf([
+              { scheduled: 1, ownCompleted: 1 },
+              { scheduled: 2, completed: 1, ownCompleted: 1 },
+            ]),
+          ),
+          day: day(),
+          upcoming: nothingAssigned(),
+        });
+
+        // The day a program was started after a workout of one's own: the tick waits for the session.
+        expect(ring(host, 0).classList).toContain('is-planned');
+        expect(ring(host, 0).classList).not.toContain('is-done');
+        expect(ring(host, 0).querySelector('app-icon')).toBeNull();
+        expect(ring(host, 0).style.getPropertyValue('--done')).toBe('50');
+        expect(Number(ring(host, 1).style.getPropertyValue('--done'))).toBeCloseTo(200 / 3);
+        expect(heard(host).slice(0, 2)).toEqual(
+          lines(
+            '0 of 1 sessions done, and 1 workout of your own',
+            '1 of 2 sessions done, and 1 workout of your own',
+          ),
+        );
+      });
+
+      it('names each day in three letters and one, hidden from a screen reader, which hears the whole name (T6, V4)', async () => {
+        const { host } = await render();
+
+        const names = days(host).map((item) =>
+          item.querySelector<HTMLElement>('.today-week-name')!,
+        );
+        expect(names).toHaveLength(7);
+        for (const name of names) expect(name.getAttribute('aria-hidden')).toBe('true');
+        expect(names.map((name) => textOf(name.querySelector('.today-week-short')))).toEqual([
+          'Mon',
+          'Tue',
+          'Wed',
+          'Thu',
+          'Fri',
+          'Sat',
+          'Sun',
+        ]);
+        expect(names.map((name) => textOf(name.querySelector('.today-week-letter')))).toEqual([
+          'M',
+          'T',
+          'W',
+          'T',
+          'F',
+          'S',
+          'S',
+        ]);
+        expect(heard(host)[0]).toBe('Monday: 0 of 1 sessions done');
       });
 
       it('names a coach’s client’s own workouts in a week with no session', async () => {
@@ -2194,7 +2265,7 @@ describe('ClientToday', () => {
         expect(textOf(host.querySelector('.today-week-top [data-own-week]'))).toBe(
           '2 workouts done',
         );
-        expect(heard(host).slice(0, 2)).toEqual(['No session', '2 workouts done']);
+        expect(heard(host).slice(0, 2)).toEqual(lines('No session', '2 workouts done'));
         expect(ring(host, 1).classList).toContain('is-done');
       });
     });
@@ -2422,5 +2493,367 @@ describe('ClientToday, the first draw (W9)', () => {
       'app-today-also',
       'app-today-coach-message',
     ]);
+  });
+});
+
+describe('ClientToday, read again quietly (trainee fix plan T6, X5)', () => {
+  const NOW = new Date('2026-09-20T07:00:00Z');
+  let visibility: DocumentVisibilityState = 'visible';
+
+  beforeEach(() => {
+    visibility = 'visible';
+    vi.spyOn(Document.prototype, 'visibilityState', 'get').mockImplementation(() => visibility);
+    // Only the clock and the beat are faked: settle() still waits on a real timeout.
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+  });
+  afterEach(() => {
+    // The page goes first, so its beat is cleared on the clock that set it.
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const pass = (ms: number) => vi.advanceTimersByTime(ms);
+  const show = (state: DocumentVisibilityState) => {
+    visibility = state;
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  /** How often each of Today's three reads was asked. */
+  const reads = (api: Awaited<ReturnType<typeof render>>['api']) => [
+    api.getMyTrainingToday.mock.calls.length,
+    api.getMyUpcomingTraining.mock.calls.length,
+    api.getMyTrainingWeek.mock.calls.length,
+  ];
+  /** Monday 21 Sep 2026's week as the server answers it: its first session already done. */
+  const mondaysWeek = () => ({
+    isAllowed: true,
+    accessReason: 'Granted',
+    localDate: '2026-09-21',
+    weekStart: '2026-09-21',
+    days: [0, 1, 2, 3, 4, 5, 6].map((offset) => ({
+      date: `2026-09-${21 + offset}`,
+      scheduled: offset === 0 ? 1 : 0,
+      completed: offset === 0 ? 1 : 0,
+    })),
+  });
+  /** The next day, its week and what is coming as the server answers them once the night has passed. */
+  const nextDay = () => ({
+    getMyTrainingToday: vi
+      .fn()
+      .mockReturnValueOnce(of(day([workout()])))
+      .mockReturnValue(of({ ...day([workout()]), localDate: '2026-09-21' })),
+    getMyUpcomingTraining: vi
+      .fn()
+      .mockReturnValueOnce(of(upcoming()))
+      .mockReturnValue(
+        of(
+          upcoming({
+            localDate: '2026-09-21',
+            todayCoverage: {
+              activeBlock: {
+                id: 'block-1',
+                name: 'Upper-Body Strength v3',
+                weekNumber: 5,
+                weekCount: 8,
+                isCurrentWeekPublished: true,
+              },
+              nextBlockStartDate: null,
+            },
+          }),
+        ),
+      ),
+    getMyTrainingWeek: vi
+      .fn()
+      .mockReturnValueOnce(of(trainingWeek([{}, {}, {}, {}, {}, {}, { scheduled: 1 }])))
+      .mockReturnValue(of(mondaysWeek())),
+  });
+  const todayInWeek = (host: HTMLElement) =>
+    [...host.querySelectorAll('.today-week-days li')].findIndex((item) =>
+      item.classList.contains('is-today'),
+    );
+
+  it('reads the day, what is coming and the week again when the page is shown a minute after its last read', async () => {
+    const { fixture, host, api, read } = await render({ api: nextDay() });
+    expect(reads(api)).toEqual([1, 1, 1]);
+    expect(read()).toContain('Sunday 20 September');
+    expect(read()).toContain('Week 4 of 8');
+    expect(todayInWeek(host)).toBe(6);
+    const focused = document.activeElement;
+
+    show('hidden');
+    pass(8 * 60 * 60_000);
+    // Hidden, the beat asks nothing.
+    expect(reads(api)).toEqual([1, 1, 1]);
+    show('visible');
+    await settle(fixture);
+
+    expect(reads(api)).toEqual([2, 2, 2]);
+    expect(read()).toContain('Monday 21 September');
+    expect(read()).not.toContain('Sunday 20 September');
+    // What is coming and the week are drawn too: the new block week, and Monday's week with its session done.
+    expect(read()).toContain('Week 5 of 8');
+    expect(todayInWeek(host)).toBe(0);
+    expect(host.querySelector('.today-week-top span')?.textContent?.trim()).toBe(
+      '1 of 1 sessions done',
+    );
+    expect(host.querySelector('.today-week-days li .today-week-ring')?.classList).toContain(
+      'is-done',
+    );
+    // Quietly: nothing drawn as loading, and focus where it was.
+    expect(host.querySelector('.today-skeleton, .today-waiting')).toBeNull();
+    expect(document.activeElement).toBe(focused);
+  });
+
+  it('keeps what is shown while the read is out, with no skeleton', async () => {
+    const later = new Subject<ClientTrainingDayResult>();
+    const { fixture, host, api } = await render({
+      api: {
+        getMyTrainingToday: vi
+          .fn()
+          .mockReturnValueOnce(of(day([workout()])))
+          .mockReturnValue(later),
+      },
+    });
+    const card = host.querySelector('.today-card');
+    const week = host.querySelector('.today-week');
+    expect(card).not.toBeNull();
+
+    pass(2 * 60_000);
+    show('visible');
+    await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('.today-skeleton, .today-waiting, .today-week-skeleton')).toBeNull();
+    expect(host.querySelector('.today-card')).toBe(card);
+    expect(host.querySelector('.today-week')).toBe(week);
+
+    later.next(day([workout()]));
+    later.complete();
+    await settle(fixture);
+    expect(host.querySelector('.today-card')).toBe(card);
+  });
+
+  it('asks nothing when the page is shown again within a minute of its last read', async () => {
+    const { fixture, api } = await render();
+
+    show('hidden');
+    pass(50_000);
+    show('visible');
+    await settle(fixture);
+
+    expect(reads(api)).toEqual([1, 1, 1]);
+  });
+
+  it('reads again when the page comes back from the back-forward cache, never on a first show', async () => {
+    const { fixture, api } = await render();
+    pass(5 * 60_000);
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+    await settle(fixture);
+    expect(reads(api)).toEqual([1, 1, 1]);
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    await settle(fixture);
+    expect(reads(api)).toEqual([2, 2, 2]);
+  });
+
+  it('reads again every 15 minutes while the page is in view, and not while it is hidden', async () => {
+    const { fixture, api } = await render();
+
+    pass(14 * 60_000);
+    await settle(fixture);
+    expect(reads(api)).toEqual([1, 1, 1]);
+    // On the 15th minute, not the 16th, and every 15 minutes from there.
+    pass(60_000);
+    await settle(fixture);
+    expect(reads(api)).toEqual([2, 2, 2]);
+    pass(14 * 60_000);
+    await settle(fixture);
+    expect(reads(api)).toEqual([2, 2, 2]);
+    pass(60_000);
+    await settle(fixture);
+    expect(reads(api)).toEqual([3, 3, 3]);
+
+    // Hidden from here: a whole hour of beats asks nothing, however long since the last read.
+    visibility = 'hidden';
+    pass(60 * 60_000);
+    await settle(fixture);
+    expect(reads(api)).toEqual([3, 3, 3]);
+  });
+
+  it('keeps what is shown, and says nothing, when a quiet read fails', async () => {
+    const failing = () => throwError(() => new HttpErrorResponse({ status: 503 }));
+    const { fixture, host, api, read } = await render({
+      api: {
+        getMyTrainingToday: vi
+          .fn()
+          .mockReturnValueOnce(of(day([workout()])))
+          .mockImplementation(failing),
+        getMyTrainingWeek: vi
+          .fn()
+          .mockReturnValueOnce(
+            of({
+              isAllowed: true,
+              accessReason: 'Granted',
+              localDate: '2026-09-21',
+              weekStart: '2026-09-21',
+              days: [0, 1, 2, 3, 4, 5, 6].map((offset) => ({
+                date: `2026-09-${21 + offset}`,
+                scheduled: offset === 0 ? 1 : 0,
+                completed: 0,
+              })),
+            }),
+          )
+          .mockImplementation(failing),
+      },
+    });
+    const before = read();
+
+    pass(2 * 60_000);
+    show('visible');
+    await settle(fixture);
+
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(api.getMyTrainingWeek).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(read()).not.toContain('Couldn’t load');
+    expect(host.querySelectorAll('.today-week-days li')).toHaveLength(7);
+    expect(read()).toBe(before);
+    // A read that failed entirely is not counted: once 15 minutes have passed since the last answer,
+    // each minute's beat asks again until one comes.
+    pass(12 * 60_000);
+    await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    pass(60_000);
+    await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(3);
+    pass(60_000);
+    await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(4);
+  });
+
+  it('never reads again while a workout of one’s own is starting', async () => {
+    const answer = new Subject<OwnWorkoutView>();
+    const { fixture, host, api } = await render({
+      ...trainee(),
+      day: day(),
+      upcoming: nothingAssigned(),
+      ownApi: { start: vi.fn(() => answer) },
+    });
+    press(host, 'Start a workout');
+    await settle(fixture);
+    pass(20 * 60_000);
+    show('visible');
+    await settle(fixture);
+
+    expect(reads(api)).toEqual([1, 1, 1]);
+    expect(host.querySelector('button[data-start-own]')?.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('never reads again while the card is opening into the player', async () => {
+    const { fixture, api } = await render();
+    document.documentElement.classList.add(REVEAL_CLASS);
+    try {
+      pass(20 * 60_000);
+      show('visible');
+      await settle(fixture);
+      expect(reads(api)).toEqual([1, 1, 1]);
+    } finally {
+      document.documentElement.classList.remove(REVEAL_CLASS);
+    }
+  });
+
+  it('leaves the card and its week as they are while focus is inside it, and reads them once focus leaves', async () => {
+    const { fixture, host, api, read } = await render({ api: nextDay() });
+    const link = host.querySelector<HTMLElement>('.today-card a, .today-card button')!;
+    link.focus();
+
+    pass(2 * 60_000);
+    show('visible');
+    await settle(fixture);
+
+    // Read, but nothing rebuilt under the person's focus, and the strip never a day ahead of the heading.
+    expect(reads(api)).toEqual([2, 2, 2]);
+    expect(document.activeElement).toBe(link);
+    expect(read()).toContain('Sunday 20 September');
+    expect(todayInWeek(host)).toBe(6);
+    // While focus stays there, the beat waits rather than ask again each minute.
+    pass(30 * 60_000);
+    await settle(fixture);
+    expect(reads(api)).toEqual([2, 2, 2]);
+
+    // Focus leaves the card: the held day is read again and drawn, its week with it.
+    link.blur();
+    await settle(fixture);
+    expect(reads(api)).toEqual([3, 3, 3]);
+    expect(read()).toContain('Monday 21 September');
+    expect(todayInWeek(host)).toBe(0);
+  });
+
+  it('draws the new day while focus is on the card’s heading, whose new card’s heading takes focus over', async () => {
+    const { fixture, host, api, read } = await render({
+      api: {
+        ...nextDay(),
+        getMyTrainingToday: vi
+          .fn()
+          .mockReturnValueOnce(of(day([workout()])))
+          .mockReturnValue(of({ ...day(), localDate: '2026-09-21' })),
+      },
+    });
+    // Where the page itself puts focus (the first run's end, Try again): never a reason to wait.
+    const before = host.querySelector<HTMLElement>('#today-training-heading')!;
+    before.focus();
+
+    pass(2 * 60_000);
+    show('visible');
+    await settle(fixture);
+
+    expect(reads(api)).toEqual([2, 2, 2]);
+    expect(read()).toContain('Monday 21 September');
+    const heading = host.querySelector<HTMLElement>('#today-training-heading')!;
+    expect(heading).not.toBe(before);
+    expect(heading.textContent).toContain('Rest day');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('drops a quiet read that a Try again overtook, which keeps its own answer', async () => {
+    const quiet = new Subject<ClientTrainingDayResult>();
+    const { fixture, host, api, read } = await render({
+      api: {
+        getMyTrainingToday: vi
+          .fn()
+          .mockReturnValueOnce(of(day([workout()])))
+          .mockReturnValueOnce(quiet)
+          .mockReturnValue(of({ ...day([workout()]), localDate: '2026-09-21' })),
+        getMyUpcomingTraining: vi.fn(() => of(upcoming({ localDate: '2026-09-21' }))),
+      },
+    });
+    pass(2 * 60_000);
+    show('visible');
+    await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+
+    // The day's own read runs meanwhile (as Try again or a start's re-read does), then the quiet one lands.
+    await (fixture.componentInstance as unknown as { load(): Promise<void> }).load();
+    await settle(fixture);
+    quiet.next(day([workout()]));
+    quiet.complete();
+    await settle(fixture);
+
+    expect(read()).toContain('Monday 21 September');
+    expect(host.querySelector('.today-skeleton')).toBeNull();
+  });
+
+  it('asks nothing once the page has gone', async () => {
+    const { fixture, api } = await render();
+    fixture.destroy();
+
+    pass(20 * 60_000);
+    show('visible');
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    await Promise.resolve();
+
+    expect(reads(api)).toEqual([1, 1, 1]);
   });
 });

@@ -220,22 +220,28 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
     expect(host.querySelector('app-skeleton')).toBeNull();
   });
 
-  it('tops a card with its demo as a thumbnail hidden from a screen reader, and one with no demo with its letters', async () => {
+  it('tops a card with its demo as a thumbnail hidden from a screen reader, and draws one with no demo as a row with its letters', async () => {
     const { host, api } = await render();
     const [bench, row, goblet, plank, deadlift] = cards(host);
 
     expect(bench.querySelector('app-demo-clip')).toBeNull();
     expect(plank.querySelector('app-demo-clip')).toBeNull();
-    // No demo: the exercise's letters keep the card's shape, as the coach's library draws them.
+    // No demo: the exercise's letters on a small square beside its name, the card a row (T6); a large
+    // tile is a demo's alone.
     for (const [card, letters] of [
       [bench, 'BP'],
       [plank, 'PL'],
     ] as const) {
+      expect(card.classList).toContain('no-demo');
       const tile = card.querySelector('.letters')!;
       expect(tile.textContent?.trim()).toBe(letters);
       expect(tile.getAttribute('aria-hidden')).toBe('true');
+      expect(tile.nextElementSibling?.classList).toContain('body');
     }
-    for (const card of [row, goblet, deadlift]) expect(card.querySelector('.letters')).toBeNull();
+    for (const card of [row, goblet, deadlift]) {
+      expect(card.querySelector('.letters')).toBeNull();
+      expect(card.classList).not.toContain('no-demo');
+    }
     for (const card of [row, goblet, deadlift]) {
       const clip = card.querySelector('app-demo-clip')!;
       expect(clip).not.toBeNull();

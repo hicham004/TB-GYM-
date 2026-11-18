@@ -131,7 +131,11 @@
             } @else {
               <ul class="exercises" role="list" [attr.aria-busy]="searching() || null">
                 @for (card of cards(); track card.id) {
-                  <li class="exercise" [attr.data-exercise]="card.id">
+                  <li
+                    class="exercise"
+                    [class.no-demo]="card.demos.length === 0"
+                    [attr.data-exercise]="card.id"
+                  >
                     @if (card.demos.length > 0) {
                       <!-- A thumbnail: the card's link names it, and the page's one pause stops them all. -->
                       <app-demo-clip
@@ -141,7 +145,8 @@
                         [exerciseName]="card.name"
                       />
                     } @else {
-                      <!-- No demo yet: its letters, so every card keeps the same shape. -->
+                      <!-- No demo yet: its letters on a small square beside its name; a large tile is
+                           a demo's alone (T6). -->
                       <span class="letters" aria-hidden="true">{{ card.initials }}</span>
                     }
                     <div class="body">

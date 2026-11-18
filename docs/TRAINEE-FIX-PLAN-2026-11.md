@@ -892,6 +892,16 @@ done by its program's sessions…" changes), `progress-dashboard.spec.ts` ("…u
 `exercise-pool.spec.ts`, the exercise sheet's spec. `client-today.e2e.ts`: at 200% no two day names overlap.
 `exercise-pool.e2e.ts`, `workout-progress.e2e.ts`.
 
+**As built, T6** (19 November 2026), for later rows. Web only, plus the domain test `MediaPolicyRefusesWebP`. The week
+strip's rules moved to `features/dashboard/today-week.scss` (`container: today-week / inline-size`); the ring's share
+is `weekDayShare` and its tick `weekDayDone` in `today.models.ts`. Today's quiet read is `reread()` in
+`client-today.ts` (lane `quiet`, no generation of its own; `TODAY_REREAD_AFTER_MS` and `TODAY_REREAD_EVERY_MS`, a
+minute's beat due half a beat early; `lastReadAt` counts only a day drawn; focus on a control in the card holds the
+day, `cardHeld` reading again on the card's `focusout`; focus on the card's heading passes to the new card's). Progress's ranges are `offeredRanges(reach)` (`ChartRange`); the client's page keeps the content on the
+shell's margin with `padding-inline: 0.5rem` taken back by a `-0.5rem` margin, so a focus ring at the edge has room
+inside the sideways clip in every browser. The library's card with no demo is `.no-demo`, a row; its name link is at
+least 1.5rem high (WCAG 2.5.8 beside the tab bar). The picker's `hasDemos()` decides the demo's place.
+
 ### T7 · Instructions where the lifting happens
 
 **Fixes** SR4. Changes coaches' clients' player too: it keeps the exercise editor's promise, "Clients read
@@ -2514,6 +2524,30 @@ Rows add their lines here: the row, the question, what was built, the other way,
 - **T5b · the weight box's most on the two correction sheets too.** The row binds `max` on Log weight and Your maxes.
   Built: also on Correct weight and Correct start, the same box with the same words. The measurement boxes keep no
   `max`. The other way: the two sheets named only. Recommendation: keep.
+- **T6 · which ranges a reach covers.** The row says Progress on Free "offers only the ranges its reach covers". Built:
+  4 w from 28 days, 12 w from 84, All only beyond 84 days (at 84, All would show what 12 w shows), and no switch with
+  fewer than two, so the review's 30 days, and any reach from 28 to 83 days, show no switch and the whole reach. A range
+  pressed before the reach shrank (a plan ended, the house's number changed) falls back to 12 w. The other way: also
+  offer a range a little longer than the reach, which then shows the whole reach under its name, as before.
+  Recommendation: keep.
+- **T6 · a card with no demo beside one with a demo.** The row makes the library's card with no demo a row with a
+  2.75rem square of its letters. Built: where it shares a line of the grid with a card a demo tops, it keeps the line's
+  height, its square and name in the middle, so the grid stays even; on a line of cards with no demo, and at 200% text
+  in one column, the cards are short. The other way: a short card at the line's top, the grid ragged. Recommendation:
+  keep.
+- **T6 · Your entries' sentence keeps no link.** The row ends Progress's reach sentence with "See My plan.", linked to
+  `/plan`. Your entries says the same reach in its own sentence (PRG-015) and was left as it was. The other way: the
+  same ending there. Recommendation: add it, one line, with the next row that touches Your entries or in T24.
+- **T6 · when Today reads again, and what waits.** Built: when the page comes back into view or out of the back-forward
+  cache more than a minute after the day was last drawn, and on the 15th minute while it stays in view; once 15
+  minutes have passed, a read that failed is asked again each minute. Nothing reads during the first read, a Try again, the day's failure
+  line, a start or the card opening into the player. While focus is on a button or link inside the day's card its
+  answer waits (and the week with it, when the day moved), so nothing is rebuilt under the person's hand, and it is
+  read again once focus leaves; on the card's heading, where the page itself puts focus (the first run's end, Try
+  again), the day is drawn and a new card's heading takes focus over. The day's whole name comes first in each day's hidden line ("Monday: 1 workout done"). Not read again: the
+  plan's ending, the coach, the profile, Also today and the coach's message, so a plan that ends overnight still shows
+  until the next visit. The other way: read those too. Recommendation: keep for now, and read the plan's ending again
+  with T13, which tells the trainee about their plan.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

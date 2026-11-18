@@ -89,24 +89,27 @@
           }
         </button>
         <!-- Beside the row's button, never inside it: an upload loops there as a square thumbnail
-             (notes plan N9b4), a link keeps its button, which opens it on its site. -->
-        <div class="demo-slot">
-          @if (row.shown === 'VideoLink') {
-            <app-exercise-demo
-              [assetIds]="row.ids"
-              [exerciseName]="row.exercise.name"
-              compact
-              touch
-            />
-          } @else if (row.shown) {
-            <app-demo-clip
-              decorative
-              class="row-clip"
-              [demos]="row.demos"
-              [exerciseName]="row.exercise.name"
-            />
-          }
-        </div>
+             (notes plan N9b4), a link keeps its button, which opens it on its site. The place is
+             kept only while some listed exercise has a demo (T6, V1). -->
+        @if (hasDemos()) {
+          <div class="demo-slot">
+            @if (row.shown === 'VideoLink') {
+              <app-exercise-demo
+                [assetIds]="row.ids"
+                [exerciseName]="row.exercise.name"
+                compact
+                touch
+              />
+            } @else if (row.shown) {
+              <app-demo-clip
+                decorative
+                class="row-clip"
+                [demos]="row.demos"
+                [exerciseName]="row.exercise.name"
+              />
+            }
+          </div>
+        }
       </li>
     }
   </ul>

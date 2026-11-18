@@ -4,6 +4,7 @@ import {
   type DashboardStart,
   type DashboardWeeklyChange,
   mapStartingWeight,
+  offeredRanges,
   startWords,
   weightChangeWords,
 } from './progress-dashboard.models';
@@ -170,5 +171,25 @@ describe('where a client started (critique B6)', () => {
         },
       ],
     });
+  });
+});
+
+describe('the ranges Progress offers (trainee fix plan T6, V9)', () => {
+  const reach = (windowDays: number) => ({ windowDays, earliestShown: '2026-06-01' });
+
+  it('offers every range while nothing limits Progress', () => {
+    expect(offeredRanges(null)).toEqual(['4w', '12w', 'all']);
+  });
+
+  it('offers a range only once the reach covers it, and All only beyond 12 weeks', () => {
+    expect(offeredRanges(reach(1))).toEqual([]);
+    expect(offeredRanges(reach(27))).toEqual([]);
+    expect(offeredRanges(reach(28))).toEqual(['4w']);
+    expect(offeredRanges(reach(30))).toEqual(['4w']);
+    expect(offeredRanges(reach(83))).toEqual(['4w']);
+    // 84 days are 12 w exactly, so All would show no more than 12 w does.
+    expect(offeredRanges(reach(84))).toEqual(['4w', '12w']);
+    expect(offeredRanges(reach(85))).toEqual(['4w', '12w', 'all']);
+    expect(offeredRanges(reach(3650))).toEqual(['4w', '12w', 'all']);
   });
 });

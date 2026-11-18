@@ -723,6 +723,12 @@ test('a picture stays a picture, a link is a play tile that asks for nothing, an
     await expect(card(page, name).locator('app-demo-clip'), name).toHaveCount(0);
     await expect(card(page, name).locator('.letters'), name).toHaveText(letters);
     await expect(card(page, name).locator('.letters'), name).toHaveAttribute('aria-hidden', 'true');
+    // A small square beside the name, not a demo's large tile (T6).
+    const square = await card(page, name).locator('.letters').boundingBox();
+    expect(Math.round(square?.width ?? 0), name).toBe(44);
+    expect(Math.round(square?.height ?? 0), name).toBe(44);
+    const heading = await card(page, name).locator('.name').boundingBox();
+    expect(heading?.x ?? 0, name).toBeGreaterThan((square?.x ?? 0) + (square?.width ?? 0));
   }
   // The list asks for the uploads it shows, each once, and never for a link.
   expect([...batchesOf(scene.media).flat()].sort()).toEqual([
@@ -1136,6 +1142,19 @@ test('at 390px the pool and an exercise follow dark mode, read right to left, an
 
   await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
   expect.soft(await pastTheEdge(page, LIST_PARTS), 'the list at 200% text').toEqual([]);
+  // A card with no demo is a row at 200% text too, far shorter than one a clip tops (T6), its square
+  // still 2.75rem, and the square on the reading side's start: the right, in Arabic.
+  const lettered = await card(page, 'Bench press').boundingBox();
+  const clipped = await card(page, 'Back squat').boundingBox();
+  expect(lettered?.height ?? 0).toBeLessThan((clipped?.height ?? 0) / 2);
+  const square = await card(page, 'Bench press').locator('.letters').boundingBox();
+  expect(Math.round(square?.width ?? 0)).toBe(88);
+  // The card's 1 px border and the square's 24 px margin, then the square; the name after it, leftwards.
+  expect((square?.x ?? 0) + (square?.width ?? 0)).toBeGreaterThanOrEqual(
+    (lettered?.x ?? 0) + (lettered?.width ?? 0) - 1 - 24 - 1,
+  );
+  const named = await card(page, 'Bench press').locator('.name').boundingBox();
+  expect((named?.x ?? 0) + (named?.width ?? 0)).toBeLessThanOrEqual((square?.x ?? 0) + 1);
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
   await page.screenshot({

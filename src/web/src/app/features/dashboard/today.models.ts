@@ -34,9 +34,21 @@ export function mapTrainingWeek(value: ClientTrainingWeekView): TrainingWeek {
   };
 }
 
-/** A day of the week strip is done when its program's sessions are, or, with none planned, a workout of one's own is. */
+/**
+ * A day of the week strip is ticked once every session its program planned is done and anything was done:
+ * a session, or a workout of one's own (trainee fix plan T6, V6).
+ */
 export function weekDayDone(day: TrainingWeek['days'][number]): boolean {
-  return day.scheduled > 0 ? day.completed === day.scheduled : day.ownCompleted > 0;
+  return day.completed >= day.scheduled && day.completed + day.ownCompleted > 0;
+}
+
+/**
+ * How much of a day's ring is filled, 0 to 100: the sessions done and the workouts of one's own, over the
+ * sessions planned and those workouts (V6). An open session beside a finished workout of one's own is half.
+ */
+export function weekDayShare(day: TrainingWeek['days'][number]): number {
+  const total = day.scheduled + day.ownCompleted;
+  return total === 0 ? 0 : Math.min(100, (100 * (day.completed + day.ownCompleted)) / total);
 }
 import type { Conversation } from '../messaging/messaging.models';
 import type { NutritionDay } from '../nutrition/nutrition.models';

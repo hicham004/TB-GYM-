@@ -478,7 +478,7 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
         search: () => of(poolPage(EVERY_DEMO)),
       });
 
-      // Every row keeps the demo's place after its button, so the rows line up with a demo or without.
+      // While some row has a demo, every row keeps its place after its button, so the rows line up.
       const rows = Array.from(host.querySelectorAll<HTMLElement>('li.row'));
       expect(rows).toHaveLength(6);
       for (const row of rows) {
@@ -501,6 +501,46 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
       // jsdom never sees a clip come into view, so none asks for its grant.
       expect(batch).not.toHaveBeenCalled();
       expect(grant).not.toHaveBeenCalled();
+    });
+
+    it('keeps no demo’s place while no listed exercise has a demo, and every row’s once one does (T6, V1)', async () => {
+      const { fixture, host } = await render({
+        search: (asked) =>
+          of(
+            asked?.skip
+              ? poolPage([POOL_GOBLET_SQUAT], 3)
+              : poolPage([POOL_BENCH_PRESS, POOL_PLANK], 3),
+          ),
+      });
+
+      // No demo in the list: each card ends on its button, so it reaches the sheet's edge.
+      expect(host.querySelector('.demo-slot')).toBeNull();
+      for (const row of host.querySelectorAll<HTMLElement>('li.row')) {
+        expect(row.lastElementChild).toBe(query(row, 'button.pick'));
+      }
+
+      // Show more exercises brings the first demo: every row keeps the place again, and focus is kept.
+      press(host, 'Show more exercises');
+      await settle(fixture);
+      const rows = Array.from(host.querySelectorAll<HTMLElement>('li.row'));
+      expect(rows).toHaveLength(3);
+      for (const row of rows) expect(row.lastElementChild?.classList).toContain('demo-slot');
+      expect(slotOf(host, 'Bench press').children).toHaveLength(0);
+      expect(query(slotOf(host, 'Goblet squat'), 'app-demo-clip.row-clip')).toBeTruthy();
+      expect(document.activeElement).toBe(pick(host, 'Add Goblet squat'));
+    });
+
+    it('draws no demo’s place for a search whose answer has no demo', async () => {
+      const { fixture, host } = await render({
+        search: (asked) => of(poolPage(asked?.query ? [POOL_PLANK] : WHOLE_POOL)),
+      });
+      expect(host.querySelectorAll('.demo-slot')).toHaveLength(3);
+
+      fill(host, 'Search exercises', 'plank');
+      await settle(fixture);
+
+      expect(listed(host).map(([name]) => name)).toEqual(['Plank']);
+      expect(host.querySelector('.demo-slot')).toBeNull();
     });
 
     it('keeps the demo button for a YouTube or Vimeo link, at a thumb’s size, which opens it without adding', async () => {

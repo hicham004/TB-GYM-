@@ -108,6 +108,11 @@ export class PoolPicker {
       };
     }),
   );
+  /**
+   * Some listed row has a demo (an upload or a link): only then does every row keep its place, so a
+   * list with none draws its cards to the sheet's edge (trainee fix plan T6, V1).
+   */
+  protected readonly hasDemos = computed(() => this.rows().some((row) => row.shown !== null));
   /** A listed row's clip loops: the list then offers the one pause its thumbnails share (WCAG 2.2.2). */
   protected readonly looping = computed(() => this.rows().some((row) => row.shown === 'Video'));
   protected readonly noMatch = computed(

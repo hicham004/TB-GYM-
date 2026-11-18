@@ -47,14 +47,32 @@ import {
   trainingReadAccessLabel,
   type UpcomingTraining,
 } from '../training/training-read.models';
-import { OPEN_MOMENT, PLAYER_PRELOAD, revealInto, revealTarget, whenIdle } from './open-moment';
+import {
+  OPEN_MOMENT,
+  PLAYER_PRELOAD,
+  REVEAL_CLASS,
+  revealInto,
+  revealTarget,
+  whenIdle,
+} from './open-moment';
 import { mapRenewalStatus, type RenewalStatus } from './renewal.models';
 import { TodayAlso } from './today-also';
 import { TodayCoachMessage } from './today-coach-message';
 import { firstRunClosedHere, TodayFirstRun } from './today-first-run';
 import { riseTodaySteps, type TodayStep } from './today-moment';
 import { TodayRenewal } from './today-renewal';
-import { mapTrainingWeek, trainingCard, weekDayDone, type TrainingWeek } from './today.models';
+import {
+  mapTrainingWeek,
+  trainingCard,
+  weekDayDone,
+  weekDayShare,
+  type TrainingWeek,
+} from './today.models';
+
+/** Today is read again when the page is shown this long after its last read (trainee fix plan T6, X5). */
+export const TODAY_REREAD_AFTER_MS = 60_000;
+/** While the page is in view, Today is read again once this long has passed since its last read (X5). */
+export const TODAY_REREAD_EVERY_MS = 15 * 60_000;
 
 /**
  * The client's Today: the workspace date, the one training decision for the day,
@@ -82,7 +100,7 @@ import { mapTrainingWeek, trainingCard, weekDayDone, type TrainingWeek } from '.
     TodayRenewal,
   ],
   templateUrl: './client-today.html',
-  styleUrls: ['./client-today.scss', './today-card.scss'],
+  styleUrls: ['./client-today.scss', './today-week.scss', './today-card.scss'],
 })
 export class ClientToday {
   private readonly api = inject(ApiClient);
@@ -114,6 +132,11 @@ export class ClientToday {
   private readonly also = viewChild(TodayAlso);
   private readonly coachMessage = viewChild(TodayCoachMessage);
   private generation = 0;
+  /** When the day was last read in this workspace (`Date.now()`), so a quiet read knows when it is due (X5). */
+  private lastReadAt = 0;
+  private rereading = false;
+  /** A quiet read's day was held back because focus was inside the card: it is asked again once focus leaves. */
+  private cardHeld = false;
 
   protected readonly day = signal<ClientTrainingDayResult | null>(null);
   protected readonly week = signal<TrainingWeek | null>(null);
@@ -190,6 +213,7 @@ export class ClientToday {
   private readonly workspaceDate = signal<string | null>(null);
   private readonly workspaceZone = signal<string | null>(null);
   protected readonly dayDone = weekDayDone;
+  protected readonly dayShare = weekDayShare;
   /** A workout of one's own on its way to starting, and why the last start was refused (notes plan N9b3). */
   protected readonly startingOwn = signal(false);
   protected readonly startProblem = signal<string | null>(null);
@@ -358,6 +382,39 @@ export class ClientToday {
         this.cancelPreload?.();
       });
     });
+    // Today is read again, quietly (trainee fix plan T6, X5): when the page comes back into view, or out
+    // of the back-forward cache, more than a minute after its last read, and every 15 minutes while it is
+    // in view. A minute's beat checks the second, half a beat early so it lands on the 15th minute, not
+    // the 16th; it waits while focus is inside the card, which is read again once focus leaves it.
+    afterNextRender(() => {
+      const element = this.host.nativeElement;
+      const view = this.document.defaultView;
+      const visible = () => this.document.visibilityState === 'visible';
+      const shown = (): void => {
+        if (visible() && this.readOlderThan(TODAY_REREAD_AFTER_MS)) void this.reread();
+      };
+      const restored = (event: PageTransitionEvent): void => {
+        if (event.persisted) shown();
+      };
+      const beat = (): void => {
+        const due = TODAY_REREAD_EVERY_MS - TODAY_REREAD_AFTER_MS / 2;
+        if (visible() && !this.focusInCard() && this.readOlderThan(due)) void this.reread();
+      };
+      const leftCard = (event: FocusEvent): void => {
+        const next = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+        if (this.cardHeld && !next?.closest('.today-card') && visible()) void this.reread();
+      };
+      this.document.addEventListener('visibilitychange', shown);
+      view?.addEventListener('pageshow', restored);
+      element.addEventListener('focusout', leftCard);
+      const timer = setInterval(beat, TODAY_REREAD_AFTER_MS);
+      this.destroyRef.onDestroy(() => {
+        this.document.removeEventListener('visibilitychange', shown);
+        view?.removeEventListener('pageshow', restored);
+        element.removeEventListener('focusout', leftCard);
+        clearInterval(timer);
+      });
+    });
     effect(() => {
       if (this.belowDrawn() && !this.preloadAsked) this.preloadSoon();
     });
@@ -488,6 +545,7 @@ export class ClientToday {
         if (generation !== this.generation) return;
         this.day.set(day);
         this.upcoming.set(mapUpcomingTraining(upcoming));
+        this.cardHeld = false;
       } catch {
         if (!owner.current) return;
         if (generation === this.generation) {
@@ -498,9 +556,111 @@ export class ClientToday {
         if (owner.current && generation === this.generation) {
           this.loading.set(false);
           this.trainingAnswered.set(true);
+          this.lastReadAt = Date.now();
         }
       }
     });
+  }
+
+  /** Today's day was last read longer ago than this. */
+  private readOlderThan(ms: number): boolean {
+    return Date.now() - this.lastReadAt > ms;
+  }
+
+  /**
+   * What a quiet read never crosses (X5): the first read still out, a read or Try again under way, the
+   * day's failure with its Try again, a start of one's own, or the card opening into the player.
+   */
+  private quietBlocked(): boolean {
+    return (
+      !this.trainingAnswered() ||
+      this.trainingLoading() ||
+      this.error() ||
+      this.startingOwn() ||
+      this.document.documentElement.classList.contains(REVEAL_CLASS)
+    );
+  }
+
+  /**
+   * Focus is on a control inside the day's card, whose answer could rebuild it under the person's hand.
+   * The card's heading, where the page itself puts focus, does not count: a new card's takes it over.
+   */
+  private focusInCard(): boolean {
+    const active = this.document.activeElement;
+    const card = active?.closest('.today-card');
+    return (
+      !!card &&
+      this.host.nativeElement.contains(card) &&
+      active !== this.trainingHeading()?.nativeElement
+    );
+  }
+
+  /**
+   * The day, what is coming and the week read again, quietly (trainee fix plan T6, X5), so an app left
+   * open overnight does not show yesterday. Nothing is drawn as loading, what is shown stays when a read
+   * fails, and focus stays where it is: the card keeps what it shows while focus is on a control inside
+   * it, and is read again once focus leaves it (on its heading, the new card's heading takes focus over);
+   * the week waits with it, and its failure line while its Retry has focus. The read takes no generation
+   * of its own, so a Try again started meanwhile wins.
+   */
+  private async reread(): Promise<void> {
+    if (this.rereading || this.quietBlocked()) return;
+    this.rereading = true;
+    const generation = this.generation;
+    try {
+      await this.scope.run('quiet', async (owner) => {
+        const [today, week] = await owner.wait(
+          Promise.allSettled([
+            Promise.all([
+              firstValueFrom(this.api.getMyTrainingToday()),
+              firstValueFrom(this.api.getMyUpcomingTraining()),
+            ]),
+            firstValueFrom(this.api.getMyTrainingWeek()),
+          ]),
+        );
+        if (generation !== this.generation || this.quietBlocked()) return;
+        const focused = this.document.activeElement;
+        const onHeading = focused !== null && focused === this.trainingHeading()?.nativeElement;
+        const dayApplied = today.status === 'fulfilled' && !this.focusInCard();
+        this.cardHeld = today.status === 'fulfilled' && !dayApplied;
+        if (dayApplied) {
+          const before = { date: this.localDate(), kind: this.card()?.kind };
+          const [day, upcoming] = today.value;
+          this.day.set(day);
+          this.upcoming.set(mapUpcomingTraining(upcoming));
+          // Why a start was refused belonged to the day as it was (one left open, the day's limit).
+          if (this.localDate() !== before.date || this.card()?.kind !== before.kind) {
+            this.startProblem.set(null);
+          }
+          // Only a day drawn counts as read: one held back or failed is asked again on the next beat.
+          this.lastReadAt = Date.now();
+          // Focus on the card's heading stays there: a card of another kind brings its own heading.
+          if (onHeading) {
+            afterNextRender(
+              () => {
+                const heading = this.trainingHeading()?.nativeElement;
+                const lost =
+                  !focused?.isConnected || this.document.activeElement === this.document.body;
+                if (heading && heading !== focused && lost) heading.focus({ preventScroll: true });
+              },
+              { injector: this.injector },
+            );
+          }
+        }
+        // The week never moves to a day the heading and the card do not show yet.
+        const nextWeek = week.status === 'fulfilled' ? mapTrainingWeek(week.value) : null;
+        if (
+          nextWeek &&
+          (dayApplied || nextWeek.localDate === this.localDate()) &&
+          !focused?.closest('.today-week-failed')
+        ) {
+          this.week.set(nextWeek);
+          this.weekFailed.set(false);
+        }
+      });
+    } finally {
+      this.rereading = false;
+    }
   }
 
   protected async loadWeek(): Promise<void> {
@@ -595,6 +755,7 @@ export class ClientToday {
 
   private resetTenantState(): void {
     ++this.generation;
+    this.cardHeld = false;
     this.day.set(null);
     this.week.set(null);
     this.coachName.set(null);

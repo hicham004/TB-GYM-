@@ -9,8 +9,18 @@
 .progress-page {
   max-inline-size: 78rem;
   overflow-x: clip;
-  padding: clamp(1rem, 3vw, 2.25rem);
+  // The client's page sits on the shell's own margin, as the other tabs do (trainee fix plan T6, V9).
+  padding-inline: 0;
+  padding-block: 0.5rem 2rem;
   margin-inline: auto;
+}
+// The content keeps the shell's margin, and the clip half a rem outside it, so a focus ring at the edge
+// shows in every browser (Safari has no overflow-clip-margin): the padding is taken back by the margin,
+// and on a wide screen the page still centres its 78rem.
+.progress-page:not(.coach) {
+  margin-inline: max(-0.5rem, (100% - 79rem) / 2);
+  max-inline-size: 79rem;
+  padding-inline: 0.5rem;
 }
 // Inside a client's record the page already has its own padding and width.
 .progress-page.coach {
@@ -127,6 +137,12 @@ select:focus-visible {
 .date-span {
   color: var(--tb-muted, #4f6057);
   font-size: 0.85rem;
+}
+// Free's sentence ends on My plan (V9), underlined as a link in a sentence is.
+.range-note a {
+  color: var(--tb-accent-ink, #153d33);
+  font-weight: 700;
+  text-underline-offset: 0.2rem;
 }
 .hero-card,
 .panel {

@@ -93,6 +93,31 @@ it('says uploads are not set up on a server with no media storage, before the co
   expect(shown(off.fixture)).toContain('Paste a YouTube or Vimeo link.');
 });
 
+it('offers only the files the server takes, WebP not among them, and names them when one fails (T6, SR5)', async () => {
+  const { fixture, sheet, api } = await render();
+  const host = fixture.nativeElement as HTMLElement;
+  host.querySelector<HTMLButtonElement>('button.more')!.click();
+  await settle(fixture);
+
+  // The server's media policy takes JPEG, PNG, MP4 and WebM (MediaPolicyRefusesWebP pins the rest).
+  expect(host.querySelector('input[type="file"]')?.getAttribute('accept')).toBe(
+    'image/jpeg,image/png,video/mp4,video/webm',
+  );
+
+  api.uploadMedia.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+  await sheet.upload({
+    target: {
+      files: { item: () => new File(['bytes'], 'demo.png', { type: 'image/png' }) },
+      value: '',
+    },
+  } as unknown as Event);
+  await settle(fixture);
+
+  const said = (host.querySelector('.problem-text')?.textContent ?? '').trim();
+  expect(said).toBe('The file could not be uploaded. Try a JPEG, PNG, MP4 or WebM file.');
+  expect(host.textContent).not.toContain('WebP');
+});
+
 it('does not dispatch the exercise write after an obsolete video-registration reply', async () => {
   const { sheet, api, tenant } = await render();
   const pending = new Subject<MediaAssetView>();

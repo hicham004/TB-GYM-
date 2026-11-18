@@ -49,6 +49,10 @@ const trainingWeek = {
   })),
 };
 const FEATURES = ['Training', 'Nutrition', 'CheckIns', 'Messaging', 'ResourceLibrary', 'Sessions'];
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/** Each day's line as a screen reader hears it, Monday first: the whole name, then what it holds (T6, V4). */
+const dayLines = (...states: string[]) =>
+  states.map((state, index) => WEEKDAYS[index] + ': ' + state);
 
 /** A pack with seven sessions left (critique B10c), as `GET /api/client-plan/me` answers. */
 const PERSONAL_TRAINING = {
@@ -522,6 +526,54 @@ test('200% text scrolls down, never sideways, and the tabs never cover the last 
   await expect(page.locator('app-client-tabs .label').first()).toHaveText('Today');
 });
 
+test('the week names each day in one letter at 200% text, and no two names or rings touch (T6, V4)', async ({
+  page,
+}) => {
+  await openToday(page);
+  const week = page.locator('section.today-week');
+  /** The left and right edges of each of the seven, Monday first. */
+  const edges = (selector: string) =>
+    week.locator(selector).evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const box = node.getBoundingClientRect();
+        return { left: box.left, right: box.right };
+      }),
+    );
+  const apart = async (label: string) => {
+    for (const selector of ['.today-week-name', '.today-week-ring']) {
+      const placed = await edges(selector);
+      expect(placed).toHaveLength(7);
+      for (let index = 0; index < 6; index += 1) {
+        expect(placed[index].right, `${label}: ${selector} ${index + 1}`).toBeLessThan(
+          placed[index + 1].left,
+        );
+      }
+    }
+  };
+
+  // Ordinary text keeps three letters, even on a 320 px phone.
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(week.locator('.today-week-short').first()).toBeVisible();
+    await expect(week.locator('.today-week-letter').first()).toBeHidden();
+    await expect(week.locator('.today-week-short').first()).toHaveText('Mon');
+    await apart(`${width}px`);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expect(week.locator('.today-week-letter').first()).toBeVisible();
+  await expect(week.locator('.today-week-short').first()).toBeHidden();
+  await expect(week.locator('.today-week-letter').first()).toHaveText('M');
+  await apart('200%');
+  // The count moves under "This week" rather than squeeze beside it.
+  const top = await week.locator('.today-week-top strong').boundingBox();
+  const count = await week.locator('.today-week-top span').boundingBox();
+  expect(count?.y ?? 0).toBeGreaterThan((top?.y ?? 0) + (top?.height ?? 0) - 1);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+});
+
 for (const [width, height] of [
   [390, 844],
   [1440, 900],
@@ -900,7 +952,7 @@ for (const [width, height] of [
     const week = page.locator('section.today-week');
     await expect(week.locator('[data-own-week]')).toHaveText('No workouts yet');
     await expect(week.locator('.today-week-days .tb-visually-hidden')).toHaveText(
-      Array.from({ length: 7 }, () => 'No workout'),
+      dayLines(...Array.from({ length: 7 }, () => 'No workout')),
     );
     await expect(week.locator('.today-week-ring.is-done')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
@@ -1054,15 +1106,17 @@ test('the week counts a trainee’s own workouts, and each day says how many', a
 
   const week = page.locator('section.today-week');
   await expect(week.locator('[data-own-week]')).toHaveText('3 workouts done');
-  await expect(week.locator('.today-week-days .tb-visually-hidden')).toHaveText([
-    '1 workout done',
-    'No workout',
-    '2 workouts done',
-    'No workout',
-    'No workout',
-    'No workout',
-    'No workout',
-  ]);
+  await expect(week.locator('.today-week-days .tb-visually-hidden')).toHaveText(
+    dayLines(
+      '1 workout done',
+      'No workout',
+      '2 workouts done',
+      'No workout',
+      'No workout',
+      'No workout',
+      'No workout',
+    ),
+  );
   const rings = week.locator('.today-week-ring');
   await expect(rings.nth(0)).toHaveClass(/is-done/);
   await expect(rings.nth(1)).not.toHaveClass(/is-done/);
@@ -1081,7 +1135,8 @@ test('with a program’s sessions too, the week counts both, and a day with both
       { scheduled: 1, completed: 1 },
       { ownCompleted: 1 },
       { scheduled: 1, completed: 1, ownCompleted: 1 },
-      {},
+      // A program started the day a workout of one's own was done (T6, V6): half a ring, no tick.
+      { scheduled: 1, ownCompleted: 1 },
       {},
       {},
       { scheduled: 1 },
@@ -1089,17 +1144,23 @@ test('with a program’s sessions too, the week counts both, and a day with both
   });
 
   const week = page.locator('section.today-week');
-  await expect(week.locator('[data-own-week]')).toHaveText('2 of 3 sessions done · 2 of your own');
-  await expect(week.locator('.today-week-days .tb-visually-hidden')).toHaveText([
-    '1 of 1 sessions done',
-    '1 workout done',
-    '1 of 1 sessions done, and 1 workout of your own',
-    'No workout',
-    'No workout',
-    'No workout',
-    '0 of 1 sessions done',
-  ]);
+  await expect(week.locator('[data-own-week]')).toHaveText('2 of 4 sessions done · 3 of your own');
+  await expect(week.locator('.today-week-days .tb-visually-hidden')).toHaveText(
+    dayLines(
+      '1 of 1 sessions done',
+      '1 workout done',
+      '1 of 1 sessions done, and 1 workout of your own',
+      '0 of 1 sessions done, and 1 workout of your own',
+      'No workout',
+      'No workout',
+      '0 of 1 sessions done',
+    ),
+  );
   await expect(week.locator('.today-week-ring.is-done')).toHaveCount(3);
+  const half = week.locator('.today-week-ring').nth(3);
+  await expect(half).toHaveClass(/is-planned/);
+  await expect(half).not.toHaveClass(/is-done/);
+  await expect(half).toHaveAttribute('style', /--done:\s*50(?![\d.])/);
   await expect(week.locator('.today-week-ring').nth(6)).toHaveClass(/is-planned/);
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);

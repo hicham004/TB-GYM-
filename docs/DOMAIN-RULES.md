@@ -1318,7 +1318,9 @@ last activity and the client page's last workout; never in a program's reads, Pr
 lift stands (STR-019), so no weight is ever worked out from it. Progress's training part (notes plan N9b5) counts the
 finished ones apart, by the house day each was started, in the house alone, which it says, so a trainee with no
 program reads the workouts they finished where a coach's client reads sessions done of sessions planned. Today's read carries the unfinished one; the week's
-read counts each finished one on the day it started. It is the client's own record: the house's staff never write a
+read counts each finished one on the day it started; Today's week strip ticks a day once every session planned on it
+is done and anything was done, and fills its ring by sessions and these workouts together, so a session still open
+beside a finished one is half a ring (the trainee fix plan's T6). It is the client's own record: the house's staff never write a
 note in it, the client's notes on it tell nobody, and the coach's workout read answers 404 for it. The other routes
 on it answer 404 for another client's workout, or a row not in it, and 409 `own_workout_only` for a program's
 workout. Database checks keep its program and session empty together, its exercises their own and its sets with
@@ -2003,6 +2005,9 @@ span, measurements and photos) start no earlier than `[today - N + 1, today + 1)
 zone: a window asked for further back is moved inside it, one wholly before it answers that first day, and nothing
 is refused for asking. Nothing dated before it is read at all, not as a trend's warm-up, a whole week's mean or an
 earlier day's date, and each read names the reach it applied, which Progress and Your entries say in one sentence.
+Progress's sentence ends "See My plan.", linked to the client's plan, and its chart offers only the ranges the reach
+covers: 4 w from 28 days, 12 w from 84, All beyond 84, and no switch with fewer than two (the trainee fix plan's T6;
+a range past the reach would show the whole reach under its name, which the server's clamp already reads).
 Everything logged is kept, nothing is locked or deleted, and the whole shows again while a paid plan grants and the
 reach comes back the day it stops. It never touches the house's staff's reads of the same trainee, a coach's client,
 a by-id read (a history, a photo, an export), workout history or records (TRN-019), which stay whole; an empty

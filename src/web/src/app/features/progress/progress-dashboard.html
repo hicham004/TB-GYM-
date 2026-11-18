@@ -16,32 +16,39 @@
   }
   <!-- Range switch and the one action share a row, so the action keeps its full label on a phone. -->
   <div class="toolbar">
-    @if (dashboard()) {
+    <!-- On Free only the ranges its reach covers, and no switch with fewer than two (T6, V9). -->
+    @if (dashboard() && ranges().length > 1) {
       <div class="range" role="group" aria-label="Chart range" i18n-aria-label>
-        <button
-          type="button"
-          [attr.aria-pressed]="range() === '4w'"
-          (click)="changeRange('4w')"
-          i18n
-        >
-          4 w
-        </button>
-        <button
-          type="button"
-          [attr.aria-pressed]="range() === '12w'"
-          (click)="changeRange('12w')"
-          i18n
-        >
-          12 w
-        </button>
-        <button
-          type="button"
-          [attr.aria-pressed]="range() === 'all'"
-          (click)="changeRange('all')"
-          i18n
-        >
-          All
-        </button>
+        @if (ranges().includes('4w')) {
+          <button
+            type="button"
+            [attr.aria-pressed]="range() === '4w'"
+            (click)="changeRange('4w')"
+            i18n
+          >
+            4 w
+          </button>
+        }
+        @if (ranges().includes('12w')) {
+          <button
+            type="button"
+            [attr.aria-pressed]="range() === '12w'"
+            (click)="changeRange('12w')"
+            i18n
+          >
+            12 w
+          </button>
+        }
+        @if (ranges().includes('all')) {
+          <button
+            type="button"
+            [attr.aria-pressed]="range() === 'all'"
+            (click)="changeRange('all')"
+            i18n
+          >
+            All
+          </button>
+        }
       </div>
     }
     @if (!coachMode()) {
@@ -61,7 +68,8 @@
       <p class="range-note" data-reach i18n>
         On Free, Progress shows
         {reach.windowDays, plural, =1 {today alone} other {your last {{ reach.windowDays }} days}}.
-        Everything you log is kept, and all of it shows here again on a paid plan.
+        Everything you log is kept, and all of it shows here again on a paid plan. See
+        <a routerLink="/plan" data-my-plan>My plan</a>.
       </p>
       @if (range() === 'all' && reach.windowDays > 366) {
         <!-- All reaches the window's weigh-ins; the other sections stay within the dashboard's year. -->

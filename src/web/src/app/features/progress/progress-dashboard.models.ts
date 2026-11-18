@@ -188,6 +188,22 @@ export interface ProgressReach {
   earliestShown: string;
 }
 
+/** The chart's ranges, as its switch names them: 4 w reads 28 days back, 12 w 84, All every year. */
+export type ChartRange = '4w' | '12w' | 'all';
+
+/**
+ * The ranges a reach covers (trainee fix plan T6, V9): 4 w from 28 days, 12 w from 84, and All only beyond
+ * 84, where it shows more than 12 w. A range the reach does not cover would show the whole reach under its
+ * name, so it is not offered. With no reach (a paid plan, a coach's client, a coach's read), all three.
+ */
+export function offeredRanges(reach: ProgressReach | null): readonly ChartRange[] {
+  if (reach === null) return ['4w', '12w', 'all'];
+  const days = reach.windowDays;
+  return (['4w', '12w', 'all'] as const).filter((range) =>
+    range === '4w' ? days >= 28 : range === '12w' ? days >= 84 : days > 84,
+  );
+}
+
 export interface ProgressDashboard {
   clientProfileId: string;
   timeZoneId: string;

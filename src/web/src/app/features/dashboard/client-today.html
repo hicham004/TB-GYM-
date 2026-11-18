@@ -106,8 +106,15 @@
           <ol class="today-week-days">
             @for (item of currentWeek.days; track item.date) {
               <li [class.is-today]="item.date === currentWeek.localDate">
-                <span class="today-week-name">{{ item.date + 'T12:00:00' | date: 'EEE' }}</span>
+                @let noon = item.date + 'T12:00:00';
+                <!-- Three letters, or one when the week is narrow at large text (T6, V4); the day's
+                     whole name is said first in the line below. -->
+                <span class="today-week-name" aria-hidden="true"
+                  ><span class="today-week-short">{{ noon | date: 'EEE' }}</span
+                  ><span class="today-week-letter">{{ noon | date: 'EEEEE' }}</span></span
+                >
                 <span class="tb-visually-hidden">
+                  {{ noon | date: 'EEEE' }}:
                   @if (item.scheduled) {
                     <ng-container i18n
                       >{{ item.completed }} of {{ item.scheduled }} sessions done</ng-container
@@ -136,13 +143,7 @@
                   class="today-week-ring"
                   [class.is-done]="dayDone(item)"
                   [class.is-planned]="item.scheduled > 0 && item.completed < item.scheduled"
-                  [style.--done]="
-                    item.scheduled
-                      ? (100 * item.completed) / item.scheduled
-                      : item.ownCompleted
-                        ? 100
-                        : 0
-                  "
+                  [style.--done]="dayShare(item)"
                   aria-hidden="true"
                 >
                   @if (dayDone(item)) {

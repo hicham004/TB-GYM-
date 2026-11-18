@@ -36,8 +36,10 @@ import { TenantStore } from '../../core/tenancy/tenant.store';
 import { drawProgress, fadeProgress } from './progress-moment';
 import {
   mapProgressDashboard,
+  offeredRanges,
   previewAssetIds,
   startWords,
+  type ChartRange,
   type ProgressDashboard,
   weightChangeWords,
 } from './progress-dashboard.models';
@@ -95,7 +97,7 @@ export class ProgressDashboardView {
   protected readonly dashboard = signal<ProgressDashboard | null>(null);
   protected readonly progress = signal<ProgressViewModel | null>(null);
   protected readonly personalRecords = signal<ClientPersonalRecordsResult | null>(null);
-  protected readonly range = signal<'4w' | '12w' | 'all'>('12w');
+  protected readonly range = signal<ChartRange>('12w');
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   /** The read has answered, so what sits below can be drawn without being pushed down (audit UIQ-5). */
@@ -105,6 +107,13 @@ export class ProgressDashboardView {
   /** Says each time a read has answered, for a page that draws something below the charts. */
   readonly answered = output<void>();
   protected readonly coachMode = computed(() => this.clientId() !== null);
+  /**
+   * The ranges the switch offers: on Free, only those its reach covers, and no switch with fewer than two
+   * (trainee fix plan T6, V9). A coach's read has no reach.
+   */
+  protected readonly ranges = computed(() =>
+    offeredRanges(this.coachMode() ? null : (this.dashboard()?.reach ?? null)),
+  );
   /** Who reads the client's own dashboard, asked on arrival (T3); a coach's never asks. */
   private readonly voice = signal<ClientVoice>('unknown');
   /** The client logging their own weight; a coach records through the entries page. */
@@ -239,7 +248,7 @@ export class ProgressDashboardView {
     });
   }
 
-  protected changeRange(value: '4w' | '12w' | 'all'): void {
+  protected changeRange(value: ChartRange): void {
     if (this.range() === value) return;
     this.range.set(value);
     void this.load();
@@ -326,6 +335,19 @@ export class ProgressDashboardView {
         }
 
         const dashboard = mapProgressDashboard(dashboardView);
+        // A reach that shrank under a pressed range (V9): when the range is no longer offered, or no
+        // switch is left to change it, the page falls back to 12 w, which reads the whole of any reach
+        // under 84 days. All's read already holds the whole reach; 4 w's held 28 days, so a longer
+        // reach is read again.
+        const offered = offeredRanges(clientId ? null : dashboard.reach);
+        if (this.range() !== '12w' && (offered.length < 2 || !offered.includes(this.range()))) {
+          const short = this.range() === '4w' && (dashboard.reach?.windowDays ?? 0) > 28;
+          this.range.set('12w');
+          if (short) {
+            void this.load();
+            return;
+          }
+        }
         let progress = mapProgress(progressView);
         if (this.range() === 'all' && to !== null && from !== null) {
           const span = clientId

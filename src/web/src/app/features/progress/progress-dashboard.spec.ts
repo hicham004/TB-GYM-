@@ -1248,7 +1248,7 @@ describe('Free’s reach and workouts of one’s own (notes plan N9b5)', () => {
     ).toMatchObject({ ownWorkoutsCounted: false });
   });
 
-  it('says how far back Progress reaches on Free, under every range', async () => {
+  it('says how far back Progress reaches on Free, under every range it offers, and links to My plan', async () => {
     const { fixture, host } = await renderWith(of(contract({ reach: REACH })), {
       getMyBodyweightSpan: vi.fn(() =>
         of({ firstDate: '2026-06-01', lastDate: '2026-08-22', reach: REACH }),
@@ -1256,8 +1256,12 @@ describe('Free’s reach and workouts of one’s own (notes plan N9b5)', () => {
     });
 
     expect(textOf(host.querySelector('[data-reach]'))).toBe(
-      'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan.',
+      'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan. See My plan.',
     );
+    // The sentence's end is the way to a paid plan (T6, V9).
+    const link = host.querySelector<HTMLAnchorElement>('[data-reach] a[data-my-plan]')!;
+    expect(textOf(link)).toBe('My plan');
+    expect(link.getAttribute('href')).toBe('/plan');
     press(host, 'All');
     await settle(fixture);
     expect(host.querySelector('[data-reach]')).not.toBeNull();
@@ -1270,6 +1274,88 @@ describe('Free’s reach and workouts of one’s own (notes plan N9b5)', () => {
     expect(textOf(host.querySelector('[data-reach]'))).toContain(
       'On Free, Progress shows today alone.',
     );
+  });
+
+  it('offers only the ranges its reach covers, and no switch with fewer than two (T6, V9)', async () => {
+    const shown = async (windowDays: string) => {
+      const { host } = await renderWith(of(contract({ reach: { ...REACH, windowDays } })));
+      const group = host.querySelector('.toolbar .range');
+      const ranges = group ? [...group.querySelectorAll('button')].map(textOf) : [];
+      // Log weight keeps its place in the toolbar with or without the switch.
+      const logWeight = host.querySelector('.toolbar .log-button') !== null;
+      TestBed.resetTestingModule();
+      return { ranges, logWeight };
+    };
+
+    expect(await shown('1')).toEqual({ ranges: [], logWeight: true });
+    // The review's 30 days: 4 w fits, 12 w and All would show the same 30 days under their names.
+    expect(await shown('30')).toEqual({ ranges: [], logWeight: true });
+    expect(await shown('84')).toEqual({ ranges: ['4 w', '12 w'], logWeight: true });
+    expect(await shown('90')).toEqual({ ranges: ['4 w', '12 w', 'All'], logWeight: true });
+  });
+
+  it('keeps every range on a coach’s read, whatever reach the answer names', async () => {
+    const api = {
+      getClientProgressDashboard: vi.fn(() =>
+        of(contract({ reach: { ...REACH, windowDays: '30' } })),
+      ) as never,
+      getClientProgress: vi.fn(() =>
+        of({ days: [], weeks: [], trend: TREND, displayUnit: 'Kilogram' } as never),
+      ) as never,
+      getClientTrainingPersonalRecords: vi.fn(() =>
+        of({ isAllowed: false, accessReason: 'Expired', items: [] } as never),
+      ) as never,
+    };
+    const { host } = await renderWith(of(contract()), api, { clientId: 'client-9' });
+
+    expect([...host.querySelectorAll('.toolbar .range button')].map(textOf)).toEqual([
+      '4 w',
+      '12 w',
+      'All',
+    ]);
+  });
+
+  it('falls back to 12 w, asking nothing more, when the reach no longer covers the range pressed', async () => {
+    const dashboard = vi
+      .fn()
+      .mockReturnValueOnce(of(contract({ reach: REACH })))
+      .mockReturnValue(of(contract({ reach: { ...REACH, windowDays: '30' } })));
+    const span = vi.fn(() => of({ firstDate: '2026-06-01', lastDate: '2026-08-22', reach: REACH }));
+    const { fixture, host } = await renderWith(of(contract()), {
+      getMyProgressDashboard: dashboard as never,
+      getMyBodyweightSpan: span as never,
+    });
+
+    press(host, 'All');
+    await settle(fixture);
+
+    expect(dashboard).toHaveBeenCalledTimes(2);
+    // The read under All already showed the whole 30 days; 12 w names them without another read.
+    expect(span).not.toHaveBeenCalled();
+    expect((fixture.componentInstance as unknown as { range(): string }).range()).toBe('12w');
+    expect(host.querySelector('.toolbar .range')).toBeNull();
+    expect(host.querySelector('[data-year-note]')).toBeNull();
+  });
+
+  it('falls back from 4 w once no switch is left, reading the whole reach again, as 4 w held 28 days', async () => {
+    const dashboard = vi
+      .fn()
+      .mockReturnValueOnce(of(contract()))
+      .mockReturnValue(of(contract({ reach: { ...REACH, windowDays: '30' } })));
+    const { fixture, host } = await renderWith(of(contract()), {
+      getMyProgressDashboard: dashboard as never,
+    });
+
+    // 4 w pressed on a paid plan; the next read finds Free's 30 days, which offer 4 w alone.
+    press(host, '4 w');
+    await settle(fixture);
+
+    expect(dashboard).toHaveBeenCalledTimes(3);
+    const [from, to] = dashboard.mock.calls[2] as [string, string];
+    expect(Date.parse(to) - Date.parse(from)).toBe(84 * 86_400_000);
+    expect((fixture.componentInstance as unknown as { range(): string }).range()).toBe('12w');
+    expect(host.querySelector('.toolbar .range')).toBeNull();
+    expect(textOf(host.querySelector('[data-reach]'))).toContain('your last 30 days');
   });
 
   it('keeps the All note when nothing limits Progress', async () => {
