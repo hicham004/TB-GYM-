@@ -53,8 +53,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b6TheLoaderFillsTheHousesPoolAndTheSameSheetAgainChangesNothing()
     {
-        using var house = await N9a1OpenHouseAsync("n9b6-load", withCoach: true);
-        using var trainee = await N9a1TraineeAsync(house.TenantId, "n9b6-load-trainee@example.test");
+        using var house = await N9a1OpenHouseAsync("n9b6-load", withCoach: true, withExercise: false);
         var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
         var folder = N9b6Folder();
         N9b6Mp4(folder, "clips/goblet-squat.mp4", 1);
@@ -116,7 +115,9 @@ public sealed partial class Phase3TrainingWorkflowTests
             new[] { house.CoachUserId!.Value, house.CoachUserId.Value, house.CoachUserId.Value },
             (await N9b6AssetsAsync(house.TenantId)).Select(asset => asset.OwnerUserId).ToArray());
 
-        // A trainee of the house finds them in the pool, each with its clip, and opens a clip through the usual grant.
+        // Sign-up opens once the library holds an exercise (CLI-024 v2, T4). A trainee of the house finds them in the
+        // pool, each with its clip, and opens a clip through the usual grant.
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "n9b6-load-trainee@example.test");
         var pool = await N9b1PPageAsync(trainee.Client, string.Empty);
         Assert.AreEqual("Band pull-apart | Dead bug | Goblet squat", N9b1PNames(pool));
         Assert.IsTrue(pool.Items.All(item => item.Demos.Length == 1 && item.Demos[0].Kind == "Video"));
@@ -148,7 +149,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b6AChangedLineIsUpdatedAChangedClipReplacedAndTheStaffsOwnDemosTagsAndSwapsKept()
     {
-        using var house = await N9a1OpenHouseAsync("n9b6-update", signUpsPerWeek: null, minimumAge: null);
+        using var house = await N9a1OpenHouseAsync("n9b6-update", signUpsPerWeek: null, minimumAge: null, withExercise: false);
         var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
 
         // The house's staff made Back Squat by hand, with a clip of their own, a tag and a swap with a note, and Hollow
@@ -256,7 +257,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b6ARefusedLineIsSaidWithItsReasonAndTheOtherLinesLoad()
     {
-        using var house = await N9a1OpenHouseAsync("n9b6-refuse", signUpsPerWeek: null, minimumAge: null);
+        using var house = await N9a1OpenHouseAsync("n9b6-refuse", signUpsPerWeek: null, minimumAge: null, withExercise: false);
         var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
         var archived = await N9b1PExerciseAsync(house.Owner, N9b1PBody(
             "Good Morning", "Strength", "Barbell", "Hinge", [("Hamstrings", "Primary")], null, []));
@@ -355,7 +356,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             await N9b6RunAsync(coachSlug, sheet));
         Assert.AreEqual((2, "No coaching space has that slug or id."), await N9b6RunAsync("no-such-space", sheet));
 
-        using var house = await N9a1OpenHouseAsync("n9b6-alone", signUpsPerWeek: null, minimumAge: null);
+        using var house = await N9a1OpenHouseAsync("n9b6-alone", signUpsPerWeek: null, minimumAge: null, withExercise: false);
         var houseSlug = await N9a1SlugAsync(house.Owner, house.TenantId);
         foreach (var named in new[] { coachSlug, coachSpace.ToString(), coachSlug.ToUpperInvariant() })
         {
@@ -433,7 +434,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b6AnExerciseHoldsTenDemosAtMostAndTheLoaderNeverDropsOne()
     {
-        using var house = await N9a1OpenHouseAsync("n9b6-ten", signUpsPerWeek: null, minimumAge: null);
+        using var house = await N9a1OpenHouseAsync("n9b6-ten", signUpsPerWeek: null, minimumAge: null, withExercise: false);
         var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
         var folder = N9b6Folder();
 
@@ -468,7 +469,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b6AFullAllowanceStopsTheRunAndTheDryRunSaysItWouldNotFit()
     {
-        using var house = await N9a1OpenHouseAsync("n9b6-room", signUpsPerWeek: null, minimumAge: null);
+        using var house = await N9a1OpenHouseAsync("n9b6-room", signUpsPerWeek: null, minimumAge: null, withExercise: false);
         var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
         var folder = N9b6Folder();
         N9b6Mp4(folder, "row.mp4", 1);

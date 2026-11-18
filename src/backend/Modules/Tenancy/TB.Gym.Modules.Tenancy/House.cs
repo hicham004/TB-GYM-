@@ -460,7 +460,10 @@ public sealed class TraineeSignUp : TenantEntity
 
 public enum TraineeSignUpStatus
 {
-    /// <summary>No workspace is the house, or one of the settings that open sign-up is empty.</summary>
+    /// <summary>
+    /// No workspace is the house, one of the settings that open sign-up is empty, or (T4) the house's exercise library
+    /// holds no exercise in use, so a new trainee would have nothing to log.
+    /// </summary>
     Closed = 1,
 
     /// <summary>The house's week has taken every sign-up its setting allows.</summary>
@@ -492,14 +495,15 @@ public sealed record TraineeSignUpWeek(
     DateTimeOffset EndsAtUtc);
 
 /// <summary>
-/// Trainee sign-up v1 (CLI-024): when the house's sign-up is open, which week a sign-up counts in, and who is old
-/// enough. Every figure it weighs is a house setting; this rule holds none of its own.
+/// Trainee sign-up v2 (CLI-024): when the house's sign-up is open, which week a sign-up counts in, and who is old
+/// enough. Every figure it weighs is a house setting or a count the caller reads; this rule holds none of its own.
+/// v2 (T4, the lead's call L3): sign-up also stays closed while the house's library holds no exercise in use.
 /// </summary>
 public static class TraineeSignUpRule
 {
     public const string Key = "TraineeSignUp";
 
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>The oldest date of birth accepted, as the intake's own range (CLI-004).</summary>
     public const int OldestAgeYears = 120;
@@ -507,17 +511,21 @@ public static class TraineeSignUpRule
     /// <summary>The sign-up form's request is small; anything larger is refused before it is read.</summary>
     public const int MaximumRequestBytes = 16 * 1024;
 
-    /// <summary>Sign-up takes people only while both of its settings are filled and the week's number is above zero.</summary>
-    public static bool IsOpenFor(HouseSettings settings)
+    /// <summary>
+    /// Sign-up takes people only while both of its settings are filled, the week's number is above zero and the house's
+    /// library holds at least one exercise in use (<paramref name="exercisesInUse"/>, its exercises not archived).
+    /// </summary>
+    public static bool IsOpenFor(HouseSettings settings, int exercisesInUse)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return settings.SignUpsPerWeek is > 0 && settings.MinimumSignUpAge is not null;
+        ArgumentOutOfRangeException.ThrowIfNegative(exercisesInUse);
+        return settings.SignUpsPerWeek is > 0 && settings.MinimumSignUpAge is not null && exercisesInUse > 0;
     }
 
-    public static TraineeSignUpStatus Status(bool hasHouse, HouseSettings settings, int signUpsThisWeek)
+    public static TraineeSignUpStatus Status(bool hasHouse, HouseSettings settings, int exercisesInUse, int signUpsThisWeek)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        if (!hasHouse || !IsOpenFor(settings))
+        if (!hasHouse || !IsOpenFor(settings, exercisesInUse))
         {
             return TraineeSignUpStatus.Closed;
         }

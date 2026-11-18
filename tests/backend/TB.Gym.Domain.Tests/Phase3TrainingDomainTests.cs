@@ -65,6 +65,22 @@ public sealed class Phase3TrainingDomainTests
         var set = exercise.Sets.Single();
 
         execution.SelectActuallyPerformedExercise(exercise.Id, AlternativeId, "Cable row");
+        // A typed load names its unit (TRN-016; since T4 the database checks it too): refused, with nothing kept.
+        var noUnit = Assert.ThrowsExactly<ArgumentException>(() => execution.RecordSetActual(
+            set.Id,
+            repetitions: 11,
+            load: 42.5m,
+            loadUnit: null,
+            rpe: 8.5m,
+            isCompleted: true,
+            clientNote: null));
+        Assert.Contains("A load unit is required when actual load is recorded.", noUnit.Message);
+        Assert.AreEqual(((int?)null, (decimal?)null, (TrainingLoadUnit?)null), (set.ActualRepetitions, set.ActualLoad, set.ActualLoadUnit));
+        // Reps alone need no unit, and a unit with no load is kept as sent.
+        execution.RecordSetActual(set.Id, 11, load: null, loadUnit: null, rpe: null, isCompleted: false, clientNote: null);
+        Assert.AreEqual(((int?)11, (decimal?)null, (TrainingLoadUnit?)null), (set.ActualRepetitions, set.ActualLoad, set.ActualLoadUnit));
+        execution.RecordSetActual(set.Id, 11, load: null, TrainingLoadUnit.Pound, rpe: null, isCompleted: false, clientNote: null);
+        Assert.AreEqual(((decimal?)null, (TrainingLoadUnit?)TrainingLoadUnit.Pound), (set.ActualLoad, set.ActualLoadUnit));
         execution.RecordSetActual(
             set.Id,
             repetitions: 11,

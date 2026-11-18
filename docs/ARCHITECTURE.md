@@ -824,7 +824,10 @@ R2.5c adds one column and one endpoint: `identity."Users"."PreferredWeightUnit"`
 light/dark mode and answering with the same account shape (CLI-017). `AuthStore` saves personal
 settings one at a time, because the account's concurrency stamp refuses two at once, and the Progress
 dashboard asks the server for the client's own numbers in that unit (`displayUnit`); no stored value
-changes. The installable app is static files plus one service: `public/manifest.webmanifest`, the
+changes. The trainee fix plan's T4a adds `identity."Users"."WeightUnitChosenAtUtc"`, stamped once by that endpoint
+and backfilled for accounts on pounds, and the account shape's `weightUnitChosen`, so a client can tell a chosen unit
+from the default; and `CK_WorkoutSetPerformances_ActualLoadHasUnit`, so the database refuses a logged load with no
+unit as the domain does (TRN-016). The installable app is static files plus one service: `public/manifest.webmanifest`, the
 icons, a launch screen in `index.html`, and `InstallPrompt`, created at start-up to keep Chrome's
 one-time install event. There is no service worker, so nothing is cached offline. nginx's default
 type table has no `.webmanifest`, so `nginx.conf` names the manifest's type itself; the built app

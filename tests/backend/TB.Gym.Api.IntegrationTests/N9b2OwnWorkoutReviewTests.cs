@@ -18,7 +18,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2RANoteWrittenWhileItsExerciseIsTakenAwayKeepsTheExerciseWithAConflict()
     {
         N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2r-race", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2r-race", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2r-race-dana@example.test", "Dana", "Rizk", address: "203.0.113.171");
@@ -66,7 +66,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2RANoteOnAnExerciseTakenAwayMeanwhileIsRefusedWithItsField()
     {
         N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2r-gone", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2r-gone", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2r-gone-karim@example.test", "Karim", "Nassar", address: "203.0.113.172");

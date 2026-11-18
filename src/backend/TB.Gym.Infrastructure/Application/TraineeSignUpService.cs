@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.Clients;
+using TB.Gym.Modules.ExerciseLibrary;
 using TB.Gym.Modules.Identity;
 using TB.Gym.Modules.Subscriptions;
 using TB.Gym.Modules.Tenancy;
@@ -44,6 +45,29 @@ internal static class HouseReader
             .ToListAsync(cancellationToken);
         return HouseSettings.From(latest.Select(change => KeyValuePair.Create(change.Setting, change.Value)));
     }
+
+    /// <summary>
+    /// The house's exercises in use (LIB-004), read by the house's id because the routes that ask carry no workspace.
+    /// Sign-up stays closed while there are none (CLI-024 v2, T4): a new trainee would have nothing to log.
+    /// </summary>
+    public static Task<int> ExercisesInUseAsync(
+        GymDbContext dbContext,
+        Guid houseId,
+        CancellationToken cancellationToken) =>
+        dbContext.Exercises
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .CountAsync(exercise => exercise.TenantId == houseId && !exercise.IsArchived, cancellationToken);
+
+    /// <summary>Whether the house's sign-up takes people now: its settings filled and its library not empty (CLI-024).</summary>
+    public static async Task<bool> IsOpenAsync(
+        GymDbContext dbContext,
+        Guid houseId,
+        HouseSettings settings,
+        CancellationToken cancellationToken) =>
+        TraineeSignUpRule.IsOpenFor(
+            settings,
+            exercisesInUse: await ExercisesInUseAsync(dbContext, houseId, cancellationToken));
 
     /// <summary>
     /// The places of <c>[fromUtc, toUtc)</c> already taken: the sign-ups confirmed in it. A sign-up still waiting
@@ -227,7 +251,8 @@ internal sealed class TraineeSignUpService(
         }
 
         var settings = await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken);
-        if (!TraineeSignUpRule.IsOpenFor(settings))
+        var exercisesInUse = await HouseReader.ExercisesInUseAsync(dbContext, house.Id, cancellationToken);
+        if (!TraineeSignUpRule.IsOpenFor(settings, exercisesInUse))
         {
             // Closed says nothing of the house to a stranger, and to the person signed in only their own waiting
             // sign-up, so the page can tell them it is kept (T1a).
@@ -248,7 +273,7 @@ internal sealed class TraineeSignUpService(
             week.StartsAtUtc,
             week.EndsAtUtc,
             cancellationToken);
-        var status = TraineeSignUpRule.Status(hasHouse: true, settings, taken);
+        var status = TraineeSignUpRule.Status(hasHouse: true, settings, exercisesInUse, signUpsThisWeek: taken);
         var caller = await CallerSignUpAsync(house, cancellationToken);
         // A waiting address of a mailbox that took this week's place (T2a) reads the week as full: its place comes with
         // the next week, so "a place is open" would only lead to a refusal.
@@ -297,11 +322,15 @@ internal sealed class TraineeSignUpService(
                 EmailAvailable: delivery.IsAvailable);
         }
 
-        // Closed before anything else is weighed: while no workspace is the house, or a setting that opens
-        // sign-up is empty, nobody is told to fix a field.
+        // Closed before anything else is weighed: while no workspace is the house, a setting that opens sign-up is
+        // empty or the house's library holds no exercise in use, nobody is told to fix a field.
         var house = await HouseReader.FindAsync(dbContext, cancellationToken);
         if (house is null ||
-            !TraineeSignUpRule.IsOpenFor(await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken)))
+            !await HouseReader.IsOpenAsync(
+                dbContext,
+                house.Id,
+                await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken),
+                cancellationToken))
         {
             return Refuse(TraineeRegistrationStatus.Closed, "closed", email);
         }
@@ -480,7 +509,7 @@ internal sealed class TraineeSignUpService(
         }
 
         var settings = await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken);
-        if (!TraineeSignUpRule.IsOpenFor(settings))
+        if (!await HouseReader.IsOpenAsync(dbContext, house.Id, settings, cancellationToken))
         {
             return Anonymous.Of(TraineeRegistrationStatus.Closed, email);
         }
@@ -647,7 +676,7 @@ internal sealed class TraineeSignUpService(
 
         var settings = await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken);
         var week = HouseJoin.WeekOf(house, now);
-        if (!TraineeSignUpRule.IsOpenFor(settings) ||
+        if (!await HouseReader.IsOpenAsync(dbContext, house.Id, settings, cancellationToken) ||
             await HouseReader.ConfirmedBetweenAsync(
                 dbContext,
                 house.Id,
@@ -720,7 +749,7 @@ internal sealed class TraineeSignUpService(
         }
 
         var settings = await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken);
-        if (!TraineeSignUpRule.IsOpenFor(settings))
+        if (!await HouseReader.IsOpenAsync(dbContext, house.Id, settings, cancellationToken))
         {
             return Outcome.Of(TraineeRegistrationStatus.Closed, email);
         }

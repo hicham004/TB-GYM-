@@ -292,7 +292,9 @@ public sealed class DemoWorkspaceTests
 
         // TB Gym's own coaching space beside it (notes plan N9a2): marked as the house, with its owner and its coach,
         // nobody signed up and no setting written, so its sign-up is closed.
-        Assert.Contains($"{DemoWorkspaceCast.HouseName} is the house", output.ToString());
+        Assert.Contains(
+            $"{DemoWorkspaceCast.HouseName} is the house; its sign-up stays closed until a platform admin fills its settings and its exercise library holds an exercise in use:",
+            output.ToString());
         Assert.Contains(DemoWorkspaceCast.HouseCoach.Email, output.ToString());
         Guid houseId;
         await using (var scope = factory.Services.CreateAsyncScope())

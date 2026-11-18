@@ -218,9 +218,13 @@ public static class PlatformAdminCommand
         // A space marked before keeps the settings it was given then (they are append-only), so the command
         // says what stands instead of promising that sign-up is closed.
         var settings = await HouseReader.SettingsAsync(dbContext, target.Id, CancellationToken.None);
-        await output.WriteLineAsync(TraineeSignUpRule.IsOpenFor(settings)
-            ? $"{target.Name} ({target.Slug}) is the house. Its settings from an earlier mark still stand and sign-up is open; the platform admin closes it by emptying a setting."
-            : $"{target.Name} ({target.Slug}) is the house. Sign-up stays closed until the platform admin fills the house's settings.");
+        var exercisesInUse = await HouseReader.ExercisesInUseAsync(dbContext, target.Id, CancellationToken.None);
+        await output.WriteLineAsync(
+            TraineeSignUpRule.IsOpenFor(settings, exercisesInUse)
+                ? $"{target.Name} ({target.Slug}) is the house. Its settings from an earlier mark still stand and sign-up is open; the platform admin closes it by emptying a setting."
+                : TraineeSignUpRule.IsOpenFor(settings, exercisesInUse: 1)
+                    ? $"{target.Name} ({target.Slug}) is the house. Its settings from an earlier mark still stand, but sign-up stays closed until its exercise library holds an exercise in use."
+                    : $"{target.Name} ({target.Slug}) is the house. Sign-up stays closed until the platform admin fills the house's settings and its exercise library holds an exercise in use.");
         return 0;
     }
 

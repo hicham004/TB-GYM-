@@ -166,8 +166,10 @@ public sealed class N9b5FreeProgressReachDomainTests
         // Sign-up reads its own two settings alone: the window and the storage never open or close it.
         var signUpOnly = new HouseSettings(7, 18);
         Assert.AreEqual(
-            TraineeSignUpRule.IsOpenFor(signUpOnly),
-            TraineeSignUpRule.IsOpenFor(signUpOnly with { FreeProgressDays = 30, MediaStorageGigabytes = 100 }));
-        Assert.IsFalse(TraineeSignUpRule.IsOpenFor(new HouseSettings(null, null, 30, 100)));
+            TraineeSignUpRule.IsOpenFor(signUpOnly, exercisesInUse: 4),
+            TraineeSignUpRule.IsOpenFor(
+                signUpOnly with { FreeProgressDays = 30, MediaStorageGigabytes = 100 },
+                exercisesInUse: 4));
+        Assert.IsFalse(TraineeSignUpRule.IsOpenFor(new HouseSettings(null, null, 30, 100), exercisesInUse: 4));
     }
 }

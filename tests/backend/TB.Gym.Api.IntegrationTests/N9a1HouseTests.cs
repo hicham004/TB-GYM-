@@ -411,6 +411,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         // Marked, the house has every setting, empty, at version 0, changed by nobody.
         using var owner = CreateClient();
         var houseId = await RegisterCoachAsync(owner, "n9a1-kept-owner@example.test", "Nour Haddad", "N9a1 Kept House");
+        await N9a1HouseExerciseAsync(owner);
         await N9a1MarkHouseAsync(owner, houseId);
         var empty = await N9a1HouseReadAsync(maya);
         Assert.AreEqual(
@@ -1638,6 +1639,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var admin = await SignInPlatformAdminAsync("n9a1-migration-admin@example.test");
         await N9a1SettingAsync(admin, N9a1PlacesSetting, N9a1Places);
         await N9a1SettingAsync(admin, N9a1AgeSetting, N9a1Age);
+        await N9a1HouseExerciseAsync(owner);
         using var trainee = await N9a1TraineeAsync(spaceId, "n9a1-migration-trainee@example.test");
         var joined = await N9a1PersonAsync("n9a1-migration-trainee@example.test");
         Assert.IsTrue(joined.Profiles.Single().IsSelfDirected);

@@ -39,7 +39,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b2GEveryWriteOfAWorkoutOfOnesOwnWithoutTheAntiforgeryTokenIsRefusedAndChangesNothing()
     {
-        using var house = await N9a1OpenHouseAsync("n9b2g-token", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2g-token", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2g-token-rima@example.test", "Rima", "Aoun", address: "203.0.113.181");
@@ -104,7 +104,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2GUnderACoachsHeaderTheHousesWorkoutOfOnesOwnIsMissingOnEveryRouteAndOnToday()
     {
         var today = N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2g-tenant", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2g-tenant", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var zeina = CreateClient();
         var zeinaSpace = await RegisterCoachAsync(zeina, "n9b2g-tenant-zeina@example.test", "Zeina Aoun", "N9b2G Tenant Zeina Gym");
@@ -176,7 +176,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b2GAWorkoutLeftUnfinishedIsCarriedOnTheNextDayAndCountsOnTheDayItStarted()
     {
-        using var house = await N9a1OpenHouseAsync("n9b2g-carry", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2g-carry", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2g-carry-maher@example.test", "Maher", "Awad", address: "203.0.113.183");
@@ -229,7 +229,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2GWhereALiftStandsNeverReadsAWorkoutOfOnesOwnFinishedOrRunning()
     {
         var today = N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2g-stand", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2g-stand", withCoach: true, withExercise: false);
         var coach = house.Coach!;
         var library = await N9b1PLibraryAsync(coach);
         using var trainee = await N9a1TraineeAsync(
@@ -275,7 +275,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2GATraineeWhoLeftIsRefusedAndBackOnANewRecordFindsTheOldWorkoutMissingAndStartsAnew()
     {
         N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2g-back", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2g-back", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         const string email = "n9b2g-back-lina@example.test";
         using var trainee = await N9a1TraineeAsync(house.TenantId, email, "Lina", "Saad", address: "203.0.113.185");
@@ -337,7 +337,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2GAStartFromAFinishedProgramsWorkoutTakesTheLiftsDoneStillInThePoolAndHistoryTellsTheKindsApart()
     {
         var today = N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2g-copy", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2g-copy", withCoach: true, withExercise: false);
         var coach = house.Coach!;
         var library = await N9b1PLibraryAsync(coach);
         var boxSquat = await CreateExerciseAsync(coach, "Box Squat", [], []);
@@ -412,7 +412,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2GTwoAddsAtOnceOrAnAddBesideAFinishAnswerAConflictNeverAServerError()
     {
         N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2g-race", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2g-race", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2g-race-dina@example.test", "Dina", "Mrad", address: "203.0.113.186");

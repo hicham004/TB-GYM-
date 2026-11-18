@@ -1879,6 +1879,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<DateTimeOffset?>("WeightUnitChosenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
@@ -13138,6 +13141,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.ToTable("WorkoutSetPerformances", "training", t =>
                         {
                             t.HasCheckConstraint("CK_WorkoutSetPerformances_ActualLoad", "\"ActualLoad\" IS NULL OR (\"ActualLoad\" >= 0 AND \"ActualLoad\" <= 2000)");
+
+                            t.HasCheckConstraint("CK_WorkoutSetPerformances_ActualLoadHasUnit", "\"ActualLoad\" IS NULL OR \"ActualLoadUnit\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_WorkoutSetPerformances_ActualReps", "\"ActualRepetitions\" IS NULL OR (\"ActualRepetitions\" >= 0 AND \"ActualRepetitions\" <= 200)");
 

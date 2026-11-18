@@ -558,6 +558,8 @@ public sealed partial class GymDbContext
             {
                 table.HasCheckConstraint("CK_WorkoutSetPerformances_ActualReps", "\"ActualRepetitions\" IS NULL OR (\"ActualRepetitions\" >= 0 AND \"ActualRepetitions\" <= 200)");
                 table.HasCheckConstraint("CK_WorkoutSetPerformances_ActualLoad", "\"ActualLoad\" IS NULL OR (\"ActualLoad\" >= 0 AND \"ActualLoad\" <= 2000)");
+                // A logged load always names its unit (TRN-016, T4); a unit with no load stays allowed, as the domain allows it.
+                table.HasCheckConstraint("CK_WorkoutSetPerformances_ActualLoadHasUnit", "\"ActualLoad\" IS NULL OR \"ActualLoadUnit\" IS NOT NULL");
                 table.HasCheckConstraint("CK_WorkoutSetPerformances_ActualRpe", "\"ActualRpe\" IS NULL OR (\"ActualRpe\" >= 5 AND \"ActualRpe\" <= 10 AND mod(\"ActualRpe\" * 2, 1) = 0)");
                 // A snapshot keeps its step exactly when it was started from a last time + step set (N6a).
                 table.HasCheckConstraint(

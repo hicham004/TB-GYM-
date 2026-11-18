@@ -109,7 +109,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2DAnOwnWorkoutsSetAndExerciseGoWhileItRunsAndNothingOfItGoesOnceItIsFinished()
     {
         N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2d-rows", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2d-rows", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(house.TenantId, "n9b2d-rows-dalia@example.test", address: "203.0.113.141");
         var workout = await N9b2DOwnWorkoutAsync(trainee.Client, (library.Squat.Id, 3), (library.Hold.Id, 2));
@@ -350,7 +350,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     {
         var today = N9b1FStartAtMidday();
         using var program = await N9b2DProgramWorkoutAsync("n9b2d-migration", today);
-        using var house = await N9a1OpenHouseAsync("n9b2d-migration", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2d-migration", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(house.TenantId, "n9b2d-migration-dalia@example.test", address: "203.0.113.152");
         Assert.AreEqual((N9b2DSchemaObjects, 0L, 6L), await N9b2DSchemaAsync());
@@ -462,7 +462,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     private async Task<N9b2DShapes> N9b2DBothShapesAsync(string tag)
     {
         var today = N9b1FStartAtMidday();
-        var house = await N9a1OpenHouseAsync(tag, withCoach: true);
+        var house = await N9a1OpenHouseAsync(tag, withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         var trainee = await N9a1TraineeAsync(house.TenantId, $"{tag}-dalia@example.test", address: "203.0.113.150");
         // The house's Coach, the trainee's coach, gives the program: the owner coaches none of them (C8, notes plan N9d1a).

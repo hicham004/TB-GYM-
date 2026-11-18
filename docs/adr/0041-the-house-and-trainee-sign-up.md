@@ -27,7 +27,9 @@ own for the house is the other way, if it grows rules no other module owns.
 who and when, the highest number of a setting in force, entered by the platform admin
 (`/api/platform-admin/house`). Each starts empty and nothing is seeded. This row adds new sign-ups a week and
 the age that may sign up (18 to 100: the platform is adults only, so the house's age is never lower); later
-rows add theirs as values of the same table. Sign-up is closed while no space is marked or either is empty.
+rows add theirs as values of the same table. Sign-up is closed while no space is marked or either is empty, and
+since the trainee fix plan's T4a also while the house's library holds no exercise in use (CLI-024 v2): a trainee
+would have nothing to log.
 N9b5 added how far back a Free trainee's Progress reaches (empty: no limit, PRG-015) and the house's media
 storage (empty: the platform's allowance, MED-019); sign-up reads its own two alone.
 
@@ -84,7 +86,8 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
 
 ## Consequences
 
-- Nothing opens by being deployed: the owner marks a space, then fills both settings in the app.
+- Nothing opens by being deployed: the owner marks a space, then fills both settings in the app, and (T4a) the
+  house's library holds an exercise in use, loaded by `house-library` or added by its staff.
 - The public read tells a closed sign-up apart from nothing else to a stranger: not whether a house exists, nor its
   name. Since T1a a signed-in person whose own sign-up waits is told that, and the last house day it is kept
   (`waitingUntil`), and nothing more.
@@ -119,4 +122,5 @@ first once a space has been marked. N9c3's `HousePrograms` reverts while no trai
 its `Down` stops with "roll forward" too. T1a's `TraineeSignUpWaitingLine` adds the email's moment to a sign-up, lets
 the guard trigger take it once, adds `PlaceOpened` to the notices and `CK_ClientProfiles_TraineeBirthDate` NOT VALID;
 its `Down` restores the guard and drops them while nobody has been let in by the Worker; once a `PlaceOpened` notice
-exists it stops with "roll forward".
+exists it stops with "roll forward". T4a's `WeightUnitAskedOnce` adds no house fact: its `Down` drops the account's
+unit moment and the load check, and reverting loses only which accounts chose their unit.

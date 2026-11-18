@@ -46,7 +46,11 @@ internal sealed class TraineeAdmission(
     {
         var house = await HouseReader.FindAsync(dbContext, cancellationToken);
         if (house is null ||
-            !TraineeSignUpRule.IsOpenFor(await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken)))
+            !await HouseReader.IsOpenAsync(
+                dbContext,
+                house.Id,
+                await HouseReader.SettingsAsync(dbContext, house.Id, cancellationToken),
+                cancellationToken))
         {
             return new TraineeAdmissionResult(0, 0);
         }
@@ -145,7 +149,7 @@ internal sealed class TraineeAdmission(
             var settings = await HouseReader.SettingsAsync(context, house.Id, cancellationToken);
             var now = clock.UtcNow;
             var week = HouseJoin.WeekOf(house, now);
-            if (!TraineeSignUpRule.IsOpenFor(settings) ||
+            if (!await HouseReader.IsOpenAsync(context, house.Id, settings, cancellationToken) ||
                 await HouseReader.ConfirmedBetweenAsync(
                     context,
                     house.Id,

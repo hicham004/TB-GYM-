@@ -217,12 +217,22 @@ public sealed record HouseSettingView(
 /// Sign-ups of any week that hold no place yet: their email is not confirmed, or it was confirmed while the week
 /// was full.
 /// </param>
+/// <param name="ExercisesInUse">
+/// The house's exercises not archived (T4): sign-up stays closed while there are none, since a new trainee would have
+/// nothing to log.
+/// </param>
+/// <param name="DocumentsToAccept">
+/// How many documents a person who signs up today is asked to accept: those in force for a trainee, one of each kind
+/// (T4). Zero while none is published.
+/// </param>
 public sealed record HouseSignUpView(
     TraineeSignUpStatus Status,
     DateOnly WeekStartsOn,
     DateOnly WeekEndsOnExclusive,
     int SignUpsThisWeek,
-    int WaitingForConfirmation);
+    int WaitingForConfirmation,
+    int ExercisesInUse,
+    int DocumentsToAccept);
 
 /// <param name="Value">The new value as typed; null or blank empties the setting.</param>
 /// <param name="ExpectedVersion">The version the admin's page read, so two admins never overwrite each other.</param>

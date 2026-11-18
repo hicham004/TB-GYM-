@@ -100,7 +100,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolATraineeReadsTheHousesExercisesInUseInNaturalOrderWithoutTheStaffsOwnWords()
     {
-        using var house = await N9a1OpenHouseAsync("pool-read", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-read", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         // Another workspace's library holds a squat with the same tag, which no trainee of the house ever reads.
         using var stranger = CreateClient();
@@ -143,7 +143,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolTheSearchFindsEveryWordInANameOrATagAndTheFiltersAndPagesNarrowIt()
     {
-        using var house = await N9a1OpenHouseAsync("pool-search", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-search", withCoach: true, withExercise: false);
         await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b1-pool-search-omar@example.test", "Omar", "Khalil", address: "203.0.113.31");
@@ -198,7 +198,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolDemosComeInTheHousesOrderAsAPictureAClipOrAVideoLinkAndADeletedOneGoes()
     {
-        using var house = await N9a1OpenHouseAsync("pool-demos", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-demos", withCoach: true, withExercise: false);
         var coach = house.Coach!;
         var link = await R51bAddLinkOkAsync(coach, "n9b1PoolSquatSide", "Back squat from the side");
         var picture = await UploadJpegAsync(coach);
@@ -245,7 +245,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolOneExerciseIsReadByItsIdAndAnArchivedUnknownOrForeignOneIsMissing()
     {
-        using var house = await N9a1OpenHouseAsync("pool-one", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-one", withCoach: true, withExercise: false);
         var coach = house.Coach!;
         var library = await N9b1PLibraryAsync(coach);
         using var stranger = CreateClient();
@@ -292,7 +292,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolABlockedTraineeIsToldWhyAndAnInvitedClientReadsItAndItsDemosOnceAPlanCoversTraining()
     {
-        using var house = await N9a1OpenHouseAsync("pool-access", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-access", withCoach: true, withExercise: false);
         var coach = house.Coach!;
         var picture = await UploadJpegAsync(coach);
         var squat = await N9b1PExerciseAsync(coach, N9b1PBody(
@@ -343,7 +343,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolIsMissingOutsideTheHouseAndClosedToStaffStrangersAndATraineeWhoLeft()
     {
-        using var house = await N9a1OpenHouseAsync("pool-who", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-who", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         var squatUrl = $"{N9b1PPoolUrl}/{library.Squat.Id}";
         using var zeina = CreateClient();
@@ -403,7 +403,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolATraineeOpensAPoolDemoAndItsVideoLinkAndTheBatchCarriesTheUploads()
     {
-        using var house = await N9a1OpenHouseAsync("pool-open", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-open", withCoach: true, withExercise: false);
         var coach = house.Coach!;
         var picture = await UploadJpegAsync(coach);
         var clip = await N9b1PUploadClipAsync(coach);
@@ -450,7 +450,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolADemoClosesWhenItsExerciseIsArchivedOrItIsDeletedAndOneInNoExerciseNeverOpens()
     {
-        using var house = await N9a1OpenHouseAsync("pool-close", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-close", withCoach: true, withExercise: false);
         var coach = house.Coach!;
         var squatDemo = await UploadJpegAsync(coach);
         var shared = await UploadJpegAsync(coach);
@@ -499,7 +499,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolTheGrantIsTheHousesAloneNeverABlockedOrDepartedTraineesNorUnderACoachsHeader()
     {
-        using var house = await N9a1OpenHouseAsync("pool-grant", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-grant", withCoach: true, withExercise: false);
         var demo = await UploadJpegAsync(house.Coach!);
         await N9b1PExerciseAsync(house.Coach!, N9b1PBody(
             "Back Squat", "Strength", "Barbell", "Squat", [("Quadriceps", "Primary")], null, [], mediaAssetIds: [demo.Id]));
@@ -553,7 +553,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolATraineeWhoComesBackReadsThePoolAndOpensItsDemosAsTheirNewRecord()
     {
-        using var house = await N9a1OpenHouseAsync("pool-back", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-back", withCoach: true, withExercise: false);
         var demo = await UploadJpegAsync(house.Coach!);
         await N9b1PExerciseAsync(house.Coach!, N9b1PBody(
             "Back Squat", "Strength", "Barbell", "Squat", [("Quadriceps", "Primary")], null, [], mediaAssetIds: [demo.Id]));
@@ -584,7 +584,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b1PoolATraineeWritesNothingToThePoolNorToItsDemos()
     {
-        using var house = await N9a1OpenHouseAsync("pool-write", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("pool-write", withCoach: true, withExercise: false);
         var coach = house.Coach!;
         var demo = await UploadJpegAsync(coach);
         var squat = await N9b1PExerciseAsync(coach, N9b1PBody(

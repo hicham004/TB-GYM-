@@ -31,6 +31,25 @@ public sealed partial class Phase6B3CActionMailProviderTests
         admin.Coach.DefaultRequestHeaders.Remove("X-Tenant-Id");
         await T2aSettingAsync(admin.Coach, "SignUpsPerWeek", "10");
         await T2aSettingAsync(admin.Coach, "MinimumSignUpAge", "18");
+        // Sign-up opens only once the house's library holds an exercise in use (CLI-024 v2, T4).
+        await RefreshCsrfAsync(house.Coach);
+        var exercise = await house.Coach.PostAsJsonAsync(
+            "/api/exercises/",
+            new
+            {
+                name = "Turkish Get-Up",
+                instructions = (string?)null,
+                equipment = "Kettlebell",
+                movementPattern = "Other",
+                classification = "Strength",
+                muscles = new[] { new { muscle = "FullBody", role = "Primary" } },
+                tags = Array.Empty<string>(),
+                alternatives = Array.Empty<object>(),
+                mediaAssetIds = Array.Empty<Guid>(),
+                typeName = (string?)null,
+            },
+            TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, exercise.StatusCode, await exercise.Content.ReadAsStringAsync(TestContext.CancellationToken));
 
         // An address that waits: a form sent earlier, its link never opened, and now three minutes old.
         var waiting = $"t2a-waiting-{house.Suffix}@tbgym.test";

@@ -2614,7 +2614,8 @@ data obeys every business rule. Sign-ins are `karim@` (owner), `lea@` and `omar@
 Maya Fakhoury is the client with a workout waiting today. Beside either cast it builds TB Gym's own
 coaching space, marked as the house (notes plan N9a2), with `nadim@` (owner) and `joelle@` (coach) at
 `tbgym.example`; its settings stay empty, so its sign-up is closed until a platform admin fills them on
-the House page.
+the House page and (since the trainee fix plan's T4a) its exercise library holds an exercise in use, loaded by
+`house-library` or added by its staff.
 
 ---
 

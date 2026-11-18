@@ -17,6 +17,12 @@ public sealed class ApplicationUser : IdentityUser<Guid>
     /// </summary>
     public string PreferredWeightUnit { get; set; } = "Kilogram";
 
+    /// <summary>
+    /// When the person first chose <see cref="PreferredWeightUnit"/> (T4, CLI-017); null while the default nobody
+    /// chose stands, so the workout player still asks (TRN-016). Accounts already on pounds count as chosen.
+    /// </summary>
+    public DateTimeOffset? WeightUnitChosenAtUtc { get; set; }
+
     public bool IsPlatformBlocked { get; set; }
 
     public DateTimeOffset CreatedAtUtc { get; set; }

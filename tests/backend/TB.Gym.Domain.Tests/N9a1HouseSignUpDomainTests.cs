@@ -332,49 +332,57 @@ public sealed class N9a1HouseSignUpDomainTests
         Assert.AreEqual("value", Refused(HouseSetting.MinimumSignUpAge, "17").ParamName);
     }
 
-    // ---- trainee sign-up v1 (CLI-024): open, full or closed ----
+    // ---- trainee sign-up v2 (CLI-024): open, full or closed ----
 
     [TestMethod]
     public void TheRuleIsNamedAndVersioned()
     {
-        Assert.AreEqual(("TraineeSignUp", 1), (TraineeSignUpRule.Key, TraineeSignUpRule.Version));
+        // v2 (T4): the house's library must hold an exercise in use too.
+        Assert.AreEqual(("TraineeSignUp", 2), (TraineeSignUpRule.Key, TraineeSignUpRule.Version));
         // The oldest birth date it takes is the intake's own (CLI-004), and its form is 16 KB at most.
         Assert.AreEqual((120, 16_384), (TraineeSignUpRule.OldestAgeYears, TraineeSignUpRule.MaximumRequestBytes));
     }
 
     [TestMethod]
-    public void SignUpIsClosedUntilAHouseAndBothSettingsOpenItAndFullOnceTheWeekIsTaken()
+    public void SignUpIsClosedUntilAHouseBothSettingsAndAnExerciseOpenItAndFullOnceTheWeekIsTaken()
     {
-        (bool HasHouse, int? PerWeek, int? Age, int ThisWeek, bool OpenFor, TraineeSignUpStatus Status, string Case)[] cases =
+        (bool HasHouse, int? PerWeek, int? Age, int Exercises, int ThisWeek, bool OpenFor, TraineeSignUpStatus Status, string Case)[] cases =
         [
-            (false, 7, 19, 0, true, TraineeSignUpStatus.Closed, "no house, though both settings are filled"),
-            (false, null, null, 0, false, TraineeSignUpStatus.Closed, "no house and nothing filled"),
-            (true, null, null, 0, false, TraineeSignUpStatus.Closed, "a house with nothing filled, as it starts"),
-            (true, null, 19, 0, false, TraineeSignUpStatus.Closed, "an empty number"),
-            (true, 0, 19, 0, false, TraineeSignUpStatus.Closed, "zero: closed, not full"),
-            (true, 0, 19, 4, false, TraineeSignUpStatus.Closed, "zero after a week that took some"),
-            (true, 7, null, 0, false, TraineeSignUpStatus.Closed, "an empty age"),
-            (true, 7, null, 9, false, TraineeSignUpStatus.Closed, "an empty age, whatever the week holds"),
-            (true, 7, 19, 0, true, TraineeSignUpStatus.Open, "nobody yet this week"),
-            (true, 7, 19, 6, true, TraineeSignUpStatus.Open, "below the number: one place left"),
-            (true, 7, 19, 7, true, TraineeSignUpStatus.Full, "at the number: the last place is taken"),
-            (true, 7, 19, 8, true, TraineeSignUpStatus.Full, "above it, after the number was lowered mid-week"),
-            (true, 1, 18, 0, true, TraineeSignUpStatus.Open, "one a week, none yet"),
-            (true, 1, 18, 1, true, TraineeSignUpStatus.Full, "one a week, taken"),
-            (true, 10_000, 100, 9_999, true, TraineeSignUpStatus.Open, "the highest values a setting holds"),
+            (false, 7, 19, 4, 0, true, TraineeSignUpStatus.Closed, "no house, though both settings are filled"),
+            (false, null, null, 4, 0, false, TraineeSignUpStatus.Closed, "no house and nothing filled"),
+            (true, null, null, 4, 0, false, TraineeSignUpStatus.Closed, "a house with nothing filled, as it starts"),
+            (true, null, 19, 4, 0, false, TraineeSignUpStatus.Closed, "an empty number"),
+            (true, 0, 19, 4, 0, false, TraineeSignUpStatus.Closed, "zero: closed, not full"),
+            (true, 0, 19, 4, 4, false, TraineeSignUpStatus.Closed, "zero after a week that took some"),
+            (true, 7, null, 4, 0, false, TraineeSignUpStatus.Closed, "an empty age"),
+            (true, 7, null, 4, 9, false, TraineeSignUpStatus.Closed, "an empty age, whatever the week holds"),
+            (true, 7, 19, 0, 0, false, TraineeSignUpStatus.Closed, "both filled, but no exercise in use (T4)"),
+            (true, 7, 19, 0, 7, false, TraineeSignUpStatus.Closed, "no exercise: closed, not full, whatever the week holds"),
+            (true, null, null, 0, 0, false, TraineeSignUpStatus.Closed, "nothing filled and nothing to log"),
+            (true, 7, 19, 1, 0, true, TraineeSignUpStatus.Open, "one exercise in use is enough"),
+            (true, 7, 19, 4, 0, true, TraineeSignUpStatus.Open, "nobody yet this week"),
+            (true, 7, 19, 4, 6, true, TraineeSignUpStatus.Open, "below the number: one place left"),
+            (true, 7, 19, 4, 7, true, TraineeSignUpStatus.Full, "at the number: the last place is taken"),
+            (true, 7, 19, 4, 8, true, TraineeSignUpStatus.Full, "above it, after the number was lowered mid-week"),
+            (true, 1, 18, 4, 0, true, TraineeSignUpStatus.Open, "one a week, none yet"),
+            (true, 1, 18, 4, 1, true, TraineeSignUpStatus.Full, "one a week, taken"),
+            (true, 10_000, 100, 600, 9_999, true, TraineeSignUpStatus.Open, "the highest values a setting holds"),
         ];
 
-        foreach (var (hasHouse, perWeek, age, thisWeek, openFor, status, name) in cases)
+        foreach (var (hasHouse, perWeek, age, exercises, thisWeek, openFor, status, name) in cases)
         {
             var settings = new HouseSettings(perWeek, age);
 
-            Assert.AreEqual(openFor, TraineeSignUpRule.IsOpenFor(settings), name);
-            Assert.AreEqual(status, TraineeSignUpRule.Status(hasHouse, settings, thisWeek), name);
+            Assert.AreEqual(openFor, TraineeSignUpRule.IsOpenFor(settings, exercises), name);
+            Assert.AreEqual(status, TraineeSignUpRule.Status(hasHouse, settings, exercises, thisWeek), name);
         }
 
-        Assert.IsFalse(TraineeSignUpRule.IsOpenFor(HouseSettings.Empty), "Switched off until the admin fills both.");
-        Assert.ThrowsExactly<ArgumentNullException>(() => TraineeSignUpRule.IsOpenFor(null!));
-        Assert.ThrowsExactly<ArgumentNullException>(() => TraineeSignUpRule.Status(true, null!, 0));
+        Assert.IsFalse(TraineeSignUpRule.IsOpenFor(HouseSettings.Empty, 4), "Switched off until the admin fills both.");
+        Assert.ThrowsExactly<ArgumentNullException>(() => TraineeSignUpRule.IsOpenFor(null!, 4));
+        Assert.ThrowsExactly<ArgumentNullException>(() => TraineeSignUpRule.Status(true, null!, 4, 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TraineeSignUpRule.IsOpenFor(new HouseSettings(7, 19), -1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => TraineeSignUpRule.Status(true, new HouseSettings(7, 19), -1, 0));
     }
 
     // ---- trainee sign-up v1: the house's week ----

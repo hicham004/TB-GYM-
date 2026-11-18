@@ -40,6 +40,15 @@ internal sealed partial class TrainingApplicationService
             return OwnWorkoutInProgress();
         }
 
+        // With no exercise in use there is nothing to log (T4): refused before anything is stored, so the day's count
+        // stays as it was. The request's workspace is the house here, so the tenant filter reads the house's library.
+        if (!await HousePool.InUse(dbContext).AnyAsync(cancellationToken))
+        {
+            return Conflict(
+                "exercise_library_empty",
+                "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back soon.");
+        }
+
         // Ten a house day at most (OwnWorkoutRule): with one unfinished at a time, the count cannot be raced past.
         var today = await GetTenantTodayAsync(cancellationToken);
         if (await dbContext.WorkoutExecutions.AsNoTracking().CountAsync(

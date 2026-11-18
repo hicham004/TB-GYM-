@@ -39,7 +39,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var saved = await account.PutAsJsonAsync("/api/auth/me/weight-unit", new { unit = "Pound" });
         await AssertStatusAsync(saved, HttpStatusCode.OK);
         var response = await RequiredJsonAsync<PersonalSettings>(saved);
-        Assert.AreEqual(("Pound", "system"), (response.PreferredWeightUnit, response.PreferredThemeMode));
+        Assert.AreEqual(("Pound", "system", true), (response.PreferredWeightUnit, response.PreferredThemeMode, response.WeightUnitChosen));
 
         // It is the account's, so a new device signing in finds it, and the light/dark mode is a
         // separate setting that neither overwrites nor is overwritten by it.
@@ -98,8 +98,9 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.AreEqual("antiforgery_token_invalid", body.RootElement.GetProperty("code").GetString());
         }
 
-        Assert.AreEqual("Kilogram",
-            (await ReadSliceAsync<PersonalSettings>(account, "/api/auth/me")).PreferredWeightUnit);
+        // A refused write chooses nothing either (T4): the player still asks.
+        var unchanged = await ReadSliceAsync<PersonalSettings>(account, "/api/auth/me");
+        Assert.AreEqual(("Kilogram", false), (unchanged.PreferredWeightUnit, unchanged.WeightUnitChosen));
     }
 
     [TestMethod]
@@ -120,5 +121,5 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual("CK_Users_PreferredWeightUnit", exception.ConstraintName);
     }
 
-    private sealed record PersonalSettings(string PreferredWeightUnit, string PreferredThemeMode);
+    private sealed record PersonalSettings(string PreferredWeightUnit, string PreferredThemeMode, bool WeightUnitChosen = false);
 }

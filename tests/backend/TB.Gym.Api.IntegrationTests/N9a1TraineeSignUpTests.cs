@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.Identity;
 using TB.Gym.SharedKernel;
+using ExerciseView = TB.Gym.Modules.ExerciseLibrary.ExerciseView;
 
 namespace TB.Gym.Api.IntegrationTests;
 
@@ -93,8 +94,16 @@ public sealed partial class Phase3TrainingWorkflowTests
         await N9a1SettingAsync(admin, N9a1PlacesSetting, "0");
         await N9a1AssertClosedAsync(visitor, email, "the week's number is 0");
 
-        // Both filled: open, and the page is told what its form needs, never cached.
+        // Both filled, but nothing to log yet (CLI-024 v2, T4): closed while the house's library holds no exercise in use,
+        // and an archived one does not count.
         await N9a1SettingAsync(admin, N9a1PlacesSetting, N9a1Places);
+        await N9a1AssertClosedAsync(visitor, email, "the house's library is empty");
+        var exercise = await N9a1HouseExerciseAsync(owner);
+        var archived = await N9b1PSetArchivedAsync(owner, exercise.Id, archived: true, exercise.Version);
+        await N9a1AssertClosedAsync(visitor, email, "the library's one exercise is archived");
+        await N9b1PSetArchivedAsync(owner, exercise.Id, archived: false, archived.Version);
+
+        // Both filled and an exercise in use: open, and the page is told what its form needs, never cached.
         var response = await visitor.GetAsync(N9a1SignUpUrl);
         await AssertStatusAsync(response, HttpStatusCode.OK);
         Assert.IsTrue(response.Headers.CacheControl is { NoStore: true }, "The week fills up: the read is never cached.");
@@ -1615,16 +1624,20 @@ public sealed partial class Phase3TrainingWorkflowTests
     /// <summary>
     /// A house that takes sign-ups: its owner registers, a Coach joins its team when asked, the space is marked as the
     /// house by the platform-admin command, and a platform admin fills both settings. A null setting is left empty.
+    /// Sign-up also needs an exercise in use in the house's library (CLI-024 v2, T4), so the owner adds one first unless
+    /// <paramref name="withExercise"/> is false, for a test that makes the library its own way.
     /// </summary>
     private async Task<N9a1House> N9a1OpenHouseAsync(
         string tag,
         bool withCoach = false,
         string? signUpsPerWeek = N9a1Places,
-        string? minimumAge = N9a1Age)
+        string? minimumAge = N9a1Age,
+        bool withExercise = true)
     {
         var name = $"N9a1 {tag} House";
         var owner = CreateClient();
         var tenantId = await RegisterCoachAsync(owner, $"n9a1-{tag}-owner@example.test", "Nour Haddad", name);
+        var exercise = withExercise ? await N9a1HouseExerciseAsync(owner) : null;
         HttpClient? coach = null;
         Guid? coachUserId = null;
         if (withCoach)
@@ -1645,8 +1658,13 @@ public sealed partial class Phase3TrainingWorkflowTests
             await N9a1SettingAsync(admin, N9a1AgeSetting, minimumAge);
         }
 
-        return new N9a1House(owner, coach, admin, tenantId, name, await N9a1UserIdAsync(owner), coachUserId);
+        return new N9a1House(owner, coach, admin, tenantId, name, await N9a1UserIdAsync(owner), coachUserId, exercise);
     }
+
+    /// <summary>The one exercise a house opened for sign-up holds (T4), made by its staff as the library page makes one.</summary>
+    private static Task<ExerciseView> N9a1HouseExerciseAsync(HttpClient staff) =>
+        N9b1PExerciseAsync(staff, N9b1PBody(
+            "Turkish Get-Up", "Strength", "Kettlebell", "Other", [("FullBody", "Primary")], null, []));
 
     /// <summary>Marks a member's coaching space as the house, by its slug, as whoever runs the deployment does.</summary>
     private async Task N9a1MarkHouseAsync(HttpClient member, Guid tenantId)
@@ -2040,7 +2058,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         Guid TenantId,
         string Name,
         Guid OwnerUserId,
-        Guid? CoachUserId) : IDisposable
+        Guid? CoachUserId,
+        ExerciseView? Exercise = null) : IDisposable
     {
         public void Dispose()
         {

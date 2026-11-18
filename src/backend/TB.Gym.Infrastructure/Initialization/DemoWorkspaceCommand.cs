@@ -26,8 +26,9 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// <c>--cast sample</c> builds the same people as a first-name cast in "Oakline Strength", for the
 /// pictures on the public homepage (UI plan R6.2d); the owner's own demo keeps its names.
 /// <para>
-/// Beside either cast it builds TB Gym's own coaching space, marked as the house with its settings empty, so
-/// its sign-up stays closed (notes plan N9a2); a database that already has a house keeps it as it is.
+/// Beside either cast it builds TB Gym's own coaching space, marked as the house with its settings empty and no
+/// exercise in its library, so its sign-up stays closed (notes plan N9a2, CLI-024 v2); a database that already has a
+/// house keeps it as it is.
 /// </para>
 /// </remarks>
 public static class DemoWorkspaceCommand
@@ -159,7 +160,7 @@ public static class DemoWorkspaceCommand
         if (tally.House)
         {
             await output.WriteLineAsync(
-                $"{DemoWorkspaceCast.HouseName} is the house; its sign-up stays closed until a platform admin fills its settings:");
+                $"{DemoWorkspaceCast.HouseName} is the house; its sign-up stays closed until a platform admin fills its settings and its exercise library holds an exercise in use:");
             await output.WriteLineAsync($"  Owner   {DemoWorkspaceCast.HouseOwner.Email}");
             await output.WriteLineAsync($"  Coach   {DemoWorkspaceCast.HouseCoach.Email}");
         }

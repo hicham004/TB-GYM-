@@ -357,6 +357,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var today = N9b1FStartAtMidday();
         using var owner = CreateClient();
         var houseId = await RegisterCoachAsync(owner, "n9b1f-early-owner@example.test", "Nour Haddad", "N9b1 Early House");
+        await N9a1HouseExerciseAsync(owner);
         // Marked by hand, as a house marked before N9b1 was: open for sign-up, with no Free plan yet and nothing in its way.
         await Phase6ExecuteAsync(N9a1MarkSql, ("mark", true), ("id", houseId));
         using var admin = await SignInPlatformAdminAsync("n9b1f-early-admin@example.test");
@@ -1335,6 +1336,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var owner = CreateClient();
         var houseId = await RegisterCoachAsync(owner, $"n9b1f-{tag}-owner@example.test", "Nour Haddad", $"N9b1 {tag} House");
         var theirs = await B4aProductAsync(owner, "Free", B4aOfferRequest(2, 0m, "USD", "Messaging"));
+        await N9a1HouseExerciseAsync(owner);
         await Phase6ExecuteAsync(N9a1MarkSql, ("mark", true), ("id", houseId));
         var admin = await SignInPlatformAdminAsync($"n9b1f-{tag}-admin@example.test");
         await N9a1SettingAsync(admin, N9a1PlacesSetting, N9a1Places);

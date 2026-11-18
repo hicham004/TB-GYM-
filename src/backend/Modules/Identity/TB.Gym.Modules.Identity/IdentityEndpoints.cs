@@ -240,15 +240,17 @@ public static class IdentityEndpoints
     }
 
     /// <summary>
-    /// The person's own starting unit for weigh-ins and progress charts. It changes no stored value:
-    /// kilograms stay canonical and every observation keeps the unit it was entered in (SYS-007).
+    /// The person's own starting unit for weigh-ins, progress charts and (T4) the workout player once chosen. It
+    /// changes no stored value: kilograms stay canonical and every observation keeps the unit it was entered in
+    /// (SYS-007). The first choice is stamped and the stamp never moves; saying Kilogram is a choice too.
     /// </summary>
     private static async Task<IResult> UpdateWeightUnitAsync(
         WeightUnitRequest request,
         ClaimsPrincipal principal,
         HttpContext context,
         IAntiforgery antiforgery,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        IClock clock)
     {
         await antiforgery.ValidateRequestAsync(context);
         if (request.Unit is not ("Kilogram" or "Pound"))
@@ -262,6 +264,7 @@ public static class IdentityEndpoints
         var user = await userManager.GetUserAsync(principal);
         if (user is null || user.IsPlatformBlocked) return Results.Unauthorized();
         user.PreferredWeightUnit = request.Unit;
+        user.WeightUnitChosenAtUtc ??= clock.UtcNow;
         var result = await userManager.UpdateAsync(user);
         return result.Succeeded
             ? Results.Ok(await ToResponseAsync(user, userManager))
@@ -576,7 +579,8 @@ public static class IdentityEndpoints
             user.EmailConfirmed,
             roles.ToArray(),
             user.PreferredThemeMode,
-            user.PreferredWeightUnit);
+            user.PreferredWeightUnit,
+            user.WeightUnitChosenAtUtc is not null);
     }
 
     private static IResult AuthenticationFailed() =>
@@ -685,6 +689,10 @@ public sealed record WeightUnitRequest(string Unit);
 /// <param name="EmailAvailable">False when this deployment sends no email at all (audit LOST-1).</param>
 public sealed record EmailActionResponse(string Message, string? DevelopmentActionUrl, bool EmailAvailable);
 
+/// <param name="WeightUnitChosen">
+/// True once the person chose <paramref name="PreferredWeightUnit"/> (T4): the workout player starts on it then, and
+/// asks while it is false (TRN-016).
+/// </param>
 public sealed record CurrentUserResponse(
     Guid Id,
     string Email,
@@ -693,4 +701,5 @@ public sealed record CurrentUserResponse(
     bool EmailConfirmed,
     IReadOnlyList<string> Roles,
     string PreferredThemeMode,
-    string PreferredWeightUnit);
+    string PreferredWeightUnit,
+    bool WeightUnitChosen);

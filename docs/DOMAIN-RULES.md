@@ -188,7 +188,10 @@ coaches, devices and the installed app. The weight unit is only the starting uni
 own weigh-ins and progress charts: stored weights stay canonical kilograms with the entered unit
 kept (SYS-007, ADR 0009), a coach reading a client's progress starts in kilograms, and TRN-016 is
 unchanged (the workout player asks for its own unit). Values are `Kilogram` or `Pound`, enforced by
-a database check.
+a database check. Since the trainee fix plan's T4a the account also records when the unit was first chosen
+(`WeightUnitChosenAtUtc`, stamped by the first `PUT /api/auth/me/weight-unit`, Kilogram included, and never moved;
+the migration counts an account already on pounds as chosen), and the account read says `weightUnitChosen`, so the
+default nobody chose is told apart from a choice. T4b makes the player start on a chosen unit (TRN-016, TRN-029).
 
 **CLI-018** Coach attention v9 (`CoachAttention`; v1 in R3.1, v2 in P4c, v3 in audit A8, v4 in critique B4a, v5 in critique B10c, v6 in critique B13, v7 in notes plan N10a, v8 in notes plan N6d, v9 in notes plan N9a1) is what Coach Today asks a
 coach to act on and the status the client list shows. It covers the clients the caller may manage (CLI-013: a Coach
@@ -348,12 +351,16 @@ trainee's Progress reaches (1 to 3,650 days; empty means no limit, PRG-015) and 
 trainee sends a paid plan's money to (6 to 20 digits, an optional + in front and single spaces between groups, 40
 characters at most; empty keeps asks for a paid plan closed, SUB-020). Since notes plan N9c5: Max's places, how many
 trainees Max coaches at a time, the trainer partner's hours (0 to 1,000; empty or 0 keeps Max closed, SUB-021).
-Sign-up reads its own two alone. The rows
+Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
 are the house's alone: a trigger refuses one for any other workspace.
 
-**CLI-024** Trainee sign-up v1 (`TraineeSignUp`; decisions 24, 25 and 34). `POST /api/auth/register/trainee` is
+**CLI-024** Trainee sign-up v2 (`TraineeSignUp`; decisions 24, 25 and 34). `POST /api/auth/register/trainee` is
 public and lands in the house alone, whatever the request carries. It is closed (409 `trainee_sign_up_closed`,
-nothing stored) while no space is the house or either of CLI-023's two settings is empty; `GET` on the same address
+nothing stored) while no space is the house, either of CLI-023's two settings is empty, or (v2, the trainee fix plan's
+T4a, the lead's call L3) the house's own library holds no exercise in use (LIB-004), since a new trainee would have
+nothing to log; the signed-in join, the confirmation and the Worker's admission weigh the same three, so a sign-up
+proven while the library is empty waits and is let in once an exercise is back. The platform admin's House page reads
+how many exercises are in use and how many documents a person who signs up is asked to accept; `GET` on the same address
 tells the public page open, full for the week or closed, and for a closed sign-up nothing of the house. It keeps Talk to
 us's guards (WEB-002): antiforgery, a honeypot answered exactly as a sign-up that worked and kept nowhere, and a
 server-signed stamp of its own purpose refused inside three seconds and after a day; and a limit of its own,
@@ -1043,6 +1050,9 @@ from start to finish), which the player shows instead of a clock counting on (au
 **TRN-016** Recording a non-null actual load requires an explicit kg or lb unit. When a set
 has no prescribed load/unit, the client UI presents an unselected unit choice rather than
 displaying a default that is absent from the draft or silently assuming a measurement system.
+Since the trainee fix plan's T4a a database check (`CK_WorkoutSetPerformances_ActualLoadHasUnit`) refuses a set row
+holding a load with no unit, on every workout; a unit with no load is allowed, as the domain allows it. The account's
+unit, once chosen (CLI-017), is what T4b's player starts on when nothing else names a unit.
 
 **TRN-017** Unsaved workout entries are client-side drafts kept separate from API DTOs and keyed
 by set-performance ID. Saving or failing one set never erases another set's unsaved values. When a
@@ -1277,7 +1287,9 @@ exercises still in the pool come in their order, each with as many empty sets as
 nothing is carried in as prescribed, and a workout with no exercise left to copy is refused. Elsewhere the route
 answers 404, and with Training closed 403. One unfinished at a time (a partial unique index; a second start answers
 409 `own_workout_in_progress`) and at most ten started on one of the house's days (409 `own_workout_daily_limit`),
-and it never closes by itself. While it runs the client adds exercises in use in the house's pool (LIB-006), each its own prescribed one,
+and it never closes by itself. While the house's library holds no exercise in use (the trainee fix plan's T4a), a start
+answers 409 `exercise_library_empty`, "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back
+soon.", after the unfinished one's answer and before the day's count, with nothing stored. While it runs the client adds exercises in use in the house's pool (LIB-006), each its own prescribed one,
 locked, with its demos read from the pool (MED-017), adds empty sets, logs them through the set route (typed
 weights only, each with its unit, TRN-016), and takes away an exercise with its sets, unless a note names it, or an
 exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). Every write asks Training

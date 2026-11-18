@@ -124,7 +124,8 @@ web container after changing any of the three. Write the privacy note yourself; 
   the house's Free plan (SUB-019) and refuses while the space sells a plan of its own called Free, until that plan is
   renamed; clearing takes Free off sale and is refused while a plan of the house's tiers is booked. Sign-up stays
   closed until the platform admin fills the house's two settings in the app, new sign-ups a week and the
-  age that may sign up. Fill neither before a build holding the trainee fix plan's T2a and T2b is deployed (both built by
+  age that may sign up, and (since the trainee fix plan's T4a) while the house's library holds no exercise in use, so
+  load the library (below) before sign-up can open. Fill neither before a build holding the trainee fix plan's T2a and T2b is deployed (both built by
   18 November 2026): an older web's confirmation page does not ask for the password a trainee now chooses there.
   Likewise, link the coaches' registration page publicly only from a build holding T2c (18 November 2026), where the
   coach chooses the password with the emailed link rather than on the form. Before filling them, have the house's Coach accept their team invitation: a

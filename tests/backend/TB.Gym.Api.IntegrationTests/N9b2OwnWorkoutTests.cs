@@ -76,7 +76,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2AATraineeBuildsLogsAndFinishesAWorkoutOfTheirOwnAndEachOfTheirReadsCountsIt()
     {
         var today = N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2a-flow", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-flow", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(house.TenantId, "n9b2a-flow-dalia@example.test", address: "203.0.113.151");
         var client = trainee.Client;
@@ -189,7 +189,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     {
         var today = N9b1FStartAtMidday();
         var tomorrow = today.AddDays(1);
-        using var house = await N9a1OpenHouseAsync("n9b2a-again", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-again", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(house.TenantId, "n9b2a-again-dalia@example.test", address: "203.0.113.152");
         using var karim = await N9a1TraineeAsync(
@@ -340,7 +340,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b2AAnotherTraineesWorkoutExerciseAndSetAreMissingOnEveryRoute()
     {
-        using var house = await N9a1OpenHouseAsync("n9b2a-other", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-other", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var dalia = await N9a1TraineeAsync(house.TenantId, "n9b2a-other-dalia@example.test", address: "203.0.113.155");
         using var karim = await N9a1TraineeAsync(
@@ -396,7 +396,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2AOnlyTheHouseStartsOneAndNoProgramsWorkoutTakesAnExerciseOrSetAddedOrTakenAway()
     {
         var today = N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2a-who", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-who", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var zeina = CreateClient();
         await RegisterCoachAsync(zeina, "n9b2a-who-zeina@example.test", "Zeina Aoun", "N9b2A Who Zeina Gym");
@@ -464,7 +464,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b2AABlockedTraineeTheHousesStaffAndSomeoneSignedOutChangeNothing()
     {
-        using var house = await N9a1OpenHouseAsync("n9b2a-closed", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-closed", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2a-closed-lina@example.test", "Lina", "Saleh", address: "203.0.113.158");
@@ -522,7 +522,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b2AStaleOutOfOrderAndOverTheLimitChangesExercisesOutsideThePoolAndSwapsAreRefused()
     {
-        using var house = await N9a1OpenHouseAsync("n9b2a-state", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-state", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var stranger = CreateClient();
         await RegisterCoachAsync(stranger, "n9b2a-state-rami@example.test", "Rami Saad", "N9b2A State Elsewhere");
@@ -600,7 +600,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b2AAFinishedWorkoutOfOnesOwnTakesNoChangeOnAnyRoute()
     {
-        using var house = await N9a1OpenHouseAsync("n9b2a-frozen", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-frozen", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2a-frozen-hala@example.test", "Hala", "Daher", address: "203.0.113.160");
@@ -636,7 +636,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2AOnlyTheClientWritesNotesOnTheirOwnWorkoutTheyTellNobodyAndANotedExerciseStays()
     {
         var today = N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2a-notes", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-notes", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2a-notes-sami@example.test", "Sami", "Aoun", address: "203.0.113.161");
@@ -741,7 +741,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9b2ATheCoachOpensNoWorkoutOfTheClientsOwnButReadsItsRecordAndItsSet()
     {
         var today = N9b1FStartAtMidday();
-        using var house = await N9a1OpenHouseAsync("n9b2a-coach", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-coach", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2a-coach-yara@example.test", "Yara", "Haddad", address: "203.0.113.163");
@@ -783,7 +783,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task N9b2AASetsNoteOnAWorkoutOfOnesOwnReachesNoLog()
     {
-        using var house = await N9a1OpenHouseAsync("n9b2a-log", withCoach: true);
+        using var house = await N9a1OpenHouseAsync("n9b2a-log", withCoach: true, withExercise: false);
         var library = await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b2a-log-dina@example.test", "Dina", "Mrad", address: "203.0.113.164");

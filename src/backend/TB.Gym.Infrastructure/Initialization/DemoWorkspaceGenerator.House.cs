@@ -11,8 +11,9 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// TB Gym's own coaching space beside the demo's (notes plan N9a2, ADR 0041): its owner opens it as a coach
 /// opens a space, the platform-admin command marks it as the house (the only way a space is marked, CLI-022),
 /// and its coach joins the team by invitation. Nobody signs up: every way a trainee arrives needs the house's
-/// settings filled, which are the platform admin's to type (CLI-023), so the demo leaves them empty and its
-/// sign-up closed. A live pass fills them on its own copy from the House page.
+/// settings filled, which are the platform admin's to type (CLI-023), and (CLI-024 v2) an exercise in use in the house's
+/// library, so the demo leaves both empty and its sign-up closed. A live pass adds an exercise as the house's staff and
+/// fills the settings on its own copy from the House page.
 /// </summary>
 internal sealed partial class DemoWorkspaceGenerator
 {

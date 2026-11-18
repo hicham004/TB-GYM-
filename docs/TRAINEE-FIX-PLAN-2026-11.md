@@ -50,7 +50,8 @@ runner passes over them, and the owner opens a group by saying so.
 | T2c | The coach's sign-up through the same door | D19: the same fix for the coaches' form. | Done · 2026-11-18 · bd7a1d3; five lines added to section 3 |
 | T3a | One reader, true words · the server and the one read: the profile read once, Try again, the space's mark, `/me/coach`, the notices | Split from T3 by its chat (2026-11-18). D6 and D11 are T3b's. | Done · 2026-11-18 · c8eb6e9; six lines added to section 3 |
 | T3b | One reader, true words · the words on screen | D6: TB Gym's coach may open what a trainee logs, and the trainee is told. D11: the note in a workout is a note to self. | Done · 2026-11-18 · cc46e8d; ten lines added to section 3 |
-| T4 | The first run, the unit asked once, the public page | D7: one quiet link on the homepage and on sign-in. Left out: pictures on the public page, and "days a week". | Open |
+| T4a | The first run, the unit asked once, the public page · the server: the unit's moment, the load check, the empty library | Split from T4 by its chat (2026-11-18). L2, L3. D7 and every screen are T4b's. | Open |
+| T4b | The first run, the unit asked once, the public page · on screen | D7: one quiet link on the homepage and on sign-in. Left out: pictures on the public page, and "days a week". | Open |
 | T5 | The player's basics | | Open |
 | T6 | Small fixes on Today, the picker, the library and Progress | | Open |
 | T7 | Instructions where the lifting happens | | Open |
@@ -647,6 +648,14 @@ still say "pool".
 **Fixes** F13, F5, F3, F4, F16 (what needs no legal wording). Decision D7. The unit part changes the player
 for coaches' clients too.
 
+**Split (2026-11-18).** Its chat split the row in two, each a chat's work. **T4a** builds the server: build 1's
+`WeightUnitChosenAtUtc`, `weightUnitChosen` and `CK_WorkoutSetPerformances_ActualLoadHasUnit`; build 6's 409, third
+condition and the House read's count; build 7's count of the documents to accept (the age is already on the status
+read, as `minimumAge`). **T4b** builds every screen: build 1's player order, the first pick saved as the account's and
+Me's rename; builds 2 to 5; the House page's lines of builds 6 and 7; the date field's help; the web client
+regenerated; and `e2e/live/train-sign-up.e2e.ts`, whose fresh demo's house holds no exercise, adds one before it signs
+up, since sign-up now stays closed on an empty library.
+
 **Today.**
 
 - The player's "kg | lb" starts with neither chosen whenever nothing is prescribed and the lift has no last
@@ -720,6 +729,21 @@ answers 400; the check refuses a crafted row); `N9b2OwnWorkoutTests` (409, no ro
 `client-profile.spec.ts`, `intake.models.spec.ts`, `train.spec.ts`, `sign-in.spec.ts`, `home-who.spec.ts` (the
 pinned "no link" case changes), `home-finale.spec.ts`, `platform-house.spec.ts`. Playwright:
 `workout-progress.e2e.ts`, `client-today.e2e.ts`, `train.e2e.ts`, `home.e2e.ts`, `legal.e2e.ts`.
+
+**As built, T4a** (18 November 2026), for T4b. Server only. `GET /api/auth/me`, sign-in and both personal-setting
+PUTs answer `weightUnitChosen`. `PUT /api/auth/me/weight-unit` stamps `identity."Users"."WeightUnitChosenAtUtc"` at the
+first choice only (Kilogram counts; the stamp never moves), and the migration `WeightUnitAskedOnce` stamps the accounts
+already on pounds, so a person who picked kilograms under Me before T4 reads as not chosen and is asked once more.
+`CK_WorkoutSetPerformances_ActualLoadHasUnit` holds on every workout; the set route's 400 is the domain's, as before.
+`POST /api/training/me/workouts` answers 409 `exercise_library_empty` with the row's sentence, after
+`own_workout_in_progress` and before the day's limit, storing nothing. Sign-up (rule v2) is closed while the house's
+library holds no exercise in use, at every door: the status read (which tells a stranger nothing more while closed),
+the form, the signed-in join, the confirmation (a sign-up proven then waits) and the Worker's admission; `platform-admin
+house set` says which. `GET /api/platform-admin/house`'s `signUp` gains `exercisesInUse` and `documentsToAccept` (one
+per kind in force for a trainee, as the confirmation shows someone new). The age is already the status read's
+`minimumAge` while Open or Full. The web client is not regenerated: T4b runs `npm run api:generate`. A fresh demo's
+house holds no exercise, so T4b's live pass and `e2e/live/train-sign-up.e2e.ts` add one before signing up;
+`artifacts/demo-day/house-setup/setup.mjs` already adds ten.
 
 ### T5 · The player's basics
 
@@ -2368,6 +2392,18 @@ Rows add their lines here: the row, the question, what was built, the other way,
   in the exercise pool now." and the house's three `/train` refusals still carry the old words (the web shows its
   own); the programs page keeps Free's words while the profile can't be read (T3a's choice). Recommendation: the
   program words in T16b, the two server sentences in T9a.
+- **T4a · a sign-up proven while the library is empty.** The row closes sign-up while the house's library holds no
+  exercise in use; it does not say what becomes of a form sent while open whose email is proven after the last
+  exercise was archived. Built: it waits, as one proven into a full week or a closed sign-up does, and the Worker lets
+  it in once an exercise is back in use, oldest first and emailed (D13's way). The other way: let it in at
+  confirmation, since it was sent while open, to a library with nothing to log. Recommendation: keep; it happens only
+  if staff archive the whole library.
+- **T4a · words the row did not give.** `platform-admin house set` on a space whose settings stand but whose library
+  is empty says "Its settings from an earlier mark still stand, but sign-up stays closed until its exercise library
+  holds an exercise in use.", and with nothing filled "Sign-up stays closed until the platform admin fills the house's
+  settings and its exercise library holds an exercise in use." The House page's count of documents is what someone
+  new is asked; a person who already holds a TB Gym account and accepted the platform's documents is asked fewer. The
+  other way: other words, or a count per person. Recommendation: keep.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

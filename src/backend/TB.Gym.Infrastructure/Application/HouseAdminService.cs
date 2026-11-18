@@ -20,6 +20,7 @@ internal sealed class HouseAdminService(
     IClock clock,
     ICurrentUser currentUser,
     IMutableTenantContext tenantContext,
+    LegalAcceptanceGate legal,
     ILogger<HouseAdminService> logger)
     : IHouseAdminService
 {
@@ -53,15 +54,25 @@ internal sealed class HouseAdminService(
         var waiting = await dbContext.TraineeSignUps
             .IgnoreQueryFilters()
             .CountAsync(signUp => signUp.TenantId == house.Id && signUp.ConfirmedAtUtc == null, cancellationToken);
+        var exercisesInUse = await HouseReader.ExercisesInUseAsync(dbContext, house.Id, cancellationToken);
+        // What a person who signs up today is asked to accept: the documents in force for a trainee (T4), one of each
+        // kind, as the confirmation page shows them to an account that has accepted nothing yet.
+        var documentsToAccept = LegalAcceptanceRule.ToShow(
+                await legal.CurrentAsync(cancellationToken),
+                LegalAudience.Trainee,
+                new HashSet<Guid>())
+            .Count;
         return new HouseAdminView(
             new HouseWorkspaceView(house.Id, house.Name, house.Slug, house.TimeZoneId, house.WeekStartsOn, week.Today),
             views,
             new HouseSignUpView(
-                TraineeSignUpRule.Status(hasHouse: true, settings, taken),
+                TraineeSignUpRule.Status(hasHouse: true, settings, exercisesInUse, signUpsThisWeek: taken),
                 week.StartsOn,
                 week.EndsOnExclusive,
                 taken,
-                waiting));
+                waiting,
+                exercisesInUse,
+                documentsToAccept));
     }
 
     public async Task<HouseSettingResult> ChangeSettingAsync(
