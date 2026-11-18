@@ -37,6 +37,7 @@ import { TrainApi } from './train-api';
 import {
   ageSentence,
   birthDateReasons,
+  birthHelpSentence,
   CLOSED_SIGN_UP,
   fullSentence,
   houseMembership,
@@ -112,7 +113,10 @@ export class TrainSignUpPage {
   protected readonly birthDate = signal('');
   protected readonly birthStatus = signal<DateInputStatus>('empty');
   protected readonly birthLabel = $localize`Date of birth`;
-  protected readonly birthHelp = $localize`For example, 27 3 1990.`;
+  /** The house's age before anything is sent (T4), in the words a refusal would use. */
+  protected readonly birthHelp = computed(() =>
+    birthHelpSentence(this.signUp()?.minimumAge ?? null),
+  );
 
   /** A session that ended by itself is a visitor's to the server, so the page treats it as one. */
   protected readonly signedIn = computed(() => this.auth.user() !== null && !this.auth.ended());

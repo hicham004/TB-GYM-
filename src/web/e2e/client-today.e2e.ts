@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
-import { finishedProfile } from '../src/testing/intake-fixtures';
+import { finishedProfile, newTraineeProfile } from '../src/testing/intake-fixtures';
 import { POOL_BENCH_PRESS, POOL_PLANK, poolPage } from '../src/testing/own-workout-fixtures';
 import { personFacing } from './axe-target-size';
 import {
@@ -1372,6 +1372,106 @@ test.describe('a start the server refuses', () => {
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
   });
+});
+
+// Trainee fix plan T4b, build 2: a trainee whose profile is not started is asked three quick questions above
+// their workout; Save sends the unit to the account and the two answers through the intake, and the card goes.
+test('a trainee who has answered nothing is asked three quick questions at 390px and 320px, and Save puts them away', async ({
+  page,
+}) => {
+  const sent: Record<string, unknown>[] = [];
+  const units: string[] = [];
+  page.on('request', (request) => {
+    if (
+      request.method() === 'PUT' &&
+      new URL(request.url()).pathname === '/api/auth/me/weight-unit'
+    ) {
+      units.push((request.postDataJSON() as { unit: string }).unit);
+    }
+  });
+  await openTraineeToday(page, 390, 844, {
+    extra: {
+      'GET /api/client-profile/me': (route: Route) => json(route, 200, newTraineeProfile()),
+      // The server keeps the answers and moves the profile on from NotStarted, so the card never returns.
+      'PUT /api/client-profile/me/intake': (route: Route) => {
+        const request = route.request().postDataJSON() as Record<string, unknown>;
+        sent.push(request);
+        return json(
+          route,
+          200,
+          newTraineeProfile({
+            goals: request['goals'] as string,
+            trainingBackground: request['trainingBackground'] as string,
+            onboardingStatus: 'InProgress',
+            version: 5,
+          }),
+        );
+      },
+    },
+  });
+
+  const card = page.locator('app-today-first-run');
+  const heading = page.locator('#today-training-heading');
+  await expect(
+    card.getByRole('heading', { level: 2, name: 'Three quick questions' }),
+  ).toBeVisible();
+  await expect(card.getByText('You can change these later from Me.')).toBeVisible();
+  const unit = card.getByRole('group', { name: 'Weights in' });
+  const goal = card.getByRole('group', { name: 'What are you training for?' });
+  const background = card.getByRole('group', { name: 'How long have you trained?' });
+  await expect(unit.getByRole('radio')).toHaveCount(2);
+  await expect(goal.getByRole('radio')).toHaveCount(4);
+  await expect(background.getByRole('radio')).toHaveCount(4);
+  await expect(card.getByRole('radio', { checked: true })).toHaveCount(0);
+
+  /** The columns a group's answers stand in, and the shortest answer's height. */
+  const layout = (group: typeof goal) =>
+    group.locator('label').evaluateAll((labels) => ({
+      columns: new Set(labels.map((label) => Math.round(label.getBoundingClientRect().left))).size,
+      shortest: Math.min(...labels.map((label) => label.getBoundingClientRect().height)),
+    }));
+  for (const [width, height, columns] of [
+    [390, 844, 2],
+    [320, 640, 1],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // Above the day's card, under the week.
+    const cardBox = (await card.boundingBox())!;
+    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual((await heading.boundingBox())!.y);
+    expect(await layout(goal)).toEqual({ columns, shortest: expect.any(Number) });
+    expect((await layout(goal)).shortest).toBeGreaterThanOrEqual(44);
+    expect(await layout(background)).toMatchObject({ columns });
+    expect(await layout(unit)).toMatchObject({ columns });
+    expect((await layout(unit)).shortest).toBeGreaterThanOrEqual(44);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`t4b-first-run-${width}.png`),
+      fullPage: true,
+    });
+  }
+
+  // Each answer's whole card is its radio's target.
+  await unit.getByRole('radio', { name: 'kg' }).check();
+  await goal.getByRole('radio', { name: 'Build muscle' }).check();
+  await background.getByRole('radio', { name: 'Under a year' }).check();
+  await expect(card.getByRole('radio', { checked: true })).toHaveCount(3);
+  await card.getByRole('button', { name: 'Save' }).click();
+
+  await expect(card).toHaveCount(0);
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveText('Your workout');
+  // The unit the account held by default is sent all the same: sending is what marks it chosen.
+  expect(units).toEqual(['Kilogram']);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({
+    goals: 'Build muscle',
+    trainingBackground: 'Under a year',
+    birthDate: '1996-04-02',
+    version: 4,
+  });
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
 });
 
 test('personal mode persists when the account screen reloads', async ({ page }) => {

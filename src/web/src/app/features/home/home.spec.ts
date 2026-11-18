@@ -11,6 +11,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
+import { TrainSignUpOpen } from '../train/train-open';
 import { Home } from './home';
 import { FEATURE_ROWS } from './home-content';
 import { HomeMotion, type HomeMotionState, type HomeMotionTargets } from './home-motion';
@@ -76,10 +77,14 @@ function fakeMotion() {
   };
 }
 
-/** Who opens the page, and on which build: the private pre-launch one is the one with stand-ins. */
+/**
+ * Who opens the page, and on which build: the private pre-launch one is the one with stand-ins.
+ * `trainOpen`: TB Gym's own sign-up is open or full, as the page reads it once it is live (D7).
+ */
 interface Opening {
   readonly signedIn?: boolean;
   readonly placeholders?: PlaceholderSet | null;
+  readonly trainOpen?: boolean;
 }
 
 /** The page's doubles, and the session's answer: `user` is who is signed in, nobody by default. */
@@ -89,6 +94,7 @@ function setUp(opening: Opening = {}) {
   // The count's end comes with the page's own DestroyRef: the double notes when that page closes.
   const analytics = { pageview: vi.fn((page: DestroyRef) => void page.onDestroy(closed)) };
   const user = signal<object | null>(opening.signedIn ? { id: 'me' } : null);
+  const trainSignUp = { read: vi.fn(() => Promise.resolve(opening.trainOpen ?? false)) };
   TestBed.configureTestingModule({
     providers: [
       // The address the page has inside the app (notes plan N2), on the same component.
@@ -102,12 +108,13 @@ function setUp(opening: Opening = {}) {
         useValue: { whatsAppLink: signal(null), load: vi.fn(() => Promise.resolve()) },
       },
       { provide: WebsiteAnalytics, useValue: analytics },
+      { provide: TrainSignUpOpen, useValue: trainSignUp },
     ],
   });
   TestBed.overrideComponent(Home, {
     set: { providers: [{ provide: HomeMotion, useValue: motion }] },
   });
-  return { motion, analytics, closed, user };
+  return { motion, analytics, closed, user, trainSignUp };
 }
 
 /** The homepage at its own address, `/`, which only a visitor reaches. */
@@ -151,7 +158,14 @@ const links = (host: HTMLElement) =>
 
 const hrefs = (host: HTMLElement) => links(host).map((link) => link.href);
 
+/** The foot's last link, by its words and where it leads. */
+function lastOfTheFoot(host: HTMLElement) {
+  const foot = links(query<HTMLElement>(host, '.foot__links'));
+  return foot[foot.length - 1];
+}
+
 const BACK_TO_TODAY = { words: 'Back to Today', href: '/' };
+const TRAIN = { words: 'No coach? Train with TB Gym', href: '/train' };
 const SIGN_IN = { words: 'Sign in', href: '/auth/sign-in' };
 const START = { words: 'Start your coaching space', href: '/auth/register' };
 /**
@@ -519,6 +533,36 @@ describe('Home', () => {
       SIGN_UP_LINKS,
     );
     expect(host.textContent).not.toContain('Back to Today');
+  });
+
+  // D7: people with no coach find TB Gym's own sign-up from the foot, once there is one to find.
+  it('ends a visitor’s foot with the way to TB Gym’s own sign-up once the app has read it is not closed', async () => {
+    const { host, trainSignUp } = await render({ trainOpen: true });
+
+    expect(trainSignUp.read).toHaveBeenCalledTimes(1);
+    expect(links(host).filter((link) => link.href.startsWith('/train'))).toEqual([TRAIN]);
+    const foot = links(query<HTMLElement>(host, '.foot__links'));
+    expect(foot[foot.length - 1]).toEqual(TRAIN);
+    expect(foot.map((link) => link.href)).toEqual(['/changelog', '/auth/sign-in', '/train']);
+  });
+
+  it('links nowhere to /train while TB Gym’s own sign-up is closed', async () => {
+    const { host, trainSignUp } = await render();
+
+    expect(trainSignUp.read).toHaveBeenCalledTimes(1);
+    expect(hrefs(host).filter((href) => href.startsWith('/train'))).toEqual([]);
+    expect(lastOfTheFoot(host)).toEqual(SIGN_IN);
+  });
+
+  it('at /about offers a visitor the same, and someone signed in nothing, asking nothing for them', async () => {
+    const visitor = await renderAbout({ trainOpen: true });
+    expect(lastOfTheFoot(visitor.host)).toEqual(TRAIN);
+    TestBed.resetTestingModule();
+
+    const signedIn = await renderAbout({ signedIn: true, trainOpen: true });
+    expect(signedIn.trainSignUp.read).not.toHaveBeenCalled();
+    expect(hrefs(signedIn.host).filter((href) => href.startsWith('/train'))).toEqual([]);
+    expect(lastOfTheFoot(signedIn.host)).toEqual(BACK_TO_TODAY);
   });
 
   it('at /about swaps the sign-up and Sign in for Back to Today the moment someone is signed in', async () => {

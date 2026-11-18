@@ -6,7 +6,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
-import type { ClientSelfProfile } from '../../core/api/api.models';
+import type { ClientSelfProfile, UpdateClientIntakeRequest } from '../../core/api/api.models';
 import type { ClientTrainingDayResult, OwnWorkoutView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { MessagingRealtimeService } from '../../core/messaging/messaging-realtime.service';
@@ -17,14 +17,21 @@ import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
 import { OwnWorkoutApi } from '../training/own-workout-api';
 import type { UpcomingTraining } from '../training/training-read.models';
 import type { RenewalStatus } from './renewal.models';
+import { DRAWN_TOGETHER_PATIENCE_MS } from '../../ui/drawn-together';
 import { press, settle } from '../../../testing/dom';
-import { finishedProfile } from '../../../testing/intake-fixtures';
+import {
+  finishedProfile,
+  halfwayProfile,
+  newProfile,
+  newTraineeProfile,
+} from '../../../testing/intake-fixtures';
 import { fakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { dayWithOwn, ownWorkout, trainingWeek } from '../../../testing/own-workout-day-fixtures';
 import { HOUSE_NAME } from '../../../testing/platform-admin-fixtures';
 import { day, fakeClientAccess, TODAY, upcoming, workout } from '../../../testing/today-fixtures';
 import { ClientToday } from './client-today';
 import { PLAYER_PRELOAD, REVEAL_CLASS } from './open-moment';
+import { firstRunClosedHere } from './today-first-run';
 
 const running: RenewalStatus = {
   planEnded: false,
@@ -1116,9 +1123,16 @@ describe('ClientToday', () => {
       expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
     });
 
-    it('draws a scheduled workout at once, without waiting for the profile', async () => {
-      const { host } = await render(trainee({ getSelfProfile: vi.fn(() => new Subject()) }));
+    it('draws a scheduled workout once its patience runs out, never waiting on the profile for long', async () => {
+      // The core waits for the profile, which decides whether the first run stands above the day's card
+      // (T4b), but no longer than the patience: then the day's card draws without it.
+      const { fixture, host } = await render(
+        trainee({ getSelfProfile: vi.fn(() => new Subject()) }),
+      );
+      expect(host.querySelector('#today-training-heading')).toBeNull();
 
+      await new Promise((resolve) => setTimeout(resolve, DRAWN_TOGETHER_PATIENCE_MS + 100));
+      await settle(fixture);
       expect(textOf(host.querySelector('#today-training-heading'))).toBe('Upper Body — Strength B');
       expect(host.querySelector('.today-coach--waiting')).not.toBeNull();
     });
@@ -1526,6 +1540,177 @@ describe('ClientToday', () => {
       expect(host.querySelector('button[data-start-own]')).not.toBeNull();
       expect(host.querySelector('[data-max-coach], [data-max-message]')).toBeNull();
       expect(host.querySelector('.today-coach')?.textContent).not.toContain('Nadim Khoury');
+    });
+  });
+
+  describe('the first run (trainee fix plan T4b)', () => {
+    afterEach(() => localStorage.clear());
+
+    const firstRun = (host: HTMLElement) => host.querySelector<HTMLElement>('app-today-first-run');
+    const notStarted = (overrides: Partial<ClientSelfProfile> = {}) =>
+      vi.fn(() => of(newTraineeProfile(overrides)));
+    const following = (first: Node, second: Node) =>
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    /** Picks the answer `label` to the question `legend`, as a person clicks it. */
+    const answer = (host: HTMLElement, legend: string, label: string) => {
+      const fieldset = Array.from(host.querySelectorAll('app-today-first-run fieldset')).find(
+        (candidate) => textOf(candidate.querySelector('legend')) === legend,
+      );
+      const option = Array.from(fieldset?.querySelectorAll('label') ?? []).find(
+        (candidate) => textOf(candidate) === label,
+      );
+      option?.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
+    };
+
+    it('asks a trainee who has answered nothing three quick questions, under the week and above their workout', async () => {
+      const { host } = await render({
+        ...trainee({ getSelfProfile: notStarted() }),
+        day: day(),
+        upcoming: nothingAssigned(),
+      });
+
+      const card = firstRun(host)!;
+      expect(card).not.toBeNull();
+      expect(textOf(card.querySelector('h2'))).toBe('Three quick questions');
+      const heading = host.querySelector<HTMLElement>('#today-training-heading')!;
+      expect(textOf(heading)).toBe('Your workout');
+      expect(following(host.querySelector('.today-week')!, card)).toBe(true);
+      expect(following(card, heading)).toBe(true);
+      // Never the day's card's class: Start a workout, the press and the reveal find the day's card first.
+      expect(card.querySelector('.today-card')).toBeNull();
+      expect(host.querySelector('.today-card')?.contains(heading)).toBe(true);
+    });
+
+    it('asks a trainee Max coaches too, above a session scheduled today', async () => {
+      const { host } = await render(
+        maxTrainee({
+          getSelfProfile: notStarted({ coachedByTheHouse: true, healthStepOpen: true }),
+        }),
+      );
+
+      const card = firstRun(host)!;
+      expect(card).not.toBeNull();
+      const heading = host.querySelector('#today-training-heading')!;
+      expect(textOf(heading)).toBe('Upper Body — Strength B');
+      expect(following(card, heading)).toBe(true);
+    });
+
+    it('draws the card with the session scheduled today, never after it, so the day’s card is not pushed down', async () => {
+      const profile = new Subject<ClientSelfProfile>();
+      const { fixture, host } = await render(maxTrainee({ getSelfProfile: vi.fn(() => profile) }));
+
+      // The day and the week have answered; the profile has not.
+      expect(host.querySelector('#today-training-heading')).toBeNull();
+      expect(firstRun(host)).toBeNull();
+
+      profile.next(newTraineeProfile({ coachedByTheHouse: true, healthStepOpen: true }));
+      profile.complete();
+      await settle(fixture);
+      const card = firstRun(host)!;
+      const heading = host.querySelector('#today-training-heading')!;
+      expect(card).not.toBeNull();
+      expect(textOf(heading)).toBe('Upper Body — Strength B');
+      expect(following(card, heading)).toBe(true);
+    });
+
+    it('never asks a coach’s client, a trainee who started or finished setting up, or anyone whose profile can’t be read', async () => {
+      const cases: [string, Parameters<typeof render>[0]][] = [
+        [
+          'a coach’s client not started',
+          { api: { getSelfProfile: vi.fn(() => of(newProfile())) } },
+        ],
+        [
+          'a trainee in progress',
+          trainee({ getSelfProfile: vi.fn(() => of(halfwayProfile({ selfDirected: true }))) }),
+        ],
+        ['a trainee finished', trainee()],
+        [
+          'an unread profile',
+          trainee({
+            getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+          }),
+        ],
+      ];
+      for (const [who, options] of cases) {
+        const { host } = await render({ ...options, day: day(), upcoming: nothingAssigned() });
+        expect(firstRun(host), who).toBeNull();
+        expect(textOf(host)).not.toContain('Three quick questions');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('goes on Not now and stays away on this device for that account, not for another', async () => {
+      const options = {
+        ...trainee({ getSelfProfile: notStarted() }),
+        day: day(),
+        upcoming: nothingAssigned(),
+      };
+      const first = await render(options);
+      press(firstRun(first.host)!, 'Not now');
+      await settle(first.fixture);
+      expect(firstRun(first.host)).toBeNull();
+      const heading = first.host.querySelector('#today-training-heading');
+      expect(document.activeElement).toBe(heading);
+      TestBed.resetTestingModule();
+
+      const again = await render(options);
+      expect(firstRun(again.host)).toBeNull();
+      expect(textOf(again.host.querySelector('#today-training-heading'))).toBe('Your workout');
+      TestBed.resetTestingModule();
+
+      const someoneElse = await render({
+        ...options,
+        providers: [
+          {
+            provide: AuthStore,
+            useValue: {
+              user: signal({ id: 'lea', displayName: 'Lea Saad', email: 'lea@example.test' }),
+            },
+          },
+        ],
+      });
+      expect(firstRun(someoneElse.host)).not.toBeNull();
+    });
+
+    it('saves the answers through the intake on the profile’s version, then goes and hands focus to the day’s card', async () => {
+      const updateSelfIntake = vi.fn((request: UpdateClientIntakeRequest) =>
+        of(
+          newTraineeProfile({
+            goals: request.goals,
+            trainingBackground: request.trainingBackground,
+            onboardingStatus: 'InProgress',
+            version: 5,
+          }),
+        ),
+      );
+      const { fixture, host } = await render({
+        ...trainee({ getSelfProfile: notStarted(), updateSelfIntake }),
+        day: day(),
+        upcoming: nothingAssigned(),
+      });
+
+      answer(host, 'What are you training for?', 'Get stronger');
+      answer(host, 'How long have you trained?', '1 to 3 years');
+      await settle(fixture);
+      press(firstRun(host)!, 'Save');
+      await settle(fixture);
+      // The focus moves on the turn after the card has gone.
+      await settle(fixture);
+
+      expect(updateSelfIntake).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          goals: 'Get stronger',
+          trainingBackground: '1 to 3 years',
+          birthDate: '1996-04-02',
+          version: 4,
+        }),
+      );
+      expect(firstRun(host)).toBeNull();
+      const heading = host.querySelector('#today-training-heading');
+      expect(textOf(heading)).toBe('Your workout');
+      expect(document.activeElement).toBe(heading);
+      // Nothing is kept on the device: the profile's InProgress keeps it away everywhere.
+      expect(firstRunClosedHere('maya')).toBe(false);
     });
   });
 

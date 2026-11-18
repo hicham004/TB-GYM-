@@ -50,6 +50,10 @@ export interface HouseSignUp {
   readonly signUpsThisWeek: number;
   /** Sign-ups whose email is not confirmed yet, or that were confirmed into a full week. */
   readonly waitingForConfirmation: number;
+  /** The house's exercises not archived: while there are none, sign-up stays closed (CLI-024 v2). */
+  readonly exercisesInUse: number;
+  /** The documents someone signing up is asked to accept: one per kind in force for a trainee. */
+  readonly documentsToAccept: number;
 }
 
 export function toHouseAdmin(view: HouseAdminView): HouseAdmin {
@@ -89,6 +93,8 @@ function toHouseSignUp(view: HouseSignUpView): HouseSignUp {
     weekEndsOnExclusive: view.weekEndsOnExclusive,
     signUpsThisWeek: toNumber(view.signUpsThisWeek),
     waitingForConfirmation: toNumber(view.waitingForConfirmation),
+    exercisesInUse: toNumber(view.exercisesInUse),
+    documentsToAccept: toNumber(view.documentsToAccept),
   };
 }
 
@@ -273,16 +279,47 @@ export function signUpPill(status: TraineeSignUpStatus): {
   }
 }
 
-/** What the status means, in one sentence; it explains the server's answer and never works it out. */
-export function signUpLine(signUp: HouseSignUp, locale: string): string {
+/** Whether sign-up's two settings are filled as the server's rule reads them: a week above 0 and an age. */
+export function signUpSettingsFilled(settings: readonly HouseSettingRow[]): boolean {
+  const value = (setting: HouseSetting) =>
+    settings.find((row) => row.setting === setting)?.value?.trim() ?? '';
+  const perWeek = value('SignUpsPerWeek');
+  return perWeek !== '' && Number(perWeek) > 0 && value('MinimumSignUpAge') !== '';
+}
+
+/**
+ * What the status means; it explains the server's answer and never works it out. A closed sign-up names
+ * what keeps it closed: the settings, the empty exercise library (CLI-024 v2), or both.
+ */
+export function signUpLine(
+  signUp: HouseSignUp,
+  settings: readonly HouseSettingRow[],
+  locale: string,
+): string {
   switch (signUp.status) {
     case 'Open':
       return $localize`People can sign up on the Train with TB Gym page now.`;
     case 'Full':
       return $localize`This week’s places are taken. Sign-up opens again on ${formatDate(signUp.weekEndsOnExclusive, 'EEEE', locale)}:weekday:.`;
-    case 'Closed':
-      return $localize`Sign-up opens once new sign-ups a week is above 0 and the youngest age is filled.`;
+    case 'Closed': {
+      const library = $localize`The exercise library is empty, so sign-up stays closed.`;
+      const empty = signUp.exercisesInUse === 0;
+      if (empty && signUpSettingsFilled(settings)) return library;
+      const unfilled = $localize`Sign-up opens once new sign-ups a week is above 0 and the youngest age is filled.`;
+      return empty ? `${unfilled} ${library}` : unfilled;
+    }
   }
+}
+
+/** What someone signing up is asked to accept, from the documents in force for a trainee. */
+export function documentsLine(signUp: HouseSignUp, locale: string): string {
+  const count = signUp.documentsToAccept;
+  if (count === 0) {
+    return $localize`No document is published for people who sign up, so they are asked for none.`;
+  }
+  return count === 1
+    ? $localize`People who sign up are asked to accept 1 document.`
+    : $localize`People who sign up are asked to accept ${formatNumber(count, locale, '1.0-0')}:count: documents.`;
 }
 
 /** "8 of 20 this week" under Places taken, or "this week" while the number is empty. */

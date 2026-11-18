@@ -101,14 +101,22 @@ function emptySettings(): SettingView[] {
   }));
 }
 
-/** The house's week from Monday 9 to Sunday 15 November: 7 places taken, 3 waiting. */
-function week(status: 'Open' | 'Full' | 'Closed' = 'Open') {
+/**
+ * The house's week from Monday 9 to Sunday 15 November: 7 places taken, 3 waiting, 12 exercises in its
+ * library and 2 documents for someone signing up to accept.
+ */
+function week(
+  status: 'Open' | 'Full' | 'Closed' = 'Open',
+  counts: { exercisesInUse?: number; documentsToAccept?: number } = {},
+) {
   return {
     status,
     weekStartsOn: '2026-11-09',
     weekEndsOnExclusive: '2026-11-16',
     signUpsThisWeek: status === 'Closed' ? 0 : 7,
     waitingForConfirmation: status === 'Closed' ? 0 : 3,
+    exercisesInUse: counts.exercisesInUse ?? 12,
+    documentsToAccept: counts.documentsToAccept ?? 2,
   };
 }
 
@@ -284,11 +292,20 @@ for (const width of [390, 1440]) {
       await expect(signUp.locator('[data-sign-up-line]')).toHaveText(
         'People can sign up on the Train with TB Gym page now.',
       );
-      await expect(signUp.locator('app-stat-tile .value')).toHaveText(['7', '3']);
+      await expect(signUp.locator('app-stat-tile .label')).toHaveText([
+        'Places taken',
+        'Waiting',
+        'Exercises in use',
+      ]);
+      await expect(signUp.locator('app-stat-tile .value')).toHaveText(['7', '3', '12']);
       await expect(signUp.locator('app-stat-tile .context')).toHaveText([
         'of 23 this week',
         'Email not confirmed yet, or confirmed into a full week',
+        'In the house’s exercise library',
       ]);
+      await expect(signUp.locator('[data-documents]')).toHaveText(
+        'People who sign up are asked to accept 2 documents.',
+      );
 
       const perWeek = settingRow(page, 'SignUpsPerWeek');
       const age = settingRow(page, 'MinimumSignUpAge');
@@ -477,6 +494,32 @@ test('a house newly marked reads each setting Empty and Never set with sign-up c
   ]);
   await expect(age.locator('[data-value]')).toHaveText('19');
   await expect(age.locator('[data-changed]')).toHaveText('Changed by Ziad Matar on Thu 12 Nov');
+});
+
+test('with both settings filled and an empty exercise library, the page says the library keeps sign-up closed (T4)', async ({
+  page,
+}) => {
+  await openHouse(page, 390, {
+    record: new HouseRecord({
+      signUp: week('Closed', { exercisesInUse: 0, documentsToAccept: 0 }),
+    }),
+  });
+  const signUp = page.locator('[data-sign-up]');
+  await expect(signUp.locator('app-status-pill')).toHaveText('Closed');
+  await expect(signUp.locator('[data-sign-up-line]')).toHaveText(
+    'The exercise library is empty, so sign-up stays closed.',
+  );
+  await expect(signUp.locator('app-stat-tile .value')).toHaveText(['0', '0', '0']);
+  await expect(signUp.locator('[data-documents]')).toHaveText(
+    'No document is published for people who sign up, so they are asked for none.',
+  );
+  await expect(settingRow(page, 'SignUpsPerWeek').locator('[data-value]')).toHaveText('23');
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('t4b-house-library-empty-390.png'),
+    fullPage: true,
+  });
 });
 
 test('emptying a setting sends no value, and the toast says sign-up is closed', async ({

@@ -44,6 +44,19 @@ export function newProfile(overrides: Partial<ClientSelfProfile> = {}): ClientSe
   };
 }
 
+/**
+ * A trainee of TB Gym's own space on Free who has just signed up (trainee fix plan T4b): not started, the
+ * Health step closed, and the date of birth sign-up asked for, which the server never lets them empty.
+ */
+export function newTraineeProfile(overrides: Partial<ClientSelfProfile> = {}): ClientSelfProfile {
+  return newProfile({
+    selfDirected: true,
+    healthStepOpen: false,
+    birthDate: '1996-04-02',
+    ...overrides,
+  });
+}
+
 /** Halfway: about her and her goal are answered, the rest is not. */
 export function halfwayProfile(overrides: Partial<ClientSelfProfile> = {}): ClientSelfProfile {
   return newProfile({

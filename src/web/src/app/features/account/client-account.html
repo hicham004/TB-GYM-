@@ -179,13 +179,15 @@
       </div>
       <div class="pref">
         <app-segmented-control
-          label="Body weight"
+          label="Weights"
           i18n-label
           [options]="unitOptions"
           [selected]="unit()"
           (selectedChange)="chooseUnit($event)"
         />
-        <p class="pref-hint" i18n>Your weigh-ins and weight chart start in this unit.</p>
+        <p class="pref-hint" i18n>
+          Body weight and lifting weights start in this unit. You can switch inside a workout.
+        </p>
       </div>
       <!-- Present from the first render so the live region is registered before anything lands in it. -->
       <p class="pref-error" role="alert">{{ preferenceError() }}</p>

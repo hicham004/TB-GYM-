@@ -26,6 +26,7 @@ import {
   voiceOf,
 } from '../../core/client-self/client-self.store';
 import { apiErrorMessage, failureKind } from '../../core/api/api-error';
+import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import type {
   ClientExerciseView,
   ClientSetView,
@@ -104,7 +105,10 @@ import {
   type WorkoutSetDrafts,
 } from './workout-set-drafts';
 
-/** The workout's kg or lb choice; neither is chosen until the coach or last time says (TRN-016). */
+/**
+ * The workout's kg or lb choice (TRN-029 v3): neither is chosen until the workout, last time or the
+ * unit the person chose for their account names one (TRN-016).
+ */
 const UNIT_OPTIONS: readonly SegmentOption[] = [
   { value: 'Kilogram', label: 'kg' },
   { value: 'Pound', label: 'lb' },
@@ -213,6 +217,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   private unitSessionId: string | null = null;
   /** The kg or lb the client chose, per workout, kept through every reload of the day (CLIENT-1). */
   private readonly chosenUnits = new Map<string, TrainingLoadUnit>();
+  private readonly accountUnit = inject(AccountWeightUnit);
   private readonly leaveDialog = viewChild.required<TemplateRef<unknown>>('leaveDialog');
   /** Each change to a workout of one's own has a lane of its own, so a second press queues, never cancels. */
   private ownChanges = 0;
@@ -783,14 +788,16 @@ export class TodayTraining implements HoldsUnsavedWork {
   }
 
   /**
-   * A workout of one's own shows one unit, and its sets follow it (TRN-029, TRN-016). With nothing
-   * prescribed, the choice starts where last time's loads put it; once known, chosen or started so, it
-   * holds for every set as a chosen unit does, so a set whose last time is in the other unit starts
-   * empty rather than under a label it is not in, and a load typed before takes the unit shown.
+   * A workout of one's own shows one unit, and its sets follow it (TRN-029 v3, TRN-016). With nothing
+   * prescribed, the choice starts where a load logged in it or last time's loads put it; once known,
+   * chosen or started so, it holds for every set as a chosen unit does, so a set whose last time is in
+   * the other unit starts empty rather than under a label it is not in, and a load typed before takes
+   * the unit shown. The account's unit is never held so, only shown: an exercise added later and last
+   * done in the other unit still opens in that unit.
    */
   private settleOwnUnit(workout: ClientWorkoutView | null | undefined): void {
     if (!isOwnWorkout(workout) || workout.status === 'Completed') return;
-    const unit = this.unitFor(workout);
+    const unit = this.unitFor(workout, null);
     if (!unit) return;
     if (this.activeWorkout()?.sessionId === workout.sessionId) {
       this.workoutUnit.set(unit);
@@ -1169,7 +1176,10 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.showExercise(this.activeExerciseIndex() + (delta < 0 ? 1 : -1));
   }
 
-  /** Choosing kg or lb is not an edit: it relabels typed loads and restarts untouched sets (CLIENT-1). */
+  /**
+   * Choosing kg or lb is not an edit: it relabels typed loads and restarts untouched sets (CLIENT-1).
+   * While the account never chose a unit, the first one picked becomes the account's (TRN-029 v3).
+   */
   protected chooseUnit(value: string): void {
     const unit = (value || null) as TrainingLoadUnit | null;
     this.workoutUnit.set(unit);
@@ -1177,6 +1187,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     if (!workout) return;
     this.unitSessionId = workout.sessionId;
     if (!unit) return;
+    this.accountUnit.adopt(unit);
     this.chosenUnits.set(workout.sessionId, unit);
     this.setDrafts.update((drafts) => withWorkoutUnit(drafts, workout, unit));
   }
@@ -1191,10 +1202,17 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.settleOwnUnit(workout);
   }
 
-  /** The unit a workout shows: the one the client chose for it, else where TRN-029 starts it. */
-  private unitFor(workout: ClientWorkoutView): TrainingLoadUnit | null {
+  /**
+   * The unit a workout shows: the one the client chose for it, else where TRN-029 v3 starts it, with
+   * the account's chosen unit last (`null` leaves it out).
+   */
+  private unitFor(
+    workout: ClientWorkoutView,
+    account: TrainingLoadUnit | null = this.accountUnit.chosen(),
+  ): TrainingLoadUnit | null {
     return (
-      this.chosenUnits.get(workout.sessionId) ?? startingWorkoutUnit(workout, this.setDrafts())
+      this.chosenUnits.get(workout.sessionId) ??
+      startingWorkoutUnit(workout, this.setDrafts(), account)
     );
   }
 
@@ -1851,7 +1869,12 @@ export class TodayTraining implements HoldsUnsavedWork {
         const active =
           combined.workouts.find((item) => item.sessionId === this.selectedSession()) ??
           combined.workouts[0];
-        if (active && this.unitSessionId !== active.sessionId) {
+        // A unit nobody tapped is worked out again on every read: Start and a swap bring last time's loads
+        // into the sets, which outrank the account's unit (TRN-029 v3), so the label follows the drafts.
+        if (
+          active &&
+          (this.unitSessionId !== active.sessionId || !this.chosenUnits.has(active.sessionId))
+        ) {
           this.workoutUnit.set(this.unitFor(active));
           this.unitSessionId = active.sessionId;
         }

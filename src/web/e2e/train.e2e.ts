@@ -80,6 +80,26 @@ const CLOSED = {
   callerSignUp: null,
 };
 
+/**
+ * The website's settings with a WhatsApp number and the analytics script: Full and Closed offer the link
+ * (T4), and `/train` counts no visit, so the script is never asked for.
+ */
+const WEBSITE_WITH_WHATSAPP = {
+  whatsAppNumber: '+961 70 123 456',
+  analytics: { script: 'pa-e2e.js' },
+};
+const WHATSAPP_LINK = 'https://wa.me/96170123456';
+
+/** What Free gives, the three lines under the lead while a place is open (T4). */
+const OFFER = [
+  'Exercises to pick from, with a demo where TB Gym has one.',
+  'Log every set, with last time’s numbers beside it.',
+  'Your history and records, kept for you.',
+];
+
+/** The date field's help while sign-up is open from 19 (T4): the age before anything is sent. */
+const BIRTH_HELP = 'Sign-up is open to people aged 19 or older. For example, 27 3 1990.';
+
 /** The last house day a waiting sign-up is kept (T1a): 90 days on, in the house's next year. */
 const WAITING_UNTIL = '2027-02-10';
 const KEPT = 'We keep your sign-up until 10 Feb 2027.';
@@ -214,11 +234,13 @@ interface SignUps {
 /**
  * A visitor on the sign-up's pages. `status` is read on every visit, so a test can change it between
  * them; each sign-up takes the next of `answers`, and a new account is created once they run out.
+ * `extra` answers anything else the test needs.
  */
 async function asVisitor(
   page: Page,
   status: () => object = () => openStatus(),
   answers: Handler[] = [],
+  extra: Record<string, Handler> = {},
 ): Promise<SignUps> {
   const record: SignUps = { sent: [], order: [], resent: [] };
   await page.clock.setFixedTime(new Date(NOW));
@@ -243,8 +265,19 @@ async function asVisitor(
         emailAvailable: true,
       });
     },
+    ...extra,
   });
   return record;
+}
+
+/** The paths of the website's settings and its analytics script, each time the page asks for one. */
+function websiteAsked(page: Page): string[] {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/website/settings' || path.startsWith('/stats/')) asked.push(path);
+  });
+  return asked;
 }
 
 /** Nour, signed in; the memberships and the status are read on every visit. */
@@ -386,7 +419,11 @@ for (const width of [390, 1440]) {
   test(`/train at ${width}px offers TB Gym’s coaching, says whose clock training days follow, and Create your account opens the form`, async ({
     page,
   }) => {
-    const record = await asVisitor(page);
+    // A WhatsApp number is set, and still no link: it is for a week with no place to take.
+    const record = await asVisitor(page, () => openStatus(), [], {
+      'GET /api/website/settings': (route) => json(route, 200, WEBSITE_WITH_WHATSAPP),
+    });
+    const asked = websiteAsked(page);
     await open(page, '/train', width);
 
     await expect(page).toHaveTitle('Train with TB Gym');
@@ -395,13 +432,22 @@ for (const width of [390, 1440]) {
     await expect(page.locator('.auth-lead')).toHaveText(
       'Train on your own, with no coach. Pick exercises, log your workouts and keep your history.',
     );
-    // Who at TB Gym sees what a trainee logs (D6), on its own line under the offer.
-    await expect(page.locator('.auth-lead + .auth-stack > [data-who-sees]:first-child')).toHaveText(
+    // What Free gives (T4), then who at TB Gym sees what a trainee logs (D6), on its own line.
+    await expect(page.locator('.auth-lead + .auth-stack > [data-offer]:first-child li')).toHaveText(
+      OFFER,
+    );
+    await expect(page.locator('[data-offer] + [data-who-sees]')).toHaveText(
       'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
     );
-    await expect(page.locator('[data-clock]')).toHaveText('Training days follow Beirut time.');
-    await expect(page.locator('[data-abroad]')).toHaveText(abroadLine());
+    // The clock and its line for a device abroad come last.
+    await expect(page.locator('[data-status="Open"] > .auth-notes:last-child > p')).toHaveText([
+      'Creating an account is free.',
+      'Training days follow Beirut time.',
+      abroadLine(),
+    ]);
     await expect(page.getByText('Creating an account is free.')).toBeVisible();
+    await expect(page.locator('[data-whatsapp]')).toHaveCount(0);
+    expect(asked).toEqual([]);
     expect(await target(page.getByRole('link', { name: 'Sign in' }))).toEqual({
       path: '/auth/sign-in',
       returnUrl: '/train',
@@ -423,9 +469,8 @@ for (const width of [390, 1440]) {
     }
     // The password is chosen on the confirm page, once the mailbox is proven (T2b, L1).
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Date of birth' })).toContainText(
-      'For example, 27 3 1990.',
-    );
+    // The house's age before anything is sent (T4), in the words a refusal would use.
+    await expect(page.getByRole('group', { name: 'Date of birth' })).toContainText(BIRTH_HELP);
     // Nothing is published for a trainee here, so no box is asked.
     await expect(page.locator('fieldset[data-legal]')).toHaveCount(0);
     expect(await target(page.locator('.auth-alt').getByRole('link', { name: 'Sign in' }))).toEqual({
@@ -441,7 +486,10 @@ for (const width of [390, 1440]) {
     page,
   }) => {
     let status: object = FULL;
-    await asVisitor(page, () => status);
+    await asVisitor(page, () => status, [], {
+      'GET /api/website/settings': (route) => json(route, 200, WEBSITE_WITH_WHATSAPP),
+    });
+    const asked = websiteAsked(page);
     await open(page, '/train', width);
 
     await expect(page.locator('.auth-eyebrow')).toHaveText(HOUSE_NAME);
@@ -449,6 +497,15 @@ for (const width of [390, 1440]) {
       'Sign-up is full for this week. It opens again on Saturday.',
     );
     await expect(page.locator('[data-clock]')).toHaveText('Training days follow Beirut time.');
+    await expect(page.locator('[data-offer]')).toHaveCount(0);
+    // Write to us on WhatsApp, last, after the clock (T4); the page counts no visit.
+    const fullWhatsApp = page.locator('[data-status="Full"] > [data-whatsapp]:last-child a');
+    await expect(fullWhatsApp).toHaveText('Write to us on WhatsApp');
+    await expect(fullWhatsApp).toHaveAttribute('href', WHATSAPP_LINK);
+    await expect(fullWhatsApp).toHaveAttribute('target', '_blank');
+    await expect(fullWhatsApp).toHaveAttribute('rel', 'noopener');
+    expect(asked).toEqual(['/api/website/settings']);
+    await expect(page.locator('script[data-analytics]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Create your account' })).toHaveCount(0);
     await expect(page.locator('.auth-submit')).toHaveCount(0);
     expect(
@@ -480,6 +537,14 @@ for (const width of [390, 1440]) {
       path: '/auth/sign-in',
       returnUrl: null,
     });
+    const closedWhatsApp = closed.locator(':scope > [data-whatsapp]:last-child a');
+    await expect(closedWhatsApp).toHaveText('Write to us on WhatsApp');
+    await expect(closedWhatsApp).toHaveAttribute('href', WHATSAPP_LINK);
+    await expect(closedWhatsApp).toHaveAttribute('target', '_blank');
+    await expect(closedWhatsApp).toHaveAttribute('rel', 'noopener');
+    // Read again after the reload, and still nothing of analytics.
+    expect(asked).toEqual(['/api/website/settings', '/api/website/settings']);
+    await expect(page.locator('script[data-analytics]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath(`train-closed-${width}.png`) });
@@ -567,8 +632,10 @@ for (const width of [390, 1440]) {
   }) => {
     const record = await asVisitor(page);
     await open(page, '/train/sign-up', width);
-    // The house's age is a setting; the sentence a form shows before sending is the lawyer's, so none is.
-    await expect(page.locator('main')).not.toContainText(/aged|or older/);
+    // The house's age, a setting, is said under the date of birth before anything is sent (T4).
+    await expect(
+      page.locator('app-date-input .tb-field__support:not(.tb-field__support--error)'),
+    ).toHaveText(BIRTH_HELP);
     await fillForm(page);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);

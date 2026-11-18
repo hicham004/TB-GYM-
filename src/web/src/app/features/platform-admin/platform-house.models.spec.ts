@@ -12,6 +12,7 @@ import {
 } from '../../../testing/platform-admin-fixtures';
 import {
   changedLine,
+  documentsLine,
   type HouseSignUp,
   type HouseWorkspace,
   houseSettingWords,
@@ -20,6 +21,7 @@ import {
   settingValueText,
   signUpLine,
   signUpPill,
+  signUpSettingsFilled,
   toHouseAdmin,
   toHouseSetting,
   weekRange,
@@ -36,15 +38,24 @@ const BEIRUT: HouseWorkspace = {
   currentDate: '2026-11-12',
 };
 
-/** This week's sign-up: Monday 9 to Sunday 15 November, open, 8 places taken and 3 waiting. */
+/**
+ * This week's sign-up: Monday 9 to Sunday 15 November, open, 8 places taken and 3 waiting, 12 exercises in
+ * the library and 2 documents to accept.
+ */
 const week = (overrides: Partial<HouseSignUp> = {}): HouseSignUp => ({
   status: 'Open',
   weekStartsOn: '2026-11-09',
   weekEndsOnExclusive: '2026-11-16',
   signUpsThisWeek: 8,
   waitingForConfirmation: 3,
+  exercisesInUse: 12,
+  documentsToAccept: 2,
   ...overrides,
 });
+
+/** Sign-up's two settings filled (23 a week, age 19), and both empty, as the page holds them. */
+const FILLED = toHouseAdmin(houseAdmin()).settings;
+const UNFILLED = toHouseAdmin(emptyHouse()).settings;
 
 describe('The house as the platform admin reads it (notes plan N9a2)', () => {
   describe('read from the API', () => {
@@ -75,12 +86,20 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       const read = toHouseAdmin(
         houseAdmin({
           settings: [houseSetting({ version: '12' })],
-          signUp: { ...houseAdmin().signUp!, signUpsThisWeek: '8', waitingForConfirmation: '0' },
+          signUp: {
+            ...houseAdmin().signUp!,
+            signUpsThisWeek: '8',
+            waitingForConfirmation: '0',
+            exercisesInUse: '0',
+            documentsToAccept: '1',
+          },
         }),
       );
 
       expect(read.settings[0].version).toBe(12);
-      expect(read.signUp).toEqual(week({ waitingForConfirmation: 0 }));
+      expect(read.signUp).toEqual(
+        week({ waitingForConfirmation: 0, exercisesInUse: 0, documentsToAccept: 1 }),
+      );
     });
 
     it('reads a setting never changed as empty at version 0, with no day and no name', () => {
@@ -434,20 +453,78 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
     });
 
     it('says what the answer means in one sentence, with the day a full week opens again', () => {
-      expect(signUpLine(week(), LOCALE)).toBe(
+      expect(signUpLine(week(), FILLED, LOCALE)).toBe(
         'People can sign up on the Train with TB Gym page now.',
       );
-      expect(signUpLine(week({ status: 'Full' }), LOCALE)).toBe(
+      expect(signUpLine(week({ status: 'Full' }), FILLED, LOCALE)).toBe(
         'This week’s places are taken. Sign-up opens again on Monday.',
       );
       expect(
         signUpLine(
           week({ status: 'Full', weekStartsOn: '2026-11-07', weekEndsOnExclusive: '2026-11-14' }),
+          FILLED,
           LOCALE,
         ),
       ).toBe('This week’s places are taken. Sign-up opens again on Saturday.');
-      expect(signUpLine(week({ status: 'Closed' }), LOCALE)).toBe(
+      expect(signUpLine(week({ status: 'Closed' }), UNFILLED, LOCALE)).toBe(
         'Sign-up opens once new sign-ups a week is above 0 and the youngest age is filled.',
+      );
+    });
+
+    it('names the empty exercise library as what keeps a closed sign-up closed, and only then (T4)', () => {
+      const library = 'The exercise library is empty, so sign-up stays closed.';
+      const settings =
+        'Sign-up opens once new sign-ups a week is above 0 and the youngest age is filled.';
+
+      // Both settings filled: the library alone keeps it closed.
+      expect(signUpLine(week({ status: 'Closed', exercisesInUse: 0 }), FILLED, LOCALE)).toBe(
+        library,
+      );
+      // The settings and the library both: each is said.
+      expect(signUpLine(week({ status: 'Closed', exercisesInUse: 0 }), UNFILLED, LOCALE)).toBe(
+        `${settings} ${library}`,
+      );
+      // One setting filled is not both.
+      expect(
+        signUpLine(week({ status: 'Closed', exercisesInUse: 0 }), [FILLED[0], UNFILLED[1]], LOCALE),
+      ).toBe(`${settings} ${library}`);
+      // A library with an exercise in it is never named.
+      expect(signUpLine(week({ status: 'Closed', exercisesInUse: 1 }), UNFILLED, LOCALE)).toBe(
+        settings,
+      );
+      // Open and Full are the server's answer whatever the count reads.
+      expect(signUpLine(week({ exercisesInUse: 0 }), FILLED, LOCALE)).toBe(
+        'People can sign up on the Train with TB Gym page now.',
+      );
+    });
+
+    it('reads sign-up’s settings as filled only with a week above 0 and an age', () => {
+      const perWeek = (value: string | null) => [{ ...FILLED[0], value }, FILLED[1]];
+
+      expect(signUpSettingsFilled(FILLED)).toBe(true);
+      expect(signUpSettingsFilled(UNFILLED)).toBe(false);
+      expect(signUpSettingsFilled(perWeek('0'))).toBe(false);
+      expect(signUpSettingsFilled(perWeek('  '))).toBe(false);
+      expect(signUpSettingsFilled(perWeek(null))).toBe(false);
+      expect(signUpSettingsFilled(perWeek('1'))).toBe(true);
+      expect(signUpSettingsFilled([FILLED[0], { ...FILLED[1], value: null }])).toBe(false);
+      // A setting the server did not send is not filled.
+      expect(signUpSettingsFilled([FILLED[0]])).toBe(false);
+      expect(signUpSettingsFilled([])).toBe(false);
+    });
+
+    it('says how many documents someone signing up is asked to accept, and when none is published', () => {
+      expect(documentsLine(week({ documentsToAccept: 0 }), LOCALE)).toBe(
+        'No document is published for people who sign up, so they are asked for none.',
+      );
+      expect(documentsLine(week({ documentsToAccept: 1 }), LOCALE)).toBe(
+        'People who sign up are asked to accept 1 document.',
+      );
+      expect(documentsLine(week(), LOCALE)).toBe(
+        'People who sign up are asked to accept 2 documents.',
+      );
+      expect(documentsLine(week({ documentsToAccept: 1200 }), LOCALE)).toBe(
+        'People who sign up are asked to accept 1,200 documents.',
       );
     });
 

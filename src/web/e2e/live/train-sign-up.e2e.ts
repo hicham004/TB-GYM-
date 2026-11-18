@@ -15,7 +15,9 @@ import {
  * chooses a password there; confirming signs them in on Today in TB Gym's space. The house's sign-up opens
  * only once a platform admin fills its settings, so the admin comes from the environment, as in
  * platform-admin-payment.e2e.ts; without it the file is skipped. A fresh demo's house has room, and the
- * admin makes sure of it: the week's places are set one above the ones taken.
+ * admin makes sure of it: the week's places are set one above the ones taken. Sign-up also stays closed
+ * while the house's exercise library is empty (T4), and a fresh demo's house holds no exercise, so its
+ * owner adds one first. Confirming lands on Today with the first run's three questions (T4b).
  */
 requireLive();
 
@@ -27,6 +29,36 @@ const PASSWORD = 'cedar and sea at dawn';
 interface HouseView {
   readonly settings: readonly { setting: string; value: string | null; version: unknown }[];
   readonly signUp: { readonly signUpsThisWeek: number } | null;
+}
+
+/** The house's owner in the demo (demo-workspace.ps1), signed in with the demo's password. */
+const HOUSE_OWNER_EMAIL = 'nadim@tbgym.example';
+
+/** An exercise for the house's library, as a coach adds one, when the library holds none yet. */
+const GOBLET_SQUAT = {
+  name: 'Goblet squat',
+  instructions: 'Hold the weight at your chest, sit down between your heels, stand up.',
+  equipment: 'Dumbbell',
+  movementPattern: 'Squat',
+  classification: 'Strength',
+  muscles: [{ muscle: 'Quadriceps', role: 'Primary' }],
+  tags: [],
+  alternatives: [],
+  mediaAssetIds: [],
+};
+
+/** The house's library holds an exercise in use: read first, since a name is unique in a space. */
+async function exerciseInTheHouse(owner: Page): Promise<void> {
+  const spaces = await api<{ tenantId: string; isHouse?: boolean }[]>(owner, 'GET', '/api/tenants');
+  expect(spaces.status).toBe(200);
+  const house = spaces.body.find((space) => space.isHouse === true);
+  expect(house, `${HOUSE_OWNER_EMAIL} is a member of the house`).toBeDefined();
+  const tenantId = house!.tenantId;
+  const library = await api<{ items?: unknown[] }>(owner, 'GET', '/api/exercises', { tenantId });
+  expect(library.status).toBe(200);
+  if ((library.body.items?.length ?? 0) > 0) return;
+  const made = await api(owner, 'POST', '/api/exercises', { body: GOBLET_SQUAT, tenantId });
+  expect([200, 201], `exercise ${JSON.stringify(made.body)}`).toContain(made.status);
 }
 
 async function setting(admin: Page, name: string, value: string): Promise<void> {
@@ -57,6 +89,19 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
   const house = await api<HouseView>(admin, 'GET', '/api/platform-admin/house');
   await setting(admin, 'SignUpsPerWeek', String((house.body.signUp?.signUpsThisWeek ?? 0) + 1));
   await adminContext.close();
+
+  const ownerContext = await browser.newContext({
+    baseURL: process.env['TB_GYM_LIVE_URL'],
+    timezoneId: 'Asia/Beirut',
+  });
+  const owner = await ownerContext.newPage();
+  await signIn(owner, HOUSE_OWNER_EMAIL);
+  await exerciseInTheHouse(owner);
+  await ownerContext.close();
+
+  const status = await page.request.get('/api/auth/register/trainee');
+  expect(status.status()).toBe(200);
+  expect(((await status.json()) as { status: string }).status).toBe('Open');
 
   const email = uniqueEmail('trainee');
   await page.goto('/train/sign-up');
@@ -103,4 +148,6 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
   await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
   expect(page.url()).not.toContain('code=');
   await expect(page.locator('.today-coach[data-self-directed]')).toBeVisible({ timeout: 30_000 });
+  // A new trainee is asked the first run's three quick questions on Today (T4b).
+  await expect(page.getByText('What are you training for?', { exact: true })).toBeVisible();
 });

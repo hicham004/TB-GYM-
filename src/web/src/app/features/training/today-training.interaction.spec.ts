@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import type {
   ClientExerciseView,
   ClientSetView,
@@ -115,10 +116,19 @@ function saved(overrides: Partial<WorkoutSetSaveView> = {}): WorkoutSetSaveView 
   };
 }
 
+/**
+ * The account's kg or lb as `AccountWeightUnit` reads it (T4b): the unit once the person chose it, else
+ * none. `adopt` stands for saving a first pick as the account's, which that service decides on its own.
+ */
+function accountUnit(chosen: 'Kilogram' | 'Pound' | null = null) {
+  return { chosen: signal(chosen), adopt: vi.fn() };
+}
+
 async function render(
   api: Partial<ApiClient> = {},
   today: ClientTrainingDayResult = day(),
   tenant = signal<string | null>('tenant-1'),
+  units = accountUnit(),
 ) {
   await TestBed.configureTestingModule({
     imports: [TodayTraining],
@@ -163,6 +173,7 @@ async function render(
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
       { provide: TenantStore, useValue: { selectedTenantId: tenant } },
       { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
+      { provide: AccountWeightUnit, useValue: units },
     ],
   }).compileComponents();
 
@@ -173,6 +184,7 @@ async function render(
     host: fixture.nativeElement as HTMLElement,
     api: TestBed.inject(ApiClient),
     tenant,
+    units,
   };
 }
 
@@ -337,9 +349,9 @@ describe('TodayTraining interactions', () => {
         }),
       ],
     });
-    const { fixture, host, api } = await render({}, noPrescribedUnit);
+    const { fixture, host, api, units } = await render({}, noPrescribedUnit);
 
-    // Nothing says kg or lb, so neither is chosen (TRN-016).
+    // Nothing says kg or lb and the account never chose a unit, so neither is chosen (TRN-016).
     expect(field(host, 'kg').checked).toBe(false);
     expect(field(host, 'lb').checked).toBe(false);
     fill(host, 'Actual load', '60');
@@ -352,9 +364,10 @@ describe('TodayTraining interactions', () => {
       'Select kg or lb before saving a load.',
     );
 
-    // Choosing the unit then keeps the 60 typed before it, now in pounds.
+    // Choosing the unit then keeps the 60 typed before it, now in pounds, and the account keeps lb.
     field(host, 'lb').click();
     await settle(fixture);
+    expect(units.adopt).toHaveBeenCalledExactlyOnceWith('Pound');
     expect(field(host, 'Actual load').value).toBe('60');
     press(host, 'Log set');
     await settle(fixture);
@@ -1373,6 +1386,212 @@ describe('TodayTraining, the audit’s player fixes', () => {
       expect(field(host, 'lb').checked).toBe(true);
       expect(field(host, 'Actual load').value).toBe('');
       expect(textOf(query(host, '.set-step label span'))).toBe('Load (lb)');
+    });
+  });
+
+  describe('the account’s kg or lb (TRN-029 v3)', () => {
+    /** Back squat with nothing prescribed and no last time: only the account can name a unit. */
+    const nothingNamed = (sets: ClientSetView[] = [set()]) =>
+      day({
+        workouts: [
+          workout({
+            exercises: [
+              exercise({
+                sets: sets.map((item) => ({
+                  ...item,
+                  prescribedLoad: null,
+                  prescribedLoadUnit: null,
+                })),
+              }),
+            ],
+          }),
+        ],
+      });
+
+    it('opens on the unit the account chose, and a typed load logs in it', async () => {
+      const { fixture, host, api, units } = await render(
+        {},
+        nothingNamed(),
+        undefined,
+        accountUnit('Pound'),
+      );
+
+      expect(field(host, 'lb').checked).toBe(true);
+      expect(field(host, 'kg').checked).toBe(false);
+      expect(textOf(query(host, '.set-step label span'))).toBe('Load (lb)');
+      fill(host, 'Actual load', '60');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+
+      expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({ load: 60, loadUnit: 'Pound' }),
+      );
+      expect(host.textContent).not.toContain('Select kg or lb before saving a load.');
+      // Nothing was picked: the account's unit is only shown.
+      expect(units.adopt).not.toHaveBeenCalled();
+    });
+
+    it('keeps the coach’s kg over the account’s lb', async () => {
+      const { fixture, host, api } = await render({}, day(), undefined, accountUnit('Pound'));
+
+      expect(field(host, 'kg').checked).toBe(true);
+      expect(field(host, 'lb').checked).toBe(false);
+      expect(field(host, 'Actual load').value).toBe('60');
+      press(host, 'Log set');
+      await settle(fixture);
+
+      expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({ load: 60, loadUnit: 'Kilogram' }),
+      );
+    });
+
+    it('offers the first unit tapped to the account, once for each pick', async () => {
+      const { fixture, host, api, units } = await render({}, nothingNamed());
+      expect(field(host, 'kg').checked).toBe(false);
+      expect(field(host, 'lb').checked).toBe(false);
+      expect(units.adopt).not.toHaveBeenCalled();
+
+      field(host, 'lb').click();
+      await settle(fixture);
+      expect(units.adopt).toHaveBeenCalledExactlyOnceWith('Pound');
+
+      // Logging the set offers nothing more.
+      fill(host, 'Actual load', '135');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({ load: 135, loadUnit: 'Pound' }),
+      );
+      expect(units.adopt).toHaveBeenCalledTimes(1);
+
+      // Another pick is offered too: the account takes only the first while none was chosen.
+      field(host, 'kg').click();
+      await settle(fixture);
+      expect(units.adopt).toHaveBeenCalledTimes(2);
+      expect(units.adopt).toHaveBeenLastCalledWith('Kilogram');
+    });
+
+    it('opens again on the unit of the load logged last in the workout, over the account’s', async () => {
+      const loggedInPounds = nothingNamed([
+        set({ actualRepetitions: 6, actualLoad: 135, actualLoadUnit: 'Pound', isCompleted: true }),
+        set({ prescriptionId: 'prescription-2', performanceId: 'performance-2', position: 2 }),
+      ]);
+      const recordMyTrainingSet = vi.fn(() =>
+        of(
+          saved({
+            setPerformanceId: 'performance-2',
+            actualRepetitions: 6,
+            actualLoad: 140,
+            actualLoadUnit: 'Pound',
+          }),
+        ),
+      );
+      const { fixture, host, units } = await render(
+        { recordMyTrainingSet },
+        loggedInPounds,
+        undefined,
+        accountUnit('Kilogram'),
+      );
+
+      expect(field(host, 'lb').checked).toBe(true);
+      expect(field(host, 'kg').checked).toBe(false);
+      const open = host.querySelectorAll<HTMLElement>('.set-card')[1];
+      fill(open, 'Actual load', '140');
+      fill(open, 'Actual repetitions', '6');
+      await settle(fixture);
+      press(open, 'Log set');
+      await settle(fixture);
+
+      expect(recordMyTrainingSet).toHaveBeenCalledWith(
+        'execution-1',
+        'performance-2',
+        expect.objectContaining({ load: 140, loadUnit: 'Pound' }),
+      );
+      expect(units.adopt).not.toHaveBeenCalled();
+    });
+
+    it('opens on neither for an account that never chose, and asks for a unit before a load', async () => {
+      const { fixture, host, api } = await render({}, nothingNamed(), undefined, accountUnit(null));
+
+      expect(field(host, 'kg').checked).toBe(false);
+      expect(field(host, 'lb').checked).toBe(false);
+      fill(host, 'Actual load', '60');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+      expect(query(host, '[role="alert"]').textContent).toContain(
+        'Select kg or lb before saving a load.',
+      );
+    });
+
+    it('follows last time’s lb once Start brings it into the sets, over the account’s kg', async () => {
+      // Before Start the sets hold no draft, so only the account names a unit; Start reads the day again
+      // and last time's 50 lb fills the set, which outranks the account (the label follows the draft).
+      const shaped = (started: boolean) =>
+        day({
+          workouts: [
+            workout({
+              ...(started
+                ? {}
+                : { workoutExecutionId: null, status: null, executionVersion: null }),
+              exercises: [
+                exercise({
+                  previousPerformance: {
+                    date: '2026-08-18',
+                    bestLoad: 50,
+                    unit: 'Pound',
+                    repetitions: 8,
+                    rpe: 8,
+                    sets: [{ position: 1, repetitions: 8, load: 50, loadUnit: 'Pound', rpe: 8 }],
+                  },
+                  sets: [
+                    set({
+                      prescribedLoad: null,
+                      prescribedLoadUnit: null,
+                      ...(started ? {} : { performanceId: null }),
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        });
+      const getMyTrainingToday = vi
+        .fn()
+        .mockReturnValueOnce(of(shaped(false)))
+        .mockReturnValue(of(shaped(true)));
+      const { fixture, host, api, units } = await render(
+        { getMyTrainingToday },
+        shaped(false),
+        undefined,
+        accountUnit('Kilogram'),
+      );
+
+      press(host, 'Start workout');
+      await settle(fixture);
+
+      expect(field(host, 'lb').checked).toBe(true);
+      expect(field(host, 'kg').checked).toBe(false);
+      expect(textOf(query(host, '.set-step label span'))).toBe('Load (lb)');
+      expect(field(host, 'Actual load').value).toBe('50');
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({ load: 50, loadUnit: 'Pound' }),
+      );
+      expect(units.adopt).not.toHaveBeenCalled();
     });
   });
 

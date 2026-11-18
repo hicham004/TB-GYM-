@@ -18,7 +18,7 @@ export type TodayStep = 'greeting' | 'core' | 'below';
 /** The parts each step rises, in reading order; the renewal's host is inline, so its card moves. */
 export const TODAY_PARTS: Record<TodayStep, string> = {
   greeting: '.today-header',
-  core: '.today-week, .today-week-failed, .today > .today-card, .today > app-today-renewal > .today-card',
+  core: '.today-week, .today-week-failed, .today > app-today-first-run, .today > .today-card, .today > app-today-renewal > .today-card',
   below:
     '.today-below > app-today-renewal > .today-card, .today-below > app-today-also, .today-below > app-today-coach-message',
 };

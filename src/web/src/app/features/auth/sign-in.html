@@ -1,7 +1,7 @@
 <app-auth-frame>
-  <p class="auth-eyebrow" i18n>Coach and client access</p>
+  <p class="auth-eyebrow" i18n>TB Gym</p>
   <h1 class="auth-title" i18n>Welcome <em>back.</em></h1>
-  <p class="auth-lead" i18n>Sign in to your coaching space.</p>
+  <p class="auth-lead" i18n>Sign in to TB Gym.</p>
 
   <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
     @if (accountClosed) {
@@ -100,6 +100,13 @@
         <span i18n>Waiting for a confirmation email?</span>
         <a class="auth-link" routerLink="/auth/confirmation-link" i18n>Send it again</a>
       </p>
+      <!-- Last, so a note that arrives once the app is live shifts nothing above it (D7). -->
+      @if (trainOpen()) {
+        <p class="auth-alt" data-train>
+          <span i18n>No coach?</span>
+          <a class="auth-link" routerLink="/train" i18n>Train with TB Gym</a>
+        </p>
+      }
     </div>
   </form>
 </app-auth-frame>

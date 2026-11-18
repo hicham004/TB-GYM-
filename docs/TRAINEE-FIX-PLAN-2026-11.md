@@ -745,6 +745,15 @@ per kind in force for a trainee, as the confirmation shows someone new). The age
 house holds no exercise, so T4b's live pass and `e2e/live/train-sign-up.e2e.ts` add one before signing up;
 `artifacts/demo-day/house-setup/setup.mjs` already adds ten.
 
+**As built, T4b** (18 November 2026), for later rows. Web only. `core/auth/account-weight-unit.ts` (lazy, root) reads the
+account's unit once chosen (`chosen()`), saves a first pick in a workout (`adopt`, once, quietly) and an answered one
+(`save`). The player's order is in `startingWorkoutUnit`; a unit nobody tapped is worked out again on every read, so
+the label follows the drafts after Start or a swap. Today's first run is `features/dashboard/today-first-run.ts`, drawn in
+the core, which now waits for the profile within the 1.5 s patience; its Not now key is `tb.first-run.not-now:<user id>`.
+`features/train/train-open.ts` is the status read the homepage and sign-in use; `WebsiteSettingsStore.read()` reads the
+settings without analytics. `e2e/support.ts` answers the status read Closed, the website settings and the unit's PUT by
+default. `firstRunRequest` (intake.models.ts) keeps every other answer.
+
 ### T5 · The player's basics
 
 **Fixes** F8, F9, V5, V7, V12, X3, X8, X9, E12, E13, E14, E16, and the second review's row on the empty
@@ -2404,6 +2413,29 @@ Rows add their lines here: the row, the question, what was built, the other way,
   settings and its exercise library holds an exercise in use." The House page's count of documents is what someone
   new is asked; a person who already holds a TB Gym account and accepted the platform's documents is asked fewer. The
   other way: other words, or a count per person. Recommendation: keep.
+- **T4b · who is asked the first run.** The row says "a trainee's Today". Built: every trainee of TB Gym's own space
+  (Free, Pro+ and Max) while the profile is not started, never a coach's client. The other way: Free and Pro+ only,
+  since a Max trainee's coach asks in My profile. Recommendation: keep; the two answers help TB Gym's coach too, and
+  My profile then carries on from them.
+- **T4b · the first run's words the row did not give.** Built: the heading "Three quick questions", the lead "You can
+  change these later from Me." (the unit lives on Me, the answers under Me › My profile), "Pick an answer, or choose
+  Not now." on Save with nothing picked, and "Your answers aren’t saved. Try again." when a save fails. A unit picked
+  alone is saved to the account and puts the card away on that device, as Not now does, since only an answer moves the
+  profile on. The answers are stored as their words, which the coach's sheet and My profile read as written. The other
+  way: other words, or Save disabled until something is picked. Recommendation: keep.
+- **T4b · the homepage's link is for visitors.** The row puts "No coach? Train with TB Gym" in the homepage's footer and
+  on sign-in while sign-up is not closed. Built: the footer shows it to a visitor only (someone signed in reads Back to
+  Today); sign-in shows it whenever sign-up is open or full, since /train then says when it opens again. The other way:
+  the footer for everyone, or both only while open. Recommendation: keep.
+- **T4b · the House page's words the row did not give.** Built: the lede's third condition ("…and its exercise library
+  holds an exercise in use."), a third tile "Exercises in use" with "In the house’s exercise library", "People who sign
+  up are asked to accept 1 document." for one, and, when the settings are unfilled and the library is empty too, the
+  settings' sentence followed by the library's. The other way: other words. Recommendation: keep.
+- **T4b · Me before anyone chose.** Me's Weights shows kg on an account that never chose (its untouched default, which
+  body weight does start in), and pressing kg there sends nothing, while the player opens on neither; the person is
+  asked once, in the player or on the first run. Any first pick in a workout becomes the account's, a coach's client's
+  too (L2), so a client who taps lb once then reads body weight in lb. The other way: Me shows neither until a choice,
+  or only a trainee's pick is kept. Recommendation: keep; it is one unit, asked once, as L2 says.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

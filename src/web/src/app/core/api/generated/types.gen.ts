@@ -2009,6 +2009,7 @@ export type CurrentUserResponse = {
   roles: Array<string>;
   preferredThemeMode: string;
   preferredWeightUnit: string;
+  weightUnitChosen: boolean;
 };
 
 export type DailyNutritionLogStatus = 'InProgress' | 'Completed';
@@ -2776,6 +2777,8 @@ export type HouseSignUpView = {
   weekEndsOnExclusive: string;
   signUpsThisWeek: number | string;
   waitingForConfirmation: number | string;
+  exercisesInUse: number | string;
+  documentsToAccept: number | string;
 };
 
 export type HouseTier = 'Free' | 'ProPlus' | 'Max';

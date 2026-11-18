@@ -310,6 +310,42 @@ test('sign-in is keyboard operable with the design-system focus ring', async ({ 
   await expect(page.getByRole('button', { name: 'Hide password' })).toBeVisible();
 });
 
+// Trainee fix plan T4: one door for coaches, clients and trainees, and, once the app has read that TB
+// Gym's own sign-up is not closed, the way to it as the last note (D7). Closed, the default, adds none.
+test('sign-in is TB Gym’s, and while its own sign-up is open its last note is No coach? Train with TB Gym', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockSignedOut(page, {
+    'GET /api/auth/register/trainee': (route) => json(route, 200, TRAIN_STATUS),
+  });
+  await page.goto('/auth/sign-in');
+  await ready(page);
+
+  await expect(page.locator('.auth-eyebrow')).toHaveText('TB Gym');
+  await expect(page.locator('.auth-lead')).toHaveText('Sign in to TB Gym.');
+  const notes = page.locator('.auth-notes > p');
+  // A note's question and its link sit apart by the flex gap, not by a space in the markup.
+  await expect(notes).toHaveText([
+    /^Independent coach\?\s*Create your coaching space$/,
+    'Clients join by invitation from their coach.',
+    /^Waiting for a confirmation email\?\s*Send it again$/,
+    /^No coach\?\s*Train with TB Gym$/,
+  ]);
+  const train = notes.last().getByRole('link', { name: 'Train with TB Gym' });
+  await expect(train).toHaveAttribute('href', '/train');
+  // Reached last by the keyboard, after Send it again.
+  await page.getByRole('link', { name: 'Send it again' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(train).toBeFocused();
+  await expectNoHorizontalOverflow(page);
+  await expectAccessible(page);
+
+  await train.click();
+  await expect(page).toHaveURL('/train');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym.');
+});
+
 test('a refused sign-in names each field and moves focus to the summary', async ({ page }) => {
   await mockSignedOut(page);
   await page.goto('/auth/sign-in');

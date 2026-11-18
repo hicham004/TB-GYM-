@@ -46,6 +46,14 @@
                 <a class="auth-link" routerLink="/auth/sign-in" i18n>Sign in</a>
               </p>
             }
+            <!-- Last, so a link that arrives after the page shifts nothing (T4). -->
+            @if (whatsAppLink(); as link) {
+              <p data-whatsapp>
+                <a class="auth-link" [href]="link" target="_blank" rel="noopener" i18n
+                  >Write to us on WhatsApp</a
+                >
+              </p>
+            }
           </div>
         } @else {
           <p class="auth-lead" i18n>
@@ -53,7 +61,15 @@
             history.
           </p>
           <div class="auth-stack" [attr.data-status]="view.status">
-            <!-- Who at TB Gym sees what a trainee logs (D6), the first thing under the offer. -->
+            <!-- What Free gives today (T4), while there is a place for this person to take. -->
+            @if (view.status === 'Open' && view.caller !== 'Joined') {
+              <ul class="train-offer" role="list" data-offer>
+                <li i18n>Exercises to pick from, with a demo where TB Gym has one.</li>
+                <li i18n>Log every set, with last time’s numbers beside it.</li>
+                <li i18n>Your history and records, kept for you.</li>
+              </ul>
+            }
+            <!-- Who at TB Gym sees what a trainee logs (D6), under what the offer gives. -->
             <p class="auth-hint" data-who-sees>{{ coachSees }}</p>
             @if (view.caller === 'Joined') {
               <p class="auth-message auth-message--success" i18n>
@@ -113,17 +129,28 @@
                 >
               </p>
             }
+            <!-- The clock and its line for a device abroad come last (T4). -->
             <div class="auth-notes">
+              @if (!signedIn()) {
+                <p class="auth-hint" i18n>Creating an account is free.</p>
+              }
               @if (clock(); as time) {
                 <p class="auth-hint" data-clock>{{ time.line }}</p>
                 @if (time.abroad) {
                   <p class="auth-hint" data-abroad>{{ time.abroad }}</p>
                 }
               }
-              @if (!signedIn()) {
-                <p class="auth-hint" i18n>Creating an account is free.</p>
-              }
             </div>
+            <!-- Last, so a link that arrives after the page shifts nothing (T4). -->
+            @if (view.status === 'Full' && view.caller !== 'Joined') {
+              @if (whatsAppLink(); as link) {
+                <p data-whatsapp>
+                  <a class="auth-link" [href]="link" target="_blank" rel="noopener" i18n
+                    >Write to us on WhatsApp</a
+                  >
+                </p>
+              }
+            }
           </div>
         }
       }

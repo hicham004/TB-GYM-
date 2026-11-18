@@ -53,6 +53,8 @@ test('the homepage is served as finished HTML, with its headline, its week and l
   expect(html).not.toMatch(/placeholders\//);
   expect(html).not.toMatch(/<meta name="robots"/);
   expect(html).toMatch(/<app-home-window[^>]*class="hero__window"/);
+  // The build asks nothing of TB Gym's own sign-up, so the foot arrives without its link (D7).
+  expect(html).not.toMatch(/href="\/train/);
 });
 
 test('the placeholders folder is not in the build: a stand-in’s address is a missing file', async ({
@@ -90,6 +92,12 @@ test('sign-in is served as finished HTML to a visitor: its form, and a button th
   const html = await response.text();
   expect(html).toMatch(/<title>Sign in \| TB Gym<\/title>/);
   expect(html).toMatch(/<h1[^>]*>\s*Welcome <em[^>]*>back\.<\/em>/);
+  // One door for coaches, clients and trainees (trainee fix plan T4), in words the build writes.
+  expect(html).toMatch(/<p[^>]*class="auth-eyebrow"[^>]*>\s*TB Gym\s*<\/p>/);
+  expect(pageText(html)).toMatch(/Sign in to TB Gym\./);
+  expect(pageText(html)).not.toMatch(/Coach and client access|Sign in to your coaching space/);
+  // The way to TB Gym's own sign-up waits for the app to ask whether it is open (D7).
+  expect(html).not.toMatch(/href="\/train/);
   expect(html).toMatch(/<input[^>]*id="sign-in-email"[^>]*type="email"/);
   expect(html).toMatch(/<input[^>]*id="sign-in-password"[^>]*type="password"/);
   // Disabled until the app is live, so Enter or a tap cannot submit natively and reload the page.
@@ -326,6 +334,45 @@ test('a visitor who prefers reduced motion gets the still page from the same HTM
   await expect(page.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();
   await expect(page.locator('.week__panel')).toBeHidden();
   await expect(page.locator('[data-stage-id="plan"] .stage__own')).toBeVisible();
+  await expect(page.locator('.launch')).toHaveCount(0);
+});
+
+// D7: the build draws neither page with the way to TB Gym's own sign-up; once the app is live and reads
+// that sign-up is not closed, it arrives last, and the page the build wrote is still taken over cleanly.
+test('the way to TB Gym’s own sign-up arrives once the app is live, last in the homepage’s foot and in sign-in’s notes', async ({
+  page,
+}) => {
+  await mockSignedOut(page, {
+    'GET /api/auth/register/trainee': (route) =>
+      json(route, 200, {
+        status: 'Open',
+        workspaceName: 'TB Gym coaching space',
+        timeZoneId: 'Asia/Beirut',
+        minimumAge: 19,
+        opensAgainOn: null,
+        formStamp: 'e2e-form-stamp',
+        callerSignUp: null,
+      }),
+  });
+  await page.goto('/');
+  await waitForFonts(page);
+  const foot = page.locator('.foot__links a');
+  await expect(foot.last()).toHaveText('No coach? Train with TB Gym');
+  await expect(foot.last()).toHaveAttribute('href', '/train');
+  await expect(page.locator('a[href^="/train"]')).toHaveCount(1);
+  await expect(page.locator('.launch')).toHaveCount(0);
+
+  await page.goto('/auth/sign-in');
+  await expect(page.locator('button.auth-submit')).toBeEnabled();
+  const notes = page.locator('.auth-notes > p');
+  // The question and its link sit apart by the flex gap, not by a space in the markup.
+  await expect(notes.last()).toHaveText(/^No coach\?\s*Train with TB Gym$/);
+  await expect(notes.last().getByRole('link', { name: 'Train with TB Gym' })).toHaveAttribute(
+    'href',
+    '/train',
+  );
+  await expect(page.locator('.auth-eyebrow')).toHaveText('TB Gym');
+  await expect(page.locator('.auth-lead')).toHaveText('Sign in to TB Gym.');
   await expect(page.locator('.launch')).toHaveCount(0);
 });
 

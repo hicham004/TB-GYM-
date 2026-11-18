@@ -92,6 +92,7 @@ export function exerciseHasNote(
 export type OwnRefusal =
   | 'in-progress'
   | 'daily-limit'
+  | 'library-empty'
   | 'nothing-to-copy'
   | 'has-note'
   | 'limit'
@@ -111,6 +112,8 @@ export function ownRefusal(error: unknown): OwnRefusal | null {
       return 'in-progress';
     case 'own_workout_daily_limit':
       return 'daily-limit';
+    case 'exercise_library_empty':
+      return 'library-empty';
     case 'own_workout_nothing_to_copy':
       return 'nothing-to-copy';
     case 'own_exercise_has_note':
@@ -135,6 +138,9 @@ export function startRefusalWords(error: unknown): string {
       return $localize`You have a workout you haven’t finished. Carry on with it, or finish it first.`;
     case 'daily-limit':
       return $localize`You’ve started 10 workouts today, the most one day holds. Start the next one tomorrow.`;
+    case 'library-empty':
+      // The web's own words, translatable, over the server's English (T4).
+      return $localize`TB Gym hasn’t added any exercises yet, so there is nothing to log. Check back soon.`;
     case 'closed':
       return $localize`Training isn’t open for you right now, so a workout can’t be started.`;
     case 'gone':

@@ -704,8 +704,8 @@ export function houseSetting(overrides: Partial<HouseSettingView> = {}): HouseSe
 
 /**
  * The house as `GET /api/platform-admin/house` answers on Thu 12 Nov 2026: TB Gym's own space on Beirut's
- * clock, its week Monday to Sunday, sign-up open with 8 of 23 places taken and 3 waiting, and the youngest
- * age 19, set that morning.
+ * clock, its week Monday to Sunday, sign-up open with 8 of 23 places taken and 3 waiting, 12 exercises in
+ * its library and 2 documents for someone signing up to accept, and the youngest age 19, set that morning.
  */
 export function houseAdmin(overrides: Partial<HouseAdminView> = {}): HouseAdminView {
   return {
@@ -732,6 +732,8 @@ export function houseAdmin(overrides: Partial<HouseAdminView> = {}): HouseAdminV
       weekEndsOnExclusive: '2026-11-16',
       signUpsThisWeek: 8,
       waitingForConfirmation: 3,
+      exercisesInUse: 12,
+      documentsToAccept: 2,
     },
     ...overrides,
   };

@@ -8,7 +8,8 @@
       <h1 #heading tabindex="-1" i18n>House</h1>
       <p class="lede" i18n>
         TB Gym’s own coaching space, where people with no coach sign up to train with TB Gym. Each
-        setting starts empty, and sign-up stays closed until its two settings are filled.
+        setting starts empty, and sign-up stays closed until its two settings are filled and its
+        exercise library holds an exercise in use.
       </p>
     </div>
   </header>
@@ -78,7 +79,15 @@
                 context="Email not confirmed yet, or confirmed into a full week"
                 i18n-context
               />
+              <app-stat-tile
+                label="Exercises in use"
+                i18n-label
+                [value]="signUp.exercisesInUse"
+                context="In the house’s exercise library"
+                i18n-context
+              />
             </div>
+            <p class="quiet" data-documents>{{ documents() }}</p>
           </section>
         }
 

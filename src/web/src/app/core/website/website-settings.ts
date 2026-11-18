@@ -33,6 +33,7 @@ export function whatsAppLink(number: string | null): string | null {
  *
  * Analytics is a visitor's alone. The homepage inside the app (`/about`, notes plan N2) reads these
  * settings for someone signed in too, for the WhatsApp link, and loads nothing of analytics for them.
+ * A page that counts no visit (`/train`, trainee fix plan T4) only `read`s them, for the link alone.
  */
 @Injectable({ providedIn: 'root' })
 export class WebsiteSettingsStore {
@@ -47,7 +48,8 @@ export class WebsiteSettingsStore {
   readonly whatsAppLink = computed(() => whatsAppLink(this.state()?.whatsAppNumber ?? null));
   readonly whatsAppNumber = computed(() => this.state()?.whatsAppNumber ?? null);
 
-  load(): Promise<void> {
+  /** The settings, asked for once per visit; nothing of analytics starts. */
+  read(): Promise<void> {
     if (!this.browser) return Promise.resolve();
     this.request ??= firstValueFrom(this.api.getWebsiteSettings()).then(
       (view) => {
@@ -57,9 +59,14 @@ export class WebsiteSettingsStore {
         this.state.set({ whatsAppNumber: null, analyticsScript: null });
       },
     );
+    return this.request;
+  }
+
+  /** The settings, then the analytics script for a visitor. */
+  load(): Promise<void> {
     // Decided at each call, by who is there once the settings are in: a page a visitor opens after
     // someone signed out in this tab still starts the script, which starts once.
-    return this.request.then(() => {
+    return this.read().then(() => {
       const script = this.state()?.analyticsScript;
       if (script && this.auth.user() === null) this.analytics.start(script);
     });

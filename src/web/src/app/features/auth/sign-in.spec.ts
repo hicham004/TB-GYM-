@@ -7,6 +7,7 @@ import type { ConfirmationLinkRequest } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { button, field, fill, press, query, settle, tick } from '../../../testing/dom';
+import { TrainSignUpOpen } from '../train/train-open';
 import { ConfirmationLinkApi } from './confirmation-link-sender';
 import { SignIn } from './sign-in';
 
@@ -15,7 +16,9 @@ const confirmationLinks = vi.fn((body: ConfirmationLinkRequest) => {
   return of({ message: 'queued', developmentActionUrl: null, emailAvailable: true });
 });
 
-async function render(auth: Partial<AuthStore> = {}, url?: string) {
+/** `trainOpen`: TB Gym's own sign-up is open or full, as the page reads it once the app is live (D7). */
+async function render(auth: Partial<AuthStore> = {}, url?: string, trainOpen = false) {
+  const trainSignUp = { read: vi.fn(() => Promise.resolve(trainOpen)) };
   await TestBed.configureTestingModule({
     imports: [SignIn],
     providers: [
@@ -26,6 +29,7 @@ async function render(auth: Partial<AuthStore> = {}, url?: string) {
       },
       { provide: ConfirmationLinkApi, useValue: { request: confirmationLinks } },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
+      { provide: TrainSignUpOpen, useValue: trainSignUp },
     ],
   }).compileComponents();
 
@@ -38,8 +42,19 @@ async function render(auth: Partial<AuthStore> = {}, url?: string) {
     host: fixture.nativeElement as HTMLElement,
     auth: TestBed.inject(AuthStore),
     router: TestBed.inject(Router),
+    trainSignUp,
   };
 }
+
+/** The notes under the button, in order, each as a person reads it. */
+// A note's question and its link sit apart by the flex gap, not by a space in the markup.
+const notes = (host: HTMLElement) =>
+  Array.from(host.querySelectorAll('.auth-notes > p')).map((note) =>
+    Array.from(note.childNodes)
+      .map((part) => (part.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .filter((part) => part !== '')
+      .join(' '),
+  );
 
 describe('SignIn', () => {
   afterEach(() => {
@@ -210,6 +225,45 @@ describe('SignIn', () => {
     await settle(fixture);
 
     expect(host.querySelector('app-confirmation-link-resend')).toBeNull();
+  });
+
+  // Trainee fix plan T4: one door for coaches, clients and trainees alike.
+  it('says it is TB Gym’s sign-in, naming no coaching space', async () => {
+    const { host } = await render();
+
+    expect(query(host, '.auth-eyebrow').textContent?.trim()).toBe('TB Gym');
+    expect(query(host, 'h1').textContent?.trim()).toBe('Welcome back.');
+    expect(query(host, '.auth-lead').textContent?.trim()).toBe('Sign in to TB Gym.');
+    expect(host.textContent).not.toContain('Coach and client access');
+    expect(host.textContent).not.toContain('Sign in to your coaching space.');
+  });
+
+  // D7: people with no coach find TB Gym's own sign-up here, once there is one to find.
+  it('ends its notes with No coach? Train with TB Gym while TB Gym’s own sign-up is not closed', async () => {
+    const { host, trainSignUp } = await render({}, undefined, true);
+
+    expect(trainSignUp.read).toHaveBeenCalledTimes(1);
+    expect(notes(host)).toEqual([
+      'Independent coach? Create your coaching space',
+      'Clients join by invitation from their coach.',
+      'Waiting for a confirmation email? Send it again',
+      'No coach? Train with TB Gym',
+    ]);
+    const last = query(host, '.auth-notes').lastElementChild;
+    expect(last?.classList).toContain('auth-alt');
+    expect(last?.querySelector('span')?.textContent?.trim()).toBe('No coach?');
+    const link = last?.querySelector('a.auth-link');
+    expect(link?.textContent?.trim()).toBe('Train with TB Gym');
+    expect(link?.getAttribute('href')).toBe('/train');
+  });
+
+  it('offers no way to TB Gym’s own sign-up while it is closed', async () => {
+    const { host, trainSignUp } = await render();
+
+    expect(trainSignUp.read).toHaveBeenCalledTimes(1);
+    expect(notes(host)).toHaveLength(3);
+    expect(host.querySelector('a[href^="/train"]')).toBeNull();
+    expect(host.textContent).not.toContain('No coach?');
   });
 
   it('notes where to ask for a confirmation email again', async () => {

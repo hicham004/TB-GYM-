@@ -2316,7 +2316,9 @@ limited to the coach's assigned clients.
 - One exercise at a time, with a swipe or Next.
 - Set rows **start at the target, with last time's numbers beside them** (TRN-029). **One tap ✓** logs
   a set as prescribed, and steppers adjust load and reps. A set whose weight goes up by a step (notes
-  plan N6a) starts with its reps empty, and ✓ asks for them first. The unit is chosen once per workout.
+  plan N6a) starts with its reps empty, and ✓ asks for them first. The unit is chosen once per workout,
+  and since the trainee fix plan's T4b once per account: the player starts on the account's chosen unit where
+  nothing in the workout names one, and a first pick becomes the account's (TRN-029 v3).
   A weight the coach applied says why under the lift's Last time, outside the sets: "Up 2 kg · all 3 × 10
   done on Tue", or "Same weight as last time · set 1 reached 11 of 12 on Tue 3 Nov" (notes plan N6c).
 - A **rest timer ring** starts automatically, keeps time while the phone is locked, and keeps the
@@ -2428,11 +2430,11 @@ limited to the coach's assigned clients.
   text when messaging is not in the plan, left out when the coach cannot be read). Rows lead to My
   profile (rebuilt in R5.3b), Notifications (rebuilt in R5.1c) and Password and security (rebuilt in R5.2a).
   Appearance
-  (Device, Light, Dark) and Body weight (kg, lb) are inline and save as they are chosen, one at a
-  time, on the account (CLI-017), so they follow the client to a new phone or the installed app; a
-  refused save puts the control back and says so. Body weight is the starting unit of weigh-ins and
-  the Progress screens only: stored weights stay kilograms (ADR 0009) and the workout player still
-  asks for its own unit (TRN-016). With more than one coach, "Your coaches" switches between them.
+  (Device, Light, Dark) and Weights (kg, lb; "Body weight" until the trainee fix plan's T4b) are inline and
+  save as they are chosen, one at a time, on the account (CLI-017), so they follow the client to a new phone or
+  the installed app; a refused save puts the control back and says so. Weights is the starting unit of
+  weigh-ins, the Progress screens and, once chosen, the workout player where nothing names a unit (TRN-029
+  v3): stored weights stay kilograms (ADR 0009) and nothing is converted. With more than one coach, "Your coaches" switches between them.
   Me follows dark mode (marked `REDESIGNED`), and the install card sits above Sign out.
 - Built in notes plan N4b (CLI-021): under Your coach and the coach's name, the certificate lines the server
   sends, each its sentence on its own row in a `<bdi>`, in quiet text and nothing else (no pill, icon or count),

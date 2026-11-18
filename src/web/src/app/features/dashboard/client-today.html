@@ -163,6 +163,11 @@
       <div class="today-week-skeleton" aria-hidden="true"></div>
     }
 
+    <!-- A trainee of TB Gym's own space who has answered nothing yet (T4b): above the day's card. -->
+    @if (firstRun(); as profile) {
+      <app-today-first-run [profile]="profile" (done)="firstRunDone($event)" />
+    }
+
     @let current = card();
     @if (planEnded() && !loading()) {
       <app-today-renewal [status]="renewal()!" (statusChange)="renewal.set($event)" />

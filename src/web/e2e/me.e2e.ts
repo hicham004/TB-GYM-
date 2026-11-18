@@ -157,7 +157,15 @@ for (const [width, height] of [
       '/account/security',
     );
     await expect(page.getByRole('radio', { name: 'Device' })).toBeChecked();
-    await expect(page.getByRole('radio', { name: 'kg' })).toBeChecked();
+    // One unit for body weight and lifting weights alike (T4b).
+    await expect(
+      page.getByRole('group', { name: 'Weights' }).getByRole('radio', { name: 'kg' }),
+    ).toBeChecked();
+    await expect(
+      page.getByText(
+        'Body weight and lifting weights start in this unit. You can switch inside a workout.',
+      ),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     // One coach: nothing to switch between.
     await expect(page.getByRole('heading', { name: 'Where you train' })).toHaveCount(0);

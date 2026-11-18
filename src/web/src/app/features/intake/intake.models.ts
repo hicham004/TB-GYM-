@@ -618,6 +618,32 @@ export function toUpdateRequest(values: IntakeValues, version: number): UpdateCl
   };
 }
 
+/** The starting weight's boxes, which `toUpdateRequest` never sends: Today's first run fills them with these. */
+const FIRST_RUN_DEFAULTS: IntakeDefaults = { today: '', weightUnit: 'Kilogram' };
+
+/**
+ * What Today's first run sends (trainee fix plan T4b): the whole intake as the profile holds it, with the
+ * goal and the training background picked there stored as the option's words, and the profile's version.
+ * One not picked keeps its saved answer, and every other answer goes back as it is, the health answers a
+ * closed Health step refuses to change and the date of birth a trainee of TB Gym's own space may not empty
+ * included: it is built as My profile builds its request.
+ */
+export function firstRunRequest(
+  profile: ClientIntakeProfile,
+  goal: string | null,
+  background: string | null,
+): UpdateClientIntakeRequest {
+  const saved = valuesFromProfile(profile, FIRST_RUN_DEFAULTS);
+  return toUpdateRequest(
+    {
+      ...saved,
+      goals: goal ?? saved.goals,
+      trainingBackground: background ?? saved.trainingBackground,
+    },
+    profile.version,
+  );
+}
+
 /** The request that finishes setting up, or null while the starting weight is still missing. */
 export function toCompleteRequest(
   values: IntakeValues,

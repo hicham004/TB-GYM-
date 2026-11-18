@@ -121,7 +121,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
       expect(document.activeElement).toBe(host.querySelector('h1'));
       expect(textOf(host.querySelector('h1'))).toBe('House');
       expect(textOf(host.querySelector('.lede'))).toBe(
-        'TB Gym’s own coaching space, where people with no coach sign up to train with TB Gym. Each setting starts empty, and sign-up stays closed until its two settings are filled.',
+        'TB Gym’s own coaching space, where people with no coach sign up to train with TB Gym. Each setting starts empty, and sign-up stays closed until its two settings are filled and its exercise library holds an exercise in use.',
       );
       expect(host.querySelector('a[data-back]')?.getAttribute('href')).toBe('/admin/billing');
       expect(textOf(host.querySelector('a[data-back]'))).toBe('Platform billing');
@@ -146,7 +146,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
       expect(api.getHouse).toHaveBeenCalledTimes(1);
     });
 
-    it('shows where sign-up stands this week: its days, the server’s answer and the two counts', async () => {
+    it('shows where sign-up stands this week: its days, the server’s answer, the three counts and the documents', async () => {
       const { host } = await render();
 
       const signUp = query<HTMLElement>(host, '[data-sign-up]');
@@ -165,8 +165,59 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
       ).toEqual([
         ['Places taken', '8', 'of 23 this week'],
         ['Waiting', '3', 'Email not confirmed yet, or confirmed into a full week'],
+        ['Exercises in use', '12', 'In the house’s exercise library'],
       ]);
+      // After the counts, what someone signing up is asked to accept (T4).
+      expect(signUp.querySelector('.tiles + [data-documents]')).not.toBeNull();
+      expect(textOf(signUp.querySelector('[data-documents]'))).toBe(
+        'People who sign up are asked to accept 2 documents.',
+      );
     });
+
+    it('says the empty exercise library keeps sign-up closed once both settings are filled (T4)', async () => {
+      const emptyLibrary = () => {
+        const house = houseAdmin();
+        return {
+          ...house,
+          signUp: { ...house.signUp!, status: 'Closed' as const, exercisesInUse: 0 },
+        };
+      };
+      const { host } = await render({}, emptyLibrary);
+
+      const signUp = query<HTMLElement>(host, '[data-sign-up]');
+      expect(textOf(signUp.querySelector('app-status-pill'))).toBe('Closed');
+      expect(textOf(signUp.querySelector('[data-sign-up-line]'))).toBe(
+        'The exercise library is empty, so sign-up stays closed.',
+      );
+      expect(textOf(signUp.querySelector('app-stat-tile:last-child .value'))).toBe('0');
+    });
+
+    it('names the settings and the empty exercise library when both keep sign-up closed (T4)', async () => {
+      const nothingYet = () => {
+        const house = emptyHouse();
+        return { ...house, signUp: { ...house.signUp!, exercisesInUse: 0 } };
+      };
+      const { host } = await render({}, nothingYet);
+
+      expect(textOf(host.querySelector('[data-sign-up-line]'))).toBe(
+        'Sign-up opens once new sign-ups a week is above 0 and the youngest age is filled. The exercise library is empty, so sign-up stays closed.',
+      );
+    });
+
+    for (const [documentsToAccept, line] of [
+      [1, 'People who sign up are asked to accept 1 document.'],
+      [0, 'No document is published for people who sign up, so they are asked for none.'],
+    ] as const) {
+      it(`says what someone signing up is asked to accept with ${documentsToAccept} published (T4)`, async () => {
+        const documents = () => {
+          const house = houseAdmin();
+          return { ...house, signUp: { ...house.signUp!, documentsToAccept } };
+        };
+        const { host } = await render({}, documents);
+
+        expect(textOf(host.querySelector('[data-documents]'))).toBe(line);
+      });
+    }
 
     it('lists each setting with its value, who changed it on the house’s clock, and a Change named for it', async () => {
       const { host } = await render();
@@ -820,7 +871,13 @@ describe('PlatformHouseApi (notes plan N9a2)', () => {
     request.flush(
       houseAdmin({
         settings: [houseSetting({ version: '3' })],
-        signUp: { ...houseAdmin().signUp!, signUpsThisWeek: '8', waitingForConfirmation: '3' },
+        signUp: {
+          ...houseAdmin().signUp!,
+          signUpsThisWeek: '8',
+          waitingForConfirmation: '3',
+          exercisesInUse: '4',
+          documentsToAccept: '2',
+        },
       }),
     );
 
@@ -829,6 +886,8 @@ describe('PlatformHouseApi (notes plan N9a2)', () => {
     expect(house.settings[0].version).toBe(3);
     expect(house.signUp?.signUpsThisWeek).toBe(8);
     expect(house.signUp?.waitingForConfirmation).toBe(3);
+    expect(house.signUp?.exercisesInUse).toBe(4);
+    expect(house.signUp?.documentsToAccept).toBe(2);
   });
 
   it('puts one setting at the version read, with null to empty it', async () => {

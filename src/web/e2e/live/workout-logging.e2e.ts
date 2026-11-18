@@ -81,6 +81,19 @@ async function signInWithOpenWorkout(page: LivePage) {
   return null;
 }
 
+/** The client's own kg or lb, and whether they ever chose it (CLI-017, T4a). */
+async function ownUnit(
+  page: LivePage,
+): Promise<{ preferredWeightUnit: string; weightUnitChosen: boolean }> {
+  return (
+    await api<{ preferredWeightUnit: string; weightUnitChosen: boolean }>(
+      page,
+      'GET',
+      '/api/auth/me',
+    )
+  ).body;
+}
+
 async function readWorkout(page: LivePage, tenantId: string, sessionId: string) {
   const today = await api<TodayView>(page, 'GET', '/api/training/me/today', { tenantId });
   return today.body.workouts.find((item) => item.sessionId === sessionId)!;
@@ -318,46 +331,62 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
   });
 
   await test.step('Choosing lb then kg changes no set and blocks nothing (CLIENT-1)', async () => {
-    // A fresh page first, so no typed draft of ours is pending: the choice alone is under test.
-    const current = await readWorkout(page, tenantId, workout.sessionId);
-    const loaded = current.exercises.findIndex(
-      (item) =>
-        !item.wasSubstituted &&
-        item.sets.some(
-          (set) =>
-            !set.isCompleted &&
-            set.prescribedLoad !== null &&
-            set.prescribedLoadUnit === 'Kilogram',
-        ),
-    );
-    await openPlayer();
-    if (loaded >= 0) {
-      for (let i = 0; i < loaded; i++) {
-        await page.getByRole('button', { name: /Next exercise/ }).click();
-      }
-      const sets = current.exercises[loaded].sets;
-      const open = sets.findIndex((set) => !set.isCompleted && set.prescribedLoad !== null);
-      const input = setCard(open).getByRole('spinbutton', { name: 'Actual load', exact: true });
-      await expect(input).toHaveValue(String(sets[open].prescribedLoad));
-      await page.getByRole('radio', { name: 'lb' }).click();
-      // Nothing is converted: the coach's kilograms wait for the client's own pounds, and it says so.
-      await expect(input).toHaveValue('');
-      await expect(page.locator('.unit-note')).toHaveText(
-        'Your coach set these loads in kg. Type what you lift in lb.',
+    // The first unit picked in a workout becomes the account's while none was chosen (TRN-029 v3), so
+    // the step puts the unit back at the end; the account stays marked as having chosen one (T4a).
+    const account = await ownUnit(page);
+    try {
+      // A fresh page first, so no typed draft of ours is pending: the choice alone is under test.
+      const current = await readWorkout(page, tenantId, workout.sessionId);
+      const loaded = current.exercises.findIndex(
+        (item) =>
+          !item.wasSubstituted &&
+          item.sets.some(
+            (set) =>
+              !set.isCompleted &&
+              set.prescribedLoad !== null &&
+              set.prescribedLoadUnit === 'Kilogram',
+          ),
       );
-      await expect(setCard(open).locator('.set-step label span').first()).toHaveText('Load (lb)');
-      await page.getByRole('radio', { name: 'kg' }).click();
-      await expect(input).toHaveValue(String(sets[open].prescribedLoad));
-    } else {
-      await page.getByRole('radio', { name: 'lb' }).click();
-      await page.getByRole('radio', { name: 'kg' }).click();
+      await openPlayer();
+      if (loaded >= 0) {
+        for (let i = 0; i < loaded; i++) {
+          await page.getByRole('button', { name: /Next exercise/ }).click();
+        }
+        const sets = current.exercises[loaded].sets;
+        const open = sets.findIndex((set) => !set.isCompleted && set.prescribedLoad !== null);
+        const input = setCard(open).getByRole('spinbutton', { name: 'Actual load', exact: true });
+        await expect(input).toHaveValue(String(sets[open].prescribedLoad));
+        await page.getByRole('radio', { name: 'lb' }).click();
+        // Nothing is converted: the coach's kilograms wait for the client's own pounds, and it says so.
+        await expect(input).toHaveValue('');
+        await expect(page.locator('.unit-note')).toHaveText(
+          'Your coach set these loads in kg. Type what you lift in lb.',
+        );
+        await expect(setCard(open).locator('.set-step label span').first()).toHaveText('Load (lb)');
+        if (!account.weightUnitChosen) {
+          await expect
+            .poll(() => ownUnit(page))
+            .toMatchObject({ preferredWeightUnit: 'Pound', weightUnitChosen: true });
+        }
+        await page.getByRole('radio', { name: 'kg' }).click();
+        await expect(input).toHaveValue(String(sets[open].prescribedLoad));
+      } else {
+        await page.getByRole('radio', { name: 'lb' }).click();
+        await page.getByRole('radio', { name: 'kg' }).click();
+      }
+      await page.getByRole('button', { name: 'Finish workout' }).click();
+      await expect(page.locator('.finish-confirmation')).toContainText('Finish workout?');
+      await expect(page.locator('#training-error-summary')).not.toContainText(
+        'Save every edited set',
+      );
+      await page.getByRole('button', { name: 'Keep training' }).click();
+    } finally {
+      if (!account.weightUnitChosen) {
+        await api(page, 'PUT', '/api/auth/me/weight-unit', {
+          body: { unit: account.preferredWeightUnit },
+        });
+      }
     }
-    await page.getByRole('button', { name: 'Finish workout' }).click();
-    await expect(page.locator('.finish-confirmation')).toContainText('Finish workout?');
-    await expect(page.locator('#training-error-summary')).not.toContainText(
-      'Save every edited set',
-    );
-    await page.getByRole('button', { name: 'Keep training' }).click();
   });
 
   await test.step('Another phone logs first: the page reads the workout again and logs (CLIENT-3)', async () => {

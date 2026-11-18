@@ -13,6 +13,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth.store';
 import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
 import { AuthFrame } from '../auth/auth-frame';
 import { TrainApi } from './train-api';
@@ -20,10 +21,11 @@ import { fullSentence, houseClock, houseMembership, type TrainSignUp } from './t
 
 /**
  * `/train` (notes plan N9a2): TB Gym's own coaching, for people with no coach, and where its sign-up
- * stands this week. Open, it offers one button to the form; full, it says when it opens again; closed,
- * it says so and nothing about the house. The server decides each (CLI-024); the page only reads it.
- * Search engines are told to leave it out while sign-up is closed (the row's default), and it counts no
- * visit: it never starts the website's analytics.
+ * stands this week. Open, it says what Free gives (T4) and offers one button to the form; full, it says
+ * when it opens again; closed, it says so and nothing about the house. The server decides each
+ * (CLI-024); the page only reads it. Full or closed, it offers the website's WhatsApp link when one is
+ * set (T4). Search engines are told to leave it out while sign-up is closed (the row's default), and it
+ * counts no visit: it reads the website's settings for that link alone and never starts its analytics.
  */
 @Component({
   selector: 'app-train',
@@ -37,6 +39,7 @@ export class Train {
   private readonly auth = inject(AuthStore);
   private readonly meta = inject(Meta);
   private readonly tenants = inject(TenantStore);
+  private readonly website = inject(WebsiteSettingsStore);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -47,6 +50,8 @@ export class Train {
   protected readonly signUp = signal<TrainSignUp | null>(null);
   /** Who at TB Gym can see what a trainee logs (D6), under the offer. */
   protected readonly coachSees = TB_GYM_COACH_SEES;
+  /** The website's WhatsApp link, none while no number is set; asked for only while full or closed. */
+  protected readonly whatsAppLink = this.website.whatsAppLink;
   /** A session that ended by itself is a visitor's to the server, so the page treats it as one. */
   protected readonly signedIn = computed(() => this.auth.user() !== null && !this.auth.ended());
   protected readonly full = computed(() =>
@@ -70,6 +75,7 @@ export class Train {
       this.state.set('ready');
       if (signUp.status === 'Closed') this.leaveOutOfSearch();
       else this.backInSearch();
+      if (signUp.status !== 'Open') void this.website.read();
     } catch {
       if (this.destroyRef.destroyed) return;
       // Kept on screen during a retry: only a first read that fails shows the failure.

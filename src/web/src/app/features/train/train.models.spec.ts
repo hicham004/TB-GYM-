@@ -5,6 +5,7 @@ import type { TraineeSignUpStatusView } from '../../core/api/generated';
 import {
   ageSentence,
   birthDateReasons,
+  birthHelpSentence,
   CLOSED_SIGN_UP,
   fullSentence,
   houseClock,
@@ -234,6 +235,18 @@ describe('the sign-up’s sentences', () => {
   it('names the house’s age when it has one, and no age when it has none', () => {
     expect(ageSentence(19)).toBe('Sign-up is open to people aged 19 or older.');
     expect(ageSentence(null)).toBe('Sign-up is not open to people of your age.');
+  });
+
+  it('helps with the date of birth by the house’s age before sending, in the refusal’s words (T4)', () => {
+    expect(birthHelpSentence(19)).toBe(
+      'Sign-up is open to people aged 19 or older. For example, 27 3 1990.',
+    );
+    expect(birthHelpSentence(19).startsWith(ageSentence(19))).toBe(true);
+    expect(birthHelpSentence(21)).toBe(
+      'Sign-up is open to people aged 21 or older. For example, 27 3 1990.',
+    );
+    // No age known: the example alone, never the refusal's "not open to people of your age".
+    expect(birthHelpSentence(null)).toBe('For example, 27 3 1990.');
   });
 });
 

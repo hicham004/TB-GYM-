@@ -153,24 +153,51 @@ describe('workout set drafts', () => {
     expect(drafts['set-2']).toMatchObject({ actualLoad: 97.5, dirty: true });
   });
 
-  it('starts the kg or lb choice on the coach’s unit, else last time’s, else on neither', () => {
+  /** TRN-029 v3: the order the choice starts in when no tap in this workout chose a unit. */
+  it('starts the kg or lb choice on the coach’s unit, else the last load logged, else last time’s, else the account’s, else on neither', () => {
     const day = trainingDay();
     const workout = day.workouts[0];
-    expect(startingWorkoutUnit(workout, reconcileWorkoutSetDrafts(day, {}))).toBe('Kilogram');
-
     const exercise = workout.exercises[0];
-    exercise.sets = exercise.sets.map((set) => ({
+    const starting = (account: 'Kilogram' | 'Pound' | null = null) =>
+      startingWorkoutUnit(workout, reconcileWorkoutSetDrafts(day, {}), account);
+    const logged = (
+      set: ClientSetView,
+      load: number | null,
+      unit: 'Kilogram' | 'Pound' | null,
+    ) => ({
+      ...set,
+      isCompleted: true,
+      actualRepetitions: 8,
+      actualLoad: load,
+      actualLoadUnit: unit,
+    });
+
+    // The coach's unit wins over a load logged in the other one and over the account's.
+    exercise.sets[0] = logged(exercise.sets[0], 225, 'Pound');
+    expect(starting('Pound')).toBe('Kilogram');
+
+    exercise.sets = [1, 2, 3, 4].map(setView).map((set) => ({
       ...set,
       prescribedLoad: null,
       prescribedLoadUnit: null,
       actualLoadUnit: null,
     }));
-    expect(startingWorkoutUnit(workout, reconcileWorkoutSetDrafts(day, {}))).toBeNull();
+    // Nothing names a unit: the account's, once chosen, else neither (TRN-016).
+    expect(starting()).toBeNull();
+    expect(starting('Pound')).toBe('Pound');
 
     exercise.previousPerformance = lastTime([
       { position: 2, repetitions: 8, load: 135, loadUnit: 'Pound', rpe: 8 },
     ]);
-    expect(startingWorkoutUnit(workout, reconcileWorkoutSetDrafts(day, {}))).toBe('Pound');
+    expect(starting('Kilogram')).toBe('Pound');
+
+    // A load logged in this workout wins over last time’s: the last one in the sets’ order, and a set
+    // logged with no load names no unit.
+    exercise.sets[0] = logged(exercise.sets[0], 140, 'Pound');
+    exercise.sets[2] = logged(exercise.sets[2], 60, 'Kilogram');
+    exercise.sets[3] = logged(exercise.sets[3], null, null);
+    expect(starting()).toBe('Kilogram');
+    expect(starting('Pound')).toBe('Kilogram');
   });
 
   it('reads last time’s set by its position, not its place in the list', () => {

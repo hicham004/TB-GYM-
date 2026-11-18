@@ -285,21 +285,27 @@ export function previousSetFor(
 }
 
 /**
- * The unit the workout's kg/lb choice starts on: the coach's, else the one last time's loads
- * brought into the drafts. With neither the choice starts empty, never on a guess (TRN-016).
+ * The unit the workout's kg/lb choice starts on (TRN-029 v3), when no tap in this workout chose one:
+ * the coach's, else the unit of the last load logged in this workout (by the sets' order, since a set
+ * carries no time), else the one last time's loads brought into the drafts, else the account's unit
+ * when the person chose it (`accountUnit`). With none of them the choice starts empty, never on a
+ * guess (TRN-016).
  */
 export function startingWorkoutUnit(
   workout: ClientWorkoutView,
   drafts: WorkoutSetDrafts,
+  accountUnit: TrainingLoadUnit | null = null,
 ): TrainingLoadUnit | null {
   const sets = workout.exercises.flatMap((exercise) => exercise.sets);
   return (
     sets.find((set) => set.prescribedLoadUnit)?.prescribedLoadUnit ??
+    sets.filter((set) => set.isCompleted && set.actualLoad != null && set.actualLoadUnit).at(-1)
+      ?.actualLoadUnit ??
     sets
       .filter((set) => !set.isCompleted && set.performanceId)
       .map((set) => drafts[set.performanceId!])
       .find((draft) => draft?.actualLoad != null && draft.actualLoadUnit)?.actualLoadUnit ??
-    null
+    accountUnit
   );
 }
 

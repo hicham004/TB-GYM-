@@ -219,6 +219,7 @@ describe('a refusal of a workout of one’s own', () => {
     const codes: [string, ReturnType<typeof ownRefusal>][] = [
       ['own_workout_in_progress', 'in-progress'],
       ['own_workout_daily_limit', 'daily-limit'],
+      ['exercise_library_empty', 'library-empty'],
       ['own_workout_nothing_to_copy', 'nothing-to-copy'],
       ['own_exercise_has_note', 'has-note'],
       ['own_workout_limit', 'limit'],
@@ -257,6 +258,21 @@ describe('a refusal of a workout of one’s own', () => {
     );
     expect(startRefusalWords(refused(404))).toBe(
       'Workouts of your own are for people who train with TB Gym.',
+    );
+  });
+
+  it('says in its own words that TB Gym’s exercise library is empty, never the server’s sentence (T4)', () => {
+    expect(
+      startRefusalWords(
+        refused(
+          409,
+          'exercise_library_empty',
+          "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back soon.",
+        ),
+      ),
+    ).toBe('TB Gym hasn’t added any exercises yet, so there is nothing to log. Check back soon.');
+    expect(startRefusalWords(refused(409, 'exercise_library_empty', 'Something else.'))).toBe(
+      'TB Gym hasn’t added any exercises yet, so there is nothing to log. Check back soon.',
     );
   });
 

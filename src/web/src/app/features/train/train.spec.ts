@@ -50,11 +50,15 @@ const membership = (tenantId: string, tenantName: string, isHouse = false): Tena
 const COACHED = membership('space-coach', 'Northside Coaching');
 const HOUSE = membership('space-house', 'Juniper Yard', true);
 
+/** The wa.me link the website's settings give for a WhatsApp number that is set. */
+const WHATSAPP = 'https://wa.me/96170123456';
+
 /**
  * The page as someone opens it: the status read answers `answer` (each read, unless a function says
  * otherwise), `user` is who is signed in, and the device's clock is `device` (the house's own unless said).
  * `memberships` are the person's spaces as the page finds them, `selected` the one chosen, and `after`
- * what reading them again gives.
+ * what reading them again gives. `whatsApp` is the link the website's settings give once read, and `held`
+ * the one the shared store already holds on arrival (as after the homepage read it).
  */
 async function render(
   answer: TrainSignUp | (() => Observable<TrainSignUp>) = OPEN,
@@ -65,6 +69,8 @@ async function render(
     memberships?: TenantMembership[];
     selected?: string | null;
     after?: TenantMembership[] | 'fails';
+    whatsApp?: string | null;
+    held?: string | null;
   } = {},
 ) {
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
@@ -72,7 +78,15 @@ async function render(
   } as Intl.ResolvedDateTimeFormatOptions);
   const status = vi.fn(typeof answer === 'function' ? answer : () => of(answer));
   const analytics = { start: vi.fn(), pageview: vi.fn() };
-  const settings = { load: vi.fn(() => Promise.resolve()) };
+  const whatsAppLink = signal<string | null>(visit.held ?? null);
+  const settings = {
+    whatsAppLink,
+    load: vi.fn(() => Promise.resolve()),
+    read: vi.fn(() => {
+      whatsAppLink.set(visit.whatsApp ?? null);
+      return Promise.resolve();
+    }),
+  };
   const memberships = signal<TenantMembership[]>(visit.memberships ?? []);
   const selected = signal<string | null>(visit.selected ?? null);
   const tenants = {
@@ -195,7 +209,10 @@ describe('Train', () => {
       'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
     );
     expect(sees.closest('.auth-lead')).toBeNull();
-    expect(query(host, '[data-status]').firstElementChild).toBe(sees);
+    // What Free gives comes first, then who sees it (T4).
+    const offer = query(host, '[data-status]').firstElementChild;
+    expect(offer?.matches('ul[data-offer]')).toBe(true);
+    expect(offer?.nextElementSibling).toBe(sees);
     expect(links(host)).toEqual([
       ['Create your account', '/train/sign-up'],
       ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain'],
@@ -514,15 +531,155 @@ describe('Train', () => {
     expect(robots()).toEqual([own]);
   });
 
-  it('counts no visit: it never reads the website’s settings or starts its analytics', async () => {
-    for (const answer of [OPEN, FULL, CLOSED_SIGN_UP]) {
-      const { analytics, settings } = await render(answer);
+  it('counts no visit: it reads the website’s settings only while full or closed, and never starts analytics', async () => {
+    for (const [answer, reads] of [
+      [OPEN, 0],
+      [{ ...OPEN, caller: 'Waiting' as const }, 0],
+      [FULL, 1],
+      [CLOSED_SIGN_UP, 1],
+    ] as const) {
+      const { analytics, settings } = await render(answer, { whatsApp: WHATSAPP });
 
+      expect(settings.read, answer.status).toHaveBeenCalledTimes(reads);
       expect(settings.load).not.toHaveBeenCalled();
       expect(analytics.start).not.toHaveBeenCalled();
       expect(analytics.pageview).not.toHaveBeenCalled();
       TestBed.resetTestingModule();
     }
     expect(document.head.querySelector('script[data-analytics]')).toBeNull();
+  });
+
+  // Trainee fix plan T4, build 3: what Free gives, said only where there is a place to take.
+  describe('what Free gives', () => {
+    const OFFER = [
+      'Exercises to pick from, with a demo where TB Gym has one.',
+      'Log every set, with last time’s numbers beside it.',
+      'Your history and records, kept for you.',
+    ];
+    const offerOf = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('[data-offer] li')).map((line) => textOf(line));
+    /** The notes in order: the clock's two lines by their kind, any other by its words. */
+    const notesOf = (host: HTMLElement) =>
+      Array.from(query(host, '.auth-notes').children).map((note) =>
+        note.hasAttribute('data-clock')
+          ? 'clock'
+          : note.hasAttribute('data-abroad')
+            ? 'abroad'
+            : textOf(note),
+      );
+
+    it('lists three lines while open, then who sees what is logged, with the clock last', async () => {
+      const { host } = await render(OPEN, { device: 'UTC' });
+
+      expect(query(host, 'ul[data-offer]').getAttribute('role')).toBe('list');
+      expect(offerOf(host)).toEqual(OFFER);
+      const stack = Array.from(query(host, '[data-status]').children);
+      const at = (selector: string) => stack.findIndex((child) => child.matches(selector));
+      expect(at('[data-offer]')).toBe(0);
+      expect(at('[data-who-sees]')).toBe(1);
+      expect(at('.auth-notes')).toBe(stack.length - 1);
+      // The clock and its line for a device abroad end the page, together.
+      expect(notesOf(host)).toEqual(['Creating an account is free.', 'clock', 'abroad']);
+      // Nothing about paid plans or prices: those are the house's offers, and they are switched off.
+      expect(query(host, '.auth__content').textContent).not.toMatch(
+        /\b(plans?|prices?|paid|pay)\b|\$/i,
+      );
+    });
+
+    it('lists them for someone signed in, and for someone waiting while a place is open', async () => {
+      for (const answer of [OPEN, { ...OPEN, caller: 'Waiting' as const }]) {
+        const { host } = await render(answer, { user: MEMBER });
+
+        expect(offerOf(host)).toEqual(OFFER);
+        expect(notesOf(host)).toEqual(['clock']);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('lists none while full or closed, nor to someone already training with TB Gym', async () => {
+      for (const [answer, user] of [
+        [FULL, null],
+        [{ ...FULL, caller: 'Waiting' as const }, MEMBER],
+        [CLOSED_SIGN_UP, null],
+        [{ ...OPEN, caller: 'Joined' as const }, MEMBER],
+        [{ ...FULL, caller: 'Joined' as const }, MEMBER],
+      ] as const) {
+        const { host } = await render(answer, { user });
+
+        expect(host.querySelector('[data-offer]'), `${answer.status} ${answer.caller}`).toBeNull();
+        expect(host.textContent).not.toContain('Log every set');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('keeps the clock last while full too', async () => {
+      const { host } = await render(FULL, { device: 'UTC' });
+
+      expect(notesOf(host)).toEqual(['Creating an account is free.', 'clock', 'abroad']);
+    });
+  });
+
+  // Trainee fix plan T4, build 3: a way to write to TB Gym while there is no place to take.
+  describe('Write to us on WhatsApp', () => {
+    const whatsApp = (host: HTMLElement) =>
+      host.querySelector<HTMLAnchorElement>('[data-whatsapp] a');
+
+    it('ends the closed page with the website’s WhatsApp link, opened in a new tab', async () => {
+      const { host } = await render(CLOSED_SIGN_UP, { whatsApp: WHATSAPP });
+
+      const link = whatsApp(host);
+      expect(textOf(link)).toBe('Write to us on WhatsApp');
+      expect(link?.getAttribute('href')).toBe(WHATSAPP);
+      expect(link?.getAttribute('target')).toBe('_blank');
+      expect(link?.getAttribute('rel')).toBe('noopener');
+      expect(query(host, '[data-closed]').lastElementChild).toBe(link?.parentElement);
+      expect(links(host)).toEqual([
+        ['Sign in', '/auth/sign-in'],
+        ['Write to us on WhatsApp', WHATSAPP],
+      ]);
+    });
+
+    it('ends the full page with it, after the clock, for a visitor and for someone signed in or waiting', async () => {
+      for (const [user, caller] of [
+        [null, null],
+        [MEMBER, null],
+        [MEMBER, 'Waiting'],
+      ] as const) {
+        const { host } = await render({ ...FULL, caller }, { user, whatsApp: WHATSAPP });
+
+        const link = whatsApp(host);
+        expect(link?.getAttribute('href'), `${user?.id} ${caller}`).toBe(WHATSAPP);
+        const stack = query(host, '[data-status="Full"]');
+        expect(stack.lastElementChild).toBe(link?.parentElement);
+        expect(link?.parentElement?.previousElementSibling?.classList).toContain('auth-notes');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('is offered nowhere while open, to someone already training with TB Gym, or with no number set', async () => {
+      for (const [answer, visit] of [
+        // The store may already hold the link (the homepage read it): the page's own guard keeps it away.
+        [OPEN, { whatsApp: WHATSAPP, held: WHATSAPP }],
+        [
+          { ...OPEN, caller: 'Waiting' as const },
+          { user: MEMBER, whatsApp: WHATSAPP, held: WHATSAPP },
+        ],
+        [
+          { ...FULL, caller: 'Joined' as const },
+          { user: MEMBER, whatsApp: WHATSAPP, held: WHATSAPP },
+        ],
+        [FULL, { whatsApp: null }],
+        [CLOSED_SIGN_UP, { whatsApp: null }],
+      ] as const) {
+        const { host } = await render(answer, visit);
+
+        expect(
+          host.querySelector('[data-whatsapp]'),
+          `${answer.status} ${answer.caller}`,
+        ).toBeNull();
+        expect(host.textContent).not.toContain('WhatsApp');
+        TestBed.resetTestingModule();
+      }
+    });
   });
 });

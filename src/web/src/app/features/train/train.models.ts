@@ -90,13 +90,20 @@ export function onceAWeekSentence(opensAgainOn: string | null, locale: string): 
 }
 
 /**
- * The refusal when a date of birth is under the house's age. The number is the house's setting; the
- * sentence a form shows beside the box before anything is sent is the lawyer's, so none is shown.
+ * The refusal when a date of birth is under the house's age, the number being the house's setting.
+ * With a number it also opens the date field's help (`birthHelpSentence`, T4), so the form says the age
+ * before anything is sent in the same words it refuses with.
  */
 export function ageSentence(minimumAge: number | null): string {
   return minimumAge === null
     ? $localize`Sign-up is not open to people of your age.`
     : $localize`Sign-up is open to people aged ${minimumAge}:age: or older.`;
+}
+
+/** The date field's help: the house's age when the status read names one, then how to write the date. */
+export function birthHelpSentence(minimumAge: number | null): string {
+  const example = $localize`For example, 27 3 1990.`;
+  return minimumAge === null ? example : `${ageSentence(minimumAge)} ${example}`;
 }
 
 /** The house's clock, and whether this device reads another one right now. */

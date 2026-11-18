@@ -18,6 +18,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import type { ClientSelfProfile } from '../../core/api/api.models';
 import {
   ClientSelfStore,
   type ClientVoice,
@@ -50,6 +51,7 @@ import { OPEN_MOMENT, PLAYER_PRELOAD, revealInto, revealTarget, whenIdle } from 
 import { mapRenewalStatus, type RenewalStatus } from './renewal.models';
 import { TodayAlso } from './today-also';
 import { TodayCoachMessage } from './today-coach-message';
+import { firstRunClosedHere, TodayFirstRun } from './today-first-run';
 import { riseTodaySteps, type TodayStep } from './today-moment';
 import { TodayRenewal } from './today-renewal';
 import { mapTrainingWeek, trainingCard, weekDayDone, type TrainingWeek } from './today.models';
@@ -76,6 +78,7 @@ import { mapTrainingWeek, trainingCard, weekDayDone, type TrainingWeek } from '.
     StatusLabel,
     TodayAlso,
     TodayCoachMessage,
+    TodayFirstRun,
     TodayRenewal,
   ],
   templateUrl: './client-today.html',
@@ -130,6 +133,22 @@ export class ClientToday {
   protected readonly coachedByTheHouse = computed(
     () => this.houseTrainee() && !this.selfDirected(),
   );
+  /** The own profile this visit read, for the first run's card. */
+  private readonly ownProfile = signal<ClientSelfProfile | null>(null);
+  /** The first run was put away: on this device ("Not now", a unit alone) or in this visit. */
+  private readonly firstRunClosed = signal(false);
+  /**
+   * Three quick questions above the day's card for a trainee of TB Gym's own space, Max included, while
+   * their profile is not started (trainee fix plan T4b); never for a coach's client.
+   */
+  protected readonly firstRun = computed(() => {
+    const profile = this.ownProfile();
+    return this.houseTrainee() &&
+      profile?.onboardingStatus === 'NotStarted' &&
+      !this.firstRunClosed()
+      ? profile
+      : null;
+  });
   /** The client's own profile could not be read: nobody's coach is named, since it may be a trainee. */
   protected readonly selfUnknown = signal(false);
   /**
@@ -249,9 +268,12 @@ export class ClientToday {
   /** The week and the day's card, drawn in one frame once both have answered. */
   protected readonly coreDrawn = drawnTogether(
     () => this.trainingAnswered(),
+    // The profile too (T4b): it decides whether the first run's card stands above the day's card, which
+    // must not arrive after it and push it down; the patience still bounds a slow profile.
     () =>
       this.trainingAnswered() &&
       !this.trainingLoading() &&
+      this.profileAnswered() &&
       (this.week() !== null || this.weekFailed()),
   );
   /** Also today and the coach's message, drawn below once they and everything above have answered. */
@@ -300,6 +322,8 @@ export class ClientToday {
       this.coachName.set(null);
       this.selfDirected.set(false);
       this.houseTrainee.set(false);
+      this.ownProfile.set(null);
+      this.firstRunClosed.set(false);
       this.selfUnknown.set(false);
       this.voice.set('unknown');
       this.coachLoading.set(true);
@@ -432,6 +456,14 @@ export class ClientToday {
     return trainingReadAccessLabel(reason, this.voice());
   }
 
+  /** The first run's card has gone, with the profile as it now stands when it has one. */
+  protected firstRunDone(profile: ClientSelfProfile | null): void {
+    if (profile) this.ownProfile.set(profile);
+    this.firstRunClosed.set(true);
+    // Its buttons have gone with it: focus moves to the day's card, or to the page's heading.
+    setTimeout(() => (this.trainingHeading() ?? this.heading())?.nativeElement.focus());
+  }
+
   protected async retry(): Promise<void> {
     // The day's read, and the profile's again when it was the one that failed (T3).
     await Promise.all([this.load(), this.selfUnknown() ? this.loadCoach(true) : undefined]);
@@ -505,6 +537,8 @@ export class ClientToday {
         if (owner.current) {
           this.voice.set(voiceOf(self));
           this.houseTrainee.set(self.selfDirected === true);
+          this.ownProfile.set(self);
+          this.firstRunClosed.set(firstRunClosedHere(this.auth.user()?.id));
         }
         if (self.selfDirected === true && self.coachedByTheHouse !== true) {
           if (owner.current) this.selfDirected.set(true);
@@ -566,6 +600,8 @@ export class ClientToday {
     this.coachName.set(null);
     this.selfDirected.set(false);
     this.houseTrainee.set(false);
+    this.ownProfile.set(null);
+    this.firstRunClosed.set(false);
     this.selfUnknown.set(false);
     this.voice.set('unknown');
     this.coachLoading.set(true);

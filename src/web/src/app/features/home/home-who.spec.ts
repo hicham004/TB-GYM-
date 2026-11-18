@@ -105,8 +105,9 @@ describe('HomeWho', () => {
   });
 
   // Notes plan N9a2: true of a coach's clients, now that people with no coach can sign up with TB Gym
-  // itself; the homepage still offers that sign-up nowhere.
-  it('says clients join by invitation from their coach, promising nothing about a public sign-up and linking nowhere to /train', async () => {
+  // itself. That sign-up is offered from the finale's foot alone, while it is not closed (D7, see
+  // home-finale.spec and home.spec), never from who it's for.
+  it('says clients join by invitation from their coach, promising nothing about a public sign-up and leaving the link to /train to the foot', async () => {
     for (const inputs of [{}, { signedIn: true }, { page: '/about', signedIn: false }]) {
       const { host } = await render(null, inputs);
 

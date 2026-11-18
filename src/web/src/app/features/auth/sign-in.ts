@@ -19,6 +19,7 @@ import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { Control, Field } from '../../ui/field';
 import { PasswordReveal } from '../../ui/password-reveal';
+import { TrainSignUpOpen } from '../train/train-open';
 import { AuthFrame } from './auth-frame';
 import { emailReasons, requiredReason } from './auth-reasons';
 import { ConfirmationLinkResend } from './confirmation-link-resend';
@@ -45,6 +46,7 @@ export class SignIn implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly trainSignUp = inject(TrainSignUpOpen);
   private readonly summary = viewChild.required<ElementRef<HTMLElement>>('summary');
 
   protected readonly attempt = new FormAttempt();
@@ -61,6 +63,11 @@ export class SignIn implements OnInit {
    * lose what was typed. Once the app is live it submits.
    */
   protected readonly live = signal(false);
+  /**
+   * TB Gym's own sign-up is open or full (D7), so the last note offers it. Asked once the app is live,
+   * never while building: the page is drawn without the note, and gains it in the browser.
+   */
+  protected readonly trainOpen = signal(false);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly needsConfirmation = signal(false);
@@ -73,7 +80,10 @@ export class SignIn implements OnInit {
   });
 
   constructor() {
-    afterNextRender(() => this.live.set(true));
+    afterNextRender(() => {
+      this.live.set(true);
+      void this.trainSignUp.read().then((open) => this.trainOpen.set(open));
+    });
   }
 
   /**

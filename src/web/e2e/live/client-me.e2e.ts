@@ -11,8 +11,8 @@ import {
 } from './support';
 
 /**
- * Me against a live API (M8, CLI-017): Appearance and Body weight save on the account and follow
- * the client to another signed-in browser; notification settings refuse a stale save; a password
+ * Me against a live API (M8, CLI-017): Appearance and Weights (kg or lb) save on the account and
+ * follow the client to another signed-in browser; notification settings refuse a stale save; a password
  * change works and "Sign out everywhere" ends the other browser's session. Every change is put back
  * at the end (in a finally), so a rerun starts from the demo's own state.
  *
@@ -45,7 +45,7 @@ test('My plan reads the plan the coach sold, from the coach’s own catalog', as
   await expect(page.locator('main')).not.toContainText(/USD|paid/i);
 });
 
-test('Appearance and Body weight are saved on the account and followed elsewhere', async ({
+test('Appearance and Weights are saved on the account and followed elsewhere', async ({
   page,
   browser,
 }) => {
@@ -80,6 +80,7 @@ test('Appearance and Body weight are saved on the account and followed elsewhere
     await expect(second.getByRole('radio', { name: 'Dark' })).toBeChecked();
     await other.close();
 
+    await expect(page.getByRole('group', { name: 'Weights' })).toBeVisible();
     await page.getByRole('radio', { name: 'lb' }).click();
     await expect
       .poll(

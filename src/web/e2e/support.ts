@@ -66,6 +66,21 @@ const hubHandlers: Record<string, Handler> = {
 /** The website's settings as a deployment with no WhatsApp number and no analytics answers them. */
 export const NO_WEBSITE_SETTINGS = { whatsAppNumber: null, analytics: { script: null } };
 
+/**
+ * `GET /api/auth/register/trainee` while the house's sign-up is closed, as the server answers it: nothing more.
+ * The homepage and sign-in ask it once they are live (T4b, D7) and draw their "Train with TB Gym" link only
+ * when it is not Closed, so every page answers Closed unless its test says otherwise.
+ */
+export const TRAIN_SIGN_UP_CLOSED = {
+  status: 'Closed',
+  workspaceName: null,
+  timeZoneId: null,
+  minimumAge: null,
+  opensAgainOn: null,
+  formStamp: null,
+  callerSignUp: null,
+};
+
 /** A visitor with no session: the shell renders its public navigation. */
 export async function mockSignedOut(
   page: Page,
@@ -81,6 +96,7 @@ export async function mockSignedOut(
     'GET /api/website/contact-form': (route) => json(route, 200, { stamp: 'e2e-stamp' }),
     // Registration and an invitation ask what to accept (audit INV-3): nothing is published here.
     'GET /api/legal/documents/to-accept': (route) => json(route, 200, []),
+    'GET /api/auth/register/trainee': (route) => json(route, 200, TRAIN_SIGN_UP_CLOSED),
     ...extra,
   });
 }
@@ -105,6 +121,9 @@ export const SIGNED_IN_USER = {
   displayName: 'Hicham Haddad',
   preferredCulture: 'en-LB',
   preferredThemeMode: 'system',
+  preferredWeightUnit: 'Kilogram',
+  // Nobody chose a unit yet (T4a): the player then saves a person's first pick as the account's.
+  weightUnitChosen: false,
   emailConfirmed: true,
   roles: [],
 };
@@ -143,6 +162,17 @@ export async function mockSession(
       }),
     // An invitation opened while signed in asks what to accept (audit INV-3): nothing is published here.
     'GET /api/legal/documents/to-accept': (route) => json(route, 200, []),
+    // Sign-in, the homepage and a closed or full /train ask these once they are live (T4b).
+    'GET /api/auth/register/trainee': (route) => json(route, 200, TRAIN_SIGN_UP_CLOSED),
+    'GET /api/website/settings': (route) => json(route, 200, NO_WEBSITE_SETTINGS),
+    // A person's first kg or lb in a workout is saved as the account's unit while none was chosen (T4b):
+    // the reply is the account with that unit, chosen.
+    'PUT /api/auth/me/weight-unit': (route) =>
+      json(route, 200, {
+        ...(options.user ?? SIGNED_IN_USER),
+        preferredWeightUnit: (route.request().postDataJSON() as { unit: string }).unit,
+        weightUnitChosen: true,
+      }),
     ...hubHandlers,
     ...(options.extra ?? {}),
   });

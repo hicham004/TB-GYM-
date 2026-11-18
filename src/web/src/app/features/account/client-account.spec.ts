@@ -46,6 +46,7 @@ const MAYA = {
   roles: [] as string[],
   preferredThemeMode: 'system',
   preferredWeightUnit: 'Kilogram',
+  weightUnitChosen: false,
 } as CurrentUser;
 
 async function render(
@@ -926,6 +927,22 @@ describe('ClientAccount preferences', () => {
     expect(radio(host, 'system').checked).toBe(true);
     expect(radio(host, 'Kilogram').checked).toBe(true);
     expect(host.querySelector('fieldset legend')?.textContent).toBe('Appearance');
+  });
+
+  it('names the unit Weights and says it is where body weight and lifting weights start (T4b)', async () => {
+    const { host } = await render();
+
+    const legends = Array.from(host.querySelectorAll('fieldset legend'), (legend) =>
+      legend.textContent?.trim(),
+    );
+    expect(legends).toEqual(['Appearance', 'Weights']);
+    const hints = Array.from(host.querySelectorAll('.pref-hint'), (hint) =>
+      hint.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(hints[1]).toBe(
+      'Body weight and lifting weights start in this unit. You can switch inside a workout.',
+    );
+    expect(host.textContent).not.toContain('Body weight:');
   });
 
   it('saves the weight unit as it is chosen', async () => {

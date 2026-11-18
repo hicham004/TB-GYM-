@@ -19,9 +19,13 @@ const HEADLINE = /Coach both/;
 /**
  * The page is pre-rendered; `data-motion` leaves `idle` once the app is live and the page has
  * decided whether its story moves here (`running`) or is told by the stylesheet alone (`off`).
+ * `extra` answers anything else the test needs.
  */
-async function openHome(page: import('@playwright/test').Page): Promise<void> {
-  await mockSignedOut(page);
+async function openHome(
+  page: import('@playwright/test').Page,
+  extra: Parameters<typeof mockSignedOut>[1] = {},
+): Promise<void> {
+  await mockSignedOut(page, extra);
   await page.goto('/');
   await waitForFonts(page);
   await expect(page.locator('#week')).toHaveAttribute('data-motion', /running|off/);
@@ -90,29 +94,90 @@ for (const width of [1440, 390]) {
   });
 }
 
+/** `GET /api/auth/register/trainee` while TB Gym's own sign-up is open (D7 needs only its status). */
+const TRAIN_SIGN_UP_OPEN = {
+  status: 'Open',
+  workspaceName: 'TB Gym coaching space',
+  timeZoneId: 'Asia/Beirut',
+  minimumAge: 19,
+  opensAgainOn: null,
+  formStamp: 'e2e-form-stamp',
+  callerSignUp: null,
+};
+
+/** The status read's answer has come and the page has drawn after it, so a missing link is really missing. */
+async function signUpReadSettled(
+  read: Promise<import('@playwright/test').Response>,
+  page: import('@playwright/test').Page,
+) {
+  await (await read).finished();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+}
+const signUpRead = (page: import('@playwright/test').Page) =>
+  page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/auth/register/trainee',
+  );
+
 /**
  * Notes plan N9a2: people with no coach now sign up on TB Gym's own page, so the facts no longer say no
- * client comes from a public sign-up, and the homepage gains no link to that page, at `/` or at `/about`.
+ * client comes from a public sign-up. While that sign-up is closed the homepage links nowhere to it, at
+ * `/` or at `/about` (D7); the default mock answers Closed.
  */
-test('the facts say clients join by their coach’s invitation, and neither the homepage nor /about links to /train', async ({
+test('the facts say clients join by their coach’s invitation, and while TB Gym’s own sign-up is closed neither the homepage nor /about links to /train', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  let read = signUpRead(page);
   await openHome(page);
+  await signUpReadSettled(read, page);
 
   const fact = page.locator('.facts__list li', { hasText: 'Clients join' });
   await expect(fact).toHaveText('Clients join by invitation from their coach.');
   await expect(page.getByText('never from a public sign-up')).toHaveCount(0);
   await expect(page.locator('a[href^="/train"]')).toHaveCount(0);
+  await expect(page.locator('.foot__links a')).toHaveText([/What changed/, 'Sign in']);
 
+  read = signUpRead(page);
   await page.goto('/about');
   await waitForFonts(page);
   await expect(page.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();
   await expect(page.locator('.facts__list li', { hasText: 'Clients join' })).toHaveText(
     'Clients join by invitation from their coach.',
   );
+  await expect(page.locator('#week')).toHaveAttribute('data-motion', /running|off/);
+  await signUpReadSettled(read, page);
   await expect(page.locator('a[href^="/train"]')).toHaveCount(0);
+});
+
+// D7: once the app is live and reads that TB Gym's own sign-up is not closed, a visitor's foot ends
+// with the way to it; the pre-rendered HTML holds no such link (e2e/built/home-prerender.e2e.ts).
+test('while TB Gym’s own sign-up is open the homepage and /about end their foot with one link to /train', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openHome(page, {
+    'GET /api/auth/register/trainee': (route: Route) => json(route, 200, TRAIN_SIGN_UP_OPEN),
+  });
+
+  const foot = page.locator('.foot__links a');
+  await expect(foot).toHaveText([/What changed/, 'Sign in', 'No coach? Train with TB Gym']);
+  await expect(foot.last()).toHaveAttribute('href', '/train');
+  await expect(page.locator('a[href^="/train"]')).toHaveCount(1);
+  // Who it's for still links nowhere to it: the foot alone offers it.
+  await expect(page.locator('app-home-who a[href^="/train"]')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+
+  await page.goto('/about');
+  await waitForFonts(page);
+  await expect(page.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();
+  await expect(foot).toHaveText([/What changed/, 'Sign in', 'No coach? Train with TB Gym']);
+  await expect(page.locator('a[href^="/train"]')).toHaveCount(1);
+
+  await foot.last().click();
+  await expect(page).toHaveURL('/train');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym.');
 });
 
 test('on a wide screen the panel follows the stages as they scroll past, and the header takes the tone under it', async ({

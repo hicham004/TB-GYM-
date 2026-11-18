@@ -1301,14 +1301,18 @@ function ownServer(
   };
 }
 
-/** A trainee of the house signed in: Training alone is in their plan, and they coach themselves. */
+/**
+ * A trainee of the house signed in: Training alone is in their plan, and they coach themselves. Their
+ * account never chose kg or lb unless `account` says otherwise (T4b).
+ */
 async function traineeSession(
   page: Page,
   extra: Record<string, (route: Route) => Promise<void> | void>,
+  account: Partial<typeof SIGNED_IN_USER> = {},
 ): Promise<void> {
   await mockSession(page, {
     memberships: [house],
-    user: { ...SIGNED_IN_USER, displayName: 'Nour Khalil' },
+    user: { ...SIGNED_IN_USER, displayName: 'Nour Khalil', ...account },
     extra: {
       'GET /api/client-access/me': (route) =>
         json(
@@ -1327,6 +1331,17 @@ async function traineeSession(
       ...extra,
     },
   });
+}
+
+/** Each kg or lb sent as the account's unit (`PUT /api/auth/me/weight-unit`), which the session's mock answers. */
+function weightUnitSaves(page: Page): unknown[] {
+  const saves: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/api/auth/me/weight-unit')) {
+      saves.push(request.postDataJSON());
+    }
+  });
+  return saves;
 }
 
 /** The sheet or dialog named `name` is drawn on the night's colours, as everything over the player is. */
@@ -1365,6 +1380,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       const server = ownServer();
       let profileReads = 0;
+      const unitSaves = weightUnitSaves(page);
       await traineeSession(page, {
         ...server.handlers,
         'GET /api/client-profile/me': (route) => {
@@ -1459,7 +1475,8 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await sheet.getByRole('button', { name: 'Done' }).click();
       await expect(sheet).toHaveCount(0);
 
-      // Nothing is prescribed, so no target; kg or lb is never assumed (TRN-016).
+      // Nothing is prescribed and the account never chose a unit, so no target and kg or lb is never
+      // assumed (TRN-016).
       await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
       await expect(page.getByText('EXERCISE 1 OF 1')).toBeVisible();
       await expect(page.locator('.set-card')).toHaveCount(1);
@@ -1484,7 +1501,13 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await question.getByRole('button', { name: 'Keep training' }).click();
       await expect(question).toHaveCount(0);
 
+      // The first unit picked is saved as the account's too, while none was chosen (TRN-029 v3).
+      const unitSaved = page.waitForRequest(
+        (request) =>
+          request.method() === 'PUT' && request.url().endsWith('/api/auth/me/weight-unit'),
+      );
       await page.getByRole('radio', { name: 'kg' }).check();
+      expect((await unitSaved).postDataJSON()).toEqual({ unit: 'Kilogram' });
       await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill('20');
       await page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('10');
       const logged = page.waitForRequest(
@@ -1518,6 +1541,8 @@ test.describe('A workout of one’s own (N9b3)', () => {
       const summary = page.getByRole('region', { name: 'Workout summary' });
       await expect(summary.locator('[data-stat="sets"] strong')).toHaveText('1 / 1');
       await expect(summary.locator('[data-stat="volume"] strong')).toHaveText('200');
+      // Once: logging and finishing sent no other unit.
+      expect(unitSaves).toEqual([{ unit: 'Kilogram' }]);
       await waitForFonts(page);
       await accessible(page);
       await page.screenshot({
@@ -1526,6 +1551,42 @@ test.describe('A workout of one’s own (N9b3)', () => {
       });
     });
   }
+
+  test('an account that chose lb opens a new exercise on lb and logs in it, asking nothing more (TRN-029 v3)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3));
+    const unitSaves = weightUnitSaves(page);
+    await traineeSession(page, server.handlers, {
+      preferredWeightUnit: 'Pound',
+      weightUnitChosen: true,
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto(`/training/today?sessionId=${OWN}`);
+
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    // Nothing in the workout names a unit: the account's is shown.
+    await expect(page.getByRole('radio', { name: 'lb' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'kg' })).not.toBeChecked();
+    await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill('45');
+    await page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('10');
+    const logged = page.waitForRequest(
+      (request) => request.method() === 'PUT' && request.url().endsWith('/sets/set-goblet-1'),
+    );
+    await page.getByRole('button', { name: 'Log set' }).click();
+    expect((await logged).postDataJSON()).toMatchObject({
+      repetitions: 10,
+      load: 45,
+      loadUnit: 'Pound',
+      isCompleted: true,
+      version: 3,
+    });
+    await expect(page.locator('.logged-set')).toHaveText('45 lb × 10');
+    await expect(page.getByText('Select kg or lb before saving a load.')).toHaveCount(0);
+    expect(unitSaves).toEqual([]);
+    await accessible(page);
+  });
 
   test('at 200% text the picker and a set’s buttons stay on a phone’s screen', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

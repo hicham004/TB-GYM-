@@ -33,6 +33,9 @@
           <a routerLink="/" i18n>Back to Today</a>
         } @else {
           <a routerLink="/auth/sign-in" i18n>Sign in</a>
+          @if (trainOpen()) {
+            <a routerLink="/train" i18n>No coach? Train with TB Gym</a>
+          }
         }
       </nav>
     </footer>

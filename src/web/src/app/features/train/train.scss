@@ -16,3 +16,12 @@
 .train-registered {
   overflow-wrap: anywhere;
 }
+
+// What Free gives (T4): three lines under the lead, a list to a screen reader and no bullets on screen.
+.train-offer {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

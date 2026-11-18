@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import type {
   ClientTrainingDayResult,
   ClientTrainingUpcomingView,
@@ -165,6 +166,8 @@ interface Options {
   readonly api?: Partial<ApiClient>;
   readonly own?: Partial<OwnWorkoutApi>;
   readonly pool?: Partial<ExercisePoolApi>;
+  /** The kg or lb the account chose (T4b); none unless told, as for someone who never chose. */
+  readonly accountUnit?: 'Kilogram' | 'Pound' | null;
 }
 
 async function render(options: Options = {}) {
@@ -198,6 +201,7 @@ async function render(options: Options = {}) {
     ),
     ...options.pool,
   };
+  const units = { chosen: signal(options.accountUnit ?? null), adopt: vi.fn() };
   await TestBed.configureTestingModule({
     imports: [TodayTraining],
     providers: [
@@ -209,12 +213,22 @@ async function render(options: Options = {}) {
       { provide: CsrfService, useValue: { refresh } },
       { provide: TenantStore, useValue: { selectedTenantId: tenant } },
       { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
+      { provide: AccountWeightUnit, useValue: units },
     ],
   }).compileComponents();
 
   const fixture = TestBed.createComponent(TodayTraining);
   await settle(fixture);
-  return { fixture, host: fixture.nativeElement as HTMLElement, api, own, pool, refresh, tenant };
+  return {
+    fixture,
+    host: fixture.nativeElement as HTMLElement,
+    api,
+    own,
+    pool,
+    refresh,
+    tenant,
+    units,
+  };
 }
 
 const textOf = (element: Element | null | undefined) =>
@@ -1161,6 +1175,107 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         version: 5,
       });
       expect(errorLine(host)).toBe('');
+    });
+
+    /** Goblet squat last time in lb: 50 lb × 10 on Tue 10 Nov. */
+    const LAST_TIME_IN_POUNDS: PreviousExercisePerformanceView = {
+      date: '2026-11-10',
+      bestLoad: 50,
+      unit: 'Pound',
+      repetitions: 10,
+      rpe: null,
+      sets: [{ position: 1, repetitions: 10, load: 50, loadUnit: 'Pound', rpe: null }],
+    };
+
+    it('shows the account’s chosen kg on an exercise never done before, and a typed load logs in it', async () => {
+      const recordMyTrainingSet = vi.fn(() =>
+        of(saved({ setPerformanceId: 'own-set-5', actualRepetitions: 8, actualLoad: 60 })),
+      );
+      const { fixture, host, units } = await render({
+        today: ownDay(
+          ownWorkoutView({ exercises: [newBench([ownSetView({ performanceId: 'own-set-5' })])] }),
+        ),
+        api: { recordMyTrainingSet },
+        accountUnit: 'Kilogram',
+      });
+
+      expect(field(host, 'kg').checked).toBe(true);
+      expect(field(host, 'lb').checked).toBe(false);
+      const [bench] = setCards(host);
+      expect(textOf(query(bench, '.set-previous'))).toBe('Last time —');
+      fill(bench, 'Load (kg)', '60');
+      fill(bench, 'Actual repetitions', '8');
+      await settle(fixture);
+      press(bench, 'Log set');
+      await settle(fixture);
+
+      expect(recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-set-5', {
+        repetitions: 8,
+        load: 60,
+        loadUnit: 'Kilogram',
+        rpe: null,
+        rir: null,
+        isCompleted: true,
+        clientNote: null,
+        version: 5,
+      });
+      expect(units.adopt).not.toHaveBeenCalled();
+    });
+
+    it('opens an exercise last done in lb in lb, whatever the account’s kg', async () => {
+      const { host } = await render({
+        today: ownDay(
+          gobletWorkout({
+            exercises: [ownExerciseView({ previousPerformance: LAST_TIME_IN_POUNDS })],
+          }),
+        ),
+        accountUnit: 'Kilogram',
+      });
+
+      expect(field(host, 'lb').checked).toBe(true);
+      expect(field(host, 'kg').checked).toBe(false);
+      expect(field(setCards(host)[0], 'Load (lb)').value).toBe('50');
+    });
+
+    it('moves from the account’s kg to lb when an exercise last done in lb is added', async () => {
+      const benchSet = [ownSetView({ performanceId: 'own-set-5' })];
+      const gobletInPounds = (sets: OwnWorkoutSetView[]) =>
+        ownExerciseView({ position: 2, previousPerformance: LAST_TIME_IN_POUNDS, sets });
+      const addExercise = vi.fn<OwnWorkoutApi['addExercise']>(() =>
+        of(ownWorkoutView({ version: 6, exercises: [newBench(benchSet), gobletInPounds([])] })),
+      );
+      const addSet = vi.fn<OwnWorkoutApi['addSet']>(() =>
+        of(
+          ownWorkoutView({
+            version: 7,
+            exercises: [newBench(benchSet), gobletInPounds([ownSetView()])],
+          }),
+        ),
+      );
+      const { fixture, host } = await render({
+        today: ownDay(ownWorkoutView({ exercises: [newBench(benchSet)] })),
+        own: { addExercise, addSet },
+        accountUnit: 'Kilogram',
+      });
+      // Nothing in the workout names a unit yet: the account's is shown.
+      expect(field(host, 'kg').checked).toBe(true);
+
+      press(host, 'Add an exercise');
+      await settle(fixture);
+      pick('Add Goblet squat').click();
+      await settle(fixture);
+      press(sheet(), 'Done');
+      await settle(fixture);
+
+      expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Goblet squat']);
+      expect(field(host, 'lb').checked).toBe(true);
+      expect(field(host, 'kg').checked).toBe(false);
+      expect(field(setCards(host)[0], 'Load (lb)').value).toBe('50');
+
+      // The whole workout is in lb now, nothing converted.
+      press(host, 'Previous exercise');
+      await settle(fixture);
+      expect(field(setCards(host)[0], 'Load (lb)').value).toBe('');
     });
   });
 

@@ -92,6 +92,25 @@ describe('WebsiteSettingsStore', () => {
     expect(analytics.start).not.toHaveBeenCalled();
   });
 
+  // Trainee fix plan T4: /train shows the WhatsApp link and counts no visit.
+  it('reads the settings without starting analytics, and a later load asks for nothing more', async () => {
+    const getWebsiteSettings = vi.fn(() =>
+      of({ whatsAppNumber: '+96170123456', analytics: { script: 'pa-AbC123.js' } }),
+    );
+    const { store, analytics } = setUp({ getWebsiteSettings });
+
+    await Promise.all([store.read(), store.read()]);
+
+    expect(getWebsiteSettings).toHaveBeenCalledTimes(1);
+    expect(store.whatsAppLink()).toBe('https://wa.me/96170123456');
+    expect(analytics.start).not.toHaveBeenCalled();
+
+    // The homepage opened next starts the script from the same answer.
+    await store.load();
+    expect(getWebsiteSettings).toHaveBeenCalledTimes(1);
+    expect(analytics.start).toHaveBeenCalledWith('pa-AbC123.js');
+  });
+
   it('leaves both off when nothing is configured or the request fails', async () => {
     const quiet = setUp({
       getWebsiteSettings: vi.fn(() => of({ whatsAppNumber: null, analytics: { script: null } })),

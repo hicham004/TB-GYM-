@@ -164,7 +164,7 @@
             @let birthMessages = birthReasons();
             <app-date-input
               [label]="birthLabel"
-              [help]="birthHelp"
+              [help]="birthHelp()"
               [errors]="shown('birthDate', birthMessages)"
               autocompleteName="bday"
               [value]="birthDate()"

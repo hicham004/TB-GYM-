@@ -42,6 +42,29 @@ describe('Today’s first draw (W9)', () => {
     ]);
   });
 
+  it('rises the first run’s card with the week and the day’s card, in reading order (T4b)', () => {
+    const motion = fakeMotion({ allowed: true });
+    const host = page();
+    host
+      .querySelector('.today > .today-card')!
+      .insertAdjacentHTML(
+        'beforebegin',
+        '<app-today-first-run><section class="first-run">Three quick questions</section></app-today-first-run>',
+      );
+    riseTodaySteps(host, ['core'], motion as unknown as Motion);
+    const [parts] = motion.rise.mock.calls[0] as unknown as [NodeListOf<Element>];
+    expect(Array.from(parts).map((element) => element.tagName.toLowerCase())).toEqual([
+      'section',
+      'app-today-first-run',
+      'section',
+    ]);
+    expect(Array.from(parts).map((element) => element.textContent)).toEqual([
+      'This week',
+      'Three quick questions',
+      'Lower A',
+    ]);
+  });
+
   it('leaves the renewal’s inline host alone and moves its card, wherever it sits', () => {
     const motion = fakeMotion({ allowed: true });
     const host = page();

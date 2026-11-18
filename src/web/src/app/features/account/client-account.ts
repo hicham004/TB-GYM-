@@ -44,8 +44,8 @@ interface Behind<T> {
 
 /**
  * The client's Me page (M8): who they are and who coaches them, the settings that are theirs (light
- * or dark, the unit their weight is shown in), the way to every account screen, switching coach and
- * signing out. Reached from the avatar in Today's header.
+ * or dark, the kg or lb their body weight and lifting weights start in), the way to every account
+ * screen, switching coach and signing out. Reached from the avatar in Today's header.
  *
  * Both preferences belong to the person, not to a coach: they live on the account, so they follow
  * the client to a new phone, an installed app and another coach. They save as they are chosen, one

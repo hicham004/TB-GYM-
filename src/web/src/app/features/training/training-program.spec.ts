@@ -949,6 +949,36 @@ describe('TrainingProgram', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('says under Start a workout that TB Gym’s exercise library is empty, in the web’s own words (T4)', async () => {
+      const { host, settle, textOf } = await render(
+        { getMyTrainingProgram: noProgram(), getSelfProfile: trainee() },
+        fakeClientAccess(),
+        '/',
+        {
+          start: vi.fn(() =>
+            throwError(() =>
+              refusal(
+                'exercise_library_empty',
+                "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back soon.",
+              ),
+            ),
+          ),
+        },
+      );
+      const navigate = navigation();
+
+      press(host, 'Start a workout');
+      await settle();
+
+      const problem = host.querySelector('app-empty-state + .own-problem');
+      expect(textOf(problem?.querySelector('[role="alert"]'))).toBe(
+        'TB Gym hasn’t added any exercises yet, so there is nothing to log. Check back soon.',
+      );
+      expect(problem?.querySelector('a')).toBeNull();
+      expect(host.querySelectorAll('.own-problem')).toHaveLength(1);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
     it('names a workout of one’s own as such, never an empty program, with or without a program running', async () => {
       const running = await render({
         getMyWorkoutHistory: vi.fn(() => of(historyPage([ownItem()]))),

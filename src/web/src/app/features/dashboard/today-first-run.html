@@ -1,0 +1,55 @@
+<section class="first-run" [attr.aria-labelledby]="id + '-heading'">
+  <h2 [id]="id + '-heading'" i18n>Three quick questions</h2>
+  <p class="first-run-lead" i18n>You can change these later from Me.</p>
+  <form
+    class="first-run-form"
+    novalidate
+    [attr.aria-describedby]="problem() ? id + '-problem' : null"
+    (submit)="$event.preventDefault(); save()"
+  >
+    @for (question of questions; track question.key) {
+      <fieldset class="first-run-question">
+        <legend>{{ question.legend }}</legend>
+        <div class="first-run-options">
+          @for (option of question.options; track option.value) {
+            <label class="first-run-option">
+              <input
+                class="first-run-input"
+                type="radio"
+                [name]="id + '-' + question.key"
+                [value]="option.value"
+                [checked]="picked()[question.key] === option.value"
+                (change)="pick(question.key, option.value)"
+              />
+              <span class="first-run-mark" aria-hidden="true"></span>
+              <span class="first-run-label">{{ option.label }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+    }
+    <!-- Present from the first render, so the live region is registered before anything lands in it. -->
+    <p
+      class="first-run-problem"
+      [class.first-run-problem--shown]="problem() !== null"
+      [id]="id + '-problem'"
+      role="alert"
+    >
+      @if (problem(); as sentence) {
+        {{ sentence }}
+      }
+    </p>
+    <div class="first-run-actions">
+      <button appButton type="submit" size="touch" [loading]="saving()">
+        @if (saving()) {
+          <span i18n>Saving…</span>
+        } @else {
+          <span i18n>Save</span>
+        }
+      </button>
+      <button appButton type="button" size="touch" variant="text" (click)="notNow()" i18n>
+        Not now
+      </button>
+    </div>
+  </form>
+</section>

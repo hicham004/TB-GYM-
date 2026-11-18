@@ -10,6 +10,7 @@ import {
   allErrors,
   answerRows,
   firstOpenStep,
+  firstRunRequest,
   followSaved,
   groupTitle,
   hasChanges,
@@ -531,6 +532,62 @@ describe('what is sent', () => {
     expect(request.heightUnit).toBeNull();
     expect(request.birthDate).toBeNull();
     expect(request.averageDailySteps).toBeNull();
+  });
+
+  it('sends the first run’s two answers as their words, with every other answer as the profile holds it (T4b)', () => {
+    // A trainee of TB Gym's own space on Free: the Health step is closed and the date of birth may not be emptied.
+    const profile = newProfile({
+      selfDirected: true,
+      healthStepOpen: false,
+      phoneNumber: '+96170123456',
+      birthDate: '1996-04-02',
+      heightCentimeters: 168,
+      heightEnteredValue: 168,
+      heightEnteredUnit: 'Centimeter',
+      workType: 'Desk job',
+      averageDailySteps: 6500,
+      foodPreferences: 'Rice, chicken, labneh',
+      allergies: 'Peanuts',
+      previousInjuries: 'Left knee, 2023',
+    });
+
+    expect(firstRunRequest(profile, 'Build muscle', 'Under a year')).toEqual({
+      firstName: 'Rana',
+      lastName: 'Haddad',
+      phoneNumber: '+96170123456',
+      birthDate: '1996-04-02',
+      heightValue: 168,
+      heightUnit: 'Centimeter',
+      workType: 'Desk job',
+      averageDailySteps: 6500,
+      trainingBackground: 'Under a year',
+      foodPreferences: 'Rice, chicken, labneh',
+      foodAversions: null,
+      goals: 'Build muscle',
+      allergies: 'Peanuts',
+      medications: null,
+      previousInjuries: 'Left knee, 2023',
+      version: 4,
+    });
+  });
+
+  it('keeps the saved answer of the question the first run left unpicked, and the version it read', () => {
+    const profile = halfwayProfile();
+
+    expect(firstRunRequest(profile, null, 'New to it')).toEqual(
+      toUpdateRequest(
+        { ...valuesFromProfile(profile, DEFAULTS), trainingBackground: 'New to it' },
+        6,
+      ),
+    );
+    expect(firstRunRequest(profile, null, 'New to it').goals).toBe(
+      'Run a 10k in under an hour by June.',
+    );
+    expect(firstRunRequest(finishedProfile(), 'Stay active', null)).toMatchObject({
+      goals: 'Stay active',
+      trainingBackground: 'Ran on and off for years.\nGym twice a week since January.',
+      version: 9,
+    });
   });
 
   it('finishes setting up only with a weight, and sends it with its unit and day', () => {

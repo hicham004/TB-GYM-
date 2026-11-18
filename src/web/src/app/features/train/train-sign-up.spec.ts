@@ -55,6 +55,7 @@ const MEMBER: CurrentUser = {
   preferredCulture: 'en-LB',
   preferredThemeMode: 'system',
   preferredWeightUnit: 'Kilogram',
+  weightUnitChosen: false,
   emailConfirmed: true,
   roles: [],
 };
@@ -450,7 +451,10 @@ describe('TrainSignUpPage', () => {
       expect(host.querySelectorAll('form input:not(#train-website)')).toHaveLength(6);
       const birth = query(host, 'app-date-input');
       expect(textOf(birth.querySelector('legend'))).toBe('Date of birth');
-      expect(textOf(birth.querySelector('.tb-field__support'))).toBe('For example, 27 3 1990.');
+      // The house's age before anything is sent (T4), in the words a refusal would use.
+      expect(textOf(birth.querySelector('.tb-field__support'))).toBe(
+        'Sign-up is open to people aged 19 or older. For example, 27 3 1990.',
+      );
       expect(query(host, 'input.day').getAttribute('autocomplete')).toBe('bday-day');
       // The honeypot: out of sight, out of reach, and named as a website field a script would fill.
       const honeypot = query<HTMLInputElement>(host, '#train-website');
@@ -467,6 +471,17 @@ describe('TrainSignUpPage', () => {
       // A form just drawn announces nothing.
       expect(textOf(summary(host))).toBe('');
       expect(host.querySelector('.auth--embedded')).toBeNull();
+    });
+
+    it('helps with the date alone when the status read names no age', async () => {
+      const { host } = await render({ status: () => of({ ...OPEN, minimumAge: null }) });
+
+      const birth = query(host, 'app-date-input');
+      expect(textOf(birth.querySelector('.tb-field__support'))).toBe('For example, 27 3 1990.');
+      expect(birth.textContent).not.toMatch(/aged|or older/);
+      // The help is what a screen reader hears with each box.
+      const help = query(birth, '.tb-field__support');
+      expect(query(host, 'input.day').getAttribute('aria-describedby')).toContain(help.id);
     });
 
     it('refuses an empty form without sending it, naming every missing answer in the summary', async () => {

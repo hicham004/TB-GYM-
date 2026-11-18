@@ -25,6 +25,7 @@ import { PlatformHouseApi } from './platform-house-api';
 import { PlatformHouseSetting } from './platform-house-setting';
 import {
   changedLine,
+  documentsLine,
   type HouseAdmin,
   houseSettingWords,
   type HouseSettingRow,
@@ -119,8 +120,12 @@ export class PlatformHouse extends GuardedSheets {
     return signUp ? signUpPill(signUp.status) : null;
   });
   protected readonly line = computed(() => {
+    const view = this.view();
+    return view?.signUp ? signUpLine(view.signUp, view.settings, this.locale) : '';
+  });
+  protected readonly documents = computed(() => {
     const signUp = this.view()?.signUp;
-    return signUp ? signUpLine(signUp, this.locale) : '';
+    return signUp ? documentsLine(signUp, this.locale) : '';
   });
   protected readonly places = computed(() =>
     placesContext(this.settingNow('SignUpsPerWeek')?.value ?? null, this.locale),

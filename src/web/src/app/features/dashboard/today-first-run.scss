@@ -1,0 +1,159 @@
+// The first run (T4b): a plain card like the training card, three radio groups drawn as cards (check-in's
+// choices), the real radios kept in the page for the keyboard and screen readers.
+:host {
+  display: block;
+}
+
+.first-run {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 16px;
+  display: grid;
+  gap: var(--space-8);
+  padding: clamp(1.25rem, 5vw, 2rem);
+}
+
+.first-run > * {
+  margin: 0;
+}
+
+h2 {
+  font-size: var(--text-section-title-size);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--text-section-title-line-height);
+  overflow-wrap: anywhere;
+}
+
+.first-run-lead {
+  color: var(--tb-muted);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+}
+
+.first-run-form {
+  display: grid;
+  gap: var(--space-24);
+  margin-block-start: var(--space-8);
+}
+
+.first-run-question {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+legend {
+  color: var(--tb-ink);
+  font-weight: var(--font-weight-strong);
+  margin-block-end: var(--space-8);
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+// One column on a narrow phone; two where two 9rem cards fit, never more (rem, so 200% text folds them back).
+.first-run-options {
+  --gap: var(--space-8);
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(9rem, calc((100% - var(--gap)) / 2))), 1fr)
+  );
+}
+
+.first-run-option {
+  align-items: center;
+  background: var(--tb-surface-2);
+  border: 2px solid transparent;
+  border-radius: var(--tb-radius-control);
+  cursor: pointer;
+  display: flex;
+  gap: var(--space-12);
+  min-block-size: 3rem;
+  padding: var(--space-8) var(--space-12);
+  position: relative;
+}
+
+.first-run-option:hover {
+  border-color: var(--tb-line-strong);
+}
+
+.first-run-option:has(:checked) {
+  background: var(--tb-accent-soft);
+  border-color: var(--tb-accent-ink);
+}
+
+.first-run-option:has(:focus-visible) {
+  outline: 3px solid var(--tb-focus);
+  outline-offset: 2px;
+}
+
+// The real radio, kept focusable and announced, laid unseen over its whole card (as the kit's segmented
+// control lays it), so the card is the radio's own target; its label draws it.
+.first-run-input {
+  block-size: 100%;
+  border: 0;
+  cursor: pointer;
+  inline-size: 100%;
+  inset: 0;
+  margin: 0;
+  min-height: 0;
+  opacity: 0;
+  padding: 0;
+  position: absolute;
+}
+
+.first-run-mark {
+  block-size: 1.375rem;
+  border: 2px solid var(--tb-line-strong);
+  border-radius: 50%;
+  flex: none;
+  inline-size: 1.375rem;
+}
+
+.first-run-option:has(:checked) > .first-run-mark {
+  background: var(--tb-accent-ink);
+  border-color: var(--tb-accent-ink);
+  box-shadow: inset 0 0 0 3px var(--tb-accent-soft);
+}
+
+.first-run-label {
+  color: var(--tb-ink);
+  font-weight: 600;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+// Empty, it stays in the page (an alert region has to be there before its sentence) but takes no room and
+// draws nothing; its box is drawn only while it holds a sentence.
+.first-run-problem {
+  color: var(--color-danger);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  margin: calc(-1 * var(--space-24)) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.first-run-problem--shown {
+  background-color: var(--color-danger-subtle);
+  border-radius: var(--radius-6);
+  margin-block-start: 0;
+  padding: var(--space-12) var(--space-16);
+}
+
+.first-run-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+@media (forced-colors: active) {
+  .first-run-option:has(:checked) {
+    border-color: Highlight;
+  }
+  .first-run-option:has(:checked) > .first-run-mark {
+    background: Highlight;
+  }
+}
