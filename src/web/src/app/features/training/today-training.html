@@ -110,12 +110,12 @@
         [description]="accessReasonLabel(currentDay.accessReason)"
       />
     } @else if (!currentDay.workouts.length) {
-      @if (profile() === 'trainee') {
+      @if (houseTrainee() && !upcoming()?.hasAssignedProgram) {
         <!-- A trainee of TB Gym's own space starts a workout of their own here (TRN-033, notes plan N9b3). -->
         <app-empty-state
           heading="No workout in progress"
           i18n-heading
-          description="Start one, add exercises from TB Gym’s pool and log each set as you go."
+          description="Start one, add exercises from TB Gym’s exercise library and log each set as you go."
           i18n-description
         >
           <button
@@ -131,7 +131,7 @@
             Start a workout
           </button>
         </app-empty-state>
-      } @else if (profile() === 'unknown') {
+      } @else if (voice() === 'unknown' && !upcoming()?.hasAssignedProgram) {
         <!-- Who asks could not be read (T3): nothing is offered on a guess, and Try again asks again. -->
         <div role="alert" data-profile-failed>
           <app-empty-state
@@ -196,6 +196,8 @@
         <!-- A workout of one's own (TRN-033): nothing prescribed is shown, and its exercises and sets
              are added and taken away here while it runs. -->
         @let own = isOwn(workout);
+        <!-- Where its notes go (D11): to the coach of someone who has one, or kept with the workout. -->
+        @let toCoach = notesReachCoach(workout);
         <article class="workout" [attr.aria-label]="workout.name">
           <div class="segments" role="group" aria-label="Exercise completion" i18n-aria-label>
             @for (exercise of workout.exercises; track exercise.prescriptionId) {
@@ -249,7 +251,9 @@
                   <p i18n>This workout was finished with no exercises in it.</p>
                 } @else {
                   <h2 id="own-empty-heading" i18n>No exercises yet</h2>
-                  <p i18n>Add your first exercise from TB Gym’s pool, then log its sets.</p>
+                  <p i18n>
+                    Add your first exercise from TB Gym’s exercise library, then log its sets.
+                  </p>
                 }
               </section>
             }
@@ -333,7 +337,7 @@
                       <section
                         class="set-card"
                         [class.done]="collapsed(set)"
-                        [attr.aria-label]="'Set ' + (setIndex + 1)"
+                        [attr.aria-label]="setLabel(setIndex)"
                         [attr.data-set-id]="set.performanceId"
                       >
                         <span class="set-number">{{ setIndex + 1 }}</span
@@ -589,10 +593,10 @@
                                 >
                               </div>
                               <label>
-                                @if (own) {
-                                  <span i18n>Note (optional)</span>
-                                } @else {
+                                @if (toCoach) {
                                   <span i18n>Note for your coach</span>
+                                } @else {
+                                  <span i18n>Note (optional)</span>
                                 }
                                 <input
                                   dir="auto"
@@ -729,26 +733,34 @@
           @if (workout.workoutExecutionId) {
             <footer class="workout-footer">
               @if (!readOnly) {
-                <!-- A note on a workout of one's own is kept and goes to nobody (TRN-033). -->
-                <app-disclosure [label]="own ? ownNoteLabel : coachNoteLabel">
+                <!-- A note that reaches no coach is kept with the workout (TRN-033, D11); where who is told
+                     is worth saying, the line under the box says it. -->
+                <app-disclosure [label]="toCoach ? coachNoteLabel : ownNoteLabel">
                   <ng-template appDisclosureContent>
+                    @let hint = noteHint(workout);
                     <label
                       ><span i18n>Workout note</span
                       ><textarea
                         dir="auto"
                         [(ngModel)]="workoutNotes[workout.sessionId]"
                         maxlength="2000"
+                        [attr.aria-describedby]="hint ? 'note-hint-' + workout.sessionId : null"
                       ></textarea>
                     </label>
+                    @if (hint) {
+                      <p class="unit-note note-hint" [id]="'note-hint-' + workout.sessionId">
+                        {{ hint }}
+                      </p>
+                    }
                     <button
                       type="button"
                       [disabled]="!workoutNotes[workout.sessionId] || busy()"
                       (click)="addNote(workout)"
                     >
-                      @if (own) {
-                        <ng-container i18n>Save note</ng-container>
-                      } @else {
+                      @if (toCoach) {
                         <ng-container i18n>Send note</ng-container>
+                      } @else {
+                        <ng-container i18n>Save note</ng-container>
                       }
                     </button>
                   </ng-template>
@@ -756,7 +768,16 @@
               }
               @for (note of workout.notes; track note.id) {
                 <p class="note-history">
-                  <strong>{{ note.authorRole === 'Client' ? 'You' : 'Coach' }}</strong> ·
+                  <strong>
+                    @if (note.authorRole === 'Client') {
+                      <ng-container i18n>You</ng-container>
+                    } @else if (voice() === 'trainee') {
+                      <ng-container i18n>TB Gym</ng-container>
+                    } @else {
+                      <ng-container i18n>Coach</ng-container>
+                    }
+                  </strong>
+                  ·
                   {{ noteTime(note.createdAtUtc, noteTimeZone(workout.sessionId)) }}
                   <span dir="auto">{{ note.text }}</span>
                 </p>

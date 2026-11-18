@@ -629,6 +629,19 @@ v1 and `commercial.trainee-payment-required` v1, also when a started attempt is 
 the removal email is v2; the house programs' refusals say "plan". The web still words "pass" itself
 (`house-programs.models.ts`), which is T3b's.
 
+**As built, T3b** (18 November 2026), for later rows. Web only. Each screen asks the store on arrival and keeps
+`voiceOf(answer)` in a signal of its own (the store's `voice` reads `unknown` while a read is on its way); staff
+screens and a coach's view of a client never ask. The player asks on every arrival and draws once it has answered;
+Today's closed card and its rows wait for it too. Training tells `max` from `trainee` (Max keeps a trainee's
+behaviour, with "No program yet" and, while `/me/coach` answers 404, "TB Gym will give you a new coach…"); the
+programs page reads `/me/coach` on Max for its waiting line. `trainingReadAccessLabel(reason, voice)` and
+`rowAccessLabel(reason, voice)` hold the closed words for every reader, and `ownTrainingClosedWords` is the first
+with `trainee`. Progress's `Audience` carries `voice`; `ShareIdentity` too, and a drawn card is cached by its byline.
+D6 is `TB_GYM_COACH_SEES` in `core/client-self/trainee-words.ts`. The intake's self subject carries the voice. E15:
+a set's name is `setLabel()` (an `i18n-aria-label` with `{{ }}` sets a property, not the attribute), and note times
+take `LOCALE_ID`. A start from a past workout with nothing left to copy says the web's own words, since the server's
+still say "pool".
+
 ### T4 · The first run, the unit asked once, the public page
 
 **Fixes** F13, F5, F3, F4, F16 (what needs no legal wording). Decision D7. The unit part changes the player
@@ -2309,6 +2322,52 @@ Rows add their lines here: the row, the question, what was built, the other way,
   (a plan ending soon or ended) and "Your coach set up your next plan". Built: nothing; CLI-026 and ADR 0041 name the
   four that changed. Recommendation: give them TB Gym's words in T13a, which tells the trainee about their plans, by
   the same `traineeWording` flag.
+- **T3b · the closed reasons appendix A does not word.** Appendix A words three of Training's closed reasons for a
+  trainee. Built: the others keep their meaning without a coach ("Your plan hasn’t started yet.", "Training isn’t
+  part of your plan.", "Your plan is paused.", "Your plan was cancelled.", "Training opens once TB Gym has your
+  payment.", "You no longer train with TB Gym, so training is closed."), Today's rows the same without a full stop,
+  and while the profile can't be read words naming neither a coach nor TB Gym ("Your access is paused.", "Your plan
+  has ended.", "Your plan is waiting for payment."). A Max trainee reads them as a trainee, as the appendix says, and
+  the refusals of a workout of one's own use the same words. The other way: one sentence for every reason but three.
+  Recommendation: keep.
+- **T3b · D6 on the photo sheet.** Build 3 puts the D6 sentence in place of "Your coach can see these photos.";
+  appendix A gives "TB Gym’s coach can see these photos. …". Built: build 3's, then "If you remove one later, it
+  disappears from their view."; the other four photo lines say "TB Gym’s coach" for "your coach". The other way:
+  appendix A's. Recommendation: keep, and let the appendix follow.
+- **T3b · a Max trainee waiting for a coach.** Built: Training with no program says "TB Gym will give you a new coach,
+  who will put your program here. Until then, start a workout of your own." (read from `/me/coach` answering 404, as
+  Today reads it), the programs page says the appendix's line, and ", and your coach sees that" and Training's
+  "Message your coach" show only to someone who has a coach. Not built: in the player such a trainee still reads the
+  coach's note words, though nobody is told, and Today still says "Your coaching space will give you a new coach…".
+  Recommendation: T21 (Max's first day) words the three alike.
+- **T3b · a trainee's own workout keeps its note words.** D11 names a program's workout. Built: a workout of one's own
+  keeps "Workout note", "Save note" and "Workout note added." with no line under the box; on Max it adds "Your coach
+  isn’t told about notes on your own workouts.". The other way: the D11 line and "Note saved." on every trainee note.
+  Recommendation: one note vocabulary in T9c, which reworks workouts of one's own on screen.
+- **T3b · who wrote a note, where appendix A does not say.** Built: Training's finished workouts name a staff note's
+  author "TB Gym" to a trainee, as the player does, and "Coach" while the profile can't be read; Progress says "Added
+  by a coach" then. The other way: "Your coach" for everyone. Recommendation: keep.
+- **T3b · the empty library and the meal card.** Built: under its heading "No exercises yet" the library says only
+  "TB Gym adds them, so check back soon." (the picker, with no heading, says both). Progress's meal card says "Meal
+  plans come with Max." to a trainee for every closed reason but a platform block, so a trainee whose Max is booked
+  but not yet paid, or paused, reads it too where the old card named that state. The other way: the appendix's words
+  for a plan without meal plans only. Recommendation: keep; T13b can name a booked Max's state on My plan.
+- **T3b · leaving TB Gym's space.** Appendix A ends "… You can sign up again later, as a new person.". Built: that
+  only once the person's access is read and the house has not blocked them; otherwise "TB Gym keeps your record and
+  can invite you back later." (CLI-009: someone who left while blocked may not sign up again). Recommendation: keep.
+- **T3b · words while the profile can't be read.** Built, each true for anyone: the photo lines' "only you can see
+  …", the share card's "{name} · trains with {space}" and its note "Only you can share this.", the inbox's trainee
+  sentence, the profile's "Your details and answers. Change anything with Edit.", and the intake's "A few details
+  about you." and "So you can be reached about your plan." (the intake draws only once the profile is read). The
+  other way: a coach's client's words until the read answers. Recommendation: keep.
+- **T3b · "Email me about my plan" reaches staff.** Appendix A says "for everyone", and the box is on every member's
+  settings, so coaches read it too. Recommendation: keep; T13a can hide it from staff if it reads loosely there.
+- **T3b · a coach's words a trainee can still read (left out, outside the row).** Today's "Coach’s note:" on a
+  program's workout, Training's "Your coach hasn’t shared this week yet" and the player's "Your sessions will appear
+  when your coach shares them." can reach a trainee on a program; the server's "None of that workout's exercises is
+  in the exercise pool now." and the house's three `/train` refusals still carry the old words (the web shows its
+  own); the programs page keeps Free's words while the profile can't be read (T3a's choice). Recommendation: the
+  program words in T16b, the two server sentences in T9a.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

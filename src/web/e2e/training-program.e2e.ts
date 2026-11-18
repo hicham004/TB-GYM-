@@ -340,7 +340,7 @@ for (const [width, height] of [
 
     await expect(
       page.getByText(
-        'Start a workout, pick exercises from TB Gym’s pool and log each set. Your finished workouts are below.',
+        'Start a workout, pick exercises from TB Gym’s exercise library and log each set. Your finished workouts are below.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start a workout' })).toHaveAttribute(
@@ -436,12 +436,12 @@ for (const { button, press, body, first } of [
   });
 }
 
-// Notes plan N9b4: a trainee's Training links to TB Gym's pool; a coach's client's never does.
+// Notes plan N9b4: a trainee's Training links to TB Gym's exercise library; a coach's client's never does.
 for (const [width, height] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`at ${width}px a trainee’s Training links to TB Gym’s pool beside Start a workout, and Browse exercises opens it`, async ({
+  test(`at ${width}px a trainee’s Training links to TB Gym’s exercise library beside Start a workout, and Browse exercises opens it`, async ({
     page,
   }) => {
     const poolReads: string[] = [];

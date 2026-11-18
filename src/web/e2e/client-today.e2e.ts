@@ -782,7 +782,7 @@ for (const [width, height] of [
     await expect(page.locator('.today-coach:not([data-self-directed])')).toHaveCount(0);
     // With Training open and nothing in progress, the card offers a workout of their own (notes plan N9b3).
     await expect(page.locator('p[data-self-directed]')).toHaveText(
-      'Pick exercises from TB Gym’s pool and log each set as you go.',
+      'Pick exercises from TB Gym’s exercise library and log each set as you go.',
     );
     await expect(page.getByText('Your coach will put your program here.')).toHaveCount(0);
     await expect(page.getByText('Message your coach')).toHaveCount(0);
@@ -888,7 +888,7 @@ for (const [width, height] of [
     await expect(card).toHaveClass(/today-card--hero/);
     await expect(card).toHaveAttribute('aria-labelledby', 'today-training-heading');
     await expect(card.locator('p[data-self-directed]')).toHaveText(
-      'Pick exercises from TB Gym’s pool and log each set as you go.',
+      'Pick exercises from TB Gym’s exercise library and log each set as you go.',
     );
     const start = card.getByRole('button', { name: 'Start a workout' });
     await expect(start).toBeVisible();
@@ -1123,7 +1123,7 @@ for (const [width, height] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`at ${width}px a trainee’s start card links to TB Gym’s pool, and Browse exercises opens it`, async ({
+  test(`at ${width}px a trainee’s start card links to TB Gym’s exercise library, and Browse exercises opens it`, async ({
     page,
   }) => {
     const poolReads: string[] = [];
@@ -1198,7 +1198,7 @@ for (const [width, height] of [
     const card = page.locator('section.today-card');
     await expect(card).toHaveClass(/today-card--hero/);
     await expect(card.locator('p[data-self-directed]')).toHaveText(
-      'Pick exercises from TB Gym’s pool and log each set as you go.',
+      'Pick exercises from TB Gym’s exercise library and log each set as you go.',
     );
     await expect(card.getByRole('button', { name: 'Start a workout' })).toBeVisible();
     await expect(card.getByRole('link', { name: 'Browse exercises' })).toHaveAttribute(

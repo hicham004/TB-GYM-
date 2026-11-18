@@ -17,6 +17,11 @@ import { firstValueFrom, map } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { AuthStore } from '../../core/auth/auth.store';
+import {
+  ClientSelfStore,
+  voiceOf,
+  type ClientVoice,
+} from '../../core/client-self/client-self.store';
 import { NotificationStore } from '../../core/notifications/notification.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -75,6 +80,7 @@ export class Notifications {
   private readonly locale = inject(LOCALE_ID);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly notifications = inject(NotificationStore);
+  private readonly self = inject(ClientSelfStore);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   /** Bumped whenever the recipient or the workspace changes; every reply is checked against it. */
@@ -124,6 +130,11 @@ export class Notifications {
   });
   private readonly isOwner = this.tenants.isOwner;
   protected readonly isClient = this.tenants.isClient;
+  /**
+   * Who reads a client's empty inbox (T3), asked on arrival and only for a client's membership: until it
+   * is known the words are true for anyone. Staff never ask.
+   */
+  protected readonly voice = signal<ClientVoice>('unknown');
 
   private readonly contextKey = computed(() => {
     const userId = this.auth.user()?.id ?? null;
@@ -147,6 +158,7 @@ export class Notifications {
       this.reset();
       if (key !== null) {
         void this.load(generation);
+        if (this.isClient()) void this.readVoice(generation);
       }
     });
     afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }));
@@ -440,6 +452,13 @@ export class Notifications {
     });
   }
 
+  private async readVoice(generation: number): Promise<void> {
+    return this.scope.run('voice', async (owner) => {
+      const profile = await owner.wait(this.self.refresh());
+      if (this.contextGeneration === generation) this.voice.set(voiceOf(profile));
+    });
+  }
+
   /** A reply is only allowed to write if it is both the current context and the newest request. */
   private owns(generation: number, request: number): boolean {
     return this.contextGeneration === generation && this.listGeneration === request;
@@ -459,6 +478,7 @@ export class Notifications {
     this.markingAll.set(false);
     this.busyId.set(null);
     this.error.set(null);
+    this.voice.set('unknown');
   }
 
   private resetTenantState(): void {

@@ -3,11 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import type { ClientSelfProfile } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { AA_TEXT } from '../../core/theme/brand-theme';
 import { contrast } from '../../core/theme/color';
 import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import { personalRecord, progressPhotos } from '../../../testing/share-card-fixtures';
 import { ShareCardMaker, shareLook } from './share-card-maker';
 import { photosCard, recordCard } from './share-card.models';
@@ -31,10 +34,14 @@ function decodablePictures(broken: string | null = null) {
 
 function setUp(
   brand: { logoAssetId?: string | null; logoUrl?: string | null; mark?: string } = {},
+  profile: ClientSelfProfile | null = finishedProfile(),
 ) {
   const api = { createMediaAccess: vi.fn(() => of({ url: '/api/media/logo-2/content' })) };
+  // The open space's own profile as the store keeps it (T3); `read` is how a page that never asked asks.
+  const self = { profile: signal(profile), read: vi.fn(() => Promise.resolve(profile)) };
   TestBed.configureTestingModule({
     providers: [
+      { provide: ClientSelfStore, useValue: self },
       { provide: AuthStore, useValue: { user: signal({ displayName: 'Maya Fakhoury' }) } },
       {
         provide: WorkspaceBrandStore,
@@ -51,7 +58,7 @@ function setUp(
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
     ],
   });
-  return { maker: TestBed.inject(ShareCardMaker), api };
+  return { maker: TestBed.inject(ShareCardMaker), api, self };
 }
 
 /** jsdom draws nothing: a canvas hands back a context that accepts every call, and a one-byte PNG. */
@@ -85,11 +92,29 @@ describe('ShareCardMaker', () => {
 
   it('says who a card is from: the client’s first name and their coaching space', () => {
     const { maker } = setUp();
-    expect(maker.identity()).toEqual({ firstName: 'Maya', spaceName: 'Atlas Performance' });
+    expect(maker.identity()).toEqual({
+      firstName: 'Maya',
+      spaceName: 'Atlas Performance',
+      voice: 'client',
+    });
     expect(maker.initials()).toBe('AP');
     TestBed.resetTestingModule();
     // TB Gym's own space is marked TB, as the brand store marks it from the server's isHouse (V3).
     expect(setUp({ mark: 'TB' }).maker.initials()).toBe('TB');
+  });
+
+  it('says who reads from the profile the store keeps, and asks for it only when told (T3)', () => {
+    const { maker, self } = setUp({}, finishedProfile({ selfDirected: true }));
+    expect(maker.identity().voice).toBe('trainee');
+    expect(self.read).not.toHaveBeenCalled();
+
+    maker.readVoice();
+    expect(self.read).toHaveBeenCalledTimes(1);
+    self.profile.set(finishedProfile({ selfDirected: true, coachedByTheHouse: true }));
+    expect(maker.identity().voice).toBe('max');
+    // Not read yet, or the read failed: words true for anyone.
+    self.profile.set(null);
+    expect(maker.identity().voice).toBe('unknown');
   });
 
   it('draws in the coach’s colours, every word readable on the card', () => {

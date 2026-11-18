@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -40,6 +41,7 @@ export class LeaveWorkspace {
   private readonly leaveApi = inject(LeaveWorkspaceApi);
   private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
+  private readonly access = inject(ClientAccessStore);
   private readonly router = inject(Router);
   private readonly dialogs = inject(UiDialog);
   private readonly dialogTemplate = viewChild.required<TemplateRef<unknown>>('leaveDialog');
@@ -52,6 +54,20 @@ export class LeaveWorkspace {
     return role === 'Coach' || role === 'Client';
   });
   protected readonly isClient = computed(() => this.membership()?.role === 'Client');
+  /** A trainee or client of TB Gym's own space, as the server marks it (T3): TB Gym's words. */
+  protected readonly leavesHouse = computed(
+    () => this.isClient() && this.membership()?.isHouse === true,
+  );
+  /**
+   * Whether they may sign up again by themselves after leaving the house: not while it blocks their access
+   * (CLI-009, `trainee_sign_up_not_available`). Until their access is read, only the house's invitation is
+   * promised, which is true for anyone.
+   */
+  protected readonly maySignUpAgain = computed(
+    () =>
+      this.access.status() === 'loaded' &&
+      !(this.access.decisions() ?? []).some((item) => item.reason === 'RelationshipBlocked'),
+  );
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly reason = signal('');

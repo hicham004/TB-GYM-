@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import type { CheckInAssignmentListItem, OwnPlansView } from '../../core/api/generated';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import type { ClientNutritionDayView } from '../../core/api/generated';
@@ -58,6 +59,8 @@ const packView: OwnPlansView = {
 async function render(
   api: Record<string, unknown>,
   access: ReturnType<typeof fakeClientAccess> = fakeClientAccess(),
+  /** Who reads Today, as Today read it: a coach's client unless told (T3b). */
+  voice: ClientVoice = 'client',
 ) {
   const client = {
     getOwnPlans: vi.fn(() => of({ today: TODAY, plans: [], coachName: null })),
@@ -83,6 +86,7 @@ async function render(
   }).compileComponents();
   const fixture = TestBed.createComponent(TodayAlso);
   fixture.componentRef.setInput('today', TODAY);
+  fixture.componentRef.setInput('voice', voice);
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
   const row = (href: string) =>
@@ -231,6 +235,23 @@ describe('TodayAlso', () => {
     expect(client.listOwnCheckInAssignments).not.toHaveBeenCalled();
     expect(row('/nutrition/today')).toBe('Nutrition, Your coaching plan has ended');
     expect(row('/checkins/me')).toBe('Check-ins, Your coaching plan is paused');
+  });
+
+  it('says why a row is closed in TB Gym’s words to a trainee, and in words for anyone while unknown (T3b)', async () => {
+    const access = () =>
+      fakeClientAccess({ Nutrition: 'RelationshipBlocked', CheckIns: 'MembershipInactive' });
+    const trainee = await render({}, access(), 'trainee');
+    expect(trainee.row('/nutrition/today')).toBe('Nutrition, TB Gym has paused your access');
+    expect(trainee.row('/checkins/me')).toBe('Check-ins, You no longer train with TB Gym');
+    TestBed.resetTestingModule();
+
+    const onMax = await render({}, fakeClientAccess({ Nutrition: 'Expired' }), 'max');
+    expect(onMax.row('/nutrition/today')).toBe('Nutrition, Your plan has ended');
+    TestBed.resetTestingModule();
+
+    const unknown = await render({}, access(), 'unknown');
+    expect(unknown.row('/nutrition/today')).toBe('Nutrition, Your access is paused');
+    expect(unknown.row('/checkins/me')).toBe('Check-ins, Your place here has ended');
   });
 
   it('asks about sessions too when the access answer could not be read, and stays quiet', async () => {

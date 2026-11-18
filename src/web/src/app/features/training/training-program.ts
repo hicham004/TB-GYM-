@@ -1,4 +1,5 @@
 import { DatePipe, DecimalPipe, formatDate, NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
   Component,
@@ -122,12 +123,16 @@ export class TrainingProgram {
   /** Weeks the client opened below the one in focus, which is always shown; all start closed. */
   protected readonly openWeeks = signal<ReadonlySet<ProgramWeek>>(new Set());
 
-  protected readonly accessLabel = trainingReadAccessLabel;
   protected readonly unitLabel = unitLabel;
   protected readonly weekFill = weekFill;
   protected readonly canMessage = computed(
     () => this.access.decision('Messaging')?.isAllowed ?? false,
   );
+  /**
+   * Closed Training's "Message your coach" only where there is a coach to write to (T3b): a coach's
+   * client, or a trainee Max coaches who has a coach now; never a trainee of their own, nor anyone unknown.
+   */
+  protected readonly messageCoach = computed(() => this.hasCoach() && this.canMessage());
   protected readonly program = computed(() => this.read()?.program ?? null);
   /** The next program when the coach shows it early, beside the one above (TRN-023). */
   protected readonly nextProgram = computed(() => this.read()?.nextProgram ?? null);
@@ -160,11 +165,38 @@ export class TrainingProgram {
   protected readonly doItNowConfirm = $localize`Start workout`;
   protected readonly doItNowCancel = $localize`Not now`;
   /**
-   * Who reads the page (CLI-026), asked once while Training is open: while no program runs a trainee of
-   * TB Gym's own space starts workouts of their own here and from their history (notes plan N9b3), and
-   * with one or without it they find TB Gym's programs (N9c4); 'unknown' when the profile could not say.
+   * Who reads the page (CLI-026), asked once on each arrival, Training open or closed: while no program
+   * runs a trainee of TB Gym's own space, Max included, starts workouts of their own here and from their
+   * history (notes plan N9b3), and with one or without it they find TB Gym's programs (N9c4); 'max' is
+   * apart only for its words (T3b), and 'unknown' is when the profile could not say.
    */
-  protected readonly profile = signal<'trainee' | 'coached' | 'unknown' | null>(null);
+  protected readonly profile = signal<'trainee' | 'max' | 'coached' | 'unknown' | null>(null);
+  /** A trainee Max coaches who has no coach for now: the coach's read answered 404 (N9d1b). */
+  protected readonly waitingForCoach = signal(false);
+  /** Any trainee of TB Gym's own space, Max included, while Training is open to them. */
+  protected readonly houseTrainee = computed(() => {
+    const profile = this.profile();
+    return (profile === 'trainee' || profile === 'max') && this.read()?.isAllowed === true;
+  });
+  /** Someone with a coach who sees what they do: a coach's client, or a trainee Max coaches today. */
+  private readonly hasCoach = computed(
+    () => this.profile() === 'coached' || (this.profile() === 'max' && !this.waitingForCoach()),
+  );
+  /** The page with no program, for a trainee of TB Gym's own space: their own workouts, as Max reads it too. */
+  protected readonly ownEmpty = computed(() => {
+    if (this.profile() !== 'max') {
+      return {
+        heading: $localize`Train on your own`,
+        description: $localize`Start a workout, pick exercises from TB Gym’s exercise library and log each set. Your finished workouts are below.`,
+      };
+    }
+    return {
+      heading: $localize`No program yet`,
+      description: this.waitingForCoach()
+        ? $localize`TB Gym will give you a new coach, who will put your program here. Until then, start a workout of your own.`
+        : $localize`Your coach will put your program here. Until then, start a workout of your own.`,
+    };
+  });
   /**
    * A trainee's program of TB Gym's whose Pro+ plan no longer grants (TRN-034, notes plan N9c3): its
    * sessions are closed and what was logged stays. None opens the player, not even one already started:
@@ -177,7 +209,7 @@ export class TrainingProgram {
    * that is finished or yet to begin, and beside one whose plan stopped. Only a running program leads.
    */
   protected readonly ownWorkouts = computed(() => {
-    if (this.profile() !== 'trainee') return false;
+    if (!this.houseTrainee()) return false;
     const program = this.program();
     return program === null || program.phase !== 'Current' || this.planClosed();
   });
@@ -230,6 +262,15 @@ export class TrainingProgram {
 
   protected retryProgram(): void {
     void this.loadProgram();
+  }
+
+  /** Why Training is closed, in the words of who reads the page (T3b). */
+  protected accessLabel(reason: string): string {
+    const profile = this.profile();
+    return trainingReadAccessLabel(
+      reason,
+      profile === 'coached' ? 'client' : profile === null ? 'unknown' : profile,
+    );
   }
 
   /**
@@ -285,11 +326,11 @@ export class TrainingProgram {
   protected async doItNow(session: ProgramSession): Promise<void> {
     if (this.starting() !== null) return;
     const planned = formatDate(session.date + 'T12:00:00', 'EEE d MMM', this.locale);
-    // A trainee of TB Gym's own space has no coach to see it; anyone else may.
+    // Only someone with a coach is told their coach sees it: a trainee of their own has none (T3b).
     this.doItNowMessage.set(
-      this.profile() === 'trainee'
-        ? $localize`It was planned for ${planned}:day:. Done now, it counts as done late.`
-        : $localize`It was planned for ${planned}:day:. Done now, it counts as done late, and your coach sees that.`,
+      this.hasCoach()
+        ? $localize`It was planned for ${planned}:day:. Done now, it counts as done late, and your coach sees that.`
+        : $localize`It was planned for ${planned}:day:. Done now, it counts as done late.`,
     );
     const dialog = this.dialogs.open<boolean>(this.doItNowDialog(), {
       title: $localize`Do ${session.name}:session: now?`,
@@ -377,14 +418,19 @@ export class TrainingProgram {
         const read = mapTrainingProgram(
           await owner.wait(firstValueFrom(this.api.getMyTrainingProgram())),
         );
-        // The page is the trainee's or a coach's client's, with a program or without: asked once, before
-        // it is drawn.
-        if (read.isAllowed && this.profile() === null) {
-          this.profile.set(await owner.wait(this.readProfile()));
+        // The page is the trainee's or a coach's client's, with a program or without, open or closed: asked
+        // once, before it is drawn, so even a closed page's words are theirs (T3b).
+        if (this.profile() === null) {
+          const who = await owner.wait(this.readProfile());
+          this.profile.set(who.profile);
+          this.waitingForCoach.set(who.waiting);
         }
         // Only a trainee's program can lose its plan while it runs; a coach's client never asks.
+        const profile = this.profile();
         this.planClosed.set(
-          this.profile() === 'trainee' && read.program?.phase === 'Current'
+          (profile === 'trainee' || profile === 'max') &&
+            read.isAllowed &&
+            read.program?.phase === 'Current'
             ? await owner.wait(this.readPlanClosed())
             : false,
         );
@@ -401,10 +447,27 @@ export class TrainingProgram {
     });
   }
 
-  /** Asked on each visit through the space's shared read (T3); a Max trainee is still a trainee here. */
-  private async readProfile(): Promise<'trainee' | 'coached' | 'unknown'> {
+  /**
+   * Asked on each visit through the space's shared read (T3). A trainee Max coaches is asked about their
+   * coach too, as Today asks: a 404 says they wait for one, and any other failure keeps the coach's words.
+   */
+  private async readProfile(): Promise<{
+    profile: 'trainee' | 'max' | 'coached' | 'unknown';
+    waiting: boolean;
+  }> {
     const voice = voiceOf(await this.self.refresh());
-    return voice === 'unknown' ? 'unknown' : voice === 'client' ? 'coached' : 'trainee';
+    if (voice !== 'max') {
+      return { profile: voice === 'client' ? 'coached' : voice, waiting: false };
+    }
+    try {
+      await firstValueFrom(this.api.getOwnCoach());
+      return { profile: 'max', waiting: false };
+    } catch (error) {
+      return {
+        profile: 'max',
+        waiting: error instanceof HttpErrorResponse && error.status === 404,
+      };
+    }
   }
 
   /**
@@ -529,6 +592,7 @@ export class TrainingProgram {
     this.starting.set(null);
     this.startProblem.set(null);
     this.profile.set(null);
+    this.waitingForCoach.set(false);
     this.planClosed.set(false);
     this.startingOwn.set(null);
     this.ownProblem.set(null);

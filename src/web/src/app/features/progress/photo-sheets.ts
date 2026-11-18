@@ -13,6 +13,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { ProgressPhotoPose } from '../../core/api/generated';
+import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import { Button } from '../../ui/button';
 import { DateField } from '../../ui/date-field';
 import { FormSummary } from '../../ui/form-summary';
@@ -225,9 +226,17 @@ export class AddPhotos extends EntrySheet {
   protected readonly privacy = computed(() => {
     const audience = this.audience();
     if (!audience.coach) {
-      // Only the client's coach sees their photos (N9d1a): the owner only while coaching them, so the
-      // owner is not named apart, as the intake says.
-      return $localize`Your coach can see these photos. If you remove one later, it disappears from their view.`;
+      switch (audience.voice) {
+        case 'trainee':
+          // D6's one sentence, kept whole in one place for the lawyer, then the removal's.
+          return `${TB_GYM_COACH_SEES} ${$localize`If you remove one later, it disappears from their view.`}`;
+        case 'unknown':
+          return $localize`If you remove one later, only you will see it.`;
+        default:
+          // Only the client's coach sees their photos (N9d1a): the owner only while coaching them, so the
+          // owner is not named apart, as the intake says.
+          return $localize`Your coach can see these photos. If you remove one later, it disappears from their view.`;
+      }
     }
     return audience.firstName
       ? $localize`${audience.firstName}:name: can see these photos too. Removing one takes it out of your view, and they keep it.`
@@ -390,10 +399,8 @@ export class AddPhotos extends EntrySheet {
           }
         }
       }
-      @if (tile().photo.status === 'Removed') {
-        <p class="muted" i18n>
-          You removed this photo. It stays in your own history and your coach cannot see it.
-        </p>
+      @if (removedNote(); as note) {
+        <p class="muted">{{ note }}</p>
       }
       @if (removing()) {
         <form [id]="formId" class="remove" (submit)="$event.preventDefault(); remove()" novalidate>
@@ -488,11 +495,33 @@ export class PhotoView extends EntrySheet implements OnInit {
       `${this.tile().pose} · ${dayWords(this.tile().photo.photoDate, this.today(), this.audience().locale)}`,
   );
   protected readonly alt = computed(() => $localize`${this.title()}:photo: progress photo`);
-  protected readonly removeNote = computed(() =>
-    this.audience().coach
-      ? $localize`It leaves your view. The client keeps it in their own history.`
-      : $localize`It leaves your coach’s view. You keep it in your own history.`,
-  );
+  /** A removed photo is the client's alone: a coach's read never lists one, and never reads this line. */
+  protected readonly removedNote = computed(() => {
+    const audience = this.audience();
+    if (this.tile().photo.status !== 'Removed' || audience.coach) return null;
+    switch (audience.voice) {
+      case 'trainee':
+        return $localize`You removed this photo. It stays in your own history and TB Gym’s coach cannot see it.`;
+      case 'unknown':
+        return $localize`You removed this photo. It stays in your own history, where only you can see it.`;
+      default:
+        return $localize`You removed this photo. It stays in your own history and your coach cannot see it.`;
+    }
+  });
+  protected readonly removeNote = computed(() => {
+    const audience = this.audience();
+    if (audience.coach) {
+      return $localize`It leaves your view. The client keeps it in their own history.`;
+    }
+    switch (audience.voice) {
+      case 'trainee':
+        return $localize`It leaves TB Gym’s coach’s view. You keep it in your own history.`;
+      case 'unknown':
+        return $localize`Only you will see it, in your own history.`;
+      default:
+        return $localize`It leaves your coach’s view. You keep it in your own history.`;
+    }
+  });
 
   constructor() {
     super();

@@ -1,4 +1,5 @@
 import type { FeatureAccessDecision, FeatureAccessReason } from '../../core/api/api.models';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { dayInZone } from '../../core/i18n/house-dates';
 import type {
   CheckInAssignmentListItem,
@@ -398,8 +399,13 @@ export function coachMessage(
     : { kind: 'hidden' };
 }
 
-/** Why a feature is closed, short enough for a row's status line. */
-export function rowAccessLabel(reason: FeatureAccessReason): string {
+/**
+ * Why a feature is closed, short enough for a row's status line, in the words of who reads it (T3b): a
+ * coach's client reads the coaching words, a trainee of TB Gym's own space (Max included) TB Gym's, and
+ * while who reads is unknown, words naming neither a coach nor TB Gym.
+ */
+export function rowAccessLabel(reason: FeatureAccessReason, voice: ClientVoice): string {
+  if (voice !== 'client') return rowClosedWithoutACoach(reason, voice !== 'unknown');
   switch (reason) {
     case 'RelationshipBlocked':
       return $localize`Your coach has paused your access`;
@@ -417,6 +423,34 @@ export function rowAccessLabel(reason: FeatureAccessReason): string {
       return $localize`Not in your plan. Ask your coach.`;
     case 'MembershipInactive':
       return $localize`Your coaching has ended`;
+    case 'PlatformBlocked':
+      return $localize`Your account is blocked`;
+    default:
+      return $localize`Not available right now`;
+  }
+}
+
+/** A row's closed reasons without a coach: as TB Gym says them to its trainee, or true for anyone. */
+function rowClosedWithoutACoach(reason: FeatureAccessReason, house: boolean): string {
+  switch (reason) {
+    case 'RelationshipBlocked':
+      return house ? $localize`TB Gym has paused your access` : $localize`Your access is paused`;
+    case 'Paused':
+      return $localize`Your plan is paused`;
+    case 'Expired':
+      return $localize`Your plan has ended`;
+    case 'Cancelled':
+      return $localize`Your plan was cancelled`;
+    case 'PaymentRequired':
+      return $localize`Your plan is waiting for payment`;
+    case 'NotStarted':
+      return $localize`Your plan hasn’t started yet`;
+    case 'NoEntitlement':
+      return $localize`Not in your plan.`;
+    case 'MembershipInactive':
+      return house
+        ? $localize`You no longer train with TB Gym`
+        : $localize`Your place here has ended`;
     case 'PlatformBlocked':
       return $localize`Your account is blocked`;
     default:

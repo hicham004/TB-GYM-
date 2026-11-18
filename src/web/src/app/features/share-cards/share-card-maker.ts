@@ -3,6 +3,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { AA_TEXT, brandTokens, safeBrand, type BrandColors } from '../../core/theme/brand-theme';
 import { contrast, mix } from '../../core/theme/color';
@@ -43,12 +44,20 @@ export class ShareCardMaker {
   private readonly brand = inject(WorkspaceBrandStore);
   private readonly api = inject(ApiClient);
   private readonly csrf = inject(CsrfService);
+  private readonly self = inject(ClientSelfStore);
 
   /** Who the cards are from. */
   readonly identity = computed<ShareIdentity>(() => ({
     firstName: firstNameOf(this.auth.user()?.displayName),
     spaceName: this.brand.name() ?? '',
+    // The kept profile, which stays while a refresh is on its way (the store's voice turns unknown then).
+    voice: voiceOf(this.self.profile()),
   }));
+
+  /** Asks who reads the cards, for a page that never asked: a kept answer is enough for a byline (T3). */
+  readVoice(): void {
+    void this.self.read();
+  }
 
   /** The space's logo while it is granted, and its mark for when it is not ("TB" for TB Gym's, V3). */
   readonly logoUrl = this.brand.logoUrl;

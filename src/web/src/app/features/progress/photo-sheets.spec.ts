@@ -11,8 +11,9 @@ import { AddPhotos, PhotoView } from './photo-sheets';
 import { ProgressEntriesApi } from './progress-entries-api';
 import { photoLists, type Audience } from './progress-entries.models';
 
-const client: Audience = { coach: false, firstName: null, locale: 'en' };
-const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en' };
+const client: Audience = { coach: false, firstName: null, locale: 'en', voice: 'client' };
+const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en', voice: 'unknown' };
+const trainee: Audience = { ...client, voice: 'trainee' };
 
 type Api = Partial<Record<keyof ProgressEntriesApi, ReturnType<typeof vi.fn>>>;
 
@@ -84,6 +85,28 @@ describe('Add photos', () => {
     ]);
     // Their coach alone (N9d1a): the owner only while coaching them, as the intake says.
     expect(textOf(host.querySelector('p.muted'))).toBe(
+      'Your coach can see these photos. If you remove one later, it disappears from their view.',
+    );
+  });
+
+  it('tells a trainee who at TB Gym sees them, in D6’s one sentence (T3)', async () => {
+    const { host } = await render(AddPhotos, { audience: trainee });
+
+    expect(textOf(host.querySelector('p.muted'))).toBe(
+      'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos. ' +
+        'If you remove one later, it disappears from their view.',
+    );
+  });
+
+  it('names nobody who sees them while it is not known who reads, and keeps Max a client’s words', async () => {
+    const unknown = await render(AddPhotos, { audience: { ...client, voice: 'unknown' } });
+    expect(textOf(unknown.host.querySelector('p.muted'))).toBe(
+      'If you remove one later, only you will see it.',
+    );
+    TestBed.resetTestingModule();
+
+    const max = await render(AddPhotos, { audience: { ...client, voice: 'max' } });
+    expect(textOf(max.host.querySelector('p.muted'))).toBe(
       'Your coach can see these photos. If you remove one later, it disappears from their view.',
     );
   });
@@ -330,6 +353,60 @@ describe('A photo', () => {
     await settle(fixture);
     expect(host.querySelector('form.remove')).toBeNull();
     expect(textOf(host)).toContain('Remove photo');
+  });
+
+  it('tells a trainee it leaves TB Gym’s coach’s view, and says only what is true while nobody knows who reads', async () => {
+    const asTrainee = await render(
+      PhotoView,
+      { tile: tile(), audience: trainee },
+      { openPhoto: vi.fn(() => access(null)) },
+    );
+    press(asTrainee.host, 'Remove photo');
+    await settle(asTrainee.fixture);
+    expect(textOf(asTrainee.host)).toContain(
+      'It leaves TB Gym’s coach’s view. You keep it in your own history.',
+    );
+    TestBed.resetTestingModule();
+
+    const unknown = await render(
+      PhotoView,
+      { tile: tile(), audience: { ...client, voice: 'unknown' } },
+      { openPhoto: vi.fn(() => access(null)) },
+    );
+    press(unknown.host, 'Remove photo');
+    await settle(unknown.fixture);
+    expect(textOf(unknown.host)).toContain('Only you will see it, in your own history.');
+    expect(textOf(unknown.host)).not.toContain('coach');
+  });
+
+  it('says who cannot see a photo the client removed, by who reads, and never to a coach', async () => {
+    const removed = tile('photo-Side-2026-09-05');
+    const sentence = async (audience: Audience) => {
+      const { host } = await render(
+        PhotoView,
+        { tile: removed, audience },
+        { openPhoto: vi.fn(() => access(null)) },
+      );
+      const said = Array.from(host.querySelectorAll('p.muted'))
+        .map(textOf)
+        .find((text) => text.startsWith('You removed this photo.'));
+      TestBed.resetTestingModule();
+      return said ?? null;
+    };
+
+    expect(await sentence(client)).toBe(
+      'You removed this photo. It stays in your own history and your coach cannot see it.',
+    );
+    expect(await sentence({ ...client, voice: 'max' })).toBe(
+      'You removed this photo. It stays in your own history and your coach cannot see it.',
+    );
+    expect(await sentence(trainee)).toBe(
+      'You removed this photo. It stays in your own history and TB Gym’s coach cannot see it.',
+    );
+    expect(await sentence({ ...client, voice: 'unknown' })).toBe(
+      'You removed this photo. It stays in your own history, where only you can see it.',
+    );
+    expect(await sentence(coach)).toBeNull();
   });
 
   it('tells a coach the client keeps it', async () => {

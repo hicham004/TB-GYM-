@@ -25,6 +25,11 @@ import type {
   MeasurementType,
 } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import {
+  ClientSelfStore,
+  voiceOf,
+  type ClientVoice,
+} from '../../core/client-self/client-self.store';
 import { Motion, type Stop } from '../../core/motion/motion';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -76,6 +81,7 @@ export class ProgressDashboardView {
   private readonly csrf = inject(CsrfService);
   private readonly locale = inject(LOCALE_ID);
   private readonly tenants = inject(TenantStore);
+  private readonly self = inject(ClientSelfStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly motion = inject(Motion);
   private readonly injector = inject(Injector);
@@ -99,11 +105,14 @@ export class ProgressDashboardView {
   /** Says each time a read has answered, for a page that draws something below the charts. */
   readonly answered = output<void>();
   protected readonly coachMode = computed(() => this.clientId() !== null);
+  /** Who reads the client's own dashboard, asked on arrival (T3); a coach's never asks. */
+  private readonly voice = signal<ClientVoice>('unknown');
   /** The client logging their own weight; a coach records through the entries page. */
   protected readonly audience = computed<Audience>(() => ({
     coach: this.coachMode(),
     firstName: this.clientName(),
     locale: this.locale,
+    voice: this.voice(),
   }));
   protected readonly startUnit = this.auth.weightUnit;
   /** Today in the coaching space: the dashboard's window ends the day after it. */
@@ -215,9 +224,18 @@ export class ProgressDashboardView {
       this.grantedPreviewIds.set(new Set());
       this.error.set(null);
       this.loading.set(false);
+      this.voice.set('unknown');
       if (key !== null) {
+        // Asked here, not in load(), so a range tap or a logged weight never asks again.
+        if (clientId === null) void this.readVoice();
         void this.load();
       }
+    });
+  }
+
+  private readVoice(): Promise<void> {
+    return this.scope.run('voice', async (owner) => {
+      this.voice.set(voiceOf(await owner.wait(this.self.refresh())));
     });
   }
 
@@ -254,6 +272,16 @@ export class ProgressDashboardView {
       default:
         return $localize`This section is not available.`;
     }
+  }
+
+  /**
+   * The nutrition card's own words: a trainee's plan never holds meal plans, whatever ended, so it says where they
+   * come from. Only a block of the whole platform keeps the plain sentence. Everyone else reads the shared one.
+   */
+  protected nutritionUnavailable(reason: FeatureAccessReason): string {
+    return this.voice() === 'trainee' && reason !== 'PlatformBlocked'
+      ? $localize`Meal plans come with Max.`
+      : this.unavailableReason(reason);
   }
 
   protected retry(): void {
@@ -443,6 +471,7 @@ export class ProgressDashboardView {
     this.loading.set(false);
     this.error.set(null);
     this.grantedPreviewIds.set(new Set());
+    this.voice.set('unknown');
   }
 }
 

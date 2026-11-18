@@ -2540,6 +2540,20 @@ The engine keeps its precise names in code. Screens use the words on the right.
 | Coaching product description | Description |
 | Plate split (`plates-greedy-v1`, presentation only) | Plates; "Per side: 15, 1.25", "Just the bar", "Lighter than the bar" (motion plan W11) |
 
+**A trainee's words** (trainee fix plan T3b, 18 Nov 2026). A trainee of TB Gym's own space on Free or Pro+ reads
+TB Gym as the one acting; a Max trainee keeps a client's words. Screens pick them from `ClientSelfStore`'s voice,
+and while it is not known they say what is true for anyone, never a coach's words. The full list is the plan's
+appendix A.
+
+| A coach's client reads | A trainee reads |
+| --- | --- |
+| Your coach, your coaching space | TB Gym; "TB Gym's coach" where a person is meant |
+| Your coaching plan | Your plan |
+| TB Gym's pool *(retired for everyone)* | TB Gym's exercises, the exercise library |
+| Pass *(retired for everyone)* | Plan |
+| Note for your coach, Send note | Note (optional), Save note: "Kept with this workout. Nobody at TB Gym is told." |
+| Your coaches *(Me, for everyone)* | Where you train |
+
 Critique B1 (2026-10-27): coach screens say "workout", never "session", for a day's training, and
 "% of training max"; the client's own screens keep their words until a later pass.
 

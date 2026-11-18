@@ -18,7 +18,11 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
-import { ClientSelfStore } from '../../core/client-self/client-self.store';
+import {
+  ClientSelfStore,
+  type ClientVoice,
+  voiceOf,
+} from '../../core/client-self/client-self.store';
 import type { ClientTrainingDayResult } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { Motion } from '../../core/motion/motion';
@@ -129,8 +133,17 @@ export class ClientToday {
   /** The client's own profile could not be read: nobody's coach is named, since it may be a trainee. */
   protected readonly selfUnknown = signal(false);
   /**
+   * Who reads Today, from this visit's profile (T3b): 'unknown' until it answers and when it could not. A
+   * closed reason is said in their words, here and in the cards below.
+   */
+  protected readonly voice = signal<ClientVoice>('unknown');
+  /** The profile has answered, or could not: the cards below then draw in the right words. */
+  private readonly profileAnswered = computed(
+    () => this.voice() !== 'unknown' || !this.coachLoading(),
+  );
+  /**
    * Nothing to carry on, and the profile that decides between Start a workout and a coach's words could
-   * not be read (T3): the card says so and offers Retry, never a guess.
+   * not be read (T3): the card says so and offers Try again, never a guess.
    */
   protected readonly profileFailed = computed(
     () => this.selfUnknown() && this.card()?.kind === 'nothing-assigned',
@@ -142,7 +155,7 @@ export class ClientToday {
    * 404, the only sign the server gives. Today says they wait, and offers no coach to write to.
    */
   protected readonly waitingForCoach = signal(false);
-  /** The day's training has answered once in this workspace; a Retry later keeps the page drawn. */
+  /** The day's training has answered once in this workspace; a Try again later keeps the page drawn. */
   private readonly trainingAnswered = signal(false);
   protected readonly weekFailed = signal(false);
   protected readonly upcoming = signal<UpcomingTraining | null>(null);
@@ -157,7 +170,6 @@ export class ClientToday {
   /** The workspace's date from `GET /api/workspace`, read only when the training read fails. */
   private readonly workspaceDate = signal<string | null>(null);
   private readonly workspaceZone = signal<string | null>(null);
-  protected readonly accessLabel = trainingReadAccessLabel;
   protected readonly dayDone = weekDayDone;
   /** A workout of one's own on its way to starting, and why the last start was refused (notes plan N9b3). */
   protected readonly startingOwn = signal(false);
@@ -194,9 +206,12 @@ export class ClientToday {
     return (
       this.loading() ||
       (this.renewalLoading() && card?.kind === 'access-closed' && card.reason === 'Expired') ||
-      // Nothing assigned reads differently for a self-directed trainee: it waits for that answer.
+      // Nothing assigned and closed Training read differently for a trainee: they wait for that answer,
+      // so a coach's words never show first (T3b).
       (this.coachLoading() &&
-        (card?.kind === 'nothing-assigned' || card?.kind === 'own-in-progress'))
+        (card?.kind === 'nothing-assigned' ||
+          card?.kind === 'own-in-progress' ||
+          card?.kind === 'access-closed'))
     );
   });
 
@@ -210,6 +225,13 @@ export class ClientToday {
       (this.access.decision('Messaging')?.isAllowed ?? false) &&
       !this.coachLoading() &&
       !this.waitingForCoach(),
+  );
+  /**
+   * Closed Training's "Contact your coach" only where there is a coach to write to (T3b): a coach's
+   * client, or a trainee Max coaches; never a trainee of their own, nor anyone while unknown.
+   */
+  protected readonly contactCoach = computed(
+    () => (this.voice() === 'client' || this.voice() === 'max') && this.canMessage(),
   );
 
   /**
@@ -238,6 +260,7 @@ export class ClientToday {
     () =>
       this.coreDrawn() &&
       !this.renewalLoading() &&
+      this.profileAnswered() &&
       (this.also()?.settled() ?? false) &&
       (this.coachMessage()?.settled() ?? false),
   );
@@ -278,6 +301,7 @@ export class ClientToday {
       this.selfDirected.set(false);
       this.houseTrainee.set(false);
       this.selfUnknown.set(false);
+      this.voice.set('unknown');
       this.coachLoading.set(true);
       this.waitingForCoach.set(false);
       this.trainingAnswered.set(false);
@@ -403,11 +427,16 @@ export class ClientToday {
     });
   }
 
+  /** Why Training is closed, in the words of who reads Today (T3b). */
+  protected accessLabel(reason: string): string {
+    return trainingReadAccessLabel(reason, this.voice());
+  }
+
   protected async retry(): Promise<void> {
     // The day's read, and the profile's again when it was the one that failed (T3).
     await Promise.all([this.load(), this.selfUnknown() ? this.loadCoach(true) : undefined]);
     if (!this.error() && !this.profileFailed()) {
-      // The Retry button has gone; focus moves to what replaced it rather than to the page.
+      // The Try again button has gone; focus moves to what replaced it rather than to the page.
       setTimeout(() => this.trainingHeading()?.nativeElement.focus());
     }
   }
@@ -459,7 +488,7 @@ export class ClientToday {
    * read, which names a member of its staff, is never asked (notes plan N9a2). A trainee Max coaches
    * reads their coach as a coach's client does, and stays the house's trainee (N9c5b). The profile is asked
    * again on each visit through the space's shared read (T3), so Max starting or ending is never missed;
-   * `fresh` marks Retry after it failed.
+   * `fresh` marks Try again after it failed.
    */
   private async loadCoach(fresh = false): Promise<void> {
     return this.scope.run('coach', async (owner) => {
@@ -473,7 +502,10 @@ export class ClientToday {
           if (owner.current) this.selfUnknown.set(true);
           throw new Error('The client profile could not be read.');
         }
-        if (owner.current) this.houseTrainee.set(self.selfDirected === true);
+        if (owner.current) {
+          this.voice.set(voiceOf(self));
+          this.houseTrainee.set(self.selfDirected === true);
+        }
         if (self.selfDirected === true && self.coachedByTheHouse !== true) {
           if (owner.current) this.selfDirected.set(true);
           return;
@@ -535,6 +567,7 @@ export class ClientToday {
     this.selfDirected.set(false);
     this.houseTrainee.set(false);
     this.selfUnknown.set(false);
+    this.voice.set('unknown');
     this.coachLoading.set(true);
     this.waitingForCoach.set(false);
     this.trainingAnswered.set(false);

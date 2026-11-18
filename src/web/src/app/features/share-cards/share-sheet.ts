@@ -46,23 +46,26 @@ export class ShareSheet {
   protected readonly card = computed<ShareCard | null>(
     () => this.cards().find((card) => card.id === this.chosenId()) ?? this.cards()[0] ?? null,
   );
+  /** The pictures made, by `pictureKey`. */
   private readonly images = signal<ReadonlyMap<string, ShareImage>>(new Map());
   private readonly failures = signal<ReadonlySet<string>>(new Set());
   private readonly making = new Set<string>();
   protected readonly image = computed(() => {
     const card = this.card();
-    return card ? (this.images().get(card.id) ?? null) : null;
+    return card ? (this.images().get(pictureKey(card)) ?? null) : null;
   });
   protected readonly failed = computed(() => {
     const card = this.card();
-    return card !== null && this.failures().has(card.id);
+    return card !== null && this.failures().has(pictureKey(card));
   });
+  protected readonly voice = computed(() => this.maker.identity().voice);
   /** The phone can hand a picture to its share sheet; asked once, with a tiny picture of the same kind. */
   protected readonly canShare = canSharePictures(this.document);
   protected readonly status = signal('');
   protected readonly problem = signal<string | null>(null);
 
   constructor() {
+    this.maker.readVoice();
     effect(() => {
       const card = this.card();
       if (card) untracked(() => void this.make(card));
@@ -78,7 +81,7 @@ export class ShareSheet {
   protected retry(): void {
     const card = this.card();
     if (!card) return;
-    this.failures.update((failed) => without(failed, card.id));
+    this.failures.update((failed) => without(failed, pictureKey(card)));
     void this.make(card);
   }
 
@@ -119,19 +122,26 @@ export class ShareSheet {
   }
 
   private async make(card: ShareCard): Promise<void> {
-    if (this.images().has(card.id) || this.failures().has(card.id) || this.making.has(card.id)) {
-      return;
-    }
-    this.making.add(card.id);
+    const key = pictureKey(card);
+    if (this.images().has(key) || this.failures().has(key) || this.making.has(key)) return;
+    this.making.add(key);
     try {
       const image = await this.maker.make(card);
-      this.images.update((made) => new Map(made).set(card.id, image));
+      this.images.update((made) => new Map(made).set(key, image));
     } catch {
-      this.failures.update((failed) => new Set(failed).add(card.id));
+      this.failures.update((failed) => new Set(failed).add(key));
     } finally {
-      this.making.delete(card.id);
+      this.making.delete(key);
     }
   }
+}
+
+/**
+ * A picture is kept for its card and its byline: who reads may be learnt after the first one was drawn, and the
+ * picture then is drawn again rather than keep words the screen no longer says.
+ */
+function pictureKey(card: ShareCard): string {
+  return `${card.id}|${card.byline}`;
 }
 
 /** The sheet's name for what it offers. */

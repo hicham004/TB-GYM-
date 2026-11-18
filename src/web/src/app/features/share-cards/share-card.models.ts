@@ -5,6 +5,7 @@ import type {
   TrainingLoadUnit,
   WorkoutPersonalRecordView,
 } from '../../core/api/generated';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { toDate } from '../../ui/calendar';
 import { poseName } from '../progress/progress-entries.models';
 
@@ -39,10 +40,11 @@ export interface ShareCardPhoto {
   readonly imageUrl: string;
 }
 
-/** Who a card is from: the client's first name and their coaching space. */
+/** Who a card is from: the client's first name and their coaching space, and who they are to it (T3). */
 export interface ShareIdentity {
   readonly firstName: string;
   readonly spaceName: string;
+  readonly voice: ClientVoice;
 }
 
 /** One card's words, the same on the screen and in the image. */
@@ -207,11 +209,30 @@ export function dateRange(from: string, to: string, locale: string): string {
   return $localize`${start}:start: to ${end}:end:`;
 }
 
-/** "Maya · coached by Atlas Performance", or the coaching space alone without a name. */
+/**
+ * "Maya · coached by Atlas Performance", or the coaching space alone without a name. A trainee trains with TB Gym and
+ * Max is coached by it, whatever the space is called; while it is not known who reads, the card claims no coach.
+ */
 export function bylineOf(identity: ShareIdentity): string {
-  return identity.firstName
-    ? $localize`${identity.firstName}:firstName: · coached by ${identity.spaceName}:spaceName:`
-    : $localize`Coached by ${identity.spaceName}:spaceName:`;
+  const { firstName, spaceName } = identity;
+  switch (identity.voice) {
+    case 'trainee':
+      return firstName
+        ? $localize`${firstName}:firstName: · trains with TB Gym`
+        : $localize`Trains with TB Gym`;
+    case 'max':
+      return firstName
+        ? $localize`${firstName}:firstName: · coached by TB Gym`
+        : $localize`Coached by TB Gym`;
+    case 'unknown':
+      return firstName
+        ? $localize`${firstName}:firstName: · trains with ${spaceName}:spaceName:`
+        : $localize`Trains with ${spaceName}:spaceName:`;
+    default:
+      return firstName
+        ? $localize`${firstName}:firstName: · coached by ${spaceName}:spaceName:`
+        : $localize`Coached by ${spaceName}:spaceName:`;
+  }
 }
 
 /** The first word of a display name, which is all a card says of the client. */

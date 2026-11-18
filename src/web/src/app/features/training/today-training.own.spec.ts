@@ -174,7 +174,7 @@ async function render(options: Options = {}) {
   const api = {
     getMyTrainingToday: vi.fn(() => of(today)),
     getMyUpcomingTraining: vi.fn(() => of(upcoming(options.upcoming))),
-    // A trainee of TB Gym's own space (CLI-026), read only when there is nothing to train.
+    // A trainee of TB Gym's own space (CLI-026), asked once on each arrival (T3b).
     getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))),
     recordMyTrainingSet: vi.fn(() => of(saved())),
     startMyWorkout: vi.fn(() => of(undefined)),
@@ -276,8 +276,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
     expect(field(card, 'Note (optional)').value).toBe('');
     expect(fold(host, 'Workout note')).toBeTruthy();
     expect(host.textContent).not.toContain('Note for your coach');
-    // Someone with a workout in progress is never asked who they are.
-    expect(api.getSelfProfile).not.toHaveBeenCalled();
+    // Who reads it is asked once, on arrival, whatever is in progress (T3b).
+    expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
   });
 
   it('puts it first, ahead of the program’s workout, chosen by its own id', async () => {
@@ -1247,7 +1247,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       ]) {
         expect(host.querySelector(control), control).toBeNull();
       }
-      expect(api.getSelfProfile).not.toHaveBeenCalled();
+      expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
       expect(await fixture.componentInstance.canLeave()).toBe(true);
     });
 
@@ -1330,7 +1330,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       );
       expect(textOf(query(host, 'app-empty-state h2'))).toBe('Training is not available');
       expect(textOf(query(host, 'app-empty-state p'))).toBe(
-        'Your coaching has ended, so training is closed.',
+        'You no longer train with TB Gym, so training is closed.',
       );
     });
   });
@@ -1386,6 +1386,36 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       });
       expect(saidLine(host)).toBe('Workout note added.');
       expect(await fixture.componentInstance.canLeave()).toBe(true);
+      // A trainee's own note says nothing of who is told: nobody ever is (T3b).
+      expect(host.querySelector('.note-hint')).toBeNull();
+    });
+
+    it('tells a trainee Max coaches that their coach isn’t told about notes on their own workouts (D11)', async () => {
+      const { fixture, host, api } = await render({
+        api: {
+          getSelfProfile: vi.fn(() =>
+            of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+          ),
+        },
+      });
+      await toggleFold(fixture, host, 'Workout note');
+
+      const hint = query<HTMLElement>(host, '.note-hint');
+      expect(textOf(hint)).toBe('Your coach isn’t told about notes on your own workouts.');
+      expect(
+        field<HTMLTextAreaElement>(host, 'Workout note').getAttribute('aria-describedby'),
+      ).toBe(hint.id);
+      expect(host.textContent).not.toContain('Note for your coach');
+      fill(host, 'Workout note', 'Short on time today.');
+      await settle(fixture);
+      press(host, 'Save note');
+      await settle(fixture);
+
+      expect(api.addWorkoutNote).toHaveBeenCalledExactlyOnceWith('own-1', {
+        exercisePerformanceId: null,
+        text: 'Short on time today.',
+      });
+      expect(saidLine(host)).toBe('Workout note added.');
     });
   });
 
@@ -1396,7 +1426,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
       expect(textOf(query(host, 'app-empty-state h2'))).toBe('No workout in progress');
       expect(textOf(query(host, 'app-empty-state p'))).toBe(
-        'Start one, add exercises from TB Gym’s pool and log each set as you go.',
+        'Start one, add exercises from TB Gym’s exercise library and log each set as you go.',
       );
       expect(host.textContent).not.toContain('Nothing assigned yet');
 
@@ -1410,7 +1440,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(eyebrow(host)).toBe('YOUR OWN WORKOUT');
       expect(textOf(query(host, '.own-empty h2'))).toBe('No exercises yet');
       expect(textOf(query(host, '.own-empty p'))).toBe(
-        'Add your first exercise from TB Gym’s pool, then log its sets.',
+        'Add your first exercise from TB Gym’s exercise library, then log its sets.',
       );
       expect(button(host, 'Add an exercise').disabled).toBe(false);
       expect(saidLine(host)).toBe('Workout started.');
@@ -1435,6 +1465,20 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(textOf(query(host, '.own-empty h2'))).toBe('No exercises yet');
       expect(saidLine(host)).toBe('Workout started.');
       expect(errorLine(host)).toBe('');
+    });
+
+    it('offers a trainee Max coaches a workout of their own too', async () => {
+      const { host } = await render({
+        today: ownDay(null),
+        api: {
+          getSelfProfile: vi.fn(() =>
+            of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+          ),
+        },
+      });
+
+      expect(textOf(query(host, 'app-empty-state h2'))).toBe('No workout in progress');
+      expect(host.querySelector('[data-start-own]')).not.toBeNull();
     });
 
     it('tells a coach’s client their coach will put the program here', async () => {
@@ -1479,13 +1523,13 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(document.activeElement).toBe(host.querySelector('[data-start-own]'));
     });
 
-    it('never asks a client with a program who they are', async () => {
+    it('asks a client with a program who they are once, on arrival, and says their rest day', async () => {
       const { host, api } = await render({
         today: ownDay(null),
         upcoming: { hasAssignedProgram: true, hasVisibleSessions: true },
       });
 
-      expect(api.getSelfProfile).not.toHaveBeenCalled();
+      expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
       expect(textOf(query(host, 'app-empty-state h2'))).toBe('Rest day');
     });
 

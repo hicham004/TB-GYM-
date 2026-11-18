@@ -14,6 +14,7 @@ import {
   mapTrainingWeek,
   nutritionRow,
   type ReadState,
+  rowAccessLabel,
   sessionsAreClosed,
   sessionsRow,
   trainingCard,
@@ -545,5 +546,50 @@ describe('Today 1-on-1 sessions row (critique B10c)', () => {
   it('stays quiet when it fails with the access answer lost too: there may be no pack', () => {
     expect(sessionsRow(null, 'failed', { kind: 'failed' }, 'en-US')).toEqual({ kind: 'hidden' });
     expect(sessionsRow(null, 'failed', ok, 'en-US')).toMatchObject({ kind: 'ready' });
+  });
+});
+
+describe('a closed row’s reason, in the words of who reads Today (trainee fix plan T3b)', () => {
+  const reasons = [
+    'RelationshipBlocked',
+    'Paused',
+    'Expired',
+    'Cancelled',
+    'PaymentRequired',
+    'NotStarted',
+    'NoEntitlement',
+    'MembershipInactive',
+    'PlatformBlocked',
+    'Granted',
+  ] as const;
+
+  it('keeps a coach’s client’s coaching words', () => {
+    expect(rowAccessLabel('RelationshipBlocked', 'client')).toBe(
+      'Your coach has paused your access',
+    );
+    expect(rowAccessLabel('Expired', 'client')).toBe('Your coaching plan has ended');
+    expect(rowAccessLabel('NoEntitlement', 'client')).toBe('Not in your plan. Ask your coach.');
+    expect(rowAccessLabel('MembershipInactive', 'client')).toBe('Your coaching has ended');
+  });
+
+  it('says a trainee’s, and a trainee Max coaches’, in TB Gym’s words', () => {
+    for (const voice of ['trainee', 'max'] as const) {
+      expect(rowAccessLabel('RelationshipBlocked', voice)).toBe('TB Gym has paused your access');
+      expect(rowAccessLabel('Expired', voice)).toBe('Your plan has ended');
+      expect(rowAccessLabel('NoEntitlement', voice)).toBe('Not in your plan.');
+      expect(rowAccessLabel('MembershipInactive', voice)).toBe('You no longer train with TB Gym');
+      expect(rowAccessLabel('Granted', voice)).toBe('Not available right now');
+      for (const reason of reasons) expect(rowAccessLabel(reason, voice)).not.toMatch(/coach/i);
+    }
+  });
+
+  it('names neither a coach nor TB Gym while who reads is unknown', () => {
+    expect(rowAccessLabel('RelationshipBlocked', 'unknown')).toBe('Your access is paused');
+    expect(rowAccessLabel('MembershipInactive', 'unknown')).toBe('Your place here has ended');
+    for (const reason of reasons) {
+      const words = rowAccessLabel(reason, 'unknown');
+      expect(words, reason).not.toMatch(/coach/i);
+      expect(words, reason).not.toContain('TB Gym');
+    }
   });
 });

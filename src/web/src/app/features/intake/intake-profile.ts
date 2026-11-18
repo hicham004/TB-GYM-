@@ -29,6 +29,7 @@ import {
   listWords,
   missingForSetup,
   setupItemLabel,
+  SELF_UNKNOWN,
   type AnswerRow,
   type IntakeGroup,
   type IntakeSaver,
@@ -60,7 +61,7 @@ export class IntakeProfile extends GuardedSheets {
 
   readonly profile = input.required<ClientIntakeProfile>();
   readonly saver = input.required<IntakeSaver>();
-  readonly subject = input<IntakeSubject>({ kind: 'self' });
+  readonly subject = input<IntakeSubject>(SELF_UNKNOWN);
   /** Today in the coaching space, for the adult rule and the weighing day. */
   readonly today = input.required<IsoDate>();
   readonly firstDay = input<number | null>(null);

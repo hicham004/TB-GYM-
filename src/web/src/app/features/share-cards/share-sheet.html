@@ -25,10 +25,27 @@
       }
     </div>
 
-    <p class="note" i18n>
-      Only you can share this, and your coach never posts for you. The picture is made on this
-      device; <span translate="no">TB Gym</span> doesn’t upload or keep it.
-    </p>
+    @switch (voice()) {
+      @case ('trainee') {
+        <p class="note" i18n>
+          Only you can share this. <span translate="no">TB Gym</span> never posts for you. The
+          picture is made on this device; <span translate="no">TB Gym</span> doesn’t upload or keep
+          it.
+        </p>
+      }
+      @case ('unknown') {
+        <p class="note" i18n>
+          Only you can share this. The picture is made on this device;
+          <span translate="no">TB Gym</span> doesn’t upload or keep it.
+        </p>
+      }
+      @default {
+        <p class="note" i18n>
+          Only you can share this, and your coach never posts for you. The picture is made on this
+          device; <span translate="no">TB Gym</span> doesn’t upload or keep it.
+        </p>
+      }
+    }
 
     <div class="actions">
       @if (canShare) {

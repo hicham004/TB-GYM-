@@ -1,6 +1,6 @@
 <div class="pool tb-theme">
   <header class="page-head">
-    <p class="kicker" i18n>TB Gym’s pool</p>
+    <p class="kicker" i18n>TB Gym’s exercises</p>
     <h1 #heading tabindex="-1" i18n>Exercises</h1>
     <p class="lede" i18n>Pick an exercise to see how it’s done, then start a workout with it.</p>
   </header>
@@ -10,9 +10,9 @@
       <!-- Not TB Gym's own space, or not a client of it: the pool is the house's alone (LIB-006). -->
       <app-empty-state
         class="panel"
-        heading="The pool isn’t open here"
+        heading="The exercise library isn’t open here"
         i18n-heading
-        description="TB Gym’s exercise pool is for people training with TB Gym’s own space."
+        description="TB Gym’s exercise library is for people who train with TB Gym."
         i18n-description
         data-pool-gone
       />
@@ -20,7 +20,7 @@
     @case ('closed') {
       <app-empty-state
         class="panel"
-        heading="The pool is closed for now"
+        heading="The exercise library is closed for now"
         i18n-heading
         [description]="closedWords()"
         data-pool-closed
@@ -104,7 +104,7 @@
                 class="panel"
                 heading="No exercises yet"
                 i18n-heading
-                description="No exercises are in the pool yet. TB Gym adds them, so check back soon."
+                description="TB Gym adds them, so check back soon."
                 i18n-description
                 data-pool-empty
               />

@@ -2,6 +2,7 @@ import { formatDate, formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { MeasurementType, MeasurementUnit, ProgressPhotoPose } from '../../core/api/generated';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import {
   BODY_FAT_PERCENT,
   CENTIMETERS_PER_INCH,
@@ -39,11 +40,19 @@ export interface Audience {
   /** The client's first name, for a coach's sentences. */
   readonly firstName: string | null;
   readonly locale: string;
+  /**
+   * Who reads the client's own page (T3): a trainee reads "TB Gym’s coach", `unknown` words true for anyone.
+   * A coach's page never asks, so it stays `unknown` there and the coach's own words come first.
+   */
+  readonly voice: ClientVoice;
 }
 
 export type EntrySource = 'Client' | 'Coach' | 'DeviceImport';
 
-/** "Added by you", "Added by your coach", or, to a coach, "Added by Maya" and "Added by a coach". */
+/**
+ * "Added by you", "Added by your coach" ("Added by TB Gym" to a trainee, "Added by a coach" while it is not known
+ * who reads), or, to a coach, "Added by Maya" and "Added by a coach".
+ */
 export function addedBy(source: EntrySource, audience: Audience): string {
   if (source === 'DeviceImport') return $localize`Imported from a device`;
   if (audience.coach) {
@@ -52,7 +61,15 @@ export function addedBy(source: EntrySource, audience: Audience): string {
       ? $localize`Added by ${audience.firstName}:name:`
       : $localize`Added by the client`;
   }
-  return source === 'Coach' ? $localize`Added by your coach` : $localize`Added by you`;
+  if (source !== 'Coach') return $localize`Added by you`;
+  switch (audience.voice) {
+    case 'trainee':
+      return $localize`Added by TB Gym`;
+    case 'unknown':
+      return $localize`Added by a coach`;
+    default:
+      return $localize`Added by your coach`;
+  }
 }
 
 // ---------- the three tabs ----------

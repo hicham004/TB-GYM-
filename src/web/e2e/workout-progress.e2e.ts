@@ -183,7 +183,12 @@ async function session(page: Page, extra: Record<string, (route: Route) => void>
   await mockSession(page, {
     memberships: [membership],
     user: { ...SIGNED_IN_USER, displayName: 'Maya Rahman' },
-    extra: { 'GET /api/client-access/me': (route) => json(route, 200, features), ...extra },
+    extra: {
+      'GET /api/client-access/me': (route) => json(route, 200, features),
+      // A coach's client: the player and Progress ask who reads them (T3b).
+      'GET /api/client-profile/me': (route) => json(route, 200, finishedProfile()),
+      ...extra,
+    },
   });
 }
 
@@ -1354,7 +1359,7 @@ function pastTheEdge(page: Page, selector: string): Promise<string[]> {
 
 test.describe('A workout of one’s own (N9b3)', () => {
   for (const width of [390, 1440]) {
-    test(`at ${width}px a trainee starts one, adds an exercise from TB Gym’s pool, logs it and finishes`, async ({
+    test(`at ${width}px a trainee starts one, adds an exercise from TB Gym’s exercise library, logs it and finishes`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -1373,7 +1378,9 @@ test.describe('A workout of one’s own (N9b3)', () => {
       // Nothing running and no program: a trainee is offered a workout of their own, never a coach's line.
       await expect(page.getByRole('heading', { name: 'No workout in progress' })).toBeVisible();
       await expect(
-        page.getByText('Start one, add exercises from TB Gym’s pool and log each set as you go.'),
+        page.getByText(
+          'Start one, add exercises from TB Gym’s exercise library and log each set as you go.',
+        ),
       ).toBeVisible();
       await expect(page.getByText('Nothing assigned yet')).toHaveCount(0);
       await waitForFonts(page);
@@ -1384,7 +1391,9 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workout');
       await expect(page.getByRole('heading', { name: 'No exercises yet' })).toBeVisible();
       await expect(
-        page.getByText('Add your first exercise from TB Gym’s pool, then log its sets.'),
+        page.getByText(
+          'Add your first exercise from TB Gym’s exercise library, then log its sets.',
+        ),
       ).toBeVisible();
       await expect(page.locator('.save-status')).toContainText('Workout started.');
       // The Start button went with the empty state: focus moves to the first thing to do.

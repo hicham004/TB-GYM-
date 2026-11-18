@@ -18,8 +18,8 @@ import { ProgressEntriesApi } from './progress-entries-api';
 import { weighInRows, type Audience } from './progress-entries.models';
 import { CorrectWeight, LogWeight, MoveWeighIn, WeighInChanges } from './weigh-in-sheets';
 
-const client: Audience = { coach: false, firstName: null, locale: 'en' };
-const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en' };
+const client: Audience = { coach: false, firstName: null, locale: 'en', voice: 'client' };
+const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en', voice: 'unknown' };
 
 type Api = Partial<Record<keyof ProgressEntriesApi, ReturnType<typeof vi.fn>>>;
 

@@ -18,6 +18,7 @@ import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { button, field, fill, fold, press, query, settle, toggleFold } from '../../../testing/dom';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import { personalRecord, programSummary } from '../../../testing/share-card-fixtures';
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
@@ -154,6 +155,8 @@ async function render(
           ),
           addWorkoutNote: vi.fn(() => of(undefined)),
           substituteMyTrainingExercise: vi.fn(() => of(undefined)),
+          // A coach's client unless a test says otherwise: the player asks who reads it on arrival (T3b).
+          getSelfProfile: vi.fn(() => of(finishedProfile())),
           ...api,
         },
       },
@@ -2292,5 +2295,172 @@ describe('TodayTraining, the exercise’s demo as a clip', () => {
     expect(video.getAttribute('aria-label')).toBe('How to do Back squat');
     expect(media.play).toHaveBeenCalled();
     expect(query(clip, 'button[data-clip-toggle]')).toBeTruthy();
+  });
+});
+
+/** Trainee fix plan T3b: a program's workout in the words of who reads it (D11, E15). */
+describe('TodayTraining, a program’s workout in the words of who reads it (T3b)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  const asTrainee = () => ({
+    getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))),
+  });
+  const asMax = () => ({
+    getSelfProfile: vi.fn(() =>
+      of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+    ),
+  });
+  const unread = () => ({
+    getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 }))),
+  });
+  const note = (authorRole: 'Coach' | 'Client', text: string) => ({
+    id: `note-${authorRole}`,
+    exercisePerformanceId: null,
+    authorUserId: `${authorRole}-user`,
+    authorRole,
+    text,
+    createdAtUtc: '2026-08-25T10:30:00Z',
+  });
+  const noted = () =>
+    day({
+      workouts: [
+        workout({ notes: [note('Client', 'Felt strong.'), note('Coach', 'Nice depth.')] }),
+      ],
+    });
+  const swappable = () =>
+    day({
+      workouts: [
+        workout({
+          exercises: [
+            exercise({
+              modificationPolicy: 'CoachApprovedSwap',
+              alternatives: [{ exerciseId: 'exercise-2', name: 'Hack squat' }],
+            }),
+          ],
+        }),
+      ],
+    });
+  const authors = (host: HTMLElement) =>
+    Array.from(host.querySelectorAll('.note-history strong')).map((author) => textOf(author));
+
+  it('tells a trainee their note is kept with the workout and nobody at TB Gym is told (D11)', async () => {
+    const { fixture, host, api } = await render(asTrainee());
+    expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
+
+    await toggleFold(fixture, host, 'More options');
+    expect(field(host, 'Note (optional)')).toBeTruthy();
+    expect(host.textContent).not.toContain('Note for your coach');
+    await toggleFold(fixture, host, 'Workout note');
+    const hint = query<HTMLElement>(host, '.note-hint');
+    expect(textOf(hint)).toBe('Kept with this workout. Nobody at TB Gym is told.');
+    expect(field<HTMLTextAreaElement>(host, 'Workout note').getAttribute('aria-describedby')).toBe(
+      hint.id,
+    );
+    fill(host, 'Workout note', 'Knee felt fine today.');
+    await settle(fixture);
+
+    const answer = fixture.componentInstance.canLeave();
+    await settle(fixture);
+    expect(textOf(dialog())).toContain(
+      'Your workout note isn’t saved. If you leave now, it is lost.',
+    );
+    press(dialog()!, 'Stay');
+    expect(await answer).toBe(false);
+
+    press(host, 'Save note');
+    await settle(fixture);
+    expect(api.addWorkoutNote).toHaveBeenCalledWith('execution-1', {
+      exercisePerformanceId: null,
+      text: 'Knee felt fine today.',
+    });
+    expect(textOf(query(host, '.save-status'))).toBe('Note saved.');
+    // The write read the day again, and nobody was asked again who reads it.
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a trainee’s loads are the program’s, and names TB Gym on its notes', async () => {
+    const { fixture, host } = await render(asTrainee(), noted());
+
+    expect(authors(host)).toEqual(['You', 'TB Gym']);
+    field(host, 'lb').click();
+    await settle(fixture);
+    expect(textOf(query(host, '.unit-note'))).toBe(
+      'This program’s loads are in kg. Type what you lift in lb.',
+    );
+  });
+
+  it('offers a trainee the lift the program lists, never one a coach prescribed', async () => {
+    const { fixture, host } = await render(asTrainee(), swappable());
+
+    press(host, 'Swap exercise');
+    await settle(fixture);
+    expect(
+      button(menuList(), 'Back squatThe one the program lists').getAttribute('aria-current'),
+    ).toBe('true');
+    expect(menuList().textContent).not.toContain('coach');
+  });
+
+  it('says what is true for anyone while who reads is unknown, with no line about who is told', async () => {
+    const { fixture, host } = await render(unread(), noted());
+
+    expect(authors(host)).toEqual(['You', 'Coach']);
+    expect(host.textContent).not.toContain('Note for your coach');
+    await toggleFold(fixture, host, 'Workout note');
+    expect(host.querySelector('.note-hint')).toBeNull();
+    expect(
+      field<HTMLTextAreaElement>(host, 'Workout note').getAttribute('aria-describedby'),
+    ).toBeNull();
+    expect(button(host, 'Save note').disabled).toBe(true);
+    field(host, 'lb').click();
+    await settle(fixture);
+    expect(textOf(query(host, '.unit-note'))).toBe(
+      'This program’s loads are in kg. Type what you lift in lb.',
+    );
+  });
+
+  it('keeps a trainee Max coaches on the coach’s words for a program’s workout', async () => {
+    const { fixture, host } = await render(asMax(), noted());
+
+    expect(authors(host)).toEqual(['You', 'Coach']);
+    await toggleFold(fixture, host, 'Note for your coach');
+    expect(button(host, 'Send note').disabled).toBe(true);
+    expect(host.querySelector('.note-hint')).toBeNull();
+    fill(host, 'Workout note', 'Knee felt fine today.');
+    await settle(fixture);
+    const answer = fixture.componentInstance.canLeave();
+    await settle(fixture);
+    expect(textOf(dialog())).toContain(
+      'Your note to your coach isn’t sent. If you leave now, it is lost.',
+    );
+    press(dialog()!, 'Leave without saving');
+    expect(await answer).toBe(true);
+  });
+
+  it('names each set and each note’s author in words a translation can reach (E15)', async () => {
+    const { host } = await render({}, noted());
+
+    expect(query(host, '.set-card').getAttribute('aria-label')).toBe('Set 1');
+    expect(authors(host)).toEqual(['You', 'Coach']);
+  });
+
+  it('says why Training is closed in the words of who reads it, asking even then', async () => {
+    const closed = day({ isAllowed: false, accessReason: 'RelationshipBlocked', workouts: [] });
+    const trainee = await render(asTrainee(), closed);
+    expect(trainee.api.getSelfProfile).toHaveBeenCalledTimes(1);
+    expect(textOf(query(trainee.host, 'app-empty-state p'))).toBe('TB Gym has paused your access.');
+    TestBed.resetTestingModule();
+
+    const client = await render({}, closed);
+    expect(textOf(query(client.host, 'app-empty-state p'))).toBe(
+      'Your coach has paused your access.',
+    );
+    TestBed.resetTestingModule();
+
+    const unknown = await render(unread(), closed);
+    expect(textOf(query(unknown.host, 'app-empty-state p'))).toBe('Your access is paused.');
   });
 });

@@ -405,13 +405,20 @@ export class EntrySheets extends GuardedSheets {
 
   protected photoClosed(removed: ProgressPhoto | null, sheet: Closable): void {
     if (removed === null) return void this.closeAsking(sheet);
-    this.saved(
-      sheet,
-      this.audience().coach
-        ? $localize`Photo removed. The client keeps it in their own history.`
-        : $localize`Photo removed. Your coach can no longer see it.`,
-      'photos',
-    );
+    this.saved(sheet, this.photoRemoved(), 'photos');
+  }
+
+  private photoRemoved(): string {
+    const audience = this.audience();
+    if (audience.coach) return $localize`Photo removed. The client keeps it in their own history.`;
+    switch (audience.voice) {
+      case 'trainee':
+        return $localize`Photo removed. TB Gym’s coach can no longer see it.`;
+      case 'unknown':
+        return $localize`Photo removed. Only you can see it now.`;
+      default:
+        return $localize`Photo removed. Your coach can no longer see it.`;
+    }
   }
 
   // ---- the sheet itself ----

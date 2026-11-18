@@ -439,20 +439,16 @@ describe('refusalSentence', () => {
       { kind: 'wrong-account' },
       'You are signed in with a different email. Use that email, or sign out first.',
     ],
-    [
-      'a trainee already in',
-      { kind: 'already-joined' },
-      'You are already part of this coaching space.',
-    ],
+    ['a trainee already in', { kind: 'already-joined' }, 'You’re already training with TB Gym.'],
     [
       'someone who was on the team',
       { kind: 'former-staff' },
-      'You were on this coaching space’s team, so you can’t sign up to train in it. Talk to its owner.',
+      'You were on TB Gym’s team, so you can’t sign up to train with it. Talk to its owner.',
     ],
     [
       'someone the house ended or blocked',
       { kind: 'not-available' },
-      'This coaching space ended your coaching or blocked your access, so you can’t sign up again by yourself. Ask it to invite you back.',
+      'TB Gym ended your place or blocked your access, so you can’t sign up again by yourself. Ask TB Gym to invite you back.',
     ],
     [
       'a second sign-up this week, with its day',

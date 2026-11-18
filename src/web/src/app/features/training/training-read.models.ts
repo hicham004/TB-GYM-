@@ -6,6 +6,7 @@ import type {
   CoachWorkoutDetailResult,
   LiftStandingView,
 } from '../../core/api/generated';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { lastTimeStepWords } from './step-words';
 
 export interface DatedWorkout {
@@ -80,7 +81,14 @@ export function mapCoachWorkoutDetail(value: CoachWorkoutDetailResult): CoachWor
   };
 }
 
-export function trainingReadAccessLabel(reason: string): string {
+/**
+ * Why Training is closed, in the words of who reads it (trainee fix plan T3b, appendix A): a coach's client
+ * reads the coaching words; a trainee of TB Gym's own space, Max included, reads TB Gym's, which
+ * `ownTrainingClosedWords` shares; and while who reads is unknown, words naming neither a coach nor TB Gym.
+ */
+export function trainingReadAccessLabel(reason: string, voice: ClientVoice): string {
+  if (voice === 'trainee' || voice === 'max') return closedWithoutACoach(reason, true);
+  if (voice === 'unknown') return closedWithoutACoach(reason, false);
   switch (reason) {
     case 'RelationshipBlocked':
       return $localize`Your coach has paused your access.`;
@@ -105,8 +113,41 @@ export function trainingReadAccessLabel(reason: string): string {
   }
 }
 
-export function workoutNoteTime(value: string, timeZone = 'UTC'): string {
-  return new Intl.DateTimeFormat('en-GB', {
+/** The closed reasons without a coach: as TB Gym says them to its trainee, or true for anyone. */
+function closedWithoutACoach(reason: string, house: boolean): string {
+  switch (reason) {
+    case 'RelationshipBlocked':
+      return house ? $localize`TB Gym has paused your access.` : $localize`Your access is paused.`;
+    case 'Expired':
+      return house
+        ? $localize`Training is closed for now. Check back soon.`
+        : $localize`Your plan has ended.`;
+    case 'NotStarted':
+      return $localize`Your plan hasn’t started yet.`;
+    case 'NoEntitlement':
+      return $localize`Training isn’t part of your plan.`;
+    case 'Paused':
+      return $localize`Your plan is paused.`;
+    case 'Cancelled':
+      return $localize`Your plan was cancelled.`;
+    case 'PaymentRequired':
+      return house
+        ? $localize`Training opens once TB Gym has your payment.`
+        : $localize`Your plan is waiting for payment.`;
+    case 'PlatformBlocked':
+      return $localize`Your account is blocked. Contact support.`;
+    case 'MembershipInactive':
+      return house
+        ? $localize`You no longer train with TB Gym, so training is closed.`
+        : $localize`Your place here has ended, so training is closed.`;
+    default:
+      return $localize`Training isn’t available right now.`;
+  }
+}
+
+/** When a note was left, on the workspace's calendar and in the app's locale (E15). */
+export function workoutNoteTime(value: string, locale: string, timeZone = 'UTC'): string {
+  return new Intl.DateTimeFormat(locale, {
     timeZone,
     day: 'numeric',
     month: 'short',

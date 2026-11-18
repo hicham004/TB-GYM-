@@ -122,7 +122,7 @@ test('notification settings refuse a stale save from a second tab', async ({ pag
     await page.getByRole('button', { name: 'Save settings' }).click();
     await expect(page.getByText('Your notification settings were saved.')).toBeVisible();
 
-    await second.getByLabel('Email me about my coaching plan').click();
+    await second.getByLabel('Email me about my plan').click();
     await second.getByRole('button', { name: 'Save settings' }).click();
     await expect(
       second.getByText(

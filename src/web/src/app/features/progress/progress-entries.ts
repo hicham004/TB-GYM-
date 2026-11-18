@@ -19,6 +19,11 @@ import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import type { WorkspaceDetails } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import {
+  ClientSelfStore,
+  voiceOf,
+  type ClientVoice,
+} from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { MediaUploads } from '../../core/system/media-uploads';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
@@ -117,6 +122,7 @@ export class ProgressEntries {
   private readonly locale = inject(LOCALE_ID);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly self = inject(ClientSelfStore);
   protected readonly uploadsOff = inject(MediaUploads).off;
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
@@ -160,10 +166,13 @@ export class ProgressEntries {
   ];
 
   protected readonly coachMode = computed(() => this.clientId() !== null);
+  /** Who reads the client's own page, asked on arrival (T3); a coach's page never asks. */
+  private readonly voice = signal<ClientVoice>('unknown');
   protected readonly audience = computed<Audience>(() => ({
     coach: this.coachMode(),
     firstName: this.clientName(),
     locale: this.locale,
+    voice: this.voice(),
   }));
   private readonly workspace = signal<WorkspaceDetails | null>(null);
   /** Today in the coaching space, never the browser's. */
@@ -254,6 +263,17 @@ export class ProgressEntries {
   protected readonly photoLists = computed(() =>
     photoLists(this.photoWindows().flat(), this.audience()),
   );
+  /** Under "Photos you removed": who cannot see them. */
+  protected readonly removedNote = computed(() => {
+    switch (this.voice()) {
+      case 'trainee':
+        return $localize`TB Gym’s coach cannot see these. They stay in your own history.`;
+      case 'unknown':
+        return $localize`Only you can see these. They stay in your own history.`;
+      default:
+        return $localize`Your coach cannot see these. They stay in your own history.`;
+    }
+  });
   /** The client's own photos of one pose on two days can make a before-and-after (R6.1b). */
   protected readonly canMakeBeforeAfter = computed(
     () => !this.coachMode() && posesToCompare(this.photoWindows().flat()).length > 0,
@@ -277,11 +297,21 @@ export class ProgressEntries {
       this.loadedKey = key;
       this.reset();
       this.unit.set(clientId === null ? this.auth.weightUnit() : 'Kilogram');
-      if (key !== null) void this.start();
+      if (key === null) return;
+      // Asked here, not in a list's read, so a write or a unit change never asks again.
+      if (clientId === null) void this.readVoice();
+      void this.start();
+    });
+  }
+
+  private readVoice(): Promise<void> {
+    return this.scope.run('voice', async (owner) => {
+      this.voice.set(voiceOf(await owner.wait(this.self.refresh())));
     });
   }
 
   private reset(): void {
+    this.voice.set('unknown');
     this.workspace.set(null);
     this.reach.set(null);
     this.weightState.set('idle');

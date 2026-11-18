@@ -17,6 +17,7 @@ import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
+import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import type { BodyweightUnit } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SessionActions } from '../../core/auth/session-actions';
@@ -95,6 +96,8 @@ export class ClientAccount {
    * not: their card reads their coach as a coach's client's does.
    */
   protected readonly selfDirected = signal(false);
+  /** Who at TB Gym can see what a trainee logs (D6), on their card. */
+  protected readonly coachSees = TB_GYM_COACH_SEES;
   /**
    * Whether the intake's Health step is open to them (N9c5a): closed for a trainee of the house who is not
    * on Max, so My profile's row names no health details. Open until the profile says otherwise.

@@ -20,7 +20,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
-import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
+import {
+  ClientSelfStore,
+  type ClientVoice,
+  voiceOf,
+} from '../../core/client-self/client-self.store';
 import { apiErrorMessage, failureKind } from '../../core/api/api-error';
 import type {
   ClientExerciseView,
@@ -231,11 +235,20 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly removeConfirm = signal('');
   protected readonly removeCancel = $localize`Keep it`;
   /**
-   * Who sees the page when there is nothing to train: a trainee of TB Gym's own space starts a workout of
-   * their own (CLI-026), a coach's client reads why there is nothing; read only then, and 'unknown' when the
-   * profile could not say, which gets a line true for both.
+   * Who reads the player, asked once on each arrival (T3b) and set before the page is drawn: the words of
+   * its notes, its loads and its closed access follow it, and with nothing to train a trainee of TB Gym's
+   * own space starts a workout of their own (CLI-026) while a coach's client reads why there is nothing.
+   * 'unknown' when the profile could not say, which gets words true for anyone.
    */
-  protected readonly profile = signal<'trainee' | 'coached' | 'unknown' | null>(null);
+  protected readonly voice = signal<ClientVoice>('unknown');
+  /** This arrival's read of who reads; every load waits for it, so no word is drawn on a guess. */
+  private voiceRead: Promise<void> = Promise.resolve();
+  /** Any trainee of TB Gym's own space, Max included: nothing to train offers a workout of their own. */
+  protected readonly houseTrainee = computed(
+    () => this.voice() === 'trainee' || this.voice() === 'max',
+  );
+  /** A coach's client, or a trainee Max coaches: a program's workout is their coach's, and its notes reach them. */
+  private readonly hasCoach = computed(() => this.voice() === 'client' || this.voice() === 'max');
   protected readonly isOwn = isOwnWorkout;
   protected readonly exerciseLimit = OWN_EXERCISE_LIMIT;
   protected readonly setLimit = OWN_SET_LIMIT;
@@ -243,6 +256,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   private readonly removing = new Set<string>();
   protected readonly ownNoteLabel = $localize`Workout note`;
   protected readonly coachNoteLabel = $localize`Note for your coach`;
+  private readonly traineeNoteHint = $localize`Kept with this workout. Nobody at TB Gym is told.`;
+  private readonly maxOwnNoteHint = $localize`Your coach isn’t told about notes on your own workouts.`;
 
   protected readonly day = signal<ClientTrainingDayResult | null>(null);
   protected readonly loading = signal(false);
@@ -339,9 +354,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   private platesRef: DialogRef<unknown, ModalSurface> | null = null;
   protected readonly mediaCloseButton = viewChild<ElementRef<HTMLButtonElement>>('mediaClose');
   protected readonly externalVideo = externalVideo;
-  protected readonly accessReasonLabel = trainingReadAccessLabel;
   protected readonly workoutStatusLabel = workoutStatusLabel;
-  protected readonly noteTime = workoutNoteTime;
   protected readonly unitWord = unitWord;
   protected readonly startsWithoutReps = startsWithoutReps;
   /** What ✓ says on a last time + step set whose reps box is empty (TRN-029 v2). */
@@ -376,9 +389,11 @@ export class TodayTraining implements HoldsUnsavedWork {
           set.prescribedLoadUnit &&
           set.prescribedLoadUnit !== chosen,
       )?.prescribedLoadUnit;
-    return coachUnit
+    if (!coachUnit) return null;
+    // Only someone with a coach reads that a coach set them (T3b).
+    return this.hasCoach()
       ? $localize`Your coach set these loads in ${unitWord(coachUnit)}:coachUnit:. Type what you lift in ${unitWord(chosen)}:chosenUnit:.`
-      : null;
+      : $localize`This program’s loads are in ${unitWord(coachUnit)}:programUnit:. Type what you lift in ${unitWord(chosen)}:chosenUnit:.`;
   });
 
   constructor() {
@@ -405,6 +420,8 @@ export class TodayTraining implements HoldsUnsavedWork {
       ++this.contextGeneration;
       this.resetForTenant();
       if (tenantId !== null) {
+        // Asked here, once per arrival, and not in load(), which runs again after every write.
+        this.askVoice();
         void this.load();
       }
     });
@@ -1210,7 +1227,9 @@ export class TodayTraining implements HoldsUnsavedWork {
         label: exercise.prescribedExerciseName,
         hint: closed(exercise.prescribedExerciseId)
           ? why
-          : $localize`The one your coach prescribed`,
+          : this.hasCoach()
+            ? $localize`The one your coach prescribed`
+            : $localize`The one the program lists`,
         action: exercise.prescribedExerciseId,
         disabled: closed(exercise.prescribedExerciseId),
       },
@@ -1309,17 +1328,17 @@ export class TodayTraining implements HoldsUnsavedWork {
    * for them on the way out: a set is logged only by its ✓.
    */
   async canLeave(): Promise<boolean> {
-    const { sets, note, ownNote } = this.unsavedWork();
+    const { sets, note, kept } = this.unsavedWork();
     if (!sets && !note) return true;
-    // A note on a workout of one's own goes to nobody (TRN-033): it is saved, not sent.
+    // A note that reaches no coach is saved, not sent: one's own workout's (TRN-033), a trainee's (D11).
     this.leaveMessage.set(
       sets && note
-        ? ownNote
+        ? kept
           ? $localize`Sets you changed aren’t logged and your note isn’t saved. If you leave now, they are lost.`
           : $localize`Sets you changed aren’t logged and your note isn’t sent. If you leave now, they are lost.`
         : sets
           ? $localize`Sets you changed aren’t logged. If you leave now, the changes are lost.`
-          : ownNote
+          : kept
             ? $localize`Your workout note isn’t saved. If you leave now, it is lost.`
             : $localize`Your note to your coach isn’t sent. If you leave now, it is lost.`,
     );
@@ -1342,7 +1361,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   }
 
   /** Work only this page holds, in workouts still open: a finished one can take neither. */
-  private unsavedWork(): { sets: boolean; note: boolean; ownNote: boolean } {
+  private unsavedWork(): { sets: boolean; note: boolean; kept: boolean } {
     const open = (this.day()?.workouts ?? []).filter(
       (workout) => workout.workoutExecutionId && workout.status !== 'Completed',
     );
@@ -1355,8 +1374,40 @@ export class TodayTraining implements HoldsUnsavedWork {
         ),
       ),
       note: noted.length > 0,
-      ownNote: noted.length > 0 && noted.every(isOwnWorkout),
+      kept: noted.length > 0 && noted.every((workout) => !this.notesReachCoach(workout)),
     };
+  }
+
+  /**
+   * Whether a workout's notes go to a coach (D11): a program's workout of someone with a coach. One's own
+   * workout's notes are kept for oneself, and so are a trainee's: the server tells nobody of either.
+   */
+  protected notesReachCoach(workout: ClientWorkoutView): boolean {
+    return !isOwnWorkout(workout) && this.hasCoach();
+  }
+
+  /** The line under a workout's note box, where who is told is worth saying (D11); none elsewhere. */
+  protected noteHint(workout: ClientWorkoutView): string | null {
+    if (isOwnWorkout(workout)) return this.voice() === 'max' ? this.maxOwnNoteHint : null;
+    return this.voice() === 'trainee' ? this.traineeNoteHint : null;
+  }
+
+  /** Why Training is closed, in the words of who reads the player (T3b). */
+  protected accessReasonLabel(reason: string): string {
+    return trainingReadAccessLabel(reason, this.voice());
+  }
+
+  /**
+   * A set card's name, translatable (E15). An i18n-aria-label interpolation is set as a DOM property,
+   * which leaves no aria-label attribute, so the template binds this through attr.aria-label.
+   */
+  protected setLabel(setIndex: number): string {
+    return $localize`Set ${setIndex + 1}:setNumber:`;
+  }
+
+  /** When a note was left, in the app's locale (E15). */
+  protected noteTime(value: string, timeZone?: string): string {
+    return workoutNoteTime(value, this.locale, timeZone);
   }
 
   protected noteTimeZone(sessionId: string): string | undefined {
@@ -1535,9 +1586,14 @@ export class TodayTraining implements HoldsUnsavedWork {
             return;
           }
           this.workoutNotes[workout.sessionId] = '';
+          // A trainee's note on a program's workout is kept, not sent (D11); one's own keeps its words.
+          const said =
+            isOwnWorkout(workout) || this.notesReachCoach(workout)
+              ? $localize`Workout note added.`
+              : $localize`Note saved.`;
           await owner.wait(this.load(false));
           if (this.ownsContext(generation)) {
-            this.say($localize`Workout note added.`);
+            this.say(said);
           }
         }),
       );
@@ -1783,14 +1839,10 @@ export class TodayTraining implements HoldsUnsavedWork {
               ]
             : (this.day()?.workouts ?? []),
         };
-        // With no program and nothing to train, who is asking decides the page (CLI-026): asked once.
-        if (allowed && !combined.workouts.length && !upcoming.hasAssignedProgram) {
-          if (this.profile() === null) {
-            const profile = await owner.wait(this.readProfile());
-            if (!this.ownsLoad(generation, request)) return;
-            this.profile.set(profile);
-          }
-        }
+        // Who reads the player decides its words, and with nothing to train what it offers (CLI-026):
+        // this arrival's one read, answered by now or soon after the day's reads (T3b).
+        await owner.wait(this.voiceRead);
+        if (!this.ownsLoad(generation, request)) return;
         this.upcoming.set(upcoming);
         this.day.set(combined);
         this.setDrafts.update((drafts) =>
@@ -1823,12 +1875,19 @@ export class TodayTraining implements HoldsUnsavedWork {
   }
 
   /**
-   * Whether a trainee of TB Gym's own space asks (CLI-026), asked on each visit through the space's shared
-   * read (T3); 'unknown' when the profile could not say. A Max trainee is still a trainee here.
+   * Who reads the player, asked through the space's shared read (T3), whose answer every load then waits
+   * for; 'unknown' when the profile could not say.
    */
-  private async readProfile(): Promise<'trainee' | 'coached' | 'unknown'> {
-    const voice = voiceOf(await this.self.refresh());
-    return voice === 'unknown' ? 'unknown' : voice === 'client' ? 'coached' : 'trainee';
+  private askVoice(): void {
+    const generation = this.contextGeneration;
+    this.voiceRead = this.self.refresh().then(
+      (profile) => {
+        if (this.ownsContext(generation)) this.voice.set(voiceOf(profile));
+      },
+      () => {
+        if (this.ownsContext(generation)) this.voice.set('unknown');
+      },
+    );
   }
 
   /**
@@ -1836,7 +1895,7 @@ export class TodayTraining implements HoldsUnsavedWork {
    * moves to what replaced the button (Start a workout, or Try again once more).
    */
   protected async retryProfile(): Promise<void> {
-    this.profile.set(null);
+    this.askVoice();
     await this.load();
     setTimeout(() => {
       const host = this.host.nativeElement as HTMLElement;
@@ -1913,7 +1972,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.pickerPending.clear();
     this.pickerAnnouncement.set(null);
     this.pickerProblem.set(null);
-    this.profile.set(null);
+    this.voice.set('unknown');
   }
 
   private ownsContext(generation: number): boolean {

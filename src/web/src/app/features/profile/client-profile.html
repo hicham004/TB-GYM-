@@ -12,15 +12,26 @@
           <ng-container i18n>My profile</ng-container>
         }
       </h1>
+      <!-- Their coach's words for a coach's client and a trainee Max coaches; otherwise words true for
+           a trainee and for anyone while the profile is unread (T3). -->
       <p class="lede">
         @if (settingUp()) {
-          <ng-container i18n>
-            A few short questions so your coach can plan for you. Your answers are saved as you go.
-          </ng-container>
-        } @else {
+          @if (voice() === 'trainee') {
+            <ng-container i18n>
+              A few short questions about you and your training. Your answers are saved as you go.
+            </ng-container>
+          } @else {
+            <ng-container i18n>
+              A few short questions so your coach can plan for you. Your answers are saved as you
+              go.
+            </ng-container>
+          }
+        } @else if (coachVoice()) {
           <ng-container i18n>
             What your coach knows about you. Change anything with Edit.
           </ng-container>
+        } @else {
+          <ng-container i18n>Your details and answers. Change anything with Edit.</ng-container>
         }
       </p>
     </div>
@@ -46,10 +57,16 @@
               <app-icon name="check-circle" class="done-icon" />
               <ng-container i18n>You’re all set, {{ client.firstName }}</ng-container>
             </h2>
-            <p class="done-text" i18n>
-              Your coach has your answers and can plan around them. You can change them any time
-              from Me.
-            </p>
+            @if (voice() === 'trainee') {
+              <p class="done-text" i18n>
+                Your answers are saved. You can change them any time from Me.
+              </p>
+            } @else {
+              <p class="done-text" i18n>
+                Your coach has your answers and can plan around them. You can change them any time
+                from Me.
+              </p>
+            }
             <div class="done-actions">
               <a appButton routerLink="/" i18n>Go to Today</a>
               <button appButton type="button" variant="outlined" (click)="showAnswers()" i18n>
@@ -61,6 +78,7 @@
           <app-intake-steps
             [profile]="client"
             [saver]="saver"
+            [subject]="subject()"
             [today]="today()"
             [firstDay]="firstDay()"
             [weightUnit]="weightUnit()"
@@ -71,6 +89,7 @@
           <app-intake-profile
             [profile]="client"
             [saver]="saver"
+            [subject]="subject()"
             [today]="today()"
             [firstDay]="firstDay()"
             [weightUnit]="weightUnit()"

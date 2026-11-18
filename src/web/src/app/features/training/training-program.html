@@ -17,7 +17,16 @@
       </button>
     </section>
   } @else if (read(); as current) {
-    @if (profile() === 'unknown') {
+    @if (!current.isAllowed && !program()) {
+      <!-- Ahead of the failed read below: why it is closed is said in words true for anyone then (T3b). -->
+      <section class="state-card" role="status">
+        <h2 i18n>Training is not available</h2>
+        <p>{{ accessLabel(current.accessReason) }}</p>
+        @if (messageCoach()) {
+          <a class="text-link" routerLink="/messages" i18n>Message your coach</a>
+        }
+      </section>
+    } @else if (profile() === 'unknown') {
       <!-- Who reads the page could not be read (T3): no program and nothing to start is drawn on a guess,
            and Try again asks again. The finished workouts below are true for anyone. -->
       <section class="state-card" role="alert" data-profile-failed>
@@ -25,14 +34,6 @@
         <button appButton type="button" variant="outlined" (click)="retryProfile()" i18n>
           Try again
         </button>
-      </section>
-    } @else if (!current.isAllowed && !program()) {
-      <section class="state-card" role="status">
-        <h2 i18n>Training is not available</h2>
-        <p>{{ accessLabel(current.accessReason) }}</p>
-        @if (canMessage()) {
-          <a class="text-link" routerLink="/messages" i18n>Message your coach</a>
-        }
       </section>
     } @else if (program(); as plan) {
       <section class="hero" aria-labelledby="program-heading">
@@ -260,9 +261,9 @@
         </section>
       }
 
-      <!-- A trainee of TB Gym's own space finds TB Gym's programs at the program's foot (notes plan N9c4),
-           and while no program runs starts workouts of their own beside them (TRN-033). -->
-      @if (profile() === 'trainee') {
+      <!-- A trainee of TB Gym's own space, Max included, finds TB Gym's programs at the program's foot (notes
+           plan N9c4), and while no program runs starts workouts of their own beside them (TRN-033). -->
+      @if (houseTrainee()) {
         <div class="house-next">
           @if (ownWorkouts()) {
             <button
@@ -312,14 +313,10 @@
           }
         }
       }
-    } @else if (profile() === 'trainee') {
-      <!-- A trainee of TB Gym's own space trains on their own (TRN-033, notes plan N9b3). -->
-      <app-empty-state
-        heading="Train on your own"
-        i18n-heading
-        description="Start a workout, pick exercises from TB Gym’s pool and log each set. Your finished workouts are below."
-        i18n-description
-      >
+    } @else if (houseTrainee()) {
+      <!-- A trainee of TB Gym's own space trains on their own (TRN-033, notes plan N9b3); Max's words say
+           their coach will put a program here (T3b). -->
+      <app-empty-state [heading]="ownEmpty().heading" [description]="ownEmpty().description">
         <div class="own-actions" empty-state-action>
           <button
             appButton
@@ -457,7 +454,12 @@
                   <ul class="history-notes">
                     @for (note of item.notes; track note.id) {
                       <li [class.coach]="note.fromCoach">
-                        @if (note.fromCoach) {
+                        <!-- TB Gym leaves a trainee's notes; a role, not a coach of theirs, while unknown (T3b). -->
+                        @if (note.fromCoach && profile() === 'trainee') {
+                          <b class="note-from" i18n>TB Gym</b>
+                        } @else if (note.fromCoach && profile() === 'unknown') {
+                          <b class="note-from" i18n>Coach</b>
+                        } @else if (note.fromCoach) {
                           <b class="note-from" i18n>Your coach</b>
                         } @else {
                           <b class="note-from" i18n>You</b>

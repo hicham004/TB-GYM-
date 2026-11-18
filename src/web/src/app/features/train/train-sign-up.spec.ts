@@ -1048,7 +1048,7 @@ describe('TrainSignUpPage', () => {
       });
 
       expect(textOf(summary(host).querySelector('span'))).toBe(
-        'You are already part of this coaching space.',
+        'You’re already training with TB Gym.',
       );
       expect(links(summary(host))).toEqual([['Open Today', '/']]);
     });
@@ -1082,12 +1082,12 @@ describe('TrainSignUpPage', () => {
       [
         'someone who was on the house’s team',
         refusal(409, 'trainee_former_staff'),
-        'You were on this coaching space’s team, so you can’t sign up to train in it. Talk to its owner.',
+        'You were on TB Gym’s team, so you can’t sign up to train with it. Talk to its owner.',
       ],
       [
         'someone the house ended or blocked',
         refusal(409, 'trainee_sign_up_not_available'),
-        'This coaching space ended your coaching or blocked your access, so you can’t sign up again by yourself. Ask it to invite you back.',
+        'TB Gym ended your place or blocked your access, so you can’t sign up again by yourself. Ask TB Gym to invite you back.',
       ],
       [
         'someone who signed up this week already, with the weekday they can again',

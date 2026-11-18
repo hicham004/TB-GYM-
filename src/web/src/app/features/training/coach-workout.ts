@@ -77,7 +77,8 @@ export class CoachWorkout {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly accessLabel = coachWorkoutAccessLabel;
-  protected readonly noteTime = workoutNoteTime;
+  protected readonly noteTime = (value: string, timeZone?: string) =>
+    workoutNoteTime(value, this.locale, timeZone);
   protected readonly replyId = `coach-note-${++nextReply}`;
   protected readonly note = signal('');
   protected readonly sending = signal(false);

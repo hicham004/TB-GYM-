@@ -193,7 +193,7 @@
           <!-- The day, or the profile that decides what nothing assigned means (T3), could not be read. -->
           <p role="alert" i18n>Couldn’t load today. Try again to check your workout.</p>
           <button appButton type="button" variant="outlined" size="touch" (click)="retry()" i18n>
-            Retry
+            Try again
           </button>
         } @else if (current) {
           @switch (current.kind) {
@@ -436,7 +436,7 @@
                   Your workout
                 </h2>
                 <p class="summary" data-self-directed i18n>
-                  Pick exercises from TB Gym’s pool and log each set as you go.
+                  Pick exercises from TB Gym’s exercise library and log each set as you go.
                 </p>
                 <button
                   appButton
@@ -453,7 +453,7 @@
                 @if (startProblem(); as problem) {
                   <p class="today-problem" role="alert">{{ problem }}</p>
                 }
-                <!-- The pool's page, a plain link: only the card's action grows into the player (W7). -->
+                <!-- The exercise library's page, a plain link: only the card's action grows into the player (W7). -->
                 <a class="text-link" routerLink="/training/pool" data-browse-pool i18n
                   >Browse exercises</a
                 >
@@ -500,7 +500,7 @@
                 Training is not available
               </h2>
               <p>{{ accessLabel(current.reason) }}</p>
-              @if (canMessage()) {
+              @if (contactCoach()) {
                 <a class="text-link" routerLink="/messages" i18n>Contact your coach</a>
               }
             }
@@ -539,8 +539,8 @@
     @if (planEnding()) {
       <app-today-renewal [status]="renewal()!" (statusChange)="renewal.set($event)" />
     }
-    <app-today-also [today]="localDate()" />
-    <app-today-coach-message [today]="localDate()" [timeZone]="timeZone()" />
+    <app-today-also [today]="localDate()" [voice]="voice()" />
+    <app-today-coach-message [today]="localDate()" [timeZone]="timeZone()" [voice]="voice()" />
   </div>
   <!-- Only where the browser can install the app, never in the app itself, and gone for a month once dismissed. -->
   <app-install-card variant="banner" />

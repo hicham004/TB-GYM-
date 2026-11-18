@@ -15,6 +15,7 @@ import {
   WEIGHT_KG,
   weightKilograms,
 } from '../../core/units/body-units';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { addYears, adultCutoff, ageOn, isIsoDate, type IsoDate } from '../../ui/calendar';
 import type { DateInputStatus } from '../../ui/date-input';
 
@@ -219,9 +220,16 @@ export interface IntakeSaver {
 
 // ---------- what each step says ----------
 
-/** Who the answers are about: the person themselves, or a client their coach is looking at. */
+/**
+ * Who the answers are about: the person themselves, in the voice their own profile gives (T3), or a
+ * client their coach is looking at.
+ */
 export type IntakeSubject =
-  { readonly kind: 'self' } | { readonly kind: 'client'; readonly name: string };
+  | { readonly kind: 'self'; readonly voice: ClientVoice }
+  | { readonly kind: 'client'; readonly name: string };
+
+/** The person themselves before their profile says who they are: words true for anyone. */
+export const SELF_UNKNOWN: IntakeSubject = { kind: 'self', voice: 'unknown' };
 
 export function groupTitle(step: IntakeStepId, subject: IntakeSubject): string {
   if (subject.kind === 'self') {
@@ -253,15 +261,29 @@ export function groupTitle(step: IntakeStepId, subject: IntakeSubject): string {
   }
 }
 
-/** The one-line reason for a step, in the voice of someone talking to the client. */
-export function stepLede(step: IntakeStepId): string {
+/**
+ * The one-line reason for a step, in the voice of someone talking to the person: their coach's for a
+ * coach's client and a trainee Max coaches, TB Gym's for a trainee, and words true for anyone before the
+ * profile says who they are (T3).
+ */
+export function stepLede(step: IntakeStepId, subject: IntakeSubject): string {
+  const voice = subject.kind === 'self' ? subject.voice : 'client';
+  const coached = voice === 'client' || voice === 'max';
   switch (step) {
     case 'about':
-      return $localize`So your coach knows who they are working with.`;
+      return coached
+        ? $localize`So your coach knows who they are working with.`
+        : voice === 'trainee'
+          ? $localize`So TB Gym knows who you are.`
+          : $localize`A few details about you.`;
     case 'goal':
-      return $localize`What do you want out of coaching? Your coach builds your plan around it.`;
+      return coached
+        ? $localize`What do you want out of coaching? Your coach builds your plan around it.`
+        : $localize`What do you want out of training?`;
     case 'life':
-      return $localize`So your plan fits the way you live and eat. All of this is optional.`;
+      return coached
+        ? $localize`So your plan fits the way you live and eat. All of this is optional.`
+        : $localize`All of this is optional.`;
     case 'health':
       return $localize`Anything your coach should know before planning your training and food. Leave a box empty if nothing applies.`;
     case 'start':

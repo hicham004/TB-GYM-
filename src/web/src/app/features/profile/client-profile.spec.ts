@@ -391,6 +391,125 @@ describe('ClientProfilePage', () => {
     expect(await pending).toBe(true);
   });
 
+  describe('who reads the page, from the profile it reads (T3)', () => {
+    const pageLede = (host: HTMLElement) => textOf(host.querySelector('header .lede'));
+    const stepLede = (host: HTMLElement) => textOf(host.querySelector('app-intake-steps .lede'));
+    const TRAINEE = { selfDirected: true, healthStepOpen: false } as const;
+    const MAX = { selfDirected: true, coachedByTheHouse: true } as const;
+
+    it('keeps a coach’s client’s words, the page’s and the steps’, as before', async () => {
+      const { fixture, host } = await render();
+
+      expect(pageLede(host)).toBe(
+        'A few short questions so your coach can plan for you. Your answers are saved as you go.',
+      );
+      expect(stepLede(host)).toBe('So your coach knows who they are working with.');
+      expect(textOf(host)).toContain('So your coach can reach you.');
+
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      const done = await render(finishedProfile());
+      expect(pageLede(done.host)).toBe(
+        'What your coach knows about you. Change anything with Edit.',
+      );
+    });
+
+    it('speaks to a trainee of TB Gym’s own space with no coach, on the page and in each step', async () => {
+      const { fixture, host } = await render(newProfile(TRAINEE));
+
+      expect(pageLede(host)).toBe(
+        'A few short questions about you and your training. Your answers are saved as you go.',
+      );
+      expect(stepLede(host)).toBe('So TB Gym knows who you are.');
+      expect(textOf(host)).toContain('So TB Gym can reach you about your plan.');
+      expect(textOf(host)).not.toContain('your coach');
+      fixture.destroy();
+      TestBed.resetTestingModule();
+
+      const halfway = await render(halfwayProfile(TRAINEE));
+      expect(textOf(halfway.host.querySelector('#intake-step-heading'))).toBe('Your day and food');
+      expect(stepLede(halfway.host)).toBe('All of this is optional.');
+      press(halfway.host, 'Back');
+      await settle(halfway.fixture);
+      expect(stepLede(halfway.host)).toBe('What do you want out of training?');
+    });
+
+    it('tells a trainee their answers are saved, never that a coach has them, once set up', async () => {
+      const { fixture, host } = await render(
+        halfwayProfile({ ...TRAINEE, workType: 'Teacher', allergies: 'None' }),
+      );
+
+      fill(host, 'Weight', '61');
+      await settle(fixture);
+      press(host, 'Finish setting up');
+      await settle(fixture);
+
+      expect(textOf(host.querySelector('.done-text'))).toBe(
+        'Your answers are saved. You can change them any time from Me.',
+      );
+      press(host, 'See my answers');
+      await settle(fixture);
+      expect(pageLede(host)).toBe('Your details and answers. Change anything with Edit.');
+
+      // The sheets carry the same voice through the answers' cards.
+      (host.querySelector('[data-edit="about"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(textOf(dialog())).toContain('So TB Gym can reach you about your plan.');
+      expect(textOf(dialog())).not.toContain('your coach');
+    });
+
+    it('keeps a coach’s words for a trainee whom Max coaches', async () => {
+      const { fixture, host } = await render(
+        halfwayProfile({ ...MAX, workType: 'Teacher', allergies: 'None' }),
+      );
+      expect(pageLede(host)).toBe(
+        'A few short questions so your coach can plan for you. Your answers are saved as you go.',
+      );
+
+      fill(host, 'Weight', '61');
+      await settle(fixture);
+      press(host, 'Finish setting up');
+      await settle(fixture);
+      expect(textOf(host.querySelector('.done-text'))).toBe(
+        'Your coach has your answers and can plan around them. You can change them any time from Me.',
+      );
+      press(host, 'See my answers');
+      await settle(fixture);
+      expect(pageLede(host)).toBe('What your coach knows about you. Change anything with Edit.');
+      (host.querySelector('[data-edit="about"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      expect(textOf(dialog())).toContain('So your coach can reach you.');
+    });
+
+    it('says what is true for anyone while the profile is read, or when it cannot be', async () => {
+      const held = new Subject<ClientSelfProfile>();
+      const waiting = await render(finishedProfile(), {
+        api: { getSelfProfile: vi.fn(() => held) },
+      });
+      expect(pageLede(waiting.host)).toBe('Your details and answers. Change anything with Edit.');
+
+      // A coach's client reads their coach's words once the profile answers.
+      held.next(finishedProfile());
+      held.complete();
+      await settle(waiting.fixture);
+      expect(pageLede(waiting.host)).toBe(
+        'What your coach knows about you. Change anything with Edit.',
+      );
+      waiting.fixture.destroy();
+      TestBed.resetTestingModule();
+
+      const failed = await render(finishedProfile(), {
+        api: {
+          getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+        },
+      });
+      expect(textOf(failed.host.querySelector('[role="alert"]'))).toBe(
+        'Your profile couldn’t be loaded.',
+      );
+      expect(pageLede(failed.host)).toBe('Your details and answers. Change anything with Edit.');
+    });
+  });
+
   describe('a trainee of TB Gym’s own space off Max, whose Health step is closed (N9c5a)', () => {
     const offMax = { selfDirected: true, healthStepOpen: false } as const;
     const nothingSaved = { allergies: null, medications: null, previousInjuries: null };

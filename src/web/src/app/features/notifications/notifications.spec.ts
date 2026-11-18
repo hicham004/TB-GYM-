@@ -1,15 +1,16 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { type Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
-import type { CurrentUser, TenantMembership } from '../../core/api/api.models';
+import type { ClientSelfProfile, CurrentUser, TenantMembership } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import { NotificationStore } from '../../core/notifications/notification.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { button, query, settle } from '../../../testing/dom';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import type { NotificationItem, NotificationPage } from './notification.models';
 import { Notifications } from './notifications';
 
@@ -83,6 +84,7 @@ interface Harness {
   markRead: ReturnType<typeof vi.fn>;
   markAll: ReturnType<typeof vi.fn>;
   unreadCount: ReturnType<typeof vi.fn>;
+  getSelfProfile: ReturnType<typeof vi.fn>;
   store: NotificationStore;
 }
 
@@ -100,6 +102,8 @@ interface ApiMocks {
 async function render(
   configure?: (api: ApiMocks) => void,
   start: TenantMembership = ALPHA,
+  /** The client's own profile, which says who reads the empty inbox (T3): a coach's client by default. */
+  self: () => Observable<ClientSelfProfile> = () => of(finishedProfile()),
 ): Promise<Harness> {
   const user = signal<CurrentUser | null>(USER);
   const membership = signal<TenantMembership | undefined>(start);
@@ -107,6 +111,7 @@ async function render(
   const markRead = vi.fn();
   const markAll = vi.fn(() => of(0));
   const unreadCount = vi.fn(() => of(0));
+  const getSelfProfile = vi.fn(self);
   configure?.({ list, markRead, markAll, unreadCount });
 
   await TestBed.configureTestingModule({
@@ -121,6 +126,7 @@ async function render(
           markNotificationRead: markRead,
           markAllNotificationsRead: markAll,
           getUnreadNotificationCount: unreadCount,
+          getSelfProfile,
         },
       },
       { provide: CsrfService, useValue: { refresh: vi.fn().mockResolvedValue(undefined) } },
@@ -148,6 +154,7 @@ async function render(
     markRead,
     markAll,
     unreadCount,
+    getSelfProfile,
     store: TestBed.inject(NotificationStore),
   };
 }
@@ -239,7 +246,9 @@ describe('Notifications', () => {
     const { host } = await render();
 
     expect(host.querySelector('app-empty-state')?.textContent).toContain('No notifications yet');
-    expect(host.querySelector('app-empty-state')?.textContent).toContain('your coach');
+    expect(host.querySelector('app-empty-state')?.textContent).toContain(
+      'When your coach sets up a program, shares a week or leaves a note on a workout, it shows here.',
+    );
     expect(host.querySelector('.rows')).toBeNull();
     // The live region exists from first render so a later message can be announced at all.
     expect(query(host, '[role="alert"]').textContent?.trim()).toBe('');
@@ -247,10 +256,76 @@ describe('Notifications', () => {
     expect(host.textContent).not.toContain('Mark all as read');
   });
 
-  it('says what a coach will be told when the inbox is empty', async () => {
-    const { host } = await render(undefined, { ...ALPHA, role: 'Coach' });
+  it('says what a coach will be told when the inbox is empty, and never reads a client’s profile', async () => {
+    const { host, getSelfProfile } = await render(undefined, { ...ALPHA, role: 'Coach' });
 
     expect(host.querySelector('app-empty-state')?.textContent).toContain('a client leaves a note');
+    expect(getSelfProfile).not.toHaveBeenCalled();
+  });
+
+  describe('who reads a client’s empty inbox (T3)', () => {
+    const empty = (host: HTMLElement) =>
+      (host.querySelector('app-empty-state')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const TRAINEE_WORDS = 'News about your plan and your account shows here.';
+    const COACH_WORDS =
+      'When your coach sets up a program, shares a week or leaves a note on a workout, it shows here.';
+
+    it('tells a trainee of TB Gym’s own space what will arrive, without a coach', async () => {
+      const { host, getSelfProfile } = await render(undefined, ALPHA, () =>
+        of(finishedProfile({ selfDirected: true })),
+      );
+
+      expect(getSelfProfile).toHaveBeenCalledTimes(1);
+      expect(empty(host)).toContain(TRAINEE_WORDS);
+      expect(empty(host)).not.toContain('your coach');
+    });
+
+    it('keeps a coach’s words for a trainee whom Max coaches', async () => {
+      const { host } = await render(undefined, ALPHA, () =>
+        of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+      );
+
+      expect(empty(host)).toContain(COACH_WORDS);
+      expect(empty(host)).not.toContain(TRAINEE_WORDS);
+    });
+
+    it('says what is true for anyone while the profile is read, or when it cannot be', async () => {
+      const held = new Subject<ClientSelfProfile>();
+      const waiting = await render(undefined, ALPHA, () => held);
+      expect(empty(waiting.host)).toContain(TRAINEE_WORDS);
+      expect(empty(waiting.host)).not.toContain('your coach');
+
+      // A coach's client sees their coach's words once the read answers.
+      held.next(finishedProfile());
+      held.complete();
+      await settle(waiting.fixture);
+      expect(empty(waiting.host)).toContain(COACH_WORDS);
+      TestBed.resetTestingModule();
+
+      const failed = await render(undefined, ALPHA, () => throwError(() => new Error('offline')));
+      expect(empty(failed.host)).toContain(TRAINEE_WORDS);
+      expect(empty(failed.host)).not.toContain('your coach');
+    });
+
+    it('asks again for another space, and never keeps the last space’s words meanwhile', async () => {
+      const held = new Subject<ClientSelfProfile>();
+      let answer: () => Observable<ClientSelfProfile> = () => of(finishedProfile());
+      const harness = await render(undefined, ALPHA, () => answer());
+      expect(empty(harness.host)).toContain(COACH_WORDS);
+
+      // The next space's answer is on its way: the coach's words of the last one are gone meanwhile.
+      answer = () => held;
+      harness.membership.set(BETA);
+      await settle(harness.fixture);
+      expect(harness.getSelfProfile).toHaveBeenCalledTimes(2);
+      expect(empty(harness.host)).toContain(TRAINEE_WORDS);
+      expect(empty(harness.host)).not.toContain('your coach');
+
+      held.next(finishedProfile({ selfDirected: true, coachedByTheHouse: true }));
+      held.complete();
+      await settle(harness.fixture);
+      expect(empty(harness.host)).toContain(COACH_WORDS);
+    });
   });
 
   it('tells a coach that check-ins and messages waiting for them are on Today (R5.4c)', async () => {

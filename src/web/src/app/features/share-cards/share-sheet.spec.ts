@@ -8,6 +8,9 @@ import { ShareCardMaker } from './share-card-maker';
 import type { ShareFact } from './share-card.models';
 import { ShareSheet, shareSheetTitle } from './share-sheet';
 
+const note = (host: HTMLElement) =>
+  (query(host, '.note').textContent ?? '').replace(/\s+/g, ' ').trim();
+
 @Component({
   imports: [ShareSheet],
   template: `<app-share-sheet [facts]="facts()" />`,
@@ -140,6 +143,49 @@ describe('ShareSheet', () => {
       [...host.querySelectorAll('.actions button')].map((item) => item.textContent?.trim()),
     ).toEqual(['Save image']);
     expect(button(host, 'Save image').classList).toContain('tb-button--filled');
+  });
+
+  it('asks who reads it on opening, and keeps a coach’s client’s note (T3)', async () => {
+    const { maker, host } = await render();
+
+    expect(maker.readVoice).toHaveBeenCalledTimes(1);
+    expect(note(host)).toBe(
+      'Only you can share this, and your coach never posts for you. ' +
+        'The picture is made on this device; TB Gym doesn’t upload or keep it.',
+    );
+  });
+
+  it('tells a trainee TB Gym never posts for them, and names nobody while who reads is not known', async () => {
+    const trainee = await render(fakeShareCardMaker({ voice: 'trainee' }));
+    expect(note(trainee.host)).toBe(
+      'Only you can share this. TB Gym never posts for you. ' +
+        'The picture is made on this device; TB Gym doesn’t upload or keep it.',
+    );
+    TestBed.resetTestingModule();
+
+    const max = await render(fakeShareCardMaker({ voice: 'max' }));
+    expect(note(max.host)).toContain('and your coach never posts for you.');
+    TestBed.resetTestingModule();
+
+    const unknown = await render(fakeShareCardMaker({ voice: 'unknown' }));
+    expect(note(unknown.host)).toBe(
+      'Only you can share this. The picture is made on this device; TB Gym doesn’t upload or keep it.',
+    );
+  });
+
+  it('draws the picture again when who reads is learnt after it was drawn, never keeping the old byline', async () => {
+    const maker = fakeShareCardMaker({ voice: 'unknown' });
+    const { fixture, host } = await render(maker);
+    expect(maker.make).toHaveBeenCalledTimes(1);
+    expect(maker.make.mock.calls[0][0].byline).toBe('Maya · trains with Atlas Performance');
+
+    maker.identity.set({ firstName: 'Maya', spaceName: 'TB Gym coaching space', voice: 'trainee' });
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(maker.make).toHaveBeenCalledTimes(2);
+    expect(maker.make.mock.calls[1][0].byline).toBe('Maya · trains with TB Gym');
+    expect(query<HTMLImageElement>(host, '.preview img').alt).toMatch(/Maya · trains with TB Gym$/);
   });
 
   it('says when a picture could not be made, and tries again on request', async () => {

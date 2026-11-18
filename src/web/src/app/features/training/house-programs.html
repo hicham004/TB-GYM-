@@ -71,9 +71,15 @@
             }
           } @else if (max(); as coached) {
             <!-- Max coaches them (N9c5b): their coach picks the program, so nothing is offered here. -->
-            <p class="pass-title" data-max-coach i18n>
-              You’re on Max, so your coach picks your program and puts it on Training.
-            </p>
+            @if (coached.waiting) {
+              <p class="pass-title" data-max-coach data-max-waiting i18n>
+                You’re on Max. TB Gym will give you a new coach, who picks your program.
+              </p>
+            } @else {
+              <p class="pass-title" data-max-coach i18n>
+                You’re on Max, so your coach picks your program and puts it on Training.
+              </p>
+            }
             @if (coached.running; as running) {
               @if (running.stranded) {
                 <p data-running-stranded i18n>
@@ -219,7 +225,7 @@
                     </button>
                     @if (card.lastStart; as last) {
                       <p class="muted" data-last-start i18n>
-                        Last day to start it under this pass: {{ last }}
+                        Last day to start it under this plan: {{ last }}
                       </p>
                     }
                   } @else if (card.refusal; as refusal) {

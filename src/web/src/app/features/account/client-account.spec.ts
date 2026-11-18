@@ -8,6 +8,7 @@ import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile, CurrentUser, TenantMembership } from '../../core/api/api.models';
 import type { OwnCoachLineView } from '../../core/api/generated';
+import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SessionActions } from '../../core/auth/session-actions';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -179,6 +180,10 @@ describe('ClientAccount', () => {
     expect(host.querySelector('app-avatar')?.textContent?.trim()).toBe('MR');
     const links = [...host.querySelectorAll('.rows a')].map((link) => link.getAttribute('href'));
     expect(links).toEqual(['/plan', '/profile', '/notifications/settings', '/account/security']);
+    // Words true for anyone, coach or not (T3).
+    expect(host.querySelector('a[href="/notifications/settings"] small')?.textContent?.trim()).toBe(
+      'Emails about your plan and quiet hours',
+    );
     // The weight history is reached from Progress, not from here.
     expect(host.querySelector('a[href="/progress"]')).toBeNull();
   });
@@ -533,11 +538,15 @@ describe('ClientAccount', () => {
 
   it('offers no coach list to a client with one coach', async () => {
     const { host } = await render();
-    expect(host.textContent).not.toContain('Your coaches');
+    expect(host.querySelector('#me-coaches')).toBeNull();
+    expect(host.textContent).not.toContain('Where you train');
   });
 
   it('marks the open coach and switches to another through the shared path', async () => {
     const { fixture, host, session } = await render({ memberships: [ALPHA, ATLAS] });
+
+    // Words true for anyone: a space may be a coach's or TB Gym's own (T3).
+    expect(host.querySelector('#me-coaches')?.textContent?.trim()).toBe('Where you train');
 
     const current = host.querySelector('[aria-current="true"]');
     expect(current?.textContent).toContain('Atlas Performance');
@@ -670,6 +679,17 @@ describe('ClientAccount', () => {
       expect(card.querySelector('strong')?.getAttribute('dir')).toBe('auto');
       // What a screen reader hears: the avatar is hidden from it.
       expect(textOf(card.querySelector('.coach-text'))).toBe(`Self-directed · ${HOUSE_NAME}`);
+      // Who at TB Gym sees what they log (D6), in the card's quiet text after the space's name.
+      const sees = card.querySelector('[data-who-sees]')!;
+      expect(textOf(sees)).toBe(TB_GYM_COACH_SEES);
+      expect(textOf(sees)).toBe(
+        'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
+      );
+      expect(sees.matches('.coach-line')).toBe(true);
+      expect(sees.parentElement).toBe(card);
+      expect(sees.previousElementSibling?.matches('.coach-text')).toBe(true);
+      // The card wraps it under the space, as a coach's card wraps their lines.
+      expect(card.classList.contains('coach--lines')).toBe(true);
       expect(card.querySelector('.coach-action')).toBeNull();
       expect(textOf(card)).not.toMatch(/your coach|message/i);
       expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
@@ -732,12 +752,15 @@ describe('ClientAccount', () => {
       const { host, api } = await render({ ...inHouse, self: 'unreadable' });
 
       expect(host.querySelector('.coach')).toBeNull();
+      expect(host.querySelector('[data-who-sees]')).toBeNull();
+      expect(host.textContent).not.toContain(TB_GYM_COACH_SEES);
       expect(alert(host)).toBe('');
       expect(api.getOwnCoach).not.toHaveBeenCalled();
     });
 
     it('reads a coach’s client as before: their profile first, then their coach', async () => {
       const { host, api } = await render();
+      expect(host.querySelector('[data-who-sees]')).toBeNull();
 
       expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
       expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
@@ -801,6 +824,8 @@ describe('ClientAccount', () => {
       expect(textOf(coach.querySelector('.coach-text strong'))).toBe('Lea Haddad');
       expect(textOf(coach.querySelector('.coach-action'))).toBe('Message');
       expect(host.textContent).not.toContain('Self-directed');
+      // Their coach's card, as a coach's client's: TB Gym's line is a self-directed trainee's.
+      expect(host.querySelector('[data-who-sees]')).toBeNull();
     });
 
     it('shows the coach as plain text when messaging is not open to them', async () => {

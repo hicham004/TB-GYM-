@@ -128,7 +128,7 @@ const look: ShareLook = {
   onAccentSoft: '#3d4a37',
 };
 const initials: ShareMark = { kind: 'initials', text: 'AP' };
-const maya: ShareIdentity = { firstName: 'Maya', spaceName: 'Atlas Performance' };
+const maya: ShareIdentity = { firstName: 'Maya', spaceName: 'Atlas Performance', voice: 'client' };
 
 describe('paintShareCard', () => {
   it('draws a record’s words on the accent card over the brand, as the prototype’s card', () => {

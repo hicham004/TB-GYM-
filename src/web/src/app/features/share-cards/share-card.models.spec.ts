@@ -16,7 +16,7 @@ import {
   type ShareIdentity,
 } from './share-card.models';
 
-const maya: ShareIdentity = { firstName: 'Maya', spaceName: 'Atlas Performance' };
+const maya: ShareIdentity = { firstName: 'Maya', spaceName: 'Atlas Performance', voice: 'client' };
 
 describe('share card words', () => {
   it('tells a record as lifted: the load in its own unit, the reps, the lift and who lifted it', () => {
@@ -77,11 +77,30 @@ describe('share card words', () => {
   });
 
   it('names the coaching space alone when the client has no name on their account', () => {
-    expect(bylineOf({ firstName: '', spaceName: 'Atlas Performance' })).toBe(
-      'Coached by Atlas Performance',
-    );
+    expect(bylineOf({ ...maya, firstName: '' })).toBe('Coached by Atlas Performance');
     expect(firstNameOf('  Maya   Fakhoury ')).toBe('Maya');
     expect(firstNameOf(null)).toBe('');
+  });
+
+  it('says a trainee trains with TB Gym and Max is coached by it, whatever the space is called (T3)', () => {
+    const house = { ...maya, spaceName: 'TB Gym coaching space' };
+
+    expect(bylineOf({ ...house, voice: 'trainee' })).toBe('Maya · trains with TB Gym');
+    expect(bylineOf({ ...house, voice: 'trainee', firstName: '' })).toBe('Trains with TB Gym');
+    expect(bylineOf({ ...house, voice: 'max' })).toBe('Maya · coached by TB Gym');
+    expect(bylineOf({ ...house, voice: 'max', firstName: '' })).toBe('Coached by TB Gym');
+    // A coach's client keeps their space's name.
+    expect(bylineOf(maya)).toBe('Maya · coached by Atlas Performance');
+    expect(recordCard(personalRecord(), { ...house, voice: 'trainee' }, 'en-LB').description).toBe(
+      'New personal record. Barbell bench press, 62.5 kg × 6. Maya · trains with TB Gym',
+    );
+  });
+
+  it('claims no coach while it is not known who reads', () => {
+    expect(bylineOf({ ...maya, voice: 'unknown' })).toBe('Maya · trains with Atlas Performance');
+    expect(bylineOf({ ...maya, voice: 'unknown', firstName: '' })).toBe(
+      'Trains with Atlas Performance',
+    );
   });
 
   it('keeps the order given, and tells two records on one lift apart by their numbers', () => {

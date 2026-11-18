@@ -21,6 +21,7 @@ import {
   poolExerciseDetail,
   startRefusalWords,
 } from './own-workout.models';
+import { trainingReadAccessLabel } from './training-read.models';
 
 /** A refusal of N9b2's routes as the API sends it: a 409 carries its code and the server's sentence. */
 function refused(status: number, code?: string, message?: string): HttpErrorResponse {
@@ -255,16 +256,17 @@ describe('a refusal of a workout of one’s own', () => {
       'Training isn’t open for you right now, so a workout can’t be started.',
     );
     expect(startRefusalWords(refused(404))).toBe(
-      'Workouts of your own are for people training with TB Gym’s own space.',
+      'Workouts of your own are for people who train with TB Gym.',
     );
   });
 
-  it('passes the server’s sentence through where a start from a past workout has two reasons', () => {
+  it('says in its own words why a past workout cannot be started, never the server’s “pool” (T3b)', () => {
+    const own = 'That workout has no exercises in TB Gym’s exercise library to start from.';
     expect(
       startRefusalWords(
         refused(409, 'own_workout_nothing_to_copy', 'That workout has no exercises to start from.'),
       ),
-    ).toBe('That workout has no exercises to start from.');
+    ).toBe(own);
     expect(
       startRefusalWords(
         refused(
@@ -273,7 +275,10 @@ describe('a refusal of a workout of one’s own', () => {
           "None of that workout's exercises is in the exercise pool now.",
         ),
       ),
-    ).toBe("None of that workout's exercises is in the exercise pool now.");
+    ).toBe(own);
+  });
+
+  it('passes the server’s sentence through where it gives the limit', () => {
     expect(
       startRefusalWords(refused(409, 'own_workout_limit', 'A workout holds at most 40 exercises.')),
     ).toBe('A workout holds at most 40 exercises.');
@@ -308,7 +313,7 @@ describe('a refusal of a workout of one’s own', () => {
         'This workout changed on another phone or tab. It’s up to date now, so try again.',
       ],
       [refused(403), 'Training isn’t open for you right now, so this workout can’t change.'],
-      [refused(404), 'That isn’t in this workout or in the exercise pool anymore.'],
+      [refused(404), 'That isn’t in this workout or in the exercise library anymore.'],
     ];
     for (const [error, sentence] of words) {
       expect(changeRefusalWords(error, CHANGE_FALLBACK)).toBe(sentence);
@@ -350,17 +355,31 @@ describe('a refusal of a workout of one’s own', () => {
     expect(ownTrainingClosedWords('PlatformBlocked')).toBe(
       'Your account is blocked. Contact support.',
     );
-    // Free never ends: any other reason is one of the house's paid plans, said without a coach.
+    // Every other reason keeps its meaning, said without a coach (T3b).
+    expect(ownTrainingClosedWords('Expired')).toBe('Training is closed for now. Check back soon.');
+    expect(ownTrainingClosedWords('PaymentRequired')).toBe(
+      'Training opens once TB Gym has your payment.',
+    );
+    expect(ownTrainingClosedWords('Paused')).toBe('Your plan is paused.');
+    expect(ownTrainingClosedWords('Unknown')).toBe('Training isn’t available right now.');
+  });
+
+  it('says it in the same words as Training does to a trainee, one vocabulary for both (T3b)', () => {
     for (const reason of [
+      'RelationshipBlocked',
       'Expired',
       'NotStarted',
       'NoEntitlement',
       'Paused',
       'Cancelled',
       'PaymentRequired',
+      'PlatformBlocked',
+      'MembershipInactive',
       'Unknown',
     ]) {
-      expect(ownTrainingClosedWords(reason)).toBe('Training isn’t open for you right now.');
+      const words = ownTrainingClosedWords(reason);
+      expect(words).toBe(trainingReadAccessLabel(reason, 'trainee'));
+      expect(words).not.toMatch(/coach/i);
     }
   });
 });

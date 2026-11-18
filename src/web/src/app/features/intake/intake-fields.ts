@@ -5,7 +5,13 @@ import { DateInput } from '../../ui/date-input';
 import { Control, Field } from '../../ui/field';
 import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control';
 import type { BodyweightUnit, LengthUnit } from '../../core/api/api.models';
-import type { IntakeErrors, IntakeStepId, IntakeSubject, IntakeValues } from './intake.models';
+import {
+  SELF_UNKNOWN,
+  type IntakeErrors,
+  type IntakeStepId,
+  type IntakeSubject,
+  type IntakeValues,
+} from './intake.models';
 
 /**
  * The boxes of one step or one group of answers (R5.3b), shared by the first-run steps, the edit sheets
@@ -300,18 +306,27 @@ export class IntakeFields {
   /** Today in the coaching space, for the weighing day's calendar. */
   readonly today = input.required<IsoDate>();
   readonly firstDay = input<number | null>(null);
-  readonly subject = input<IntakeSubject>({ kind: 'self' });
+  readonly subject = input<IntakeSubject>(SELF_UNKNOWN);
   /** A box was left; the page then lets that box's message show. */
   readonly touched = output<string>();
 
   protected readonly firstLabel = $localize`First name`;
   protected readonly lastLabel = $localize`Last name`;
   protected readonly phoneLabel = $localize`Phone number (optional)`;
-  protected readonly phoneHelp = computed(() =>
-    this.subject().kind === 'self'
-      ? $localize`So your coach can reach you.`
-      : $localize`So you can reach them.`,
-  );
+  /** Who reaches them (T3): their coach, TB Gym for a trainee, or words true for anyone before the profile says. */
+  protected readonly phoneHelp = computed(() => {
+    const subject = this.subject();
+    if (subject.kind === 'client') return $localize`So you can reach them.`;
+    switch (subject.voice) {
+      case 'client':
+      case 'max':
+        return $localize`So your coach can reach you.`;
+      case 'trainee':
+        return $localize`So TB Gym can reach you about your plan.`;
+      case 'unknown':
+        return $localize`So you can be reached about your plan.`;
+    }
+  });
   protected readonly birthLabel = $localize`Date of birth`;
   protected readonly birthHelp = $localize`For example, 27 3 1990.`;
   protected readonly heightLabel = $localize`Height`;

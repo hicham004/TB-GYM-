@@ -330,12 +330,15 @@ describe('refusalWords', () => {
     expect(words('mesocycle_overlap', { opensOn: null }, { running })).not.toContain('Finish');
   });
 
-  it('says a block that does not fit the pass, and when it no longer could', () => {
+  it('says a block that does not fit the plan, and when it no longer could, saying “plan” (T3b)', () => {
     expect(words('house_program_does_not_fit', { weeks: 2, lastStartDay: '2026-11-27' })).toBe(
-      'This block runs 2 weeks and your pass ends on Fri 11 Dec, so the last day to start it was Fri 27 Nov. Start it under your next pass.',
+      'This block runs 2 weeks and your Pro+ plan ends on Fri 11 Dec, so the last day to start it was Fri 27 Nov. Start it on your next plan.',
     );
     expect(words('house_program_does_not_fit', { weeks: 6, lastStartDay: null })).toBe(
-      'This block runs 6 weeks, longer than your pass, so it can’t start under it.',
+      'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
+    );
+    expect(words('house_program_does_not_fit', { weeks: 6, lastStartDay: null })).not.toMatch(
+      /\bpass\b/,
     );
   });
 
@@ -359,7 +362,7 @@ describe('refusalWords', () => {
       'This program mixes kg and lb, so it can’t be started until TB Gym puts it in one unit.',
     );
     expect(words('house_program_not_offered')).toBe('TB Gym no longer offers this program.');
-    expect(words('training_closed')).toBe('Training isn’t open for you right now.');
+    expect(words('training_closed')).toBe('Training isn’t available right now.');
     expect(words('unknown')).toBe('This program can’t start right now.');
   });
 });
@@ -420,7 +423,7 @@ describe('startRefusal', () => {
 
   it('reads the list again when the pass isn’t running now, so the pass card shows Free', () => {
     expect(startRefusal(conflict('house_program_needs_pass'), card(), context())).toEqual({
-      message: 'Your Pro+ pass isn’t running now, so this program couldn’t start.',
+      message: 'Your Pro+ plan isn’t running now, so this program couldn’t start.',
       stale: true,
       newKey: false,
     });
@@ -434,7 +437,7 @@ describe('startRefusal', () => {
       newKey: false,
     });
     expect(startRefusal(conflict('training_closed'), card(), context())).toEqual({
-      message: 'Training isn’t open for you right now.',
+      message: 'Training isn’t available right now.',
       stale: false,
       newKey: false,
     });
@@ -456,7 +459,7 @@ describe('startRefusal', () => {
   it('says a closed Training, a lost connection and a refused request in words', () => {
     // Closed since the read: reading again shows the page closed.
     expect(startRefusal(new HttpErrorResponse({ status: 403 }), card(), context())).toEqual({
-      message: 'Training isn’t open for you right now.',
+      message: 'Training isn’t available right now.',
       stale: true,
       newKey: false,
     });
@@ -510,7 +513,7 @@ describe('typing a max', () => {
     expect(maxRefusal(new HttpErrorResponse({ status: 404 })).stale).toBe(true);
     expect(maxRefusal(new HttpErrorResponse({ status: 403 }))).toEqual({
       field: null,
-      message: 'Training isn’t open for you right now.',
+      message: 'Training isn’t available right now.',
       stale: true,
     });
   });

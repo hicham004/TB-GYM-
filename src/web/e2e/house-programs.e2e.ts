@@ -94,6 +94,8 @@ interface Options {
   readonly selfDirected?: boolean;
   /** Max coaches them (notes plan N9c5b): its four features, and their profile says so. */
   readonly coachedByTheHouse?: boolean;
+  /** On Max with no coach for now: the coach's read answers 404 (N9d1b). */
+  readonly waitingForCoach?: boolean;
   /** The programs read; a function reads the scene's state, so a write shows on the next read. */
   readonly programs?: (scene: Scene) => HouseProgramsView;
   /** Outside the house: the read answers 404. */
@@ -143,6 +145,10 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
           coachedByTheHouse: options.coachedByTheHouse ?? false,
         }),
       ),
+    'GET /api/client-profile/me/coach': (route) =>
+      options.waitingForCoach
+        ? json(route, 404, { title: 'Not Found', status: 404 })
+        : json(route, 200, { name: 'Nadim Khoury', foundingCoach: false, lines: [] }),
     'GET /api/training/me/house-programs': (route) => {
       scene.reads++;
       if (options.gone) return json(route, 404, { title: 'Not Found', status: 404 });
@@ -293,6 +299,8 @@ for (const [width, height] of SIZES) {
       fullPage: true,
     });
     expect(scene.calls).toContain('GET /api/house-plans/me');
+    // Only Max asks who the coach is.
+    expect(scene.calls).not.toContain('GET /api/client-profile/me/coach');
 
     const ask = pass.getByRole('link', { name: 'Ask for Pro+' });
     await expect(ask).toHaveAttribute('href', '/plan');
@@ -358,6 +366,7 @@ for (const [width, height] of SIZES) {
     await expect(page.locator('[data-start-program], [data-type-maxes]')).toHaveCount(0);
     await expect(page.locator('[data-program]')).toHaveCount(3);
     expect(scene.calls).toContain('GET /api/client-profile/me');
+    expect(scene.calls).toContain('GET /api/client-profile/me/coach');
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
     await page.screenshot({
@@ -389,6 +398,42 @@ test('on Max at 390px the page follows dark mode and stays on the screen at 200%
   await page.screenshot({
     path: test.info().outputPath('n9c5b-programs-max-390-dark-200.png'),
     fullPage: true,
+  });
+});
+
+test.describe('on Max waiting for a coach (N9d1b)', () => {
+  // No coach for now: the coach's read answers 404, which the browser logs.
+  test.use({
+    allowedConsoleErrors: { patterns: [/status of 404 .*\/api\/client-profile\/me\/coach/] },
+  });
+
+  test('at 390px the page says TB Gym will give them a new coach, and offers no Pro+', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, {
+      coachedByTheHouse: true,
+      waitingForCoach: true,
+    });
+
+    const pass = page.locator('[data-pass]');
+    await expect(pass.locator('.pass-title')).toHaveText(
+      'You’re on Max. TB Gym will give you a new coach, who picks your program.',
+    );
+    await expect(pass.locator('[data-max-waiting]')).toBeVisible();
+    await expect(pass.getByRole('link', { name: 'Open Training' })).toHaveAttribute(
+      'href',
+      '/training/program',
+    );
+    await expect(page.getByText('your coach picks', { exact: false })).toHaveCount(0);
+    await expect(pass.getByRole('link', { name: 'Ask for Pro+' })).toHaveCount(0);
+    await expect(page.locator('[data-start-program], [data-type-maxes]')).toHaveCount(0);
+    expect(scene.calls).toContain('GET /api/client-profile/me/coach');
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('t3b-programs-max-waiting-390.png'),
+      fullPage: true,
+    });
   });
 });
 
@@ -441,7 +486,7 @@ test.describe('under a Pro+ pass', () => {
         'This is block 2 of Strength Base. Start block 1 first.',
       );
       await expect(card(page, POWER_LISTING).locator('[data-refusal]')).toHaveText(
-        'This block runs 6 weeks, longer than your pass, so it can’t start under it.',
+        'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
       );
       await expect(first.locator('[data-start-program]')).toHaveCount(0);
 
@@ -480,7 +525,7 @@ test.describe('under a Pro+ pass', () => {
       const start = first.getByRole('button', { name: 'Start Strength Base 1' });
       await expect(start).toBeVisible();
       await expect(first.locator('[data-last-start]')).toHaveText(
-        'Last day to start it under this pass: Fri 27 Nov',
+        'Last day to start it under this plan: Fri 27 Nov',
       );
       await expect(
         first.getByRole('button', { name: 'Change your maxes, for Strength Base 1' }),

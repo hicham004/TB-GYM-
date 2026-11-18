@@ -429,6 +429,90 @@ describe('ClientToday', () => {
     expect(host.querySelector('a.today-action')).toBeNull();
   });
 
+  describe('closed Training, in the words of who reads Today (trainee fix plan T3b)', () => {
+    const closedCard = (host: HTMLElement) => host.querySelector('.today-card')!;
+    const contact = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('.today-card a.text-link')).find(
+        (link) => textOf(link) === 'Contact your coach',
+      ) ?? null;
+
+    it('keeps a coach’s client’s words and their Contact your coach', async () => {
+      const { host } = await render({ day: day([], false, 'Paused') });
+
+      expect(textOf(closedCard(host).querySelector('p'))).toBe('Your coaching plan is paused.');
+      expect(contact(host)?.getAttribute('href')).toBe('/messages');
+    });
+
+    it('tells a trainee in TB Gym’s words, with no coach to contact', async () => {
+      const { host } = await render({ ...trainee(), day: day([], false, 'RelationshipBlocked') });
+
+      expect(textOf(closedCard(host).querySelector('h2'))).toBe('Training is not available');
+      expect(textOf(closedCard(host).querySelector('p'))).toBe('TB Gym has paused your access.');
+      // Messaging is open in this plan, and still nothing offers to write to a coach.
+      expect(contact(host)).toBeNull();
+      expect(textOf(closedCard(host))).not.toMatch(/coach/i);
+    });
+
+    it('tells a trainee Max coaches in TB Gym’s words, and offers their coach while they have one', async () => {
+      const coached = await render({ ...maxTrainee(), day: day([], false, 'Paused') });
+      expect(textOf(closedCard(coached.host).querySelector('p'))).toBe('Your plan is paused.');
+      expect(contact(coached.host)).not.toBeNull();
+      TestBed.resetTestingModule();
+
+      const waiting = await render({
+        ...maxTrainee({
+          getOwnCoach: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))),
+        }),
+        day: day([], false, 'Paused'),
+      });
+      expect(textOf(closedCard(waiting.host).querySelector('p'))).toBe('Your plan is paused.');
+      expect(contact(waiting.host)).toBeNull();
+    });
+
+    it('says what is true for anyone when the profile cannot be read, naming no coach', async () => {
+      const { host } = await render({
+        day: day([], false, 'RelationshipBlocked'),
+        api: {
+          getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 }))),
+        },
+      });
+
+      expect(textOf(closedCard(host).querySelector('p'))).toBe('Your access is paused.');
+      expect(contact(host)).toBeNull();
+      expect(textOf(closedCard(host))).not.toMatch(/coach/i);
+      expect(textOf(closedCard(host))).not.toContain('TB Gym');
+    });
+
+    it('holds the closed card until the profile answers, so a coach’s words never show first', async () => {
+      const self = new Subject<ClientSelfProfile>();
+      const { fixture, host, read } = await render({
+        ...trainee({ getSelfProfile: vi.fn(() => self) }),
+        day: day([], false, 'RelationshipBlocked'),
+      });
+
+      expect(read()).toContain('Loading your workout…');
+      expect(read()).not.toContain('Training is not available');
+      expect(read()).not.toContain('Your coach has paused your access.');
+
+      self.next(finishedProfile({ selfDirected: true }));
+      self.complete();
+      await settle(fixture);
+
+      expect(textOf(closedCard(host).querySelector('p'))).toBe('TB Gym has paused your access.');
+    });
+
+    it('says a closed row’s reason below in the same words', async () => {
+      const { host } = await render({
+        ...trainee(),
+        access: fakeClientAccess({ Nutrition: 'RelationshipBlocked' }),
+      });
+
+      expect(textOf(host.querySelector('app-today-also a[href="/nutrition/today"]'))).toBe(
+        'Nutrition, TB Gym has paused your access',
+      );
+    });
+  });
+
   it('leaves training out for a client whose plan has no training but has nutrition', async () => {
     const { host, read } = await render({
       day: day([], false, 'NoEntitlement'),
@@ -489,7 +573,7 @@ describe('ClientToday', () => {
     // The other sections are unaffected by the training failure.
     expect(read()).toContain('Also today');
 
-    press(host, 'Retry');
+    press(host, 'Try again');
     await settle(fixture);
     expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
     expect(read()).toContain('Week 4 of 8 · Today');
@@ -581,7 +665,7 @@ describe('ClientToday', () => {
       expect(host.querySelector('.today-below')?.classList).not.toContain('today-below--waiting');
     });
 
-    it('keeps the page drawn while a Retry reads the day again', async () => {
+    it('keeps the page drawn while Try again reads the day again', async () => {
       const today = vi
         .fn()
         .mockReturnValueOnce(throwError(() => new Error()))
@@ -589,7 +673,7 @@ describe('ClientToday', () => {
       const { fixture, host } = await render({ api: { getMyTrainingToday: today } });
       expect(host.querySelector('section.today-week')).not.toBeNull();
 
-      press(host, 'Retry');
+      press(host, 'Try again');
       await settle(fixture);
 
       // Only the card says it is loading; the week stays where it was.
@@ -1052,7 +1136,7 @@ describe('ClientToday', () => {
       expect(textOf(host.querySelector('#today-training-heading'))).toBe('Upper Body — Strength B');
     });
 
-    it('says it couldn’t load today on a day with nothing assigned when the profile cannot be read, and Retry reads it again (T3)', async () => {
+    it('says it couldn’t load today on a day with nothing assigned when the profile cannot be read, and Try again reads it again (T3)', async () => {
       let profileFails = true;
       const { fixture, host, api, tenant, brand, read } = await render({
         ...trainee({
@@ -1121,7 +1205,7 @@ describe('ClientToday', () => {
       expect(host.querySelector('[data-start-own]')).not.toBeNull();
     });
 
-    it('reads the profile again on Retry after it failed, and offers what it says (T3)', async () => {
+    it('reads the profile again on Try again after it failed, and offers what it says (T3)', async () => {
       let profileFails = true;
       const { fixture, host, api } = await render({
         ...trainee({
@@ -1137,7 +1221,7 @@ describe('ClientToday', () => {
       expect(host.querySelector('[data-start-own]')).toBeNull();
 
       profileFails = false;
-      press(host, 'Retry');
+      press(host, 'Try again');
       await settle(fixture);
 
       expect(api.getSelfProfile).toHaveBeenCalledTimes(2);
@@ -1237,7 +1321,7 @@ describe('ClientToday', () => {
       expect(section.classList).toContain('today-card--hero');
       expect(textOf(section.querySelector('#today-training-heading'))).toBe('Your workout');
       expect(textOf(section.querySelector('p[data-self-directed]'))).toBe(
-        'Pick exercises from TB Gym’s pool and log each set as you go.',
+        'Pick exercises from TB Gym’s exercise library and log each set as you go.',
       );
       const start = section.querySelector('button[data-start-own]')!;
       expect(textOf(start)).toBe('Start a workout');
@@ -1461,7 +1545,7 @@ describe('ClientToday', () => {
       expect(section.getAttribute('aria-labelledby')).toBe('today-training-heading');
       expect(textOf(section.querySelector('#today-training-heading'))).toBe('Your workout');
       expect(textOf(section.querySelector('[data-self-directed]'))).toBe(
-        'Pick exercises from TB Gym’s pool and log each set as you go.',
+        'Pick exercises from TB Gym’s exercise library and log each set as you go.',
       );
       const start = section.querySelector<HTMLButtonElement>('button[data-start-own]')!;
       expect(textOf(start)).toBe('Start a workout');
@@ -1477,7 +1561,7 @@ describe('ClientToday', () => {
       expect(api.getOwnCoach).not.toHaveBeenCalled();
     });
 
-    it('links TB Gym’s pool under Start a workout, as a plain link that never grows into the player (notes plan N9b4)', async () => {
+    it('links TB Gym’s exercise library under Start a workout, as a plain link that never grows into the player (notes plan N9b4)', async () => {
       const { host } = await render({ ...trainee(), day: day(), upcoming: nothingAssigned() });
 
       const section = card(host);
@@ -1510,7 +1594,7 @@ describe('ClientToday', () => {
       expect(focusRings(message)).not.toContain('var(--tb-on-brand)');
     });
 
-    it('links the pool to nobody else: not a coach’s client, not beside a workout to carry on, not with Training closed', async () => {
+    it('links the exercise library to nobody else: not a coach’s client, not beside a workout to carry on, not with Training closed', async () => {
       const coached = await render({ day: day(), upcoming: nothingAssigned() });
       expect(textOf(coached.host.querySelector('#today-training-heading'))).toBe(
         'Nothing assigned yet',

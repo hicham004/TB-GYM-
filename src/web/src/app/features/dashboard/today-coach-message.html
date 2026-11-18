@@ -41,7 +41,7 @@
         </span>
         <span id="coach-preview" class="coach-preview" dir="auto">
           @if (!conversation.isAvailable) {
-            {{ accessLabel(conversation.accessReason) }}
+            {{ accessLabel(conversation.accessReason, voice()) }}
           } @else {
             {{ latest.body }}
           }

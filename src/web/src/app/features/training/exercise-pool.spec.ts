@@ -172,7 +172,7 @@ const lifts = (count: number, from = 0) =>
     poolExercise(`Lift ${String(from + index).padStart(3, '0')}`),
   );
 
-describe('ExercisePool, TB Gym’s pool for a trainee (notes plan N9b4)', () => {
+describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9b4)', () => {
   afterEach(() => {
     // The page goes first, so its clips let their videos go while jsdom's media stand-ins are still in.
     TestBed.resetTestingModule();
@@ -190,7 +190,7 @@ describe('ExercisePool, TB Gym’s pool for a trainee (notes plan N9b4)', () => 
       muscle: null,
       equipment: null,
     });
-    expect(textOf(host.querySelector('.kicker'))).toBe('TB Gym’s pool');
+    expect(textOf(host.querySelector('.kicker'))).toBe('TB Gym’s exercises');
     const heading = host.querySelector('h1');
     expect(textOf(heading)).toBe('Exercises');
     expect(document.activeElement).toBe(heading);
@@ -572,13 +572,11 @@ describe('ExercisePool, TB Gym’s pool for a trainee (notes plan N9b4)', () => 
     expect(textOf(status)).toBe('No exercise matches');
   });
 
-  it('says the pool is empty in the house’s words, with no search to offer', async () => {
+  it('says the library is empty in the house’s words, with no search to offer', async () => {
     const { host } = await render('/training/pool', () => of(poolPage([])));
 
-    expect(emptyState(host)).toEqual([
-      'No exercises yet',
-      'No exercises are in the pool yet. TB Gym adds them, so check back soon.',
-    ]);
+    // The heading says there are none, so the line under it does not say it again (T3b).
+    expect(emptyState(host)).toEqual(['No exercises yet', 'TB Gym adds them, so check back soon.']);
     expect(host.querySelector('input[type="search"]')).toBeNull();
     expect(host.querySelector('.chips')).toBeNull();
     expect(textOf(host.querySelector('.summary'))).toBe('');
@@ -698,15 +696,15 @@ describe('ExercisePool, TB Gym’s pool for a trainee (notes plan N9b4)', () => 
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('says in the house’s words that the pool is not open here when the server answers 404', async () => {
+  it('says in the house’s words that the library is not open here when the server answers 404', async () => {
     const { host } = await render('/training/pool', () =>
       throwError(() => new HttpErrorResponse({ status: 404 })),
     );
     const read = () => textOf(host);
 
     expect(emptyState(host)).toEqual([
-      'The pool isn’t open here',
-      'TB Gym’s exercise pool is for people training with TB Gym’s own space.',
+      'The exercise library isn’t open here',
+      'TB Gym’s exercise library is for people who train with TB Gym.',
     ]);
     expect(host.querySelector('[data-pool-gone]')).not.toBeNull();
     // Not a failure: nothing to try again, and nothing to search.
@@ -726,7 +724,7 @@ describe('ExercisePool, TB Gym’s pool for a trainee (notes plan N9b4)', () => 
     const paused = await render('/training/pool', () => of(closed('RelationshipBlocked')));
 
     expect(emptyState(paused.host)).toEqual([
-      'The pool is closed for now',
+      'The exercise library is closed for now',
       'TB Gym has paused your access.',
     ]);
     expect(paused.host.querySelector('input[type="search"]')).toBeNull();
@@ -754,7 +752,29 @@ describe('ExercisePool, TB Gym’s pool for a trainee (notes plan N9b4)', () => 
 
     expect(pool.search).toHaveBeenCalledTimes(2);
     expect(cards(host)).toHaveLength(0);
-    expect(emptyState(host)?.[0]).toBe('The pool isn’t open here');
+    expect(emptyState(host)?.[0]).toBe('The exercise library isn’t open here');
+  });
+
+  it('calls it the exercise library, never the pool, in every state a client reads (T3b)', async () => {
+    const states: Search[] = [
+      () => of(poolPage(WHOLE_POOL)),
+      () => of(poolPage([])),
+      () => of({ isAllowed: false, accessReason: 'RelationshipBlocked', total: 0, items: [] }),
+      () => throwError(() => new HttpErrorResponse({ status: 404 })),
+      () => throwError(() => new HttpErrorResponse({ status: 503 })),
+    ];
+    for (const search of states) {
+      const { host } = await render('/training/pool', search);
+      const said = [
+        textOf(host),
+        ...Array.from(host.querySelectorAll('[aria-label], [placeholder]')).flatMap((element) => [
+          element.getAttribute('aria-label') ?? '',
+          element.getAttribute('placeholder') ?? '',
+        ]),
+      ].join(' ');
+      expect(said).not.toMatch(/\bpool\b/i);
+      TestBed.resetTestingModule();
+    }
   });
 });
 

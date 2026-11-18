@@ -53,6 +53,8 @@
             history.
           </p>
           <div class="auth-stack" [attr.data-status]="view.status">
+            <!-- Who at TB Gym sees what a trainee logs (D6), the first thing under the offer. -->
+            <p class="auth-hint" data-who-sees>{{ coachSees }}</p>
             @if (view.caller === 'Joined') {
               <p class="auth-message auth-message--success" i18n>
                 You’re already training with TB Gym.

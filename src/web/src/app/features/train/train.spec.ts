@@ -9,6 +9,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
+import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import { press, query, settle } from '../../../testing/dom';
 import { Train } from './train';
 import { TrainApi } from './train-api';
@@ -165,6 +166,8 @@ describe('Train', () => {
     expect(host.textContent).not.toContain('Juniper Yard');
     expect(host.textContent).not.toContain('Creating an account is free.');
     expect(host.querySelector('[data-clock]')).toBeNull();
+    // Nothing about the house while closed, nor who at TB Gym sees what is logged.
+    expect(host.querySelector('[data-who-sees]')).toBeNull();
   });
 
   it('while closed, offers someone signed in nothing to sign into, inside the app’s shell', async () => {
@@ -185,6 +188,14 @@ describe('Train', () => {
       'Train on your own, with no coach. Pick exercises, log your workouts and keep your history.',
     );
     expect(query(host, '[data-status]').getAttribute('data-status')).toBe('Open');
+    // Who at TB Gym sees what a trainee logs (D6): its own line, the first under the offer.
+    const sees = query(host, '[data-who-sees]');
+    expect(textOf(sees)).toBe(TB_GYM_COACH_SEES);
+    expect(textOf(sees)).toBe(
+      'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
+    );
+    expect(sees.closest('.auth-lead')).toBeNull();
+    expect(query(host, '[data-status]').firstElementChild).toBe(sees);
     expect(links(host)).toEqual([
       ['Create your account', '/train/sign-up'],
       ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain'],
@@ -236,6 +247,7 @@ describe('Train', () => {
       );
       expect(links(host)).toEqual([['Open Today', '/']]);
       expect(host.querySelector('[data-full]')).toBeNull();
+      expect(textOf(host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
       TestBed.resetTestingModule();
     }
   });
@@ -359,6 +371,7 @@ describe('Train', () => {
     expect(textOf(host.querySelector('[data-clock]'))).toBe('Training days follow Beirut time.');
     expect(host.querySelector('[data-abroad]')).not.toBeNull();
     expect(host.textContent).toContain('Creating an account is free.');
+    expect(textOf(host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
   });
 
   it('while full, offers someone signed in who has not signed up neither a sign-in nor a form', async () => {

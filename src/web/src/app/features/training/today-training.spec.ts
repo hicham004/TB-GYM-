@@ -12,6 +12,7 @@ import type {
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { press, query, settle } from '../../../testing/dom';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeMotion, type FakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { DemoClips } from './demo-clips';
 import { TodayTraining } from './today-training';
@@ -101,6 +102,8 @@ async function renderWorkout(mediaAssetIds: string[], motion?: FakeMotion) {
           createMediaAccess: grant,
           getMyTrainingToday: () => of(dayWithDemos(mediaAssetIds)),
           getMyUpcomingTraining: () => of(upcomingView()),
+          // A coach's client: the player asks who reads it on arrival (T3b).
+          getSelfProfile: () => of(finishedProfile()),
         },
       },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
@@ -146,6 +149,7 @@ describe('TodayTraining media dialog', () => {
               of({ isAllowed: false, workouts: [], accessReason: 'NoEntitlement' }),
             getMyUpcomingTraining: () =>
               of({ isAllowed: false, unfinishedWorkouts: [], accessReason: 'NoEntitlement' }),
+            getSelfProfile: () => of(finishedProfile()),
           },
         },
         {
@@ -218,6 +222,7 @@ describe('TodayTraining media dialog', () => {
               of({ isAllowed: false, workouts: [], accessReason: 'NoEntitlement' }),
             getMyUpcomingTraining: () =>
               of({ isAllowed: false, unfinishedWorkouts: [], accessReason: 'NoEntitlement' }),
+            getSelfProfile: () => of(finishedProfile()),
           },
         },
         { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },

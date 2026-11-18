@@ -41,8 +41,10 @@ import {
   toUpdateRequest,
   valuesFromProfile,
   withSavedHealth,
+  SELF_UNKNOWN,
   type IntakeSaver,
   type IntakeStepId,
+  type IntakeSubject,
   type IntakeValues,
 } from './intake.models';
 
@@ -84,6 +86,8 @@ export class IntakeSteps {
    * the person and their coach read the answers (N9d1a).
    */
   readonly spaceName = input('');
+  /** The person themselves, in the voice their profile gives (T3), for each step's words. */
+  readonly subject = input<IntakeSubject>(SELF_UNKNOWN);
   /** Whether something has been typed that has not been saved, for the page's leave warning. */
   readonly dirtyChange = output<boolean>();
 
@@ -116,8 +120,8 @@ export class IntakeSteps {
   protected readonly index = computed(() => this.steps().indexOf(this.step()));
   protected readonly isLast = computed(() => this.index() === this.steps().length - 1);
 
-  protected readonly title = computed(() => groupTitle(this.step(), { kind: 'self' }));
-  protected readonly lede = computed(() => stepLede(this.step()));
+  protected readonly title = computed(() => groupTitle(this.step(), this.subject()));
+  protected readonly lede = computed(() => stepLede(this.step(), this.subject()));
   protected readonly kicker = computed(
     () => $localize`Step ${this.index() + 1}:step: of ${this.steps().length}:total:`,
   );

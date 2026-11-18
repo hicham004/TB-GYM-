@@ -12,7 +12,7 @@ import { ProgressEntriesApi } from './progress-entries-api';
 import type { Audience } from './progress-entries.models';
 import { CorrectStart } from './start-weight-sheet';
 
-const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en' };
+const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en', voice: 'unknown' };
 
 function start(overrides: Partial<StartingWeight> = {}): StartingWeight {
   return {

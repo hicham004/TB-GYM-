@@ -17,7 +17,7 @@ import { CorrectMeasurement, LogMeasurements, MeasurementChanges } from './measu
 import { ProgressEntriesApi } from './progress-entries-api';
 import { measurementDays, type Audience } from './progress-entries.models';
 
-const client: Audience = { coach: false, firstName: null, locale: 'en' };
+const client: Audience = { coach: false, firstName: null, locale: 'en', voice: 'client' };
 
 type Api = Partial<Record<keyof ProgressEntriesApi, ReturnType<typeof vi.fn>>>;
 
@@ -208,7 +208,10 @@ describe('Log measurements', () => {
     const recordMeasurement = vi.fn(() => of(measurement()));
     const { fixture, host } = await render(
       LogMeasurements,
-      { clientId: 'client-9', audience: { coach: true, firstName: 'Maya', locale: 'en' } },
+      {
+        clientId: 'client-9',
+        audience: { coach: true, firstName: 'Maya', locale: 'en', voice: 'unknown' },
+      },
       { recordMeasurement },
     );
 

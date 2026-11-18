@@ -10,7 +10,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { fill, fold, menuChoices, press, settle, toggleFold } from '../../../testing/dom';
-import { workspace } from '../../../testing/intake-fixtures';
+import { finishedProfile, workspace } from '../../../testing/intake-fixtures';
 import { provideMediaUploads } from '../../../testing/media-uploads';
 import {
   mayaMeasurements,
@@ -38,6 +38,8 @@ interface Options {
   tenant?: ReturnType<typeof signal<string>>;
   /** A server with no media storage (critique T25). */
   uploadsOff?: boolean;
+  /** The client's own profile read, which says who reads the page (T3); a coach's client by default. */
+  getSelfProfile?: ReturnType<typeof vi.fn>;
 }
 
 async function render(options: Options = {}) {
@@ -51,7 +53,10 @@ async function render(options: Options = {}) {
     weightHistory: vi.fn(() => of(weightHistory())),
     ...options.api,
   };
-  const api = { getWorkspace: vi.fn(() => of(workspace())) };
+  const api = {
+    getWorkspace: vi.fn(() => of(workspace())),
+    getSelfProfile: options.getSelfProfile ?? vi.fn(() => of(finishedProfile())),
+  };
   const csrf = { refresh: vi.fn(() => Promise.resolve()) };
   const tenant = options.tenant ?? signal('tenant-1');
   TestBed.configureTestingModule({
@@ -603,6 +608,99 @@ describe('Your entries', () => {
       );
       expect(all(host, 'button.tile').length).toBeGreaterThan(0);
       expect(host.querySelector('[data-before-after]')).toBeNull();
+    });
+  });
+
+  describe('who reads the page (T3)', () => {
+    const removedNote = async (fixture: Parameters<typeof settle>[0], host: HTMLElement) => {
+      await toggleFold(fixture, host, 'Photos you removed (1)');
+      return textOf(host.querySelector('[data-removed] p.quiet'));
+    };
+
+    it('keeps a coach’s client’s words, asking who reads once on arrival', async () => {
+      const { fixture, host, api } = await render({ url: '/progress?tab=photos' });
+
+      expect(await removedNote(fixture, host)).toBe(
+        'Your coach cannot see these. They stay in your own history.',
+      );
+      tab(host, 'Weight').click();
+      await settle(fixture);
+      expect(textOf(all(host, '[data-weighin]')[0].querySelector('.meta'))).toBe(
+        'Added by your coach',
+      );
+      // A unit change reads the list again, never who reads.
+      host.querySelector<HTMLInputElement>('input[type="radio"][value="Pound"]')!.click();
+      await settle(fixture);
+      expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a trainee what TB Gym added and that TB Gym’s coach cannot see what they removed', async () => {
+      const { fixture, host } = await render({
+        url: '/progress?tab=photos',
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))),
+      });
+
+      expect(await removedNote(fixture, host)).toBe(
+        'TB Gym’s coach cannot see these. They stay in your own history.',
+      );
+      tab(host, 'Weight').click();
+      await settle(fixture);
+      expect(textOf(all(host, '[data-weighin]')[0].querySelector('.meta'))).toBe('Added by TB Gym');
+    });
+
+    it('says a trainee’s removed photo leaves TB Gym’s coach’s view', async () => {
+      const removed = photo({
+        pose: 'Front',
+        photoDate: '2026-10-03',
+        status: 'Removed',
+        version: 2,
+      });
+      const { fixture, host } = await render({
+        url: '/progress?tab=photos',
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))),
+        api: {
+          openPhoto: vi.fn(() =>
+            of({ photoId: 'photo-Front-2026-10-03', fullUrl: '/full', thumbnailUrl: null }),
+          ),
+          removePhoto: vi.fn(() => of(removed)),
+        },
+      });
+
+      host.querySelector<HTMLButtonElement>('[data-photo="photo-Front-2026-10-03"]')!.click();
+      await settle(fixture);
+      press(dialog()!, 'Remove photo');
+      await settle(fixture);
+      const pick = Array.from(dialog()!.querySelectorAll('label')).find(
+        (label) => textOf(label) === 'Wrong pose',
+      )!;
+      pick.querySelector<HTMLInputElement>('input')!.click();
+      await settle(fixture);
+      press(dialog()!, 'Remove photo');
+      await settle(fixture);
+
+      expect(toast()).toContain('Photo removed. TB Gym’s coach can no longer see it.');
+    });
+
+    it('says only what is true for anyone while who reads cannot be known', async () => {
+      const { fixture, host } = await render({
+        url: '/progress?tab=photos',
+        getSelfProfile: vi.fn(() => throwError(() => new Error('offline'))),
+      });
+
+      expect(await removedNote(fixture, host)).toBe(
+        'Only you can see these. They stay in your own history.',
+      );
+      tab(host, 'Weight').click();
+      await settle(fixture);
+      expect(textOf(all(host, '[data-weighin]')[0].querySelector('.meta'))).toBe(
+        'Added by a coach',
+      );
+    });
+
+    it('never asks on a coach’s page', async () => {
+      const { api } = await render({ clientId: 'client-9' });
+
+      expect(api.getSelfProfile).not.toHaveBeenCalled();
     });
   });
 

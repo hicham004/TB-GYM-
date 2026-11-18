@@ -78,7 +78,9 @@ the house's plans on each request (`HouseTierReader`, `HouseTierRule.CoachesTheT
 which four triggers and the asks keep, so the trainee is their own coach again the day Max stops granting with nothing
 written. Their Health step opens only then (CLI-028). Otherwise nobody is their coach (trainee plan T3): their own
 coach read answers 404, four of the notices a coach would have sent speak as TB Gym (NOT-006), and only their own list of spaces
-marks the house (`isHouse`).
+marks the house (`isHouse`). Their screens speak as TB Gym from one read of their own profile (T3b), and tell them
+that TB Gym's coach can see what they log (decision D6, 15 Nov 2026, against the recommendation that nobody on Free and
+Pro+ could): the house's staff keep the access every coaching space's staff have, and the trainee is told.
 
 ## Consequences
 

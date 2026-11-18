@@ -320,8 +320,8 @@ export function refusalWords(
     }
     case 'house_program_does_not_fit':
       return program.lastStartDay && context.pass
-        ? $localize`This block runs ${program.weeks}:weeks: weeks and your pass ends on ${day(context.pass.lastDay)}:passEnd:, so the last day to start it was ${day(program.lastStartDay)}:lastStart:. Start it under your next pass.`
-        : $localize`This block runs ${program.weeks}:weeks: weeks, longer than your pass, so it can’t start under it.`;
+        ? $localize`This block runs ${program.weeks}:weeks: weeks and your Pro+ plan ends on ${day(context.pass.lastDay)}:passEnd:, so the last day to start it was ${day(program.lastStartDay)}:lastStart:. Start it on your next plan.`
+        : $localize`This block runs ${program.weeks}:weeks: weeks, longer than your plan, so it can’t start under it.`;
     case 'house_program_needs_maxes': {
       const missing = program.maxes
         .filter((max) => max.value === null)
@@ -440,7 +440,7 @@ export function startRefusal(
       return said($localize`Your programs changed since you read them. Here they are again.`, true);
     case 'house_program_needs_pass':
       return said(
-        $localize`Your Pro+ pass isn’t running now, so this program couldn’t start.`,
+        $localize`Your Pro+ plan isn’t running now, so this program couldn’t start.`,
         true,
       );
     case null:

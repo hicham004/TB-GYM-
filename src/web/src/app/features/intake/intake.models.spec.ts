@@ -283,7 +283,7 @@ describe('a closed Health step (a trainee of TB Gym’s own space off Max, N9c5a
   });
 
   it('says why in the app’s own words, to the person and to their coach', () => {
-    expect(healthClosedRefusal({ kind: 'self' })).toBe(
+    expect(healthClosedRefusal({ kind: 'self', voice: 'client' })).toBe(
       'Health answers open on Max, TB Gym’s coaching. Your other answers can still be saved.',
     );
     expect(healthClosedRefusal({ kind: 'client', name: 'Rana' })).toBe(
@@ -296,14 +296,62 @@ describe('a closed Health step (a trainee of TB Gym’s own space off Max, N9c5a
 });
 
 describe('what each step says', () => {
+  const CLIENT = { kind: 'self', voice: 'client' } as const;
+  const TRAINEE = { kind: 'self', voice: 'trainee' } as const;
+  const MAX = { kind: 'self', voice: 'max' } as const;
+  const UNKNOWN = { kind: 'self', voice: 'unknown' } as const;
+  const ledes = (subject: Parameters<typeof stepLede>[1]) =>
+    (['about', 'goal', 'life'] as const).map((step) => stepLede(step, subject));
+
   it('names a step for the person and for their coach', () => {
-    expect(groupTitle('about', { kind: 'self' })).toBe('About you');
-    expect(groupTitle('life', { kind: 'self' })).toBe('Your day and food');
+    expect(groupTitle('about', CLIENT)).toBe('About you');
+    expect(groupTitle('life', TRAINEE)).toBe('Your day and food');
     expect(groupTitle('about', { kind: 'client', name: 'Rana' })).toBe('About Rana');
     expect(groupTitle('goal', { kind: 'client', name: 'Rana' })).toBe('Rana’s goal');
     expect(groupTitle('start', { kind: 'client', name: 'Rana' })).toBe('Starting weight');
     expect(stepName('life')).toBe('Day and food');
-    expect(stepLede('health')).toContain('Leave a box empty if nothing applies.');
+    expect(stepLede('health', CLIENT)).toContain('Leave a box empty if nothing applies.');
+  });
+
+  it('gives a coach’s client, and a trainee Max coaches, their coach’s reasons as before', () => {
+    const coached = [
+      'So your coach knows who they are working with.',
+      'What do you want out of coaching? Your coach builds your plan around it.',
+      'So your plan fits the way you live and eat. All of this is optional.',
+    ];
+    expect(ledes(CLIENT)).toEqual(coached);
+    expect(ledes(MAX)).toEqual(coached);
+  });
+
+  it('gives a trainee TB Gym’s reasons, with no coach (T3)', () => {
+    expect(ledes(TRAINEE)).toEqual([
+      'So TB Gym knows who you are.',
+      'What do you want out of training?',
+      'All of this is optional.',
+    ]);
+  });
+
+  it('says what is true for anyone before the profile says who reads, never a coach’s words nor TB Gym’s', () => {
+    const words = ledes(UNKNOWN);
+    expect(words).toEqual([
+      'A few details about you.',
+      'What do you want out of training?',
+      'All of this is optional.',
+    ]);
+    for (const line of words) {
+      // Neither a coach, nor a coaching space a trainee never reads of (section 1).
+      expect(line).not.toContain('your coach');
+      expect(line).not.toContain('TB Gym');
+    }
+  });
+
+  it('keeps the health and weight steps’ reasons for every voice', () => {
+    for (const subject of [CLIENT, TRAINEE, MAX, UNKNOWN]) {
+      expect(stepLede('health', subject)).toBe(stepLede('health', CLIENT));
+      expect(stepLede('start', subject)).toBe(
+        'Your starting weight is where your progress is measured from.',
+      );
+    }
   });
 });
 

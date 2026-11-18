@@ -18,6 +18,7 @@ import { firstValueFrom, map, type Observable } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import type { CheckInAssignmentListView, OwnPlansView } from '../../core/api/generated';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button } from '../../ui/button';
@@ -56,6 +57,8 @@ export class TodayAlso {
 
   /** The workspace's date, from the training read; null until it is known. */
   readonly today = input<string | null>(null);
+  /** Who reads Today, as Today read it (T3b): a closed row's reason is said in their words. */
+  readonly voice = input.required<ClientVoice>();
 
   private readonly nutritionRead = signal<ReadState<NutritionDay>>({ kind: 'loading' });
   private readonly checkInRead = signal<ReadState<CheckInAssignmentListView>>({ kind: 'loading' });

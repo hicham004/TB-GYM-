@@ -332,7 +332,9 @@ of one's own (TRN-033). Marking a space for the first time opens nothing; a spac
 the settings it was given before (CLI-023's rows are never deleted), and the command says whether sign-up is open.
 The caller's own list of spaces (`GET /api/tenants`) carries `isHouse` on each membership (trainee plan T3), so a
 member of the house, trainee or staff, can tell which space is TB Gym's; it lists only the caller's active
-memberships, so it tells nobody else that a house exists.
+memberships, so it tells nobody else that a house exists. On screen its trainees read "TB Gym" for the space,
+"TB Gym's exercises" or "the exercise library" for its exercises, and "plan" for what they pay for, never "pool" or
+"pass" (trainee plan T3b).
 
 **CLI-023** The house's settings are data the platform admin enters in the app (`/api/platform-admin/house`), never
 a constant, a seed or a document. Each change is one append-only row with who made it and when, numbered per
@@ -439,6 +441,10 @@ profile read says so too, so their screens name the coaching space, not a coach,
 coach, so the staff member named on their record is never given to them as their coach (trainee plan T3). Four notices
 reach them in TB Gym's words: a program set up, a staff note on a workout, a plan waiting for payment and the team
 notice (NOT-006). The week notices and the other plan notices still say "your coach" (the plan's section 3).
+Their screens take TB Gym's words from that one read (trainee plan T3b; words true for anyone while it is not
+known, never a coach's): they are told "TB Gym's coach can see what you log" on `/train`, on Me and on the photo
+sheets (decision D6: the house's staff may open what a trainee logs), and a note in a program's workout is a note
+kept with the workout that nobody at TB Gym is told of (D11), which the server already makes true.
 While a trainee's Max plan grants (SUB-019's tier, SUB-021; notes plan N9c5, the owner's word of 11 Nov 2026: Max is
 TB Gym coaching them) the house coaches them as a coach's client is coached, read on the server each time from the
 house's day and never stored: Coach attention v9 reads them as any client (without the plan lines: a house plan is

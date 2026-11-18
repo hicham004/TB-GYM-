@@ -333,9 +333,7 @@
                 i18n-label
               >
                 <ng-template appDisclosureContent>
-                  <p class="quiet" i18n>
-                    Your coach cannot see these. They stay in your own history.
-                  </p>
+                  <p class="quiet">{{ removedNote() }}</p>
                   <ul class="rows" role="list">
                     @for (tile of photoLists().removed; track tile.photo.id) {
                       <li class="row" [attr.data-removed-photo]="tile.photo.id">

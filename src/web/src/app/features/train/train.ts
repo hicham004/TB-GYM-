@@ -11,6 +11,7 @@ import { Meta } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth.store';
+import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
 import { AuthFrame } from '../auth/auth-frame';
@@ -44,6 +45,8 @@ export class Train {
   protected readonly state = signal<'loading' | 'failed' | 'ready'>('loading');
   protected readonly reading = signal(false);
   protected readonly signUp = signal<TrainSignUp | null>(null);
+  /** Who at TB Gym can see what a trainee logs (D6), under the offer. */
+  protected readonly coachSees = TB_GYM_COACH_SEES;
   /** A session that ended by itself is a visitor's to the server, so the page treats it as one. */
   protected readonly signedIn = computed(() => this.auth.user() !== null && !this.auth.ended());
   protected readonly full = computed(() =>

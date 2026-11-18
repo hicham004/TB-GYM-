@@ -160,7 +160,10 @@ for (const [width, height] of [
     await expect(page.getByRole('radio', { name: 'kg' })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     // One coach: nothing to switch between.
-    await expect(page.getByRole('heading', { name: 'Your coaches' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Where you train' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Notifications/ })).toContainText(
+      'Emails about your plan and quiet hours',
+    );
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
     await page.screenshot({ path: `test-results/r25c-me-${width}.png`, fullPage: true });
@@ -556,6 +559,7 @@ test('a client with two coaches can switch between them from Me', async ({ page 
   await expect(open).toContainText('Atlas Performance');
   await expect(open).toContainText('open now');
   await expect(page.getByRole('button', { name: /Switch to Beirut Barbell/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where you train', level: 2 })).toBeVisible();
   await page.screenshot({ path: 'test-results/r25c-me-coaches-390.png', fullPage: true });
   await expectNoAxeViolations(page);
 });
@@ -1520,6 +1524,10 @@ test.describe('a self-directed trainee of TB Gym’s own space (notes plan N9a2)
       await expect(card.locator('.coach-label')).toHaveText('Self-directed');
       await expect(card.locator('strong')).toHaveText('TB Gym coaching space');
       await expect(card.locator('app-avatar')).toHaveText('TB');
+      // Who at TB Gym sees what they log (D6), inside the card after the space's name.
+      await expect(card.locator('[data-who-sees]')).toHaveText(
+        'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
+      );
       // Nobody's staff stands here: no Message, no badge and no certificate line.
       await expect(page.locator('a.coach')).toHaveCount(0);
       await expect(card.locator('.coach-action, app-status-pill, [data-coach-line]')).toHaveCount(
@@ -1546,9 +1554,12 @@ test.describe('a self-directed trainee of TB Gym’s own space (notes plan N9a2)
     await expectNoHorizontalOverflow(page);
     // The hero card hides what spills out of it, so the page's own check cannot see a clipped name.
     const outer = (await card.boundingBox())!;
-    const name = (await card.locator('strong').boundingBox())!;
-    expect(name.x + name.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
-    expect(name.y + name.height).toBeLessThanOrEqual(outer.y + outer.height + 0.5);
+    for (const inner of [card.locator('strong'), card.locator('[data-who-sees]')]) {
+      const box = (await inner.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(outer.x - 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(outer.y + outer.height + 0.5);
+    }
   });
 });
 

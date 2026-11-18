@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
-import { workspace } from '../src/testing/intake-fixtures';
+import { finishedProfile, workspace } from '../src/testing/intake-fixtures';
 import {
   mayaMeasurements,
   mayaPhotos,
@@ -37,6 +37,14 @@ import {
  * call is a per-test mock answered in place, so a write shows on the next read.
  */
 const CLIENT = { ...OWNER_MEMBERSHIP, role: 'Client' };
+/** A trainee's membership of TB Gym's own space, as the server marks it (T3). */
+const HOUSE = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
 const MAYA = { ...SIGNED_IN_USER, displayName: 'Maya Rahman', preferredWeightUnit: 'Kilogram' };
 const FEATURES = ['Training', 'Nutrition', 'CheckIns', 'Messaging'];
 
@@ -63,6 +71,8 @@ interface Options {
   refuseSecondMeasurement?: boolean;
   /** The server answers a photo for the front pose with "already saved". */
   refuseFront?: boolean;
+  /** A trainee of TB Gym's own space reads the page (T3); a coach's client otherwise. */
+  trainee?: boolean;
 }
 
 async function openEntries(page: Page, path = '/progress', options: Options = {}) {
@@ -90,6 +100,9 @@ async function openEntries(page: Page, path = '/progress', options: Options = {}
         FEATURES.map((feature) => ({ feature, isAllowed: true, reason: 'Granted' })),
       ),
     'GET /api/workspace': (route) => json(route, 200, workspace()),
+    // The page asks who reads it on arrival (T3).
+    'GET /api/client-profile/me': (route) =>
+      json(route, 200, finishedProfile({ selfDirected: options.trainee === true })),
     'GET /api/progress/me': (route) => {
       const unit = new URL(route.request().url()).searchParams.get('displayUnit');
       return json(
@@ -248,7 +261,7 @@ async function openEntries(page: Page, path = '/progress', options: Options = {}
     };
   }
 
-  await mockSession(page, { memberships: [CLIENT], user: MAYA, extra });
+  await mockSession(page, { memberships: [options.trainee ? HOUSE : CLIENT], user: MAYA, extra });
   await page.goto(path);
   await expect(page.getByRole('heading', { name: 'Your entries', level: 1 })).toBeVisible();
   await waitForFonts(page);
@@ -511,6 +524,44 @@ test('opens a photo small, loads the full size on request, and removes it with a
   await sheet.getByRole('button', { name: 'Remove photo' }).click();
 
   await expect(toast(page)).toContainText('Photo removed. Your coach can no longer see it.');
+  expect(writes.removals).toEqual([{ reason: 'Wrong pose', version: 1 }]);
+});
+
+test('a trainee reads who at TB Gym sees their photos, and what leaves its coach’s view (T3)', async ({
+  page,
+}) => {
+  const writes = await openEntries(page, '/progress?tab=photos', { width: 390, trainee: true });
+
+  await page.locator('[data-add-photos]').click();
+  const add = page.getByRole('dialog', { name: 'Add photos' });
+  await expect(add.locator('p.muted').first()).toHaveText(
+    'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos. ' +
+      'If you remove one later, it disappears from their view.',
+  );
+  await add.getByRole('button', { name: 'Not now' }).click();
+  await expect(add).toBeHidden();
+
+  await page.locator('[data-removed] summary').click();
+  await expect(page.locator('[data-removed] p.quiet')).toHaveText(
+    'TB Gym’s coach cannot see these. They stay in your own history.',
+  );
+
+  await page.locator('[data-photo="photo-Back-2026-10-03"]').click();
+  const back = page.getByRole('dialog', { name: 'Back photo' });
+  await expect(back.locator('.about')).toContainText('Added by TB Gym');
+  await page.keyboard.press('Escape');
+  await expect(back).toBeHidden();
+
+  await page.locator('[data-photo="photo-Front-2026-10-03"]').click();
+  const sheet = page.getByRole('dialog', { name: 'Front photo' });
+  await sheet.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(sheet).toContainText(
+    'It leaves TB Gym’s coach’s view. You keep it in your own history.',
+  );
+  await sheet.getByLabel('Wrong pose').check();
+  await sheet.getByRole('button', { name: 'Remove photo' }).click();
+
+  await expect(toast(page)).toContainText('Photo removed. TB Gym’s coach can no longer see it.');
   expect(writes.removals).toEqual([{ reason: 'Wrong pose', version: 1 }]);
 });
 

@@ -15,7 +15,7 @@
     @if (selfDirected()) {
       <!-- A trainee of TB Gym's own space coaches themselves (CLI-026, notes plan N9a2): the space stands
            where a coach would, with its logo or TB Gym's mark (V3), and nothing to write to. -->
-      <div class="coach" data-self-directed>
+      <div class="coach coach--lines" data-self-directed>
         @if (brand.logoUrl(); as logo) {
           <span class="coach-logo" aria-hidden="true">
             <img [src]="logo" alt="" width="40" height="40" (error)="brand.logoFailed()" />
@@ -28,6 +28,8 @@
           ><span class="tb-visually-hidden"> · </span>
           <strong dir="auto">{{ spaceName() }}</strong>
         </span>
+        <!-- Who at TB Gym sees what they log (D6); the card wraps it under the space as a coach's lines. -->
+        <small class="coach-line" data-who-sees>{{ coachSees }}</small>
       </div>
     } @else if (coachName(); as coach) {
       @if (canMessage()) {
@@ -106,7 +108,7 @@
           <span class="row-icon"><app-icon name="bell" /></span>
           <span class="row-text">
             <strong i18n>Notifications</strong><span class="tb-visually-hidden">, </span>
-            <small i18n>Emails from your coach and quiet hours</small>
+            <small i18n>Emails about your plan and quiet hours</small>
           </span>
           <app-icon name="chevron-right" class="row-chevron" />
         </a>
@@ -194,7 +196,7 @@
 
   @if (tenants.memberships().length > 1) {
     <section class="group" aria-labelledby="me-coaches">
-      <h2 id="me-coaches" class="group-title" i18n>Your coaches</h2>
+      <h2 id="me-coaches" class="group-title" i18n>Where you train</h2>
       <ul class="rows" role="list">
         @for (membership of tenants.memberships(); track membership.tenantId) {
           <li>

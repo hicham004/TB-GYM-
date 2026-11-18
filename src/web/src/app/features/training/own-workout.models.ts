@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { ClientWorkoutView, OwnWorkoutView, PoolExerciseView } from '../../core/api/generated';
 import { exerciseEquipmentLabel, muscleGroupLabel } from '../../core/i18n/display-labels';
+import { trainingReadAccessLabel } from './training-read.models';
 
 /**
  * A workout of one's own in the player (notes plan N9b3, TRN-033): the player's own workout shape with
@@ -137,9 +138,11 @@ export function startRefusalWords(error: unknown): string {
     case 'closed':
       return $localize`Training isn’t open for you right now, so a workout can’t be started.`;
     case 'gone':
-      return $localize`Workouts of your own are for people training with TB Gym’s own space.`;
+      return $localize`Workouts of your own are for people who train with TB Gym.`;
+    case 'nothing-to-copy':
+      // The web's own words, true for both of the server's reasons, whose second still says "pool" (T3b).
+      return $localize`That workout has no exercises in TB Gym’s exercise library to start from.`;
     default:
-      // A start from a past workout says which of its two reasons applies, in the server's words.
       return apiErrorMessage(error, $localize`The workout couldn’t be started. Try again.`);
   }
 }
@@ -158,7 +161,7 @@ export function changeRefusalWords(error: unknown, fallback: string): string {
     case 'closed':
       return $localize`Training isn’t open for you right now, so this workout can’t change.`;
     case 'gone':
-      return $localize`That isn’t in this workout or in the exercise pool anymore.`;
+      return $localize`That isn’t in this workout or in the exercise library anymore.`;
     default:
       return apiErrorMessage(error, fallback);
   }
@@ -166,20 +169,10 @@ export function changeRefusalWords(error: unknown, fallback: string): string {
 
 /**
  * Why Training is closed, to someone training in TB Gym's own space, who has no coach to contact (CLI-026):
- * the coaching words of `trainingReadAccessLabel`, said as the house would. Free never ends, so a plan
- * that does not grant is one of the house's paid plans.
+ * the trainee's words of `trainingReadAccessLabel`, one vocabulary for every screen (T3b).
  */
 export function ownTrainingClosedWords(reason: string): string {
-  switch (reason) {
-    case 'RelationshipBlocked':
-      return $localize`TB Gym has paused your access.`;
-    case 'MembershipInactive':
-      return $localize`You no longer train with TB Gym, so training is closed.`;
-    case 'PlatformBlocked':
-      return $localize`Your account is blocked. Contact support.`;
-    default:
-      return $localize`Training isn’t open for you right now.`;
-  }
+  return trainingReadAccessLabel(reason, 'trainee');
 }
 
 /** A pool exercise's second line in the picker: its equipment and its main muscle, as the library reads them. */

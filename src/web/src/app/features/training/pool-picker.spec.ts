@@ -205,7 +205,7 @@ function pick(host: ParentNode, label: string): HTMLButtonElement {
   return query<HTMLButtonElement>(host, `button.pick[aria-label="${label}"]`);
 }
 
-describe('PoolPicker, TB Gym’s pool for a workout of one’s own (notes plan N9b3)', () => {
+describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (notes plan N9b3)', () => {
   afterEach(() => {
     document.body.replaceChildren();
     TestBed.resetTestingModule();
@@ -271,14 +271,15 @@ describe('PoolPicker, TB Gym’s pool for a workout of one’s own (notes plan N
     expect(pool.search).toHaveBeenCalledTimes(2);
   });
 
-  it('says when the pool holds nothing yet', async () => {
+  it('says when the library holds nothing yet, never calling it the pool (T3b)', async () => {
     const { host } = await render({ search: () => of(poolPage([], 0)) });
 
     expect(textOf(query(host, '.note [role="status"]'))).toBe(
-      'No exercises are in the pool yet. TB Gym adds them, so check back soon.',
+      'No exercises yet. TB Gym adds them, so check back soon.',
     );
     expect(host.querySelector('li.row')).toBeNull();
     expect(host.textContent).not.toContain('No exercise matches');
+    expect(host.textContent).not.toMatch(/\bpool\b/i);
   });
 
   // Someone training in TB Gym's own space has no coach to contact: the house says why.
@@ -286,7 +287,7 @@ describe('PoolPicker, TB Gym’s pool for a workout of one’s own (notes plan N
     ['MembershipInactive', 'You no longer train with TB Gym, so training is closed.'],
     ['RelationshipBlocked', 'TB Gym has paused your access.'],
     ['PlatformBlocked', 'Your account is blocked. Contact support.'],
-    ['Expired', 'Training isn’t open for you right now.'],
+    ['Expired', 'Training is closed for now. Check back soon.'],
   ])(
     'lists nothing while Training is closed (%s), saying why in TB Gym’s words',
     async (reason, why) => {
@@ -301,7 +302,9 @@ describe('PoolPicker, TB Gym’s pool for a workout of one’s own (notes plan N
       ]);
       expect(host.textContent).not.toMatch(/coach/i);
       expect(host.querySelector('li.row')).toBeNull();
-      expect(host.textContent).not.toContain('No exercises are in the pool yet.');
+      // The closed line stands alone: the empty library's is not said under it.
+      expect(host.textContent).not.toContain('TB Gym adds them');
+      expect(host.textContent).not.toMatch(/\bpool\b/i);
     },
   );
 

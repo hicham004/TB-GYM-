@@ -6,7 +6,7 @@ import { of, Subject, throwError, type Observable } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile } from '../../core/api/api.models';
-import type { HouseProgramsView, StrengthMaxView } from '../../core/api/generated';
+import type { HouseProgramsView, OwnCoachView, StrengthMaxView } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UiToast } from '../../ui/toast';
@@ -51,6 +51,8 @@ interface Answers {
   readonly plans?: Answer<HousePlans>;
   /** The trainee's own profile: a trainee of the house on Free unless told (N9c5b). */
   readonly self?: Answer<ClientSelfProfile>;
+  /** Who coaches them, asked on Max alone: a coach named unless told (N9d1b). */
+  readonly coach?: Answer<OwnCoachView>;
   readonly start?: (listingId: string, request: unknown) => Observable<HouseProgramStarted>;
   readonly recordMax?: (request: unknown) => Observable<StrengthMaxView>;
 }
@@ -84,6 +86,9 @@ async function render(answers: Answers = {}) {
   };
   const profiles = {
     getSelfProfile: vi.fn(answers.self ?? (() => of(finishedProfile({ selfDirected: true })))),
+    getOwnCoach: vi.fn(
+      answers.coach ?? (() => of({ name: 'Nadim Khoury', foundingCoach: false, lines: [] })),
+    ),
   };
   const csrf = {
     refresh: vi.fn(() => {
@@ -184,7 +189,7 @@ describe('HousePrograms', () => {
     it('says Training is closed, for a 403 or when the server refuses every program for it', async () => {
       const { host } = await render({ programs: refuse(403) });
       expect(textOf(host.querySelector('[data-programs-closed]'))).toContain(
-        'Training isn’t open for you right now.',
+        'Training isn’t available right now.',
       );
 
       TestBed.resetTestingModule();
@@ -334,6 +339,8 @@ describe('HousePrograms', () => {
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
       expect(profiles.getSelfProfile).toHaveBeenCalledTimes(1);
       expect(housePlans.plans).toHaveBeenCalledTimes(1);
+      expect(profiles.getOwnCoach).toHaveBeenCalledTimes(1);
+      expect(pass.querySelector('[data-max-waiting]')).toBeNull();
     });
 
     it('names the program their coach put on Training, and the day it runs until', async () => {
@@ -414,6 +421,86 @@ describe('HousePrograms', () => {
 
       expect(textOf(host.querySelector('[data-pass]'))).toBe(`${MAX_WORDS} Open Training`);
     });
+
+    describe('waiting for a coach (T3b, N9d1b)', () => {
+      const WAITING_WORDS =
+        'You’re on Max. TB Gym will give you a new coach, who picks your program.';
+
+      it('says TB Gym will give them a new coach when the coach’s read answers 404', async () => {
+        const { host, profiles } = await render({ self: onMax(), coach: refuse(404) });
+
+        const pass = host.querySelector('[data-pass]')!;
+        const title = pass.querySelector('.pass-title')!;
+        expect(title.hasAttribute('data-max-waiting')).toBe(true);
+        expect(textOf(title)).toBe(WAITING_WORDS);
+        expect(textOf(pass)).toBe(`${WAITING_WORDS} Open Training`);
+        expect(textOf(host)).not.toContain('your coach picks');
+        expect(pass.querySelector('[data-ask-pro], [data-asked], [data-asks-off]')).toBeNull();
+        expect(host.querySelector('[data-start-program], [data-type-maxes]')).toBeNull();
+        expect(profiles.getOwnCoach).toHaveBeenCalledTimes(1);
+      });
+
+      it('still names the program running while they wait', async () => {
+        const { host } = await render({
+          self: onMax(),
+          coach: refuse(404),
+          programs: read(housePrograms({ running: runningBlock() })),
+        });
+
+        const pass = host.querySelector('[data-pass]')!;
+        expect(textOf(pass.querySelector('[data-max-waiting]'))).toBe(WAITING_WORDS);
+        expect(textOf(pass.querySelector('[data-running]'))).toBe(
+          'Strength Base 1 runs until Fri 27 Nov.',
+        );
+      });
+
+      it('keeps “your coach” when the coach’s read fails any other way', async () => {
+        for (const status of [403, 500, 0]) {
+          const { host } = await render({ self: onMax(), coach: refuse(status) });
+
+          const title = host.querySelector('[data-pass] .pass-title')!;
+          expect(textOf(title)).toBe(MAX_WORDS);
+          expect(title.hasAttribute('data-max-waiting')).toBe(false);
+          TestBed.resetTestingModule();
+        }
+      });
+
+      it('draws the card once the coach’s read has answered, never “your coach” first', async () => {
+        const coach = new Subject<OwnCoachView>();
+        const { host, profiles, settle } = await render({ self: onMax(), coach: () => coach });
+
+        expect(profiles.getOwnCoach).toHaveBeenCalledTimes(1);
+        expect(host.querySelector('[data-pass]')).toBeNull();
+        expect(host.querySelector('app-skeleton')).not.toBeNull();
+
+        coach.error(new HttpErrorResponse({ status: 404 }));
+        await settle();
+        expect(textOf(host.querySelector('[data-pass] .pass-title'))).toBe(WAITING_WORDS);
+      });
+
+      it('asks who coaches them on Max alone: never on Free, under a pass, or when the profile can’t be read', async () => {
+        const free = await render();
+        expect(free.profiles.getOwnCoach).not.toHaveBeenCalled();
+        expect(free.host.querySelector('[data-max-coach]')).toBeNull();
+        TestBed.resetTestingModule();
+
+        const underPro = await render({ self: onMax(), programs: read(underPass()) });
+        expect(underPro.profiles.getOwnCoach).not.toHaveBeenCalled();
+        TestBed.resetTestingModule();
+
+        const unread = await render({ self: refuse(500) });
+        expect(unread.profiles.getOwnCoach).not.toHaveBeenCalled();
+        expect(textOf(unread.host)).not.toMatch(/coach picks|new coach/);
+        TestBed.resetTestingModule();
+
+        // A coach's client is never a trainee, whatever else their profile says.
+        const client = await render({
+          self: () => of(finishedProfile({ selfDirected: false, coachedByTheHouse: true })),
+        });
+        expect(client.profiles.getOwnCoach).not.toHaveBeenCalled();
+        expect(client.host.querySelector('[data-max-coach]')).toBeNull();
+      });
+    });
   });
 
   describe('under a pass', () => {
@@ -474,13 +561,13 @@ describe('HousePrograms', () => {
       const first = card(host, BASE_1_LISTING);
       expect(textOf(first.querySelector('[data-start-program]'))).toBe('Start Strength Base 1');
       expect(textOf(first.querySelector('[data-last-start]'))).toBe(
-        'Last day to start it under this pass: Fri 27 Nov',
+        'Last day to start it under this plan: Fri 27 Nov',
       );
       expect(textOf(card(host, BASE_2_LISTING).querySelector('[data-refusal]'))).toBe(
         'This is block 2 of Strength Base. Start block 1 first.',
       );
       expect(textOf(card(host, POWER_LISTING).querySelector('[data-refusal]'))).toBe(
-        'This block runs 6 weeks, longer than your pass, so it can’t start under it.',
+        'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
       );
       expect(host.querySelectorAll('[data-start-program]')).toHaveLength(1);
       // Every lift of block 1 has a max: the button changes them.
@@ -806,7 +893,7 @@ describe('HousePrograms', () => {
 
       expect(api.programs).toHaveBeenCalledTimes(2);
       expect(textOf(host.querySelector('[data-notice]'))).toBe(
-        'Your Pro+ pass isn’t running now, so this program couldn’t start.',
+        'Your Pro+ plan isn’t running now, so this program couldn’t start.',
       );
       const pass = host.querySelector('[data-pass]')!;
       expect(textOf(pass)).not.toContain('Pro+ until');
@@ -843,7 +930,28 @@ describe('HousePrograms', () => {
       );
       expect(pass.querySelector('[data-ask-pro]')).toBeNull();
       expect(textOf(host.querySelector('[data-notice]'))).toBe(
-        'Your Pro+ pass isn’t running now, so this program couldn’t start.',
+        'Your Pro+ plan isn’t running now, so this program couldn’t start.',
+      );
+    });
+
+    it('reads the list again when the pass isn’t running now, and says TB Gym will give a new coach to Max waiting for one', async () => {
+      const programs = vi
+        .fn<Answer<HouseProgramsRead>>()
+        .mockReturnValueOnce(of(toHousePrograms(underPass())))
+        .mockReturnValue(of(toHousePrograms(housePrograms())));
+      const { host, profiles, settle } = await render({
+        programs,
+        self: () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+        coach: refuse(404),
+        start: conflict('house_program_needs_pass'),
+      });
+      expect(profiles.getOwnCoach).not.toHaveBeenCalled();
+
+      await startBlock1(host, settle);
+
+      expect(profiles.getOwnCoach).toHaveBeenCalledTimes(1);
+      expect(textOf(host.querySelector('[data-pass] .pass-title'))).toBe(
+        'You’re on Max. TB Gym will give you a new coach, who picks your program.',
       );
     });
 
@@ -858,7 +966,7 @@ describe('HousePrograms', () => {
 
       expect(api.programs).toHaveBeenCalledTimes(2);
       expect(textOf(host.querySelector('[data-programs-closed]'))).toContain(
-        'Training isn’t open for you right now.',
+        'Training isn’t available right now.',
       );
       expect(host.querySelector('[data-program], [data-start-problem]')).toBeNull();
       expect(document.activeElement).toBe(host.querySelector('h1'));

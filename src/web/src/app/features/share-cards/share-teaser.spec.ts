@@ -55,6 +55,13 @@ describe('ShareTeaser', () => {
     expect(text(query(host, 'button'))).toBe('Share your record');
   });
 
+  it('asks who reads it, and tells a trainee’s record as trained with TB Gym (T3)', async () => {
+    const { host, maker } = await render(undefined, fakeShareCardMaker({ voice: 'trainee' }));
+
+    expect(maker.readVoice).toHaveBeenCalled();
+    expect(text(host.querySelector('.byline'))).toBe('Maya · trains with TB Gym');
+  });
+
   it('leads with the program the workout finished, then offers every card in a dark sheet', async () => {
     const { fixture, host, maker } = await render([
       { kind: 'program', program: programSummary() },

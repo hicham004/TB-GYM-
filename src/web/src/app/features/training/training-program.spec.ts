@@ -696,7 +696,7 @@ describe('TrainingProgram', () => {
       const empty = host.querySelector('app-empty-state')!;
       expect(textOf(empty.querySelector('h2'))).toBe('Train on your own');
       expect(textOf(empty.querySelector('p'))).toBe(
-        'Start a workout, pick exercises from TB Gym’s pool and log each set. Your finished workouts are below.',
+        'Start a workout, pick exercises from TB Gym’s exercise library and log each set. Your finished workouts are below.',
       );
       const start = empty.querySelector<HTMLButtonElement>('button[data-start-own]')!;
       expect(textOf(start)).toBe('Start a workout');
@@ -725,7 +725,7 @@ describe('TrainingProgram', () => {
       expect(getSelfProfile).toHaveBeenCalledTimes(1);
     });
 
-    it('offers TB Gym’s pool beside Start a workout, outlined, so Start stays the one filled action (notes plan N9b4)', async () => {
+    it('offers TB Gym’s exercise library beside Start a workout, outlined, so Start stays the one filled action (notes plan N9b4)', async () => {
       const { host, textOf } = await render({
         getMyTrainingProgram: noProgram(),
         getSelfProfile: trainee(),
@@ -902,7 +902,8 @@ describe('TrainingProgram', () => {
         items[1].querySelector('button[data-start-from]')?.getAttribute('aria-disabled'),
       ).toBeNull();
 
-      // Another reason, in the server's own words and with nothing to carry on, under its workout.
+      // Another reason, in the web's own words (the server's still says "pool") and with nothing to carry
+      // on, under its workout.
       refused = refusal(
         'own_workout_nothing_to_copy',
         'None of that workout’s exercises is in the exercise pool now.',
@@ -912,7 +913,7 @@ describe('TrainingProgram', () => {
 
       expect(items[1].querySelector('.own-problem')).toBeNull();
       expect(textOf(items[0].querySelector('.own-problem [role="alert"]'))).toBe(
-        'None of that workout’s exercises is in the exercise pool now.',
+        'That workout has no exercises in TB Gym’s exercise library to start from.',
       );
       expect(items[0].querySelector('.own-problem a')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
@@ -1516,6 +1517,191 @@ describe('TrainingProgram', () => {
         getSelfProfile: trainee(),
       });
       expect(today.textOf(today.host.querySelector('.hero-today'))).toBe('In progress: Upper B');
+    });
+  });
+
+  describe('words true for who reads the page (trainee fix plan T3b)', () => {
+    const noProgram = () => vi.fn(() => of(programView({ program: null })));
+    const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
+    const max = () =>
+      vi.fn(() => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })));
+    const failing = () => vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+    const closed = (accessReason: string) =>
+      vi.fn(() => of(programView({ isAllowed: false, accessReason, program: null })));
+    const coachNote = () => ({
+      id: 'n1',
+      exercisePerformanceId: null,
+      authorUserId: 'coach-user',
+      authorRole: 'Coach' as const,
+      text: 'Great depth.',
+      createdAtUtc: '2026-09-28T18:00:00Z',
+    });
+    const notedHistory = () =>
+      vi.fn(() => of(historyPage([historyItem({ notes: [coachNote()] })])));
+
+    it('treats a trainee Max coaches as a trainee, with no program yet and their coach to put one here', async () => {
+      const getOwnCoach = vi.fn(() => of({ name: 'Nadim Khoury' }));
+      const { host, textOf, read } = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: max(),
+        getOwnCoach,
+      });
+
+      const empty = host.querySelector('app-empty-state')!;
+      expect(textOf(empty.querySelector('h2'))).toBe('No program yet');
+      expect(textOf(empty.querySelector('p'))).toBe(
+        'Your coach will put your program here. Until then, start a workout of your own.',
+      );
+      expect(
+        Array.from(empty.querySelector('.own-actions')!.children).map((action) => textOf(action)),
+      ).toEqual(['Start a workout', 'Browse exercises', 'TB Gym’s programs']);
+      expect(host.querySelectorAll('[data-start-from]').length).toBeGreaterThan(0);
+      expect(read()).not.toContain('Train on your own');
+      expect(read()).not.toContain('Nothing assigned yet');
+      expect(getOwnCoach).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a trainee Max coaches who waits for a coach that TB Gym will give them one', async () => {
+      const { host, textOf } = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: max(),
+        getOwnCoach: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))),
+      });
+
+      expect(textOf(host.querySelector('app-empty-state h2'))).toBe('No program yet');
+      expect(textOf(host.querySelector('app-empty-state p'))).toBe(
+        'TB Gym will give you a new coach, who will put your program here. Until then, start a workout of your own.',
+      );
+      expect(host.querySelector('[data-start-own]')).not.toBeNull();
+    });
+
+    it('keeps a trainee’s own words, and never asks a trainee or a coach’s client about a coach', async () => {
+      const getOwnCoach = vi.fn(() => of({ name: 'Lea Haddad' }));
+      const own = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: trainee(),
+        getOwnCoach,
+      });
+      expect(own.textOf(own.host.querySelector('app-empty-state h2'))).toBe('Train on your own');
+      TestBed.resetTestingModule();
+
+      const coached = await render({ getMyTrainingProgram: noProgram(), getOwnCoach });
+      expect(coached.read()).toContain('Nothing assigned yet');
+      expect(getOwnCoach).not.toHaveBeenCalled();
+    });
+
+    it('offers a trainee Max coaches TB Gym’s programs beside a running program, as a trainee', async () => {
+      const { host } = await render({
+        getSelfProfile: max(),
+        getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
+      });
+
+      expect(host.querySelector('.hero')).not.toBeNull();
+      expect(host.querySelector('a[data-house-programs]')).not.toBeNull();
+      expect(host.querySelector('[data-start-own]')).toBeNull();
+    });
+
+    it('tells a trainee Max coaches their coach sees a missed session done late', async () => {
+      const { host, settle, textOf } = await render({
+        getSelfProfile: max(),
+        getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
+      });
+
+      host.querySelector<HTMLButtonElement>('#week-row-2 .week-row')!.click();
+      await settle();
+      host.querySelector<HTMLButtonElement>('#week-2 button.do-now')!.click();
+      await settle();
+
+      expect(textOf(dialog())).toContain(
+        'It was planned for Thu 24 Sep. Done now, it counts as done late, and your coach sees that.',
+      );
+      press(dialog()!, 'Not now');
+      await settle();
+    });
+
+    it('reads who reads a closed page, and tells a trainee why in TB Gym’s words with no coach to write to', async () => {
+      const getSelfProfile = trainee();
+      const { host, read } = await render({
+        getMyTrainingProgram: closed('Expired'),
+        getSelfProfile,
+      });
+
+      expect(getSelfProfile).toHaveBeenCalledTimes(1);
+      expect(read()).toContain('Training is not available');
+      expect(read()).toContain('Training is closed for now. Check back soon.');
+      expect(read()).not.toContain('coach');
+      // Messaging is open in this plan, and still nothing offers to write to a coach.
+      expect(host.querySelector('a[href="/messages"]')).toBeNull();
+    });
+
+    it('says a trainee Max coaches why in TB Gym’s words, and offers their coach while they have one', async () => {
+      const { host, read } = await render({
+        getMyTrainingProgram: closed('RelationshipBlocked'),
+        getSelfProfile: max(),
+        getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
+      });
+
+      expect(read()).toContain('TB Gym has paused your access.');
+      expect(host.querySelector('a[href="/messages"]')?.textContent?.trim()).toBe(
+        'Message your coach',
+      );
+      TestBed.resetTestingModule();
+
+      const waiting = await render({
+        getMyTrainingProgram: closed('RelationshipBlocked'),
+        getSelfProfile: max(),
+        getOwnCoach: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))),
+      });
+      expect(waiting.host.querySelector('a[href="/messages"]')).toBeNull();
+    });
+
+    it('keeps the closed card ahead of the failed read, in words true for anyone', async () => {
+      const { host, read } = await render({
+        getMyTrainingProgram: closed('Expired'),
+        getSelfProfile: failing(),
+      });
+
+      expect(host.querySelector('[data-profile-failed]')).toBeNull();
+      expect(read()).toContain('Training is not available');
+      expect(read()).toContain('Your plan has ended.');
+      expect(read()).not.toContain('coach');
+      expect(read()).not.toContain('TB Gym');
+      expect(host.querySelector('a[href="/messages"]')).toBeNull();
+    });
+
+    it('keeps a coach’s client’s closed page as it was', async () => {
+      const { host, read } = await render({ getMyTrainingProgram: closed('PaymentRequired') });
+
+      expect(read()).toContain('Contact your coach to activate your coaching plan.');
+      expect(host.querySelector('a[href="/messages"]')).not.toBeNull();
+    });
+
+    it('names TB Gym on a coach’s note in a trainee’s finished workouts, and a coach while unknown', async () => {
+      const own = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: trainee(),
+        getMyWorkoutHistory: notedHistory(),
+      });
+      expect(own.textOf(own.host.querySelector('.history-notes .note-from'))).toBe('TB Gym');
+      TestBed.resetTestingModule();
+
+      const unknown = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: failing(),
+        getMyWorkoutHistory: notedHistory(),
+      });
+      expect(unknown.textOf(unknown.host.querySelector('.history-notes .note-from'))).toBe('Coach');
+      TestBed.resetTestingModule();
+
+      const onMax = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: max(),
+        getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
+        getMyWorkoutHistory: notedHistory(),
+      });
+      expect(onMax.textOf(onMax.host.querySelector('.history-notes .note-from'))).toBe(
+        'Your coach',
+      );
     });
   });
 });

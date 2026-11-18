@@ -239,11 +239,11 @@ export function refusalSentence(refusal: TrainRefusal, locale: string): string |
     case 'wrong-account':
       return $localize`You are signed in with a different email. Use that email, or sign out first.`;
     case 'already-joined':
-      return $localize`You are already part of this coaching space.`;
+      return $localize`You’re already training with TB Gym.`;
     case 'former-staff':
-      return $localize`You were on this coaching space’s team, so you can’t sign up to train in it. Talk to its owner.`;
+      return $localize`You were on TB Gym’s team, so you can’t sign up to train with it. Talk to its owner.`;
     case 'not-available':
-      return $localize`This coaching space ended your coaching or blocked your access, so you can’t sign up again by yourself. Ask it to invite you back.`;
+      return $localize`TB Gym ended your place or blocked your access, so you can’t sign up again by yourself. Ask TB Gym to invite you back.`;
     case 'once-a-week':
       return onceAWeekSentence(refusal.opensAgainOn, locale);
     case 'busy':

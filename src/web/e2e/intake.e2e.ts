@@ -161,6 +161,10 @@ async function openMyProfile(
   return writes;
 }
 
+/** The page's own line under its heading, and the step's (T3). */
+const pageLede = (page: Page) => page.locator('app-client-profile-page header .lede');
+const stepLede = (page: Page) => page.locator('app-intake-steps .lede');
+
 async function axe(page: Page) {
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
@@ -191,6 +195,12 @@ test('a new client answers five short steps, each saved as they go, and is told 
   await expect(page.locator('.kicker')).toHaveText('Step 1 of 5');
   await stepHeading(page, 'About you');
   await expect(page.getByLabel('First name')).toHaveValue('Rana');
+  // A coach's client reads their coach's words, as before T3.
+  await expect(pageLede(page)).toHaveText(
+    'A few short questions so your coach can plan for you. Your answers are saved as you go.',
+  );
+  await expect(stepLede(page)).toHaveText('So your coach knows who they are working with.');
+  await expect(page.getByText('So your coach can reach you.')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await axe(page);
   await page.screenshot({ path: 'test-results/r53b-step-about-390.png', fullPage: true });
@@ -202,6 +212,9 @@ test('a new client answers five short steps, each saved as they go, and is told 
   await stepHeading(page, 'Your goal');
   await expect(page.locator('.kicker')).toHaveText('Step 2 of 5');
   await expect(page.locator('#intake-step-heading')).toBeFocused();
+  await expect(stepLede(page)).toHaveText(
+    'What do you want out of coaching? Your coach builds your plan around it.',
+  );
   await page.getByLabel('Goals').fill('Run a 10k in under an hour by June.');
   await axe(page);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -232,6 +245,9 @@ test('a new client answers five short steps, each saved as they go, and is told 
 
   await expect(page.getByRole('heading', { name: 'You’re all set, Rana' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Today' })).toBeVisible();
+  await expect(page.locator('.done-text')).toHaveText(
+    'Your coach has your answers and can plan around them. You can change them any time from Me.',
+  );
   await axe(page);
   await page.screenshot({ path: 'test-results/r53b-done-390.png', fullPage: true });
 
@@ -465,6 +481,13 @@ test('a Free trainee answers four steps, without Health, and every save sends th
 
   await expect(page.locator('.kicker')).toHaveText('Step 1 of 4');
   await expect(page).toHaveTitle(/^About you \(step 1 of 4\)/);
+  // TB Gym's own words, with no coach (T3).
+  await expect(pageLede(page)).toHaveText(
+    'A few short questions about you and your training. Your answers are saved as you go.',
+  );
+  await expect(stepLede(page)).toHaveText('So TB Gym knows who you are.');
+  await expect(page.getByText('So TB Gym can reach you about your plan.')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('your coach');
   await expect(page.locator('.progress .item')).toHaveCount(4);
   await expectProgressFilled(page);
   await expectNoHorizontalOverflow(page);
@@ -476,10 +499,12 @@ test('a Free trainee answers four steps, without Health, and every save sends th
   await page.getByRole('button', { name: 'Continue' }).click();
   await stepHeading(page, 'Your goal');
   await expect(page.locator('.kicker')).toHaveText('Step 2 of 4');
+  await expect(stepLede(page)).toHaveText('What do you want out of training?');
   await page.getByLabel('Goals').fill('Squat my bodyweight.');
   await page.getByRole('button', { name: 'Continue' }).click();
   await stepHeading(page, 'Your day and food');
   await expect(page.locator('.kicker')).toHaveText('Step 3 of 4');
+  await expect(stepLede(page)).toHaveText('All of this is optional.');
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await stepHeading(page, 'Where you start');
@@ -489,6 +514,9 @@ test('a Free trainee answers four steps, without Health, and every save sends th
   await axe(page);
   await page.getByRole('button', { name: 'Finish setting up' }).click();
   await expect(page.getByRole('heading', { name: 'You’re all set, Rana' })).toBeVisible();
+  await expect(page.locator('.done-text')).toHaveText(
+    'Your answers are saved. You can change them any time from Me.',
+  );
 
   const held = { allergies: null, medications: 'Ventolin', previousInjuries: null };
   expect(writes.saved).toHaveLength(3);
@@ -508,6 +536,7 @@ test('a Free trainee answers four steps, without Health, and every save sends th
   await expect(page.locator('[data-health-closed]')).toHaveText(CLOSED_NOTE);
   await expect(page.getByRole('button', { name: 'Edit Your health' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(3);
+  await expect(pageLede(page)).toHaveText('Your details and answers. Change anything with Edit.');
 });
 
 test('a Free trainee’s four steps follow dark mode, reflow at 200% text and read right to left', async ({
@@ -546,6 +575,10 @@ test('a Max trainee has all five steps, Health among them, and gives health answ
   await expectProgressFilled(page);
   await stepHeading(page, 'Your health');
   await expect(page.locator('.kicker')).toHaveText('Step 4 of 5');
+  // Max keeps a coach's words (T3).
+  await expect(pageLede(page)).toHaveText(
+    'A few short questions so your coach can plan for you. Your answers are saved as you go.',
+  );
   await expect(page.locator('.privacy')).toHaveText(
     'Only you and your coach can see these answers.',
   );

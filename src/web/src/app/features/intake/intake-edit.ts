@@ -34,6 +34,7 @@ import {
   toUpdateRequest,
   valuesFromProfile,
   withSavedHealth,
+  SELF_UNKNOWN,
   type IntakeSaver,
   type IntakeStepId,
   type IntakeSubject,
@@ -140,7 +141,7 @@ export class IntakeEdit {
   readonly step = input.required<IntakeStepId>();
   readonly profile = input.required<ClientIntakeProfile>();
   readonly saver = input.required<IntakeSaver>();
-  readonly subject = input<IntakeSubject>({ kind: 'self' });
+  readonly subject = input<IntakeSubject>(SELF_UNKNOWN);
   readonly today = input.required<IsoDate>();
   readonly firstDay = input<number | null>(null);
   readonly weightUnit = input<BodyweightUnit>('Kilogram');

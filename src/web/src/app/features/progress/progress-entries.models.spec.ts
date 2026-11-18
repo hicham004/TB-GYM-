@@ -36,8 +36,8 @@ import {
   type Audience,
 } from './progress-entries.models';
 
-const client: Audience = { coach: false, firstName: null, locale: 'en' };
-const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en' };
+const client: Audience = { coach: false, firstName: null, locale: 'en', voice: 'client' };
+const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en', voice: 'unknown' };
 
 const refusal = (status: number, code: string, title = 'Refused') =>
   new HttpErrorResponse({ status, error: { code, title } });
@@ -50,6 +50,15 @@ describe('who added an entry', () => {
     expect(addedBy('Client', { ...coach, firstName: null })).toBe('Added by the client');
     expect(addedBy('Coach', coach)).toBe('Added by a coach');
     expect(addedBy('DeviceImport', client)).toBe('Imported from a device');
+  });
+
+  it('says TB Gym to a trainee, a coach while it is not known who reads, and keeps Max a client (T3)', () => {
+    expect(addedBy('Coach', { ...client, voice: 'trainee' })).toBe('Added by TB Gym');
+    expect(addedBy('Client', { ...client, voice: 'trainee' })).toBe('Added by you');
+    expect(addedBy('Coach', { ...client, voice: 'unknown' })).toBe('Added by a coach');
+    expect(addedBy('Coach', { ...client, voice: 'max' })).toBe('Added by your coach');
+    // A coach reads their own words whatever the voice says.
+    expect(addedBy('Coach', { ...coach, voice: 'trainee' })).toBe('Added by a coach');
   });
 });
 
@@ -324,9 +333,11 @@ describe('photos', () => {
 
 describe('the reason the server always asks for', () => {
   it('offers a starting weight’s commonest reasons first', () => {
-    expect(
-      reasonPicks('start', { coach: true, firstName: 'Maya', locale: 'en' }).map((p) => p.label),
-    ).toEqual(['Typed the wrong number', 'Weighed on another day', 'Something else']);
+    expect(reasonPicks('start', coach).map((p) => p.label)).toEqual([
+      'Typed the wrong number',
+      'Weighed on another day',
+      'Something else',
+    ]);
   });
 
   it('offers the commonest reasons for each kind of change, and "Something else" last', () => {

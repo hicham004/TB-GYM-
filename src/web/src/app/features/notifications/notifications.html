@@ -69,13 +69,24 @@
         </button>
       </app-empty-state>
     } @else if (isClient()) {
-      <app-empty-state
-        class="panel"
-        heading="No notifications yet"
-        description="When your coach sets up a program, shares a week or leaves a note on a workout, it shows here."
-        i18n-heading
-        i18n-description
-      />
+      @if (voice() === 'client' || voice() === 'max') {
+        <app-empty-state
+          class="panel"
+          heading="No notifications yet"
+          description="When your coach sets up a program, shares a week or leaves a note on a workout, it shows here."
+          i18n-heading
+          i18n-description
+        />
+      } @else {
+        <!-- A trainee's words, and while the voice is unknown, since they are true for anyone (T3). -->
+        <app-empty-state
+          class="panel"
+          heading="No notifications yet"
+          description="News about your plan and your account shows here."
+          i18n-heading
+          i18n-description
+        />
+      }
     } @else {
       <app-empty-state
         class="panel"

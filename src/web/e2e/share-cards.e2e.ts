@@ -25,6 +25,14 @@ const membership = {
   tenantSlug: 'atlas-performance',
   role: 'Client',
 };
+/** A trainee's membership of TB Gym's own space, as the server marks it (T3). */
+const house = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
 const maya = { ...SIGNED_IN_USER, displayName: 'Maya Fakhoury' };
 const decisions = ['Training', 'Nutrition', 'CheckIns', 'Messaging', 'ResourceLibrary'].map(
   (feature) => ({ feature, isAllowed: true, reason: 'Granted' }),
@@ -103,6 +111,8 @@ async function finishWorkout(page: Page, width: number, height: number) {
     user: maya,
     extra: {
       'GET /api/client-access/me': (route: Route) => json(route, 200, decisions),
+      // The card asks who it is from (T3): a coach's client.
+      'GET /api/client-profile/me': (route: Route) => json(route, 200, finishedProfile()),
       'GET /api/training/me/today': (route: Route) =>
         json(route, 200, {
           isAllowed: true,
@@ -149,20 +159,27 @@ async function finishWorkout(page: Page, width: number, height: number) {
   await waitForFonts(page);
 }
 
-async function openTraining(page: Page, width: number, summary: unknown, dark = false) {
+async function openTraining(
+  page: Page,
+  width: number,
+  summary: unknown,
+  dark = false,
+  trainee = false,
+) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   const finished = programView();
   finished.program!.phase = 'Finished';
   finished.program!.currentWeekNumber = null;
   await mockSession(page, {
-    memberships: [membership],
+    memberships: [trainee ? house : membership],
     user: { ...maya, preferredThemeMode: dark ? 'dark' : 'light' },
     extra: {
       'GET /api/client-access/me': (route: Route) => json(route, 200, decisions),
       'GET /api/training/me/program': (route: Route) => json(route, 200, finished),
       'GET /api/training/me/history': (route: Route) => json(route, 200, historyPage()),
-      // Training asks who reads it, beside a program too (notes plan N9c4): a coach's client.
-      'GET /api/client-profile/me': (route: Route) => json(route, 200, finishedProfile()),
+      // Training asks who reads it, beside a program too (notes plan N9c4): a coach's client unless a trainee.
+      'GET /api/client-profile/me': (route: Route) =>
+        json(route, 200, finishedProfile({ selfDirected: trainee })),
       'GET /api/training/me/programs/block-1/summary': (route: Route) => json(route, 200, summary),
     },
   });
@@ -283,6 +300,30 @@ for (const dark of [false, true]) {
     await expect(sheet.getByRole('button', { name: 'Save image' })).toBeVisible();
   });
 }
+
+test('a trainee’s finished program’s card says they train with TB Gym, and that TB Gym never posts (T3)', async ({
+  page,
+}) => {
+  await openTraining(
+    page,
+    390,
+    { isAllowed: true, accessReason: 'Granted', program: programSummary() },
+    false,
+    true,
+  );
+  await page.getByRole('button', { name: 'Share your program' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share your program' });
+  expect(await pictureSize(page)).toEqual({ width: 1080, height: 1920 });
+  await expect(sheet.locator('.preview img')).toHaveAttribute(
+    'alt',
+    'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 personal records. Maya · trains with TB Gym',
+  );
+  await expect(sheet.locator('.note')).toHaveText(
+    'Only you can share this. TB Gym never posts for you. ' +
+      'The picture is made on this device; TB Gym doesn’t upload or keep it.',
+  );
+  await axe(page);
+});
 
 test('a finished program’s card reads right to left on a page that does', async ({ page }) => {
   await openTraining(page, 390, {

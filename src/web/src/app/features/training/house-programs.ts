@@ -16,7 +16,8 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ClientSelfStore } from '../../core/client-self/client-self.store';
+import { ApiClient } from '../../core/api/api-client';
+import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
@@ -64,13 +65,20 @@ interface FreeOffer {
   readonly planName: string | null;
 }
 
+/** Whether Max coaches the trainee today, and then whether they wait for a new coach (N9d1b). */
+interface MaxRead {
+  readonly coached: boolean;
+  readonly waiting: boolean;
+}
+
 /**
  * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034): the pass first
  * (Pro+ and when it ends, or Free and how to get Pro+), then each program the house offers with whom it
  * suits, its sample week and the maxes it reads, and Start under a pass. The trainee types their own
  * maxes in a sheet. The server decides what may start and refuses the rest (N9c3); this page says why in
  * the house's words, and every day it shows comes from the server. A trainee Max coaches, with no Pro+
- * pass, reads that their coach picks their program instead of Pro+'s offer (N9c5b).
+ * pass, reads that their coach picks their program instead of Pro+'s offer (N9c5b), or, with no coach
+ * for now, that TB Gym will give them one (T3b).
  */
 @Component({
   selector: 'app-house-programs',
@@ -93,6 +101,7 @@ export class HousePrograms extends GuardedSheets {
   private readonly api = inject(HouseProgramsApi);
   private readonly housePlans = inject(HousePlansApi);
   private readonly self = inject(ClientSelfStore);
+  private readonly profiles = inject(ApiClient);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
   private readonly tenants = inject(TenantStore);
@@ -123,6 +132,8 @@ export class HousePrograms extends GuardedSheets {
    * alone; null when not read or the read failed, which keeps Free's words (N9c5b).
    */
   private readonly coachedByTheHouse = signal<boolean | null>(null);
+  /** On Max, no coach named for now: `/me/coach` answered 404. Any other answer keeps "your coach". */
+  private readonly waitingForCoach = signal(false);
   /** The program whose Start is on its way. */
   protected readonly starting = signal<string | null>(null);
   /** The Start question is open: a second press opens no second one. */
@@ -147,6 +158,7 @@ export class HousePrograms extends GuardedSheets {
     const read = this.read();
     if (!read || !coachedOnMax(read, this.coachedByTheHouse())) return null;
     return {
+      waiting: this.waitingForCoach(),
       running: read.running
         ? {
             name: read.running.name,
@@ -220,6 +232,7 @@ export class HousePrograms extends GuardedSheets {
       this.read.set(null);
       this.plans.set(null);
       this.coachedByTheHouse.set(null);
+      this.waitingForCoach.set(false);
       this.starting.set(null);
       this.startProblem.set(null);
       this.notice.set(null);
@@ -258,11 +271,11 @@ export class HousePrograms extends GuardedSheets {
         }
         // What the house sells, and whether Max coaches them, matter only with no pass: under one there
         // is nothing to ask for. Both are read at once, so Free waits for no second round trip.
-        const [plans, coached]: [HousePlans | null, boolean | null] =
+        const [plans, max]: [HousePlans | null, MaxRead | null] =
           read.pass === null
-            ? await Promise.all([this.readPlans(owner), this.readCoached(owner)])
+            ? await Promise.all([this.readPlans(owner), this.readMax(owner)])
             : [null, null];
-        this.present(read, coached === true ? null : plans, coached, 'ready');
+        this.present(read, max?.coached === true ? null : plans, max, 'ready');
       } catch (error) {
         if (!owner.current) return;
         const status = error instanceof HttpErrorResponse ? error.status : null;
@@ -371,12 +384,13 @@ export class HousePrograms extends GuardedSheets {
   private present(
     read: HouseProgramsRead | null,
     plans: HousePlans | null,
-    coached: boolean | null,
+    max: MaxRead | null,
     state: PageState,
   ): void {
     this.read.set(read);
     this.plans.set(plans);
-    this.coachedByTheHouse.set(coached);
+    this.coachedByTheHouse.set(max?.coached ?? null);
+    this.waitingForCoach.set(max?.waiting === true);
     this.state.set(state);
   }
 
@@ -392,11 +406,25 @@ export class HousePrograms extends GuardedSheets {
 
   /**
    * Whether Max coaches the trainee today, asked on each read of the page (and after a write) through the
-   * space's shared read of their profile (T3); a failure keeps Free's words.
+   * space's shared read of their profile (T3); a failure keeps Free's words. On Max, the coach is asked
+   * too, so the card says when TB Gym has yet to give them one.
    */
-  private async readCoached(owner: TenantOperation): Promise<boolean | null> {
+  private async readMax(owner: TenantOperation): Promise<MaxRead | null> {
     const self = await owner.wait(this.self.refresh());
-    return self === null ? null : self.coachedByTheHouse === true;
+    if (self === null) return null;
+    if (voiceOf(self) !== 'max') return { coached: false, waiting: false };
+    return { coached: true, waiting: await this.readWaiting(owner) };
+  }
+
+  /** No coach for now answers 404 (N9d1b); a 403 or any other failure keeps "your coach". */
+  private async readWaiting(owner: TenantOperation): Promise<boolean> {
+    try {
+      await owner.wait(firstValueFrom(this.profiles.getOwnCoach()));
+      return false;
+    } catch (error) {
+      owner.check();
+      return error instanceof HttpErrorResponse && error.status === 404;
+    }
   }
 
   /**

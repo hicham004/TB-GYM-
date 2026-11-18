@@ -17,6 +17,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { ClientSelfProfile, WorkspaceDetails } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { voiceOf } from '../../core/client-self/client-self.store';
 import type { HoldsUnsavedWork } from '../../core/forms/leave-guard';
 import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -35,6 +36,7 @@ import {
   isHealthStepClosed,
   type IntakeOutcome,
   type IntakeSaver,
+  type IntakeSubject,
 } from '../intake/intake.models';
 
 /**
@@ -85,6 +87,20 @@ export class ClientProfilePage implements HoldsUnsavedWork {
   protected readonly settingUp = computed(
     () => this.profile() !== null && this.profile()!.onboardingStatus !== 'Completed',
   );
+  /**
+   * Who reads the page (T3), from the profile it reads itself, so it needs no other read: `unknown`
+   * while it loads or when it fails, and then words true for anyone.
+   */
+  protected readonly voice = computed(() => voiceOf(this.profile()));
+  /** A coach's client and a trainee Max coaches keep their coach's words. */
+  protected readonly coachVoice = computed(
+    () => this.voice() === 'client' || this.voice() === 'max',
+  );
+  /** The answers are the person's own, in their voice, for the steps and the sheets. */
+  protected readonly subject = computed<IntakeSubject>(() => ({
+    kind: 'self',
+    voice: this.voice(),
+  }));
 
   /** What the steps and the sheets save through: this page's own writes. */
   protected readonly saver: IntakeSaver = {
@@ -198,7 +214,7 @@ export class ClientProfilePage implements HoldsUnsavedWork {
             const fresh = await firstValueFrom(this.api.getSelfProfile()).catch(() => null);
             if (!owner.current) return { ok: false, message: '' };
             if (fresh) this.profile.set(fresh);
-            return { ok: false, message: healthClosedRefusal({ kind: 'self' }) };
+            return { ok: false, message: healthClosedRefusal(this.subject()) };
           }
           return { ok: false, message: apiErrorMessage(error, fallback) };
         }

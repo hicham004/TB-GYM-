@@ -5,6 +5,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { MessagingRealtimeService } from '../../core/messaging/messaging-realtime.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { ConversationLaunch } from '../messaging/conversation-launch';
@@ -56,6 +57,8 @@ async function render(
     today?: string | null;
     timeZone?: string | null;
     access?: ReturnType<typeof fakeClientAccess>;
+    /** Who reads Today, as Today read it: a coach's client unless told (T3b). */
+    voice?: ClientVoice;
   } = {},
 ) {
   const listConversations = vi.fn(() => read);
@@ -76,6 +79,7 @@ async function render(
     options.today === undefined ? '2026-09-20' : options.today,
   );
   fixture.componentRef.setInput('timeZone', options.timeZone ?? null);
+  fixture.componentRef.setInput('voice', options.voice ?? 'client');
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
   return {
@@ -169,6 +173,27 @@ describe('TodayCoachMessage', () => {
     );
     expect(closed.host.querySelector('#coach-preview')?.textContent?.trim()).toBe(
       'Your coaching plan has ended',
+    );
+  });
+
+  it('says why in TB Gym’s words to a trainee Max coaches, and in words for anyone while unknown (T3b)', async () => {
+    const blocked = () =>
+      page(conversation({ isAvailable: false, accessReason: 'RelationshipBlocked' }));
+    const onMax = await render(blocked(), {
+      access: fakeClientAccess({ Messaging: 'RelationshipBlocked' }),
+      voice: 'max',
+    });
+    expect(onMax.host.querySelector('#coach-preview')?.textContent?.trim()).toBe(
+      'TB Gym has paused your access',
+    );
+    TestBed.resetTestingModule();
+
+    const unknown = await render(blocked(), {
+      access: fakeClientAccess({ Messaging: 'RelationshipBlocked' }),
+      voice: 'unknown',
+    });
+    expect(unknown.host.querySelector('#coach-preview')?.textContent?.trim()).toBe(
+      'Your access is paused',
     );
   });
 

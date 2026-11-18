@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import type { NotificationView } from '../src/app/core/api/generated';
+import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -28,6 +29,14 @@ const MAYA = {
   id: '00000000-0000-4000-8000-0000000000bb',
   email: 'maya@example.test',
   displayName: 'Maya Rahman',
+};
+/** TB Gym's own space, as the server marks it (T3). */
+const HOUSE_CLIENT = {
+  ...ATLAS_CLIENT,
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
 };
 const FEATURES = ['Training', 'Nutrition', 'CheckIns', 'Messaging', 'ResourceLibrary'];
 
@@ -240,6 +249,8 @@ async function openInbox(
           200,
           FEATURES.map((feature) => ({ feature, isAllowed: true, reason: 'Granted' })),
         ),
+      // A client's inbox asks who reads it, for its empty state's words (T3); a coach's never does.
+      'GET /api/client-profile/me': (route) => json(route, 200, finishedProfile()),
     },
   });
   await page.goto('/notifications');
@@ -394,6 +405,56 @@ test('Unread shows what is waiting, and Mark all as read clears it and the badge
   await axe(page);
 });
 
+test('an empty inbox tells a trainee of TB Gym’s own space what will arrive, with no coach (T3)', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/client-profile/me') asked.push(request.url());
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await mockSession(page, {
+    memberships: [HOUSE_CLIENT],
+    user: MAYA,
+    extra: {
+      ...inboxHandlers([]).handlers,
+      'GET /api/client-access/me': (route) =>
+        json(
+          route,
+          200,
+          FEATURES.map((feature) => ({
+            feature,
+            isAllowed: feature === 'Training',
+            reason: feature === 'Training' ? 'Granted' : 'NoEntitlement',
+          })),
+        ),
+      'GET /api/client-profile/me': (route) =>
+        json(route, 200, finishedProfile({ selfDirected: true })),
+    },
+  });
+  await page.goto('/notifications');
+
+  const empty = page.locator('app-empty-state');
+  await expect(empty).toContainText('No notifications yet');
+  await expect(empty).toContainText('News about your plan and your account shows here.');
+  await expect(empty).not.toContainText('your coach');
+  expect(asked).toHaveLength(1);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+});
+
+test('a coach’s empty inbox never asks for a client’s profile', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/client-profile/me') asked.push(request.url());
+  });
+  await mockSession(page, { extra: inboxHandlers([]).handlers });
+  await page.goto('/notifications');
+
+  await expect(page.locator('app-empty-state')).toContainText('a client leaves a note');
+  expect(asked).toEqual([]);
+});
+
 test('the inbox reflows at 200% text on a phone', async ({ page }) => {
   await openInbox(page, 'client', 390);
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
@@ -438,7 +499,7 @@ async function openSettings(page: Page, width: number, dark = false) {
   });
   await page.goto('/notifications/settings');
   await expect(page.getByRole('heading', { name: 'Notification settings' })).toBeVisible();
-  await expect(page.getByLabel('Email me about my coaching plan')).toBeVisible();
+  await expect(page.getByLabel('Email me about my plan')).toBeVisible();
   await waitForFonts(page);
   return saves;
 }
@@ -510,7 +571,7 @@ test('settings reflow at 200% text on a phone, quiet hours and all', async ({ pa
 
 test('settings ask before unsaved changes are left, and save them', async ({ page }) => {
   const saves = await openSettings(page, 1440);
-  await page.getByLabel('Email me about my coaching plan').check();
+  await page.getByLabel('Email me about my plan').check();
 
   await page.locator('a.back').click();
   const dialog = page.getByRole('dialog', { name: 'Leave without saving?' });

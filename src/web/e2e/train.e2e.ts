@@ -395,6 +395,10 @@ for (const width of [390, 1440]) {
     await expect(page.locator('.auth-lead')).toHaveText(
       'Train on your own, with no coach. Pick exercises, log your workouts and keep your history.',
     );
+    // Who at TB Gym sees what a trainee logs (D6), on its own line under the offer.
+    await expect(page.locator('.auth-lead + .auth-stack > [data-who-sees]:first-child')).toHaveText(
+      'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
+    );
     await expect(page.locator('[data-clock]')).toHaveText('Training days follow Beirut time.');
     await expect(page.locator('[data-abroad]')).toHaveText(abroadLine());
     await expect(page.getByText('Creating an account is free.')).toBeVisible();
@@ -469,6 +473,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator('.auth-eyebrow')).toHaveText('TB Gym');
     await expect(page.locator('main')).not.toContainText(HOUSE_NAME);
     await expect(page.locator('.auth-lead')).toHaveCount(0);
+    await expect(page.locator('[data-who-sees]')).toHaveCount(0);
     await expect(page.locator('[data-clock]')).toHaveCount(0);
     await expect(page.locator('.auth-submit')).toHaveCount(0);
     expect(await target(closed.getByRole('link', { name: 'Sign in' }))).toEqual({
@@ -760,7 +765,9 @@ test.describe('a refused sign-up', () => {
     await page.getByRole('button', { name: 'Sign up', exact: true }).click();
 
     const summary = page.locator('#train-summary');
-    await expect(summary).toContainText('You are already part of this coaching space.');
+    await expect(summary).toContainText('You’re already training with TB Gym.');
+    // The page's own words, not the server's older "coaching space" sentence.
+    await expect(summary).not.toContainText('coaching space');
     await expect(summary).toBeFocused();
     const today = summary.getByRole('link', { name: 'Open Today' });
     await expect(today).toHaveAttribute('href', '/');

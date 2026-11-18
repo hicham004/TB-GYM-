@@ -17,6 +17,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { dayInZone, houseDay } from '../../core/i18n/house-dates';
 import { MessagingRealtimeService } from '../../core/messaging/messaging-realtime.service';
 import { Motion } from '../../core/motion/motion';
@@ -74,6 +75,8 @@ export class TodayCoachMessage {
   readonly today = input<string | null>(null);
   /** The workspace's time zone, the calendar the sent day is read on; the device's until known. */
   readonly timeZone = input<string | null>(null);
+  /** Who reads Today, as Today read it (T3b): a closed conversation's reason is said in their words. */
+  readonly voice = input.required<ClientVoice>();
 
   private readonly read = signal<ReadState<Conversation | null>>({ kind: 'loading' });
   protected readonly state = computed(() =>

@@ -163,7 +163,7 @@ describe('NotificationPreferencesPage', () => {
       );
     });
 
-    expect(field<HTMLInputElement>(host, 'Email me about my coaching plan').checked).toBe(true);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').checked).toBe(true);
     expect(field<HTMLInputElement>(host, 'Hold emails during quiet hours').checked).toBe(true);
     expect(field<HTMLInputElement>(host, 'From').value).toBe('22:00');
     expect(field<HTMLInputElement>(host, 'Until').value).toBe('07:00');
@@ -174,7 +174,7 @@ describe('NotificationPreferencesPage', () => {
   it('saves the member’s own choices with an idempotency key and the version it read', async () => {
     const { host, fixture, update } = await render();
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     press(host, 'Save settings');
     await settle(fixture);
@@ -207,9 +207,7 @@ describe('NotificationPreferencesPage', () => {
     // the question the user experiences — is this control actually inert — with `:disabled`, which
     // a disabled ancestor fieldset satisfies. Reading the input's own `disabled` property would
     // not: that reflects the attribute on the input, which nothing here sets.
-    expect(
-      field<HTMLInputElement>(host, 'Email me about my coaching plan').matches(':disabled'),
-    ).toBe(true);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').matches(':disabled')).toBe(true);
     expect(
       field<HTMLInputElement>(host, 'Hold emails during quiet hours').matches(':disabled'),
     ).toBe(true);
@@ -218,9 +216,9 @@ describe('NotificationPreferencesPage', () => {
     pending.complete();
     await settle(fixture);
 
-    expect(
-      field<HTMLInputElement>(host, 'Email me about my coaching plan').matches(':disabled'),
-    ).toBe(false);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').matches(':disabled')).toBe(
+      false,
+    );
     expect(
       field<HTMLInputElement>(host, 'Hold emails during quiet hours').matches(':disabled'),
     ).toBe(false);
@@ -374,7 +372,7 @@ describe('NotificationPreferencesPage', () => {
       save.mockReturnValue(throwError(() => conflict()));
     });
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     tick(host, 'Hold emails during quiet hours');
     await settle(fixture);
     const end = field<HTMLInputElement>(host, 'Until');
@@ -388,7 +386,7 @@ describe('NotificationPreferencesPage', () => {
     expect(update).toHaveBeenCalledTimes(1);
     // The server refused; the edit is still on screen, so the fix is one press away rather than a
     // retype.
-    expect(field<HTMLInputElement>(host, 'Email me about my coaching plan').checked).toBe(true);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').checked).toBe(true);
     expect(field<HTMLInputElement>(host, 'Hold emails during quiet hours').checked).toBe(true);
     expect(field<HTMLInputElement>(host, 'Until').value).toBe('06:30');
     expect(query(host, '[role="alert"]').textContent).toContain('changed by another request');
@@ -403,7 +401,7 @@ describe('NotificationPreferencesPage', () => {
       save.mockReturnValue(of(preferences({ emailServiceEnabled: true, version: 4 })));
     });
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     press(host, 'Save settings');
     await settle(fixture);
@@ -415,7 +413,7 @@ describe('NotificationPreferencesPage', () => {
     expect(second.idempotencyKey).toBe(first.idempotencyKey);
 
     // Once one settles, the next edit is a new command against the version the server returned.
-    tick(host, 'Email me about my coaching plan', false);
+    tick(host, 'Email me about my plan', false);
     await settle(fixture);
     press(host, 'Save settings');
     await settle(fixture);
@@ -429,7 +427,7 @@ describe('NotificationPreferencesPage', () => {
       save.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
     });
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     press(host, 'Save settings');
     await settle(fixture);
@@ -451,7 +449,7 @@ describe('NotificationPreferencesPage', () => {
       save.mockReturnValue(of(preferences({ emailServiceEnabled: true })));
     });
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     press(host, 'Save settings');
     await settle(fixture);
@@ -505,7 +503,7 @@ describe('NotificationPreferencesPage', () => {
     await settle(fixture);
 
     // Beta's answer is what is on screen, and Alpha's cannot overwrite it.
-    expect(field<HTMLInputElement>(host, 'Email me about my coaching plan').checked).toBe(false);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').checked).toBe(false);
     expect(host.textContent).toContain('Asia/Beirut');
     expect(host.textContent).not.toContain('UTC');
   });
@@ -526,7 +524,7 @@ describe('NotificationPreferencesPage', () => {
       save.mockReturnValue(pending.asObservable());
     });
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     press(host, 'Save settings');
     await settle(fixture);
@@ -547,7 +545,7 @@ describe('NotificationPreferencesPage', () => {
     pending.complete();
     await settle(fixture);
 
-    expect(field<HTMLInputElement>(host, 'Email me about my coaching plan').checked).toBe(false);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').checked).toBe(false);
     expect(host.textContent).toContain('Asia/Beirut');
     expect(host.textContent).not.toContain('Your notification settings were saved');
   });
@@ -559,14 +557,14 @@ describe('NotificationPreferencesPage', () => {
       read.mockReturnValue(held.asObservable());
     });
 
-    expect(field<HTMLInputElement>(host, 'Email me about my coaching plan').checked).toBe(true);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').checked).toBe(true);
 
     membership.set(BETA);
     await settle(fixture);
 
     // Nothing from the previous workspace is on screen while the new one is loading, so nothing
     // from it can be saved by accident either.
-    expect(() => field(host, 'Email me about my coaching plan')).toThrow();
+    expect(() => field(host, 'Email me about my plan')).toThrow();
     expect(host.textContent).toContain('Loading your notification settings');
     held.complete();
   });
@@ -579,7 +577,7 @@ describe('NotificationPreferencesPage', () => {
 
     membership.set(BETA);
     await settle(fixture);
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     press(host, 'Save settings');
     await settle(fixture);
@@ -594,7 +592,7 @@ describe('NotificationPreferencesPage', () => {
 
     expect(host.textContent).toContain("Email isn't switched on for TB Gym yet");
     // The setting is still offered, because it is the member's decision either way.
-    expect(field<HTMLInputElement>(host, 'Email me about my coaching plan').disabled).toBe(false);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').disabled).toBe(false);
   });
 
   /**
@@ -623,8 +621,8 @@ describe('NotificationPreferencesPage', () => {
     expect(notice.textContent).toContain('in-app notifications are unaffected');
 
     // The member's own decision is not rewritten by a bounce, and the switch stays theirs to set.
-    expect(field<HTMLInputElement>(host, 'Email me about my coaching plan').checked).toBe(true);
-    expect(field<HTMLInputElement>(host, 'Email me about my coaching plan').disabled).toBe(false);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').checked).toBe(true);
+    expect(field<HTMLInputElement>(host, 'Email me about my plan').disabled).toBe(false);
 
     // And there is deliberately no control that resumes mail to an address that bounced.
     expect(host.textContent).not.toContain('Resume');
@@ -670,7 +668,7 @@ describe('NotificationPreferencesPage', () => {
     const page = fixture.componentInstance;
     await expect(page.canLeave()).resolves.toBe(true);
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     const staying = page.canLeave();
     await settle(fixture);
@@ -690,7 +688,7 @@ describe('NotificationPreferencesPage', () => {
     window.dispatchEvent(clean);
     expect(clean.defaultPrevented).toBe(false);
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     const dirty = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(dirty);
@@ -711,7 +709,7 @@ describe('NotificationPreferencesPage', () => {
     });
 
     for (const label of [
-      'Email me about my coaching plan',
+      'Email me about my plan',
       'Hold emails during quiet hours',
       'From',
       'Until',
@@ -719,7 +717,7 @@ describe('NotificationPreferencesPage', () => {
       expect(() => field(host, label)).not.toThrow();
     }
 
-    const email = field<HTMLInputElement>(host, 'Email me about my coaching plan');
+    const email = field<HTMLInputElement>(host, 'Email me about my plan');
     const emailHelp = email.getAttribute('aria-describedby');
     expect(emailHelp).toBe('emailServiceHelp');
     expect(query(host, `#${emailHelp}`).textContent).toContain('sign in to read it');
@@ -741,7 +739,7 @@ describe('NotificationPreferencesPage', () => {
   it('writes nothing to browser storage', async () => {
     const { host, fixture } = await render();
 
-    tick(host, 'Email me about my coaching plan');
+    tick(host, 'Email me about my plan');
     await settle(fixture);
     press(host, 'Save settings');
     await settle(fixture);

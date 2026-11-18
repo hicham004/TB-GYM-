@@ -483,7 +483,7 @@ const EXERCISE_PARTS =
   'a.back, h1, .demo-area, .demo-area app-demo-clip, .all-demos button, .offer, .offer button, .offer .note, .facts, .fact, .fact dt, .fact dd, .how, .instructions';
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}px TB Gym’s pool lists its exercises in the server’s order, each with its line, and passes the scan`, async ({
+  test(`at ${width}px TB Gym’s exercise library lists its exercises in the server’s order, each with its line, and passes the scan`, async ({
     page,
   }) => {
     const scene = await openPool(page, width, height);
@@ -491,7 +491,7 @@ for (const [width, height] of SIZES) {
     const cards = page.locator('li.exercise');
     await expect(cards.locator('h2')).toHaveText(NAMES);
     await expect(cards.locator('.detail')).toHaveText(DETAILS);
-    await expect(page.locator('.kicker')).toHaveText('TB Gym’s pool');
+    await expect(page.locator('.kicker')).toHaveText('TB Gym’s exercises');
     await expect(page.locator('.summary')).toHaveText('9 exercises');
     await expect(cards.first().getByRole('link', { name: 'Back squat' })).toHaveAttribute(
       'href',
@@ -1000,12 +1000,14 @@ test.describe('a start the server refuses', () => {
   });
 });
 
-test('with Training closed the pool says so in TB Gym’s words, and so does an exercise’s page', async ({
+test('with Training closed the exercise library says so in TB Gym’s words, and so does an exercise’s page', async ({
   page,
 }) => {
   const scene = await openPool(page, 390, 844, { closed: 'RelationshipBlocked' });
   const closed = page.locator('[data-pool-closed]');
-  await expect(closed.getByRole('heading', { name: 'The pool is closed for now' })).toBeVisible();
+  await expect(
+    closed.getByRole('heading', { name: 'The exercise library is closed for now' }),
+  ).toBeVisible();
   await expect(closed).toContainText('TB Gym has paused your access.');
   await expect(closed).not.toContainText(/coach/i);
   await expect(page.getByRole('searchbox')).toHaveCount(0);
@@ -1016,7 +1018,7 @@ test('with Training closed the pool says so in TB Gym’s words, and so does an 
   await page.goto(`/training/pool/${BACK_SQUAT.id}`);
   const closedHere = page.locator('[data-pool-closed]');
   await expect(
-    closedHere.getByRole('heading', { level: 1, name: 'The pool is closed for now' }),
+    closedHere.getByRole('heading', { level: 1, name: 'The exercise library is closed for now' }),
   ).toBeVisible();
   await expect(closedHere).toContainText('TB Gym has paused your access.');
   await expect(page.locator('[data-pool-start], app-demo-clip')).toHaveCount(0);
@@ -1024,13 +1026,13 @@ test('with Training closed the pool says so in TB Gym’s words, and so does an 
   await expectNoAxeViolations(page);
 });
 
-test('an empty pool says TB Gym adds its exercises, with nothing to search', async ({ page }) => {
+test('an empty exercise library says TB Gym adds its exercises, with nothing to search', async ({
+  page,
+}) => {
   await openPool(page, 390, 844, { pool: [] });
   const empty = page.locator('[data-pool-empty]');
   await expect(empty.getByRole('heading', { name: 'No exercises yet' })).toBeVisible();
-  await expect(empty).toContainText(
-    'No exercises are in the pool yet. TB Gym adds them, so check back soon.',
-  );
+  await expect(empty.locator('p')).toHaveText('TB Gym adds them, so check back soon.');
   await expect(page.getByRole('searchbox')).toHaveCount(0);
   await expect(page.locator('app-menu, li.exercise')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
@@ -1068,7 +1070,7 @@ test.describe('outside TB Gym’s own space', () => {
   // The pool's reads answer 404 there (LIB-006), which the browser logs.
   test.use({ allowedConsoleErrors: { patterns: [/status of 404 .*\/api\/exercise-pool/] } });
 
-  test('a coach’s client reads that the pool isn’t open there, on the list and on an exercise’s page', async ({
+  test('a coach’s client reads that the exercise library isn’t open there, on the list and on an exercise’s page', async ({
     page,
   }) => {
     const scene = await openPool(page, 390, 844, {
@@ -1077,9 +1079,11 @@ test.describe('outside TB Gym’s own space', () => {
       gone: true,
     });
     const gone = page.locator('[data-pool-gone]');
-    await expect(gone.getByRole('heading', { name: 'The pool isn’t open here' })).toBeVisible();
+    await expect(
+      gone.getByRole('heading', { name: 'The exercise library isn’t open here' }),
+    ).toBeVisible();
     await expect(gone).toContainText(
-      'TB Gym’s exercise pool is for people training with TB Gym’s own space.',
+      'TB Gym’s exercise library is for people who train with TB Gym.',
     );
     await expect(page.getByRole('searchbox')).toHaveCount(0);
     await expect(page.locator('li.exercise')).toHaveCount(0);
@@ -1090,8 +1094,11 @@ test.describe('outside TB Gym’s own space', () => {
     await page.goto(`/training/pool/${BACK_SQUAT.id}`);
     const missing = page.locator('[data-pool-gone]');
     await expect(
-      missing.getByRole('heading', { level: 1, name: 'This exercise isn’t in the pool' }),
+      missing.getByRole('heading', { level: 1, name: 'This exercise isn’t in the library' }),
     ).toBeVisible();
+    await expect(missing).toContainText(
+      'It may have been taken out of TB Gym’s exercise library, or the library isn’t open to you.',
+    );
     await expect(missing.getByRole('link', { name: 'All exercises' })).toHaveAttribute(
       'href',
       '/training/pool',

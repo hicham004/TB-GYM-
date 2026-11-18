@@ -10,6 +10,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { press, query, settle, toggleFold } from '../../../testing/dom';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { ProgressDashboardView } from './progress-dashboard';
 import { UiSheet } from '../../ui/sheet';
@@ -204,6 +205,8 @@ async function renderWith(
             of({ isAllowed: false, accessReason: 'Expired', items: [] } as never),
           ),
           createMediaAccessBatch,
+          // Who reads the client's own dashboard (T3): a coach's client unless a test says otherwise.
+          getSelfProfile: vi.fn(() => of(finishedProfile())),
           ...api,
         },
       },
@@ -538,6 +541,108 @@ describe('ProgressDashboardView states', () => {
     expect(host.textContent).toContain('Showing all recorded weight entries');
     await toggleFold(fixture, host, 'All entries');
     expect(host.querySelectorAll('.all-entries li')).toHaveLength(2);
+  });
+});
+
+describe('ProgressDashboardView, by who reads it (T3)', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  const unavailable = (nutrition: string, training = 'Expired') =>
+    contract({
+      nutrition: {
+        feature: 'Nutrition',
+        availability: 'Unavailable',
+        reason: nutrition,
+        context: null,
+      },
+      training: {
+        feature: 'Training',
+        availability: 'Unavailable',
+        reason: training,
+        context: null,
+      },
+    });
+  const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
+  const nutritionText = (host: HTMLElement) =>
+    host.querySelector('.nutrition-panel .empty')?.textContent?.trim();
+  const trainingText = (host: HTMLElement) =>
+    host.querySelector('[aria-labelledby="training-heading"] .empty')?.textContent?.trim();
+
+  it('tells a trainee meal plans come with Max, whatever closed them, and keeps Training’s words', async () => {
+    for (const reason of ['NoEntitlement', 'Expired', 'PaymentRequired']) {
+      const { host } = await renderWith(of(unavailable(reason)), {
+        getSelfProfile: trainee() as never,
+      });
+      expect(nutritionText(host)).toBe('Meal plans come with Max.');
+      TestBed.resetTestingModule();
+    }
+
+    const { host } = await renderWith(of(unavailable('NoEntitlement', 'NoEntitlement')), {
+      getSelfProfile: trainee() as never,
+    });
+    // Training's and the records' slots keep the shared sentence.
+    expect(trainingText(host)).toBe('This is not part of the current plan.');
+    expect(
+      host.querySelector('[aria-labelledby="records-heading"] .empty')?.textContent?.trim(),
+    ).toBe('This is not part of the current plan.');
+  });
+
+  it('keeps the plain sentence for a trainee when the whole platform is blocked', async () => {
+    const { host } = await renderWith(of(unavailable('PlatformBlocked')), {
+      getSelfProfile: trainee() as never,
+    });
+
+    expect(nutritionText(host)).toBe('This section is not available.');
+  });
+
+  it('keeps today’s words for a coach’s client, a Max trainee, and while who reads is not known', async () => {
+    const readers = [
+      vi.fn(() => of(finishedProfile())),
+      vi.fn(() => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true }))),
+      vi.fn(() => throwError(() => new Error('offline'))),
+    ];
+    for (const getSelfProfile of readers) {
+      const { host } = await renderWith(of(unavailable('NoEntitlement')), {
+        getSelfProfile: getSelfProfile as never,
+      });
+      expect(nutritionText(host)).toBe('This is not part of the current plan.');
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('asks who reads once on arrival, never again on a range tap', async () => {
+    const getSelfProfile = trainee();
+    const { fixture, host } = await renderWith(of(unavailable('NoEntitlement')), {
+      getSelfProfile: getSelfProfile as never,
+    });
+    const weeks = [...host.querySelectorAll<HTMLButtonElement>('.range button')].find(
+      (button) => button.textContent?.trim() === '4 w',
+    )!;
+    weeks.click();
+    await settle(fixture);
+
+    expect(getSelfProfile).toHaveBeenCalledTimes(1);
+    expect(nutritionText(host)).toBe('Meal plans come with Max.');
+  });
+
+  it('never asks on a coach’s read', async () => {
+    const getSelfProfile = trainee();
+    await renderWith(
+      of(unavailable('NoEntitlement')),
+      {
+        getClientProgressDashboard: vi.fn(() => of(unavailable('NoEntitlement'))) as never,
+        getClientProgress: vi.fn(() => of({ days: [], weeks: [], trend: TREND } as never)) as never,
+        getClientTrainingPersonalRecords: vi.fn(() =>
+          of({ isAllowed: false, accessReason: 'Expired', items: [] } as never),
+        ) as never,
+        getSelfProfile: getSelfProfile as never,
+      },
+      { clientId: 'client-9' },
+    );
+
+    expect(getSelfProfile).not.toHaveBeenCalled();
   });
 });
 

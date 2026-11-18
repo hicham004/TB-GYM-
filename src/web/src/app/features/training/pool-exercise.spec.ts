@@ -157,7 +157,7 @@ const emptyState = (host: HTMLElement) => {
   return empty ? [textOf(empty.querySelector('h1, h2')), textOf(empty.querySelector('p'))] : null;
 };
 
-describe('PoolExercise, one exercise of TB Gym’s pool (notes plan N9b4)', () => {
+describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan N9b4)', () => {
   afterEach(() => {
     // The page goes first, so its clips let their videos go while jsdom's media stand-ins are still in.
     TestBed.resetTestingModule();
@@ -746,7 +746,7 @@ describe('PoolExercise, one exercise of TB Gym’s pool (notes plan N9b4)', () =
       const refusals: [HttpErrorResponse, string][] = [
         [
           new HttpErrorResponse({ status: 404 }),
-          'Workouts of your own are for people training with TB Gym’s own space.',
+          'Workouts of your own are for people who train with TB Gym.',
         ],
         [
           new HttpErrorResponse({ status: 0 }),
@@ -774,7 +774,7 @@ describe('PoolExercise, one exercise of TB Gym’s pool (notes plan N9b4)', () =
       const refusals: [HttpErrorResponse, string][] = [
         [
           new HttpErrorResponse({ status: 404 }),
-          'That isn’t in this workout or in the exercise pool anymore.',
+          'That isn’t in this workout or in the exercise library anymore.',
         ],
         [
           new HttpErrorResponse({ status: 403 }),
@@ -911,14 +911,15 @@ describe('PoolExercise, one exercise of TB Gym’s pool (notes plan N9b4)', () =
       expect(action(host)).not.toBeNull();
     });
 
-    it('says an exercise is not in the pool in the house’s words, for a 404 and for none', async () => {
+    it('says an exercise is not in the library in the house’s words, for a 404 and for none', async () => {
       const missing = await render({
         get: () => throwError(() => new HttpErrorResponse({ status: 404 })),
       });
       expect(emptyState(missing.host)).toEqual([
-        'This exercise isn’t in the pool',
-        'It may have been taken out of TB Gym’s pool, or the pool isn’t open to you.',
+        'This exercise isn’t in the library',
+        'It may have been taken out of TB Gym’s exercise library, or the library isn’t open to you.',
       ]);
+      expect(textOf(missing.host)).not.toMatch(/\bpool\b/i);
       expect(missing.host.querySelector('app-empty-state h1')).not.toBeNull();
       const all = query<HTMLAnchorElement>(missing.host, 'app-empty-state a');
       expect(textOf(all)).toBe('All exercises');
@@ -928,14 +929,42 @@ describe('PoolExercise, one exercise of TB Gym’s pool (notes plan N9b4)', () =
       TestBed.resetTestingModule();
 
       const none = await render({ get: () => of(poolResult(null)) });
-      expect(emptyState(none.host)?.[0]).toBe('This exercise isn’t in the pool');
+      expect(emptyState(none.host)?.[0]).toBe('This exercise isn’t in the library');
+    });
+
+    it('says the library’s words alike to a trainee, Max, a coach’s client and a reader not known (T3b)', async () => {
+      const readers = [
+        () => of(finishedProfile({ selfDirected: true })),
+        () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+        () => of(finishedProfile({ selfDirected: false })),
+        () => throwError(() => new HttpErrorResponse({ status: 503 })),
+      ];
+      for (const reader of readers) {
+        const gone = await render({
+          get: () => throwError(() => new HttpErrorResponse({ status: 404 })),
+          api: { getSelfProfile: vi.fn(reader) },
+        });
+        expect(emptyState(gone.host)).toEqual([
+          'This exercise isn’t in the library',
+          'It may have been taken out of TB Gym’s exercise library, or the library isn’t open to you.',
+        ]);
+        TestBed.resetTestingModule();
+
+        const closed = await render({
+          get: () =>
+            of(poolResult(null, { isAllowed: false, accessReason: 'RelationshipBlocked' })),
+          api: { getSelfProfile: vi.fn(reader) },
+        });
+        expect(emptyState(closed.host)?.[0]).toBe('The exercise library is closed for now');
+        TestBed.resetTestingModule();
+      }
     });
 
     it('asks nothing for an address that cannot name an exercise', async () => {
       const { host, pool } = await render({ url: '/training/pool/a.b' });
 
       expect(pool.get).not.toHaveBeenCalled();
-      expect(emptyState(host)?.[0]).toBe('This exercise isn’t in the pool');
+      expect(emptyState(host)?.[0]).toBe('This exercise isn’t in the library');
     });
 
     it('says why Training is closed in the house’s words, with nothing to start', async () => {
@@ -944,11 +973,11 @@ describe('PoolExercise, one exercise of TB Gym’s pool (notes plan N9b4)', () =
       });
 
       expect(emptyState(host)).toEqual([
-        'The pool is closed for now',
+        'The exercise library is closed for now',
         'TB Gym has paused your access.',
       ]);
       expect(action(host)).toBeNull();
-      expect(textOf(host)).not.toMatch(/coach/i);
+      expect(textOf(host)).not.toMatch(/coach|\bpool\b/i);
     });
 
     it('reads the exercise and who reads again in another workspace', async () => {

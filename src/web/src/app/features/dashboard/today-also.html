@@ -45,7 +45,7 @@
                 }
                 <span class="row-status">
                   @if (meals.kind === 'closed') {
-                    {{ accessLabel(meals.reason) }}
+                    {{ accessLabel(meals.reason, voice()) }}
                   } @else {
                     @switch (meals.value.kind) {
                       @case ('no-plan') {
@@ -109,7 +109,7 @@
                 @if (checkin.kind === 'closed') {
                   <span class="row-title" i18n>Check-ins</span>
                   <span class="tb-visually-hidden">, </span>
-                  <span class="row-status">{{ accessLabel(checkin.reason) }}</span>
+                  <span class="row-status">{{ accessLabel(checkin.reason, voice()) }}</span>
                 } @else {
                   @switch (checkin.value.kind) {
                     @case ('due') {

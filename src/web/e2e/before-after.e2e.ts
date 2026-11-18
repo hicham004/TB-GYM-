@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
-import { workspace } from '../src/testing/intake-fixtures';
+import { finishedProfile, workspace } from '../src/testing/intake-fixtures';
 import {
   mayaPhotos,
   mayaWeighIns,
@@ -28,6 +28,14 @@ import {
  * server is a per-test mock that records what it was asked; the picture is the browser's own.
  */
 const CLIENT = { ...OWNER_MEMBERSHIP, role: 'Client' };
+/** A trainee's membership of TB Gym's own space, as the server marks it (T3). */
+const HOUSE = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
 const MAYA = { ...SIGNED_IN_USER, displayName: 'Maya Rahman', preferredWeightUnit: 'Kilogram' };
 const FEATURES = ['Training', 'Nutrition', 'CheckIns', 'Messaging'];
 
@@ -44,6 +52,8 @@ interface Options {
   dark?: boolean;
   /** The server refuses the export: one of the photos was removed meanwhile. */
   refuse?: boolean;
+  /** A trainee of TB Gym's own space makes it (T3); a coach's client otherwise. */
+  trainee?: boolean;
 }
 
 function photos(): ProgressPhoto[] {
@@ -71,6 +81,9 @@ async function openPhotos(page: Page, options: Options = {}): Promise<Asked> {
         FEATURES.map((feature) => ({ feature, isAllowed: true, reason: 'Granted' })),
       ),
     'GET /api/workspace': (route) => json(route, 200, workspace()),
+    // Your entries asks who reads it on arrival (T3), and the card's byline says it.
+    'GET /api/client-profile/me': (route) =>
+      json(route, 200, finishedProfile({ selfDirected: options.trainee === true })),
     'GET /api/progress/me': (route) => json(route, 200, progressView(mayaWeighIns())),
     'GET /api/progress/me/span': (route) =>
       json(route, 200, { firstDate: '2026-10-05', lastDate: null }),
@@ -127,7 +140,7 @@ async function openPhotos(page: Page, options: Options = {}): Promise<Asked> {
     }
   }
 
-  await mockSession(page, { memberships: [CLIENT], user: MAYA, extra });
+  await mockSession(page, { memberships: [options.trainee ? HOUSE : CLIENT], user: MAYA, extra });
   await page.goto('/progress?tab=photos');
   await expect(page.getByRole('heading', { name: 'Your entries', level: 1 })).toBeVisible();
   await waitForFonts(page);
@@ -233,6 +246,27 @@ test('a phone makes a before and after: named first, recorded, then made and sha
   await expect(sheet).toBeHidden();
   await page.getByRole('button', { name: 'Share a before and after' }).click();
   await expect(sheet.locator('[data-slot="before"]')).toContainText('Sat 4 Jul 2026');
+});
+
+test('a trainee’s before and after says they train with TB Gym, and that TB Gym never posts (T3)', async ({
+  page,
+}) => {
+  await openPhotos(page, { trainee: true });
+
+  await page.getByRole('button', { name: 'Share a before and after' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Before and after' });
+  await sheet.getByRole('button', { name: 'Use these photos' }).click();
+  await sheet.getByRole('button', { name: 'Make the picture' }).click();
+  expect(await pictureSize(page)).toEqual({ width: 1080, height: 1920 });
+  await expect(sheet.locator('.preview img')).toHaveAttribute(
+    'alt',
+    /\. Maya · trains with TB Gym$/,
+  );
+  await expect(sheet.locator('.note')).toHaveText(
+    'Only you can share this. TB Gym never posts for you. ' +
+      'The picture is made on this device; TB Gym doesn’t upload or keep it.',
+  );
+  await axe(page);
 });
 
 test('a wide screen in dark mode saves a side before and after under its own name', async ({

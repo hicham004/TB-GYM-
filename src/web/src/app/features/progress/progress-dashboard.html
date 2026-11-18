@@ -401,7 +401,7 @@
             </div>
           </div>
           @if (!view.nutrition.available) {
-            <p class="empty">{{ unavailableReason(view.nutrition.reason) }}</p>
+            <p class="empty">{{ nutritionUnavailable(view.nutrition.reason) }}</p>
           } @else if (view.nutrition.context; as nutrition) {
             <strong>{{ nutrition.recentLoggedDayCount }} of {{ nutrition.recentDayCount }}</strong
             ><span i18n> days logged recently</span>

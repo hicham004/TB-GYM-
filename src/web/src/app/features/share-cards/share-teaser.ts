@@ -263,6 +263,7 @@ export class ShareTeaser {
   readonly facts = input.required<readonly ShareFact[]>();
 
   constructor() {
+    this.maker.readVoice();
     // The face is in the hand while it is drawn (W10); it is let go when it leaves.
     afterRenderEffect((onCleanup) => {
       const face = this.face()?.nativeElement;
