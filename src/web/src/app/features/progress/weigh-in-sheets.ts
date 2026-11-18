@@ -31,6 +31,7 @@ import {
   reasonValue,
   weighInChanges,
   weightErrors,
+  weightRange,
   type ReasonPick,
   type WeighInRow,
 } from './progress-entries.models';
@@ -60,6 +61,7 @@ const MASS_UNITS: readonly SegmentOption[] = [
       <app-field
         [label]="weightLabel"
         [errors]="shows('value', weightIssues()) ? weightIssues() : null"
+        [density]="density()"
       >
         <div class="value-unit">
           <input
@@ -69,6 +71,7 @@ const MASS_UNITS: readonly SegmentOption[] = [
             inputmode="decimal"
             step="any"
             min="0"
+            [max]="weightMax()"
             [value]="value() ?? ''"
             (input)="value.set(numberOrNull($any($event.target).valueAsNumber))"
             (blur)="attempt.touch('value')"
@@ -140,6 +143,8 @@ export class LogWeight extends EntrySheet {
   protected readonly day = linkedSignal(() => this.today());
 
   protected readonly weightIssues = computed(() => weightErrors(this.value(), this.unit()));
+  /** The most the server takes in the unit chosen, the number the words say too (T5b, X9). */
+  protected readonly weightMax = computed(() => weightRange(this.unit()).high);
   protected readonly dayIssues = computed(() => dayErrors(this.day(), this.today(), 'weighed'));
   protected readonly taken = computed(() => this.existing().get(this.day()) ?? null);
   protected readonly problems = computed(
@@ -216,6 +221,7 @@ export class LogWeight extends EntrySheet {
       <app-field
         [label]="weightLabel"
         [errors]="shows('value', weightIssues()) ? weightIssues() : null"
+        [density]="density()"
       >
         <div class="value-unit">
           <input
@@ -225,6 +231,7 @@ export class LogWeight extends EntrySheet {
             inputmode="decimal"
             step="any"
             min="0"
+            [max]="weightMax()"
             [value]="value() ?? ''"
             (input)="value.set(numberOrNull($any($event.target).valueAsNumber))"
             (blur)="attempt.touch('value')"
@@ -239,6 +246,7 @@ export class LogWeight extends EntrySheet {
         </div>
       </app-field>
       <app-reason-picker
+        [density]="density()"
         [label]="reasonLabel"
         [picks]="picks()"
         [errors]="shows('reason', reasonIssues()) ? reasonIssues() : null"
@@ -284,6 +292,8 @@ export class CorrectWeight extends EntrySheet {
   protected readonly typed = signal('');
 
   protected readonly picks = computed(() => reasonPicks('weight', this.audience()));
+  /** The most the server takes in the unit chosen, the number the words say too (T5b, X9). */
+  protected readonly weightMax = computed(() => weightRange(this.unit()).high);
   protected readonly weightIssues = computed(() => {
     const issues = weightErrors(this.value(), this.unit());
     if (issues.length > 0) return issues;
@@ -364,6 +374,7 @@ export class CorrectWeight extends EntrySheet {
         (touched)="attempt.touch('day')"
       />
       <app-reason-picker
+        [density]="density()"
         [label]="reasonLabel"
         [picks]="picks()"
         [errors]="shows('reason', reasonIssues()) ? reasonIssues() : null"

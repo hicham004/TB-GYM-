@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { signal } from '@angular/core';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import type {
@@ -250,7 +251,7 @@ describe('TodayTraining interactions', () => {
     expect(button(host, 'Finish workout').disabled).toBe(false);
     press(host, 'Finish workout');
     await settle(fixture);
-    press(host, 'Confirm finish');
+    press(dialog()!, 'Confirm finish');
     await settle(fixture);
 
     // Completion carries the version the last save returned, not the one first rendered.
@@ -282,7 +283,7 @@ describe('TodayTraining interactions', () => {
     await settle(fixture);
     press(host, 'Finish workout');
     await settle(fixture);
-    press(host, 'Confirm finish');
+    press(dialog()!, 'Confirm finish');
     await settle(fixture);
 
     const teaser = query(host, '.finish-summary app-share-teaser');
@@ -318,7 +319,7 @@ describe('TodayTraining interactions', () => {
     await settle(fixture);
     press(host, 'Finish workout');
     await settle(fixture);
-    press(host, 'Confirm finish');
+    press(dialog()!, 'Confirm finish');
     await settle(fixture);
     expect(query(host, '.finish-summary').textContent).toContain('Workout done.');
     expect(host.querySelector('app-share-teaser')).toBeNull();
@@ -982,15 +983,28 @@ describe('TodayTraining interactions', () => {
     expect(cards[1].querySelector('.coach-note')).toBeNull();
   });
 
-  it('asks for confirmation when finishing with unlogged sets', async () => {
+  it('asks for confirmation when finishing with unlogged sets, in the kit’s dialog (E14)', async () => {
     const { fixture, host, api } = await render();
     press(host, 'Finish workout');
     await settle(fixture);
-    expect(host.textContent).toContain('0 of 1 sets logged');
-    expect(api.completeMyWorkout).not.toHaveBeenCalled();
-    press(host, 'Keep training');
-    await settle(fixture);
+    // The question is a dialog named by its heading, and focus moves into it, so it is read out.
+    const question = dialog()!;
+    expect(question.getAttribute('aria-modal')).toBe('true');
+    expect(textOf(query(question, 'h2'))).toBe('Finish workout?');
+    expect(question.getAttribute('aria-labelledby')).toBe(query(question, 'h2').id);
+    expect(question.contains(document.activeElement)).toBe(true);
+    expect(textOf(query(question, '.message'))).toBe(
+      '0 of 1 sets logged. You can’t change this workout afterwards.',
+    );
+    // A thumb's answers on a client's screen (X8).
+    expect(button(question, 'Confirm finish').classList).toContain('tb-button--touch');
+    expect(button(question, 'Keep training').classList).toContain('tb-button--touch');
     expect(host.querySelector('.finish-confirmation')).toBeNull();
+    expect(api.completeMyWorkout).not.toHaveBeenCalled();
+    press(question, 'Keep training');
+    await settle(fixture);
+    expect(dialog()).toBeNull();
+    expect(api.completeMyWorkout).not.toHaveBeenCalled();
   });
 
   it('keeps approved-upload demo entry points on the runner', async () => {
@@ -1315,7 +1329,7 @@ describe('TodayTraining, the audit’s player fixes', () => {
       press(host, 'Finish workout');
       await settle(fixture);
       expect(host.textContent).not.toContain('Save every edited set');
-      expect(textOf(query(host, '.finish-confirmation'))).toContain('0 of 1 sets logged');
+      expect(textOf(dialog())).toContain('0 of 1 sets logged');
       expect(await fixture.componentInstance.canLeave()).toBe(true);
       expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
     });
@@ -1733,8 +1747,8 @@ describe('TodayTraining, the audit’s player fixes', () => {
 
       press(host, 'Finish workout');
       await settle(fixture);
-      expect(host.textContent).toContain('0 of 2 sets logged');
-      press(host, 'Confirm finish');
+      expect(textOf(dialog())).toContain('0 of 2 sets logged');
+      press(dialog()!, 'Confirm finish');
       await settle(fixture);
 
       expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
@@ -1908,7 +1922,7 @@ describe('TodayTraining, the audit’s player fixes', () => {
       await settle(fixture);
       press(host, 'Finish workout');
       await settle(fixture);
-      press(host, 'Confirm finish');
+      press(dialog()!, 'Confirm finish');
       await settle(fixture);
       expect(textOf(query(host, '.clock'))).toBe('Workout took 50:00');
     });
@@ -2009,7 +2023,7 @@ describe('TodayTraining, the audit’s player fixes', () => {
     await settle(fixture);
     press(host, 'Finish workout');
     await settle(fixture);
-    press(host, 'Confirm finish');
+    press(dialog()!, 'Confirm finish');
     await settle(fixture);
 
     const lifted = Array.from(host.querySelectorAll('.summary-stats > div')).find(
@@ -2128,7 +2142,7 @@ describe('TodayTraining, a last time + step set', () => {
     press(host, 'Finish workout');
     await settle(fixture);
     expect(host.textContent).not.toContain('Save every edited set');
-    expect(textOf(query(host, '.finish-confirmation'))).toContain('0 of 1 sets logged');
+    expect(textOf(dialog())).toContain('0 of 1 sets logged');
     expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
 
@@ -2732,7 +2746,7 @@ describe('TodayTraining, a program’s workout through the player’s basics (tr
     await settle(fixture);
     press(host, 'Finish workout');
     await settle(fixture);
-    press(host, 'Confirm finish');
+    press(dialog()!, 'Confirm finish');
     await settle(fixture);
 
     const summary = query<HTMLElement>(host, '.finish-summary');
@@ -2869,5 +2883,428 @@ describe('TodayTraining, a program’s workout through the player’s basics (tr
       'performance-2',
       expect.objectContaining({ repetitions: 1, load: 800, loadUnit: 'Kilogram' }),
     );
+  });
+});
+
+/**
+ * Trainee fix plan T5b: the player on every phone. Each of these reaches a coach's client's player too:
+ * the screen kept on, the swipe, the started line, a logged set's unit and where × goes.
+ */
+describe('TodayTraining on every phone (trainee fix plan T5b)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  describe('the screen kept on (X3)', () => {
+    interface Sentinel {
+      released: boolean;
+      readonly release: ReturnType<typeof vi.fn>;
+    }
+    let sentinels: Sentinel[];
+    let request: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      sentinels = [];
+      request = vi.fn(async () => {
+        const sentinel: Sentinel = {
+          released: false,
+          release: vi.fn(async () => {
+            sentinel.released = true;
+          }),
+        };
+        sentinels.push(sentinel);
+        return sentinel;
+      });
+      Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    });
+
+    afterEach(() => {
+      delete (navigator as { wakeLock?: unknown }).wakeLock;
+      delete (document as { visibilityState?: unknown }).visibilityState;
+    });
+
+    const comeBack = () => document.dispatchEvent(new Event('visibilitychange'));
+
+    it('is asked for when the player opens on a workout in progress, and again once the phone let it go', async () => {
+      const { fixture } = await render();
+      expect(request).toHaveBeenCalledExactlyOnceWith('screen');
+
+      // A lock still held is not asked for twice.
+      comeBack();
+      await settle(fixture);
+      expect(request).toHaveBeenCalledTimes(1);
+
+      // The phone locked, which releases the lock; coming back asks again.
+      sentinels[0].released = true;
+      comeBack();
+      await settle(fixture);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(sentinels[1].released).toBe(false);
+    });
+
+    it('is asked for once a workout not started is started, and given back when it is finished', async () => {
+      const notStarted = day({
+        workouts: [workout({ workoutExecutionId: null, status: null, executionVersion: null })],
+      });
+      const { fixture, host } = await render({
+        getMyTrainingToday: vi.fn().mockReturnValueOnce(of(notStarted)).mockReturnValue(of(day())),
+      });
+      expect(request).not.toHaveBeenCalled();
+
+      press(host, 'Start workout');
+      await settle(fixture);
+      // The read after Start asks, and Start's own ask finds one already on its way.
+      expect(request).toHaveBeenCalledExactlyOnceWith('screen');
+      expect(sentinels[0].released).toBe(false);
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(sentinels[0].release).toHaveBeenCalled();
+      comeBack();
+      await settle(fixture);
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives back a lock that arrives after the workout was finished', async () => {
+      let arrive!: () => void;
+      request.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            const sentinel: Sentinel = {
+              released: false,
+              release: vi.fn(async () => {
+                sentinel.released = true;
+              }),
+            };
+            sentinels.push(sentinel);
+            arrive = () => resolve(sentinel);
+          }),
+      );
+      const { fixture, host } = await render();
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+
+      arrive();
+      await settle(fixture);
+      expect(sentinels[0].release).toHaveBeenCalled();
+      comeBack();
+      await settle(fixture);
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets the screen sleep when Choose workout shows one that is not running', async () => {
+      const inProgressFirst = day({
+        workouts: [
+          workout(),
+          workout({
+            sessionId: 'session-2',
+            workoutExecutionId: 'execution-2',
+            name: 'Upper A',
+            status: 'Completed',
+          }),
+        ],
+      });
+      const { fixture } = await render({}, inProgressFirst);
+      expect(request).toHaveBeenCalledTimes(1);
+
+      (fixture.componentInstance as unknown as { selectWorkout(id: string): void }).selectWorkout(
+        'session-2',
+      );
+      await settle(fixture);
+      expect(sentinels[0].release).toHaveBeenCalled();
+      comeBack();
+      await settle(fixture);
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('is asked for when Choose workout shows one in progress, never for a finished one', async () => {
+      const finishedFirst = day({
+        workouts: [
+          workout({ status: 'Completed' }),
+          workout({ sessionId: 'session-2', workoutExecutionId: 'execution-2', name: 'Upper A' }),
+        ],
+      });
+      const { fixture } = await render({}, finishedFirst);
+      expect(request).not.toHaveBeenCalled();
+
+      (fixture.componentInstance as unknown as { selectWorkout(id: string): void }).selectWorkout(
+        'session-2',
+      );
+      await settle(fixture);
+      expect(request).toHaveBeenCalledExactlyOnceWith('screen');
+    });
+  });
+
+  describe('the swipe (E13)', () => {
+    function twoExercises(): ClientTrainingDayResult {
+      return day({
+        workouts: [
+          workout({
+            exercises: [
+              exercise(),
+              exercise({
+                prescriptionId: 'prescription-row',
+                performanceId: 'exercise-performance-2',
+                prescribedExerciseName: 'Row',
+                actualExerciseName: 'Row',
+                sets: [set({ prescriptionId: 'row-1', performanceId: 'performance-row-1' })],
+              }),
+            ],
+          }),
+        ],
+      });
+    }
+    const touch = (host: HTMLElement, type: string, clientX: number, clientY: number) => {
+      const event = new Event(type, { bubbles: true });
+      Object.defineProperty(event, 'changedTouches', { value: [{ clientX, clientY }] });
+      query(host, '.player').dispatchEvent(event);
+    };
+    const swipe = async (
+      fixture: Awaited<ReturnType<typeof render>>['fixture'],
+      from: [number, number],
+      to: [number, number],
+    ) => {
+      const host = fixture.nativeElement as HTMLElement;
+      touch(host, 'touchstart', ...from);
+      touch(host, 'touchend', ...to);
+      await settle(fixture);
+    };
+    const shown = (host: HTMLElement) => textOf(query(host, '.workout-exercise h2'));
+
+    it('changes exercise when the finger moves more sideways than up or down', async () => {
+      const { fixture, host } = await render({}, twoExercises());
+      expect(shown(host)).toBe('Back squat');
+
+      await swipe(fixture, [300, 400], [180, 430]);
+      expect(shown(host)).toBe('Row');
+      await swipe(fixture, [100, 400], [240, 380]);
+      expect(shown(host)).toBe('Back squat');
+    });
+
+    it('never changes exercise on a scroll that drifts sideways, nor on a short one', async () => {
+      const { fixture, host } = await render({}, twoExercises());
+
+      // Down the sets, drifting 100 px: a scroll, not a swipe.
+      await swipe(fixture, [300, 600], [200, 380]);
+      expect(shown(host)).toBe('Back squat');
+      // Exactly as far down as across is no swipe either.
+      await swipe(fixture, [300, 400], [200, 500]);
+      expect(shown(host)).toBe('Back squat');
+      await swipe(fixture, [300, 400], [250, 400]);
+      expect(shown(host)).toBe('Back squat');
+    });
+
+    it('forgets a touch the browser cancelled', async () => {
+      const { fixture, host } = await render({}, twoExercises());
+      touch(host, 'touchstart', 300, 400);
+      touch(host, 'touchcancel', 300, 400);
+      touch(host, 'touchend', 100, 400);
+      await settle(fixture);
+      expect(shown(host)).toBe('Back squat');
+    });
+  });
+
+  it('says Workout started. to screen readers only, and Set saved. on screen as before (V12)', async () => {
+    const notStarted = day({
+      workouts: [workout({ workoutExecutionId: null, status: null, executionVersion: null })],
+    });
+    const { fixture, host } = await render({
+      getMyTrainingToday: vi.fn().mockReturnValueOnce(of(notStarted)).mockReturnValue(of(day())),
+    });
+    press(host, 'Start workout');
+    await settle(fixture);
+
+    const status = query(host, '.save-status');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(textOf(status)).toBe('Workout started.');
+    expect(status.querySelector('.save-status-text')).toBeNull();
+    expect(query(status, 'span').classList).toContain('tb-visually-hidden');
+
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(textOf(query(status, '.save-status-text'))).toBe('Set saved.');
+    expect(status.querySelector('.tb-visually-hidden')).toBeNull();
+  });
+
+  it('captions a logged set from its own unit after a switch, and an edit keeps it (E12)', async () => {
+    const { fixture, host, api } = await render({
+      recordMyTrainingSet: vi.fn(() => of(saved({ actualLoad: 60, actualLoadUnit: 'Kilogram' }))),
+    });
+    press(host, 'Log set');
+    await settle(fixture);
+
+    field(host, 'lb').click();
+    await settle(fixture);
+    press(host, 'Edit set');
+    await settle(fixture);
+    expect(textOf(query(host, '.set-step label span'))).toBe('Load (kg)');
+    expect(field(host, 'Actual load').value).toBe('60');
+
+    // The step and the unit sent are the set's own: 2.5 kg, never 5 lb.
+    query<HTMLButtonElement>(host, 'button[aria-label="More weight"]').click();
+    await settle(fixture);
+    expect(field(host, 'Actual load').value).toBe('62.5');
+    expect(textOf(query(host, '.set-step label span'))).toBe('Load (kg)');
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(api.recordMyTrainingSet).toHaveBeenLastCalledWith(
+      'execution-1',
+      'performance-1',
+      expect.objectContaining({ load: 62.5, loadUnit: 'Kilogram' }),
+    );
+  });
+
+  it('logs a load typed on a logged set in the set’s own unit after a switch (E12)', async () => {
+    const { fixture, host, api } = await render({
+      recordMyTrainingSet: vi.fn(() => of(saved({ actualLoad: 60, actualLoadUnit: 'Kilogram' }))),
+    });
+    press(host, 'Log set');
+    await settle(fixture);
+    field(host, 'lb').click();
+    await settle(fixture);
+    press(host, 'Edit set');
+    await settle(fixture);
+
+    fill(host, 'Actual load', '65');
+    await settle(fixture);
+    expect(textOf(query(host, '.set-step label span'))).toBe('Load (kg)');
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(api.recordMyTrainingSet).toHaveBeenLastCalledWith(
+      'execution-1',
+      'performance-1',
+      expect.objectContaining({ load: 65, loadUnit: 'Kilogram' }),
+    );
+  });
+
+  it('gives a load typed on a set logged with reps alone the unit the workout shows (E12)', async () => {
+    const { fixture, host, api } = await render({
+      recordMyTrainingSet: vi.fn(() =>
+        of(
+          saved({ actualRepetitions: 8, actualLoad: null, actualLoadUnit: null, actualRpe: null }),
+        ),
+      ),
+    });
+    fill(host, 'Actual load', '');
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    press(host, 'Log set');
+    await settle(fixture);
+    press(host, 'Edit set');
+    await settle(fixture);
+    expect(textOf(query(host, '.set-step label span'))).toBe('Load (kg)');
+
+    fill(host, 'Actual load', '20');
+    await settle(fixture);
+    field(host, 'lb').click();
+    await settle(fixture);
+    // No unit of its own: the box and what ✓ sends follow the workout's choice together.
+    expect(textOf(query(host, '.set-step label span'))).toBe('Load (lb)');
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(api.recordMyTrainingSet).toHaveBeenLastCalledWith(
+      'execution-1',
+      'performance-1',
+      expect.objectContaining({ load: 20, loadUnit: 'Pound' }),
+    );
+  });
+
+  it('takes “Finish workout?” away when the workspace changes under it', async () => {
+    const { fixture, host, api, tenant } = await render();
+    press(host, 'Finish workout');
+    await settle(fixture);
+    expect(textOf(query(dialog()!, 'h2'))).toBe('Finish workout?');
+
+    tenant.set(null);
+    await settle(fixture);
+    expect(dialog()).toBeNull();
+    expect(api.completeMyWorkout).not.toHaveBeenCalled();
+  });
+
+  it('names every box of a set for the browser, with nothing to fill in from before (X9)', async () => {
+    const { host } = await render();
+    for (const [label, name] of [
+      ['Actual load', 'set-load'],
+      ['Actual repetitions', 'set-reps'],
+    ] as const) {
+      const box = query<HTMLInputElement>(host, `input[aria-label="${label}"]`);
+      expect(box.getAttribute('name')).toBe(name);
+      expect(box.getAttribute('autocomplete')).toBe('off');
+    }
+  });
+
+  describe('the × (E16)', () => {
+    @Component({ template: '<p>Another page</p>' })
+    class Elsewhere {}
+
+    async function openedFrom(url: string | null) {
+      await TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            { path: '', component: Elsewhere },
+            { path: 'training/program', component: Elsewhere },
+            { path: 'training/pool/:exerciseId', component: Elsewhere },
+            { path: 'messages', component: Elsewhere },
+            { path: 'training/today', component: TodayTraining },
+          ]),
+          {
+            provide: ApiClient,
+            useValue: {
+              getMyTrainingToday: vi.fn(() => of(day())),
+              getMyUpcomingTraining: vi.fn(() =>
+                of({
+                  isAllowed: true,
+                  accessReason: 'Granted',
+                  localDate: '2026-08-25',
+                  hasAssignedProgram: true,
+                  hasVisibleSessions: true,
+                  searchThrough: '2026-11-23',
+                  nextSession: null,
+                  unfinishedWorkouts: [],
+                  nextSkip: null,
+                  todayCoverage: null,
+                }),
+              ),
+              getSelfProfile: vi.fn(() => of(finishedProfile())),
+            },
+          },
+          { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
+          { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+          { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
+          { provide: AccountWeightUnit, useValue: accountUnit() },
+        ],
+      }).compileComponents();
+      const harness = await RouterTestingHarness.create();
+      if (url) await harness.navigateByUrl(url);
+      await harness.navigateByUrl('/training/today?sessionId=session-1');
+      return query<HTMLAnchorElement>(harness.routeNativeElement!, '.player-top a.round');
+    }
+
+    it('goes back to Training, with its address as it was', async () => {
+      const close = await openedFrom('/training/program?week=2');
+      expect(close.getAttribute('href')).toBe('/training/program?week=2');
+      expect(close.getAttribute('aria-label')).toBe('Back to Training');
+    });
+
+    it('goes back to the exercise page it was opened from', async () => {
+      const close = await openedFrom('/training/pool/exercise-9');
+      expect(close.getAttribute('href')).toBe('/training/pool/exercise-9');
+      expect(close.getAttribute('aria-label')).toBe('Back to the exercise');
+    });
+
+    it('goes to Today from Today, from any other page, and when opened with nothing before it', async () => {
+      for (const from of ['/', '/messages', null]) {
+        TestBed.resetTestingModule();
+        const close = await openedFrom(from);
+        expect(close.getAttribute('href')).toBe('/');
+        expect(close.getAttribute('aria-label')).toBe('Back to Today');
+      }
+    });
   });
 });

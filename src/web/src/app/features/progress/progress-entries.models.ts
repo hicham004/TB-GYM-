@@ -205,12 +205,19 @@ export function weighInChanges(history: BodyweightHistory): readonly WeighInChan
   return changes.sort((left, right) => Date.parse(right.at) - Date.parse(left.at));
 }
 
+/**
+ * The body weights the server accepts, in the unit typed: what the words say and what the box's `max`
+ * tells a screen reader (T5b, X9), so the two never differ.
+ */
+export function weightRange(unit: MassUnit): { readonly low: number; readonly high: number } {
+  return unit === 'Pound' ? rangeInOtherUnit(WEIGHT_KG, POUNDS_TO_KILOGRAMS) : toRange(WEIGHT_KG);
+}
+
 export function weightErrors(value: number | null, unit: MassUnit): string[] {
   if (value === null || !Number.isFinite(value)) return [$localize`Enter a weight.`];
   const kilograms = weightKilograms(value, unit);
   if (kilograms < WEIGHT_KG.min || kilograms > WEIGHT_KG.max) {
-    const range =
-      unit === 'Pound' ? rangeInOtherUnit(WEIGHT_KG, POUNDS_TO_KILOGRAMS) : toRange(WEIGHT_KG);
+    const range = weightRange(unit);
     return [
       $localize`Weight has to be between ${bounds(range.low)}:low: and ${bounds(range.high)}:high: ${massWord(unit)}:unit:.`,
     ];

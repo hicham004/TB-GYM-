@@ -3,9 +3,10 @@
   aria-label="Workout player"
   (touchstart)="touchStart($event)"
   (touchend)="touchEnd($event)"
+  (touchcancel)="touchCancel()"
 >
   <header class="player-top">
-    <a routerLink="/" class="round" aria-label="Back to Today" i18n-aria-label>×</a>
+    <a [routerLink]="closeTarget().link" class="round" [attr.aria-label]="closeTarget().label">×</a>
     <div>
       @if (isOwn(activeWorkout())) {
         <p class="eyebrow" i18n>YOUR OWN WORKOUT</p>
@@ -48,7 +49,8 @@
     aria-live="polite"
   >
     @for (line of noticeLines(); track line.version) {
-      <span class="save-status-text">{{ line.text }}</span>
+      <!-- Some sentences are heard, not seen: a pill over the title helps nobody (V12). -->
+      <span [class]="line.quiet ? 'tb-visually-hidden' : 'save-status-text'">{{ line.text }}</span>
     }
   </p>
   @if (finishSummary(); as summary) {
@@ -402,9 +404,11 @@
                                 −
                               </button>
                               <label
-                                ><span>{{ loadCaption() }}</span
+                                ><span>{{ loadCaption(set) }}</span
                                 ><input
                                   type="number"
+                                  name="set-load"
+                                  autocomplete="off"
                                   min="0"
                                   max="2000"
                                   step="0.25"
@@ -415,7 +419,7 @@
                                   (ngModelChange)="
                                     updateSetDraft(set, {
                                       actualLoad: $event,
-                                      actualLoadUnit: workoutUnit(),
+                                      actualLoadUnit: loadUnitOf(set),
                                     })
                                   "
                                   [disabled]="readOnly"
@@ -448,6 +452,8 @@
                                 ><span i18n>Reps</span
                                 ><input
                                   type="number"
+                                  name="set-reps"
+                                  autocomplete="off"
                                   min="0"
                                   max="200"
                                   step="1"
@@ -560,6 +566,8 @@
                                   ><span i18n>RPE (optional)</span
                                   ><input
                                     type="number"
+                                    name="set-rpe"
+                                    autocomplete="off"
                                     min="5"
                                     max="10"
                                     step="0.5"
@@ -584,6 +592,8 @@
                                   ><span i18n>Reps left (optional)</span
                                   ><input
                                     type="number"
+                                    name="set-rir"
+                                    autocomplete="off"
                                     min="0"
                                     max="5"
                                     step="0.5"
@@ -612,6 +622,8 @@
                                   <span i18n>Note (optional)</span>
                                 }
                                 <input
+                                  name="set-note"
+                                  autocomplete="off"
                                   dir="auto"
                                   maxlength="1000"
                                   [ngModel]="draft?.clientNote"
@@ -756,6 +768,8 @@
                     <label
                       ><span i18n>Workout note</span
                       ><textarea
+                        name="workout-note"
+                        autocomplete="off"
                         dir="auto"
                         [(ngModel)]="workoutNotes[workout.sessionId]"
                         maxlength="2000"
@@ -834,29 +848,6 @@
               </button>
             }
           </div>
-          @if (finishConfirmation() === workout.sessionId) {
-            <section class="finish-confirmation" aria-label="Finish confirmation" i18n-aria-label>
-              <h3 i18n>Finish workout?</h3>
-              @if (own && loggedSetCount(workout) === 0) {
-                <!-- No discard exists: a workout finished with nothing logged stays in history (TRN-033). -->
-                <p i18n>
-                  Nothing is logged yet. If you finish now, this workout stays in your history with
-                  no sets, and you can’t change it afterwards.
-                </p>
-              } @else {
-                <p i18n>
-                  {{ loggedSetCount(workout) }} of {{ totalSetCount(workout) }} sets logged. You
-                  can’t change this workout afterwards.
-                </p>
-              }
-              <button type="button" [disabled]="busy()" (click)="complete(workout)" i18n>
-                Confirm finish
-              </button>
-              <button type="button" (click)="finishConfirmation.set(null)" i18n>
-                Keep training
-              </button>
-            </section>
-          }
         </article>
       }
       @if ((upcoming()?.nextSkip ?? null) !== null) {
@@ -956,6 +947,7 @@
 
 <ng-template #leaveDialog let-dialog>
   <app-confirm
+    size="touch"
     [message]="leaveMessage()"
     [confirmLabel]="leaveConfirm"
     [cancelLabel]="leaveCancel"
@@ -963,10 +955,11 @@
   />
 </ng-template>
 
-<!-- A workout of one's own: the question before something logged is taken away, or a far-off load is
-     logged (T5a). -->
+<!-- The player's questions: before something logged is taken away or a far-off load is logged (T5a), and
+     Finish workout? (T5b, E14). -->
 <ng-template #removeDialog let-dialog>
   <app-confirm
+    size="touch"
     [message]="removeMessage()"
     [confirmLabel]="removeConfirm()"
     [cancelLabel]="removeCancel()"

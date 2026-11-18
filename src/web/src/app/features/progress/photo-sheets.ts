@@ -405,6 +405,7 @@ export class AddPhotos extends EntrySheet {
       @if (removing()) {
         <form [id]="formId" class="remove" (submit)="$event.preventDefault(); remove()" novalidate>
           <app-reason-picker
+            [density]="density()"
             [label]="reasonLabel"
             [picks]="picks()"
             [errors]="shows('reason', reasonIssues()) ? reasonIssues() : null"

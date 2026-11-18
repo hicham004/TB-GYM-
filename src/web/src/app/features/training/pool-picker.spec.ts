@@ -317,6 +317,8 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
 
     expect(textOf(query(host, '.note [role="alert"]'))).toBe('The exercises couldn’t be loaded.');
     expect(host.querySelector('li.row')).toBeNull();
+    // A thumb's size in the player's sheet (T5b, X8).
+    expect(button(host, 'Try again').classList).toContain('tb-button--touch');
 
     press(host, 'Try again');
     await settle(fixture);
@@ -355,6 +357,7 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
         ),
     });
     expect(listed(host)).toHaveLength(2);
+    expect(button(host, 'Show more exercises').classList).toContain('tb-button--touch');
 
     press(host, 'Show more exercises');
     await settle(fixture);
@@ -657,6 +660,7 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
 
   it('closes with Done, drawn where it is written outside a sheet', async () => {
     const { fixture, host, done, chosen } = await render();
+    expect(button(host, 'Done').classList).toContain('tb-button--touch');
 
     press(host, 'Done');
     await settle(fixture);

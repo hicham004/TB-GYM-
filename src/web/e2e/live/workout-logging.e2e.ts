@@ -375,7 +375,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
         await page.getByRole('radio', { name: 'kg' }).click();
       }
       await page.getByRole('button', { name: 'Finish workout' }).click();
-      await expect(page.locator('.finish-confirmation')).toContainText('Finish workout?');
+      await expect(page.getByRole('dialog', { name: 'Finish workout?' })).toBeVisible();
       await expect(page.locator('#training-error-summary')).not.toContainText(
         'Save every edited set',
       );
@@ -494,8 +494,8 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
       .filter((set) => set.actualLoad !== null && set.actualRepetitions !== null)
       .reduce((sum, set) => sum + set.actualLoad! * set.actualRepetitions!, 0);
     await page.getByRole('button', { name: 'Finish workout' }).click();
-    const confirmation = page.locator('.finish-confirmation');
-    await expect(confirmation).toContainText('Finish workout?');
+    const confirmation = page.getByRole('dialog', { name: 'Finish workout?' });
+    await expect(confirmation).toBeVisible();
     await expect(confirmation).toContainText(`${loggedCount} of ${totalSets} sets logged`);
     await page.getByRole('button', { name: 'Keep training' }).click();
     await expect(confirmation).toHaveCount(0);

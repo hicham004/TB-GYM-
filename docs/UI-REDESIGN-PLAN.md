@@ -2328,7 +2328,13 @@ limited to the coach's assigned clients.
 - The exercise ends on **one accent button** (trainee fix plan T5a): Next exercise, with Finish grey before it, or
   Finish on the last exercise; an empty workout of one's own gives the accent to Add an exercise.
 - A **rest timer ring** starts automatically, keeps time while the phone is locked, and keeps the
-  screen awake (Wake Lock).
+  screen awake (Wake Lock), asked again on every arrival at a workout in progress and after the phone let it
+  go (trainee fix plan T5b).
+- Since T5b, on every phone: "Workout started." is heard, not drawn; a swipe changes exercise only when more
+  sideways than up or down; "Finish workout?" is the kit's dialog; × goes back to Training or the exercise page
+  it was opened from, else Today; a logged set's box keeps its own unit; the player's and its sheets' answers
+  are 48 px (`size="touch"`), and a client's boxes on Progress's sheets take the kit field's `density="touch"`
+  (16 px text, 48 px), which coaches' screens do not.
 - Exercise demo media, a note to the coach, and a PR badge with a vibration on Android.
   Built in notes plan N9b4: the shown exercise's demo plays like a GIF under its name (muted, looping, small,
   with its own pause button); Watch demo still opens it bigger with the browser's controls, now looping too.

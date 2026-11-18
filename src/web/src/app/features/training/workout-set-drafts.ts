@@ -68,7 +68,9 @@ export function reconcileWorkoutSetDrafts(
 }
 
 /**
- * The workout's kg or lb choice on its sets not yet logged (audit CLIENT-1). Choosing is never an edit
+ * The workout's kg or lb choice on its sets not yet logged (audit CLIENT-1), and on a logged set that holds no
+ * load, whose box is in the workout's unit too; a set logged with a load keeps its own unit (T5b, E12).
+ * Choosing is never an edit
  * and loses nothing: a load the client typed keeps its number and takes the unit chosen, and a set they
  * have not touched starts again where TRN-029 starts it in that unit. Kilograms and pounds are never
  * converted, so a set the coach wrote in the other unit starts with no load, and choosing back brings
@@ -84,7 +86,7 @@ export function withWorkoutUnit(
   for (const exercise of workout.exercises) {
     for (const set of exercise.sets) {
       const draft = set.performanceId ? current[set.performanceId] : undefined;
-      if (!draft || set.isCompleted) continue;
+      if (!draft || keepsLoggedUnit(set)) continue;
       if (!draft.dirty) {
         next[set.performanceId!] = draftFromSet(set, exercise, draft.revision, unit, own);
       } else if (!blank(draft.actualLoad) && draft.actualLoadUnit !== unit) {
@@ -96,6 +98,14 @@ export function withWorkoutUnit(
   }
 
   return next;
+}
+
+/**
+ * A set logged with a load keeps the unit it was logged in when edited (T5b, E12): its caption, its step and
+ * what ✓ sends. One logged with no load has no unit of its own, so its box takes the workout's.
+ */
+export function keepsLoggedUnit(set: ClientSetView): boolean {
+  return set.isCompleted && !blank(set.actualLoad) && set.actualLoadUnit !== null;
 }
 
 export function updateWorkoutSetDraft(

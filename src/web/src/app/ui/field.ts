@@ -10,8 +10,12 @@ import {
   input,
 } from '@angular/core';
 
-/** Standard / 40 for forms, dialogs and toolbars; Compact / 32 only in dense editors and grids. */
-export type FieldDensity = 'standard' | 'compact';
+/**
+ * Standard / 40 for forms, dialogs and toolbars; Compact / 32 only in dense editors and grids; Touch / 48
+ * with body-size text on a client's phone screens, so a box is a thumb's size and an iPhone never zooms
+ * into it (T5b, X8).
+ */
+export type FieldDensity = 'standard' | 'compact' | 'touch';
 
 let nextControlId = 0;
 
@@ -40,6 +44,7 @@ function mergeIdLists(...lists: (string | null | undefined)[]): string | null {
     '[class.tb-select]': "kind === 'select'",
     '[class.tb-textarea]': "kind === 'textarea'",
     '[class.tb-control--compact]': "!isCheckbox && resolvedDensity() === 'compact'",
+    '[class.tb-control--touch]': "!isCheckbox && resolvedDensity() === 'touch'",
     '[class.tb-checkbox-input]': 'isCheckbox',
     '[attr.aria-invalid]': "invalid() ? 'true' : null",
     '[attr.aria-describedby]': 'describedBy()',

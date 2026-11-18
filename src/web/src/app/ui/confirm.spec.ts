@@ -23,6 +23,19 @@ class Inline {
 @Component({
   imports: [UiConfirm],
   template: `
+    <app-confirm
+      size="touch"
+      message="3 of 4 sets logged. You can’t change this workout afterwards."
+      confirmLabel="Confirm finish"
+      cancelLabel="Keep training"
+    />
+  `,
+})
+class Touch {}
+
+@Component({
+  imports: [UiConfirm],
+  template: `
     <button type="button" (click)="ask()">Remove Lea</button>
     <ng-template #question let-dialog>
       <app-confirm
@@ -74,6 +87,19 @@ describe('UiConfirm', () => {
     expect(buttons.map((button) => button.type)).toEqual(['button', 'button']);
     expect(buttons[0].classList).toContain('tb-button--text');
     expect(buttons[1].classList).toContain('tb-button--filled');
+  });
+
+  it('draws both answers 48 px high with size touch, on a client’s screen, and keeps the pointer size by default (T5b)', async () => {
+    const { host } = await render(Inline);
+    const pointer = Array.from(host.querySelectorAll<HTMLButtonElement>('.actions button'));
+    expect(pointer.some((answer) => answer.classList.contains('tb-button--touch'))).toBe(false);
+
+    TestBed.resetTestingModule();
+    const { host: touchHost } = await render(Touch);
+    const answers = Array.from(touchHost.querySelectorAll<HTMLButtonElement>('.actions button'));
+    expect(answers.map(words)).toEqual(['Keep training', 'Confirm finish']);
+    expect(answers.every((answer) => answer.classList.contains('tb-button--touch'))).toBe(true);
+    expect(answers[1].classList).toContain('tb-button--filled');
   });
 
   it('answers false for the safe answer and true for the one that acts', async () => {

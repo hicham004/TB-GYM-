@@ -306,7 +306,9 @@
               <div class="own-problem">
                 <p class="do-now-problem" role="alert">{{ problem.message }}</p>
                 @if (problem.carryOn) {
-                  <a appButton variant="outlined" routerLink="/training/today" i18n>Carry on</a>
+                  <a appButton variant="outlined" size="touch" routerLink="/training/today" i18n
+                    >Carry on</a
+                  >
                 }
               </div>
             }
@@ -357,7 +359,9 @@
           <div class="own-problem">
             <p class="do-now-problem" role="alert">{{ problem.message }}</p>
             @if (problem.carryOn) {
-              <a appButton variant="outlined" routerLink="/training/today" i18n>Carry on</a>
+              <a appButton variant="outlined" size="touch" routerLink="/training/today" i18n
+                >Carry on</a
+              >
             }
           </div>
         }
@@ -494,7 +498,12 @@
                       <div class="own-problem">
                         <p class="do-now-problem" role="alert">{{ problem.message }}</p>
                         @if (problem.carryOn) {
-                          <a appButton variant="outlined" routerLink="/training/today" i18n
+                          <a
+                            appButton
+                            variant="outlined"
+                            size="touch"
+                            routerLink="/training/today"
+                            i18n
                             >Carry on</a
                           >
                         }
@@ -533,6 +542,7 @@
 
 <ng-template #doItNowDialog let-dialog>
   <app-confirm
+    size="touch"
     [message]="doItNowMessage()"
     [confirmLabel]="doItNowConfirm"
     [cancelLabel]="doItNowCancel"

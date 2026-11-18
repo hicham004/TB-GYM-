@@ -247,6 +247,7 @@
 <ng-template #startDialog let-dialog>
   @if (question(); as asked) {
     <app-confirm
+      size="touch"
       [message]="asked.message"
       [confirmLabel]="asked.confirm"
       [cancelLabel]="startCancel"
@@ -274,6 +275,7 @@
 <ng-template #confirmTemplate let-dialog>
   @if (asking(); as leave) {
     <app-confirm
+      size="touch"
       [message]="leave.message"
       [confirmLabel]="leave.confirm"
       [cancelLabel]="leave.cancel"

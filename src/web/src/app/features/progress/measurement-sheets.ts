@@ -85,6 +85,7 @@ const emptyLines = <T>(value: T): Lines<T> =>
           [label]="lineLabel(type)"
           [help]="state()[type] === 'saved' ? savedHelp : null"
           [errors]="lineIssues(type)"
+          [density]="density()"
         >
           <input
             appControl
@@ -274,6 +275,7 @@ export class LogMeasurements extends EntrySheet {
       <app-field
         [label]="valueLabel"
         [errors]="shows('value', valueIssues()) ? valueIssues() : null"
+        [density]="density()"
       >
         <div class="value-unit">
           <input
@@ -301,6 +303,7 @@ export class LogMeasurements extends EntrySheet {
         </div>
       </app-field>
       <app-reason-picker
+        [density]="density()"
         [label]="reasonLabel"
         [picks]="picks()"
         [errors]="shows('reason', reasonIssues()) ? reasonIssues() : null"

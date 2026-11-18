@@ -202,6 +202,7 @@ export type EntryKind = 'weight' | 'measurements' | 'photos';
     <ng-template #confirmDialog let-dialog>
       @if (asking(); as question) {
         <app-confirm
+          [size]="audience().coach ? 'pointer' : 'touch'"
           [message]="question.message"
           [confirmLabel]="question.confirm"
           [cancelLabel]="question.cancel"

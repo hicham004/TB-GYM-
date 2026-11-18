@@ -20,6 +20,7 @@ import {
   maxHelp,
   maxProblem,
   maxRefusal,
+  TRAINEE_MAX_LIMIT,
   type HouseProgram,
   type HouseProgramMax,
 } from './house-programs.models';
@@ -55,6 +56,7 @@ type Typed = Readonly<Record<string, number | null>>;
             [help]="row.help"
             [errors]="row.errors.length > 0 ? row.errors : null"
             [attr.data-max]="row.max.exerciseId"
+            density="touch"
           >
             <div class="value-unit">
               <input
@@ -63,6 +65,7 @@ type Typed = Readonly<Record<string, number | null>>;
                 inputmode="decimal"
                 step="any"
                 min="0"
+                [max]="limit()"
                 autocomplete="off"
                 [attr.name]="'max-' + row.max.exerciseId"
                 [value]="row.value ?? ''"
@@ -142,6 +145,8 @@ export class HouseProgramMaxes extends SheetForm {
   protected readonly savingLabel = $localize`Saving…`;
 
   protected readonly unit = computed(() => unitLabel(this.program().loadUnit));
+  /** The most a trainee may type in the program's unit, the number the words say too (T5b, X9). */
+  protected readonly limit = computed(() => TRAINEE_MAX_LIMIT[this.program().loadUnit]);
   /** The maxes on record when the sheet opened: what the boxes start from. */
   private readonly onRecord = computed<Typed>(() =>
     Object.fromEntries(this.program().maxes.map((max) => [max.exerciseId, max.value])),

@@ -18,7 +18,7 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import type { IsoDate } from '../../ui/calendar';
-import { Control, Field } from '../../ui/field';
+import { Control, Field, type FieldDensity } from '../../ui/field';
 import { FormSummary } from '../../ui/form-summary';
 import { modalFormId } from '../../ui/modal-footer';
 import { ProgressEntriesApi } from './progress-entries-api';
@@ -66,6 +66,13 @@ export abstract class EntrySheet {
   protected readonly formId = modalFormId('entry-form');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /**
+   * The boxes' size: a thumb's, with text an iPhone does not zoom into, on the client's own page; the
+   * coach's sheets keep the standard size their desk reads (T5b, X8).
+   */
+  protected readonly density = computed<FieldDensity>(() =>
+    this.audience().coach ? 'standard' : 'touch',
+  );
 
   protected shows(field: string, messages: readonly string[]): boolean {
     return this.attempt.shows(field, messages);
@@ -173,7 +180,7 @@ let nextReasonGroup = 0;
       }
     </fieldset>
     @if (pick()?.text === null) {
-      <app-field [label]="otherLabel" [errors]="typedErrors()">
+      <app-field [label]="otherLabel" [errors]="typedErrors()" [density]="density()">
         <textarea
           appControl
           rows="2"
@@ -264,6 +271,8 @@ export class ReasonPicker {
   readonly typed = model('');
   /** The messages due on screen now. */
   readonly errors = input<readonly string[] | null>(null);
+  /** The sheet's box size, so "Something else" matches the boxes above it (T5b). */
+  readonly density = input<FieldDensity>('standard');
   readonly touched = output<void>();
 
   protected readonly group = `tb-reason-${++nextReasonGroup}`;

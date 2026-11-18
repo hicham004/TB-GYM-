@@ -35,12 +35,14 @@
 } @else if (firstFailed() && !list.answered()) {
   <div class="note">
     <p role="alert" i18n>The exercises couldn’t be loaded.</p>
-    <button appButton type="button" variant="outlined" (click)="loadFirst()" i18n>Try again</button>
+    <button appButton type="button" variant="outlined" size="touch" (click)="loadFirst()" i18n>
+      Try again
+    </button>
   </div>
 } @else if (list.failed()) {
   <div class="note">
     <p role="alert" i18n>The exercises couldn’t be loaded.</p>
-    <button appButton type="button" variant="outlined" (click)="list.retry()" i18n>
+    <button appButton type="button" variant="outlined" size="touch" (click)="list.retry()" i18n>
       Try again
     </button>
   </div>
@@ -117,6 +119,7 @@
         appButton
         type="button"
         variant="outlined"
+        size="touch"
         [loading]="list.loadingMore()"
         (click)="more()"
         i18n
@@ -132,5 +135,5 @@
   }
 </p>
 <ng-template appModalFooter>
-  <button appButton type="button" (click)="done.emit()" i18n>Done</button>
+  <button appButton type="button" size="touch" (click)="done.emit()" i18n>Done</button>
 </ng-template>

@@ -1468,10 +1468,10 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       press(host, 'Finish workout');
       await settle(fixture);
-      expect(textOf(query(host, '.finish-confirmation p'))).toBe(
+      expect(textOf(query(dialog()!, '.message'))).toBe(
         'Nothing is logged yet. If you finish now, this workout stays in your history with no sets, and you can’t change it afterwards.',
       );
-      press(host, 'Confirm finish');
+      press(dialog()!, 'Confirm finish');
       await settle(fixture);
 
       expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
@@ -1487,7 +1487,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       press(host, 'Finish workout');
       await settle(fixture);
-      expect(textOf(query(host, '.finish-confirmation p'))).toBe(
+      expect(textOf(query(dialog()!, '.message'))).toBe(
         '1 of 2 sets logged. You can’t change this workout afterwards.',
       );
     });
@@ -1572,6 +1572,9 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       );
       expect(button(host, 'Add an exercise').disabled).toBe(false);
       expect(saidLine(host)).toBe('Workout started.');
+      // Heard, not seen (T5b, V12): no pill over the title of the trainee's player.
+      expect(query(host, '.save-status span').classList).toContain('tb-visually-hidden');
+      expect(host.querySelector('.save-status .save-status-text')).toBeNull();
       // Focus moves to the one next step rather than falling to the page.
       expect(document.activeElement).toBe(query(host, '[data-add-exercise]'));
       // The answer is the workout: nothing is read again, and nobody is asked again who they are.
@@ -2217,7 +2220,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         const host = fixture.nativeElement as HTMLElement;
         press(host, 'Finish workout');
         await settle(fixture);
-        press(host, 'Confirm finish');
+        press(dialog()!, 'Confirm finish');
         await settle(fixture);
         return query<HTMLElement>(host, '.finish-summary');
       };

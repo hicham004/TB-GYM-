@@ -23,6 +23,7 @@ import {
   effortOutOfRange,
   farAboveLastTime,
   hasLoadUnitForActualLoad,
+  keepsLoggedUnit,
   nothingTyped,
   previousSetFor,
   reconcileWorkoutSetDrafts,
@@ -330,6 +331,51 @@ describe('workout set drafts', () => {
       expect(drafts['set-2'].revision).toBe(typed.revision + 1);
       // Choosing the unit it already has changes nothing.
       expect(withWorkoutUnit(drafts, day.workouts[0], 'Pound')['set-2']).toBe(drafts['set-2']);
+    });
+
+    // T5b (E12): a set logged with a load keeps its unit when edited; one logged with reps alone has no
+    // unit of its own, so a load typed into it follows the workout's choice, as its caption does.
+    it('leaves a logged set’s load in its own unit, and gives a load typed on a reps-only logged set the unit chosen', () => {
+      const day = trainingDay();
+      const sets = day.workouts[0].exercises[0].sets;
+      sets[0] = {
+        ...sets[0],
+        isCompleted: true,
+        actualRepetitions: 8,
+        actualLoad: 60,
+        actualLoadUnit: 'Kilogram',
+      };
+      sets[1] = {
+        ...sets[1],
+        isCompleted: true,
+        actualRepetitions: 8,
+        actualLoad: null,
+        actualLoadUnit: null,
+      };
+      expect(keepsLoggedUnit(sets[0])).toBe(true);
+      expect(keepsLoggedUnit(sets[1])).toBe(false);
+      expect(keepsLoggedUnit(sets[2])).toBe(false);
+
+      let drafts = reconcileWorkoutSetDrafts(day, {});
+      drafts = updateWorkoutSetDraft(drafts, 'set-1', {
+        actualLoad: 62.5,
+        actualLoadUnit: 'Kilogram',
+      });
+      drafts = updateWorkoutSetDraft(drafts, 'set-2', {
+        actualLoad: 20,
+        actualLoadUnit: 'Kilogram',
+      });
+      const logged = drafts['set-1'];
+      const repsOnly = drafts['set-2'];
+
+      drafts = withWorkoutUnit(drafts, day.workouts[0], 'Pound');
+      expect(drafts['set-1']).toBe(logged);
+      expect(drafts['set-2']).toMatchObject({
+        actualLoad: 20,
+        actualLoadUnit: 'Pound',
+        dirty: true,
+      });
+      expect(drafts['set-2'].revision).toBe(repsOnly.revision + 1);
     });
 
     // T5a's review: a set logged with reps alone while another set's save settles the workout's unit must

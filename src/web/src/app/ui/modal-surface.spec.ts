@@ -1,6 +1,6 @@
 import { Component, inject, TemplateRef, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { press, query, settle } from '../../testing/dom';
 import { UiDialog } from './dialog';
 import { UiSheet } from './sheet';
@@ -143,6 +143,45 @@ describe('UI modal surfaces', () => {
     expect(plain.dataset['mode']).toBeUndefined();
     press(query<HTMLElement>(plain, '[role="dialog"]'), 'Save plan');
     await settle(fixture);
+  });
+
+  describe('a body that scrolls (T5b)', () => {
+    let seen: ((entries: { isIntersecting: boolean }[]) => void) | null = null;
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      seen = null;
+      document.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+      TestBed.resetTestingModule();
+    });
+
+    it('lets the keyboard reach a body that holds more than it shows, and not one that fits', async () => {
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+            seen = callback;
+          }
+          readonly observe = vi.fn();
+          readonly disconnect = vi.fn();
+        },
+      );
+      const { fixture, host } = await render();
+      press(host, 'Open dialog');
+      await settle(fixture);
+      const body = query<HTMLElement>(document, '.tb-modal__body');
+      expect(body.hasAttribute('tabindex')).toBe(false);
+
+      Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 900 });
+      Object.defineProperty(body, 'clientHeight', { configurable: true, value: 300 });
+      seen!([{ isIntersecting: false }]);
+      await settle(fixture);
+      expect(body.getAttribute('tabindex')).toBe('0');
+
+      Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 300 });
+      seen!([{ isIntersecting: true }]);
+      await settle(fixture);
+      expect(body.hasAttribute('tabindex')).toBe(false);
+    });
   });
 
   it('still closes when the page closes it itself, without asking', async () => {

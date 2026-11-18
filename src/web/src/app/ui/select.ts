@@ -86,6 +86,7 @@ let nextId = 0;
       type="button"
       class="tb-control trigger"
       [class.tb-control--compact]="density() === 'compact'"
+      [class.tb-control--touch]="density() === 'touch'"
       [class.touch]="size() === 'touch'"
       [id]="triggerId"
       [disabled]="isDisabled()"

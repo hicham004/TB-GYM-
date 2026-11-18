@@ -896,6 +896,8 @@ describe('TrainingProgram', () => {
       const carryOn = problem?.querySelector('a');
       expect(textOf(carryOn)).toBe('Carry on');
       expect(carryOn?.getAttribute('href')).toBe('/training/today');
+      // A thumb's size on the client's phone (T5b, X8).
+      expect(carryOn?.classList).toContain('tb-button--touch');
       expect(host.querySelectorAll('.own-problem')).toHaveLength(1);
       expect(navigate).not.toHaveBeenCalled();
       expect(

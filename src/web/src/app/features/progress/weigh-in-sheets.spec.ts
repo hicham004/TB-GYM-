@@ -120,6 +120,33 @@ describe('Log weight', () => {
     expect(recordWeight).toHaveBeenCalledWith('client-9', expect.objectContaining({ value: 81 }));
   });
 
+  it('tells the box the most the server takes, in the unit chosen, as the words do (T5b, X9)', async () => {
+    const { fixture, host } = await render(LogWeight, {});
+    const box = host.querySelector<HTMLInputElement>('input[name="value"]')!;
+    expect(box.max).toBe('500');
+    expect(box.min).toBe('0');
+
+    choose(host, 'lb');
+    await settle(fixture);
+    expect(box.max).toBe('1102.3');
+    fill(host, 'Weight', '1200');
+    await settle(fixture);
+    press(host, 'Save weight');
+    await settle(fixture);
+    expect(textOf(host)).toContain('Weight has to be between 44.1 and 1,102.3 lb.');
+  });
+
+  it('draws the box a thumb’s size for the client, and the standard size for a coach (T5b, X8)', async () => {
+    const { host } = await render(LogWeight, {});
+    expect(host.querySelector('input[name="value"]')!.classList).toContain('tb-control--touch');
+
+    TestBed.resetTestingModule();
+    const { host: coachHost } = await render(LogWeight, { audience: coach, clientId: 'client-9' });
+    const coachBox = coachHost.querySelector('input[name="value"]')!;
+    expect(coachBox.classList).toContain('tb-control');
+    expect(coachBox.classList).not.toContain('tb-control--touch');
+  });
+
   it('says in words what is wrong before anything is sent, and sends nothing', async () => {
     const recordWeight = vi.fn(() => of(observation()));
     const { fixture, host } = await render(LogWeight, {}, { recordWeight });
@@ -268,6 +295,15 @@ function field(host: HTMLElement) {
 
 describe('Correct weight', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('gives "Something else" the size of the boxes above it, a thumb’s for the client (T5b)', async () => {
+    const { fixture, host } = await render(CorrectWeight, { row: row() }, {});
+    expect(field(host).classList).toContain('tb-control--touch');
+    expect(field(host).max).toBe('500');
+    choose(host, 'Something else');
+    await settle(fixture);
+    expect(host.querySelector('textarea')!.classList).toContain('tb-control--touch');
+  });
 
   it('starts from the number that was typed and asks what was wrong', async () => {
     const { host } = await render(CorrectWeight, { row: row() }, {});

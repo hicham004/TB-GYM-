@@ -94,6 +94,11 @@ export const SHEET_STYLES = `
     grid-template-columns: minmax(0, 1fr) minmax(0, 10rem);
   }
 
+  /* A client's 48 px box (T5b) and the 40 px unit beside it share a middle line. */
+  .value-unit:has(> .tb-control--touch) {
+    align-items: center;
+  }
+
   @media (max-width: 26rem) {
     .value-unit {
       grid-template-columns: minmax(0, 1fr);

@@ -26,6 +26,7 @@ import {
   reasonPicks,
   reasonValue,
   weightErrors,
+  weightRange,
   type ReasonPick,
 } from './progress-entries.models';
 
@@ -53,6 +54,7 @@ const MASS_UNITS: readonly SegmentOption[] = [
       <app-field
         [label]="weightLabel"
         [errors]="shows('value', weightIssues()) ? weightIssues() : null"
+        [density]="density()"
       >
         <div class="value-unit">
           <input
@@ -62,6 +64,7 @@ const MASS_UNITS: readonly SegmentOption[] = [
             inputmode="decimal"
             step="any"
             min="0"
+            [max]="weightMax()"
             [value]="value() ?? ''"
             (input)="value.set(numberOrNull($any($event.target).valueAsNumber))"
             (blur)="attempt.touch('value')"
@@ -85,6 +88,7 @@ const MASS_UNITS: readonly SegmentOption[] = [
         (touched)="attempt.touch('day')"
       />
       <app-reason-picker
+        [density]="density()"
         [label]="reasonLabel"
         [picks]="picks()"
         [errors]="shows('reason', reasonIssues()) ? reasonIssues() : null"
@@ -184,6 +188,8 @@ export class CorrectStart extends EntrySheet {
   protected readonly savedDay = computed(() => this.longDay(this.start().date));
   protected readonly picks = computed(() => reasonPicks('start', this.audience()));
   protected readonly weightIssues = computed(() => weightErrors(this.value(), this.unit()));
+  /** The most the server takes in the unit chosen, the number the words say too (T5b, X9). */
+  protected readonly weightMax = computed(() => weightRange(this.unit()).high);
   protected readonly dayIssues = computed(() => {
     const issues = dayErrors(this.day(), this.today(), 'weighed');
     if (issues.length > 0 || this.weightIssues().length > 0) return issues;

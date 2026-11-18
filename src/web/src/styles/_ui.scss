@@ -359,6 +359,14 @@
   padding-inline: var(--space-8);
 }
 
+// Touch (T5b, X8): a box on a client's phone screen. 16 px text, below which an iPhone zooms into the
+// box it focuses, and 48 px high. Only this class changes; the tokens stay, as every coach table reads them.
+.tb-control--touch {
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line-height);
+  min-block-size: var(--control-height-48);
+}
+
 .tb-control::placeholder {
   color: var(--color-text-secondary);
   opacity: 1;

@@ -95,7 +95,8 @@ export interface ModalData {
         <span aria-hidden="true">&times;</span>
       </button>
     </div>
-    <div #body class="tb-modal__body">
+    <!-- A body that scrolls is reachable by the keyboard, though it may hold only words (T5b, at 200% text). -->
+    <div #body class="tb-modal__body" [attr.tabindex]="scrolls() ? 0 : null">
       <ng-container
         [ngTemplateOutlet]="data.content"
         [ngTemplateOutletContext]="{ $implicit: dialogRef }"
@@ -317,6 +318,8 @@ export class ModalSurface {
   protected readonly footer = computed(() => this.footers().at(-1) ?? null);
   /** The body can still scroll down, so the footer lifts off it. */
   protected readonly moreBelow = signal(false);
+  /** The body holds more than it shows, so the keyboard can reach it to scroll (WCAG 2.1.1). */
+  protected readonly scrolls = signal(false);
   /**
    * The content's own injector holds the footer slot and nothing else, so every other token is still
    * found where the content was declared, never in the overlay.
@@ -337,9 +340,13 @@ export class ModalSurface {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       if (typeof IntersectionObserver === 'undefined') return;
+      const body = this.body().nativeElement;
       const observer = new IntersectionObserver(
-        (entries) => this.moreBelow.set(!entries[entries.length - 1].isIntersecting),
-        { root: this.body().nativeElement },
+        (entries) => {
+          this.moreBelow.set(!entries[entries.length - 1].isIntersecting);
+          this.scrolls.set(body.scrollHeight > body.clientHeight + 1);
+        },
+        { root: body },
       );
       observer.observe(this.end().nativeElement);
       destroyRef.onDestroy(() => observer.disconnect());

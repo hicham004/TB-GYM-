@@ -1518,7 +1518,9 @@ test.describe('A workout of one’s own (N9b3)', () => {
 
       // Finishing with nothing logged is asked about in its own words: no discard exists.
       await page.getByRole('button', { name: 'Finish workout' }).click();
-      const question = page.locator('.finish-confirmation');
+      // The kit's dialog (T5b, E14): named by its question, and focus is inside it.
+      const question = page.getByRole('dialog', { name: 'Finish workout?' });
+      await expect(question.getByRole('heading', { name: 'Finish workout?' })).toBeFocused();
       await expect(question).toContainText(
         'Nothing is logged yet. If you finish now, this workout stays in your history with no sets, and you can’t change it afterwards.',
       );

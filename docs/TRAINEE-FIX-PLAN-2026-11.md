@@ -838,6 +838,24 @@ Previous, Finish (`finish-quiet` while a next exercise exists or the workout is 
 For T5b: the inline `.finish-confirmation` is unchanged (item 12), and the "Workout started." pill still draws over the
 sets (item 8; the live pass's axe caught its contrast mid-fade on a coach's client's player).
 
+**As built, T5b** (18 November 2026), for later rows. Items 8 to 15, web only, every one reaching a coach's client's player
+too. `say(text, quiet)` puts "Workout started." in the live region as a `tb-visually-hidden` span, and the pinned region
+stays in the tree while empty. The wake lock is asked for at the end of `load()`, in `selectWorkout` and on coming back,
+whenever the shown workout is in progress and no lock is held unreleased; one ask at a time; a lock arriving late, or a
+workout shown that is not running, gives it back (`releaseScreen`). The swipe keeps its touch's origin (`touchOrigin`) and
+needs 70 px sideways and more across than down. "Finish workout?" goes through `ask()`, whose dialog the page now keeps
+(`questionRef`) and closes on a space switch or when the page goes; the workout finished is the one shown once answered.
+`loadUnitOf(set)` and `keepsLoggedUnit` (`workout-set-drafts.ts`): a set logged with a load keeps its unit when edited
+(caption, step, what ✓ sends), and `withWorkoutUnit` relabels a logged set only when it holds no load. × reads
+`router.currentNavigation().previousNavigation` while the player is built (`player-close.ts`): Training or the exercise
+page, else Today, and Today again after a space switch. The kit: `FieldDensity` `'touch'` (`.tb-control--touch`, 16 px,
+48 px; `app-select` takes it too), `UiConfirm`'s `size`; `EntrySheet.density` is `touch` outside the coach's audience and
+`ReasonPicker` takes a `density`; `weightRange(unit)` gives Log weight, Correct weight and Correct start their `max`, and
+Your maxes binds `TRAINEE_MAX_LIMIT`. The player's boxes have `name` and `autocomplete="off"`. A kit modal's body takes
+`tabindex="0"` while it scrolls (`ModalSurface.scrolls`), as "Finish workout?" does at 200% text on a phone. In the live
+pass Chrome's accessibility tree read the load box as 0 to 2000 and Log weight's as 0 to 500, so no "maximum of 0"; no
+iPhone or VoiceOver was used, and items 9 and 14 are proven in Chromium only (the wake lock through a stub).
+
 ### T6 · Small fixes on Today, the picker, the library and Progress
 
 **Fixes** V1, V4, V6, V9, X5, SR5, and the second review's rows on the library tile and on Today at enlarged
@@ -2473,6 +2491,29 @@ Rows add their lines here: the row, the question, what was built, the other way,
 - **T5a · "Same as set 1" only for an exact copy.** Built: the line says it while the boxes hold the set above's reps,
   weight and unit; a set whose copy lost its weight to another unit (reps only) reads "Last time —". The other way:
   "Same as set 1" for a part copy too. Recommendation: keep; the line then never claims what the boxes do not hold.
+- **T5b · a logged set's unit when it is edited.** The row captions a logged set's box from its own unit. Built: a set
+  logged with a load keeps that unit when edited, in its caption, its ± step and what ✓ sends, so the workout's kg or lb no
+  longer changes it and a load logged in the wrong unit is corrected as a number in that unit; a set logged with reps
+  alone has no unit of its own, and a load typed into it follows the workout's choice. This changes coaches' clients'
+  player too. The other way: an edit takes the workout's unit and the caption turns with the first key. Recommendation:
+  keep; nothing is converted, and T9b's correction of a finished workout can carry a unit if testers ask for one.
+- **T5b · where the thumb sizes go.** The row names the kit's touch field, the picker's Done, Try again and Show more
+  exercises, Training's Carry on and the confirm dialog's buttons on client screens, with Progress's sheets touch only
+  outside the coach's view. Built: the touch field on every box of Progress's sheets on the client's side (weight,
+  measurements, the start weight, "Something else") and on Your maxes; 48 px answers in the dialogs of the player,
+  Training, TB Gym's programs, My profile and Progress on the client's side; both of the picker's Try again buttons. Not
+  built: the boxes of other client screens (My profile's sheets, check-in, nutrition, messages), and the dialogs of the
+  screens coaches share (Password and security, Notifications, the intake), which keep 14 px text, so an iPhone still
+  zooms there. The other way: every box a client types in, now. Recommendation: give the rest to T6 or T24, screen by
+  screen, as it needs each screen's coach and client split.
+- **T5b · where × goes, and its words.** Built: back to Training, its address as it was, or to the exercise page the
+  player was opened from, read when the player opens; from Today, any other page, a reload, a link or after a space
+  switch, to Today as before. Its words for a screen reader: "Back to Training", "Back to the exercise", "Back to
+  Today". The finish screen's Back to Today is unchanged. The other way: the browser's Back, which leaves a reloaded
+  player nowhere to go. Recommendation: keep.
+- **T5b · the weight box's most on the two correction sheets too.** The row binds `max` on Log weight and Your maxes.
+  Built: also on Correct weight and Correct start, the same box with the same words. The measurement boxes keep no
+  `max`. The other way: the two sheets named only. Recommendation: keep.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

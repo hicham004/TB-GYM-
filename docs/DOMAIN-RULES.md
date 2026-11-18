@@ -1237,7 +1237,9 @@ once chosen (CLI-017), else on neither (TRN-016). The first unit a person picks 
 account never chose one is also saved as the account's; a workout of one's own never pins the account's
 unit, so an exercise last done in pounds still opens in pounds. Choosing a unit is not an edit (audit A4, CLIENT-1): a load the client typed keeps its
 number and takes the unit chosen, and a set not touched starts again where this rule starts it in that
-unit, the coach's load only when written in it, else last time's on the set in it, else empty. Kilograms
+unit, the coach's load only when written in it, else last time's on the set in it, else empty. A logged set
+keeps the unit it was logged in when it is edited (trainee fix plan T5b): its box, its step and what ✓ sends
+stay in that unit whatever the workout's choice. Kilograms
 and pounds are never converted, so choosing back brings the coach's number back; the player says when the
 coach's loads are in the other unit, every load names its unit, and the choice holds for that workout
 through every reload. Last time's set stays beside each set on a phone too. Web only: the server records

@@ -59,6 +59,13 @@ import { Control, Field } from './field';
     <app-field label="Nickname">
       <input appControl type="text" name="nickname" [(ngModel)]="nickname" />
     </app-field>
+    <app-field label="Body weight" density="touch">
+      <div class="value-unit">
+        <input appControl type="number" name="weight" />
+      </div>
+    </app-field>
+    <label for="reps-alone">Reps</label>
+    <input appControl id="reps-alone" type="number" density="touch" />
   `,
 })
 class Host {
@@ -180,6 +187,22 @@ describe('app-field with appControl', () => {
     expect(equipment.classList).toContain('tb-control--compact');
     expect(equipment.classList).toContain('tb-select');
     expect(field(host, 'Exercise name').classList).not.toContain('tb-control--compact');
+  });
+
+  it('gives a client screen’s box a thumb’s size, nested or standalone, and no other density (T5b)', async () => {
+    const { host } = await render();
+    const weight = field(host, 'Body weight');
+
+    expect(weight.classList).toContain('tb-control');
+    expect(weight.classList).toContain('tb-control--touch');
+    expect(weight.classList).not.toContain('tb-control--compact');
+    // The label stays the field's own; only the box grows.
+    expect(weight.closest('app-field')?.classList).not.toContain('tb-field--compact');
+    expect(query(host, '#reps-alone').classList).toContain('tb-control--touch');
+    expect(field(host, 'Exercise name').classList).not.toContain('tb-control--touch');
+    expect(field<HTMLSelectElement>(host, 'Equipment').classList).not.toContain(
+      'tb-control--touch',
+    );
   });
 
   it('leaves reactive-forms binding, dirty and touched state to the native control', async () => {

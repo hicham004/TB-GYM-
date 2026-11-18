@@ -1010,6 +1010,9 @@ describe('HousePrograms', () => {
       const squat = field(sheet, 'Back squat');
       expect(squat.value).toBe('140');
       expect(squat.getAttribute('inputmode')).toBe('decimal');
+      // The most the words allow, in the program's unit, and a thumb's box (T5b, X8 and X9).
+      expect(squat.max).toBe('500');
+      expect(squat.classList).toContain('tb-control--touch');
       expect(field(sheet, 'Bench press').value).toBe('');
       expect([...sheet.querySelectorAll('.unit')].map(textOf)).toEqual(['kg', 'kg']);
       expect(sheet.querySelector('app-segmented-control')).toBeNull();
