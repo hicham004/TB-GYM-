@@ -638,6 +638,13 @@ function Get-Untracked {
         ForEach-Object { $_.Substring(3) }
 }
 
+# True when a commit message has a line that credits a co-author or a tool (one once needed a history
+# rewrite). Only a line that begins with the words counts: "the web client is regenerated with ..."
+# inside a sentence stopped T2b's push for nine hours (2026-11-18).
+function Test-AttributionLine([string]$Messages) {
+    return $Messages -match '(?im)^\s*co-authored-by:|^[^\p{L}\p{N}\r\n]*generated with\b'
+}
+
 function Get-PlanRows {
     $inStatus = $false
     foreach ($line in ([IO.File]::ReadAllText($planPath, $utf8) -split "`r?`n")) {
@@ -1101,7 +1108,7 @@ function Invoke-Step($Row, [string]$ResumeId = '', [string]$FirstPrompt = '') {
         $commits = @(Invoke-Git log --oneline --no-decorate ('{0}..HEAD' -f $headBefore))
         # A co-author line once needed a history rewrite; catch it before anything is pushed.
         $messages = @(Invoke-Git log --format=%B ('{0}..HEAD' -f $headBefore)) -join "`n"
-        if ($messages -match '(?im)^\s*co-authored-by:|generated with') {
+        if (Test-AttributionLine $messages) {
             $problems.Add('a commit message has a co-author or "Generated with" line; reword it before pushing')
         }
     }
