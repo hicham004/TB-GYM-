@@ -50,7 +50,7 @@ runner passes over them, and the owner opens a group by saying so.
 | T2c | The coach's sign-up through the same door | D19: the same fix for the coaches' form. | Done · 2026-11-18 · bd7a1d3; five lines added to section 3 |
 | T3a | One reader, true words · the server and the one read: the profile read once, Try again, the space's mark, `/me/coach`, the notices | Split from T3 by its chat (2026-11-18). D6 and D11 are T3b's. | Done · 2026-11-18 · c8eb6e9; six lines added to section 3 |
 | T3b | One reader, true words · the words on screen | D6: TB Gym's coach may open what a trainee logs, and the trainee is told. D11: the note in a workout is a note to self. | Done · 2026-11-18 · cc46e8d; ten lines added to section 3 |
-| T4a | The first run, the unit asked once, the public page · the server: the unit's moment, the load check, the empty library | Split from T4 by its chat (2026-11-18). L2, L3. D7 and every screen are T4b's. | Open |
+| T4a | The first run, the unit asked once, the public page · the server: the unit's moment, the load check, the empty library | Split from T4 by its chat (2026-11-18). L2, L3. D7 and every screen are T4b's. | Done · 2026-11-18 · ed7091d; two lines added to section 3 |
 | T4b | The first run, the unit asked once, the public page · on screen | D7: one quiet link on the homepage and on sign-in. Left out: pictures on the public page, and "days a week". | Open |
 | T5 | The player's basics | | Open |
 | T6 | Small fixes on Today, the picker, the library and Progress | | Open |
