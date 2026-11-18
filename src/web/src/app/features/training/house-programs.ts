@@ -16,7 +16,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiClient } from '../../core/api/api-client';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
@@ -92,7 +92,7 @@ interface FreeOffer {
 export class HousePrograms extends GuardedSheets {
   private readonly api = inject(HouseProgramsApi);
   private readonly housePlans = inject(HousePlansApi);
-  private readonly profiles = inject(ApiClient);
+  private readonly self = inject(ClientSelfStore);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
   private readonly tenants = inject(TenantStore);
@@ -390,15 +390,13 @@ export class HousePrograms extends GuardedSheets {
     }
   }
 
-  /** Whether Max coaches the trainee today, from their own profile; a failure keeps Free's words. */
+  /**
+   * Whether Max coaches the trainee today, asked on each read of the page (and after a write) through the
+   * space's shared read of their profile (T3); a failure keeps Free's words.
+   */
   private async readCoached(owner: TenantOperation): Promise<boolean | null> {
-    try {
-      const self = await owner.wait(firstValueFrom(this.profiles.getSelfProfile()));
-      return self.coachedByTheHouse === true;
-    } catch {
-      owner.check();
-      return null;
-    }
+    const self = await owner.wait(this.self.refresh());
+    return self === null ? null : self.coachedByTheHouse === true;
   }
 
   /**

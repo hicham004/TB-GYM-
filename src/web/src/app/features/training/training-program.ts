@@ -17,6 +17,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
@@ -82,11 +83,13 @@ const HISTORY_PREVIEW = 4;
 })
 export class TrainingProgram {
   private readonly api = inject(ApiClient);
+  private readonly self = inject(ClientSelfStore);
   private readonly ownApi = inject(OwnWorkoutApi);
   private readonly access = inject(ClientAccessStore);
   private readonly tenants = inject(TenantStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly sheets = inject(UiSheet);
   private readonly shareSheet = viewChild.required<TemplateRef<unknown>>('shareSheet');
   private readonly dialogs = inject(UiDialog);
@@ -227,6 +230,21 @@ export class TrainingProgram {
 
   protected retryProgram(): void {
     void this.loadProgram();
+  }
+
+  /**
+   * Try again after the profile could not be read (T3): the program and the profile are read again, and focus
+   * moves to the page's heading, or to Try again when it failed once more.
+   */
+  protected async retryProfile(): Promise<void> {
+    this.profile.set(null);
+    await this.loadProgram();
+    setTimeout(() => {
+      const again = this.host.nativeElement.querySelector<HTMLElement>(
+        '[data-profile-failed] button',
+      );
+      (again ?? this.heading()?.nativeElement)?.focus({ preventScroll: true });
+    });
   }
 
   /** Reads the finished program's facts, then opens the card in a sheet to see before sharing. */
@@ -383,13 +401,10 @@ export class TrainingProgram {
     });
   }
 
+  /** Asked on each visit through the space's shared read (T3); a Max trainee is still a trainee here. */
   private async readProfile(): Promise<'trainee' | 'coached' | 'unknown'> {
-    try {
-      const self = await firstValueFrom(this.api.getSelfProfile());
-      return self.selfDirected === true ? 'trainee' : 'coached';
-    } catch {
-      return 'unknown';
-    }
+    const voice = voiceOf(await this.self.refresh());
+    return voice === 'unknown' ? 'unknown' : voice === 'client' ? 'coached' : 'trainee';
   }
 
   /**

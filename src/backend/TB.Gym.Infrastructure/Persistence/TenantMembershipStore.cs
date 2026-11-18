@@ -22,7 +22,8 @@ internal sealed class TenantMembershipStore(GymDbContext dbContext) : ITenantMem
                 membership.Role,
                 tenant.BrandColor,
                 tenant.AccentColor,
-                tenant.LogoMediaAssetId))
+                tenant.LogoMediaAssetId,
+                tenant.IsHouse))
             .ToListAsync(cancellationToken);
 
     public Task<TenantMembership?> FindActiveAsync(

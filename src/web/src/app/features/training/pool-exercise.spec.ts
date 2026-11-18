@@ -284,9 +284,47 @@ describe('PoolExercise, one exercise of TB Gym’s pool (notes plan N9b4)', () =
           getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 }))),
         },
       });
-      // Who reads couldn't be read: the page all the same, with nothing offered.
+      // Who reads couldn't be read: the page all the same, with nothing offered but a way to ask again.
       expect(textOf(unknown.host.querySelector('h1'))).toBe('Walking lunge');
       expect(action(unknown.host)).toBeNull();
+      expect(textOf(unknown.host.querySelector('[data-self-failed] [role="alert"]'))).toBe(
+        'We couldn’t check if you can start a workout here.',
+      );
+    });
+
+    it('asks who reads again on Try again, offers what it says, and moves focus to it (T3)', async () => {
+      let fails = true;
+      const getSelfProfile = vi.fn(() =>
+        fails
+          ? throwError(() => new HttpErrorResponse({ status: 503 }))
+          : of(finishedProfile({ selfDirected: true })),
+      );
+      const { host, pool, settle } = await render({ api: { getSelfProfile } });
+      expect(action(host)).toBeNull();
+
+      fails = false;
+      press(host.querySelector('[data-self-failed]')!, 'Try again');
+      await settle();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(getSelfProfile).toHaveBeenCalledTimes(2);
+      // Only who reads is asked again: the exercise stays as it was drawn.
+      expect(pool.get).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('[data-self-failed]')).toBeNull();
+      expect(action(host)).not.toBeNull();
+      expect(document.activeElement).toBe(action(host));
+    });
+
+    it('keeps saying it couldn’t check when Try again fails too', async () => {
+      const getSelfProfile = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+      const { host, settle } = await render({ api: { getSelfProfile } });
+
+      press(host.querySelector('[data-self-failed]')!, 'Try again');
+      await settle();
+
+      expect(getSelfProfile).toHaveBeenCalledTimes(2);
+      expect(host.querySelector('[data-self-failed] [role="alert"]')).not.toBeNull();
+      expect(action(host)).toBeNull();
     });
 
     it('starts a workout with the token read first, adds the exercise with one empty set, then opens the player on it', async () => {

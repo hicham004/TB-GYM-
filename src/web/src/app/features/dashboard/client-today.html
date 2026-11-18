@@ -26,7 +26,7 @@
               <img [src]="logo" alt="" width="48" height="48" (error)="brand.logoFailed()" />
             </span>
           } @else {
-            <app-avatar initials="TB" presentation="mobile-account" />
+            <app-avatar [initials]="brand.mark()" presentation="mobile-account" />
           }
           <span class="tb-visually-hidden" i18n>Self-directed · {{ brand.name() }}</span>
           <span class="today-self" aria-hidden="true"
@@ -177,7 +177,9 @@
           startCard()
         "
         [attr.aria-labelledby]="
-          !trainingLoading() && !error() && current ? 'today-training-heading' : null
+          !trainingLoading() && !error() && !profileFailed() && current
+            ? 'today-training-heading'
+            : null
         "
       >
         @if (trainingLoading()) {
@@ -187,7 +189,8 @@
             <span class="bar bar-long" aria-hidden="true"></span>
             <span class="bar bar-mid" aria-hidden="true"></span>
           </div>
-        } @else if (error()) {
+        } @else if (error() || profileFailed()) {
+          <!-- The day, or the profile that decides what nothing assigned means (T3), could not be read. -->
           <p role="alert" i18n>Couldn’t load today. Try again to check your workout.</p>
           <button appButton type="button" variant="outlined" size="touch" (click)="retry()" i18n>
             Retry
@@ -476,11 +479,6 @@
                   No workouts yet
                 </h2>
                 <p data-self-directed i18n>Your workouts will start here.</p>
-              } @else if (selfUnknown()) {
-                <!-- The profile could not say whether a coach is there: a line true for anyone. -->
-                <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
-                  No workouts yet
-                </h2>
               } @else {
                 <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
                   Nothing assigned yet

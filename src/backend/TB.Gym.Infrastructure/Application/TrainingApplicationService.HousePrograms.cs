@@ -411,7 +411,7 @@ internal sealed partial class TrainingApplicationService
         {
             return (Conflict(
                 HouseProgramCodes.DoesNotFit,
-                coverage.Decision.Reason ?? "This program does not fit inside your pass."), false);
+                coverage.Decision.Reason ?? "This program does not fit inside your plan."), false);
         }
 
         var (mesocycle, _) = await AddMesocycleSnapshotAsync(
@@ -542,8 +542,8 @@ internal sealed partial class TrainingApplicationService
             return Refuse(
                 HouseProgramCodes.DoesNotFit,
                 weeks * 7 > passDays
-                    ? $"This block runs {weeks} weeks, longer than your pass, so it can't start under it."
-                    : $"This block runs {weeks} weeks and your pass ends on {HouseProgramRules.Day(pass.EndDateExclusive.AddDays(-1))}, so the last day to start it was {HouseProgramRules.Day(lastStartDay!.Value)}. Start it under your next pass.");
+                    ? $"This block runs {weeks} weeks, longer than your plan, so it can't start on it."
+                    : $"This block runs {weeks} weeks and your Pro+ plan ends on {HouseProgramRules.Day(pass.EndDateExclusive.AddDays(-1))}, so the last day to start it was {HouseProgramRules.Day(lastStartDay!.Value)}. Start it on your next plan.");
         }
 
         if (missing.Count > 0)

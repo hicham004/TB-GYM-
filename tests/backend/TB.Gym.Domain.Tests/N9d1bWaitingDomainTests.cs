@@ -311,13 +311,14 @@ public sealed class N9d1bWaitingDomainTests
                 "Your coaching space will give you a new coach and tell you when it does. Your plan and history stay as they are."),
             Resolve(CommercialNotificationKind.CoachDeparted));
         // A self-directed trainee trains as their own coach (CLI-026): what changed is who on the team sees their training.
+        // Version 2 since trainee plan T3: the team is TB Gym's.
         Assert.AreEqual(
             new NotificationTemplate(
                 "workspace.trainee-staff-changed",
-                1,
+                2,
                 "en",
                 "Who can see your training changed",
-                "Another member of your coaching space's team can now see your training and progress. Your plan and history stay as they are."),
+                "Someone else on TB Gym's team can now see your training and progress. Your plan and history stay as they are."),
             Resolve(CommercialNotificationKind.TraineeStaffChanged));
         Assert.AreEqual(
             new NotificationTemplate(

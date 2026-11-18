@@ -132,13 +132,27 @@
           </button>
         </app-empty-state>
       } @else if (profile() === 'unknown') {
-        <!-- The profile could not say whether a coach is there: a line true for anyone. -->
-        <app-empty-state
-          heading="No workouts yet"
-          i18n-heading
-          description="Your workouts will start here."
-          i18n-description
-        />
+        <!-- Who asks could not be read (T3): nothing is offered on a guess, and Try again asks again. -->
+        <div role="alert" data-profile-failed>
+          <app-empty-state
+            heading="Your workout couldn’t be loaded"
+            i18n-heading
+            description="Nothing you logged is lost."
+            i18n-description
+          >
+            <button
+              appButton
+              type="button"
+              size="touch"
+              empty-state-action
+              data-retry-profile
+              (click)="retryProfile()"
+              i18n
+            >
+              Try again
+            </button>
+          </app-empty-state>
+        </div>
       } @else if (!upcoming()?.hasAssignedProgram) {
         <app-empty-state
           heading="Nothing assigned yet"

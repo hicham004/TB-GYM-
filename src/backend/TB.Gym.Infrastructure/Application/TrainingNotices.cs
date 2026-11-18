@@ -10,7 +10,8 @@ namespace TB.Gym.Infrastructure.Application;
 /// </summary>
 /// <remarks>
 /// A notice about weeks is keyed by the change that caused it, so one change makes one notice.
-/// A note's notice is keyed by the note.
+/// A note's notice is keyed by the note. <c>toTrainee</c> records that the client is a trainee whom nobody coaches
+/// (CLI-026), who hears the notice in TB Gym's words (NOT-006); the caller decides it now, as the notice is queued.
 /// </remarks>
 internal static class TrainingNotices
 {
@@ -21,6 +22,7 @@ internal static class TrainingNotices
         Guid clientUserId,
         Guid clientProfileId,
         Guid mesocycleId,
+        bool toTrainee,
         DateTimeOffset now) =>
         WorkspaceRelationshipNotices.ScheduleInApp(
             dbContext,
@@ -29,7 +31,11 @@ internal static class TrainingNotices
             clientUserId,
             mesocycleId,
             CommercialNotificationKind.ProgramAssigned,
-            WorkspaceRelationshipNotices.Payload(new TrainingNotificationPayload(clientProfileId, mesocycleId, [])),
+            WorkspaceRelationshipNotices.Payload(new TrainingNotificationPayload(
+                clientProfileId,
+                mesocycleId,
+                [],
+                TraineeWording: toTrainee)),
             $"program-assigned:{mesocycleId:N}:v1",
             now);
 
@@ -69,6 +75,8 @@ internal static class TrainingNotices
     /// <summary>
     /// A note on a workout, to the other side: a coach's note to the client, a client's note to the
     /// coach who has the client. <paramref name="recipientUserId"/> decides which.
+    /// <paramref name="toTrainee"/> is read only for a note from staff, which a trainee whom nobody coaches hears from
+    /// TB Gym.
     /// </summary>
     public static void WorkoutNote(
         GymDbContext dbContext,
@@ -81,6 +89,7 @@ internal static class TrainingNotices
         Guid sessionId,
         Guid workoutExecutionId,
         Guid noteId,
+        bool toTrainee,
         DateTimeOffset now) =>
         WorkspaceRelationshipNotices.ScheduleInApp(
             dbContext,
@@ -94,7 +103,8 @@ internal static class TrainingNotices
                 mesocycleId,
                 [],
                 sessionId,
-                workoutExecutionId)),
+                workoutExecutionId,
+                TraineeWording: fromCoach && toTrainee)),
             $"{(fromCoach ? "coach-workout-note" : "client-workout-note")}:{noteId:N}:v1",
             now);
 }

@@ -769,7 +769,7 @@ describe('TrainingProgram', () => {
         getMyTrainingProgram: noProgram(),
         getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 }))),
       });
-      expect(unknown.read()).toContain('No workouts yet');
+      expect(unknown.read()).toContain('We couldn’t load your training.');
       expect(unknown.host.querySelector('[data-browse-pool]')).toBeNull();
     });
 
@@ -998,15 +998,22 @@ describe('TrainingProgram', () => {
       expect(host.querySelector('a[data-house-programs]')).not.toBeNull();
     });
 
-    it('says only No workouts yet when the profile cannot be read, with nothing to start', async () => {
-      const { host, read, textOf } = await render({
+    it('says it couldn’t load the training when the profile cannot be read, starts nothing, and Try again reads it (T3)', async () => {
+      let fails = true;
+      const getSelfProfile = vi.fn(() =>
+        fails
+          ? throwError(() => new HttpErrorResponse({ status: 503 }))
+          : of(finishedProfile({ selfDirected: true })),
+      );
+      const { host, read, textOf, settle, client } = await render({
         getMyTrainingProgram: noProgram(),
-        getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 }))),
+        getSelfProfile,
       });
 
-      const empty = host.querySelector('app-empty-state')!;
-      expect(textOf(empty.querySelector('h2'))).toBe('No workouts yet');
-      expect(textOf(empty.querySelector('p'))).toBe('Your workouts will start here.');
+      const failed = host.querySelector('[data-profile-failed]')!;
+      expect(failed.getAttribute('role')).toBe('alert');
+      expect(textOf(failed.querySelector('p'))).toBe('We couldn’t load your training.');
+      expect(read()).not.toContain('No workouts yet');
       expect(host.querySelector('[data-start-own]')).toBeNull();
       expect(host.querySelector('[data-start-from]')).toBeNull();
       expect(read()).not.toContain('Nothing assigned yet');
@@ -1015,6 +1022,14 @@ describe('TrainingProgram', () => {
       expect(host.querySelector('a[href="/messages"]')).toBeNull();
       // The finished workouts stand.
       expect(host.querySelectorAll('.history-item')).toHaveLength(2);
+
+      fails = false;
+      press(failed as HTMLElement, 'Try again');
+      await settle();
+      expect(getSelfProfile).toHaveBeenCalledTimes(2);
+      expect(client.getMyTrainingProgram).toHaveBeenCalledTimes(2);
+      expect(host.querySelector('[data-profile-failed]')).toBeNull();
+      expect(host.querySelector('[data-start-own]')).not.toBeNull();
     });
 
     it('asks again in another workspace, where a coach’s client finds nothing to start', async () => {
@@ -1271,21 +1286,16 @@ describe('TrainingProgram', () => {
       });
     });
 
-    it('keeps the coach in Do it now’s words when the profile cannot say who reads', async () => {
-      const { host, settle, textOf } = await render({
+    it('draws no program on a guess when the profile cannot say who reads, so Do it now names nobody (T3)', async () => {
+      const { host, textOf } = await render({
         getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 }))),
       });
 
-      host.querySelector<HTMLButtonElement>('#week-row-2 .week-row')!.click();
-      await settle();
-      host.querySelector<HTMLButtonElement>('#week-2 button.do-now')!.click();
-      await settle();
-
-      expect(textOf(dialog())).toContain(
-        'It was planned for Thu 24 Sep. Done now, it counts as done late, and your coach sees that.',
+      expect(textOf(host.querySelector('[data-profile-failed] p'))).toBe(
+        'We couldn’t load your training.',
       );
-      press(dialog()!, 'Not now');
-      await settle();
+      expect(host.querySelector('.hero')).toBeNull();
+      expect(host.querySelector('button.do-now')).toBeNull();
     });
 
     it('says a program whose plan stopped has its sessions closed, and offers nothing new to start', async () => {

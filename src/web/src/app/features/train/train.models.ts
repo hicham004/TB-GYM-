@@ -64,18 +64,13 @@ export function weekdayOf(day: string | null, locale: string): string | null {
 }
 
 /**
- * The person's membership of TB Gym's own space, by the name the status read gives it: the one Client
- * membership so named, else the one membership so named (the house's staff), else none, since a coach's
- * space may carry the same name and the server names no id.
+ * The person's membership of TB Gym's own space, as the server marks it (`isHouse`, T3), never by its
+ * name: a coach's space may carry the same one. There is one house, and one membership in it at most.
  */
 export function houseMembership(
   memberships: readonly TenantMembership[],
-  name: string | null,
 ): TenantMembership | undefined {
-  if (!name) return undefined;
-  const named = memberships.filter((membership) => membership.tenantName === name);
-  const clients = named.filter((membership) => membership.role === 'Client');
-  return clients.length === 1 ? clients[0] : named.length === 1 ? named[0] : undefined;
+  return memberships.find((membership) => membership.isHouse === true);
 }
 
 /** "Sign-up is full for this week. It opens again on Monday." */

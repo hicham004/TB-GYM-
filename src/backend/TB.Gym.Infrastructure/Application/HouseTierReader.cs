@@ -93,6 +93,16 @@ internal sealed class HouseTierReader(
         isSelfDirected &&
         HouseTierRule.CoachesTheTrainee(await TierAsync(clientProfileId, cancellationToken));
 
+    /// <summary>
+    /// Whether nobody coaches this client today (CLI-026): a self-directed trainee whom Max does not coach, who has no
+    /// coach to be named or to speak in their notices (NOT-006). False, with nothing read, for anyone not self-directed.
+    /// </summary>
+    public async Task<bool> UncoachedTraineeAsync(
+        Guid clientProfileId,
+        bool isSelfDirected,
+        CancellationToken cancellationToken) =>
+        isSelfDirected && !await CoachedOnMaxAsync(clientProfileId, isSelfDirected: true, cancellationToken);
+
     private static bool Excluded(IReadOnlyList<FeatureAccessDecision> decisions) =>
         decisions.Any(decision => decision.Reason is
             FeatureAccessReason.MembershipInactive or

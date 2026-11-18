@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   signal,
   untracked,
@@ -12,6 +13,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import type { OwnWorkoutView, PoolExerciseView } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
@@ -60,6 +62,8 @@ export class PoolExercise {
   private readonly pool = inject(ExercisePoolApi);
   private readonly ownApi = inject(OwnWorkoutApi);
   private readonly api = inject(ApiClient);
+  private readonly self = inject(ClientSelfStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -78,6 +82,9 @@ export class PoolExercise {
   private readonly closedReason = signal('');
   /** A trainee of TB Gym's own space, who alone is offered a workout here (N9b3); null until read. */
   private readonly selfDirected = signal<boolean | null>(null);
+  /** Who reads could not be read (T3): the page says so where the action would be, and asks again. */
+  protected readonly selfFailed = signal(false);
+  protected readonly checking = signal(false);
   /** Today's unfinished workout of one's own: null when there is none, undefined until Today is read. */
   private readonly unfinished = signal<OwnWorkoutView | null | undefined>(undefined);
   protected readonly working = signal(false);
@@ -110,6 +117,8 @@ export class PoolExercise {
       this.exercise.set(null);
       this.closedReason.set('');
       this.selfDirected.set(null);
+      this.selfFailed.set(false);
+      this.checking.set(false);
       this.unfinished.set(undefined);
       this.working.set(false);
       this.problem.set(null);
@@ -160,10 +169,11 @@ export class PoolExercise {
         );
         return;
       }
-      // A profile that cannot be read offers nothing, as Training then offers nothing, and is asked
-      // again on the next read. Either way the page is drawn.
+      // A profile that cannot be read offers no action and says so, with Try again (T3); it is asked
+      // again on the next read too. Either way the page is drawn.
       const self = await owner.wait(profile);
       if (self !== null) this.selfDirected.set(self);
+      this.selfFailed.set(self === null);
       // Today unread holds nothing back: a start the server refuses says so, and Today is read then.
       if (self) this.unfinished.set((await owner.wait(today)) ?? null);
       this.exercise.set(exercise);
@@ -285,13 +295,37 @@ export class PoolExercise {
     return own ?? null;
   }
 
-  /** Whether the reader trains on their own in TB Gym's space (CLI-026); null when it cannot be read. */
+  /** Try again after who reads could not be read: the profile, and Today for a trainee (T3). */
+  protected async retrySelf(): Promise<void> {
+    return this.scope.run('self', async (owner) => {
+      this.checking.set(true);
+      try {
+        const self = await owner.wait(this.readSelfDirected());
+        if (self === null) return;
+        const unfinished = self ? await owner.wait(this.readUnfinished()) : null;
+        this.selfDirected.set(self);
+        this.unfinished.set(unfinished ?? null);
+        this.selfFailed.set(false);
+        // The button that replaced Try again takes the focus, or the page's heading when none came.
+        setTimeout(() =>
+          (
+            this.host.nativeElement.querySelector<HTMLElement>('[data-pool-start]') ??
+            this.host.nativeElement.querySelector<HTMLElement>('h1')
+          )?.focus(),
+        );
+      } finally {
+        if (owner.current) this.checking.set(false);
+      }
+    });
+  }
+
+  /**
+   * Whether the reader trains on their own in TB Gym's space (CLI-026), asked through the space's shared read
+   * (T3); null when it cannot be read.
+   */
   private async readSelfDirected(): Promise<boolean | null> {
-    try {
-      return (await firstValueFrom(this.api.getSelfProfile())).selfDirected === true;
-    } catch {
-      return null;
-    }
+    const self = await this.self.refresh();
+    return self === null ? null : self.selfDirected === true;
   }
 
   /** Today's unfinished workout of one's own: null when there is none, undefined when Today is unread. */

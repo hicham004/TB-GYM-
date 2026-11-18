@@ -940,6 +940,7 @@ const house = {
   tenantName: 'TB Gym coaching space',
   tenantSlug: 'tb-gym-coaching-space',
   role: 'Client',
+  isHouse: true,
 };
 const OWN = 'own-1';
 const OWN_ROUTE = `/api/training/me/workouts/${OWN}`;

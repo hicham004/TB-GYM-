@@ -6,7 +6,7 @@
       @if (spaceBrand.logoUrl(); as logo) {
         <img [src]="logo" alt="" width="36" height="36" (error)="spaceBrand.logoFailed()" />
       } @else {
-        {{ brandInitials() }}
+        {{ spaceBrand.mark() }}
       }
     </span>
     <span class="brand-copy">

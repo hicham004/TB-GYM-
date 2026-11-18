@@ -188,42 +188,28 @@ describe('houseMembership', () => {
     tenantId: string,
     tenantName: string,
     role: TenantMembership['role'] = 'Client',
-  ): TenantMembership => ({ tenantId, tenantName, tenantSlug: tenantId, role });
+    isHouse = false,
+  ): TenantMembership => ({ tenantId, tenantName, tenantSlug: tenantId, role, isHouse });
 
-  // A coach's space the person is a client of, and the house, by the name the status read gives it.
+  // A coach's space the person is a client of, and the house, as the server marks it (T3, V3).
   const COACHED = space('space-coach', 'Northside Coaching');
-  const HOUSE = space('space-house', 'Juniper Yard');
+  const HOUSE = space('space-house', 'Juniper Yard', 'Client', true);
 
-  it('picks the one client membership named like the house, before a team membership of that name', () => {
-    expect(houseMembership([COACHED, HOUSE], 'Juniper Yard')).toBe(HOUSE);
-    const team = space('space-namesake', 'Juniper Yard', 'Coach');
-    expect(houseMembership([team, COACHED, HOUSE], 'Juniper Yard')).toBe(HOUSE);
+  it('picks the membership the server marks as the house, whatever its role', () => {
+    expect(houseMembership([COACHED, HOUSE])).toBe(HOUSE);
+    const owner = space('space-house', 'Juniper Yard', 'Owner', true);
+    expect(houseMembership([COACHED, owner])).toBe(owner);
   });
 
-  it('picks the one membership so named when none is a client’s: the house’s own staff', () => {
-    const owner = space('space-house', 'Juniper Yard', 'Owner');
-    expect(houseMembership([COACHED, owner], 'Juniper Yard')).toBe(owner);
-    const coach = space('space-house', 'Juniper Yard', 'Coach');
-    expect(houseMembership([coach], 'Juniper Yard')).toBe(coach);
+  it('never picks a coach’s space by its name, even one named like the house', () => {
+    const namesake = space('space-namesake', 'Juniper Yard');
+    expect(houseMembership([namesake, COACHED, HOUSE])).toBe(HOUSE);
+    expect(houseMembership([namesake, COACHED])).toBeUndefined();
   });
 
-  it('picks none when two spaces carry the name, since the server names no id', () => {
-    expect(
-      houseMembership([HOUSE, space('space-namesake', 'Juniper Yard')], 'Juniper Yard'),
-    ).toBeUndefined();
-    expect(
-      houseMembership(
-        [space('space-a', 'Juniper Yard', 'Owner'), space('space-b', 'Juniper Yard', 'Coach')],
-        'Juniper Yard',
-      ),
-    ).toBeUndefined();
-  });
-
-  it('picks none without a name, or when no space carries it', () => {
-    expect(houseMembership([COACHED, HOUSE], null)).toBeUndefined();
-    expect(houseMembership([COACHED, HOUSE], '')).toBeUndefined();
-    expect(houseMembership([COACHED], 'Juniper Yard')).toBeUndefined();
-    expect(houseMembership([], 'Juniper Yard')).toBeUndefined();
+  it('picks none when the person has no place in the house', () => {
+    expect(houseMembership([COACHED])).toBeUndefined();
+    expect(houseMembership([])).toBeUndefined();
   });
 });
 

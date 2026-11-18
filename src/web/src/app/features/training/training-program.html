@@ -17,7 +17,16 @@
       </button>
     </section>
   } @else if (read(); as current) {
-    @if (!current.isAllowed && !program()) {
+    @if (profile() === 'unknown') {
+      <!-- Who reads the page could not be read (T3): no program and nothing to start is drawn on a guess,
+           and Try again asks again. The finished workouts below are true for anyone. -->
+      <section class="state-card" role="alert" data-profile-failed>
+        <p i18n>We couldn’t load your training.</p>
+        <button appButton type="button" variant="outlined" (click)="retryProfile()" i18n>
+          Try again
+        </button>
+      </section>
+    } @else if (!current.isAllowed && !program()) {
       <section class="state-card" role="status">
         <h2 i18n>Training is not available</h2>
         <p>{{ accessLabel(current.accessReason) }}</p>
@@ -356,14 +365,6 @@
           </div>
         }
       }
-    } @else if (profile() === 'unknown') {
-      <!-- The profile could not say whether a coach is there: a line true for anyone. -->
-      <app-empty-state
-        heading="No workouts yet"
-        i18n-heading
-        description="Your workouts will start here."
-        i18n-description
-      />
     } @else {
       <app-empty-state
         heading="Nothing assigned yet"

@@ -44,7 +44,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     private const string N9d1bStaffChangedTitle = "Who can see your training changed";
 
     private const string N9d1bStaffChangedBody =
-        "Another member of your coaching space's team can now see your training and progress. Your plan and history stay as they are.";
+        "Someone else on TB Gym's team can now see your training and progress. Your plan and history stay as they are.";
 
     private const string N9d1bHistoryRefusal = "A client coach change must be recorded in the assignment history";
 
@@ -1079,7 +1079,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((N9d1bStaffChangedTitle, N9d1bStaffChangedBody, (Guid?)null), (told.Title, told.Body, told.ClientProfileId));
         Assert.IsFalse(inbox.Any(item => item.Kind == "CoachAssigned"));
         Assert.AreEqual(
-            "workspace.trainee-staff-changed v1",
+            "workspace.trainee-staff-changed v2",
             string.Join(" | ", await N9d1bTemplatesAsync("TraineeStaffChanged", talia.UserId)));
         Assert.AreEqual(0L, await Phase6CountAsync(
             RequiredDatabaseConnection,

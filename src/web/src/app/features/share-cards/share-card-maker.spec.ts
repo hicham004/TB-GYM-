@@ -29,7 +29,9 @@ function decodablePictures(broken: string | null = null) {
   return decoded;
 }
 
-function setUp(brand: { logoAssetId?: string | null; logoUrl?: string | null } = {}) {
+function setUp(
+  brand: { logoAssetId?: string | null; logoUrl?: string | null; mark?: string } = {},
+) {
   const api = { createMediaAccess: vi.fn(() => of({ url: '/api/media/logo-2/content' })) };
   TestBed.configureTestingModule({
     providers: [
@@ -38,6 +40,8 @@ function setUp(brand: { logoAssetId?: string | null; logoUrl?: string | null } =
         provide: WorkspaceBrandStore,
         useValue: {
           name: signal('Atlas Performance'),
+          // The space's mark, as the brand store works it out from its membership (V3).
+          mark: signal(brand.mark ?? 'AP'),
           colors: signal({ brand: '#15233f', accent: '#ffb48c' }),
           logoAssetId: signal(brand.logoAssetId ?? null),
           logoUrl: signal(brand.logoUrl ?? null),
@@ -83,6 +87,9 @@ describe('ShareCardMaker', () => {
     const { maker } = setUp();
     expect(maker.identity()).toEqual({ firstName: 'Maya', spaceName: 'Atlas Performance' });
     expect(maker.initials()).toBe('AP');
+    TestBed.resetTestingModule();
+    // TB Gym's own space is marked TB, as the brand store marks it from the server's isHouse (V3).
+    expect(setUp({ mark: 'TB' }).maker.initials()).toBe('TB');
   });
 
   it('draws in the coach’s colours, every word readable on the card', () => {

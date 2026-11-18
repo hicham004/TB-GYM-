@@ -41,6 +41,12 @@ public static class WorkspaceNoticeEmailTemplates
 {
     public const int CurrentVersion = 1;
 
+    /// <summary>
+    /// The removal email's own version: since trainee plan T3 its last line sends everyone to the people who run that
+    /// coaching space, since a trainee of TB Gym's own space has no coach to contact.
+    /// </summary>
+    public const int ClientReleasedVersion = 2;
+
     public const string ClientReleasedKey = "workspace-notice.client-released";
 
     public const string CoachDepartedKey = "workspace-notice.coach-departed";
@@ -104,13 +110,13 @@ public static class WorkspaceNoticeEmailTemplates
                 "You can keep using TB Gym as usual. Nothing you recorded there has changed.\n")),
         WorkspaceNoticeKind.ClientReleased => new WorkspaceNoticeEmailContent(
             ClientReleasedKey,
-            CurrentVersion,
+            ClientReleasedVersion,
             "Your access to a TB Gym workspace has ended",
             string.Concat(
                 "A coaching workspace you were a client of on TB Gym has ended your access to it.\n\n",
                 "You can no longer open that workspace. Your TB Gym account still works, and any other\n",
                 "workspaces you belong to are not affected. Nothing you recorded there was deleted.\n\n",
-                "If you think this is a mistake, contact your coach directly.\n")),
+                "If you think this is a mistake, contact the people who run that coaching space.\n")),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), "No wording is published for this notice."),
     };
 }

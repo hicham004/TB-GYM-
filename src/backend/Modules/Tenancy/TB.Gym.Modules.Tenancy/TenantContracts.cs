@@ -31,6 +31,8 @@ public interface IWorkspaceApplicationService
 /// One of the caller's workspaces. The brand travels with it (GAM-005) so the app is drawn in the
 /// coach's colours from its first frame, without a second request per workspace; the colours are
 /// null while the workspace keeps TB Gym's, and the logo is fetched through its own media grant.
+/// <paramref name="IsHouse"/> marks TB Gym's own coaching space (CLI-022); it travels only in the caller's own
+/// memberships, so it tells a member which space is the house and tells nobody else that one exists.
 /// </summary>
 public sealed record TenantMembershipSummary(
     Guid TenantId,
@@ -39,7 +41,8 @@ public sealed record TenantMembershipSummary(
     TenantRole Role,
     string? BrandColor = null,
     string? AccentColor = null,
-    Guid? LogoAssetId = null);
+    Guid? LogoAssetId = null,
+    bool IsHouse = false);
 
 /// <summary>
 /// The coaches' registration form (T2c): no password and no documents. Both are given when the email is confirmed,

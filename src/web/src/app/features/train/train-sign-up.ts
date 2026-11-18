@@ -409,13 +409,12 @@ export class TrainSignUpPage {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();
-    const name = this.signUp()?.workspaceName ?? null;
     try {
-      if (!houseMembership(this.tenants.memberships(), name)) await this.tenants.load();
+      if (!houseMembership(this.tenants.memberships())) await this.tenants.load();
     } catch {
       // Today opens in the space already chosen.
     }
-    const house = houseMembership(this.tenants.memberships(), name);
+    const house = houseMembership(this.tenants.memberships());
     if (house) this.tenants.select(house.tenantId);
     await this.router.navigateByUrl('/');
   }
@@ -427,15 +426,15 @@ export class TrainSignUpPage {
   private async openTheHouse(before: ReadonlySet<string>): Promise<void> {
     try {
       await this.tenants.load();
-      const name = this.signUp()?.workspaceName ?? null;
       const clients = this.tenants
         .memberships()
         .filter((membership) => membership.role === 'Client');
       const joined = clients.filter((membership) => !before.has(membership.tenantId));
-      // A new membership, by the space's name first; one without it only when the list before was read
-      // (or holds one space), so an unread list never sends the person to a coach's space they were in.
+      // The house as the server marks it (T3, never by its name: a coach's space may carry it); a new
+      // membership without the mark only when the list before was read (or holds one space), so an unread
+      // list never sends the person to a coach's space they were in.
       const house =
-        joined.find((membership) => membership.tenantName === name) ??
+        houseMembership(joined) ??
         (before.size > 0 || clients.length === 1 ? joined[0] : undefined);
       if (house) this.tenants.select(house.tenantId);
     } catch {

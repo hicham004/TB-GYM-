@@ -34,6 +34,7 @@ const HOUSE = {
   tenantName: 'Juniper Yard',
   tenantSlug: 'juniper-yard',
   role: 'Client',
+  isHouse: true,
 } as TenantMembership;
 
 /**

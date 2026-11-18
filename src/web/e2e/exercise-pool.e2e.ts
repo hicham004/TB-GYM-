@@ -62,6 +62,7 @@ const HOUSE = {
   tenantName: 'TB Gym coaching space',
   tenantSlug: 'tb-gym-coaching-space',
   role: 'Client',
+  isHouse: true,
 };
 /** A coach's client, in a coach's own space: the pool is not theirs (LIB-006). */
 const ATLAS_CLIENT = {

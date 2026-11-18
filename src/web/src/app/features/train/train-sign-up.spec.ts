@@ -59,15 +59,16 @@ const MEMBER: CurrentUser = {
   roles: [],
 };
 
-const membership = (tenantId: string, tenantName: string): TenantMembership => ({
+const membership = (tenantId: string, tenantName: string, isHouse = false): TenantMembership => ({
   tenantId,
   tenantName,
   tenantSlug: tenantId,
   role: 'Client',
+  isHouse,
 });
 
 const COACHED = membership('space-coach', 'Northside Coaching');
-const HOUSE = membership('space-house', 'Juniper Yard');
+const HOUSE = membership('space-house', 'Juniper Yard', true);
 
 /** A published version as the to-accept read gives it; the words are placeholders, not legal text. */
 function legalDocument(id: string, kind: LegalToAccept['kind'], name: string): LegalToAccept {
@@ -834,7 +835,7 @@ describe('TrainSignUpPage', () => {
       ]);
     });
 
-    it('opens Today in the house the account just joined, chosen by its name among the new memberships', async () => {
+    it('opens Today in the house the account just joined, as the server marks it among the new memberships', async () => {
       const { fixture, host, tenants, router } = await render({
         user: MEMBER,
         register: () => of(JOINED),
@@ -853,6 +854,25 @@ describe('TrainSignUpPage', () => {
       expect(tenants.select.mock.invocationCallOrder[0]).toBeLessThan(
         navigate.mock.invocationCallOrder[0],
       );
+    });
+
+    it('opens the house by the server’s mark when the list before was unread, never a coach’s space named like it (T3)', async () => {
+      const namesake = membership('space-namesake', 'Juniper Yard');
+      const { fixture, host, tenants, router } = await render({
+        user: MEMBER,
+        register: () => of(JOINED),
+        memberships: [],
+        after: [namesake, HOUSE],
+      });
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      await fillSignedIn(fixture, host);
+
+      press(host, 'Sign up');
+      await settle(fixture);
+
+      expect(tenants.select).toHaveBeenCalledWith('space-house');
+      expect(tenants.select).not.toHaveBeenCalledWith('space-namesake');
+      expect(navigate).toHaveBeenCalledWith('/');
     });
 
     it('opens the one new membership whatever its name, never a space the account was already in', async () => {

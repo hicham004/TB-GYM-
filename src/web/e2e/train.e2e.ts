@@ -32,6 +32,7 @@ const HOUSE = {
   tenantName: HOUSE_NAME,
   tenantSlug: 'tb-gym-coaching-space',
   role: 'Client',
+  isHouse: true,
 };
 /** Someone with an account and no coaching space, who signs up with it (decision 34). */
 const NOUR = {

@@ -225,6 +225,7 @@ const house = {
   tenantName: 'TB Gym coaching space',
   tenantSlug: 'tb-gym-coaching-space',
   role: 'Client',
+  isHouse: true,
 };
 const traineeDecisions = [
   'Training',
@@ -892,10 +893,11 @@ test.describe('a start the server refuses', () => {
     await axe(page);
   });
 
-  test('when the profile cannot say who reads, the page says only that workouts will start here', async ({
+  test('when the profile cannot say who reads, the page says it couldn’t load the training, and Try again reads it (T3)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    let profileFails = true;
     await mockSession(page, {
       memberships: [house],
       user,
@@ -904,15 +906,27 @@ test.describe('a start the server refuses', () => {
         'GET /api/training/me/program': (route: Route) =>
           json(route, 200, programView({ program: null })),
         'GET /api/training/me/history': (route: Route) => json(route, 200, historyPage()),
-        'GET /api/client-profile/me': (route: Route) => json(route, 500, { title: 'Server error' }),
+        'GET /api/client-profile/me': (route: Route) =>
+          profileFails
+            ? json(route, 500, { title: 'Server error' })
+            : json(route, 200, finishedProfile({ selfDirected: true })),
       },
     });
     await page.goto('/training/program');
 
-    await expect(page.getByRole('heading', { name: 'No workouts yet' })).toBeVisible();
-    await expect(page.getByText('Your workouts will start here.')).toBeVisible();
+    const failed = page.locator('[data-profile-failed]');
+    await expect(failed).toHaveAttribute('role', 'alert');
+    await expect(failed).toContainText('We couldn’t load your training.');
+    await expect(page.getByRole('heading', { name: 'No workouts yet' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Nothing assigned yet' })).toHaveCount(0);
     await expect(page.locator('[data-start-own], [data-start-from]')).toHaveCount(0);
     await expect(page.locator('.history-item')).toHaveCount(2);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+
+    profileFails = false;
+    await failed.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-start-own]')).toBeVisible();
+    await expect(failed).toHaveCount(0);
   });
 });

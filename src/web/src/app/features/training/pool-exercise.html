@@ -70,7 +70,25 @@
           </div>
         }
 
-        @if (offer(); as offered) {
+        @if (selfFailed()) {
+          <!-- Who reads could not be read (T3): no action on a guess, and a way to ask again. -->
+          <div class="offer" data-self-failed>
+            <p class="problem" role="alert" i18n>
+              We couldn’t check if you can start a workout here.
+            </p>
+            <button
+              appButton
+              type="button"
+              variant="outlined"
+              size="touch"
+              [loading]="checking()"
+              (click)="retrySelf()"
+              i18n
+            >
+              Try again
+            </button>
+          </div>
+        } @else if (offer(); as offered) {
           <!-- The one main action, for a trainee of TB Gym's own space alone (notes plan N9b3). -->
           <div class="offer">
             <button

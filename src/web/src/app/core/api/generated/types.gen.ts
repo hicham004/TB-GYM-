@@ -4862,6 +4862,7 @@ export type TenantMembershipSummary = {
   brandColor?: null | string;
   accentColor?: null | string;
   logoAssetId?: null | string;
+  isHouse?: boolean;
 };
 
 export type TenantRole = 'Owner' | 'Coach' | 'Client';

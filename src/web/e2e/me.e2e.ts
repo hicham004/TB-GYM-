@@ -1473,6 +1473,7 @@ const HOUSE = {
   tenantId: '00000000-0000-4000-8000-0000000000f1',
   tenantName: 'TB Gym coaching space',
   tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
 };
 
 /** Training alone, as the house gives it, and the trainee's own profile says they coach themselves. */

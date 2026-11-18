@@ -41,6 +41,8 @@ async function render(
     api?: Record<string, unknown>;
     brandApi?: Record<string, unknown>;
     uploadsOff?: boolean;
+    /** TB Gym's own space, as the server marks it in the list of spaces (V3). */
+    house?: boolean;
   } = {},
 ) {
   const saved = options.saved ?? workspace();
@@ -60,7 +62,7 @@ async function render(
   const csrf = { refresh: vi.fn(() => Promise.resolve()) };
   const tenants = {
     selectedTenantId: signal('tenant-1'),
-    selectedMembership: signal({ tenantId: 'tenant-1', role: 'Owner' }),
+    selectedMembership: signal({ tenantId: 'tenant-1', role: 'Owner', isHouse: options.house }),
     load: vi.fn(() => Promise.resolve()),
   };
   const toast = { show: vi.fn() };
@@ -132,6 +134,15 @@ describe('WorkspaceBrand', () => {
     expect(query(host, '.logo-tile').textContent?.trim()).toBe('CS');
     expect(button(host, 'Upload logo')).toBeTruthy();
     expect(host.textContent).not.toContain('Remove logo');
+  });
+
+  it('marks TB Gym’s own space TB, as the sidebar does, whatever it is named (V3)', async () => {
+    const { host } = await render({
+      house: true,
+      saved: workspace({ name: 'TB Gym coaching space', logoAssetId: null }),
+    });
+
+    expect(query(host, '.logo-tile').textContent?.trim()).toBe('TB');
   });
 
   it('says uploads are not set up on a server with no media storage, and still removes a logo', async () => {

@@ -7,7 +7,6 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { AA_TEXT, brandTokens, safeBrand, type BrandColors } from '../../core/theme/brand-theme';
 import { contrast, mix } from '../../core/theme/color';
 import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
-import { initialsOf } from '../../shell/initials';
 import { paintBeforeAfterCard, type SharePicture } from './before-after-paint';
 import {
   paintShareCard,
@@ -51,9 +50,9 @@ export class ShareCardMaker {
     spaceName: this.brand.name() ?? '',
   }));
 
-  /** The space's logo while it is granted, and its initials for when it is not. */
+  /** The space's logo while it is granted, and its mark for when it is not ("TB" for TB Gym's, V3). */
   readonly logoUrl = this.brand.logoUrl;
-  readonly initials = computed(() => initialsOf(this.brand.name() ?? ''));
+  readonly initials = this.brand.mark;
 
   /** The colours, readable in every pairing a card uses. */
   readonly look = computed(() => shareLook(this.brand.colors()));

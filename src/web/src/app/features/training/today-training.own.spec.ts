@@ -1450,17 +1450,33 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(host.querySelector('[data-start-own]')).toBeNull();
     });
 
-    it('says what is true for anyone when who is asking cannot be read', async () => {
-      const { host } = await render({
-        today: ownDay(null),
-        api: {
-          getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
-        },
-      });
+    it('says the workout couldn’t be loaded when who is asking cannot be read, and Try again asks again (T3)', async () => {
+      let fails = true;
+      const getSelfProfile = vi.fn(() =>
+        fails
+          ? throwError(() => new HttpErrorResponse({ status: 500 }))
+          : of(finishedProfile({ selfDirected: true })),
+      );
+      const { fixture, host } = await render({ today: ownDay(null), api: { getSelfProfile } });
 
-      expect(textOf(query(host, 'app-empty-state h2'))).toBe('No workouts yet');
-      expect(textOf(query(host, 'app-empty-state p'))).toBe('Your workouts will start here.');
+      expect(query(host, '[data-profile-failed]').getAttribute('role')).toBe('alert');
+      expect(textOf(query(host, '[data-profile-failed] h2'))).toBe(
+        'Your workout couldn’t be loaded',
+      );
+      expect(textOf(query(host, '[data-profile-failed] p'))).toBe('Nothing you logged is lost.');
       expect(host.querySelector('[data-start-own]')).toBeNull();
+      expect(textOf(host)).not.toContain('No workouts yet');
+      expect(textOf(host)).not.toContain('Nothing assigned yet');
+
+      fails = false;
+      query<HTMLButtonElement>(host, '[data-retry-profile]').click();
+      await settle(fixture);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(getSelfProfile).toHaveBeenCalledTimes(2);
+      expect(host.querySelector('[data-profile-failed]')).toBeNull();
+      expect(host.querySelector('[data-start-own]')).not.toBeNull();
+      // Focus moves to what replaced Try again.
+      expect(document.activeElement).toBe(host.querySelector('[data-start-own]'));
     });
 
     it('never asks a client with a program who they are', async () => {

@@ -26,7 +26,7 @@ import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { BRAND_PRESETS, type BrandColors, TB_GYM_BRAND } from '../../core/theme/brand-theme';
 import { PersonalModeStore } from '../../core/theme/personal-mode.store';
-import { initialsOf } from '../../shell/initials';
+import { spaceMark } from '../../shell/initials';
 import { Button } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
 import { UiDialog } from '../../ui/dialog';
@@ -146,7 +146,13 @@ export class WorkspaceBrand implements HoldsUnsavedWork {
 
   protected readonly notes = computed(() => contrastNotes(this.colors()));
   protected readonly name = computed(() => this.workspace()?.name ?? '');
-  protected readonly initials = computed(() => initialsOf(this.name() || 'TB Gym'));
+  /** The mark the sidebar shows (V3): "TB" for TB Gym's own space, else the name being edited's initials. */
+  protected readonly initials = computed(() =>
+    spaceMark({
+      tenantName: this.name() || 'TB Gym',
+      isHouse: this.tenants.selectedMembership()?.isHouse,
+    }),
+  );
 
   protected readonly brandErrors = computed(() =>
     this.choice() === 'custom' && this.brandColor() === null

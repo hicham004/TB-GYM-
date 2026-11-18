@@ -169,6 +169,22 @@ public sealed class ReleaseClientDomainTests
     }
 
     [TestMethod]
+    public void TheReleaseEmailSendsEveryoneToThePeopleWhoRunTheSpaceAtItsSecondVersion()
+    {
+        // Trainee plan T3 (E27): a trainee of TB Gym's own space has no coach to contact, so the last line is true for
+        // everyone, a coach's client included.
+        var content = WorkspaceNoticeEmailTemplates.Render(WorkspaceNoticeKind.ClientReleased);
+
+        Assert.AreEqual(2, content.TemplateVersion);
+        Assert.AreEqual(WorkspaceNoticeEmailTemplates.ClientReleasedVersion, content.TemplateVersion);
+        StringAssert.EndsWith(
+            content.Body,
+            "\n\nIf you think this is a mistake, contact the people who run that coaching space.\n");
+        Assert.DoesNotContain("your coach", content.Body, StringComparison.OrdinalIgnoreCase);
+        Assert.AreEqual("Your access to a TB Gym workspace has ended", content.Subject);
+    }
+
+    [TestMethod]
     public void ACoachResignationAndAClientLeavingAreTheirOwnHistoryReasons()
     {
         // Since notes plan N9d1b (C8) a resigning coach's client waits for a coach: the entry names the coach who left

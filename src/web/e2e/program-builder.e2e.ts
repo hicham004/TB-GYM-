@@ -856,6 +856,7 @@ const HOUSE_COACH = {
   tenantName: 'TB Gym coaching space',
   tenantSlug: 'tb-gym-coaching-space',
   role: 'Coach',
+  isHouse: true,
 };
 
 const PLACE_TAKEN =

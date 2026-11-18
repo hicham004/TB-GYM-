@@ -85,13 +85,12 @@ export class Train {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();
-    const name = this.signUp()?.workspaceName ?? null;
     try {
-      if (!houseMembership(this.tenants.memberships(), name)) await this.tenants.load();
+      if (!houseMembership(this.tenants.memberships())) await this.tenants.load();
     } catch {
       // Today opens in the space already chosen.
     }
-    const house = houseMembership(this.tenants.memberships(), name);
+    const house = houseMembership(this.tenants.memberships());
     if (house) this.tenants.select(house.tenantId);
     await this.router.navigateByUrl('/');
   }

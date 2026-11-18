@@ -580,6 +580,7 @@ const HOUSE = {
   tenantName: 'TB Gym coaching space',
   tenantSlug: 'tb-gym-coaching-space',
   role: 'Client',
+  isHouse: true,
 };
 
 /** The id of the workout of one's own the trainee is in the middle of (notes plan N9b3). */

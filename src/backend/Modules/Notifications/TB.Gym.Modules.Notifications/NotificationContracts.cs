@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TB.Gym.Modules.Notifications;
 
 /// <summary>
@@ -15,11 +17,18 @@ namespace TB.Gym.Modules.Notifications;
 /// all and is read as 1; any other value is a permanent dead letter, because a build that cannot
 /// read a payload will not learn to by waiting.
 /// </para>
+/// <para>
+/// <see cref="TraineeWording"/> records, when the notice was queued, that it goes to a trainee whom nobody coaches
+/// (CLI-026), who hears it in TB Gym's words (NOT-006). It is written only when true, so every other payload keeps its
+/// shape, and a payload without it, including any queued before it existed, is read as false: the schema version
+/// stays 1.
+/// </para>
 /// </remarks>
 public sealed record CommercialNotificationPayload(
     Guid EnrollmentId,
     Guid ClientProfileId,
-    int SchemaVersion = CommercialNotificationPayload.CurrentSchemaVersion)
+    int SchemaVersion = CommercialNotificationPayload.CurrentSchemaVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool TraineeWording = false)
 {
     public const int CurrentSchemaVersion = 1;
 }
@@ -50,7 +59,8 @@ public sealed record CoachNotificationPayload(
 /// The versioned payload of a training notice (ADR 0036): the client, their program, the weeks the
 /// notice names, and for a note the session and workout it is on. Identifiers and week numbers only;
 /// never a note's text, a weight or a date. The outbox aggregate is the program, or the workout for a
-/// note.
+/// note. <see cref="TraineeWording"/> is the commercial payload's: the notice goes to a trainee whom nobody coaches,
+/// written only when true and read as false when absent.
 /// </summary>
 public sealed record TrainingNotificationPayload(
     Guid ClientProfileId,
@@ -58,7 +68,8 @@ public sealed record TrainingNotificationPayload(
     IReadOnlyList<int> Weeks,
     Guid? SessionId = null,
     Guid? WorkoutExecutionId = null,
-    int SchemaVersion = TrainingNotificationPayload.CurrentSchemaVersion)
+    int SchemaVersion = TrainingNotificationPayload.CurrentSchemaVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool TraineeWording = false)
 {
     public const int CurrentSchemaVersion = 1;
 }

@@ -20,6 +20,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { apiErrorMessage, failureKind } from '../../core/api/api-error';
 import type {
   ClientExerciseView,
@@ -181,6 +182,7 @@ function sameDemos(a: readonly ClipDemo[], b: readonly ClipDemo[]): boolean {
 })
 export class TodayTraining implements HoldsUnsavedWork {
   private readonly api = inject(ApiClient);
+  private readonly self = inject(ClientSelfStore);
   private readonly ownApi = inject(OwnWorkoutApi);
   private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
@@ -1820,14 +1822,29 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
   }
 
-  /** Whether a trainee of TB Gym's own space asks (CLI-026); 'unknown' when the profile could not say. */
+  /**
+   * Whether a trainee of TB Gym's own space asks (CLI-026), asked on each visit through the space's shared
+   * read (T3); 'unknown' when the profile could not say. A Max trainee is still a trainee here.
+   */
   private async readProfile(): Promise<'trainee' | 'coached' | 'unknown'> {
-    try {
-      const self = await firstValueFrom(this.api.getSelfProfile());
-      return self.selfDirected === true ? 'trainee' : 'coached';
-    } catch {
-      return 'unknown';
-    }
+    const voice = voiceOf(await this.self.refresh());
+    return voice === 'unknown' ? 'unknown' : voice === 'client' ? 'coached' : 'trainee';
+  }
+
+  /**
+   * Try again after the profile could not be read (T3): it is asked again with the day's reads, and focus
+   * moves to what replaced the button (Start a workout, or Try again once more).
+   */
+  protected async retryProfile(): Promise<void> {
+    this.profile.set(null);
+    await this.load();
+    setTimeout(() => {
+      const host = this.host.nativeElement as HTMLElement;
+      const target = ['[data-start-own]', '[data-retry-profile]', 'h1']
+        .map((selector) => host.querySelector<HTMLElement>(selector))
+        .find((element) => element !== null);
+      target?.focus({ preventScroll: true });
+    });
   }
 
   private async runWrite(command: (generation: number) => Promise<void>): Promise<void> {

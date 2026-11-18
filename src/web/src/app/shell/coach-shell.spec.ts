@@ -14,6 +14,7 @@ import { WorkspaceBrandStore } from '../core/theme/workspace-brand.store';
 import { button, query, settle } from '../../testing/dom';
 import { installDialogSupport } from '../../testing/dialog';
 import { CoachShell, TOPBAR_BLOCK_SIZE } from './coach-shell';
+import { spaceMark } from './initials';
 
 const USER = {
   id: 'user-1',
@@ -29,6 +30,7 @@ interface Membership {
   tenantName: string;
   tenantSlug: string;
   role: 'Owner' | 'Coach' | 'Client';
+  isHouse?: boolean;
 }
 
 const ATLAS: Membership = {
@@ -60,6 +62,8 @@ async function render(
   const memberships = options.memberships ?? [ATLAS];
   const brand = {
     name: signal(memberships[0].tenantName),
+    // The mark the brand store works out from the open membership (V3): "TB" for the house.
+    mark: signal(spaceMark(memberships[0])),
     logoUrl: signal(options.logoUrl ?? null),
     logoFailed: vi.fn(),
   };
@@ -156,6 +160,14 @@ describe('CoachShell', () => {
     expect(brand?.querySelector('.brand-descriptor')?.textContent?.trim()).toBe('on TB Gym');
     expect(brand?.querySelector('.brand-mark')?.textContent?.trim()).toBe('AP');
     expect(brand?.querySelector('.brand-mark')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('marks TB Gym’s own space TB for its staff, as the server marks the house (V3)', async () => {
+    const { host } = await render({
+      memberships: [{ ...ATLAS, tenantName: 'TB Gym coaching space', isHouse: true }],
+    });
+
+    expect(host.querySelector('aside .brand .brand-mark')?.textContent?.trim()).toBe('TB');
   });
 
   it('shows the space’s logo, and asks for it again when the image breaks', async () => {

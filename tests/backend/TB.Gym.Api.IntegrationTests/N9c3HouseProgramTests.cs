@@ -764,7 +764,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             (false, (string?)"house_program_does_not_fit", (DateOnly?)null),
             (fiveRead.CanStart, fiveRead.Refusal, fiveRead.LastStartDay));
         Assert.AreEqual(
-            ("house_program_does_not_fit", "This block runs 5 weeks, longer than your pass, so it can't start under it."),
+            ("house_program_does_not_fit", "This block runs 5 weeks, longer than your plan, so it can't start on it."),
             await A7ConflictAsync(await N9c3AStartAsync(trainee.Client, fiveListing.ListingId, five.Id, Guid.NewGuid())));
 
         // A day later the four-week block would outlast the pass: refused, naming the last day it could start.
@@ -775,7 +775,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             (fourRead.CanStart, fourRead.Refusal, fourRead.LastStartDay));
         Assert.AreEqual(
             ("house_program_does_not_fit",
-                $"This block runs 4 weeks and your pass ends on {HouseProgramRules.Day(today.AddDays(27))}, so the last day to start it was {HouseProgramRules.Day(today)}. Start it under your next pass."),
+                $"This block runs 4 weeks and your Pro+ plan ends on {HouseProgramRules.Day(today.AddDays(27))}, so the last day to start it was {HouseProgramRules.Day(today)}. Start it on your next plan."),
             await A7ConflictAsync(await N9c3AStartAsync(trainee.Client, fourListing.ListingId, four.Id, Guid.NewGuid())));
         Assert.AreEqual((0L, 0L), (await N9c3AProgramsOfAsync(trainee.ProfileId), await N9c3AStartsOfAsync(trainee.ProfileId)));
     }

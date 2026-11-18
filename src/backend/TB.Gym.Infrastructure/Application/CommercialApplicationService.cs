@@ -881,7 +881,12 @@ internal sealed partial class CommercialApplicationService(
             }
 
             var notificationContext = await GetNotificationContextAsync(clientProfileId, cancellationToken);
-            ScheduleEnrollmentNotifications(enrollment, notificationContext);
+            // A trainee whom nobody coaches waits for TB Gym, not a coach, to have the payment (CLI-026, NOT-006); read
+            // only for a plan that waits for one, since a session pack keeps its own words (SES-009).
+            var paymentToTrainee = enrollment.Status == EnrollmentStatus.PendingPayment &&
+                enrollment.SessionCountSnapshot is null &&
+                await houseTiers.UncoachedTraineeAsync(clientProfileId, client.IsSelfDirected, cancellationToken);
+            ScheduleEnrollmentNotifications(enrollment, notificationContext, paymentToTrainee);
             if (renewedFromEnrollmentId is not null)
             {
                 ScheduleImmediate(
@@ -1441,15 +1446,18 @@ internal sealed partial class CommercialApplicationService(
 
     private void ScheduleEnrollmentNotifications(
         ClientEnrollment enrollment,
-        NotificationContext context)
+        NotificationContext context,
+        bool paymentToTrainee)
     {
         if (enrollment.Status == EnrollmentStatus.PendingPayment)
         {
-            ScheduleImmediate(
+            Schedule(
                 enrollment,
                 context,
                 CommercialNotificationKind.PaymentRequired,
-                "payment-required");
+                "payment-required",
+                clock.UtcNow,
+                paymentToTrainee);
         }
         else
         {
@@ -1553,14 +1561,16 @@ internal sealed partial class CommercialApplicationService(
         NotificationContext context,
         CommercialNotificationKind kind,
         string eventKey,
-        DateTimeOffset scheduledAtUtc)
+        DateTimeOffset scheduledAtUtc,
+        bool toTrainee = false)
     {
         // Identifiers and a schema version, and nothing else. Every fact the dispatcher needs is
         // re-read from the authoritative rows when the item comes due, because a payload written days
         // earlier describes a world that may have moved; and no token, address, name, amount or
-        // health-adjacent value belongs in a durable, replayable, operator-visible queue row.
+        // health-adjacent value belongs in a durable, replayable, operator-visible queue row. The one
+        // flag says the notice goes to a trainee whom nobody coaches, who hears it in TB Gym's words.
         var payload = JsonSerializer.Serialize(
-            new CommercialNotificationPayload(enrollment.Id, enrollment.ClientProfileId),
+            new CommercialNotificationPayload(enrollment.Id, enrollment.ClientProfileId, TraineeWording: toTrainee),
             PayloadJsonOptions);
         var item = NotificationOutboxItem.Schedule(
             enrollment.TenantId,

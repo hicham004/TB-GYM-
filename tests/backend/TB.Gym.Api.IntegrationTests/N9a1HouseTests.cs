@@ -1378,6 +1378,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         await R51cSweepAsync();
         var told = (await R51cInboxAsync(trainee.Client)).Items.Single(item => item.Kind == "CoachWorkoutNote");
         Assert.AreEqual(traineesWorkout, told.WorkoutExecutionId);
+        // From TB Gym, since nobody coaches the trainee (trainee plan T3, NOT-006).
+        Assert.AreEqual("TB Gym left a note on Squat day 1", told.Title);
         // And the trainee's answer to it is still theirs alone.
         await RefreshCsrfAsync(trainee.Client);
         await AssertStatusAsync(

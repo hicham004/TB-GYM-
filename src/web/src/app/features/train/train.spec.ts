@@ -37,16 +37,17 @@ const MEMBER = {
   displayName: 'Nour Sample',
 } as CurrentUser;
 
-const membership = (tenantId: string, tenantName: string): TenantMembership => ({
+const membership = (tenantId: string, tenantName: string, isHouse = false): TenantMembership => ({
   tenantId,
   tenantName,
   tenantSlug: tenantId,
   role: 'Client',
+  isHouse,
 });
 
 /** A coach's space the person is a client of, and the house, as the memberships read names them. */
 const COACHED = membership('space-coach', 'Northside Coaching');
-const HOUSE = membership('space-house', 'Juniper Yard');
+const HOUSE = membership('space-house', 'Juniper Yard', true);
 
 /**
  * The page as someone opens it: the status read answers `answer` (each read, unless a function says

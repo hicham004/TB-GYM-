@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api-client';
+import { spaceMark } from '../../shell/initials';
 import { CsrfService } from '../security/csrf.service';
 import { TenantStore } from '../tenancy/tenant.store';
 import type { BrandColors } from './brand-theme';
@@ -39,6 +40,9 @@ export class WorkspaceBrandStore {
 
   /** The coaching space's name, shown beside its logo. */
   readonly name = computed(() => this.tenants.selectedMembership()?.tenantName ?? null);
+
+  /** Its mark where it has no logo: "TB" for TB Gym's own space, its initials otherwise (V3). */
+  readonly mark = computed(() => spaceMark(this.tenants.selectedMembership()));
 
   readonly logoAssetId = computed(() => this.tenants.selectedMembership()?.logoAssetId ?? null);
 

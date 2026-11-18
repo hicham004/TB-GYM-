@@ -613,7 +613,11 @@ public sealed class T1aWaitingLineDomainTests
         var wordings = Enum.GetValues<WorkspaceNoticeKind>().Select(kind => WorkspaceNoticeEmailTemplates.Render(kind)).ToArray();
         Assert.HasCount(6, wordings.Select(wording => wording.TemplateKey).Distinct());
         Assert.HasCount(6, wordings.Select(wording => wording.Subject).Distinct());
-        Assert.IsTrue(wordings.All(wording => wording.TemplateVersion == 1));
+        // The removal email alone moved on: since trainee plan T3 its last line names the people who run the space.
+        Assert.AreEqual(
+            "ClientReleased 2, CoachDeparted 1, InvoiceIssued 1, InvoiceDueSoon 1, InvoiceOverdue 1, PlaceOpened 1",
+            string.Join(", ", Enum.GetValues<WorkspaceNoticeKind>()
+                .Select(kind => $"{kind} {WorkspaceNoticeEmailTemplates.Render(kind).TemplateVersion}")));
     }
 
     [TestMethod]

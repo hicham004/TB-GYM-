@@ -34,6 +34,7 @@ import {
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans, type HousePlans } from '../account/house-plans.models';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { HousePrograms } from './house-programs';
 import { HouseProgramsApi } from './house-programs-api';
 import {
@@ -828,6 +829,10 @@ describe('HousePrograms', () => {
         start: conflict('house_program_needs_pass'),
       });
       expect(profiles.getSelfProfile).not.toHaveBeenCalled();
+      // A kept answer from before Max began must not stand in for the new read (T3).
+      TestBed.inject(ClientSelfStore).accept(
+        finishedProfile({ selfDirected: true, coachedByTheHouse: false }),
+      );
 
       await startBlock1(host, settle);
 

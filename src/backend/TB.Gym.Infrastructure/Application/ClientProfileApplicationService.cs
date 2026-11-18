@@ -542,10 +542,17 @@ internal sealed class ClientProfileApplicationService(
         if (currentUser.UserId is not { } userId) return null;
         var profile = await dbContext.ClientProfiles.AsNoTracking()
             .CurrentFor(userId)
-            .Select(item => new { item.TenantId, item.AssignedCoachUserId })
+            .Select(item => new { item.Id, item.TenantId, item.AssignedCoachUserId, item.IsSelfDirected })
             .SingleOrDefaultAsync(cancellationToken);
         // A client waiting for a coach (CLI-012) has none to show, as a client with no coach never had.
         if (profile?.AssignedCoachUserId is not { } coachUserId) return null;
+        // A trainee whom Max does not coach today has no coach either (CLI-026): the staff member named on their
+        // record is the house's bookkeeping, not someone they train with, so their name is not given out.
+        if (await houseTiers.UncoachedTraineeAsync(profile.Id, profile.IsSelfDirected, cancellationToken))
+        {
+            return null;
+        }
+
         var name = await dbContext.Users.AsNoTracking()
             .Where(item => item.Id == coachUserId)
             .Select(item => item.DisplayName)

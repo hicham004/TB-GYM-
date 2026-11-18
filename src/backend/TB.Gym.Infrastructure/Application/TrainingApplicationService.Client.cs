@@ -702,10 +702,11 @@ internal sealed partial class TrainingApplicationService
 
         // A self-directed trainee's note is their own record (CLI-026): nobody coaches them, so it reaches no
         // staff inbox, unless Max coaches them today (notes plan N9c5), when it reaches their coach as a coach's
-        // client's does. Only a trainee's own note pays for that read. A note the house's staff write still reaches
-        // the trainee.
-        if (!fromCoach && client.IsSelfDirected &&
-            !await houseTiers.CoachedOnMaxAsync(execution.ClientProfileId, isSelfDirected: true, cancellationToken))
+        // client's does. Only a self-directed profile pays for that read. A note the house's staff write still reaches
+        // the trainee, from TB Gym when nobody coaches them (NOT-006), from their coach on Max.
+        var uncoached = await houseTiers.UncoachedTraineeAsync(
+            execution.ClientProfileId, client.IsSelfDirected, cancellationToken);
+        if (!fromCoach && uncoached)
         {
             return;
         }
@@ -721,6 +722,7 @@ internal sealed partial class TrainingApplicationService
             sessionId,
             execution.Id,
             note.Id,
+            uncoached,
             clock.UtcNow);
     }
 

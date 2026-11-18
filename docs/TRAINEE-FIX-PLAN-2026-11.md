@@ -48,7 +48,8 @@ runner passes over them, and the owner opens a group by saying so.
 | T2a2 | The public form made safe · the server: wrong passwords count, the password rule, the changed-password email | L25: no rule about kinds, a list of common passwords, 12 characters. L27: an email when a password changes. | Done · 2026-11-18 · f924cbf; three lines added to section 3 |
 | T2b | The public form made safe · on screen | | Done · 2026-11-18 · 668e525; four lines added to section 3 |
 | T2c | The coach's sign-up through the same door | D19: the same fix for the coaches' form. | Done · 2026-11-18 · bd7a1d3; five lines added to section 3 |
-| T3 | One reader, true words | D6: TB Gym's coach may open what a trainee logs, and the trainee is told. D11: the note in a workout is a note to self. | Open |
+| T3a | One reader, true words · the server and the one read: the profile read once, Try again, the space's mark, `/me/coach`, the notices | Split from T3 by its chat (2026-11-18). D6 and D11 are T3b's. | Open |
+| T3b | One reader, true words · the words on screen | D6: TB Gym's coach may open what a trainee logs, and the trainee is told. D11: the note in a workout is a note to self. | Open |
 | T4 | The first run, the unit asked once, the public page | D7: one quiet link on the homepage and on sign-in. Left out: pictures on the public page, and "days a week". | Open |
 | T5 | The player's basics | | Open |
 | T6 | Small fixes on Today, the picker, the library and Progress | | Open |
@@ -545,6 +546,12 @@ the rule; CLI-010, CLI-024, NOT-026, NOT-027, NOT-029, ADR 0002, ARCHITECTURE an
 
 **Fixes** X4, F10, F11, F14, V3, X7 (second part), E15, E27. Decisions D6 and D11.
 
+**Split (2026-11-18).** Its chat split the row in two, each a chat's work. **T3a** builds 1, 5, 6 and 7 below,
+the removal email's sentence, and the server's three "pass" sentences of appendix A's house-programs row: the
+server's part and the one read every later word needs. **T3b** builds 2, 3 (D6), 4 (D11) and 8, every other
+sentence of appendix A, and "plan" for "pass" on the web. T3b uses T3a's `voice`, and it reads the profile in
+the player during a program's workout, which T3a's player does not yet do.
+
 **Today.** Only six web files read `selfDirected`; every other client template speaks to a coach's client.
 Five screens read `GET /api/client-profile/me` separately and none retries, so one failed read hides "Start a
 workout". "TB" is typed into Today and Me while "TS" is worked out from the space's name elsewhere.
@@ -600,6 +607,27 @@ template versions. CLI-022, CLI-026, ADR 0041: one line each.
 only for the house and only to its members; `/me/coach` 404 on Free and Pro+, 200 on Max and for an invited
 client. Playwright: `me.e2e.ts`, `notifications.e2e.ts`, `client-profile.e2e.ts`, `intake.e2e.ts`,
 `share-cards.e2e.ts`, `exercise-pool.e2e.ts`, `house-programs.e2e.ts`.
+
+**As built, T3a** (18 November 2026), for T3b. `ClientSelfStore` (`core/client-self/client-self.store.ts`, imported
+only from lazy client screens) holds the open space's own profile with `status` and `voice` (`client`, `trainee`,
+`max`, `unknown`; `voiceOf(profile)` is the rule, and `coachedByTheHouse` alone never makes a trainee). `refresh()`
+asks the server again and shares a read already on its way; `read()` gives the kept answer; `accept(profile)` takes a
+write's answer. Every call is untracked, so an effect that asks never comes to depend on the store. The six screens
+ask with `refresh()` on arrival (the review: a kept answer showed a trainee whose Max ended "Waiting for a new
+coach"). While the read has failed: Today shows its alert with Retry on a day with nothing assigned, Training
+"We couldn’t load your training." with Try again above the finished workouts, the player its "Your workout
+couldn’t be loaded" as an alert with Try again, the exercise page "We couldn’t check if you can start a workout
+here." with Try again; Me shows no card and the programs page keeps Free's words. Training and the player still
+treat Max as a trainee, and the player still reads the profile only when it has nothing to show: T3b reads the voice
+during a program's workout for D11. The mark: `spaceMark(membership)` in `shell/initials.ts` and
+`WorkspaceBrandStore.mark`, used by Today, Me's card and rows, the share card, the staff shell and Settings › Brand;
+Me's card shows the logo. `houseMembership(memberships)` picks by `isHouse` (on `/train`, the sign-up's Today
+links, the no-space screen and the signed-in join). Server: `isHouse` on `GET /api/tenants`; `/me/coach` 404 for a
+trainee Max does not coach; an optional `traineeWording` flag on the training and commercial payloads (written only
+when true, decided at queue time) picks `training.trainee-program-assigned` v1, `training.trainee-coach-workout-note`
+v1 and `commercial.trainee-payment-required` v1, also when a started attempt is re-entered; the team notice is v2;
+the removal email is v2; the house programs' refusals say "plan". The web still words "pass" itself
+(`house-programs.models.ts`), which is T3b's.
 
 ### T4 · The first run, the unit asked once, the public page
 
@@ -2250,6 +2278,37 @@ Rows add their lines here: the row, the question, what was built, the other way,
   "This email has an account that isn't confirmed yet. Open the link we emailed to confirm it, then open this
   invitation again."; the coaches' answer uses T2b's three sentences and its email-off words. The other way: other
   words. Recommendation: keep.
+
+- **T3a · the profile is asked again whenever a client screen opens.** The row says the store "reads the own profile
+  once" for each space. Built: one place holds it and screens opening together share one read, but each screen asks
+  again when it opens, as each did before T3. Read once, a trainee whose Max ended while the app stayed open was told
+  "Waiting for a new coach", and one whose Max began still read Self-directed. The other way: once per space, as the
+  row says, until a reload or a change of space. Recommendation: keep.
+- **T3a · what a screen shows while the profile can't be read.** Built as the row says for its four screens: Today
+  "Couldn’t load today. Try again to check your workout." with its existing Retry, Training "We couldn’t load your
+  training." with Try again (and the finished workouts below it, true for anyone), the player its "Your workout
+  couldn’t be loaded" / "Nothing you logged is lost." with Try again, the exercise page "We couldn’t check if you can
+  start a workout here." with Try again. Training draws nothing else then, so a coach's client with a running program
+  waits for Try again too. The two screens the row does not name stay as they were: Me shows no card, and the
+  programs page keeps Free's words. The other way: draw a coach's client's program and leave out only what depends
+  on who reads; a Try again on Me and on the programs page. Recommendation: keep; the read rarely fails, and nothing
+  is guessed.
+- **T3a · Today's button still says "Retry".** The row keeps Today's existing sentence, which ends "Try again to check
+  your workout"; the other three screens say "Try again". Built: "Retry", unchanged, for the day's read and the
+  profile's alike. The other way: "Try again" on Today too. Recommendation: T3b says "Try again" there, true for
+  every reader.
+- **T3a · the payment notice speaks as TB Gym too.** Section 2's build 7 names three notices; appendix A names a
+  fourth, "It starts once TB Gym has your payment.", whose cause is E7 (T14a). Built: it, with the other three, by the
+  same queue-time choice; T14a still owns the rest of E7. The other way: leave it to T14a. Recommendation: keep.
+- **T3a · the removal email's last line.** Appendix A gives "contact the people who run it"; after "Your TB Gym
+  account" the "it" reads as TB Gym. Built: "If you think this is a mistake, contact the people who run that coaching
+  space." for everyone. The other way: appendix A's words. Recommendation: keep.
+- **T3a · notices that still say "your coach" to a trainee (left out, outside the row).** Appendix A lists four
+  notices; a trainee nobody coaches can still get five more in a coach's words: "Your coach shared {weeks}" and
+  "Your coach updated {weeks}", "Open Today to see what your coach has set up for you.", "ask your coach to renew it"
+  (a plan ending soon or ended) and "Your coach set up your next plan". Built: nothing; CLI-026 and ADR 0041 name the
+  four that changed. Recommendation: give them TB Gym's words in T13a, which tells the trainee about their plans, by
+  the same `traineeWording` flag.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

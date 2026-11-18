@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import type { BodyweightUnit } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SessionActions } from '../../core/auth/session-actions';
@@ -23,7 +24,8 @@ import { tenantRoleLabel } from '../../core/i18n/role-labels';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { isThemeMode, type ThemeMode } from '../../core/theme/personal-mode.store';
-import { initialsOf } from '../../shell/initials';
+import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
+import { initialsOf, spaceMark } from '../../shell/initials';
 import { Avatar } from '../../ui/avatar';
 import { Button } from '../../ui/button';
 import { Icon } from '../../ui/icon';
@@ -72,6 +74,9 @@ interface Behind<T> {
 })
 export class ClientAccount {
   private readonly api = inject(ApiClient);
+  private readonly self = inject(ClientSelfStore);
+  /** The open space's logo and mark, as Today shows them (V3). */
+  protected readonly brand = inject(WorkspaceBrandStore);
   private readonly access = inject(ClientAccessStore);
   private readonly session = inject(SessionActions);
   protected readonly auth = inject(AuthStore);
@@ -81,6 +86,7 @@ export class ClientAccount {
   private loadedTenantId: string | null = null;
   protected readonly roleLabel = tenantRoleLabel;
   protected readonly initialsOf = initialsOf;
+  protected readonly spaceMark = spaceMark;
   protected readonly signingOut = signal(false);
   protected readonly coachName = signal<string | null>(null);
   /**
@@ -233,12 +239,15 @@ export class ClientAccount {
    * A coach who cannot be read (a 403, a failure) leaves the coach line out, never an error; a 404 after
    * the profile read means the client waits for a coach (N9d1b), and the card says so. The client's own
    * profile is read first, so a self-directed trainee's never asks for the coach; a trainee Max coaches
-   * (N9c5a) does, as a coach's client, and waits for a new coach on a 404 in the same words.
+   * (N9c5a) does, as a coach's client, and waits for a new coach on a 404 in the same words. The profile is
+   * asked again on each visit through the space's shared read (T3); one that cannot be read shows no card,
+   * never a guess.
    */
   private async loadCoach(): Promise<void> {
     return this.scope.run('coach', async (owner) => {
       try {
-        const self = await owner.wait(firstValueFrom(this.api.getSelfProfile()));
+        const self = await owner.wait(this.self.refresh());
+        if (self === null) throw new Error('The client profile could not be read.');
         if (owner.current) this.healthStepOpen.set(self.healthStepOpen !== false);
         if (self.selfDirected === true && self.coachedByTheHouse !== true) {
           if (owner.current) this.selfDirected.set(true);

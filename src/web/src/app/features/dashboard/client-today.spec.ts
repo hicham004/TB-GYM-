@@ -63,12 +63,15 @@ async function render(
     logoUrl?: string | null;
     /** The selected space's name, as the brand store reads it from the membership. */
     spaceName?: string;
+    /** The selected space's mark, as the brand store works it out from the membership (V3). */
+    mark?: string;
     providers?: unknown[];
   } = {},
 ) {
   const brand = {
     logoUrl: signal(options.logoUrl ?? null),
     name: signal<string | null>(options.spaceName ?? 'Atlas Performance'),
+    mark: signal(options.mark ?? 'TB'),
     logoFailed: vi.fn(),
   };
   const tenant = signal<string | null>('tenant-1');
@@ -953,6 +956,14 @@ describe('ClientToday', () => {
       expect(host.querySelector('a[href="/messages"]')).toBeNull();
     });
 
+    it('draws the space’s mark as the brand store works it out, not one typed into Today (V3)', async () => {
+      const { host } = await render({ ...trainee(), mark: 'XY' });
+
+      expect(
+        host.querySelector('.today-coach[data-self-directed] app-avatar')?.textContent?.trim(),
+      ).toBe('XY');
+    });
+
     it('shows the space’s logo in its chip when the space has one', async () => {
       const { host } = await render({ ...trainee(), logoUrl: '/api/media/logo-house/content' });
 
@@ -1041,7 +1052,7 @@ describe('ClientToday', () => {
       expect(textOf(host.querySelector('#today-training-heading'))).toBe('Upper Body — Strength B');
     });
 
-    it('says only No workouts yet on a day with nothing assigned when the profile cannot be read, until another space reads it', async () => {
+    it('says it couldn’t load today on a day with nothing assigned when the profile cannot be read, and Retry reads it again (T3)', async () => {
       let profileFails = true;
       const { fixture, host, api, tenant, brand, read } = await render({
         ...trainee({
@@ -1055,8 +1066,13 @@ describe('ClientToday', () => {
         upcoming: nothingAssigned(),
       });
 
-      // It may be a trainee: no line about a coach, and none about their own workouts either.
-      expect(textOf(host.querySelector('#today-training-heading'))).toBe('No workouts yet');
+      // It may be a trainee: nothing is guessed, neither a coach's line nor their own workouts.
+      expect(textOf(host.querySelector('.today-card [role="alert"]'))).toBe(
+        'Couldn’t load today. Try again to check your workout.',
+      );
+      expect(host.querySelector('#today-training-heading')).toBeNull();
+      expect(host.querySelector('.today-card')?.getAttribute('aria-labelledby')).toBeNull();
+      expect(read()).not.toContain('No workouts yet');
       expect(read()).not.toContain('Nothing assigned yet');
       expect(read()).not.toContain('Your coach will put your program here.');
       expect(read()).not.toContain('Your workouts will start here.');
@@ -1080,6 +1096,55 @@ describe('ClientToday', () => {
         'Message your coach',
       );
       expect(host.querySelector('.today-coach')?.textContent).toContain('Hicham Haddad');
+    });
+
+    it('reads the profile again on each visit, so a Max plan that ended meanwhile never reads as waiting (T3)', async () => {
+      const { fixture, api } = await render({
+        ...maxTrainee(),
+        day: day(),
+        upcoming: nothingAssigned(),
+      });
+      expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
+
+      // Max ended while the app stayed open: the server now answers the coach read with 404.
+      api.getSelfProfile.mockReturnValue(of(finishedProfile({ selfDirected: true })));
+      api.getOwnCoach.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      fixture.destroy();
+      const again = TestBed.createComponent(ClientToday);
+      await settle(again);
+      const host = again.nativeElement as HTMLElement;
+
+      expect(api.getSelfProfile).toHaveBeenCalledTimes(2);
+      expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
+      expect(host.querySelector('[data-waiting-coach]')).toBeNull();
+      expect(host.querySelector('[data-start-own]')).not.toBeNull();
+    });
+
+    it('reads the profile again on Retry after it failed, and offers what it says (T3)', async () => {
+      let profileFails = true;
+      const { fixture, host, api } = await render({
+        ...trainee({
+          getSelfProfile: vi.fn(() =>
+            profileFails
+              ? throwError(() => new HttpErrorResponse({ status: 503 }))
+              : of(finishedProfile({ selfDirected: true })),
+          ),
+        }),
+        day: day(),
+        upcoming: nothingAssigned(),
+      });
+      expect(host.querySelector('[data-start-own]')).toBeNull();
+
+      profileFails = false;
+      press(host, 'Retry');
+      await settle(fixture);
+
+      expect(api.getSelfProfile).toHaveBeenCalledTimes(2);
+      expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+      expect(host.querySelector('.today-card [role="alert"]')).toBeNull();
+      expect(host.querySelector('[data-start-own]')).not.toBeNull();
+      expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
     });
 
     it('leaves a coach’s client as before: their profile is read first, then their coach', async () => {

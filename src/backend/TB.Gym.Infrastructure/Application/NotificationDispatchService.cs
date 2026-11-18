@@ -559,6 +559,7 @@ internal sealed class NotificationDispatchService(
                 item.Kind,
                 tenant.DefaultCulture,
                 enrollment.IsSessionPack,
+                payload.TraineeWording,
                 out var template)
                 ? Eligibility.InApp(template)
                 : Eligibility.Permanent(NotificationFailureCodes.TemplateMissing),
@@ -1027,7 +1028,8 @@ internal sealed class NotificationDispatchService(
             return Eligibility.Suppress(NotificationSuppressionCodes.EmailChannelUnavailable);
         }
 
-        if (!NotificationTemplateCatalog.TryResolve(item.Kind, audience.Culture, out var template))
+        // In TB Gym's words to a trainee whom nobody coaches, as the payload recorded when the notice was queued.
+        if (!NotificationTemplateCatalog.TryResolveForTrainee(item.Kind, audience.Culture, payload.TraineeWording, out var template))
         {
             return Eligibility.Permanent(NotificationFailureCodes.TemplateMissing);
         }
@@ -1140,6 +1142,25 @@ internal sealed class NotificationDispatchService(
     private sealed record WorkspaceAudience(Eligibility? Refusal, string Culture, TenantRole? RecipientRole)
     {
         public static WorkspaceAudience Refused(Eligibility refusal) => new(refusal, string.Empty, null);
+    }
+
+    /// <summary>
+    /// Whether a payload of any kind was queued in TB Gym's words to a trainee (its <c>traineeWording</c>, written
+    /// only when true); an unreadable payload reads as not, the coach's words, as every older row does.
+    /// </summary>
+    internal static bool QueuedInTraineeWording(string payloadJson)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payloadJson);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("traineeWording", out var flag) &&
+                flag.ValueKind == JsonValueKind.True;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static bool TryReadPayload(string payloadJson, out CommercialNotificationPayload payload)
@@ -1408,7 +1429,10 @@ internal sealed class NotificationDispatchService(
                     .Where(candidate => candidate.Id == work.TenantId)
                     .Select(candidate => candidate.DefaultCulture)
                     .SingleAsync(cancellationToken);
-                if (!NotificationTemplateCatalog.TryResolve(work.Kind, culture, out template))
+                // A started attempt re-entered after a lost commit (T3a): the words the notice was queued
+                // with still decide, so a trainee nobody coaches is never told in a coach's words here.
+                if (!NotificationTemplateCatalog.TryResolveForTrainee(
+                    work.Kind, culture, QueuedInTraineeWording(item.PayloadJson), out template))
                 {
                     throw new InvalidOperationException("The in-app template was not prepared.");
                 }

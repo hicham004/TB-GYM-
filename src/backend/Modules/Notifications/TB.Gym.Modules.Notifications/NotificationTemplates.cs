@@ -54,6 +54,12 @@ public sealed record NotificationTemplate(string Key, int Version, string Cultur
 /// "your plan has ended" could name the wrong thing. They are as generic as the rest, with no count and no date: the
 /// screens behind them say how many are left. The kind stays the plan's; only the wording differs.
 /// </para>
+/// <para>
+/// A trainee whom nobody coaches (CLI-026: self-directed, and not on Max today) has no coach to name, so three notices
+/// reach them in TB Gym's words (trainee plan T3). Whether they are such a trainee is decided when the notice is queued
+/// and recorded on its payload; each wording has a key of its own, so the snapshotted key says which words were sent.
+/// A Max trainee and every coach's client keep the coach's words. The kind stays the same; only the wording differs.
+/// </para>
 /// </remarks>
 public static class NotificationTemplateCatalog
 {
@@ -100,6 +106,9 @@ public static class NotificationTemplateCatalog
 
     /// <summary>A departing coach's clients wait for a coach instead of moving to the owner (C8, notes plan N9d1b).</summary>
     private const int WaitingVersion = 3;
+
+    /// <summary>A trainee hears of TB Gym's team, not "your coaching space's" (trainee plan T3, 2026-11-18).</summary>
+    private const int TbGymTeamVersion = 2;
 
     private static readonly Dictionary<CommercialNotificationKind, NotificationTemplate> English = new()
     {
@@ -226,10 +235,37 @@ public static class NotificationTemplateCatalog
         // team may read their training (C8, CLI-013). Names nobody.
         [CommercialNotificationKind.TraineeStaffChanged] = new NotificationTemplate(
             "workspace.trainee-staff-changed",
-            FirstVersion,
+            TbGymTeamVersion,
             DefaultCulture,
             "Who can see your training changed",
-            "Another member of your coaching space's team can now see your training and progress. Your plan and history stay as they are."),
+            "Someone else on TB Gym's team can now see your training and progress. Your plan and history stay as they are."),
+    };
+
+    /// <summary>
+    /// The notices as a trainee whom nobody coaches hears them (CLI-026, trainee plan T3): TB Gym, not a coach, set up the
+    /// program, left the note and takes the payment. Each key is the coach's with "trainee-" in front of its name.
+    /// </summary>
+    private static readonly Dictionary<CommercialNotificationKind, NotificationTemplate> TraineeEnglish = new()
+    {
+        [CommercialNotificationKind.PaymentRequired] = new NotificationTemplate(
+            "commercial.trainee-payment-required",
+            FirstVersion,
+            DefaultCulture,
+            "Your new plan is waiting for payment",
+            "It starts once TB Gym has your payment."),
+        [CommercialNotificationKind.ProgramAssigned] = new NotificationTemplate(
+            "training.trainee-program-assigned",
+            FirstVersion,
+            DefaultCulture,
+            "TB Gym set up a new program",
+            "Open Training to see your program and its first workouts."),
+        // The workout's name, never the note's text, as the coach's.
+        [CommercialNotificationKind.CoachWorkoutNote] = new NotificationTemplate(
+            "training.trainee-coach-workout-note",
+            FirstVersion,
+            DefaultCulture,
+            $"TB Gym left a note on {WorkoutToken}",
+            "Open the workout to read it."),
     };
 
     /// <summary>The plan notices as a session pack hears them (SES-009), in English like the rest.</summary>
@@ -420,10 +456,36 @@ public static class NotificationTemplateCatalog
         string culture,
         bool isSessionPack,
         out NotificationTemplate template) =>
-        (isSessionPack && PackEnglish.TryGetValue(kind, out template!)) || TryResolve(kind, culture, out template);
+        TryResolveForEnrollment(kind, culture, isSessionPack, toTrainee: false, out template);
+
+    /// <summary>
+    /// A plan notice for an enrollment: a session pack's own words first (SES-009), then a trainee's whom nobody coaches
+    /// (<see cref="TryResolveForTrainee"/>), then the coach's.
+    /// </summary>
+    public static bool TryResolveForEnrollment(
+        CommercialNotificationKind kind,
+        string culture,
+        bool isSessionPack,
+        bool toTrainee,
+        out NotificationTemplate template) =>
+        (isSessionPack && PackEnglish.TryGetValue(kind, out template!)) ||
+        TryResolveForTrainee(kind, culture, toTrainee, out template);
+
+    /// <summary>
+    /// A notice in TB Gym's words when it goes to a trainee whom nobody coaches (CLI-026) and has a wording for them;
+    /// otherwise, and for everyone else, as <see cref="TryResolve(CommercialNotificationKind, string, out NotificationTemplate)"/>
+    /// answers it. <paramref name="toTrainee"/> is what the notice's payload recorded when it was queued.
+    /// </summary>
+    public static bool TryResolveForTrainee(
+        CommercialNotificationKind kind,
+        string culture,
+        bool toTrainee,
+        out NotificationTemplate template) =>
+        (toTrainee && TraineeEnglish.TryGetValue(kind, out template!)) || TryResolve(kind, culture, out template);
 
     /// <summary>Every published template, for tests and for documentation of the allowlist.</summary>
-    public static IReadOnlyCollection<NotificationTemplate> Published => [.. English.Values, .. PackEnglish.Values];
+    public static IReadOnlyCollection<NotificationTemplate> Published =>
+        [.. English.Values, .. PackEnglish.Values, .. TraineeEnglish.Values];
 
     /// <summary>
     /// The one wording an email may carry in this phase.

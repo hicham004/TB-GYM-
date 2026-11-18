@@ -55,7 +55,7 @@ export class NoSpace {
       return;
     }
     if (!this.sameSession(account)) return;
-    const house = houseMembership(this.tenants.memberships(), this.signUp()?.workspaceName ?? null);
+    const house = houseMembership(this.tenants.memberships());
     if (house) this.tenants.select(house.tenantId);
   }
 

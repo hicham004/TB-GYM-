@@ -330,6 +330,9 @@ unique index refuses a second one, and the database refuses to clear it while th
 self-directed trainee; the command also refuses while it holds a plan of the house's tiers (SUB-019) or a workout
 of one's own (TRN-033). Marking a space for the first time opens nothing; a space cleared and marked again keeps
 the settings it was given before (CLI-023's rows are never deleted), and the command says whether sign-up is open.
+The caller's own list of spaces (`GET /api/tenants`) carries `isHouse` on each membership (trainee plan T3), so a
+member of the house, trainee or staff, can tell which space is TB Gym's; it lists only the caller's active
+memberships, so it tells nobody else that a house exists.
 
 **CLI-023** The house's settings are data the platform admin enters in the app (`/api/platform-admin/house`), never
 a constant, a seed or a document. Each change is one append-only row with who made it and when, numbered per
@@ -426,12 +429,16 @@ tick regardless (D13, SUB-019).
 is on the profile, set at sign-up, and a trigger refuses it in any other workspace. They raise nothing on Coach
 Today, the client list or their own page (CLI-018 v9), Today's activity feed and "Ended, not renewed" leave them
 out, their workout notes and their leaving reach no staff inbox, and a departing coach's leaving them waiting tells them
-nothing, while a reassignment tells them in words of their own that someone else on the team can now see their
+nothing, while a reassignment tells them in words of their own that someone else on TB Gym's team can now see their
 training (CLI-014); a trainee with no coach is not on Today's waiting list (CLI-020). Their money asks are the only staff notices they raise: asking for a plan and saying its money was sent,
 to the house's Owner and their coach (SUB-020); a coach's Ask to renew is never theirs (SUB-014). They stay on Clients, where their row says so: the Owner
 sees every one, and the Coach those whose record names them (CLI-013), which is every trainee confirmed after the
 Coach joined the house's team (decision 33; the Coach therefore joins before sign-up is opened). The trainee's own
-profile read says so too, so their screens name the coaching space, not a coach.
+profile read says so too, so their screens name the coaching space, not a coach, and their own coach read
+(`GET /api/client-profile/me/coach`) answers 404 while Max does not coach them, as it does for a client waiting for a
+coach, so the staff member named on their record is never given to them as their coach (trainee plan T3). Four notices
+reach them in TB Gym's words: a program set up, a staff note on a workout, a plan waiting for payment and the team
+notice (NOT-006). The week notices and the other plan notices still say "your coach" (the plan's section 3).
 While a trainee's Max plan grants (SUB-019's tier, SUB-021; notes plan N9c5, the owner's word of 11 Nov 2026: Max is
 TB Gym coaching them) the house coaches them as a coach's client is coached, read on the server each time from the
 house's day and never stored: Coach attention v9 reads them as any client (without the plan lines: a house plan is
@@ -2268,7 +2275,16 @@ has ended, as a client may ask before it does. A pack's notices share these kind
 plan N9d1b published version 3 of the coach-departure notice and of the owner's resignation notice, since a
 departing coach's clients wait for a coach (CLI-014), and two new in-app notices (version 1), to a client given a
 coach and to a self-directed trainee whose record went to someone else on the team, which name nobody and open
-nothing until the screens link them (N9d2).
+nothing until the screens link them (N9d2). Trainee plan T3 speaks as TB Gym to a trainee whom nobody coaches
+(CLI-026: self-directed and not on Max today, decided when the notice is queued and kept as a flag on its payload,
+written only when true, with no new payload version): the team notice only they get is at version 2 ("Someone else on
+TB Gym's team can now see your training and progress."), and three notices have trainee words under keys of their own,
+each at version 1: `training.trainee-program-assigned` "TB Gym set up a new program",
+`training.trainee-coach-workout-note` "TB Gym left a note on {workout}" and `commercial.trainee-payment-required` "It
+starts once TB Gym has your payment." (a session pack keeps its own words). A Max trainee and every coach's client keep
+the coach's. The client-removal email (`workspace-notice.client-released`) is at version 2, its last line for everyone
+"If you think this is a mistake, contact the people who run that coaching space."; the other workspace notice emails
+stay at version 1.
 
 **NOT-007** A notification belongs to one recipient in one workspace. Only that recipient may list
 or mark it, and workspace membership alone — including the owner's — grants no access to another

@@ -326,14 +326,17 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
                     LifecycleReason: "Assigned from a published program template.",
                     WorkingMaxReason: "Assignment working-max snapshot selected by coach."),
                 cancellationToken);
-            // The client hears of it in-app (ADR 0036), in the same transaction as the program itself.
+            // The client hears of it in-app (ADR 0036), in the same transaction as the program itself; a trainee whom
+            // nobody coaches hears that TB Gym set it up (CLI-026, NOT-006).
             if (await dbContext.ClientProfiles.AsNoTracking()
                     .Where(item => item.Id == clientProfileId)
-                    .Select(item => item.UserId)
-                    .SingleOrDefaultAsync(cancellationToken) is { } clientUserId)
+                    .Select(item => new { item.UserId, item.IsSelfDirected })
+                    .SingleOrDefaultAsync(cancellationToken) is { UserId: { } clientUserId } recipient)
             {
                 TrainingNotices.ProgramAssigned(dbContext, tenantContext.TenantId, timeZoneId, clientUserId,
-                    clientProfileId, mesocycle.Id, clock.UtcNow);
+                    clientProfileId, mesocycle.Id,
+                    await houseTiers.UncoachedTraineeAsync(clientProfileId, recipient.IsSelfDirected, cancellationToken),
+                    clock.UtcNow);
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);

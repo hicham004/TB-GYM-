@@ -76,7 +76,9 @@ asks are the exception (N9c1, SUB-020): asking for a plan and saying its money w
 Since N9c5, while a trainee's Max plan grants the house coaches them as a coach's client (CLI-026): that is read from
 the house's plans on each request (`HouseTierReader`, `HouseTierRule.CoachesTheTrainee`), never by clearing the mark,
 which four triggers and the asks keep, so the trainee is their own coach again the day Max stops granting with nothing
-written. Their Health step opens only then (CLI-028).
+written. Their Health step opens only then (CLI-028). Otherwise nobody is their coach (trainee plan T3): their own
+coach read answers 404, four of the notices a coach would have sent speak as TB Gym (NOT-006), and only their own list of spaces
+marks the house (`isHouse`).
 
 ## Consequences
 

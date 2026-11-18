@@ -86,7 +86,6 @@ export class CoachShell {
   protected readonly tenants = inject(TenantStore);
   protected readonly notifications = inject(NotificationStore);
   protected readonly spaceBrand = inject(WorkspaceBrandStore);
-  protected readonly brandInitials = computed(() => initialsOf(this.spaceBrand.name() ?? 'TB Gym'));
 
   /** A different workspace was chosen. The app selects it and owns what happens next. */
   readonly workspaceSelected = output<string>();

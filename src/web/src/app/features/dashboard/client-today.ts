@@ -18,6 +18,7 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import type { ClientTrainingDayResult } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { Motion } from '../../core/motion/motion';
@@ -78,6 +79,7 @@ import { mapTrainingWeek, trainingCard, weekDayDone, type TrainingWeek } from '.
 })
 export class ClientToday {
   private readonly api = inject(ApiClient);
+  private readonly self = inject(ClientSelfStore);
   private readonly ownApi = inject(OwnWorkoutApi);
   private readonly csrf = inject(CsrfService);
   private readonly locale = inject(LOCALE_ID);
@@ -126,6 +128,13 @@ export class ClientToday {
   );
   /** The client's own profile could not be read: nobody's coach is named, since it may be a trainee. */
   protected readonly selfUnknown = signal(false);
+  /**
+   * Nothing to carry on, and the profile that decides between Start a workout and a coach's words could
+   * not be read (T3): the card says so and offers Retry, never a guess.
+   */
+  protected readonly profileFailed = computed(
+    () => this.selfUnknown() && this.card()?.kind === 'nothing-assigned',
+  );
   /** The coach's name is on its way: their place in the header is kept, so the heading does not rewrap. */
   protected readonly coachLoading = signal(true);
   /**
@@ -395,8 +404,9 @@ export class ClientToday {
   }
 
   protected async retry(): Promise<void> {
-    await this.load();
-    if (!this.error()) {
+    // The day's read, and the profile's again when it was the one that failed (T3).
+    await Promise.all([this.load(), this.selfUnknown() ? this.loadCoach(true) : undefined]);
+    if (!this.error() && !this.profileFailed()) {
       // The Retry button has gone; focus moves to what replaced it rather than to the page.
       setTimeout(() => this.trainingHeading()?.nativeElement.focus());
     }
@@ -447,17 +457,22 @@ export class ClientToday {
   /**
    * The client's own profile first: a self-directed trainee's chip names TB Gym's space, and the coach's
    * read, which names a member of its staff, is never asked (notes plan N9a2). A trainee Max coaches
-   * reads their coach as a coach's client does, and stays the house's trainee (N9c5b).
+   * reads their coach as a coach's client does, and stays the house's trainee (N9c5b). The profile is asked
+   * again on each visit through the space's shared read (T3), so Max starting or ending is never missed;
+   * `fresh` marks Retry after it failed.
    */
-  private async loadCoach(): Promise<void> {
+  private async loadCoach(fresh = false): Promise<void> {
     return this.scope.run('coach', async (owner) => {
+      if (fresh) {
+        this.selfUnknown.set(false);
+        this.coachLoading.set(true);
+      }
       try {
-        const self = await owner
-          .wait(firstValueFrom(this.api.getSelfProfile()))
-          .catch((error: unknown) => {
-            if (owner.current) this.selfUnknown.set(true);
-            throw error;
-          });
+        const self = await owner.wait(this.self.refresh());
+        if (self === null) {
+          if (owner.current) this.selfUnknown.set(true);
+          throw new Error('The client profile could not be read.');
+        }
         if (owner.current) this.houseTrainee.set(self.selfDirected === true);
         if (self.selfDirected === true && self.coachedByTheHouse !== true) {
           if (owner.current) this.selfDirected.set(true);

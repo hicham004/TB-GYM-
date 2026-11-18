@@ -11,6 +11,8 @@ import type { OwnCoachLineView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SessionActions } from '../../core/auth/session-actions';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
+import { spaceMark } from '../../shell/initials';
 import { click, press, settle } from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { HOUSE_NAME } from '../../../testing/platform-admin-fixtures';
@@ -33,6 +35,7 @@ const HOUSE = {
   tenantId: 'tenant-house',
   tenantName: HOUSE_NAME,
   role: 'Client',
+  isHouse: true,
 } as TenantMembership;
 
 const MAYA = {
@@ -62,6 +65,8 @@ async function render(
     /** The coach's certificate lines the server shows this client (notes plan N4b); left out when undefined. */
     lines?: readonly OwnCoachLineView[];
     messaging?: 'Granted' | 'NoEntitlement';
+    /** The open space's logo, once granted (V3). */
+    logoUrl?: string;
     updateWeightUnit?: (unit: CurrentUser['preferredWeightUnit']) => Promise<void>;
     updateThemeMode?: (mode: CurrentUser['preferredThemeMode']) => Promise<void>;
   } = {},
@@ -82,6 +87,15 @@ async function render(
   };
   const session = { switchWorkspace: vi.fn(), signOut: vi.fn().mockResolvedValue(undefined) };
   const selectedTenantId = signal(options.selected ?? 'tenant-atlas');
+  const memberships = signal(options.memberships ?? [ATLAS]);
+  // The brand store as it reads the open membership: its logo and its mark (V3).
+  const brand = {
+    logoUrl: signal(options.logoUrl ?? null),
+    mark: computed(() =>
+      spaceMark(memberships().find((item) => item.tenantId === selectedTenantId())),
+    ),
+    logoFailed: vi.fn(),
+  };
   const api = {
     // Read before the coach's, which a trainee never asks for.
     getSelfProfile: vi.fn((): Observable<ClientSelfProfile> => {
@@ -130,10 +144,11 @@ async function render(
       {
         provide: TenantStore,
         useValue: {
-          memberships: signal(options.memberships ?? [ATLAS]),
+          memberships,
           selectedTenantId,
         },
       },
+      { provide: WorkspaceBrandStore, useValue: brand },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(ClientAccount);
@@ -540,6 +555,17 @@ describe('ClientAccount', () => {
     expect(session.switchWorkspace).toHaveBeenCalledWith('tenant-alpha');
   });
 
+  it('marks TB Gym’s own space TB among the spaces, and a coach’s by its initials (V3)', async () => {
+    // A coach's space named like the house is still marked by its initials: the server marks the house.
+    const lookalike = { ...ALPHA, tenantName: HOUSE_NAME };
+    const { host } = await render({ memberships: [lookalike, ATLAS, HOUSE] });
+
+    const marks = [...host.querySelectorAll('.rows app-avatar')].map((avatar) =>
+      avatar.textContent?.trim(),
+    );
+    expect(marks).toEqual(['TS', 'AP', 'TB']);
+  });
+
   it('signs out through the shared sequence', async () => {
     const { fixture, host, session } = await render();
 
@@ -611,6 +637,25 @@ describe('ClientAccount', () => {
       (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
     const inHouse = { self: 'trainee' as const, memberships: [HOUSE], selected: HOUSE.tenantId };
 
+    it('reads the profile again on each visit, so a Max plan that ended meanwhile never reads as waiting (T3)', async () => {
+      const { fixture, api } = await render({ ...inHouse, self: 'max' });
+      expect(fixture.nativeElement.querySelector('[data-self-directed]')).toBeNull();
+      expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
+
+      // Max ended while the app stayed open: the server now answers the coach read with 404.
+      api.getSelfProfile.mockReturnValue(of(finishedProfile({ selfDirected: true })));
+      api.getOwnCoach.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      fixture.destroy();
+      const again = TestBed.createComponent(ClientAccount);
+      await settle(again);
+      const host = again.nativeElement as HTMLElement;
+
+      expect(api.getSelfProfile).toHaveBeenCalledTimes(2);
+      expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('[data-self-directed]')).not.toBeNull();
+      expect(host.querySelector('[data-waiting-coach]')).toBeNull();
+    });
+
     it('names the space, never a coach, on a card that links nowhere', async () => {
       const { host, api } = await render(inHouse);
 
@@ -628,6 +673,25 @@ describe('ClientAccount', () => {
       expect(card.querySelector('.coach-action')).toBeNull();
       expect(textOf(card)).not.toMatch(/your coach|message/i);
       expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
+      expect(api.getOwnCoach).not.toHaveBeenCalled();
+    });
+
+    it('shows the space’s logo on the card when it has one, as Today does (V3)', async () => {
+      const { host, fixture, api } = await render({
+        ...inHouse,
+        logoUrl: '/api/media/logo-house/content',
+      });
+
+      const card = host.querySelector('.coach[data-self-directed]')!;
+      expect(card.querySelector('app-avatar')).toBeNull();
+      const logo = card.querySelector<HTMLImageElement>('.coach-logo img')!;
+      expect(logo.getAttribute('src')).toBe('/api/media/logo-house/content');
+      expect(logo.getAttribute('alt')).toBe('');
+      expect(card.querySelector('.coach-logo')?.getAttribute('aria-hidden')).toBe('true');
+      expect(textOf(card.querySelector('.coach-text'))).toBe(`Self-directed · ${HOUSE_NAME}`);
+      logo.dispatchEvent(new Event('error'));
+      await settle(fixture);
+      expect(TestBed.inject(WorkspaceBrandStore).logoFailed).toHaveBeenCalledTimes(1);
       expect(api.getOwnCoach).not.toHaveBeenCalled();
     });
 

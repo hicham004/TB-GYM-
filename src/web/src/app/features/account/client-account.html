@@ -14,9 +14,15 @@
     </div>
     @if (selfDirected()) {
       <!-- A trainee of TB Gym's own space coaches themselves (CLI-026, notes plan N9a2): the space stands
-           where a coach would, with TB Gym's mark, and nothing to write to. -->
+           where a coach would, with its logo or TB Gym's mark (V3), and nothing to write to. -->
       <div class="coach" data-self-directed>
-        <app-avatar class="coach-face" initials="TB" presentation="message-sender" />
+        @if (brand.logoUrl(); as logo) {
+          <span class="coach-logo" aria-hidden="true">
+            <img [src]="logo" alt="" width="40" height="40" (error)="brand.logoFailed()" />
+          </span>
+        } @else {
+          <app-avatar class="coach-face" [initials]="brand.mark()" presentation="message-sender" />
+        }
         <span class="coach-text">
           <span class="coach-label" i18n>Self-directed</span
           ><span class="tb-visually-hidden"> · </span>
@@ -194,7 +200,7 @@
           <li>
             @if (membership.tenantId === tenants.selectedTenantId()) {
               <p class="row is-current" aria-current="true">
-                <app-avatar [initials]="initialsOf(membership.tenantName)" presentation="client" />
+                <app-avatar [initials]="spaceMark(membership)" presentation="client" />
                 <span class="row-text">
                   <strong dir="auto">{{ membership.tenantName }}</strong>
                   <small
@@ -205,7 +211,7 @@
               </p>
             } @else {
               <button type="button" class="row" (click)="chooseWorkspace(membership.tenantId)">
-                <app-avatar [initials]="initialsOf(membership.tenantName)" presentation="client" />
+                <app-avatar [initials]="spaceMark(membership)" presentation="client" />
                 <span class="row-text">
                   <strong>
                     <ng-container i18n>Switch to</ng-container>
