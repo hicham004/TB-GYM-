@@ -14,6 +14,11 @@ relationship.
 - Email is unique on the global ASP.NET Core Identity account.
 - Coach owners may self-register. Their email must be verified before sign-in, and successful
   registration automatically creates their owned workspace.
+- **Amended by the trainee fix plan's T2c (2026-11-18, D19, L1; CLI-029).** The registration form takes no
+  password and no legal ticks, and answers every address alike (202, one body); a confirmed address's owner is
+  told by a notice with no token. The password and the documents in force for an owner are chosen and accepted
+  with the emailed link, once the mailbox is proven, which then signs the coach in. Every account still
+  unconfirmed chooses its password there, so one typed on a form before the mailbox was proven never survives it.
 - Clients do not publicly self-register in Phase 1. A client enters through a tenant-scoped,
   expiring, revocable invitation sent by an Owner or Coach.
 - **Amended by ADR 0041 (2026-11-12, notes plan N9a1, decisions 24, 25 and 34).** One coaching space,
@@ -38,7 +43,9 @@ relationship.
 - Possession of a valid invitation verifies the invited email for a newly created account.
 - If the email already belongs to an account, the person signs in to that account before
   accepting. Acceptance then creates only the new tenant membership and tenant-local client
-  profile.
+  profile. **Amended by T2c (E18):** an account still unconfirmed cannot sign in, and may be a stranger's form;
+  the invitation then asks to confirm it first, with the link sent again on request, and writes nothing until
+  the confirmed person accepts as that account.
 - Acceptance is idempotent. Revoked or expired invitations cannot create accounts,
   memberships, or profiles.
 - Password reset and explicit session revocation update the Identity security stamp so old

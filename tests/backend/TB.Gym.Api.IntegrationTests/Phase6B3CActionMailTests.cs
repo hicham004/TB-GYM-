@@ -727,7 +727,6 @@ public sealed partial class Phase6B3CActionMailTests
             {
                 displayName = "Hostile Coach",
                 email = $"hostile-{workspace.Suffix}@tbgym.test",
-                password = Password,
                 workspaceName = $"Hostile {workspace.Suffix}",
                 timeZoneId = "Asia/Beirut",
                 defaultCulture = "en-LB",

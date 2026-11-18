@@ -37,9 +37,11 @@ public static class AccountActionEmailTemplates
 
     public const string PasswordChangedKey = "account.password-changed";
 
+    public const string RegistrationAttemptedKey = "account.registration-attempted";
+
     /// <summary>Every published template key, for tests and for documentation of the allowlist.</summary>
     public static IReadOnlyList<string> PublishedKeys { get; } =
-        [ConfirmEmailKey, ResetPasswordKey, SignUpAttemptedKey, PasswordChangedKey];
+        [ConfirmEmailKey, ResetPasswordKey, SignUpAttemptedKey, PasswordChangedKey, RegistrationAttemptedKey];
 
     /// <summary>
     /// Renders the wording for one action and one already-built action URL.
@@ -97,6 +99,18 @@ public static class AccountActionEmailTemplates
                     "If this was you, nothing else is needed. If it wasn't, reset your password now.\n\n",
                     actionUrl,
                     "\n")),
+
+            // A notice (T2c): the coaches' form named an account that already exists. No account can open a second
+            // space, so it promises none: it sends the owner to sign-in, which also offers the password reset.
+            AccountActionKind.RegistrationAttempted => new AccountActionEmailContent(
+                RegistrationAttemptedKey,
+                CurrentVersion,
+                "Somebody tried to register with your TB Gym email",
+                string.Concat(
+                    "Somebody tried to create a coaching space on TB Gym with this email, which already has an account.\n\n",
+                    "If it was you, sign in with it, or reset its password from the sign-in page:\n\n",
+                    actionUrl,
+                    "\n\nIf this wasn't you, ignore this message.\n")),
 
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported account action kind."),
         };

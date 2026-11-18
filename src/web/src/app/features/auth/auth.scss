@@ -64,6 +64,11 @@
   margin: 0;
 }
 
+// "We sent a message to rana@example.com": the address may be long, so it wraps anywhere (T2c, as T1b).
+.auth-registered {
+  overflow-wrap: anywhere;
+}
+
 // Two fields side by side where they fit, one per row on a phone or at large text sizes.
 .auth-pair {
   display: grid;

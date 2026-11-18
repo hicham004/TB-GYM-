@@ -407,25 +407,8 @@ public sealed partial class Phase6B3CActionMailTests
         var suffix = Guid.NewGuid().ToString("N")[..10];
         var email = $"t1a-{label}-{suffix}@tbgym.test";
         using var visitor = CreateClient();
-        await RefreshCsrfAsync(visitor);
-        var response = await visitor.PostAsJsonAsync(
-            "/api/auth/register/coach",
-            new
-            {
-                displayName = $"T1a {label} Coach",
-                email,
-                password = Password,
-                workspaceName = $"T1a {label} {suffix}",
-                timeZoneId = "Asia/Beirut",
-                defaultCulture = "en-LB",
-                defaultCurrencyCode = "USD",
-                weekStartsOn = "Monday",
-            },
-            TestContext.CancellationToken);
-        await AssertStatusAsync(response, HttpStatusCode.Accepted);
-        var registration = await RequiredJsonAsync<Registration>(response);
-        var link = registration.DevelopmentConfirmationUrl
-            ?? throw new AssertFailedException("Registration still sends its own link inline under the captured adapter.");
+        // A new address's registration still sends its own link inline under the captured adapter.
+        var link = await CoachSignUp.RegisterAsync(visitor, email, $"T1a {label} Coach", $"T1a {label} {suffix}");
         return new T1aWaiting(Guid.Parse(QueryValue(link, "userId")), email);
     }
 

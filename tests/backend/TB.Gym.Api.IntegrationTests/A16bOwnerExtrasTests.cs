@@ -306,7 +306,6 @@ public sealed partial class Phase3TrainingWorkflowTests
             {
                 displayName = "Rita Daher",
                 email = "a16b-language-rita@example.test",
-                password = Password,
                 workspaceName = "Rita Coaching",
                 timeZoneId = "Asia/Beirut",
                 defaultCulture = "fr-FR",

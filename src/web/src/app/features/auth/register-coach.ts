@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
   Component,
@@ -6,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  Injector,
   LOCALE_ID,
   signal,
   viewChild,
@@ -30,14 +30,11 @@ import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
 import { Control, Field } from '../../ui/field';
-import { PasswordReveal } from '../../ui/password-reveal';
 import { type SegmentOption, SegmentedControl } from '../../ui/segmented-control';
 import { TimeZoneField } from '../../ui/time-zone-field';
-import { LegalAcceptance } from '../legal/legal-acceptance';
-import { LegalApi } from '../legal/legal-api';
-import { LEGAL_ACCEPTANCE_REQUIRED, LegalChoices } from '../legal/legal.models';
 import { AuthFrame } from './auth-frame';
-import { emailReasons, newPasswordReasons, requiredReason } from './auth-reasons';
+import { emailReasons } from './auth-reasons';
+import { ConfirmationLinkResend } from './confirmation-link-resend';
 
 /** The zone a new coaching space starts in when the device cannot say its own. */
 const FALLBACK_TIME_ZONE = 'Asia/Beirut';
@@ -48,10 +45,9 @@ const FALLBACK_TIME_ZONE = 'Asia/Beirut';
     AuthFrame,
     Button,
     ButtonLink,
+    ConfirmationLinkResend,
     Control,
     Field,
-    LegalAcceptance,
-    PasswordReveal,
     ReactiveFormsModule,
     RouterLink,
     SegmentedControl,
@@ -60,28 +56,29 @@ const FALLBACK_TIME_ZONE = 'Asia/Beirut';
   templateUrl: './register-coach.html',
   styleUrl: './auth.scss',
 })
+/**
+ * A coach's registration (trainee fix plan T2c, D19): the name, the coaching space's name, the email and
+ * the region, and nothing that lets a person in. The password and the documents in force for an owner are
+ * chosen on the page the emailed link opens, once the mailbox is proven (L1). The server answers every
+ * address alike, so the page has one answer: check your email, with "Send the link again" beside it.
+ */
 export class RegisterCoach {
   private readonly api = inject(ApiClient);
-  private readonly legalApi = inject(LegalApi);
   private readonly csrf = inject(CsrfService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly injector = inject(Injector);
   private readonly locale = inject(LOCALE_ID);
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
+  private readonly answer = viewChild<ElementRef<HTMLElement>>('answer');
 
   protected readonly attempt = new FormAttempt();
 
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
-  /** The email already has an account (audit AUTH-9): the answer offers signing in or a reset. */
-  protected readonly emailTaken = signal(false);
   protected readonly registration = signal<RegistrationResponse | null>(null);
-  /** The legal documents in force for a new owner (audit INV-3), none while none is published. */
-  protected readonly legal = new LegalChoices(() => this.legalApi.toAccept('Owner'));
   protected readonly form = this.formBuilder.nonNullable.group({
     displayName: ['', [Validators.required, Validators.maxLength(200)]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(12)]],
-    confirmPassword: ['', Validators.required],
     workspaceName: ['', [Validators.required, Validators.maxLength(200)]],
   });
 
@@ -119,23 +116,11 @@ export class RegisterCoach {
     return emailReasons(this.form.controls.email);
   }
 
-  protected passwordReasons(): string[] {
-    return newPasswordReasons(this.form.controls.password);
-  }
-
-  protected confirmPasswordReasons(): string[] {
-    return requiredReason(
-      this.form.controls.confirmPassword,
-      $localize`Enter the same password again.`,
-    );
-  }
-
   protected currencyReasons(): readonly string[] {
     return currencyReasons(this.currencyChoice(), this.otherCurrency());
   }
 
   constructor() {
-    void this.legal.load();
     // The website's settings, which name the analytics script, and the visit's one count (notes plan
     // N2: the sign-up page counts as What changed does) are a visitor's alone, decided once the
     // session has answered. Only the page's path and its campaign tags are ever sent.
@@ -157,10 +142,7 @@ export class RegisterCoach {
       ...this.displayNameReasons(),
       ...this.workspaceNameReasons(),
       ...this.emailReasons(),
-      ...this.passwordReasons(),
-      ...this.confirmPasswordReasons(),
       ...this.currencyReasons(),
-      ...this.legal.missing(),
     ];
   }
 
@@ -169,7 +151,7 @@ export class RegisterCoach {
   }
 
   protected async submit(): Promise<void> {
-    if (this.form.invalid || this.currencyReasons().length > 0 || this.legal.missing().length > 0) {
+    if (this.form.invalid || this.currencyReasons().length > 0) {
       this.form.markAllAsTouched();
       this.attempt.attempt();
       this.summary()?.nativeElement.focus();
@@ -177,17 +159,9 @@ export class RegisterCoach {
     }
 
     const value = this.form.getRawValue();
-    if (value.password !== value.confirmPassword) {
-      this.error.set($localize`Passwords do not match.`);
-      this.emailTaken.set(false);
-      this.summary()?.nativeElement.focus();
-      return;
-    }
-
     this.attempt.reset();
     this.submitting.set(true);
     this.error.set(null);
-    this.emailTaken.set(false);
     try {
       await this.csrf.refresh();
       this.registration.set(
@@ -195,27 +169,20 @@ export class RegisterCoach {
           this.api.registerCoach({
             displayName: value.displayName,
             email: value.email,
-            password: value.password,
             workspaceName: value.workspaceName,
             timeZoneId: this.timeZoneId(),
             // Emails and invitations exist in English only for now, as the page says.
             defaultCulture: 'en-LB',
             defaultCurrencyCode: chosenCurrency(this.currencyChoice(), this.otherCurrency()),
             weekStartsOn: 'Monday',
-            legalDocumentIds: this.legal.ids(),
           }),
         ),
       );
+      // The answer replaces the form; focus follows it, so the next words read are the answer's.
+      afterNextRender(() => this.answer()?.nativeElement.focus(), { injector: this.injector });
     } catch (error) {
-      const code = error instanceof HttpErrorResponse ? error.error?.code : null;
-      this.emailTaken.set(code === 'email_already_registered');
-      if (code === LEGAL_ACCEPTANCE_REQUIRED) {
-        // A document was published or replaced while the page was open: show the ones in force now.
-        this.error.set(await this.legal.refused());
-        this.summary()?.nativeElement.focus();
-      } else {
-        this.error.set(apiErrorMessage(error, $localize`Your coach account could not be created.`));
-      }
+      this.error.set(apiErrorMessage(error, $localize`Your coaching space could not be created.`));
+      this.summary()?.nativeElement.focus();
     } finally {
       this.submitting.set(false);
     }

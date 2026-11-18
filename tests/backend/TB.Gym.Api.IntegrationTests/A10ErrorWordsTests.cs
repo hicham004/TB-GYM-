@@ -220,7 +220,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var zone = await A3RefusalAsync(
             await visitor.PostAsJsonAsync("/api/auth/register/coach", new
             {
-                displayName = "A10 Zone", email = "a10-zone@example.test", password = Password, workspaceName = "A10 Zone",
+                displayName = "A10 Zone", email = "a10-zone@example.test", workspaceName = "A10 Zone",
                 timeZoneId = "Beirut", defaultCulture = "en-LB", defaultCurrencyCode = "USD", weekStartsOn = "Monday",
             }),
             HttpStatusCode.BadRequest);

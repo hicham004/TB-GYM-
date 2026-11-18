@@ -204,7 +204,7 @@ public sealed partial class GymDbContext
                     "(\"ClaimToken\" IS NULL) = (\"ClaimExpiresAtUtc\" IS NULL) AND ((\"Status\" = 'Processing') = (\"ClaimToken\" IS NOT NULL))");
                 table.HasCheckConstraint(
                     "CK_AccountActionMailRequests_Vocabulary",
-                    "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword', 'SignUpAttempted', 'PasswordChanged') AND \"Status\" IN ('Pending', 'Processing', 'Materialized', 'Suppressed', 'DeadLettered')");
+                    "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword', 'SignUpAttempted', 'PasswordChanged', 'RegistrationAttempted') AND \"Status\" IN ('Pending', 'Processing', 'Materialized', 'Suppressed', 'DeadLettered')");
                 // A request either names a subject and the credential state it was made against, or
                 // neither. The "neither" shape is the enumeration-resistant row an unknown address
                 // produces, and it must carry nothing that could be resolved back to an address.
@@ -283,7 +283,7 @@ public sealed partial class GymDbContext
                     "(\"Outcome\" IN ('Started', 'Succeeded')) = (\"FailureCode\" IS NULL)");
                 table.HasCheckConstraint(
                     "CK_AccountActionMailAttempts_Vocabulary",
-                    "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword', 'SignUpAttempted', 'PasswordChanged') AND \"Outcome\" IN ('Started', 'Succeeded', 'TransientFailure', 'PermanentFailure', 'Abandoned', 'Suppressed')");
+                    "\"ActionKind\" IN ('ConfirmEmail', 'ResetPassword', 'SignUpAttempted', 'PasswordChanged', 'RegistrationAttempted') AND \"Outcome\" IN ('Started', 'Succeeded', 'TransientFailure', 'PermanentFailure', 'Abandoned', 'Suppressed')");
                 table.HasCheckConstraint(
                     "CK_AccountActionMailAttempts_ProviderEvidence",
                     "\"ProviderMessageId\" IS NULL OR \"Outcome\" = 'Succeeded'");

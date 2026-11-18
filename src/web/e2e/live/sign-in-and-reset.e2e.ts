@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import {
+  acceptLegalDocuments,
   ACCOUNTS,
   api,
   expect,
-  legalDocumentIds,
   requireLive,
   signIn,
   test,
@@ -22,7 +22,10 @@ requireLive();
 
 const NEW_PASSWORD = 'Live-Session-2026!';
 
-/** Registers a coach and confirms the address through the development link. */
+/**
+ * Registers a coach and confirms the address through the development link, choosing the password there
+ * (T2c), which signs the coach in; then signs out, so each test starts from sign-in as a visitor.
+ */
 async function confirmedCoach(page: Page, prefix: string): Promise<string> {
   const email = uniqueEmail(prefix);
   await page.goto('/auth/sign-in');
@@ -34,13 +37,11 @@ async function confirmedCoach(page: Page, prefix: string): Promise<string> {
       body: {
         displayName: 'Live Session Coach',
         email,
-        password: NEW_PASSWORD,
         workspaceName: 'Live Session Coaching',
         timeZoneId: 'Asia/Beirut',
         defaultCulture: 'en-LB',
         defaultCurrencyCode: 'USD',
         weekStartsOn: 'Monday',
-        legalDocumentIds: await legalDocumentIds(page, 'Owner'),
       },
     },
   );
@@ -50,9 +51,17 @@ async function confirmedCoach(page: Page, prefix: string): Promise<string> {
     'The API returned no development confirmation link (a production mail provider sends it).',
   );
   await page.goto(registered.body.developmentConfirmationUrl as string);
-  // Opening the link confirms nothing (T2b): a coach's link, with its password already set, takes one tap.
-  await page.getByRole('button', { name: 'Confirm my email' }).click();
-  await expect(page.getByText('Email confirmed')).toBeVisible();
+  // Opening the link confirms nothing (T2b): the coach chooses the password and the documents there (T2c),
+  // once the page has read the link.
+  await expect(
+    page.getByText('Choose a password to finish. You’ll use it to sign in.'),
+  ).toBeVisible();
+  await acceptLegalDocuments(page);
+  await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel('Confirm password').fill(NEW_PASSWORD);
+  await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+  expect((await api(page, 'POST', '/api/auth/logout')).status).toBeLessThan(300);
   return email;
 }
 

@@ -6,8 +6,8 @@ namespace TB.Gym.Api.IntegrationTests;
 
 /// <summary>
 /// The audit's batch A16a (INV-3, CLI-010): the platform admin publishes reviewed legal documents, anyone can
-/// read a published version, and registration and an invitation's acceptance ask for every document in force
-/// for the person, recorded with the account or the membership they join with. Every text here is a test
+/// read a published version, and registration (on its emailed link's page since T2c) and an invitation's acceptance
+/// ask for every document in force for the person, recorded with the account or the membership they join with. Every text here is a test
 /// placeholder, not legal wording.
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
@@ -215,19 +215,30 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(await visitor.GetAsync("/api/legal/documents/to-accept?audience=Nobody"), HttpStatusCode.BadRequest);
         await AssertStatusAsync(await visitor.GetAsync("/api/legal/documents/to-accept?audience=7"), HttpStatusCode.BadRequest);
 
-        // Leaving one out, adding one that is not theirs, or naming a stranger is refused, and no account is made.
+        // The form asks for no document (T2c): the emailed link's page asks for both, with the password. Leaving one
+        // out, adding one that is not theirs, or naming a stranger is refused there, and nothing is spent: the
+        // account stays unconfirmed, nothing is recorded and the same link still works.
+        using var newOwner = CreateClient();
+        var link = await CoachSignUp.RegisterAsync(newOwner, "a16a-new-owner@example.test", "New Owner", "A16a New Gym");
+        var check = await T2aCheckAsync(newOwner, link);
+        Assert.IsTrue(check.PasswordNeeded);
+        CollectionAssert.AreEqual(new[] { terms.Id, privacy.Id }, check.Documents.Select(item => item.Id).ToArray());
         foreach (var ids in new[] { null, new[] { terms.Id }, new[] { terms.Id, privacy.Id, health.Id }, new[] { terms.Id, privacy.Id, Guid.NewGuid() } })
         {
-            var refused = await A16aRegisterAsync(visitor, "a16a-new-owner@example.test", ids);
-            Assert.AreEqual("legal_acceptance_required", (await A16aAnswerAsync(refused, HttpStatusCode.Conflict)).Code);
+            var refused = await CoachSignUp.ConfirmAsync(newOwner, link, Password, ids);
+            Assert.AreEqual("legal_acceptance_required", (await A16aAnswerAsync(refused, HttpStatusCode.BadRequest)).Code);
         }
 
-        Assert.AreEqual(0L, await A16aScalarAsync("""SELECT count(*) FROM identity."Users" WHERE "NormalizedEmail" = 'A16A-NEW-OWNER@EXAMPLE.TEST'"""));
+        Assert.AreEqual(0L, await A16aScalarAsync("""SELECT count(*) FROM identity."Users" WHERE "NormalizedEmail" = 'A16A-NEW-OWNER@EXAMPLE.TEST' AND "EmailConfirmed" """));
+        Assert.IsEmpty(await A16aAcceptancesAsync("a16a-new-owner@example.test"));
+        Assert.AreEqual("null", await newOwner.GetStringAsync("/api/auth/me"), "A refusal signs nobody in.");
 
         // Both acceptances are kept with the account: the Terms for the platform, the Privacy Policy for the
         // new coaching space.
-        using var newOwner = CreateClient();
-        var workspaceId = await RegisterCoachAsync(newOwner, "a16a-new-owner@example.test", "New Owner", "A16a New Gym", [terms.Id, privacy.Id]);
+        await AssertStatusAsync(await CoachSignUp.ConfirmAsync(newOwner, link, Password, [terms.Id, privacy.Id]), HttpStatusCode.NoContent);
+        await RefreshCsrfAsync(newOwner);
+        var workspaceId = (await RequiredJsonAsync<TenantMembership[]>(await newOwner.GetAsync("/api/tenants"))).Single().TenantId;
+        SetTenant(newOwner, workspaceId);
         var kept = await A16aAcceptancesAsync("a16a-new-owner@example.test");
         CollectionAssert.AreEquivalent(
             new[] { (terms.Id, "platform", (Guid?)null), (privacy.Id, workspaceId.ToString("N"), (Guid?)workspaceId) },
@@ -361,7 +372,9 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task A16aAJoinWaitsForAPublishUnderWayAndChecksWhatItPublished()
     {
+        // A coach's registration names its documents on the emailed link's page, when it is confirmed (T2c).
         using var visitor = CreateClient();
+        var link = await CoachSignUp.RegisterAsync(visitor, "a16a-waits@example.test", "New Owner", "A16a New Gym");
         await using var publish = new NpgsqlConnection(RequiredDatabaseConnection);
         await publish.OpenAsync();
         await using var transaction = await publish.BeginTransactionAsync();
@@ -370,10 +383,10 @@ public sealed partial class Phase3TrainingWorkflowTests
             await lockCommand.ExecuteNonQueryAsync();
         }
 
-        // Nothing is in force yet, so a registration naming nothing would pass; it has to wait instead.
-        var registering = A16aRegisterAsync(visitor, "a16a-waits@example.test", null);
+        // Nothing is in force yet, so a confirmation naming nothing would pass; it has to wait instead.
+        var confirming = CoachSignUp.ConfirmAsync(visitor, link, Password, null);
         await Task.Delay(TimeSpan.FromSeconds(2));
-        Assert.IsFalse(registering.IsCompleted, "The registration waits for the publish under way.");
+        Assert.IsFalse(confirming.IsCompleted, "The confirmation waits for the publish under way.");
         await using (var insert = new NpgsqlCommand(
             A16aInsertSql("1", "encode(sha256(convert_to('Other', 'UTF8')), 'hex')", "NULL"), publish, transaction))
         {
@@ -381,9 +394,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         }
 
         await transaction.CommitAsync();
-        var answer = await registering.WaitAsync(TimeSpan.FromSeconds(30));
-        Assert.AreEqual("legal_acceptance_required", (await A16aAnswerAsync(answer, HttpStatusCode.Conflict)).Code);
-        Assert.AreEqual(0L, await A16aScalarAsync("""SELECT count(*) FROM identity."Users" WHERE "NormalizedEmail" = 'A16A-WAITS@EXAMPLE.TEST'"""));
+        var answer = await confirming.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.AreEqual("legal_acceptance_required", (await A16aAnswerAsync(answer, HttpStatusCode.BadRequest)).Code);
+        Assert.AreEqual(0L, await A16aScalarAsync("""SELECT count(*) FROM identity."Users" WHERE "NormalizedEmail" = 'A16A-WAITS@EXAMPLE.TEST' AND "EmailConfirmed" """));
     }
 
     private static object A16aRequest(
@@ -429,23 +442,6 @@ public sealed partial class Phase3TrainingWorkflowTests
         var response = await caller.GetAsync($"/api/legal/documents/to-accept?audience={audience}");
         await AssertStatusAsync(response, HttpStatusCode.OK);
         return await RequiredJsonAsync<A16aToAccept[]>(response);
-    }
-
-    private static async Task<HttpResponseMessage> A16aRegisterAsync(HttpClient visitor, string email, Guid[]? legalDocumentIds)
-    {
-        await RefreshCsrfAsync(visitor);
-        return await visitor.PostAsJsonAsync("/api/auth/register/coach", new
-        {
-            displayName = "New Owner",
-            email,
-            password = Password,
-            workspaceName = "A16a New Gym",
-            timeZoneId = "Asia/Beirut",
-            defaultCulture = "en-LB",
-            defaultCurrencyCode = "USD",
-            weekStartsOn = "Monday",
-            legalDocumentIds,
-        });
     }
 
     private static async Task<string> A16aInviteClientAsync(HttpClient staff, string email)

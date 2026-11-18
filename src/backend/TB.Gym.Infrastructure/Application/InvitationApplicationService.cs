@@ -597,7 +597,9 @@ internal sealed class InvitationApplicationService(
             invitation.LastName,
             invitation.Status,
             invitation.ExpiresAtUtc,
-            existingUser is not null && currentUser.UserId != existingUser.Id,
+            existingUser is { EmailConfirmed: true } && currentUser.UserId != existingUser.Id,
+            // An unconfirmed account is never the caller's: it cannot sign in (T2c, E18).
+            existingUser is { EmailConfirmed: false },
             tenant.TimeZoneId,
             invitation.Kind);
     }
@@ -735,7 +737,11 @@ internal sealed class InvitationApplicationService(
             }
             else if (existingAccount is not null)
             {
-                return AcceptanceOutcome.From(InvitationAcceptanceStatus.ExistingAccountSignInRequired);
+                // An account still unconfirmed cannot sign in, and a stranger may have made it by typing this email
+                // on a form (E18): its owner confirms it first with its own link, which also chooses its password.
+                return AcceptanceOutcome.From(existingAccount.EmailConfirmed
+                    ? InvitationAcceptanceStatus.ExistingAccountSignInRequired
+                    : InvitationAcceptanceStatus.ExistingAccountConfirmationRequired);
             }
             else
             {
@@ -793,8 +799,11 @@ internal sealed class InvitationApplicationService(
                             error.Code is nameof(IdentityErrorDescriber.DuplicateUserName)
                                 or nameof(IdentityErrorDescriber.DuplicateEmail)))
                     {
-                        return AcceptanceOutcome.From(
-                            InvitationAcceptanceStatus.ExistingAccountSignInRequired);
+                        // A registration form may have made it too, still unconfirmed (T2c).
+                        var raced = await userManager.FindByEmailAsync(invitation.Email);
+                        return AcceptanceOutcome.From(raced is { EmailConfirmed: false }
+                            ? InvitationAcceptanceStatus.ExistingAccountConfirmationRequired
+                            : InvitationAcceptanceStatus.ExistingAccountSignInRequired);
                     }
 
                     // Everything else is a password the caller can correct.

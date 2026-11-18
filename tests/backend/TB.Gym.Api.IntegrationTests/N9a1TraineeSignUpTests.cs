@@ -1482,12 +1482,19 @@ public sealed partial class Phase3TrainingWorkflowTests
             await visitor.GetAsync($"/api/legal/documents/current?workspaceId={house.TenantId}"));
         Assert.IsTrue(theirs.Single(item => item.Kind == "ConsumerTerms").IsAccepted);
 
-        // A coach's registration naming the consumer terms is refused; without them it goes through.
+        // A coach's registration naming the consumer terms is refused when its link is confirmed (T2c), recording
+        // nothing; without them it goes through.
         using var coach = CreateClient();
-        var named = await A16aRegisterAsync(coach, "n9a1-legal-coach@example.test", [terms.Id, privacy.Id, consumer.Id]);
-        Assert.AreEqual("legal_acceptance_required", (await A16aAnswerAsync(named, HttpStatusCode.Conflict)).Code);
-        Assert.AreEqual(0, await N9a1AccountsAsync("n9a1-legal-coach@example.test"));
-        var coachesSpace = await RegisterCoachAsync(coach, "n9a1-legal-coach@example.test", "Zeina Aoun", "N9a1 Legal Zeina Gym", [terms.Id, privacy.Id]);
+        var coachesLink = await CoachSignUp.RegisterAsync(coach, "n9a1-legal-coach@example.test", "Zeina Aoun", "N9a1 Legal Zeina Gym");
+        var named = await CoachSignUp.ConfirmAsync(coach, coachesLink, Password, [terms.Id, privacy.Id, consumer.Id]);
+        Assert.AreEqual("legal_acceptance_required", (await A16aAnswerAsync(named, HttpStatusCode.BadRequest)).Code);
+        Assert.IsEmpty(await A16aAcceptancesAsync("n9a1-legal-coach@example.test"));
+        await AssertStatusAsync(
+            await CoachSignUp.ConfirmAsync(coach, coachesLink, Password, [terms.Id, privacy.Id]),
+            HttpStatusCode.NoContent);
+        await RefreshCsrfAsync(coach);
+        var coachesSpace = (await RequiredJsonAsync<TenantMembership[]>(await coach.GetAsync("/api/tenants"))).Single().TenantId;
+        SetTenant(coach, coachesSpace);
 
         // A coach is never shown the consumer terms, in their own space or naming the house, and cannot accept them.
         foreach (var workspaceId in new Guid?[] { null, coachesSpace, house.TenantId })

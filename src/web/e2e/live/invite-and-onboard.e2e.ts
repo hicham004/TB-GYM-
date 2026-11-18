@@ -17,8 +17,10 @@ import {
  * (the old one dies), cancels another invitation after being asked, is refused for an under-18 birth
  * date and for an email already in the coaching space; the client accepts in a signed-out context,
  * goes through the five steps, resumes after a reload, and leaves the starting weight out; Lea then
- * finishes setting up from the intake page. Every person this spec writes is created with uniqueEmail
- * and a run-unique first name, so a rerun on the same database never collides.
+ * finishes setting up from the intake page. An invitation to an email somebody first typed on the coaches'
+ * form asks to confirm that account first, with the resend beside the sentence (T2c, E18). Every person
+ * this spec writes is created with uniqueEmail and a run-unique first name, so a rerun on the same
+ * database never collides.
  */
 requireLive();
 
@@ -301,4 +303,98 @@ test('the client joins, resumes the steps after a reload, and Lea finishes the s
   );
   expect(profile.body.onboardingStatus).toBe('Completed');
   await desktop.close();
+});
+
+test('an invitation to an email whose account waits for its confirmation asks to confirm it first', async ({
+  browser,
+  page,
+}) => {
+  const baseURL = LIVE_URL!;
+  const email = uniqueEmail('unconfirmed.spec');
+  const password = 'Confirm-First-2026!';
+
+  // Somebody typed the email on the coaches' form first: an account with no password waits for its link.
+  await page.goto('/auth/sign-in');
+  const registered = await api<{ developmentConfirmationUrl: string | null }>(
+    page,
+    'POST',
+    '/api/auth/register/coach',
+    {
+      body: {
+        displayName: 'Somebody Else',
+        email,
+        workspaceName: `Confirm First ${suffix}`,
+        timeZoneId: 'Asia/Beirut',
+        defaultCulture: 'en-LB',
+        defaultCurrencyCode: 'USD',
+        weekStartsOn: 'Monday',
+      },
+    },
+  );
+  expect(registered.status).toBe(202);
+  test.skip(
+    !registered.body.developmentConfirmationUrl,
+    'The API returned no development confirmation link (a production mail provider sends it).',
+  );
+  const confirmLink = registered.body.developmentConfirmationUrl as string;
+
+  // Lea invites that email as a client.
+  await signIn(page, ACCOUNTS.coachLea);
+  const [{ tenantId }] = await memberships(page);
+  const invitation = await api<{ developmentActionUrl: string | null }>(
+    page,
+    'POST',
+    '/api/invitations',
+    {
+      tenantId,
+      body: {
+        email,
+        firstName: `Rima${suffix}`,
+        lastName: 'Confirm',
+        phoneNumber: '+961 70 000 222',
+        birthDate: '1993-06-02',
+      },
+    },
+  );
+  expect(invitation.status).toBe(201);
+  const inviteLink = invitation.body.developmentActionUrl as string;
+
+  // The invitee, signed out, is asked to confirm the account first: no form, no sign-in.
+  const phone = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    timezoneId: 'Asia/Beirut',
+    locale: 'en-US',
+  });
+  const invitee = await phone.newPage();
+  const inviteeErrors = watchConsoleErrors(invitee);
+  const invitePath = new URL(inviteLink).pathname + new URL(inviteLink).search;
+  await invitee.goto(invitePath);
+  const notice = invitee.locator('[data-confirm-first]');
+  await expect(notice).toContainText(`${email} has an account that isn’t confirmed yet.`);
+  await expect(invitee.locator('input[type="password"]')).toHaveCount(0);
+  await notice.getByRole('button', { name: 'Send the link again' }).click();
+  await expect(notice.locator('[data-answer]')).toHaveText(
+    'If that account is still waiting to be confirmed, a new link is on its way. It works for one day.',
+  );
+
+  // The mailbox's owner confirms with their own password, which signs them in.
+  await invitee.goto(new URL(confirmLink).pathname + new URL(confirmLink).search);
+  await expect(
+    invitee.getByText('Choose a password to finish. You’ll use it to sign in.'),
+  ).toBeVisible();
+  await acceptLegalDocuments(invitee);
+  await invitee.getByLabel('Password', { exact: true }).fill(password);
+  await invitee.getByLabel('Confirm password').fill(password);
+  await invitee.getByRole('button', { name: 'Confirm and sign in' }).click();
+  await invitee.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+
+  // Back on the invitation, they accept as the account they now hold.
+  await invitee.goto(invitePath);
+  await expect(invitee.getByRole('button', { name: 'Accept invitation' })).toBeVisible();
+  await acceptLegalDocuments(invitee);
+  await invitee.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(invitee).toHaveURL(/\/profile/, { timeout: 30_000 });
+  expect(realErrors(inviteeErrors)).toEqual([]);
+  await phone.close();
 });

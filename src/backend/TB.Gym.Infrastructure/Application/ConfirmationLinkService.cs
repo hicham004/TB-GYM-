@@ -7,9 +7,9 @@ namespace TB.Gym.Infrastructure.Application;
 
 /// <summary>
 /// A confirmation link sent again (T1a, CLI-025): asked for on its own, by password recovery for an account still
-/// waiting for its confirmation, or by the house's sign-up form sent again for one (T2a). The coaches' and the
-/// trainees' accounts are treated alike. The same form naming a confirmed account sends its owner a notice instead,
-/// under a limit of its own (T2a).
+/// waiting for its confirmation, or by the house's sign-up form (T2a) or the coaches' registration form (T2c) sent again
+/// for one. The coaches' and the trainees' accounts are treated alike. Either form naming a confirmed account sends its
+/// owner a notice of its own kind instead, under a limit of its own.
 /// </summary>
 /// <remarks>
 /// Every call does the same work whoever it names, as public recovery does (NOT-029): one count of the named
@@ -36,8 +36,8 @@ internal sealed class ConfirmationLinkService(
     internal static readonly TimeSpan LinkSpacing = TimeSpan.FromMinutes(2);
 
     /// <summary>
-    /// Notices that somebody tried to sign up with a confirmed account's email, a day at most (T2a): its words never
-    /// change, and the form must not become a way to fill somebody's inbox.
+    /// Notices of one kind that somebody tried to sign up or register with a confirmed account's email, a day at most
+    /// (T2a, T2c): their words never change, and a form must not become a way to fill somebody's inbox.
     /// </summary>
     internal const int SignUpAttemptNoticesPerDay = 1;
 
@@ -54,18 +54,43 @@ internal sealed class ConfirmationLinkService(
     public Task<AccountActionMailEnqueueResult> SignUpAttemptedAsync(
         ApplicationUser? account,
         CancellationToken cancellationToken) =>
+        AttemptNoticeAsync(
+            account,
+            AccountActionKind.SignUpAttempted,
+            AccountActionMailSources.TraineeSignUpExistingAccount,
+            cancellationToken);
+
+    public Task<AccountActionMailEnqueueResult> RegistrationAgainAsync(
+        ApplicationUser? account,
+        CancellationToken cancellationToken) =>
+        LinkAgainAsync(account, AccountActionMailSources.CoachRegistrationAgain, cancellationToken);
+
+    public Task<AccountActionMailEnqueueResult> RegistrationAttemptedAsync(
+        ApplicationUser? account,
+        CancellationToken cancellationToken) =>
+        AttemptNoticeAsync(
+            account,
+            AccountActionKind.RegistrationAttempted,
+            AccountActionMailSources.CoachRegistrationExistingAccount,
+            cancellationToken);
+
+    /// <summary>
+    /// A form named a confirmed account (T2a, T2c): a notice of the given kind to its owner, one of that kind a day at
+    /// most. The count runs for every address, so the notice costs the same whatever the form named.
+    /// </summary>
+    private Task<AccountActionMailEnqueueResult> AttemptNoticeAsync(
+        ApplicationUser? account,
+        AccountActionKind kind,
+        string source,
+        CancellationToken cancellationToken) =>
         UnderTheAccountsLockAsync(account, async () =>
         {
-            // The count runs for every address, so the notice costs the same whatever the form named.
-            var recent = await RecentAsync(account, AccountActionKind.SignUpAttempted, cancellationToken);
+            var recent = await RecentAsync(account, kind, cancellationToken);
             var mayBeSent = account is { EmailConfirmed: true, IsPlatformBlocked: false } &&
                             !AccountActionMailService.IsEmptiedAddress(account.Email) &&
                             recent.Count < SignUpAttemptNoticesPerDay;
             return await scheduler.RequestAsync(
-                new AccountActionMailCommand(
-                    mayBeSent ? account!.Id : null,
-                    AccountActionKind.SignUpAttempted,
-                    AccountActionMailSources.TraineeSignUpExistingAccount),
+                new AccountActionMailCommand(mayBeSent ? account!.Id : null, kind, source),
                 cancellationToken);
         }, cancellationToken);
 

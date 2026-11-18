@@ -42,8 +42,8 @@ public interface IEmailConfirmationService
 }
 
 /// <param name="PasswordNeeded">
-/// True for an account with no password, and for one still unconfirmed whose sign-up into the house waits: its
-/// password is chosen with the link, and replaces any it had.
+/// True for an account with no password, and for every account still unconfirmed (T2a, T2c): its password is chosen
+/// with the link, and replaces any it had, so a password typed before the mailbox was proven never survives it.
 /// </param>
 /// <param name="Documents">The documents in force for the person that confirming accepts; empty when none.</param>
 public sealed record EmailConfirmationCheck(bool PasswordNeeded, IReadOnlyList<LegalDocumentToAccept> Documents);
@@ -110,6 +110,22 @@ public interface IConfirmationLinkRequests
     /// day at most, so the form cannot be used to fill somebody's inbox. The same work whoever is named.
     /// </summary>
     Task<AccountActionMailEnqueueResult> SignUpAttemptedAsync(
+        ApplicationUser? account,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The coaches' registration form named an account still waiting for its confirmation (T2c): its link goes again,
+    /// under the same limit as <see cref="ResendAsync"/>, and never inline.
+    /// </summary>
+    Task<AccountActionMailEnqueueResult> RegistrationAgainAsync(
+        ApplicationUser? account,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The coaches' registration form named a confirmed account (T2c): its owner is told by a notice with no token,
+    /// one a day at most, as <see cref="SignUpAttemptedAsync"/>. The same work whoever is named.
+    /// </summary>
+    Task<AccountActionMailEnqueueResult> RegistrationAttemptedAsync(
         ApplicationUser? account,
         CancellationToken cancellationToken);
 }
@@ -224,6 +240,15 @@ public static class AccountActionMailSources
 
     /// <summary>The house's sign-up form named a confirmed account: its owner is told, under a limit (T2a).</summary>
     public const string TraineeSignUpExistingAccount = "trainee-sign-up-existing-account";
+
+    /// <summary>
+    /// The coaches' registration form named an account still waiting for its confirmation: the link goes again, under
+    /// its limit (T2c). Never dispatched inline, so no development link reaches whoever typed the address.
+    /// </summary>
+    public const string CoachRegistrationAgain = "coach-registration-again";
+
+    /// <summary>The coaches' registration form named a confirmed account: its owner is told, under a limit (T2c).</summary>
+    public const string CoachRegistrationExistingAccount = "coach-registration-existing-account";
 
     /// <summary>The signed-in person changed their password: the account is told (T2a2).</summary>
     public const string PasswordChange = "password-change";

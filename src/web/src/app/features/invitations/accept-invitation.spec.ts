@@ -24,6 +24,7 @@ import {
   settle,
   tick,
 } from '../../../testing/dom';
+import { ConfirmationLinkApi } from '../auth/confirmation-link-sender';
 import { LegalApi } from '../legal/legal-api';
 import type { LegalToAccept } from '../legal/legal.models';
 import { AcceptInvitation } from './accept-invitation';
@@ -39,10 +40,15 @@ function invitation(overrides: Partial<PublicInvitation> = {}): PublicInvitation
     status: 'Pending',
     expiresAtUtc: '2026-09-01T09:00:00Z',
     requiresExistingAccountSignIn: false,
+    requiresEmailConfirmation: false,
     timeZoneId: 'Asia/Beirut',
     ...overrides,
   };
 }
+
+const confirmationLinks = vi.fn(() =>
+  of({ message: 'queued', developmentActionUrl: null, emailAvailable: true }),
+);
 
 /** A published version as the to-accept read gives it; the words are placeholders, not legal text. */
 function legalDocument(id: string, kind: LegalToAccept['kind'], name: string): LegalToAccept {
@@ -126,6 +132,7 @@ async function render(
       // Nothing is published unless a test says so, as on a server with no document yet.
       { provide: LegalApi, useValue: { toAccept: vi.fn(() => of([])), ...options.legal } },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
+      { provide: ConfirmationLinkApi, useValue: { request: confirmationLinks } },
       { provide: ActionTokenScrubber, useValue: scrubber },
       { provide: TenantStore, useValue: { load: vi.fn(() => Promise.resolve()) } },
     ],
@@ -327,6 +334,114 @@ describe('AcceptInvitation', () => {
     expect(String(navigate.mock.calls[0]?.[0])).toBe('/auth/sign-in?returnUrl=%2Finvite');
     expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain(TOKEN);
     expect(TestBed.inject(InvitationHandoff).take()).toBe(TOKEN);
+  });
+
+  /**
+   * T2c (E18): somebody may have typed the invited email on a form first. Its account waits for its
+   * confirmation and cannot sign in, so the page asks to confirm it, with the resend beside the sentence,
+   * and offers no form and no sign-in.
+   */
+  it('asks to confirm an unconfirmed account first, with the resend beside the sentence', async () => {
+    confirmationLinks.mockClear();
+    const { fixture, host, api } = await render({
+      invitation: invitation({ requiresEmailConfirmation: true }),
+    });
+
+    const notice = query(host, '[data-confirm-first]');
+    expect(textOf(notice.querySelector('.auth-message'))).toBe(
+      'rana@example.test has an account that isn’t confirmed yet. Open the confirmation link we sent to it and choose your password there, then come back to this invitation.',
+    );
+    expect(host.querySelector('input[type="password"]')).toBeNull();
+    expect(host.querySelector('a[href^="/auth/sign-in"]')).toBeNull();
+    expect(host.textContent).not.toContain('An account already exists for this email');
+
+    press(notice, 'Send the link again');
+    await settle(fixture);
+    expect(confirmationLinks).toHaveBeenCalledWith({ email: 'rana@example.test', userId: null });
+    expect(api.acceptInvitation).not.toHaveBeenCalled();
+  });
+
+  it('once the account is confirmed and signed in, offers to accept as that account', async () => {
+    const reads = [
+      invitation({ requiresEmailConfirmation: true }),
+      invitation({ requiresEmailConfirmation: false }),
+    ];
+    let read = 0;
+    const { fixture, host, auth } = await render({
+      api: { getPublicInvitation: vi.fn(() => of(reads[Math.min(read++, 1)])) },
+    });
+
+    // Confirmed in another tab, which signed the person in: "I've confirmed it" reads both again.
+    const session = auth.user as unknown as { set(value: CurrentUser | null): void };
+    vi.mocked(auth.initialize).mockImplementation(async () =>
+      session.set(user('rana@example.test')),
+    );
+    press(query(host, '[data-confirm-first]'), 'I’ve confirmed it');
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(auth.initialize).toHaveBeenLastCalledWith(true);
+    expect(host.querySelector('[data-confirm-first]')).toBeNull();
+    expect(button(host, 'Accept invitation')).toBeTruthy();
+    // The branch changed: focus starts again from the page's heading.
+    expect(document.activeElement).toBe(host.querySelector('h1'));
+  });
+
+  /** T2c's review: a press before the link is confirmed keeps the page, says so and takes focus. */
+  it('says the account is still unconfirmed, keeping the page and the resend’s rest', async () => {
+    confirmationLinks.mockClear();
+    const { fixture, host, api } = await render({
+      invitation: invitation({ requiresEmailConfirmation: true }),
+    });
+    const notice = query(host, '[data-confirm-first]');
+    press(notice, 'Send the link again');
+    await settle(fixture);
+    const resend = notice.querySelector('app-confirmation-link-resend');
+
+    press(notice, 'I’ve confirmed it');
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(api.getPublicInvitation).toHaveBeenCalledTimes(2);
+    // Never blanked: the same block, the same resend with its answer and its rest.
+    expect(query(host, '[data-confirm-first]')).toBe(notice);
+    expect(notice.querySelector('app-confirmation-link-resend')).toBe(resend);
+    expect(button(notice, 'Send the link again').disabled).toBe(true);
+    const line = query(host, '[data-recheck]');
+    expect(line.getAttribute('role')).toBe('status');
+    expect(textOf(line)).toBe(
+      'It isn’t confirmed yet. Open the link in the email, or send it again.',
+    );
+    expect(document.activeElement).toBe(line);
+  });
+
+  it('reads the invitation again when accepting finds the email’s account unconfirmed', async () => {
+    const refused = new HttpErrorResponse({
+      status: 409,
+      error: { code: 'existing_account_confirmation_required', message: 'Server wording' },
+    });
+    const reads = [invitation(), invitation({ requiresEmailConfirmation: true })];
+    let read = 0;
+    const { fixture, host, api } = await render({
+      api: {
+        getPublicInvitation: vi.fn(() => of(reads[Math.min(read++, 1)])),
+        acceptInvitation: vi.fn(() => throwError(() => refused)),
+      },
+    });
+
+    fill(host, 'Password', 'correct-horse-battery');
+    fill(host, 'Confirm password', 'correct-horse-battery');
+    await settle(fixture);
+    press(host, 'Create account and join');
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(api.acceptInvitation).toHaveBeenCalledTimes(1);
+    expect(api.getPublicInvitation).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[data-confirm-first]')).not.toBeNull();
+    expect(host.querySelector('input[type="password"]')).toBeNull();
+    // The form is gone: focus moves to the sentence that says what to do (T2c's review).
+    expect(document.activeElement).toBe(query(host, '[data-confirm-first] .auth-message'));
   });
 
   it('reads the handed-over invitation when sign-in brings the person back to /invite', async () => {

@@ -12,11 +12,23 @@ using TB.Gym.SharedKernel;
 
 namespace TB.Gym.Infrastructure.Application;
 
+/// <summary>
+/// A coach's own registration and their workspace's settings.
+/// </summary>
+/// <remarks>
+/// The coaches' registration (T2c, D19) goes through the trainees' door (T2a): nothing that lets a person in is set
+/// before the mailbox is proven, and one answer whatever the address is. A new address gets an account with no
+/// password, its coaching space and its Owner membership, and its confirmation link; the password and the documents
+/// in force for an owner are chosen and accepted with that link (<see cref="EmailConfirmationService"/>). An address
+/// still waiting for its confirmation gets its link again, under the link's limit, and nothing else is stored, so
+/// the first form's space stays as it was (its name can be changed in Settings). A confirmed address gets nothing
+/// stored, and its owner a notice, one a day at most.
+/// </remarks>
 internal sealed class WorkspaceApplicationService(
     GymDbContext dbContext,
     UserManager<ApplicationUser> userManager,
     IAccountActionMailScheduler accountActionMail,
-    LegalAcceptanceGate legal,
+    IConfirmationLinkRequests links,
     IClock clock,
     ITenantContext tenantContext)
     : IWorkspaceApplicationService
@@ -35,13 +47,9 @@ internal sealed class WorkspaceApplicationService(
         }
 
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        if (await userManager.FindByEmailAsync(normalizedEmail) is not null)
-        {
-            return new WorkspaceRegistrationResult(
-                WorkspaceRegistrationStatus.EmailAlreadyRegistered,
-                normalizedEmail);
-        }
 
+        // The space's settings are judged before the address is looked up, so a refusal reads alike for every
+        // address and tells nobody whether an email has an account.
         Tenant tenant;
         try
         {
@@ -58,12 +66,89 @@ internal sealed class WorkspaceApplicationService(
             return InvalidRegistration(normalizedEmail, exception.PersonMessage());
         }
 
+        var account = await userManager.FindByEmailAsync(normalizedEmail);
+        // The new account's id is chosen once, outside the retries: an attempt whose commit landed but whose answer
+        // was lost is recognised by the next one, which then still asks for the confirmation email.
+        var newUserId = Guid.CreateVersion7();
+        Registered outcome;
+        try
+        {
+            outcome = await dbContext.Database.CreateExecutionStrategy().ExecuteAsync(
+                () => RegisterCoreAsync(request, normalizedEmail, account, tenant, newUserId, cancellationToken));
+        }
+        catch (DbUpdateException)
+        {
+            // Two forms for one new address met at a unique index: the loser stored nothing, and is answered as the
+            // winner is, with an unresolved request in place of a mail.
+            dbContext.ChangeTracker.Clear();
+            outcome = new Registered(RegistrationMail.Nobody);
+        }
+
+        if (outcome.Errors is not null)
+        {
+            return new WorkspaceRegistrationResult(
+                WorkspaceRegistrationStatus.Invalid,
+                normalizedEmail,
+                Errors: outcome.Errors);
+        }
+
+        // No token is minted here. Each branch records one durable request; the dispatcher mints the token, builds
+        // the link from the configured origin and sends it. Outside Production the captured adapter materializes a
+        // new account's first link inline, which is where the development confirmation link comes from: the caller
+        // typed a new address, so handing them its link back discloses nothing they did not already know. The
+        // account is stored by now, so a caller who went away does not stop its email from being asked for.
+        var dispatch = outcome.Mail switch
+        {
+            RegistrationMail.NewAccount => await accountActionMail.RequestAsync(
+                new AccountActionMailCommand(
+                    newUserId,
+                    AccountActionKind.ConfirmEmail,
+                    AccountActionMailSources.CoachRegistration,
+                    newUserId),
+                CancellationToken.None),
+            RegistrationMail.LinkAgain => await links.RegistrationAgainAsync(account, CancellationToken.None),
+            RegistrationMail.Notice => await links.RegistrationAttemptedAsync(account, CancellationToken.None),
+            _ => await links.RegistrationAgainAsync(null, CancellationToken.None),
+        };
+
+        return new WorkspaceRegistrationResult(
+            WorkspaceRegistrationStatus.Accepted,
+            normalizedEmail,
+            outcome.Mail == RegistrationMail.NewAccount ? dispatch.DevelopmentActionUrl : null,
+            EmailAvailable: dispatch.EmailAvailable);
+    }
+
+    private async Task<Registered> RegisterCoreAsync(
+        RegisterCoachRequest request,
+        string email,
+        ApplicationUser? account,
+        Tenant tenant,
+        Guid newUserId,
+        CancellationToken cancellationToken)
+    {
+        // A retry starts from what is stored.
+        dbContext.ChangeTracker.Clear();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        if (account is not null)
+        {
+            // Nothing is stored for an address that has an account: a confirmed one's owner signs in, and one still
+            // waiting for its confirmation keeps what its first form stored. Either way the mailbox's owner is told.
+            await transaction.CommitAsync(cancellationToken);
+            return new Registered(account.EmailConfirmed ? RegistrationMail.Notice : RegistrationMail.LinkAgain);
+        }
+
+        if (await dbContext.Users.AsNoTracking().AnyAsync(user => user.Id == newUserId, cancellationToken))
+        {
+            // An earlier attempt of this same request was committed and only its answer was lost.
+            return new Registered(RegistrationMail.NewAccount);
+        }
+
         var now = clock.UtcNow;
         var user = new ApplicationUser
         {
-            Id = Guid.CreateVersion7(),
-            UserName = normalizedEmail,
-            Email = normalizedEmail,
+            Id = newUserId,
+            UserName = email,
+            Email = email,
             EmailConfirmed = false,
             DisplayName = request.DisplayName.Trim(),
             PreferredCulture = tenant.DefaultCulture,
@@ -71,82 +156,47 @@ internal sealed class WorkspaceApplicationService(
             UpdatedAtUtc = now,
         };
 
-        var strategy = dbContext.Database.CreateExecutionStrategy();
-        var (identityResult, legalMissing) = await strategy.ExecuteAsync(async () =>
+        // No password (T2c, L1): it is chosen with the link, once the mailbox is proven, with the documents.
+        var stored = await userManager.CreateAsync(user);
+        if (!stored.Succeeded)
         {
-            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-            // Every legal document in force for a new owner, for the platform and for this new space, must be
-            // ticked (CLI-010, audit INV-3); with none published nothing is asked. Checked inside the
-            // transaction, so a version published meanwhile waits for this commit or is checked here.
-            var acceptances = await legal.CheckAsync(
-                LegalAudience.Owner,
-                existingUserId: null,
-                tenant.Id,
-                request.LegalDocumentIds,
-                cancellationToken);
-            if (acceptances is null)
-            {
-                return (IdentityResult.Success, true);
-            }
-
-            var createUserResult = await userManager.CreateAsync(user, request.Password);
-            if (!createUserResult.Succeeded)
-            {
-                return (createUserResult, false);
-            }
-
-            dbContext.Tenants.Add(tenant);
-            dbContext.TenantMemberships.Add(
-                TenantMembership.Create(tenant.Id, user.Id, TenantRole.Owner));
-            legal.Record(acceptances, user.Id, tenant.Id, now);
-            await dbContext.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return (IdentityResult.Success, false);
-        });
-
-        if (legalMissing)
-        {
-            return new WorkspaceRegistrationResult(
-                WorkspaceRegistrationStatus.LegalAcceptanceRequired,
-                normalizedEmail);
-        }
-
-        if (!identityResult.Succeeded)
-        {
-            var duplicateEmail = identityResult.Errors.Any(error =>
-                error.Code.Contains("DuplicateEmail", StringComparison.OrdinalIgnoreCase) ||
-                error.Code.Contains("DuplicateUserName", StringComparison.OrdinalIgnoreCase));
-            return duplicateEmail
-                ? new WorkspaceRegistrationResult(
-                    WorkspaceRegistrationStatus.EmailAlreadyRegistered,
-                    normalizedEmail)
-                : new WorkspaceRegistrationResult(
-                    WorkspaceRegistrationStatus.Invalid,
-                    normalizedEmail,
-                    Errors: new Dictionary<string, string[]>
+            // A second form with the same new address can create the account between the lookup and this insert;
+            // the loser is answered as the winner is.
+            return stored.Errors.Any(error =>
+                error.Code is nameof(IdentityErrorDescriber.DuplicateUserName)
+                    or nameof(IdentityErrorDescriber.DuplicateEmail))
+                ? new Registered(RegistrationMail.Nobody)
+                : new Registered(
+                    RegistrationMail.Nobody,
+                    new Dictionary<string, string[]>
                     {
-                        ["identity"] = identityResult.Errors.Select(error => error.Description).ToArray(),
+                        ["identity"] = stored.Errors.Select(error => error.Description).ToArray(),
                     });
         }
 
-        // No token is minted here. Registration records a durable request for a confirmation email and
-        // returns; the dispatcher mints the token, builds the link from the configured origin and
-        // sends it. Outside Production the captured adapter materializes it inline, which is where the
-        // development confirmation link comes from — the caller supplied this address, so handing them
-        // back a link for it discloses nothing they did not already know.
-        var dispatch = await accountActionMail.RequestAsync(
-            new AccountActionMailCommand(
-                user.Id,
-                AccountActionKind.ConfirmEmail,
-                AccountActionMailSources.CoachRegistration,
-                user.Id),
-            cancellationToken);
+        dbContext.Tenants.Add(tenant);
+        dbContext.TenantMemberships.Add(TenantMembership.Create(tenant.Id, user.Id, TenantRole.Owner));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new Registered(RegistrationMail.NewAccount);
+    }
 
-        return new WorkspaceRegistrationResult(
-            WorkspaceRegistrationStatus.Created,
-            normalizedEmail,
-            dispatch.DevelopmentActionUrl,
-            EmailAvailable: dispatch.EmailAvailable);
+    /// <summary>What a registration stored, and the one mail request that answers it.</summary>
+    private sealed record Registered(RegistrationMail Mail, IReadOnlyDictionary<string, string[]>? Errors = null);
+
+    private enum RegistrationMail
+    {
+        /// <summary>No account is named: an unresolved request, the same work as any other.</summary>
+        Nobody,
+
+        /// <summary>A new account and its space: its first confirmation link.</summary>
+        NewAccount,
+
+        /// <summary>An account still waiting for its confirmation: its link again, under the link's limit.</summary>
+        LinkAgain,
+
+        /// <summary>A confirmed account: a notice to its owner, under the notice's limit.</summary>
+        Notice,
     }
 
     public async Task<WorkspaceDetails?> GetCurrentAsync(CancellationToken cancellationToken)

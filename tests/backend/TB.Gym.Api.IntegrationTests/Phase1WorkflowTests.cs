@@ -91,6 +91,7 @@ public sealed class Phase1WorkflowTests
             $"/api/invitations/public/{Uri.EscapeDataString(tokenA)}");
         Assert.IsNotNull(publicInvitation);
         Assert.IsFalse(publicInvitation.RequiresExistingAccountSignIn);
+        Assert.IsFalse(publicInvitation.RequiresEmailConfirmation);
 
         await RefreshCsrfAsync(client);
         var acceptedAResponse = await client.PostAsJsonAsync(
@@ -134,7 +135,9 @@ public sealed class Phase1WorkflowTests
         var existingAccountInvitation = await anonymous.GetFromJsonAsync<PublicInvitation>(
             $"/api/invitations/public/{Uri.EscapeDataString(tokenB)}");
         Assert.IsNotNull(existingAccountInvitation);
+        // The invited email's account is confirmed: its owner signs in, with nothing to confirm (T2c).
         Assert.IsTrue(existingAccountInvitation.RequiresExistingAccountSignIn);
+        Assert.IsFalse(existingAccountInvitation.RequiresEmailConfirmation);
 
         await RefreshCsrfAsync(client);
         var acceptedBResponse = await client.PostAsJsonAsync(
@@ -168,7 +171,6 @@ public sealed class Phase1WorkflowTests
         {
             displayName = "No Token",
             email = "no-token@example.test",
-            password = Password,
             workspaceName = "No Token Workspace",
         };
 
@@ -233,40 +235,8 @@ public sealed class Phase1WorkflowTests
         string displayName,
         string workspaceName)
     {
-        await RefreshCsrfAsync(client);
-        var registrationResponse = await client.PostAsJsonAsync(
-            "/api/auth/register/coach",
-            new
-            {
-                displayName,
-                email,
-                password = Password,
-                workspaceName,
-                timeZoneId = "Asia/Beirut",
-                defaultCulture = "en-LB",
-                defaultCurrencyCode = "USD",
-                weekStartsOn = "Monday",
-            });
-        await AssertStatusAsync(registrationResponse, HttpStatusCode.Accepted);
-        var registration = await registrationResponse.Content.ReadFromJsonAsync<Registration>();
-        Assert.IsNotNull(registration?.DevelopmentConfirmationUrl);
-
-        await RefreshCsrfAsync(client);
-        var confirmationResponse = await client.PostAsJsonAsync(
-            "/api/auth/confirm-email",
-            new
-            {
-                userId = Guid.Parse(QueryValue(registration.DevelopmentConfirmationUrl, "userId")),
-                code = QueryValue(registration.DevelopmentConfirmationUrl, "code"),
-            });
-        await AssertStatusAsync(confirmationResponse, HttpStatusCode.NoContent);
-
-        await RefreshCsrfAsync(client);
-        var loginResponse = await client.PostAsJsonAsync(
-            "/api/auth/login",
-            new { email, password = Password, rememberMe = false });
-        await AssertStatusAsync(loginResponse, HttpStatusCode.OK);
-
+        // The form takes no password (T2c): the emailed link's page chooses it, and confirming signs the coach in.
+        await CoachSignUp.RegisterAndConfirmAsync(client, email, displayName, workspaceName, Password);
         var memberships = await client.GetFromJsonAsync<TenantMembership[]>("/api/tenants");
         Assert.IsNotNull(memberships);
         Assert.HasCount(1, memberships);
@@ -389,8 +359,6 @@ public sealed class Phase1WorkflowTests
 
     private sealed record Workspace(string Name, uint Version);
 
-    private sealed record Registration(string Email, string? DevelopmentConfirmationUrl);
-
     private sealed record TenantMembership(Guid TenantId, string TenantName, string TenantSlug, string Role);
 
     private sealed record Invitation(Guid Id, string Email, string Status, string? DevelopmentActionUrl);
@@ -399,7 +367,8 @@ public sealed class Phase1WorkflowTests
         string WorkspaceName,
         string Email,
         string Status,
-        bool RequiresExistingAccountSignIn);
+        bool RequiresExistingAccountSignIn,
+        bool RequiresEmailConfirmation);
 
     private sealed record InvitationAcceptance(Guid TenantId, Guid ClientProfileId, bool SignedIn);
 

@@ -234,54 +234,79 @@ for (const width of [1440, 390]) {
       await expect(page.locator('#legal-content')).toBeFocused();
     });
 
-    test('registration asks a new owner to tick each document in force', async ({ page }) => {
+    // A new owner accepts the documents on the confirm page too, once the mailbox is proven (T2c, L1): the
+    // coaches' form asks for no box, even with documents in force, and sends none.
+    test('registration asks a new owner for no box, and the confirm page asks for the documents in force', async ({
+      page,
+    }) => {
+      const audiences: (string | null)[] = [];
+      const registered: unknown[] = [];
       const sent: unknown[] = [];
       await mockSignedOut(page, {
-        'GET /api/legal/documents/to-accept': (route) =>
-          json(route, 200, [
-            toAccept('terms-2', 'TermsOfService'),
-            toAccept('privacy-2', 'PrivacyPolicy'),
-          ]),
+        'GET /api/legal/documents/to-accept': (route) => {
+          audiences.push(new URL(route.request().url()).searchParams.get('audience'));
+          return json(route, 200, [toAccept('terms-2', 'TermsOfService')]);
+        },
         'POST /api/auth/register/coach': (route) => {
-          sent.push(route.request().postDataJSON());
+          registered.push(route.request().postDataJSON());
           return json(route, 202, {
             email: 'owner@example.test',
             developmentConfirmationUrl: null,
             emailAvailable: true,
           });
         },
+        'POST /api/auth/confirm-email/check': (route) =>
+          json(route, 200, {
+            passwordNeeded: true,
+            documents: [
+              toAccept('terms-2', 'TermsOfService'),
+              toAccept('privacy-2', 'PrivacyPolicy', 'Workspace'),
+            ],
+          }),
+        'POST /api/auth/confirm-email': (route) => {
+          sent.push(route.request().postDataJSON());
+          return route.fulfill({ status: 204 });
+        },
       });
       await page.goto('/auth/register');
-      await expect(page.locator('fieldset[data-legal]')).toBeVisible();
       await page.getByLabel('Your name').fill('Legal Owner');
       await page.getByLabel('Coaching space name').fill('Legal Gym');
       await page.getByLabel('Email').fill('owner@example.test');
-      await page.getByLabel('Password', { exact: true }).fill('Legal-Pass-2026!x');
-      await page.getByLabel('Confirm password').fill('Legal-Pass-2026!x');
+      await expect(page.locator('fieldset[data-legal]')).toHaveCount(0);
       await page.getByRole('button', { name: 'Create coach account' }).click();
+      await expect(page.getByText('Check your email')).toBeVisible();
+      expect(audiences).toEqual([]);
+      expect(registered).toHaveLength(1);
+      expect(Object.keys(registered[0] as object)).not.toContain('legalDocumentIds');
 
-      const summary = page.locator('#register-summary');
-      await expect(summary).toContainText('Tick the box for the Terms of Service.');
-      await expect(summary).toBeFocused();
-      const terms = page.getByLabel(
-        'Placeholder sentence for the TermsOfService, not legal wording.',
+      await page.goto(
+        '/auth/confirm-email?userId=6f1c2a8e-1d2b-4c3d-9e4f-5a6b7c8d9e0f&code=confirm-code',
       );
-      await expect(terms).toHaveAttribute('aria-invalid', 'true');
+      const block = page.locator('fieldset[data-legal]');
+      await expect(block.locator('[data-legal-document]')).toHaveCount(2);
+      await page.getByLabel('Password', { exact: true }).fill('cedar and sea at dawn');
+      await page.getByLabel('Confirm password').fill('cedar and sea at dawn');
+      await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+      const summary = page.locator('#confirm-email-summary');
+      await expect(summary).toContainText('Tick the box for the Terms of Service.');
+      await expect(summary).toContainText('Tick the box for the Privacy Policy.');
       expect(sent).toEqual([]);
       await waitForFonts(page);
       await axe(page);
       await expectNoHorizontalOverflow(page);
-      await page.locator('fieldset[data-legal]').scrollIntoViewIfNeeded();
-      await page.screenshot({ path: test.info().outputPath(`legal-register-${width}.png`) });
+      await block.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: test.info().outputPath(`legal-owner-${width}.png`) });
 
-      await terms.check();
-      await page
-        .getByLabel('Placeholder sentence for the PrivacyPolicy, not legal wording.')
-        .check();
-      await page.getByRole('button', { name: 'Create coach account' }).click();
-      await expect(page.getByText('Check your email')).toBeVisible();
+      for (const box of await block.locator('input[type="checkbox"]').all()) await box.check();
+      await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+      await expect(page.getByText('Email confirmed')).toBeVisible();
       expect(sent).toEqual([
-        expect.objectContaining({ legalDocumentIds: ['terms-2', 'privacy-2'] }),
+        {
+          userId: '6f1c2a8e-1d2b-4c3d-9e4f-5a6b7c8d9e0f',
+          code: 'confirm-code',
+          password: 'cedar and sea at dawn',
+          legalDocumentIds: ['terms-2', 'privacy-2'],
+        },
       ]);
     });
 
@@ -402,6 +427,7 @@ for (const width of [1440, 390]) {
               expiresAtUtc: '2026-10-29T09:00:00Z',
               status: 'Pending',
               requiresExistingAccountSignIn: false,
+              requiresEmailConfirmation: false,
               timeZoneId: 'Asia/Beirut',
               kind: 'Client',
             }),

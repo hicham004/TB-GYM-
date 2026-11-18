@@ -185,42 +185,24 @@ public sealed partial class Phase6B3CActionMailTests
     /// Registers a coach and confirms their address through the queue.
     /// </summary>
     /// <remarks>
-    /// Registration returns a development confirmation link because the caller supplied the address
+    /// Registration returns a development confirmation link because the caller supplied a new address
     /// and the captured adapter materialized the request inline. That is deliberately not true of
     /// password recovery, which is what
-    /// <see cref="ResetLinkForAsync"/> exists to work around.
+    /// <see cref="ResetLinkForAsync"/> exists to work around. The form takes no password (T2c): the
+    /// confirmation chooses it and signs the coach in.
     /// </remarks>
     private async Task<Guid> RegisterCoachAsync(HttpClient client, string email, string workspaceName)
     {
+        var link = await CoachSignUp.RegisterAsync(client, email, workspaceName + " Coach", workspaceName);
+        await ConfirmEmailAsync(client, link);
         await RefreshCsrfAsync(client);
-        var response = await client.PostAsJsonAsync(
-            "/api/auth/register/coach",
-            new
-            {
-                displayName = workspaceName + " Coach",
-                email,
-                password = Password,
-                workspaceName,
-                timeZoneId = "Asia/Beirut",
-                defaultCulture = "en-LB",
-                defaultCurrencyCode = "USD",
-                weekStartsOn = "Monday",
-            },
-            TestContext.CancellationToken);
-        await AssertStatusAsync(response, HttpStatusCode.Accepted);
-        var registration = await RequiredJsonAsync<Registration>(response);
-        Assert.IsNotNull(
-            registration.DevelopmentConfirmationUrl,
-            "Registration must materialize its confirmation mail inline under the captured adapter.");
-
-        await ConfirmEmailAsync(client, registration.DevelopmentConfirmationUrl!);
-        await SignInAsync(client, email);
         var memberships = await client.GetFromJsonAsync<Membership[]>("/api/tenants", TestContext.CancellationToken)
             ?? throw new AssertFailedException("Workspace membership was empty.");
         SetTenant(client, memberships.Single().TenantId);
         return memberships.Single().TenantId;
     }
 
+    /// <summary>Confirms an account still unconfirmed, choosing <c>Password</c> for it, which signs the client in (T2c).</summary>
     private async Task ConfirmEmailAsync(HttpClient client, string confirmationUrl)
     {
         await RefreshCsrfAsync(client);
@@ -231,6 +213,7 @@ public sealed partial class Phase6B3CActionMailTests
                 {
                     userId = Guid.Parse(QueryValue(confirmationUrl, "userId")),
                     code = QueryValue(confirmationUrl, "code"),
+                    password = Password,
                 },
                 TestContext.CancellationToken),
             HttpStatusCode.NoContent);

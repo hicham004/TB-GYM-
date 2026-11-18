@@ -705,36 +705,8 @@ public sealed class Phase2CommercialWorkflowTests
         string displayName,
         string workspaceName)
     {
-        await RefreshCsrfAsync(client);
-        var response = await client.PostAsJsonAsync("/api/auth/register/coach", new
-        {
-            displayName,
-            email,
-            password = Password,
-            workspaceName,
-            timeZoneId = "Asia/Beirut",
-            defaultCulture = "en-LB",
-            defaultCurrencyCode = "USD",
-            weekStartsOn = "Monday",
-        });
-        await AssertStatusAsync(response, HttpStatusCode.Accepted);
-        var registration = await response.Content.ReadFromJsonAsync<Registration>();
-        Assert.IsNotNull(registration?.DevelopmentConfirmationUrl);
-
-        await RefreshCsrfAsync(client);
-        var confirmation = await client.PostAsJsonAsync("/api/auth/confirm-email", new
-        {
-            userId = Guid.Parse(QueryValue(registration.DevelopmentConfirmationUrl, "userId")),
-            code = QueryValue(registration.DevelopmentConfirmationUrl, "code"),
-        });
-        await AssertStatusAsync(confirmation, HttpStatusCode.NoContent);
-
-        await RefreshCsrfAsync(client);
-        var login = await client.PostAsJsonAsync(
-            "/api/auth/login",
-            new { email, password = Password, rememberMe = false });
-        await AssertStatusAsync(login, HttpStatusCode.OK);
-
+        // The form, then the link's page, which chooses the password and signs the coach in (T2c).
+        await CoachSignUp.RegisterAndConfirmAsync(client, email, displayName, workspaceName, Password);
         var memberships = await client.GetFromJsonAsync<TenantMembership[]>("/api/tenants");
         Assert.IsNotNull(memberships);
         var workspaceId = memberships.Single().TenantId;
@@ -949,8 +921,6 @@ public sealed class Phase2CommercialWorkflowTests
         databaseConnection ?? throw new InvalidOperationException("The test database is not initialized.");
 
     private sealed record Csrf(string Token);
-
-    private sealed record Registration(string Email, string? DevelopmentConfirmationUrl);
 
     private sealed record TenantMembership(Guid TenantId, string Role);
 

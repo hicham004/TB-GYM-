@@ -2,10 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TB.Gym.Modules.Identity;
 
 namespace TB.Gym.Api.IntegrationTests;
 
@@ -13,8 +16,8 @@ namespace TB.Gym.Api.IntegrationTests;
 /// Audit batch A11a, sign-up and the signed-out words (docs/FULL-AUDIT-2026-10.md, section 11, Batch 11): the
 /// anonymous routes stop telling a caller about an account they cannot sign in to (BEB-4, SEC-9, the lead's
 /// call): sign-in reads the password before it says an account waits for its confirmation, and confirm-email
-/// judges only the link, whatever the account. Registration still says an email is taken, the accepted
-/// trade-off of a registration form, and now says what to do next (AUTH-9).
+/// judges only the link, whatever the account. Since T2c registration no longer says an email is taken: it
+/// answers alike for every address, and the link's page chooses the password.
 /// </summary>
 [TestClass]
 public sealed class A11aSignUpTests
@@ -59,7 +62,7 @@ public sealed class A11aSignUpTests
     public async Task ASignInToAnUnconfirmedAccountReadsThePasswordBeforeSayingItWaitsForConfirmation()
     {
         Start();
-        await RegisterAsync("a11a-waiting@example.test");
+        await RegisterWithPasswordAsync("a11a-waiting@example.test");
         using var client = CreateClient();
 
         // Anybody can type the email. Without its password the answer is the one an unknown email gets.
@@ -83,7 +86,7 @@ public sealed class A11aSignUpTests
     public async Task AnUnconfirmedAccountsWrongPasswordsLockItAsAConfirmedAccountsDo()
     {
         Start();
-        await RegisterAsync("a11a-locks@example.test");
+        await RegisterWithPasswordAsync("a11a-locks@example.test");
         using var client = CreateClient();
 
         // The right password clears the count, as it does for a confirmed account.
@@ -105,13 +108,17 @@ public sealed class A11aSignUpTests
     }
 
     [TestMethod]
-    public async Task ConfirmEmailAnswersABadCodeAlikeForEveryAccountAndTheRealLinkEveryTime()
+    public async Task ConfirmEmailAnswersABadCodeAlikeForEveryAccountAndTheRealLinkOnceWithAPassword()
     {
         Start();
         var waiting = await RegisterAsync("a11a-confirm-waiting@example.test");
         var confirmed = await RegisterAsync("a11a-confirm-done@example.test");
+        using (var owner = CreateClient())
+        {
+            await AssertStatusAsync(await ConfirmAsync(owner, confirmed.UserId, confirmed.Code, Password), HttpStatusCode.NoContent);
+        }
+
         using var visitor = CreateClient();
-        await AssertStatusAsync(await ConfirmAsync(visitor, confirmed.UserId, confirmed.Code), HttpStatusCode.NoContent);
 
         // A code that is not the link's reads the same for an unknown, a waiting and a confirmed account,
         // where a confirmed account answered 204 to any code at all (SEC-9).
@@ -142,37 +149,62 @@ public sealed class A11aSignUpTests
             Assert.AreEqual("This confirmation link has expired or was already used.", answer.RootElement.GetProperty("message").GetString());
         }
 
-        // A coach's real link asks for no password (theirs was typed at registration until T2c) and no document, and
-        // confirming it signs nobody in.
+        // A coach's real link asks for a password (T2c: the form took none) and, with nothing published, no document.
         var read = await CheckAsync(visitor, waiting.UserId, waiting.Code);
         Assert.AreEqual(HttpStatusCode.OK, read.StatusCode);
         using (var check = JsonDocument.Parse(await read.Content.ReadAsStringAsync()))
         {
-            Assert.IsFalse(check.RootElement.GetProperty("passwordNeeded").GetBoolean());
+            Assert.IsTrue(check.RootElement.GetProperty("passwordNeeded").GetBoolean());
             Assert.AreEqual(0, check.RootElement.GetProperty("documents").GetArrayLength());
         }
 
-        // The real link still confirms, and tapped again still answers 204.
-        await AssertStatusAsync(await ConfirmAsync(visitor, waiting.UserId, waiting.Code), HttpStatusCode.NoContent);
+        // Without a password it is refused, nothing is spent and nobody is signed in.
+        var noPassword = await ConfirmAsync(visitor, waiting.UserId, waiting.Code);
+        Assert.AreEqual(HttpStatusCode.BadRequest, noPassword.StatusCode);
+        Assert.AreEqual(
+            "Choose a password to finish.",
+            (await BodyAsync(noPassword)).GetProperty("errors").GetProperty("password")[0].GetString());
         Assert.AreEqual("null", await visitor.GetStringAsync("/api/auth/me", TestContext.CancellationToken));
-        await AssertStatusAsync(await ConfirmAsync(visitor, confirmed.UserId, confirmed.Code), HttpStatusCode.NoContent);
-        Assert.AreEqual(HttpStatusCode.OK, (await SignInAsync(visitor, "a11a-confirm-waiting@example.test", Password)).StatusCode);
+
+        // With one, the real link confirms and signs the person in.
+        await AssertStatusAsync(await ConfirmAsync(visitor, waiting.UserId, waiting.Code, Password), HttpStatusCode.NoContent);
+        var me = await visitor.GetFromJsonAsync<JsonElement>("/api/auth/me", TestContext.CancellationToken);
+        Assert.AreEqual("a11a-confirm-waiting@example.test", me.GetProperty("email").GetString());
+
+        // Choosing the password changed the account's stamp, so the link tapped again is spent, as is the confirmed
+        // account's own; the password chosen signs in.
+        var spent = await (await ConfirmAsync(visitor, waiting.UserId, waiting.Code, Password)).Content.ReadAsStringAsync();
+        Assert.AreEqual(answers[0], spent);
+        Assert.AreEqual(answers[0], await (await ConfirmAsync(visitor, confirmed.UserId, confirmed.Code, Password)).Content.ReadAsStringAsync());
+        using var later = CreateClient();
+        Assert.AreEqual(HttpStatusCode.OK, (await SignInAsync(later, "a11a-confirm-waiting@example.test", Password)).StatusCode);
     }
 
+    /// <summary>
+    /// Since T2c the coaches' form answers alike whatever the address: an email that already has an account gets the
+    /// same 202 a new one gets, with no link in it, where it was refused with "email_already_registered" before.
+    /// </summary>
     [TestMethod]
-    public async Task ATakenEmailAtRegistrationSaysSoWithTheNextStep()
+    public async Task ATakenEmailAtRegistrationGetsTheAnswerANewOneGetsWithNoLink()
     {
         Start();
         await RegisterAsync("a11a-taken@example.test");
         using var visitor = CreateClient();
 
+        var fresh = await PostRegistrationAsync(visitor, "a11a-fresh@example.test");
         var again = await PostRegistrationAsync(visitor, "A11a-Taken@Example.test");
-        Assert.AreEqual(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Accepted, fresh.StatusCode, await fresh.Content.ReadAsStringAsync());
+        Assert.AreEqual(HttpStatusCode.Accepted, again.StatusCode, await again.Content.ReadAsStringAsync());
+        var freshBody = await BodyAsync(fresh);
         var body = await BodyAsync(again);
-        Assert.AreEqual("email_already_registered", body.GetProperty("code").GetString());
+        CollectionAssert.AreEqual(
+            freshBody.EnumerateObject().Select(field => field.Name).ToArray(),
+            body.EnumerateObject().Select(field => field.Name).ToArray());
+        Assert.AreEqual("a11a-taken@example.test", body.GetProperty("email").GetString());
+        Assert.AreEqual(JsonValueKind.Null, body.GetProperty("developmentConfirmationUrl").ValueKind);
         Assert.AreEqual(
-            "An account already uses this email. Sign in with it, or reset its password if you've forgotten it.",
-            body.GetProperty("message").GetString());
+            freshBody.GetProperty("emailAvailable").GetBoolean(),
+            body.GetProperty("emailAvailable").GetBoolean());
     }
 
     /// <summary>
@@ -186,8 +218,12 @@ public sealed class A11aSignUpTests
         Start();
         var waiting = await RegisterAsync("a11a-again-waiting@example.test");
         var confirmed = await RegisterAsync("a11a-again-done@example.test");
+        using (var owner = CreateClient())
+        {
+            await AssertStatusAsync(await ConfirmAsync(owner, confirmed.UserId, confirmed.Code, Password), HttpStatusCode.NoContent);
+        }
+
         using var visitor = CreateClient();
-        await AssertStatusAsync(await ConfirmAsync(visitor, confirmed.UserId, confirmed.Code), HttpStatusCode.NoContent);
 
         var answers = new List<string>();
         foreach (var body in new object[]
@@ -215,9 +251,10 @@ public sealed class A11aSignUpTests
             Assert.AreEqual(JsonValueKind.Null, answer.RootElement.GetProperty("developmentActionUrl").ValueKind);
         }
 
-        // The first link still confirms the waiting account, and it signs in.
-        await AssertStatusAsync(await ConfirmAsync(visitor, waiting.UserId, waiting.Code), HttpStatusCode.NoContent);
-        Assert.AreEqual(HttpStatusCode.OK, (await SignInAsync(visitor, "a11a-again-waiting@example.test", Password)).StatusCode);
+        // The first link still confirms the waiting account with the password chosen, and that password signs in.
+        await AssertStatusAsync(await ConfirmAsync(visitor, waiting.UserId, waiting.Code, Password), HttpStatusCode.NoContent);
+        using var later = CreateClient();
+        Assert.AreEqual(HttpStatusCode.OK, (await SignInAsync(later, "a11a-again-waiting@example.test", Password)).StatusCode);
     }
 
     // ---------- the host ----------
@@ -271,7 +308,6 @@ public sealed class A11aSignUpTests
             {
                 displayName = "A11a Coach",
                 email,
-                password = Password,
                 workspaceName = "A11a Gym " + email,
                 timeZoneId = "Asia/Beirut",
                 defaultCulture = "en-LB",
@@ -293,6 +329,20 @@ public sealed class A11aSignUpTests
         return new Registered(Guid.Parse(query["userId"].ToString()), query["code"].ToString());
     }
 
+    /// <summary>
+    /// An account left unconfirmed with <c>Password</c> on it, as a coach's registration left one before T2c: the
+    /// form sets none now, but such accounts remain, and sign-in still answers them.
+    /// </summary>
+    private async Task RegisterWithPasswordAsync(string email)
+    {
+        await RegisterAsync(email);
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByEmailAsync(email) ?? throw new AssertFailedException($"{email} was not registered.");
+        Assert.IsTrue((await users.AddPasswordAsync(user, Password)).Succeeded);
+        Assert.IsFalse(user.EmailConfirmed);
+    }
+
     private async Task<HttpResponseMessage> SignInAsync(HttpClient client, string email, string password)
     {
         await RefreshCsrfAsync(client);
@@ -311,12 +361,13 @@ public sealed class A11aSignUpTests
             TestContext.CancellationToken);
     }
 
-    private async Task<HttpResponseMessage> ConfirmAsync(HttpClient client, Guid userId, string code)
+    /// <summary>Confirms as the link's page does; a password, when given, is the one chosen there (T2c).</summary>
+    private async Task<HttpResponseMessage> ConfirmAsync(HttpClient client, Guid userId, string code, string? password = null)
     {
         await RefreshCsrfAsync(client);
         return await client.PostAsJsonAsync(
             "/api/auth/confirm-email",
-            new { userId, code },
+            new { userId, code, password },
             TestContext.CancellationToken);
     }
 

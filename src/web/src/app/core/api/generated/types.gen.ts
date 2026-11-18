@@ -4077,6 +4077,7 @@ export type PublicInvitationDetails = {
   status: InvitationStatus;
   expiresAtUtc: string;
   requiresExistingAccountSignIn: boolean;
+  requiresEmailConfirmation: boolean;
   timeZoneId: string;
   kind?: InvitationKind;
 };
@@ -4405,13 +4406,11 @@ export type RecordStrengthMaxRequest = {
 export type RegisterCoachRequest = {
   displayName: string;
   email: string;
-  password: string;
   workspaceName: string;
   timeZoneId?: string;
   defaultCulture?: string;
   defaultCurrencyCode?: string;
   weekStartsOn?: DayOfWeek;
-  legalDocumentIds?: null | Array<string>;
 };
 
 export type RegisterExternalMediaRequest = {
@@ -5472,10 +5471,6 @@ export type RegisterCoachErrors = {
    * Bad Request
    */
   400: HttpValidationProblemDetails;
-  /**
-   * Conflict
-   */
-  409: ProblemDetails;
 };
 
 export type RegisterCoachError = RegisterCoachErrors[keyof RegisterCoachErrors];

@@ -1,12 +1,13 @@
-import { acceptLegalDocuments, expect, requireLive, signIn, test, uniqueEmail } from './support';
+import { acceptLegalDocuments, expect, requireLive, test, uniqueEmail } from './support';
 
 /**
  * Coach registration end to end against the real API: the time zone is found by city and the
- * currency chosen as Settings › Name and region chooses them (AUTH-5), the account is created,
- * signing in before the address is confirmed is refused in plain words, only to someone who knows
- * the password (BEB-4), the development confirmation link confirms it and leaves the address bar,
- * the first sign-in lands on an empty Today that invites the first client, and the space keeps the
- * zone and currency picked. A rerun registers a new address every time.
+ * currency chosen as Settings › Name and region chooses them (AUTH-5); the form asks no password
+ * and no document and answers in one screen (T2c), so signing in before the address is confirmed
+ * is a wrong password whatever is typed (BEB-4); the development confirmation link asks for the
+ * password and the documents, confirms, leaves the address bar and signs the coach in on an empty
+ * Today that invites the first client; and the space keeps the zone and currency picked. A rerun
+ * registers a new address every time.
  */
 requireLive();
 
@@ -20,8 +21,8 @@ test('a coach registers in a zone and currency they pick, confirms, signs in and
   await page.getByLabel('Your name').fill('Live Coach');
   await page.getByLabel('Coaching space name').fill('Live Coaching');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByLabel('Confirm password').fill(password);
+  // Nothing that lets a person in is asked before the mailbox is proven (T2c).
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
   // The zone starts as this browser's and is found by city in a sheet (audit AUTH-5).
   await expect(page.locator('[data-zone] strong')).toHaveText('Beirut, Asia');
@@ -40,7 +41,7 @@ test('a coach registers in a zone and currency they pick, confirms, signs in and
   const registered = page.waitForResponse((response) =>
     response.url().includes('/api/auth/register/coach'),
   );
-  await acceptLegalDocuments(page);
+  await expect(page.locator('fieldset[data-legal]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Create coach account' }).click();
   const response = await registered;
   expect(response.status()).toBe(202);
@@ -48,27 +49,24 @@ test('a coach registers in a zone and currency they pick, confirms, signs in and
     email: string;
     developmentConfirmationUrl: string | null;
   };
-  expect(JSON.parse(response.request().postData() ?? '{}')).toMatchObject({
+  const sent = JSON.parse(response.request().postData() ?? '{}') as Record<string, unknown>;
+  expect(sent).toMatchObject({
     timeZoneId: 'Asia/Dubai',
     defaultCurrencyCode: 'AED',
     defaultCulture: 'en-LB',
   });
+  expect(Object.keys(sent)).not.toContain('password');
   expect(body.email).toBe(email);
   await expect(page.getByText('Check your email')).toBeVisible();
-  await expect(page.getByText(`We queued a confirmation link for ${email}.`)).toBeVisible();
+  await expect(page.getByText(`We sent a message to ${email}.`)).toBeVisible();
 
-  // Signing in before confirming: a wrong password is just wrong, as for an email nobody has, so
-  // the screen never says an account waits here to a stranger (BEB-4); the right one is told to confirm.
+  // Signing in before confirming: the account has no password yet, so any password is just wrong, as
+  // for an email nobody has, and the screen never says an account waits here (BEB-4, T2c).
   await page.goto('/auth/sign-in');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill('Not-The-Password-2026!');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('#sign-in-summary')).toHaveText('Email or password is incorrect.');
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('#sign-in-summary')).toHaveText(
-    'Confirm your email before signing in.',
-  );
+  await expect(page.locator('#sign-in-summary')).toHaveText('Email or password is incorrect.');
 
   test.skip(
     !body.developmentConfirmationUrl,
@@ -77,16 +75,22 @@ test('a coach registers in a zone and currency they pick, confirms, signs in and
   const confirmUrl = body.developmentConfirmationUrl as string;
   expect(confirmUrl).toContain('/auth/confirm-email?');
 
-  // Opening the link confirms nothing (T2b); one tap does, and the token is removed from the address bar.
+  // Opening the link confirms nothing (T2b): it asks for the password and the documents in force for a
+  // new owner (T2c), then confirms, signs the coach in and leaves the address bar without the token.
   await page.goto(confirmUrl);
-  await page.getByRole('button', { name: 'Confirm my email' }).click();
-  await expect(page.getByText('Email confirmed')).toBeVisible();
+  await expect(
+    page.getByText('Choose a password to finish. You’ll use it to sign in.'),
+  ).toBeVisible();
+  await acceptLegalDocuments(page);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByLabel('Confirm password').fill(password);
+  await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
   expect(page.url()).not.toContain('code=');
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(
     'code',
   );
 
-  await signIn(page, email, password);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
     /Good (morning|afternoon|evening)/,
   );

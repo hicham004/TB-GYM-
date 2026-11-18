@@ -269,8 +269,9 @@ public static class IdentityEndpoints
     }
 
     /// <summary>
-    /// What confirming a link will ask (T2a): a password, for an account a sign-up made, and the documents in force
-    /// for the person. Judged on the link alone, as confirming is, and nothing is spent.
+    /// What confirming a link will ask (T2a, T2c): a password, for every account still unconfirmed (a trainee's sign-up
+    /// or a coach's registration), and the documents in force for the person. Judged on the link alone, as confirming
+    /// is, and nothing is spent.
     /// </summary>
     private static async Task<IResult> CheckConfirmationLinkAsync(
         ConfirmEmailCheckRequest request,
@@ -305,9 +306,9 @@ public static class IdentityEndpoints
 
         // The link is judged first, so nothing else answered (a password asked for, a document) tells a caller
         // without the real link anything about the account (audit SEC-9). An unknown account answers like a wrong
-        // code. A coach's link tapped again still answers 204: confirming changes no security stamp. A password
-        // chosen here does change it, so that link, and every older one, is spent (T2a). What a confirmation
-        // completes besides the account, a sign-up into the house (CLI-024), is done with it or not at all.
+        // code. Every unconfirmed account chooses its password here (T2a, T2c), which changes its security stamp, so
+        // that link, and every older one, is spent. What a confirmation completes besides the account, a sign-up into
+        // the house (CLI-024) or the documents of a coach's registration (CLI-010), is done with it or not at all.
         var result = await confirmation.ConfirmAsync(
             new EmailConfirmationCommand(request.UserId, token, request.Password, request.LegalDocumentIds),
             cancellationToken);

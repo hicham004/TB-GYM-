@@ -189,6 +189,11 @@ public static class InvitationEndpoints
                     code = "existing_account_sign_in_required",
                     message = "Sign in with the invited email before accepting this invitation.",
                 }),
+                InvitationAcceptanceStatus.ExistingAccountConfirmationRequired => Results.Conflict(new
+                {
+                    code = "existing_account_confirmation_required",
+                    message = "This email has an account that isn't confirmed yet. Open the link we emailed to confirm it, then open this invitation again.",
+                }),
                 InvitationAcceptanceStatus.WrongSignedInAccount => Results.Json(
                     new
                     {

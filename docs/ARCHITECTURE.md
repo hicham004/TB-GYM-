@@ -416,9 +416,11 @@ contextual. Listing current documents accepts an optional workspace context, ver
 membership, and never treats acceptance in Workspace A as acceptance in Workspace B. The platform admin
 publishes and withdraws versions under `/api/platform-admin/legal-documents` (audit A16a); anyone reads one
 at `GET /api/legal/documents/{id}` and what a new owner, coach, client or house trainee must accept at
-`GET /api/legal/documents/to-accept`. Registration and the house's sign-up (Tenancy) and an invitation's acceptance
-(Invitations) carry the ticked version ids and check them through `LegalAcceptanceGate` in Infrastructure, inside their
-own transaction, so neither module references Identity. The gate holds a transaction advisory lock shared
+`GET /api/legal/documents/to-accept`. An invitation's acceptance (Invitations) and a signed-in join of the house
+(Tenancy) carry the ticked version ids and check them through `LegalAcceptanceGate` in Infrastructure, inside their
+own transaction, so neither module references Identity. A coach's registration (CLI-029) and a visitor's house sign-up
+(CLI-024) carry none: the email confirmation (`EmailConfirmationService`) checks and records them through the same gate,
+in the confirmation's transaction, after the account's row lock (T2a, T2c). The gate holds a transaction advisory lock shared
 from the check to the join's commit, and publishing and withdrawing hold it alone, so a join never checks
 documents a publish is about to replace.
 
@@ -2365,9 +2367,9 @@ dead-letter view.
 
 | | `identity."ActionMailRequests"` | `invitations."ActionMailRequests"` |
 | --- | --- | --- |
-| Owns | Account confirmation, password reset, and two notices with no token: a sign-up tried with the account's email (T2a), a password changed (T2a2) | Client invitations |
+| Owns | Account confirmation, password reset, and three notices with no token: a sign-up tried with the account's email (T2a), a password changed (T2a2), a coach's registration tried with it (T2c) | Client invitations |
 | Tenant | **No `TenantId` column at all** | `TenantId`, query filter, composite keys, write-scope guard |
-| Authorized by | The Identity account and its security stamp, for the two kinds with a token; a notice with no token (T2a, T2a2) needs only a confirmed address nobody emptied on an unblocked account, whatever the stamp, since the change it reports moves it (NOT-028) | The invitation aggregate, through a narrow module contract |
+| Authorized by | The Identity account and its security stamp, for the two kinds with a token; a notice with no token (T2a, T2a2, T2c) needs only a confirmed address nobody emptied on an unblocked account, whatever the stamp, since the change it reports moves it (NOT-028) | The invitation aggregate, through a narrow module contract |
 | Needs membership | No — the account may have none | No — the invitee is not a member yet |
 | Generations | None; Identity's security stamp invalidates outstanding tokens | One per deliberate send |
 
@@ -2489,13 +2491,15 @@ password before it says an account is waiting for its email to be confirmed: a w
 an account answers 401 `invalid_credentials`, byte for byte what an unknown email gets, and counts
 towards the lock as a confirmed account's does; Identity's own order refused it first. Confirmation
 judges only the link: a code that is not the link's answers 400 `invalid_or_expired_token` alike for an
-unknown, a waiting and a confirmed account, where a confirmed one answered 204 to any code; a coach's real link tapped again still answers 204, since confirming it changes no security
-stamp. A sign-up's link (T2a) is spent by the password chosen with it, so a second tap or tab answers 400
-`invalid_or_expired_token`. Only once the link has been judged does confirmation ask for the password (400 validation
+unknown, a waiting and a confirmed account, where a confirmed one answered 204 to any code. Every unconfirmed
+account's link, a sign-up's (T2a) or a coach's registration's (T2c), is spent by the password chosen with it, so a
+second tap or tab answers 400 `invalid_or_expired_token`. Only once the link has been judged does confirmation ask for the password (400 validation
 `password`) and the documents (400 `legal_acceptance_required`); `POST /api/auth/confirm-email/check` reads the same
-answer without spending the link. Registration alone still says an email is taken (409
-`email_already_registered`, its sentence naming signing in or a reset as the next step): the accepted
-trade-off of a registration form.
+answer without spending the link. Since T2c the coaches' registration no longer says an email is taken (its 409
+`email_already_registered` is gone): it answers every address alike, as the trainees' form does (CLI-029), and a
+confirmed address's owner is told by a notice instead. An invitation's read and acceptance still tell its link's
+holder whether the email has an account, and since T2c whether that account is unconfirmed: only someone holding
+a token mailed to that address learns it.
 
 ### Links, and the headers that may never build one
 

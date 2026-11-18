@@ -39,6 +39,7 @@ const INVITATION = {
   expiresAtUtc: '2026-10-02T09:00:00Z',
   status: 'Pending',
   requiresExistingAccountSignIn: false,
+  requiresEmailConfirmation: false,
 };
 
 /** Signed out, plus the one extra answer a screen needs. */
@@ -131,7 +132,7 @@ const SCREENS: {
     },
   },
   {
-    // T2b: the link is read, then the password chosen; a coach's link (no password) is covered by its spec.
+    // T2b: the link is read, then the password chosen; a coach's link asks the same since T2c.
     name: 'confirm email',
     open: async (page) => {
       await mockSignedOut(page, {
@@ -549,38 +550,86 @@ for (const width of [390, 1440]) {
     });
   });
 
-  /** Audit AUTH-9: the email is taken (registration's accepted trade-off), and the answer says what next. */
-  test(`a taken email at registration offers signing in or a reset at ${width}px`, async ({
+  /**
+   * T2c (D19): the coaches' form asks no password and no document, and the server answers every address
+   * alike (an email with an account included), so the page has one answer, with Send the link again.
+   */
+  test(`registration answers every address alike and sends the link again at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await signedOutWith(page, 'POST', '/api/auth/register/coach', 409, {
-      code: 'email_already_registered',
-      message:
-        "An account already uses this email. Sign in with it, or reset its password if you've forgotten it.",
+    const registered: unknown[] = [];
+    const asked = await signedOutAsking(page, {
+      'POST /api/auth/register/coach': (route) => {
+        registered.push(route.request().postDataJSON());
+        return json(route, 202, {
+          email: 'karim@atlas.example',
+          developmentConfirmationUrl: null,
+          emailAvailable: true,
+        });
+      },
     });
     await page.goto('/auth/register');
     await ready(page);
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(page.getByText('You choose your password there.')).toBeVisible();
     await page.getByLabel('Your name').fill('Karim Haddad');
     await page.getByLabel('Coaching space name').fill('Atlas Performance');
     await page.getByLabel('Email').fill('karim@atlas.example');
-    await page.getByLabel('Password', { exact: true }).fill('Correct-Horse-2026!');
-    await page.getByLabel('Confirm password').fill('Correct-Horse-2026!');
     await page.getByRole('button', { name: 'Create coach account' }).click();
 
-    const alert = page.getByRole('alert');
-    await expect(alert).toContainText('An account already uses this email.');
-    await expect(alert.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
-      'href',
-      '/auth/sign-in',
+    const answer = page.locator('[data-registered]');
+    await expect(answer.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+    await expect(answer.locator('> [role="status"]')).toContainText(
+      'We sent a message to karim@atlas.example.',
     );
-    await expect(alert.getByRole('link', { name: 'Reset your password' })).toHaveAttribute(
-      'href',
-      '/auth/forgot-password',
+    await expect(answer.locator('> [role="status"]')).toContainText(
+      'No email after a few minutes? You may already have an account: sign in, or send the link again.',
     );
+    expect(registered).toHaveLength(1);
+    expect(Object.keys(registered[0] as object)).not.toContain('password');
+    expect(Object.keys(registered[0] as object)).not.toContain('legalDocumentIds');
+
+    await answer.getByRole('button', { name: 'Send the link again' }).click();
+    await expect(answer.locator('[data-answer="sent"]')).toHaveText(LINK_ASKED);
+    expect(asked).toEqual([{ email: 'karim@atlas.example', userId: null }]);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
-    await alert.screenshot({ path: test.info().outputPath(`register-taken-${width}.png`) });
+    await page.screenshot({
+      path: test.info().outputPath(`register-answer-${width}.png`),
+      fullPage: true,
+    });
+  });
+
+  /**
+   * T2c (E18): somebody may have typed the invited email on a form first; its account waits for its
+   * confirmation, so the invitation asks to confirm it, with Send the link again beside the sentence.
+   */
+  test(`an invitation whose email waits for its confirmation asks to confirm it first at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const asked = await signedOutAsking(page, {
+      'GET /api/invitations/public/invite-token': (route) =>
+        json(route, 200, { ...INVITATION, requiresEmailConfirmation: true }),
+    });
+    await page.goto('/invite?token=invite-token');
+    await ready(page);
+    const notice = page.locator('[data-confirm-first]');
+    await expect(notice).toContainText(
+      'rana@example.test has an account that isn’t confirmed yet. Open the confirmation link we sent to it and choose your password there, then come back to this invitation.',
+    );
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await notice.getByRole('button', { name: 'Send the link again' }).click();
+    await expect(notice.locator('[data-answer="sent"]')).toHaveText(LINK_ASKED);
+    expect(asked).toEqual([{ email: 'rana@example.test', userId: null }]);
+    await expect(notice.getByRole('button', { name: 'I’ve confirmed it' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({
+      path: test.info().outputPath(`invite-confirm-first-${width}.png`),
+      fullPage: true,
+    });
   });
 }
 

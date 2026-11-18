@@ -212,7 +212,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         await RegisterCoachAsync(coach, email, "Hadi Farah", "T2a2 Notice Gym");
         var userId = await N9a1UserIdAsync(coach);
 
-        // The first password, given at registration, told nobody; refused changes tell nobody either.
+        // The first password, given at confirmation (T2c), told nobody; refused changes tell nobody either.
         Assert.IsEmpty(await T2a2NoticesAsync(userId));
         await AssertStatusAsync(await T2a2ChangeAsync(coach, "Not-the-password-2026", T2a2NewPassword), HttpStatusCode.BadRequest);
         await AssertStatusAsync(await T2a2ChangeAsync(coach, Password, "passwordpassword"), HttpStatusCode.BadRequest);
@@ -279,7 +279,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task T2a2TheFirstPasswordTellsNobody()
     {
-        // A coach's registration, an invitation's new account and a trainee's confirmation each give a first password.
+        // A coach's confirmation (T2c), an invitation's new account and a trainee's confirmation each give a first password.
         using var owner = CreateClient();
         var tenant = await RegisterCoachAsync(owner, "t2a2-first-owner@example.test", "Maya Owner", "T2a2 First Gym");
         using var client = CreateClient();

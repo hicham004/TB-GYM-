@@ -20,42 +20,21 @@ public static class TenancyEndpoints
         {
             await antiforgery.ValidateRequestAsync(context);
             var result = await service.RegisterCoachAsync(request, cancellationToken);
-            return result.Status switch
-            {
-                WorkspaceRegistrationStatus.Created => Results.Accepted(
+            // One answer whatever the address is (T2c): the form tells nobody whether an email has an account.
+            return result.Status == WorkspaceRegistrationStatus.Accepted
+                ? Results.Accepted(
                     value: new CoachRegistrationResponse(
                         result.Email,
                         result.DevelopmentConfirmationUrl,
-                        result.EmailAvailable)),
-                // Saying the email is taken is the accepted trade-off of a registration form (audit BEB-4);
-                // the sentence says what to do next (AUTH-9).
-                WorkspaceRegistrationStatus.EmailAlreadyRegistered => Results.Conflict(new
-                {
-                    code = "email_already_registered",
-                    message = "An account already uses this email. Sign in with it, or reset its password if you've forgotten it.",
-                }),
-                WorkspaceRegistrationStatus.Invalid => Results.ValidationProblem(
-                    result.Errors ?? new Dictionary<string, string[]>()),
-                // The Identity module's code (CLI-010, audit INV-3): the page reads the documents again.
-                WorkspaceRegistrationStatus.LegalAcceptanceRequired => Results.Conflict(new
-                {
-                    code = "legal_acceptance_required",
-                    message = "Read and accept the documents shown before you continue. They may have changed since the page opened.",
-                }),
-                _ => Results.Conflict(new
-                {
-                    code = "registration_conflict",
-                    message = "The workspace could not be registered.",
-                }),
-            };
+                        result.EmailAvailable))
+                : Results.ValidationProblem(result.Errors ?? new Dictionary<string, string[]>());
         })
         .AllowAnonymous()
         .RequireRateLimiting(RateLimitPolicies.PublicAuthentication)
         .WithName("RegisterCoach")
         .WithTags(TenancyModule.Name)
         .Produces<CoachRegistrationResponse>(StatusCodes.Status202Accepted)
-        .ProducesValidationProblem()
-        .ProducesProblem(StatusCodes.Status409Conflict);
+        .ProducesValidationProblem();
 
         endpoints.MapGet("/api/tenants", async (
             ICurrentUser currentUser,

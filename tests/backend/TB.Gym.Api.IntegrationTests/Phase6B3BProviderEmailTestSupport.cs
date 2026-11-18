@@ -316,18 +316,7 @@ public sealed partial class Phase6B3BProviderEmailTests
     {
         var responder = Provider.Responder;
         Provider.Responder = _ => ProviderResponse.Accepted($"prov_{Guid.NewGuid():N}");
-        await RefreshCsrfAsync(client);
-        var response = await client.PostAsJsonAsync("/api/auth/register/coach", new
-        {
-            displayName = workspaceName + " Coach",
-            email,
-            password = Password,
-            workspaceName,
-            timeZoneId = "Asia/Beirut",
-            defaultCulture = "en-LB",
-            defaultCurrencyCode = "USD",
-            weekStartsOn = "Monday",
-        });
+        var response = await CoachSignUp.PostFormAsync(client, email, workspaceName + " Coach", workspaceName);
         await AssertStatusAsync(response, HttpStatusCode.Accepted);
         var registration = await RequiredJsonAsync<Registration>(response);
         Assert.IsNull(
@@ -340,18 +329,9 @@ public sealed partial class Phase6B3BProviderEmailTests
         var confirmationUrl = ActionLinkFrom(Provider.Requests[^1].Body);
         Provider.Responder = responder;
 
+        // The link's page chooses the password, which signs the coach in (T2c).
+        await AssertStatusAsync(await CoachSignUp.ConfirmAsync(client, confirmationUrl, Password), HttpStatusCode.NoContent);
         await RefreshCsrfAsync(client);
-        await AssertStatusAsync(
-            await client.PostAsJsonAsync("/api/auth/confirm-email", new
-            {
-                userId = Guid.Parse(QueryValue(confirmationUrl, "userId")),
-                code = QueryValue(confirmationUrl, "code"),
-            }),
-            HttpStatusCode.NoContent);
-        await RefreshCsrfAsync(client);
-        await AssertStatusAsync(
-            await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password, rememberMe = false }),
-            HttpStatusCode.OK);
         var memberships = await client.GetFromJsonAsync<Membership[]>("/api/tenants")
             ?? throw new AssertFailedException("Workspace membership was empty.");
         SetTenant(client, memberships.Single().TenantId);

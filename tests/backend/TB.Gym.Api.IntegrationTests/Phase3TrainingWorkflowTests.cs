@@ -563,33 +563,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         string workspaceName,
         Guid[]? legalDocumentIds = null)
     {
-        await RefreshCsrfAsync(client);
-        var response = await client.PostAsJsonAsync("/api/auth/register/coach", new
-        {
-            displayName,
-            email,
-            password = Password,
-            workspaceName,
-            timeZoneId = "Asia/Beirut",
-            defaultCulture = "en-LB",
-            defaultCurrencyCode = "USD",
-            weekStartsOn = "Monday",
-            legalDocumentIds,
-        });
-        await AssertStatusAsync(response, HttpStatusCode.Accepted);
-        var registration = await RequiredJsonAsync<Registration>(response);
-        Assert.IsNotNull(registration.DevelopmentConfirmationUrl);
-        await RefreshCsrfAsync(client);
-        var confirmation = await client.PostAsJsonAsync("/api/auth/confirm-email", new
-        {
-            userId = Guid.Parse(QueryValue(registration.DevelopmentConfirmationUrl, "userId")),
-            code = QueryValue(registration.DevelopmentConfirmationUrl, "code"),
-        });
-        await AssertStatusAsync(confirmation, HttpStatusCode.NoContent);
-        await RefreshCsrfAsync(client);
-        await AssertStatusAsync(
-            await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password, rememberMe = false }),
-            HttpStatusCode.OK);
+        // The two steps of T2c: the form, then the link's page, which chooses the password, takes the owner's documents
+        // and signs the coach in.
+        await CoachSignUp.RegisterAndConfirmAsync(client, email, displayName, workspaceName, Password, legalDocumentIds);
         var memberships = await client.GetFromJsonAsync<TenantMembership[]>("/api/tenants")
             ?? throw new AssertFailedException("Workspace membership was empty.");
         SetTenant(client, memberships.Single().TenantId);
@@ -943,7 +919,6 @@ public sealed partial class Phase3TrainingWorkflowTests
         RequiredFactory.Services.GetRequiredService<TodayQueryCounter>();
 
     private sealed record Csrf(string Token);
-    private sealed record Registration(string? DevelopmentConfirmationUrl);
     private sealed record TenantMembership(Guid TenantId);
     private sealed record Invitation(string? DevelopmentActionUrl);
     private sealed record InvitationAcceptance(Guid TenantId, Guid ClientProfileId);

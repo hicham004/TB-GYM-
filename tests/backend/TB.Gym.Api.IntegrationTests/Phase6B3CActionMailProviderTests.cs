@@ -962,7 +962,6 @@ public sealed partial class Phase6B3CActionMailProviderTests
             {
                 displayName = $"{label} Coach",
                 email,
-                password = Password,
                 workspaceName = $"{label} {suffix}",
                 timeZoneId = "Asia/Beirut",
                 defaultCulture = "en-LB",
@@ -974,6 +973,7 @@ public sealed partial class Phase6B3CActionMailProviderTests
 
         await SweepAccountMailAsync();
         var confirmationLink = LinkFrom(Provider.Requests[^1].Body);
+        // The form takes no password (T2c): the link's page chooses it, and confirming signs the coach in.
         await RefreshCsrfAsync(coach);
         await AssertStatusAsync(
             await coach.PostAsJsonAsync(
@@ -982,17 +982,12 @@ public sealed partial class Phase6B3CActionMailProviderTests
                 {
                     userId = Guid.Parse(QueryValue(confirmationLink, "userId")),
                     code = QueryValue(confirmationLink, "code"),
+                    password = Password,
                 },
                 TestContext.CancellationToken),
             HttpStatusCode.NoContent);
 
         await RefreshCsrfAsync(coach);
-        await AssertStatusAsync(
-            await coach.PostAsJsonAsync(
-                "/api/auth/login",
-                new { email, password = Password, rememberMe = false },
-                TestContext.CancellationToken),
-            HttpStatusCode.OK);
         var memberships = await coach.GetFromJsonAsync<Membership[]>("/api/tenants", TestContext.CancellationToken)
             ?? throw new AssertFailedException("Workspace membership was empty.");
         var tenantId = memberships.Single().TenantId;

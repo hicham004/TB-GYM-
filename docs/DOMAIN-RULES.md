@@ -104,11 +104,12 @@ published for now: a translation published apart from its English could lag behi
 Publishing names the version in force it replaces, so one published meanwhile is never replaced unseen; a
 version published by mistake can be withdrawn, so nobody is asked for it, its acceptances and words kept.
 Terms of Service and the Privacy Policy are asked of everyone, the health intake consent of clients only; a
-platform document once per person, a workspace one in each space joined. Registration and an invitation's
-acceptance are refused (409 `legal_acceptance_required`) until every document in force for the person is
+platform document once per person, a workspace one in each space joined. An invitation's
+acceptance is refused (409 `legal_acceptance_required`) until every document in force for the person is
 named, and the acceptances are recorded in the same transaction as the account or membership; a house trainee's
-sign-up accepts them instead when its email is confirmed, with the password (400 `legal_acceptance_required` there,
-nothing spent; T2a), so ticks a stranger sent never stay on the mailbox owner's account; joins and
+sign-up (T2a) and a coach's registration (T2c, CLI-029) accept them instead when the email is confirmed, with the
+password (400 `legal_acceptance_required` there, nothing spent), so ticks a stranger sent never stay on the mailbox
+owner's account; joins and
 publishes are serialized by one advisory lock, so nobody joins on a version replaced in between. Members
 who joined before a version was published are not asked yet. The consumer terms (notes plan N9a1, ADR 0041)
 are a fourth kind, asked only of a trainee signing up into the house (CLI-024) and of nobody else: no owner,
@@ -371,7 +372,7 @@ replaces any password with the one chosen (which rotates the security stamp, so 
 spent), clears the failed count and any lock, takes the name the sign-up holds, records the acceptances and gives the
 place; the person is then signed in, unless the platform blocked the account (L26). The page the link opens confirms
 nothing by being opened (T2b, E21), so a mail scanner that runs it takes no place: it reads the link, asks the password
-and the documents, and confirms on the person's tap (a coach's link, which asks neither, takes one tap). The membership and the client
+and the documents, and confirms on the person's tap (a coach's registration asks the same since T2c, CLI-029). The membership and the client
 profile are created when that email is confirmed, in the confirmation's transaction, which is when the place is
 taken: until then the house's staff see nobody and nothing can be attached to the person. A confirmation into a
 week that has filled, or a sign-up closed since, still confirms the email and leaves the sign-up waiting for a
@@ -472,6 +473,25 @@ field save as before. Answers saved on Max are kept when it ends, read by the tr
 them, never by an Owner who does not (CLI-013). A coach's client is never affected. The trainee's own profile read and
 the staff's read of a client say `healthStepOpen`, so the screens leave the step out. The health consent is not asked
 on Max (ADR 0041; the lawyer's question).
+
+**CLI-029** A coach's registration goes through the trainees' door (trainee fix plan T2c, D19, L1; ADR 0002).
+`POST /api/auth/register/coach` takes the name, the email, the space's name and its region, and no password and no
+document: nothing that lets a person in is set before the mailbox is proven. The fields and the space's settings are
+judged first, so a refusal (400) reads alike for every address. Past them, every address is answered alike, 202 with
+one body, and each branch does one lookup, one transaction and one mail-request insert (NOT-029): a new address gets an
+account with no password, its coaching space and its Owner membership, and its confirmation link (inline, and handed
+back, by the capture adapter only); an address still waiting for its confirmation gets its link again under CLI-025's
+limit and nothing else is stored, so its first form's space and name stay (Settings changes them); a confirmed address
+gets nothing stored, and its owner a notice with no token, `RegistrationAttempted`, one a day at most ("Somebody tried
+to create a coaching space on TB Gym with this email, which already has an account.", linking to sign-in), since no
+account can open a second space. Confirming the link (CLI-024's `confirm-email`) asks every account still unconfirmed
+for its password, so a password typed on a form before T2c is replaced, never kept; for a coach's registration it also
+asks the documents in force for a new owner, for the platform and the space (CLI-010), records them in the same
+transaction, and signs the coach in (L26), who lands on their coaching space's Today. An invited email whose account is
+still unconfirmed (perhaps a stranger's form) is not asked to sign in, which it cannot: the invitation's read says
+`requiresEmailConfirmation` and its acceptance answers 409 `existing_account_confirmation_required` with nothing
+written, the invitation still waiting; the page offers the link again, and once confirmed the person accepts as that
+account (E18). No sweep removes a coach's unconfirmed registration: the link sent again is the way back.
 
 ## 3. Products, enrollments, payments, programs, and access
 
@@ -2463,14 +2483,15 @@ The token is minted **at materialization**, from the same Identity token provide
 from a cryptographic random source for invitations, lives in a local variable for the duration of one
 transport call, and is dropped. Its mint instant is committed before either transport is invoked; the
 invitation queue additionally commits the token hash. The address is resolved at materialization too. A notice on the account queue (T2a: `SignUpAttempted`;
-T2a2: `PasswordChanged`) carries no token at all: none is minted, the database refuses a mint recorded for it
+T2a2: `PasswordChanged`; T2c: `RegistrationAttempted`) carries no token at all: none is minted, the database refuses a mint recorded for it
 (`CK_AccountActionMailAttempts_NoticeMintsNothing`; the mint guards hold for the two kinds that carry one), and its one
 link is a page with no query. A queue row that never
 held a credential cannot leak one, whatever a backup, a support export, an operator view or a log
 aggregator later does with it.
 
 **NOT-027** Action mail is mail the recipient asked for seconds earlier and cannot proceed without (or, for
-the account notice T2a adds, mail about their own account that somebody else's form caused, limited to one a day;
+the account notices T2a and T2c add, mail about their own account that somebody else's form caused, limited to one a day
+of each kind;
 or, for T2a2's, word that their password was just changed or reset, one a change),
 so it is **not** subject to tenant notification preferences, marketing consent or commercial quiet
 hours, and it has no unsubscribe surface. It remains `ServiceTransactional`. Global Identity mail
@@ -2506,8 +2527,8 @@ one index probe, one count of the account's recent confirmation requests and one
 none is measurably slower; an account still unconfirmed is sent its confirmation link instead of reset
 instructions, under that link's own limit (CLI-025, T1a), and asking for a confirmation link again
 (`POST /api/auth/confirmation-link`, its own ten an hour by source address) holds to this rule in every
-word; the house's sign-up form, for a signed-out caller (CLI-024, T2a), holds to its answer: the same status and body for
-every address under the provider adapter, and in each branch one lookup, one transaction and one mail-request insert
+word; the house's sign-up form, for a signed-out caller (CLI-024, T2a), and the coaches' registration form (CLI-029,
+T2c) hold to their answer: the same status and body for every address under the provider adapter, and in each branch one lookup, one transaction and one mail-request insert
 (a new address's own link is still sent inline and handed back by the capture adapter outside Production); the existing
 `RateLimitPolicies.PublicAuthentication` limit is unchanged; and no existence information reaches a
 log, a metric, a queue-visible error or a response when the provider or queue is unavailable. The

@@ -703,20 +703,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var trainee = await N9a1TraineeAsync(house.TenantId, "n9a1-sweep-trainee@example.test", legalDocumentIds: asked);
         const string coachEmail = "n9a1-sweep-zeina@example.test";
         using var coach = CreateClient();
-        await RefreshCsrfAsync(coach);
         await AssertStatusAsync(
-            await coach.PostAsJsonAsync("/api/auth/register/coach", new
-            {
-                displayName = "Zeina Aoun",
-                email = coachEmail,
-                password = Password,
-                workspaceName = "N9a1 Sweep Zeina Gym",
-                timeZoneId = "Asia/Beirut",
-                defaultCulture = "en-LB",
-                defaultCurrencyCode = "USD",
-                weekStartsOn = "Monday",
-                legalDocumentIds = new[] { terms.Id },
-            }),
+            await CoachSignUp.PostFormAsync(coach, coachEmail, "Zeina Aoun", "N9a1 Sweep Zeina Gym"),
             HttpStatusCode.Accepted);
 
         // A day later, a second sign-up that waits.

@@ -391,44 +391,13 @@ public sealed partial class Phase6B2BRealtimeSignalRTests : IDisposable
 
     private static async Task<Guid> RegisterCoachAsync(BrowserSession session, string email, string workspaceName)
     {
-        await RefreshCsrfAsync(session.Client);
-        var response = await session.Client.PostAsJsonAsync("/api/auth/register/coach", new
-        {
-            displayName = workspaceName + " Coach",
-            email,
-            password = Password,
-            workspaceName,
-            timeZoneId = "Asia/Beirut",
-            defaultCulture = "en-LB",
-            defaultCurrencyCode = "USD",
-            weekStartsOn = "Monday",
-        });
-        await AssertStatusAsync(response, HttpStatusCode.Accepted);
-        var registration = await RequiredJsonAsync<Registration>(response);
-        Assert.IsNotNull(registration.DevelopmentConfirmationUrl);
-        await RefreshCsrfAsync(session.Client);
-        await AssertStatusAsync(
-            await session.Client.PostAsJsonAsync("/api/auth/confirm-email", new
-            {
-                userId = Guid.Parse(QueryValue(registration.DevelopmentConfirmationUrl, "userId")),
-                code = QueryValue(registration.DevelopmentConfirmationUrl, "code"),
-            }),
-            HttpStatusCode.NoContent);
-        await SignInAsync(session, email);
+        // The form, then the link's page, which chooses the password and signs the coach in (T2c): the session's
+        // cookie jar holds the cookie that confirmation set.
+        await CoachSignUp.RegisterAndConfirmAsync(session.Client, email, workspaceName + " Coach", workspaceName, Password);
         var memberships = await session.Client.GetFromJsonAsync<Membership[]>("/api/tenants")
             ?? throw new AssertFailedException("Workspace membership was empty.");
         SetTenant(session.Client, memberships.Single().TenantId);
         return memberships.Single().TenantId;
-    }
-
-    private static async Task SignInAsync(BrowserSession session, string email)
-    {
-        await RefreshCsrfAsync(session.Client);
-        await AssertStatusAsync(
-            await session.Client.PostAsJsonAsync(
-                "/api/auth/login",
-                new { email, password = Password, rememberMe = false }),
-            HttpStatusCode.OK);
     }
 
     private static async Task<Guid> CurrentUserIdAsync(HttpClient client) =>
@@ -621,8 +590,6 @@ public sealed partial class Phase6B2BRealtimeSignalRTests : IDisposable
         string Suffix);
 
     private sealed record Csrf(string Token);
-
-    private sealed record Registration(string? DevelopmentConfirmationUrl);
 
     private sealed record Membership(Guid TenantId);
 

@@ -41,20 +41,18 @@ public sealed record TenantMembershipSummary(
     string? AccentColor = null,
     Guid? LogoAssetId = null);
 
-/// <param name="LegalDocumentIds">
-/// The legal documents in force the new owner ticked (CLI-010, audit INV-3); none is needed while none is
-/// published. They are recorded with the account, for the platform and for the new coaching space.
-/// </param>
+/// <summary>
+/// The coaches' registration form (T2c): no password and no documents. Both are given when the email is confirmed,
+/// once the mailbox is proven (L1, CLI-010), on the page the emailed link opens.
+/// </summary>
 public sealed record RegisterCoachRequest(
     string DisplayName,
     string Email,
-    string Password,
     string WorkspaceName,
     string TimeZoneId = "Asia/Beirut",
     string DefaultCulture = "en-LB",
     string DefaultCurrencyCode = "USD",
-    DayOfWeek WeekStartsOn = DayOfWeek.Monday,
-    IReadOnlyList<Guid>? LegalDocumentIds = null);
+    DayOfWeek WeekStartsOn = DayOfWeek.Monday);
 
 public sealed record WorkspaceRegistrationResult(
     WorkspaceRegistrationStatus Status,
@@ -63,9 +61,14 @@ public sealed record WorkspaceRegistrationResult(
     IReadOnlyDictionary<string, string[]>? Errors = null,
     bool EmailAvailable = true);
 
+/// <summary>
+/// The one answer to the coaches' form (T2c), alike whether the address was new, still waiting for its confirmation
+/// or already had an account.
+/// </summary>
+/// <param name="DevelopmentConfirmationUrl">A new address's own link, from the capture adapter only; otherwise null.</param>
 /// <param name="EmailAvailable">
-/// False when this deployment sends no email at all (audit LOST-1): the account exists, but no
-/// confirmation link is coming, so the screen must not say "check your email".
+/// False when this deployment sends no email at all (audit LOST-1): no confirmation link is coming, so the screen
+/// must not say "check your email".
 /// </param>
 public sealed record CoachRegistrationResponse(
     string Email,
@@ -74,12 +77,12 @@ public sealed record CoachRegistrationResponse(
 
 public enum WorkspaceRegistrationStatus
 {
-    Created = 1,
-    EmailAlreadyRegistered = 2,
+    /// <summary>
+    /// Answered alike (T2c): a new account and space were stored, the link went again to an account still waiting for
+    /// its confirmation, or a confirmed account's owner was told.
+    /// </summary>
+    Accepted = 1,
     Invalid = 3,
-    Conflict = 4,
-    /// <summary>A legal document in force was not named, or one named has since been replaced.</summary>
-    LegalAcceptanceRequired = 5,
 }
 
 /// <summary>

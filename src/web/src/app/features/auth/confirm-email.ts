@@ -41,9 +41,10 @@ const SPENT_LINK = 'invalid_or_expired_token';
 /**
  * `/auth/confirm-email` (trainee fix plan T2b, on T2a's API). Opening the link confirms nothing (E21): a mail
  * scanner that runs the page's scripts only reads it. The page asks the server what the link needs, spending
- * nothing, then waits for the person. An account a sign-up made chooses its password here, with the documents in
- * force, and is signed in and taken to Today; an account that already has a password (a coach's, until T2c)
- * confirms with one tap and goes on to sign in.
+ * nothing, then waits for the person. Every account still unconfirmed, a trainee's sign-up or a coach's registration
+ * (T2c), chooses its password here, with the documents in force, and is signed in and taken to Today (a coach's
+ * Today for a new owner); a link that asks no password, of an account already confirmed, confirms with one tap and
+ * goes on to sign in.
  */
 @Component({
   selector: 'app-confirm-email',

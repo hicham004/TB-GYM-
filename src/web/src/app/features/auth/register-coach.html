@@ -6,18 +6,29 @@
   </p>
 
   @if (registration(); as result) {
-    <div class="auth-stack" role="status">
+    <div class="auth-stack auth-registered" data-registered>
+      <!-- One screen whatever the server did (T2c, as the trainees' form since T2b): it answers every
+           address alike. The answer is its own status region; the resend below has its own line, not nested. -->
+      <div class="auth-stack" role="status">
+        @if (result.emailAvailable) {
+          <h2 class="auth-subtitle" #answer tabindex="-1" i18n>Check your email</h2>
+          <p i18n>We sent a message to {{ result.email }}.</p>
+          <p class="auth-muted" i18n>
+            No email after a few minutes? You may already have an account: sign in, or send the link
+            again.
+          </p>
+        } @else {
+          <!-- A deployment with email off (audit LOST-1): the link that finishes signing up never comes. -->
+          <h2 class="auth-subtitle" #answer tabindex="-1" i18n>Email is off on this server</h2>
+          <p i18n>
+            This server sends no email, so the link that finishes signing up can’t reach
+            {{ result.email }}.
+          </p>
+          <p i18n>If you were given a sign-in for this server, use that instead.</p>
+        }
+      </div>
       @if (result.emailAvailable) {
-        <h2 class="auth-subtitle" i18n>Check your email</h2>
-        <p i18n>We queued a confirmation link for {{ result.email }}.</p>
-      } @else {
-        <!-- A deployment with email off (audit LOST-1): the account exists, the link never comes. -->
-        <h2 class="auth-subtitle" i18n>Email is off on this server</h2>
-        <p i18n>
-          Your account for {{ result.email }} is created, but this server sends no email, so the
-          confirmation link you need to sign in can’t reach you.
-        </p>
-        <p i18n>If you were given a sign-in for this server, use that instead.</p>
+        <app-confirmation-link-resend [email]="result.email" />
       }
       @if (result.developmentConfirmationUrl) {
         <a
@@ -81,45 +92,6 @@
         />
       </app-field>
 
-      <div class="auth-pair">
-        @let passwordMessages = passwordReasons();
-        <app-field
-          label="Password"
-          i18n-label
-          help="At least 12 characters. A few words together work well."
-          i18n-help
-          [errors]="attempt.shows('password', passwordMessages) ? passwordMessages : null"
-        >
-          <app-password-reveal>
-            <input
-              appControl
-              id="register-password"
-              type="password"
-              formControlName="password"
-              autocomplete="new-password"
-              (blur)="attempt.touch('password')"
-            />
-          </app-password-reveal>
-        </app-field>
-        @let confirmMessages = confirmPasswordReasons();
-        <app-field
-          label="Confirm password"
-          i18n-label
-          [errors]="attempt.shows('confirmPassword', confirmMessages) ? confirmMessages : null"
-        >
-          <app-password-reveal>
-            <input
-              appControl
-              id="register-confirm-password"
-              type="password"
-              formControlName="confirmPassword"
-              autocomplete="new-password"
-              (blur)="attempt.touch('confirmPassword')"
-            />
-          </app-password-reveal>
-        </app-field>
-      </div>
-
       <!-- The region as Settings › Name and region sets it (audit AUTH-5). -->
       <fieldset class="auth-fieldset">
         <legend i18n>Regional settings</legend>
@@ -170,14 +142,9 @@
         <p class="auth-hint" i18n>Emails and invitations go out in English for now.</p>
       </fieldset>
 
-      @if (legal.documents().length > 0) {
-        <app-legal-acceptance
-          [documents]="legal.documents()"
-          [accepted]="legal.accepted()"
-          [showReasons]="attempt.wasTried()"
-          (toggled)="legal.toggle($event)"
-        />
-      }
+      <p class="auth-hint" i18n>
+        We email you a link to confirm your address. You choose your password there.
+      </p>
 
       <p id="register-summary" class="auth-summary" role="alert" tabindex="-1" #summary>
         @if (attempt.wasTried() && formReasons().length > 0) {
@@ -187,13 +154,6 @@
           }
         } @else if (error()) {
           <span>{{ error() }}</span>
-          @if (emailTaken()) {
-            <!-- The next step the sentence names (audit AUTH-9). -->
-            <span class="auth-next">
-              <a class="auth-link" routerLink="/auth/sign-in" i18n>Sign in</a>
-              <a class="auth-link" routerLink="/auth/forgot-password" i18n>Reset your password</a>
-            </span>
-          }
         }
       </p>
 

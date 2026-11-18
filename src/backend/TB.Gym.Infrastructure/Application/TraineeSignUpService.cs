@@ -1077,8 +1077,9 @@ internal sealed class TraineeSignUpService(
 
 /// <summary>
 /// Confirms an email and, in the same transaction, completes what the confirmation was waiting for: a sign-up into
-/// the house (CLI-024), whose password and documents are given here (T2a). An account with a password and no waiting
-/// sign-up, a coach's, is confirmed exactly as before.
+/// the house (CLI-024), or a coach's registration (T2c), whose password and documents are given here. Every account
+/// still unconfirmed chooses its password here (T2a, T2c), so a password typed on a form before the mailbox was proven,
+/// a coach's from before T2c included, never survives the confirmation.
 /// </summary>
 /// <remarks>
 /// The link is judged before anything else is answered, so a caller without it learns nothing of the account. The
@@ -1114,10 +1115,13 @@ internal sealed class EmailConfirmationService(
 
         var signUp = await WaitingSignUpAsync(user.Id, cancellationToken);
         var completesSignUp = CompletesSignUp(user, signUp);
-        var documents = completesSignUp
+        var ownedSpace = completesSignUp ? null : await RegisteredSpaceAsync(user, cancellationToken);
+        IReadOnlyList<LegalDocumentToAccept> documents = completesSignUp
             ? await legal.ToAcceptAsync(LegalAudience.Trainee, user.Id, signUp!.TenantId, cancellationToken)
-            : [];
-        return new EmailConfirmationCheck(PasswordNeeded(user, completesSignUp), documents);
+            : ownedSpace is { } space
+                ? await legal.ToAcceptAsync(LegalAudience.Owner, user.Id, space, cancellationToken)
+                : [];
+        return new EmailConfirmationCheck(PasswordNeeded(user), documents);
     }
 
     public async Task<EmailConfirmationResult> ConfirmAsync(
@@ -1154,7 +1158,8 @@ internal sealed class EmailConfirmationService(
 
             var signUp = await WaitingSignUpAsync(user.Id, cancellationToken);
             var completesSignUp = CompletesSignUp(user, signUp);
-            var passwordNeeded = PasswordNeeded(user, completesSignUp);
+            var ownedSpace = completesSignUp ? null : await RegisteredSpaceAsync(user, cancellationToken);
+            var passwordNeeded = PasswordNeeded(user);
             if (passwordNeeded)
             {
                 if (string.IsNullOrEmpty(command.Password))
@@ -1179,6 +1184,23 @@ internal sealed class EmailConfirmationService(
                     LegalAudience.Trainee,
                     user.Id,
                     signUp.TenantId,
+                    command.LegalDocumentIds,
+                    cancellationToken);
+                if (named is null)
+                {
+                    return new EmailConfirmationResult(EmailConfirmationStatus.LegalAcceptanceRequired);
+                }
+
+                acceptances = named;
+            }
+            else if (ownedSpace is { } space)
+            {
+                // A coach's registration (T2c): the documents in force for a new owner, for the platform and for the
+                // space the form opened, are accepted here rather than on the form (CLI-010).
+                var named = await legal.CheckAsync(
+                    LegalAudience.Owner,
+                    user.Id,
+                    space,
                     command.LegalDocumentIds,
                     cancellationToken);
                 if (named is null)
@@ -1225,6 +1247,10 @@ internal sealed class EmailConfirmationService(
             {
                 legal.Record(acceptances, user.Id, signUp!.TenantId, clock.UtcNow);
             }
+            else if (ownedSpace is { } space)
+            {
+                legal.Record(acceptances, user.Id, space, clock.UtcNow);
+            }
 
             await signUps.CompleteAsync(user, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -1241,9 +1267,31 @@ internal sealed class EmailConfirmationService(
     private static bool CompletesSignUp(ApplicationUser user, TraineeSignUp? signUp) =>
         signUp is not null && !user.EmailConfirmed;
 
-    /// <summary>An account with no password, and one whose sign-up this confirmation completes, choose one here.</summary>
-    private static bool PasswordNeeded(ApplicationUser user, bool completesSignUp) =>
-        user.PasswordHash is null || completesSignUp;
+    /// <summary>
+    /// An account with no password, and every account still unconfirmed, choose one here (T2a, T2c): nobody had
+    /// proven the mailbox when any earlier password was typed.
+    /// </summary>
+    private static bool PasswordNeeded(ApplicationUser user) =>
+        user.PasswordHash is null || !user.EmailConfirmed;
+
+    /// <summary>
+    /// The space a coach's registration opened, while its email is unproven: the account's one active Owner
+    /// membership. An account that a house sign-up waits for owns none, since neither form stores anything for an
+    /// address that already has an account.
+    /// </summary>
+    private async Task<Guid?> RegisteredSpaceAsync(ApplicationUser user, CancellationToken cancellationToken) =>
+        user.EmailConfirmed
+            ? null
+            : await dbContext.TenantMemberships
+                .AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(membership =>
+                    membership.UserId == user.Id &&
+                    membership.Role == TenantRole.Owner &&
+                    membership.Status == MembershipStatus.Active)
+                .OrderBy(membership => membership.TenantId)
+                .Select(membership => (Guid?)membership.TenantId)
+                .FirstOrDefaultAsync(cancellationToken);
 
     private async Task<ApplicationUser?> FindAsync(Guid userId) =>
         userId == Guid.Empty ? null : await userManager.FindByIdAsync(userId.ToString());

@@ -189,6 +189,11 @@ public sealed record InvitationSummary(
 /// What the holder of a working link may see. <c>TimeZoneId</c> is the workspace's, so the page says when
 /// the link stops working on the workspace's clock, as its coach's pages do (audit COACH-6).
 /// </summary>
+/// <param name="RequiresExistingAccountSignIn">The invited email has a confirmed account, and it is not the caller's.</param>
+/// <param name="RequiresEmailConfirmation">
+/// The invited email has an account still waiting for its confirmation (T2c, E18): it is confirmed first, with its
+/// own link, and the invitation accepted after. Only the link's holder, who reads the mailbox, is told.
+/// </param>
 public sealed record PublicInvitationDetails(
     string WorkspaceName,
     string Email,
@@ -197,6 +202,7 @@ public sealed record PublicInvitationDetails(
     InvitationStatus Status,
     DateTimeOffset ExpiresAtUtc,
     bool RequiresExistingAccountSignIn,
+    bool RequiresEmailConfirmation,
     string TimeZoneId,
     InvitationKind Kind = InvitationKind.Client);
 
@@ -285,6 +291,12 @@ public enum InvitationAcceptanceStatus
     Conflict = 7,
     /// <summary>A legal document in force was not named, or one named has since been replaced.</summary>
     LegalAcceptanceRequired = 8,
+
+    /// <summary>
+    /// The invited email has an account still waiting for its confirmation (T2c, E18): it is confirmed first, with its
+    /// own link, which also chooses its password; nothing is written here and the invitation keeps waiting.
+    /// </summary>
+    ExistingAccountConfirmationRequired = 9,
 }
 
 public sealed class InvitationsModule : IModuleMarker

@@ -11,8 +11,7 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { button, field, fill, press, query, settle, tick } from '../../../testing/dom';
-import { LegalApi } from '../legal/legal-api';
-import type { LegalToAccept } from '../legal/legal.models';
+import { ConfirmationLinkApi } from './confirmation-link-sender';
 import { RegisterCoach } from './register-coach';
 
 const REGISTERED: RegistrationResponse = {
@@ -28,21 +27,9 @@ function deviceZone(timeZone: string) {
   } as Intl.ResolvedDateTimeFormatOptions);
 }
 
-/** A published version as the to-accept read gives it; the words are placeholders, not legal text. */
-function legalDocument(id: string, kind: LegalToAccept['kind'], name: string): LegalToAccept {
-  return {
-    id,
-    kind,
-    name,
-    version: '2026-11',
-    statement: `Placeholder sentence for the ${name}.`,
-    culture: 'en',
-    link: `/legal/${id}`,
-  };
-}
-
-const TERMS = legalDocument('terms-1', 'TermsOfService', 'Terms of Service');
-const PRIVACY = legalDocument('privacy-1', 'PrivacyPolicy', 'Privacy Policy');
+const confirmationLinks = vi.fn(() =>
+  of({ message: 'queued', developmentActionUrl: null, emailAvailable: true }),
+);
 
 /**
  * The page with its session's answer: `user` is who is known when the page opens (nobody, unless a
@@ -50,7 +37,6 @@ const PRIVACY = legalDocument('privacy-1', 'PrivacyPolicy', 'Privacy Policy');
  */
 async function render(
   api: Partial<ApiClient> = {},
-  legal: Partial<LegalApi> = {},
   visit: { user?: object | null; holdTheCheck?: boolean } = {},
 ) {
   const userState = signal<object | null>(visit.user ?? null);
@@ -71,8 +57,7 @@ async function render(
         provide: ApiClient,
         useValue: { registerCoach: vi.fn(() => of(REGISTERED)), ...api },
       },
-      // Nothing is published unless a test says so, as on a server with no document yet.
-      { provide: LegalApi, useValue: { toAccept: vi.fn(() => of([])), ...legal } },
+      { provide: ConfirmationLinkApi, useValue: { request: confirmationLinks } },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
       { provide: AuthStore, useValue: auth },
       { provide: WebsiteSettingsStore, useValue: settings },
@@ -96,7 +81,6 @@ async function render(
     fixture,
     host: fixture.nativeElement as HTMLElement,
     api: TestBed.inject(ApiClient),
-    legal: TestBed.inject(LegalApi),
     auth,
     settings,
     analytics,
@@ -105,18 +89,19 @@ async function render(
   };
 }
 
-/** Fills every field the form requires, so a test can vary one of them without repeating the rest. */
-function fillRegistration(
-  host: HTMLElement,
-  overrides: { password?: string; confirmPassword?: string } = {},
-) {
-  const password = overrides.password ?? 'correct-horse-battery';
+/** Fills every field the form requires: the name, the space's name and the email (T2c: no password). */
+function fillRegistration(host: HTMLElement) {
   fill(host, 'Your name', 'Tarek Bou');
   fill(host, 'Coaching space name', 'TB Gym');
   fill(host, 'Email', 'coach@example.test');
-  fill(host, 'Password', password);
-  fill(host, 'Confirm password', overrides.confirmPassword ?? password);
 }
+
+/** Each link's words and where it goes. */
+const links = (root: Element) =>
+  Array.from(root.querySelectorAll('a')).map((link) => [
+    (link.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    link.getAttribute('href'),
+  ]);
 
 const textOf = (element: Element | null | undefined) =>
   (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -150,17 +135,29 @@ describe('RegisterCoach', () => {
     press(host, 'Create coach account');
     await settle(fixture);
 
+    // Nothing that lets a person in (T2c): no password and no document; both are chosen with the link.
     expect(api.registerCoach).toHaveBeenCalledWith({
       displayName: 'Tarek Bou',
       email: 'coach@example.test',
-      password: 'correct-horse-battery',
       workspaceName: 'TB Gym',
       timeZoneId: 'Asia/Dubai',
       defaultCulture: 'en-LB',
       defaultCurrencyCode: 'LBP',
       weekStartsOn: 'Monday',
-      legalDocumentIds: [],
     });
+  });
+
+  /** T2c (D19, L1): the password and the documents move to the page the emailed link opens. */
+  it('asks no password and no document, and says where the password is chosen', async () => {
+    const { host } = await render();
+
+    expect(() => field(host, 'Password')).toThrow();
+    expect(() => field(host, 'Confirm password')).toThrow();
+    expect(host.querySelector('input[type="password"]')).toBeNull();
+    expect(host.querySelector('[data-legal]')).toBeNull();
+    expect(host.textContent).toContain(
+      'We email you a link to confirm your address. You choose your password there.',
+    );
   });
 
   /**
@@ -248,29 +245,6 @@ describe('RegisterCoach', () => {
     expect(field(host, 'Your name').getAttribute('autocomplete')).toBe('name');
     expect(field(host, 'Coaching space name').getAttribute('autocomplete')).toBe('organization');
     expect(field(host, 'Email').getAttribute('autocomplete')).toBe('email');
-    expect(field(host, 'Password').getAttribute('autocomplete')).toBe('new-password');
-    expect(field(host, 'Confirm password').getAttribute('autocomplete')).toBe('new-password');
-  });
-
-  it('states the password rule under the field, and again when the password breaks it', async () => {
-    const { fixture, host, api } = await render();
-    const password = field(host, 'Password');
-    const rule = 'At least 12 characters. A few words together work well.';
-    expect(query(host, `#${password.getAttribute('aria-describedby')}`).textContent).toContain(
-      rule,
-    );
-
-    fillRegistration(host, { password: 'short' });
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-
-    expect(api.registerCoach).not.toHaveBeenCalled();
-    expect(password.getAttribute('aria-invalid')).toBe('true');
-    expect(query(host, `#${password.getAttribute('aria-describedby')}`).textContent).toContain(
-      'Use at least 12 characters. A few words together work well.',
-    );
-    expect(document.activeElement).toBe(query(host, '[role="alert"]'));
   });
 
   it('says it is creating the space while the server works, with the ellipsis character', async () => {
@@ -292,7 +266,8 @@ describe('RegisterCoach', () => {
     expect(host.textContent).toContain('Check your email');
   });
 
-  it('replaces the form with the confirmation notice once the account exists', async () => {
+  /** T2c, as the trainees' form since T2b: the server answers every address alike, so the page has one answer. */
+  it('answers with one screen whatever the address, the resend beside it and focus on its heading', async () => {
     const { fixture, host } = await render();
 
     fillRegistration(host);
@@ -300,10 +275,62 @@ describe('RegisterCoach', () => {
     press(host, 'Create coach account');
     await settle(fixture);
 
-    expect(host.textContent).toContain('Check your email');
-    expect(host.textContent).toContain('coach@example.test');
+    const answer = query(host, '[data-registered]');
+    expect(
+      Array.from(answer.querySelectorAll('[role="status"] > *')).map((line) => textOf(line)),
+    ).toEqual([
+      'Check your email',
+      'We sent a message to coach@example.test.',
+      'No email after a few minutes? You may already have an account: sign in, or send the link again.',
+    ]);
+    // The resend's own status line is not inside the answer's region (T1b).
+    expect(
+      answer
+        .querySelector('app-confirmation-link-resend')
+        ?.parentElement?.closest('[role="status"]'),
+    ).toBeNull();
+    expect(links(answer)).toEqual([['Return to sign in', '/auth/sign-in']]);
+    expect(document.activeElement).toBe(answer.querySelector('h2'));
     // The form is gone, so the same registration cannot be submitted twice.
     expect(host.querySelector('button[type="submit"]')).toBeNull();
+  });
+
+  it('sends the link again for the email registered with, once asked (T1b)', async () => {
+    confirmationLinks.mockClear();
+    const { fixture, host } = await render();
+
+    fillRegistration(host);
+    await settle(fixture);
+    press(host, 'Create coach account');
+    await settle(fixture);
+    press(query(host, '[data-registered]'), 'Send the link again');
+    await settle(fixture);
+
+    expect(confirmationLinks).toHaveBeenCalledWith({ email: 'coach@example.test', userId: null });
+    expect(textOf(query(host, '[data-registered] app-confirmation-link-resend'))).toContain(
+      'If that account is still waiting to be confirmed, a new link is on its way. It works for one day.',
+    );
+  });
+
+  it('offers the development link only when the answer carries one', async () => {
+    const { fixture, host } = await render({
+      registerCoach: vi.fn(() =>
+        of({
+          ...REGISTERED,
+          developmentConfirmationUrl: 'http://localhost:4200/auth/confirm-email?userId=u&code=c',
+        }),
+      ),
+    });
+
+    fillRegistration(host);
+    await settle(fixture);
+    press(host, 'Create coach account');
+    await settle(fixture);
+
+    expect(links(query(host, '[data-registered]'))).toEqual([
+      ['Open development confirmation', 'http://localhost:4200/auth/confirm-email?userId=u&code=c'],
+      ['Return to sign in', '/auth/sign-in'],
+    ]);
   });
 
   it('says plainly that no confirmation email is coming when this server sends no email', async () => {
@@ -316,79 +343,19 @@ describe('RegisterCoach', () => {
     press(host, 'Create coach account');
     await settle(fixture);
 
-    // Audit LOST-1: the account exists, but no link will ever reach the inbox.
+    // Audit LOST-1: no link will ever reach the inbox, and the one answer cannot say an account was made.
     const notice = query(host, '[role="status"]');
-    expect(notice.textContent).toContain('Email is off on this server');
-    expect(notice.textContent).toContain('Your account for coach@example.test is created');
+    expect(textOf(notice)).toContain('Email is off on this server');
+    expect(textOf(notice)).toContain(
+      'This server sends no email, so the link that finishes signing up can’t reach coach@example.test.',
+    );
     expect(notice.textContent).toContain(
       'If you were given a sign-in for this server, use that instead.',
     );
     expect(notice.textContent).not.toContain('Check your email');
-    expect(notice.textContent).not.toContain('We queued');
-  });
-
-  it('refuses a registration whose two passwords differ, without calling the server', async () => {
-    const { fixture, host, api } = await render();
-
-    fillRegistration(host, {
-      password: 'correct-horse-battery',
-      confirmPassword: 'correct-horse-batteryy',
-    });
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-
-    expect(api.registerCoach).not.toHaveBeenCalled();
-    expect(query(host, '[role="alert"]').textContent).toContain('Passwords do not match.');
-  });
-
-  it('does not submit a password shorter than the policy allows', async () => {
-    const { fixture, host, api } = await render();
-
-    fillRegistration(host, { password: 'short' });
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-
-    expect(api.registerCoach).not.toHaveBeenCalled();
-  });
-
-  /**
-   * Audit AUTH-9: "An account already uses this email." left the coach with nothing to do. Saying
-   * the email is taken is registration's accepted trade-off (BEB-4); the answer now names the way on.
-   */
-  it('answers an email that already has an account with signing in or resetting its password', async () => {
-    const taken = new HttpErrorResponse({
-      status: 409,
-      error: {
-        code: 'email_already_registered',
-        message:
-          "An account already uses this email. Sign in with it, or reset its password if you've forgotten it.",
-      },
-    });
-    const { fixture, host } = await render({
-      registerCoach: vi.fn(() => throwError(() => taken)),
-    });
-
-    fillRegistration(host);
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-
-    const alert = query(host, '[role="alert"]');
-    expect(alert.textContent).toContain(
-      "An account already uses this email. Sign in with it, or reset its password if you've forgotten it.",
-    );
-    const links = Array.from(alert.querySelectorAll('a')).map((link) => [
-      textOf(link),
-      link.getAttribute('href'),
-    ]);
-    expect(links).toEqual([
-      ['Sign in', '/auth/sign-in'],
-      ['Reset your password', '/auth/forgot-password'],
-    ]);
-    // The form stays, to correct the email.
-    expect(host.querySelector('button[type="submit"]')).not.toBeNull();
+    expect(notice.textContent).not.toContain('is created');
+    // No link is coming, so nothing offers to send it again.
+    expect(host.querySelector('app-confirmation-link-resend')).toBeNull();
   });
 
   it('shows the server’s own explanation when registration is refused', async () => {
@@ -407,8 +374,8 @@ describe('RegisterCoach', () => {
 
     const alert = query(host, '[role="alert"]');
     expect(alert.textContent).toContain('That workspace name is not allowed.');
-    // Only a taken email offers the way to sign in.
     expect(alert.querySelector('a')).toBeNull();
+    expect(document.activeElement).toBe(alert);
     // The form is still there to correct, rather than replaced by a false success.
     expect(host.querySelector('button[type="submit"]')).not.toBeNull();
     expect(host.textContent).not.toContain('Check your email');
@@ -437,156 +404,6 @@ describe('RegisterCoach', () => {
     );
   });
 
-  /** Audit INV-3: with nothing published, registration asks nothing, as before. */
-  it('asks a new owner for no document while none is published', async () => {
-    const { fixture, host, api, legal } = await render();
-
-    expect(legal.toAccept).toHaveBeenCalledWith('Owner');
-    expect(host.querySelector('[data-legal]')).toBeNull();
-    fillRegistration(host);
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-    expect(api.registerCoach).toHaveBeenCalledWith(
-      expect.objectContaining({ legalDocumentIds: [] }),
-    );
-  });
-
-  /**
-   * Audit INV-3: once the platform admin publishes, a new owner ticks a box per document, its sentence
-   * the version's own, with the text a link away in a new tab; the server is sent what was ticked.
-   */
-  it('asks a new owner to tick each document in force and sends the ones ticked', async () => {
-    const { fixture, host, api } = await render(
-      {},
-      { toAccept: vi.fn(() => of([TERMS, PRIVACY])) },
-    );
-
-    const fieldset = query(host, 'fieldset[data-legal]');
-    expect(textOf(fieldset.querySelector('legend'))).toBe('Legal documents');
-    const read = query<HTMLAnchorElement>(host, '#legal-read-terms-1');
-    expect(read.getAttribute('href')).toBe('/legal/terms-1');
-    expect(read.target).toBe('_blank');
-    expect(read.rel).toBe('noopener');
-    expect(textOf(read)).toBe('Read the Terms of Service (version 2026-11), opens in a new tab');
-
-    fillRegistration(host);
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-
-    // Nothing goes out while a box is unticked, and each says so under it and in the summary.
-    expect(api.registerCoach).not.toHaveBeenCalled();
-    const summary = query(host, '[role="alert"]');
-    expect(summary.textContent).toContain('Tick the box for the Terms of Service.');
-    expect(summary.textContent).toContain('Tick the box for the Privacy Policy.');
-    expect(document.activeElement).toBe(summary);
-    const terms = field(host, 'Placeholder sentence for the Terms of Service.');
-    expect(terms.getAttribute('aria-describedby')).toBe('legal-reason-terms-1 legal-read-terms-1');
-    expect(textOf(query(host, '#legal-reason-terms-1'))).toBe('Tick this box to continue.');
-
-    tick(host, 'Placeholder sentence for the Terms of Service.');
-    await settle(fixture);
-    expect(host.querySelector('#legal-reason-terms-1')).toBeNull();
-    expect(summary.textContent).not.toContain('Tick the box for the Terms of Service.');
-    press(host, 'Create coach account');
-    await settle(fixture);
-    expect(api.registerCoach).not.toHaveBeenCalled();
-
-    tick(host, 'Placeholder sentence for the Privacy Policy.');
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-    expect(api.registerCoach).toHaveBeenCalledWith(
-      expect.objectContaining({ legalDocumentIds: ['terms-1', 'privacy-1'] }),
-    );
-  });
-
-  /**
-   * A version published or replaced while the page was open: the server refuses, and the page shows the
-   * documents in force now, a replaced one unticked, with what was typed kept.
-   */
-  it('reads the documents again when the server says they changed, keeping what was typed', async () => {
-    const replaced = legalDocument('terms-2', 'TermsOfService', 'Terms of Service');
-    const reads = [[TERMS], [replaced, PRIVACY]];
-    const toAccept = vi.fn(() => of(reads[Math.min(toAccept.mock.calls.length - 1, 1)]));
-    const changed = new HttpErrorResponse({
-      status: 409,
-      error: { code: 'legal_acceptance_required', message: 'Server wording' },
-    });
-    const { fixture, host, api } = await render(
-      { registerCoach: vi.fn(() => throwError(() => changed)) },
-      { toAccept },
-    );
-
-    fillRegistration(host);
-    tick(host, 'Placeholder sentence for the Terms of Service.');
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-    await settle(fixture);
-
-    expect(api.registerCoach).toHaveBeenCalledWith(
-      expect.objectContaining({ legalDocumentIds: ['terms-1'] }),
-    );
-    expect(toAccept).toHaveBeenCalledTimes(2);
-    const summary = query(host, '[role="alert"]');
-    expect(textOf(summary)).toBe(
-      'The documents to accept changed while this page was open. Read them again below and tick each box.',
-    );
-    expect(document.activeElement).toBe(summary);
-    expect(field(host, 'Placeholder sentence for the Terms of Service.').checked).toBe(false);
-    expect(field(host, 'Placeholder sentence for the Privacy Policy.').checked).toBe(false);
-    expect(host.querySelector('#legal-read-terms-2')).not.toBeNull();
-    expect(field(host, 'Your name').value).toBe('Tarek Bou');
-  });
-
-  /** A read that fails asks nothing; the server still refuses a registration that leaves one out. */
-  it('lets the server decide when the documents could not be read', async () => {
-    const { fixture, host, api } = await render(
-      {},
-      { toAccept: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 0 }))) },
-    );
-
-    expect(host.querySelector('[data-legal]')).toBeNull();
-    fillRegistration(host);
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-    expect(api.registerCoach).toHaveBeenCalledWith(
-      expect.objectContaining({ legalDocumentIds: [] }),
-    );
-  });
-
-  /** The server asked for a document and the page could not read them again: it says so, not "below". */
-  it('says the documents could not be loaded when the read after a refusal fails', async () => {
-    let read = 0;
-    const toAccept = vi.fn(() =>
-      read++ === 0 ? of([TERMS]) : throwError(() => new HttpErrorResponse({ status: 502 })),
-    );
-    const changed = new HttpErrorResponse({
-      status: 409,
-      error: { code: 'legal_acceptance_required', message: 'Server wording' },
-    });
-    const { fixture, host } = await render(
-      { registerCoach: vi.fn(() => throwError(() => changed)) },
-      { toAccept },
-    );
-
-    fillRegistration(host);
-    tick(host, 'Placeholder sentence for the Terms of Service.');
-    await settle(fixture);
-    press(host, 'Create coach account');
-    await settle(fixture);
-    await settle(fixture);
-
-    const summary = query(host, '[role="alert"]');
-    expect(textOf(summary)).toBe(
-      'The documents to accept couldn’t be loaded. Check your connection, then try again.',
-    );
-    expect(document.activeElement).toBe(summary);
-  });
-
   /**
    * Notes plan N2: the sign-up page counts itself as What changed does, once per opening, for a
    * visitor alone, and only after the session has answered who is there.
@@ -612,7 +429,7 @@ describe('RegisterCoach', () => {
   });
 
   it('for someone already signed in, reads no settings and counts nothing', async () => {
-    const { auth, settings, analytics } = await render({}, {}, { user: { id: 'me' } });
+    const { auth, settings, analytics } = await render({}, { user: { id: 'me' } });
 
     expect(auth.initialize).toHaveBeenCalledTimes(1);
     expect(settings.load).not.toHaveBeenCalled();
@@ -621,7 +438,7 @@ describe('RegisterCoach', () => {
 
   it('waits for the session’s answer: someone it signs in is not counted, a visitor is', async () => {
     // After a full load the page is drawn while the check is still on its way, with nobody known.
-    const signedIn = await render({}, {}, { holdTheCheck: true });
+    const signedIn = await render({}, { holdTheCheck: true });
     expect(signedIn.auth.initialize).toHaveBeenCalledTimes(1);
     expect(signedIn.settings.load).not.toHaveBeenCalled();
     expect(signedIn.analytics.pageview).not.toHaveBeenCalled();
@@ -630,7 +447,7 @@ describe('RegisterCoach', () => {
     expect(signedIn.analytics.pageview).not.toHaveBeenCalled();
     TestBed.resetTestingModule();
 
-    const visitor = await render({}, {}, { holdTheCheck: true });
+    const visitor = await render({}, { holdTheCheck: true });
     expect(visitor.settings.load).not.toHaveBeenCalled();
     expect(visitor.analytics.pageview).not.toHaveBeenCalled();
     await visitor.session.answer(null);
@@ -640,7 +457,6 @@ describe('RegisterCoach', () => {
 
   it('counts nothing when the page closed before the session answered', async () => {
     const { fixture, settings, analytics, closed, session } = await render(
-      {},
       {},
       { holdTheCheck: true },
     );

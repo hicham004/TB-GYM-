@@ -283,7 +283,6 @@ public sealed class A2SessionTests
             {
                 displayName = "A2 Coach",
                 email,
-                password = Password,
                 workspaceName = "A2 Gym " + email,
                 timeZoneId = "Asia/Beirut",
                 defaultCulture = "en-LB",
@@ -293,7 +292,10 @@ public sealed class A2SessionTests
             TestContext.CancellationToken);
     }
 
-    /// <summary>Registers an account and marks it confirmed directly, as the emailed link would.</summary>
+    /// <summary>
+    /// Registers an account and confirms it directly with <c>Password</c>, as the emailed link's page would: the form
+    /// sets no password (T2c), and this host sends no email.
+    /// </summary>
     private async Task RegisterConfirmedAsync(string email)
     {
         using var visitor = CreateClient();
@@ -302,6 +304,7 @@ public sealed class A2SessionTests
         await using var scope = RequiredFactory.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = await users.FindByEmailAsync(email) ?? throw new AssertFailedException($"{email} was not registered.");
+        Assert.IsTrue((await users.AddPasswordAsync(user, Password)).Succeeded);
         user.EmailConfirmed = true;
         Assert.IsTrue((await users.UpdateAsync(user)).Succeeded);
     }

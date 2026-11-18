@@ -597,6 +597,12 @@ public enum AccountActionKind
     /// change it.
     /// </summary>
     PasswordChanged = 4,
+
+    /// <summary>
+    /// A notice with no token (T2c): somebody typed this confirmed account's email on the coaches' registration form,
+    /// so its owner is told to sign in instead, and the form itself says nothing of whether the email has an account.
+    /// </summary>
+    RegistrationAttempted = 5,
 }
 
 /// <summary>What each account action kind carries.</summary>

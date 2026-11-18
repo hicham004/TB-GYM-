@@ -521,6 +521,26 @@ in Settings.
 **Tests.** `A11aSignUpTests`, `Phase1WorkflowTests`, `DemoWorkspaceTests`; `register-coach.spec.ts`;
 `auth.e2e.ts`, `invite-and-onboard.e2e.ts`, the live register spec.
 
+**As built** (18 November 2026). `POST /api/auth/register/coach` takes `displayName`, `email`, `workspaceName` and the
+region; `password` and `legalDocumentIds` left the request. The fields and the space's settings are judged first (400,
+alike for every address); then every address gets 202 `{ email, developmentConfirmationUrl, emailAvailable }`: a new
+one an account with no password, its space and Owner membership and its link (dev link from the capture adapter only);
+an unconfirmed one its link again (source `coach-registration-again`, T1a's limit) and nothing stored; a confirmed
+one nothing stored and the notice `RegistrationAttempted` (5) on the account queue (`coach-registration-existing-account`,
+one a day, template `account.registration-attempted` v1, link `/auth/sign-in`; migration `RegistrationAttemptedNotice`,
+its Down stops with "roll forward" once one is queued). `email_already_registered` and the registration's
+`legal_acceptance_required` are gone. The confirmation (`EmailConfirmationService`) asks a password of every account
+still unconfirmed (so a coach's from before T2c is replaced) and, for an unconfirmed account owning a space, the
+documents in force for an owner (`LegalAudience.Owner`, platform and that space), recorded in the confirmation's
+transaction; the coach is signed in and lands on their space's Today. The confirm page needed no change; its one-tap
+branch stays for a link of an account already confirmed. Invitations: the public read gains `requiresEmailConfirmation`
+(`requiresExistingAccountSignIn` is now for a confirmed account only), and acceptance answers 409
+`existing_account_confirmation_required` for an unconfirmed account, writing nothing; the page shows "{email} has an
+account that isn't confirmed yet." with Send the link again and "I've confirmed it", which reads the session and the
+invitation again. Tests register coaches through one helper (`CoachSignUp` in the integration project); the demo
+generator confirms its owners through `IEmailConfirmationService` with their password and documents. CLI-029 holds
+the rule; CLI-010, CLI-024, NOT-026, NOT-027, NOT-029, ADR 0002, ARCHITECTURE and GO-LIVE were amended.
+
 ### T3 · One reader, true words
 
 **Fixes** X4, F10, F11, F14, V3, X7 (second part), E15, E27. Decisions D6 and D11.
@@ -2200,6 +2220,36 @@ Rows add their lines here: the row, the question, what was built, the other way,
   signed out, so this form now creates a new account. To sign up with the account you have, sign in again." rather
   than "Check your email". The other way: read the session before every signed-in send, one more request each time.
   Recommendation: keep; it happens only when a session ends while the page is open.
+
+- **T2c · the coaches' notice: its words, its limit and its link.** The row says "the same single answer"; the trainees'
+  notice names Train with TB Gym, and no account can open a second space. Built: a notice of its own,
+  `RegistrationAttempted`: "Somebody tried to register with your TB Gym email" / "Somebody tried to create a coaching
+  space on TB Gym with this email, which already has an account. If it was you, sign in with it, or reset its password
+  from the sign-in page:" (the sign-in page's link) / "If this wasn't you, ignore this message.", one a day per account,
+  counted apart from the trainees' notice. The other way: the trainees' notice for both, or none. Recommendation: keep.
+- **T2c · a second form for an address still unconfirmed keeps the first form's space.** The trainees' form replaces a
+  waiting sign-up's name and date of birth with the latest; for a coach that would rename an owner and a space. Built:
+  nothing stored, the link sent again; the confirmed coach changes the space's name and region in Settings and their
+  own name in My profile. The other way: replace the space's name, region and the owner's name with the latest form's.
+  Recommendation: keep.
+- **T2c · every unconfirmed account chooses its password with its link, a coach's from before T2c included.** Built: a
+  coach registered before T2c and never confirmed is asked a password on the link's page like everyone else; the one
+  typed on the old form stops working (T1a's line above names that hole). The other way: keep such an account's
+  password and its one tap. Recommendation: keep; no such account exists outside test copies yet.
+- **T2c · an invited person who confirms an account somebody else's form made gets what that form stored.** Built as
+  the row says ("told to confirm it first"): confirming a stranger's coach registration makes the person the Owner of a
+  space the stranger named (renamable in Settings), and a stranger's trainee sign-up gives them a house place and asks
+  the house's documents. The other way: let the invitation's own link, which proves the mailbox too, confirm the account
+  and leave the stranger's space and sign-up behind: a second confirmation path. Recommendation: keep until it happens
+  once; it needs a stranger to type the invitee's email before the invitee opens their invitation.
+- **T2c · words the row did not give.** Built: on the coaches' form "We email you a link to confirm your address. You
+  choose your password there."; its refusal fallback "Your coaching space could not be created."; on an invitation
+  "{email} has an account that isn't confirmed yet. Open the confirmation link we sent to it and choose your password
+  there, then come back to this invitation." with Send the link again and "I've confirmed it", which, pressed before the
+  link is confirmed, says "It isn't confirmed yet. Open the link in the email, or send it again."; the server's sentence
+  "This email has an account that isn't confirmed yet. Open the link we emailed to confirm it, then open this
+  invitation again."; the coaches' answer uses T2b's three sentences and its email-off words. The other way: other
+  words. Recommendation: keep.
 
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on

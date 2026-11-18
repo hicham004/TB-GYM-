@@ -187,39 +187,12 @@ public sealed partial class Phase6B2AMessagingTests
 
     private static async Task<Guid> RegisterCoachAsync(HttpClient client, string email, string workspaceName)
     {
-        await RefreshCsrfAsync(client);
-        var response = await client.PostAsJsonAsync("/api/auth/register/coach", new
-        {
-            displayName = workspaceName + " Coach",
-            email,
-            password = Password,
-            workspaceName,
-            timeZoneId = "Asia/Beirut",
-            defaultCulture = "en-LB",
-            defaultCurrencyCode = "USD",
-            weekStartsOn = "Monday",
-        });
-        await AssertStatusAsync(response, HttpStatusCode.Accepted);
-        var registration = await RequiredJsonAsync<Registration>(response);
-        Assert.IsNotNull(registration.DevelopmentConfirmationUrl);
-        await ConfirmAndSignInAsync(client, email, registration.DevelopmentConfirmationUrl);
+        // The form, then the link's page, which chooses the password and signs the coach in (T2c).
+        await CoachSignUp.RegisterAndConfirmAsync(client, email, workspaceName + " Coach", workspaceName, Password);
         var memberships = await client.GetFromJsonAsync<Membership[]>("/api/tenants")
             ?? throw new AssertFailedException("Workspace membership was empty.");
         SetTenant(client, memberships.Single().TenantId);
         return memberships.Single().TenantId;
-    }
-
-    private static async Task ConfirmAndSignInAsync(HttpClient client, string email, string confirmationUrl)
-    {
-        await RefreshCsrfAsync(client);
-        await AssertStatusAsync(
-            await client.PostAsJsonAsync("/api/auth/confirm-email", new
-            {
-                userId = Guid.Parse(QueryValue(confirmationUrl, "userId")),
-                code = QueryValue(confirmationUrl, "code"),
-            }),
-            HttpStatusCode.NoContent);
-        await SignInAsync(client, email);
     }
 
     private static async Task SignInAsync(HttpClient client, string email)
@@ -819,8 +792,6 @@ public sealed partial class Phase6B2AMessagingTests
     private sealed record ExtraClient(HttpClient Session, Guid ClientProfileId, Guid UserId, string Email);
 
     private sealed record Csrf(string Token);
-
-    private sealed record Registration(string? DevelopmentConfirmationUrl);
 
     private sealed record Membership(Guid TenantId);
 

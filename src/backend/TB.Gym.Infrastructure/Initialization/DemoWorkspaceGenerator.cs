@@ -157,17 +157,15 @@ internal sealed partial class DemoWorkspaceGenerator
                 new RegisterCoachRequest(
                     people.Owner.DisplayName,
                     people.Owner.Email,
-                    password,
                     people.WorkspaceName,
                     TimeZoneId,
                     "en-LB",
                     Currency,
-                    DayOfWeek.Monday,
-                    legalDocuments),
+                    DayOfWeek.Monday),
                 token));
-        Require(result.Status == WorkspaceRegistrationStatus.Created, "open the workspace", result);
+        Require(result.Status == WorkspaceRegistrationStatus.Accepted, "open the workspace", result);
 
-        var ownerId = await ConfirmEmailAsync(people.Owner.Email);
+        var ownerId = await ConfirmEmailAsync(people.Owner.Email, legalDocuments);
         staffUserIds[people.Owner.Key] = ownerId;
         await using var scope = services.CreateAsyncScope();
         var memberships = await scope.ServiceProvider.GetRequiredService<ITenantMembershipStore>()
@@ -448,21 +446,40 @@ internal sealed partial class DemoWorkspaceGenerator
         return QueryHelpers.ParseQuery(new Uri(link).Query)["token"].ToString();
     }
 
-    /// <summary>The owner confirms their address as they would from the email, without a mailbox.</summary>
-    private async Task<Guid> ConfirmEmailAsync(string email)
+    /// <summary>
+    /// The owner confirms their address as they would from the email, without a mailbox: the link's page, where the
+    /// password is chosen and the documents in force for an owner are accepted (T2c).
+    /// </summary>
+    private async Task<Guid> ConfirmEmailAsync(string email, IReadOnlyList<Guid> legalDocuments)
     {
-        await using var scope = services.CreateAsyncScope();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = await users.FindByEmailAsync(email)
-            ?? throw new DemoStepFailedException("confirm the owner's email", "The account was not created.");
-        if (!user.EmailConfirmed)
+        Guid userId;
+        string? confirmation = null;
+        await using (var scope = services.CreateAsyncScope())
         {
-            var confirmation = await users.GenerateEmailConfirmationTokenAsync(user);
-            var confirmed = await users.ConfirmEmailAsync(user, confirmation);
-            Require(confirmed.Succeeded, "confirm the owner's email", confirmed.Errors);
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await users.FindByEmailAsync(email)
+                ?? throw new DemoStepFailedException("confirm the owner's email", "The account was not created.");
+            userId = user.Id;
+            if (!user.EmailConfirmed)
+            {
+                confirmation = await users.GenerateEmailConfirmationTokenAsync(user);
+            }
         }
 
-        return user.Id;
+        if (confirmation is not null)
+        {
+            var confirmed = await As<IEmailConfirmationService, EmailConfirmationResult>(
+                DemoActor.Anonymous,
+                (service, token) => service.ConfirmAsync(
+                    new EmailConfirmationCommand(userId, confirmation, password, legalDocuments),
+                    token));
+            Require(
+                confirmed.Status == EmailConfirmationStatus.Confirmed,
+                "confirm the owner's email",
+                confirmed.PasswordErrors is { Count: > 0 } errors ? string.Join(" ", errors) : (object)confirmed.Status);
+        }
+
+        return userId;
     }
 
     private async Task<Guid> FindUserIdAsync(string email)

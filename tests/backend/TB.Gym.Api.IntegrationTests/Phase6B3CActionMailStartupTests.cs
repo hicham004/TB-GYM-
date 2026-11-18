@@ -258,11 +258,14 @@ public sealed class Phase6B3CActionMailStartupTests
             "encoded-code");
         Assert.StartsWith("https://app.tbgym.test/auth/reset-password?", reset!);
         Assert.StartsWith("https://app.tbgym.test/invite?token=", valid.BuildInvitationUrl("raw-token")!);
-        // A notice's link is a page with no query (T2a, T2a2), and a kind that carries a token has none.
+        // A notice's link is a page with no query (T2a, T2a2, T2c), and a kind that carries a token has none.
         Assert.AreEqual("https://app.tbgym.test/train", valid.BuildAccountNoticeUrl(TB.Gym.Modules.Identity.AccountActionKind.SignUpAttempted));
         Assert.AreEqual(
             "https://app.tbgym.test/auth/forgot-password",
             valid.BuildAccountNoticeUrl(TB.Gym.Modules.Identity.AccountActionKind.PasswordChanged));
+        Assert.AreEqual(
+            "https://app.tbgym.test/auth/sign-in",
+            valid.BuildAccountNoticeUrl(TB.Gym.Modules.Identity.AccountActionKind.RegistrationAttempted));
         Assert.IsNull(valid.BuildAccountNoticeUrl(TB.Gym.Modules.Identity.AccountActionKind.ResetPassword));
 
         var unusable = new PublicActionOriginOptions { PublicBaseUrl = "not-a-url" };

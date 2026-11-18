@@ -37,17 +37,15 @@ internal sealed partial class DemoWorkspaceGenerator
                 new RegisterCoachRequest(
                     HouseOwner.DisplayName,
                     HouseOwner.Email,
-                    password,
                     HouseName,
                     TimeZoneId,
                     "en-LB",
                     Currency,
-                    DayOfWeek.Monday,
-                    legalDocuments),
+                    DayOfWeek.Monday),
                 token));
-        Require(result.Status == WorkspaceRegistrationStatus.Created, "open TB Gym's coaching space", result);
+        Require(result.Status == WorkspaceRegistrationStatus.Accepted, "open TB Gym's coaching space", result);
 
-        houseOwnerId = await ConfirmEmailAsync(HouseOwner.Email);
+        houseOwnerId = await ConfirmEmailAsync(HouseOwner.Email, legalDocuments);
         await using var scope = services.CreateAsyncScope();
         var memberships = await scope.ServiceProvider.GetRequiredService<ITenantMembershipStore>()
             .ListForUserAsync(houseOwnerId, cancellationToken);

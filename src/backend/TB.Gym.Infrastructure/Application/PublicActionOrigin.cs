@@ -224,7 +224,7 @@ internal sealed class PublicActionLinkBuilder(IOptions<PublicActionOriginOptions
                 token);
 
     /// <summary>
-    /// The page an account notice with no token links to (T2a, T2a2): no query, no id, nothing of the person it is sent
+    /// The page an account notice with no token links to (T2a, T2a2, T2c): no query, no id, nothing of the person it is sent
     /// to. Null for a kind that carries a token, whose link only <see cref="BuildAccountActionUrl"/> builds.
     /// </summary>
     public string? BuildAccountNoticeUrl(TB.Gym.Modules.Identity.AccountActionKind kind)
@@ -233,6 +233,7 @@ internal sealed class PublicActionLinkBuilder(IOptions<PublicActionOriginOptions
         {
             TB.Gym.Modules.Identity.AccountActionKind.SignUpAttempted => TrainPath,
             TB.Gym.Modules.Identity.AccountActionKind.PasswordChanged => ForgotPasswordPath,
+            TB.Gym.Modules.Identity.AccountActionKind.RegistrationAttempted => SignInPath,
             _ => null,
         };
 

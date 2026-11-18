@@ -27,3 +27,15 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+// "I've confirmed it"'s answer line (T2c): a status region from the start, which takes no room while empty.
+.invite-recheck:empty {
+  margin-block-start: calc(-1 * var(--space-24));
+  padding: 0;
+}
+
+// The heading takes focus when the page's branch changes (T2c), as a route's heading does on arrival: it is not a
+// keyboard stop, so it draws no ring.
+.auth-title:focus {
+  outline: none;
+}

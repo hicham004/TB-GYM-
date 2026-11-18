@@ -446,7 +446,6 @@ public sealed class A1HonestTestCopyTests
             {
                 displayName = workspaceName + " Coach",
                 email,
-                password = Password,
                 workspaceName,
                 timeZoneId = "Asia/Beirut",
                 defaultCulture = "en-LB",
@@ -456,12 +455,16 @@ public sealed class A1HonestTestCopyTests
             TestContext.CancellationToken);
     }
 
-    /// <summary>Marks an address confirmed directly: with email off there is no link to follow.</summary>
+    /// <summary>
+    /// Marks an address confirmed directly, with <c>Password</c> chosen as the link's page would choose it: with email
+    /// off there is no link to follow, and the form sets no password (T2c).
+    /// </summary>
     private async Task ConfirmAsync(string email)
     {
         await using var scope = RequiredFactory.Services.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var user = await users.FindByEmailAsync(email) ?? throw new AssertFailedException($"{email} was not registered.");
+        Assert.IsTrue((await users.AddPasswordAsync(user, Password)).Succeeded);
         user.EmailConfirmed = true;
         Assert.IsTrue((await users.UpdateAsync(user)).Succeeded);
     }

@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   LOCALE_ID,
   OnInit,
   signal,
@@ -24,6 +26,7 @@ import { InvitationHandoff } from '../../core/security/invitation-handoff';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { AuthFrame } from '../auth/auth-frame';
 import { newPasswordReasons, requiredReason } from '../auth/auth-reasons';
+import { ConfirmationLinkResend } from '../auth/confirmation-link-resend';
 import { LegalAcceptance } from '../legal/legal-acceptance';
 import { LegalApi } from '../legal/legal-api';
 import { LEGAL_ACCEPTANCE_REQUIRED, LegalChoices } from '../legal/legal.models';
@@ -37,6 +40,7 @@ import { PasswordReveal } from '../../ui/password-reveal';
     AuthFrame,
     Button,
     ButtonLink,
+    ConfirmationLinkResend,
     Control,
     Field,
     LegalAcceptance,
@@ -60,6 +64,12 @@ export class AcceptInvitation implements OnInit {
   private readonly tenants = inject(TenantStore);
   private readonly locale = inject(LOCALE_ID);
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
+  private readonly injector = inject(Injector);
+  /** The page's heading, where focus goes when "I've confirmed it" opens another branch (T2c). */
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+  /** The sentence asking to confirm the account first, where focus goes when a refusal opens it (T2c). */
+  private readonly confirmFirst = viewChild<ElementRef<HTMLElement>>('confirmFirst');
+  private readonly recheckLine = viewChild<ElementRef<HTMLElement>>('recheckLine');
 
   protected readonly attempt = new FormAttempt();
   /**
@@ -75,6 +85,10 @@ export class AcceptInvitation implements OnInit {
 
   protected readonly invitation = signal<PublicInvitation | null>(null);
   protected readonly loading = signal(true);
+  /** "I've confirmed it" is reading the session and the invitation again; the page stays as it is meanwhile. */
+  protected readonly checking = signal(false);
+  /** What reading again found, when the account is still unconfirmed or the read failed (T2c). */
+  protected readonly recheck = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   /** Whether the load failed because the server said the link is gone, rather than transiently. */
@@ -127,8 +141,10 @@ export class AcceptInvitation implements OnInit {
    * The token comes from the signal rather than the route, deliberately: the scrubber may already
    * have emptied the address bar, and this component is the only thing that still holds the value.
    */
-  protected async load(): Promise<void> {
-    this.loading.set(true);
+  protected async load(options: { quiet?: boolean } = {}): Promise<void> {
+    // A quiet read (T2c) keeps the page as it is, so the button pressed and the resend's own line and
+    // rest stay, and only what the answer changes is drawn again.
+    if (!options.quiet) this.loading.set(true);
     this.error.set(null);
     try {
       const invitation = await firstValueFrom(this.api.getPublicInvitation(this.token()));
@@ -156,10 +172,12 @@ export class AcceptInvitation implements OnInit {
           : $localize`This invitation could not be loaded. Check your connection and try again.`,
       );
       if (this.spent()) {
+        // A link found dead on a quiet read leaves the invitation it showed, for the page that says so.
+        if (options.quiet) this.invitation.set(null);
         await this.scrubber.scrub(this.route);
       }
     } finally {
-      this.loading.set(false);
+      if (!options.quiet) this.loading.set(false);
     }
   }
 
@@ -195,7 +213,10 @@ export class AcceptInvitation implements OnInit {
       return;
     }
 
-    const createsAccount = !invitation.requiresExistingAccountSignIn && !this.signedInUser();
+    const createsAccount =
+      !invitation.requiresExistingAccountSignIn &&
+      !invitation.requiresEmailConfirmation &&
+      !this.signedInUser();
     if ((createsAccount && this.accountForm.invalid) || this.legal.missing().length > 0) {
       this.accountForm.markAllAsTouched();
       this.attempt.attempt();
@@ -234,7 +255,19 @@ export class AcceptInvitation implements OnInit {
       await this.router.navigateByUrl(result.kind === 'Coach' ? '/' : '/profile');
     } catch (error) {
       const code = error instanceof HttpErrorResponse ? error.error?.code : null;
-      if (code === 'existing_account_sign_in_required') {
+      if (code === 'existing_account_confirmation_required') {
+        // The email's account appeared while the page was open (T2c, E18): read the invitation again,
+        // which then asks to confirm that account first; focus moves to that sentence with the form gone.
+        this.clearCredentials();
+        await this.load({ quiet: true });
+        if (this.invitation()?.requiresEmailConfirmation) {
+          this.focusAfterRender(this.confirmFirst);
+        } else {
+          this.error.set(apiErrorMessage(error, $localize`The invitation could not be accepted.`));
+          this.summary()?.nativeElement.focus();
+        }
+        return;
+      } else if (code === 'existing_account_sign_in_required') {
         this.error.set($localize`Sign in with the invited email before accepting.`);
       } else if (code === 'wrong_signed_in_account') {
         this.error.set($localize`Sign out and use the account matching the invited email.`);
@@ -290,6 +323,40 @@ export class AcceptInvitation implements OnInit {
 
     await this.auth.initialize(true);
     await this.load();
+  }
+
+  /**
+   * "I've confirmed it" (T2c, E18): the account was confirmed on the page its emailed link opened, which
+   * signs the person in, perhaps in another tab of this browser. Reads the session and the invitation again,
+   * so a signed-in person is offered to accept as themselves; until then the page asks the same.
+   */
+  protected async checkAgain(): Promise<void> {
+    if (this.checking()) return;
+    this.checking.set(true);
+    this.recheck.set(null);
+    try {
+      await this.auth.initialize(true);
+      await this.load({ quiet: true });
+    } finally {
+      this.checking.set(false);
+    }
+
+    if (this.invitation()?.requiresEmailConfirmation && !this.signedInUser()) {
+      // Still the same branch: say so in its own line, which takes focus.
+      this.recheck.set(
+        this.error() ??
+          $localize`It isn’t confirmed yet. Open the link in the email, or send it again.`,
+      );
+      this.focusAfterRender(this.recheckLine);
+    } else {
+      // Another branch: focus starts again from the page's heading, above what it now says.
+      this.focusAfterRender(this.title);
+    }
+  }
+
+  /** What is about to be said renders on the next change detection; focus waits for it. */
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private clearCredentials(): void {
