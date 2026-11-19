@@ -849,6 +849,9 @@ columns, `record_workout_set_correction()`, writes the old values, who (the set'
 writes. The correction route bumps the root's sequence, so the workout's version moves with the set and two
 corrections or a correction and a remove from the same read leave one. Every read already asks for `Completed` or the
 removal columns, so none changed; records and last time are worked out on read, so a correction reaches them at once.
+T9c puts both on screen: the player's discard, and `/training/workouts/:workoutId` (`PastWorkoutPage`, a
+`GuardedSheets` host over T9a's read) for remove and correct; the four calls live in `OwnWorkoutApi`, out of the
+first download, and the menus follow the read's `actions`, which the server alone decides.
 
 R2.5c adds one column and one endpoint: `identity."Users"."PreferredWeightUnit"` (`Kilogram` or
 `Pound`, default `Kilogram`, a database check) and `PUT /api/auth/me/weight-unit`, beside the personal

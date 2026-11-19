@@ -502,6 +502,22 @@ describe('TrainingProgram', () => {
     ).toEqual(['Sun 15 Nov · planned for Wed 18 Nov', 'Fri 13 Nov']);
   });
 
+  it('opens each finished workout’s page from its name and day, 44 px high with a chevron (T9c)', async () => {
+    const { host, textOf } = await render({
+      getMyWorkoutHistory: vi.fn(() =>
+        of(historyPage([historyItem({ workoutExecutionId: 'w-s5', name: 'Upper A' })])),
+      ),
+    });
+
+    const link = host.querySelector<HTMLAnchorElement>('.history-item a.history-top')!;
+    expect(link.getAttribute('href')).toBe('/training/workouts/w-s5');
+    expect(textOf(link.querySelector('strong'))).toBe('Upper A');
+    expect(link.querySelector('.history-date')).not.toBeNull();
+    expect(link.querySelector('app-icon.history-chevron')).not.toBeNull();
+    // Only the top line is the link: the records and the start stay outside it.
+    expect(link.querySelector('.records, button')).toBeNull();
+  });
+
   it('names the program only on a workout from another one, and invites the first workout', async () => {
     const { host, spoken } = await render({
       getMyWorkoutHistory: vi.fn(() =>

@@ -11,6 +11,7 @@ import {
 } from '../../../testing/own-workout-fixtures';
 import {
   changeRefusalWords,
+  discardRefusalWords,
   exerciseHasNote,
   isOwnWorkout,
   landingExerciseIndex,
@@ -279,6 +280,11 @@ describe('a refusal of a workout of one’s own', () => {
       ['own_workout_not_last_set', 'not-last-set'],
       ['workout_immutable', 'finished'],
       ['concurrency_conflict', 'changed'],
+      // T9a's and T9b's: a program's workout, one still running, a set never logged, a former trainee.
+      ['own_workout_only', 'own-only'],
+      ['own_workout_not_finished', 'not-finished'],
+      ['set_not_logged', 'not-logged'],
+      ['client_released', 'released'],
     ];
     for (const [code, refusal] of codes) {
       expect(ownRefusal(refused(409, code, 'The server’s sentence.')), code).toBe(refusal);
@@ -287,6 +293,31 @@ describe('a refusal of a workout of one’s own', () => {
     // The own-workout routes forbid with no body, and answer 404 outside the house.
     expect(ownRefusal(refused(403))).toBe('closed');
     expect(ownRefusal(refused(404))).toBe('gone');
+  });
+
+  it('words a refused discard (T9c): finished or changed elsewhere, gone, else the server’s', () => {
+    expect(
+      discardRefusalWords(
+        refused(409, 'workout_immutable', 'Completed workout history is immutable.'),
+      ),
+    ).toBe('This workout was finished on another phone or tab, so it can’t be discarded now.');
+    expect(
+      discardRefusalWords(
+        refused(409, 'concurrency_conflict', 'Training data was changed by another request.'),
+      ),
+    ).toBe('This workout changed on another phone or tab. It’s up to date now, so try again.');
+    expect(discardRefusalWords(refused(404))).toBe(
+      'This workout isn’t here anymore. It was taken out on another phone or tab.',
+    );
+    expect(discardRefusalWords(refused(403))).toBe(
+      'Training isn’t open for you right now, so this workout can’t change.',
+    );
+    expect(
+      discardRefusalWords(
+        refused(409, 'own_workout_only', 'Only a workout of your own can be discarded.'),
+      ),
+    ).toBe('Only a workout of your own can be discarded.');
+    expect(discardRefusalWords(refused(500))).toBe('The workout couldn’t be discarded. Try again.');
   });
 
   it('leaves every other failure to the screen’s own words', () => {

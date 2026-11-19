@@ -1575,13 +1575,13 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await expect(page.getByRole('button', { name: 'Remove exercise' })).toBeVisible();
       await accessible(page);
 
-      // Finishing with nothing logged is asked about in its own words: no discard exists.
+      // Finishing with nothing logged is asked about in its own words: finish it empty, or discard it (T9c).
       await page.getByRole('button', { name: 'Finish workout' }).click();
       // The kit's dialog (T5b, E14): named by its question, and focus is inside it.
       const question = page.getByRole('dialog', { name: 'Finish workout?' });
       await expect(question.getByRole('heading', { name: 'Finish workout?' })).toBeFocused();
       await expect(question).toContainText(
-        'Nothing is logged yet. If you finish now, this workout stays in your history with no sets, and you can’t change it afterwards.',
+        'Nothing is logged yet. Finish it empty, or discard it.',
       );
       await expect(question).not.toContainText('sets logged');
       await accessible(page);
@@ -1613,11 +1613,10 @@ test.describe('A workout of one’s own (N9b3)', () => {
       // No rest is prescribed, so none starts.
       await expect(page.getByRole('timer')).toHaveCount(0);
 
-      // With a set logged the question is the usual one.
+      // With every set logged it counts them, and promises nothing about afterwards: a finished workout of
+      // one's own can still be corrected or removed from its page (T9c).
       await page.getByRole('button', { name: 'Finish workout' }).click();
-      await expect(question).toContainText(
-        '1 of 1 sets logged. You can’t change this workout afterwards.',
-      );
+      await expect(question.locator('.message')).toHaveText('1 of 1 sets logged.');
       await expect(question).not.toContainText('Nothing is logged yet');
       const finished = page.waitForRequest(
         (request) => request.method() === 'POST' && request.url().endsWith(`${OWN_ROUTE}/complete`),
@@ -1946,7 +1945,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
         (request) => request.method() === 'PUT' && request.url().endsWith(`/sets/${setId}`),
       );
 
-    test('at 390px an empty workout’s accent is Add an exercise, Finish stays grey, and the picker gives focus back to the add', async ({
+    test('at 390px an empty workout’s accent is Add an exercise, Discard stands grey where Finish was, and the picker gives focus back to the add', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 390, height: 844 });
@@ -1959,12 +1958,17 @@ test.describe('A workout of one’s own (N9b3)', () => {
       const add = page.getByRole('button', { name: 'Add an exercise' });
       const finish = page.getByRole('button', { name: 'Finish workout' });
       await expect(add).toHaveClass(/own-add-first/);
-      // Finish stays drawn, grey, until there is something to finish.
-      await expect(page.locator('.player-actions button')).toHaveText(['Finish workout']);
-      await expect(finish).toBeVisible();
-      await expect(finish).toHaveClass(/finish-quiet/);
+      // An empty workout has nothing to finish: Discard stands grey where Finish was, until an exercise is in (T9c).
+      const discard = page
+        .locator('.player-actions')
+        .getByRole('button', { name: 'Discard workout' });
+      await expect(page.locator('.player-actions button')).toHaveText(['Discard workout']);
+      await expect(finish).toHaveCount(0);
+      await expect(discard).toHaveClass(/discard-button/);
       const accent = await background(add);
-      expect(await background(finish)).not.toBe(accent);
+      expect(await background(discard)).not.toBe(accent);
+      // Its words are in the player's danger colour, drawn for the night.
+      await expect(discard).toHaveCSS('color', 'rgb(244, 163, 143)');
       await waitForFonts(page);
       await accessible(page);
       await page.screenshot({ path: test.info().outputPath('t5a-own-empty-390.png') });
@@ -1980,6 +1984,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
       await expect(add).toBeFocused();
       await expect(add).not.toHaveClass(/own-add-first/);
+      await expect(discard).toHaveCount(0);
       await expect(finish).not.toHaveClass(/finish-quiet/);
       await page.mouse.move(0, 0);
       expect(await background(finish)).toBe(accent);

@@ -1214,6 +1214,27 @@ export type ClientWeightNoteView = {
   exertionDisplay: ExertionDisplayPreference;
 };
 
+export type ClientWorkoutActionsView = {
+  canLog: boolean;
+  canFinish: boolean;
+  canDiscard: boolean;
+  canRemove: boolean;
+  canCorrect: boolean;
+};
+
+export type ClientWorkoutDetailResult = {
+  isAllowed: boolean;
+  accessReason: string;
+  program: null | ClientWorkoutView;
+  own: null | OwnWorkoutView;
+  programName: null | string;
+  startedOn: null | string;
+  plannedOn: null | string;
+  summary: null | WorkoutFinishSummaryView;
+  actions: ClientWorkoutActionsView;
+  nextNotesSkip: null | number | string;
+};
+
 export type ClientWorkoutHistoryItemView = {
   workoutExecutionId: string;
   name: string;
@@ -1868,6 +1889,15 @@ export type CorrectStartingWeightRequest = {
   unit: RecordedMassUnit;
   measurementDate: string;
   reason: string;
+  version: number | string;
+};
+
+export type CorrectWorkoutSetRequest = {
+  repetitions: null | number | string;
+  load: null | number | string;
+  loadUnit: null | TrainingLoadUnit;
+  rpe: null | number | string;
+  rir: null | number | string;
   version: number | string;
 };
 
@@ -3614,6 +3644,7 @@ export type OwnWorkoutSetView = {
   actualRir: null | number | string;
   isCompleted: boolean;
   clientNote: null | string;
+  isCorrected?: boolean;
 };
 
 export type OwnWorkoutView = {
@@ -5251,7 +5282,7 @@ export type WorkingMaxSnapshotView = {
 export type WorkingMaxSource =
   'Typed' | 'SavedMax' | 'WeekOneWeight' | 'LoggedSet' | 'PreviousProgram';
 
-export type WorkoutExecutionStatus = 'InProgress' | 'Completed';
+export type WorkoutExecutionStatus = 'InProgress' | 'Completed' | 'Discarded' | 'Voided';
 
 export type WorkoutExecutionView = {
   id: string;
@@ -10491,6 +10522,147 @@ export type AddMyOwnWorkoutSetResponses = {
 
 export type AddMyOwnWorkoutSetResponse =
   AddMyOwnWorkoutSetResponses[keyof AddMyOwnWorkoutSetResponses];
+
+export type DiscardMyOwnWorkoutData = {
+  body: OwnWorkoutChangeRequest;
+  path: {
+    workoutExecutionId: string;
+  };
+  query?: never;
+  url: '/api/training/me/workouts/{workoutExecutionId}/discard';
+};
+
+export type DiscardMyOwnWorkoutErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type DiscardMyOwnWorkoutError = DiscardMyOwnWorkoutErrors[keyof DiscardMyOwnWorkoutErrors];
+
+export type DiscardMyOwnWorkoutResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type DiscardMyOwnWorkoutResponse =
+  DiscardMyOwnWorkoutResponses[keyof DiscardMyOwnWorkoutResponses];
+
+export type RemoveMyOwnWorkoutData = {
+  body: OwnWorkoutChangeRequest;
+  path: {
+    workoutExecutionId: string;
+  };
+  query?: never;
+  url: '/api/training/me/workouts/{workoutExecutionId}/remove';
+};
+
+export type RemoveMyOwnWorkoutErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type RemoveMyOwnWorkoutError = RemoveMyOwnWorkoutErrors[keyof RemoveMyOwnWorkoutErrors];
+
+export type RemoveMyOwnWorkoutResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type RemoveMyOwnWorkoutResponse =
+  RemoveMyOwnWorkoutResponses[keyof RemoveMyOwnWorkoutResponses];
+
+export type CorrectMyOwnWorkoutSetData = {
+  body: CorrectWorkoutSetRequest;
+  path: {
+    workoutExecutionId: string;
+    setPerformanceId: string;
+  };
+  query?: never;
+  url: '/api/training/me/workouts/{workoutExecutionId}/sets/{setPerformanceId}/correction';
+};
+
+export type CorrectMyOwnWorkoutSetErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type CorrectMyOwnWorkoutSetError =
+  CorrectMyOwnWorkoutSetErrors[keyof CorrectMyOwnWorkoutSetErrors];
+
+export type CorrectMyOwnWorkoutSetResponses = {
+  /**
+   * OK
+   */
+  200: ClientWorkoutDetailResult;
+};
+
+export type CorrectMyOwnWorkoutSetResponse =
+  CorrectMyOwnWorkoutSetResponses[keyof CorrectMyOwnWorkoutSetResponses];
+
+export type GetMyWorkoutData = {
+  body?: never;
+  path: {
+    workoutExecutionId: string;
+  };
+  query?: {
+    notesSkip?: number | string;
+  };
+  url: '/api/training/me/workouts/{workoutExecutionId}';
+};
+
+export type GetMyWorkoutErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyWorkoutResponses = {
+  /**
+   * OK
+   */
+  200: ClientWorkoutDetailResult;
+};
+
+export type GetMyWorkoutResponse = GetMyWorkoutResponses[keyof GetMyWorkoutResponses];
 
 export type AddWorkoutNoteData = {
   body: AddWorkoutNoteRequest;

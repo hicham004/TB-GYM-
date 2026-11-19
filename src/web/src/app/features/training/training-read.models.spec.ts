@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { trainingReadAccessLabel, workoutNoteTime } from './training-read.models';
+import type { ClientSetView } from '../../core/api/generated';
+import {
+  setClientTargetText,
+  trainingReadAccessLabel,
+  workoutNoteTime,
+} from './training-read.models';
 
 const REASONS = [
   'RelationshipBlocked',
@@ -87,5 +92,71 @@ describe('when a note was left (E15)', () => {
   it('reads the day and time on the workspace’s calendar, and on UTC when none is given', () => {
     expect(workoutNoteTime(at, 'en-GB', 'Asia/Beirut')).toContain('21:00');
     expect(workoutNoteTime(at, 'en-GB')).toBe(workoutNoteTime(at, 'en-GB', 'UTC'));
+  });
+});
+
+describe('what a set asked for, as the client reads it (trainee fix plan T9c)', () => {
+  const set = (overrides: Partial<ClientSetView> = {}): ClientSetView => ({
+    prescriptionId: 'set-1',
+    performanceId: 'set-performance-1',
+    position: 1,
+    setType: 'Normal',
+    prescribedRepetitionsMinimum: 6,
+    prescribedRepetitionsMaximum: 8,
+    prescribedLoad: 60,
+    prescribedLoadUnit: 'Kilogram',
+    loadStrategy: 'LastTimeStep',
+    loadStep: 2.5,
+    prescribedTargetRpe: 8,
+    prescribedTargetRir: null,
+    restSeconds: 120,
+    tempo: null,
+    coachNotes: null,
+    actualRepetitions: null,
+    actualLoad: null,
+    actualLoadUnit: null,
+    actualRpe: null,
+    actualRir: null,
+    isCompleted: false,
+    clientNote: null,
+    ...overrides,
+  });
+
+  it('says reps, the weight and the effort, never a last time + step set’s step (decision 21)', () => {
+    expect(setClientTargetText(set(), false, 'en-GB')).toBe('6–8 reps · 60 kg · RPE 8');
+    expect(
+      setClientTargetText(
+        set({
+          prescribedRepetitionsMinimum: 5,
+          prescribedRepetitionsMaximum: 5,
+          prescribedTargetRpe: null,
+          prescribedTargetRir: 2,
+        }),
+        false,
+        'en-GB',
+      ),
+    ).toBe('5 reps · 60 kg · RIR 2');
+  });
+
+  it('leaves out the coach’s weight on a swapped lift (TRN-029)', () => {
+    expect(setClientTargetText(set(), true, 'en-GB')).toBe('6–8 reps · RPE 8');
+  });
+
+  it('says nothing where nothing was asked, as on a program kept back (TRN-031)', () => {
+    expect(
+      setClientTargetText(
+        set({
+          prescribedRepetitionsMinimum: null,
+          prescribedRepetitionsMaximum: null,
+          prescribedLoad: null,
+          prescribedLoadUnit: null,
+          loadStrategy: null,
+          loadStep: null,
+          prescribedTargetRpe: null,
+        }),
+        false,
+        'en-GB',
+      ),
+    ).toBeNull();
   });
 });

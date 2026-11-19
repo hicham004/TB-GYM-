@@ -49,6 +49,10 @@ is finished, even empty, so its session stays done and the coach's record of the
   skip a removed workout by its removal columns, which both statuses set.
 - A removed workout still counts in the ten a house day, as a discarded one does.
 - A share picture already saved is a picture and does not change.
+- On screen (T9c): Discard in the player of a running workout of one's own (its menu, or where Finish was while it
+  holds nothing), Remove and Correct on the workout's page (`/training/workouts/:id`), each asked in the danger
+  colour; a program's workout has no menu anywhere. The screens offer only what the read's actions allow, and
+  every write sends the version it read; the server still decides.
 
 ## Migration and recovery
 

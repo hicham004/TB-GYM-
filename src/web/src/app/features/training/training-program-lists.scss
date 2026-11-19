@@ -192,17 +192,6 @@ button.week-row:focus-visible {
 .week {
   scroll-margin-block-start: var(--space-24);
 }
-.history-top {
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-12);
-  justify-content: space-between;
-}
-.history-top strong {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
 .history-date,
 .history-meta {
   color: var(--tb-muted);

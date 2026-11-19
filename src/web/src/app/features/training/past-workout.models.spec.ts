@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import type { ClientWorkoutDetailResult } from '../../core/api/generated';
+import {
+  loggedOwnSetView,
+  ownExerciseView,
+  ownWorkoutView,
+} from '../../../testing/own-workout-fixtures';
+import { mapPastWorkout, pastWorkoutIdFrom, setFigures } from './past-workout.models';
+
+function detail(overrides: Partial<ClientWorkoutDetailResult> = {}): ClientWorkoutDetailResult {
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    program: null,
+    own: ownWorkoutView({ status: 'Completed', version: '7' as unknown as number }),
+    programName: null,
+    startedOn: '2026-11-13',
+    plannedOn: null,
+    summary: {
+      durationSeconds: 45,
+      completedSetCount: 0,
+      totalSetCount: 1,
+      volume: [],
+      personalRecords: [],
+      finishedProgram: null,
+    },
+    actions: {
+      canLog: false,
+      canFinish: false,
+      canDiscard: false,
+      canRemove: true,
+      canCorrect: true,
+    },
+    nextNotesSkip: null,
+    ...overrides,
+  };
+}
+
+describe('a past workout’s page, as it reads the server (trainee fix plan T9c)', () => {
+  it('words a set as it was logged: weight × reps, reps alone, a weight alone, or a tick', () => {
+    expect(setFigures(5, 80, 'Kilogram', 'en-GB')).toBe('80 kg × 5');
+    expect(setFigures(5, 176.5, 'Pound', 'en-GB')).toBe('176.5 lb × 5');
+    expect(setFigures(12, null, null, 'en-GB')).toBe('12 reps');
+    expect(setFigures(1, null, null, 'en-GB')).toBe('1 rep');
+    expect(setFigures(0, null, null, 'en-GB')).toBe('0 reps');
+    expect(setFigures(null, 20, 'Kilogram', 'en-GB')).toBe('20 kg');
+    // A program's set ticked with nothing typed, a mobility set (T5a).
+    expect(setFigures(null, null, null, 'en-GB')).toBe('Done');
+  });
+
+  it('keeps a reps-only set’s effort, says RIR where no RPE was logged, and marks a correction', () => {
+    const read = mapPastWorkout(
+      detail({
+        own: ownWorkoutView({
+          status: 'Completed',
+          exercises: [
+            ownExerciseView({
+              sets: [
+                loggedOwnSetView({
+                  actualLoad: null,
+                  actualLoadUnit: null,
+                  actualRir: 2,
+                  isCorrected: true,
+                }),
+              ],
+            }),
+          ],
+        }),
+      }),
+      'en-GB',
+    );
+    if (!read?.allowed) throw new Error('A workout was expected.');
+    const [set] = read.workout.exercises[0].sets;
+    expect(set.line).toBe('10 reps · RIR 2');
+    expect(set.isCorrected).toBe(true);
+    expect(set.load).toBeNull();
+    expect(set.unit).toBeNull();
+  });
+
+  it('reads a version sent as a string, and no minutes under one', () => {
+    const read = mapPastWorkout(detail(), 'en-GB');
+    if (!read?.allowed) throw new Error('A workout was expected.');
+    expect(read.workout.version).toBe(7);
+    expect(read.workout.minutes).toBeNull();
+    expect(read.workout.actions).toEqual({ canRemove: true, canCorrect: true });
+  });
+
+  it('answers closed Training with its reason, and a read with no workout as none', () => {
+    expect(
+      mapPastWorkout(detail({ isAllowed: false, accessReason: 'Expired', own: null }), 'en-GB'),
+    ).toEqual({
+      allowed: false,
+      reason: 'Expired',
+    });
+    expect(mapPastWorkout(detail({ own: null }), 'en-GB')).toBeNull();
+  });
+
+  it('takes from the address only what can be a workout’s id', () => {
+    expect(pastWorkoutIdFrom('0b9c3d7e-58a1-4f53-9a51-3c1a8d2e7f10')).toBe(
+      '0b9c3d7e-58a1-4f53-9a51-3c1a8d2e7f10',
+    );
+    expect(pastWorkoutIdFrom('own-1')).toBe('own-1');
+    expect(pastWorkoutIdFrom('not an id')).toBeNull();
+    expect(pastWorkoutIdFrom('../me')).toBeNull();
+    expect(pastWorkoutIdFrom('')).toBeNull();
+    expect(pastWorkoutIdFrom(null)).toBeNull();
+  });
+});

@@ -1163,6 +1163,28 @@ workout to full detail, with repeat and delete on its menu (section 5).
 `training-program.e2e.ts` at 320, 390, 200%, dark and axe; `workout-progress.e2e.ts`. A live spec: start by
 mistake and discard; log 800 for 80, correct it, and watch the record go.
 
+**As built, T9c** (19 November 2026). Web only; the API types were regenerated from T9b's server. `OwnWorkoutApi` gains
+`get(id, notesSkip)`, `discard(id, version)`, `remove(id, version)` and `correctSet(id, setId, request)`, out of the
+first download; `ownRefusal` reads `own_workout_only`, `own_workout_not_finished`, `set_not_logged` and `client_released`,
+and `discardRefusalWords` words a refused discard. The player: a running workout of one's own has the kit's `app-menu`
+("More for this workout", 44 px) in `.player-top`, its one item "Discard workout" in the danger colour, and an empty one
+has "Discard workout" (`.discard-button`) where Finish was; `requestDiscard` asks through `ask()` with a new `tone`
+argument (the dialog's answer outlined in the danger colour, dark over the player), `discardOwn` queues behind
+`workoutSaveQueues` and sends the version, a refusal reads the day again, and `forgetWorkout` takes the workout, its
+drafts, its typed note and the screen lock out of the page before Today and the toast "Workout discarded.". `load()`
+asks the workout's own read for a running workout of one's own that Today's read no longer carries and drops it on a 404
+(discarded on another phone or tab) instead of keeping it as finished elsewhere. Where the header is narrow for its text
+(200%), its title takes a row of its own under ×, the clock and the menu (a size container on `.player-top`). The page:
+`/training/workouts/:workoutId`, `PastWorkoutPage` (`past-workout.ts`, a `GuardedSheets` host, `confirmSheetLeave`),
+mapped by `mapPastWorkout` (`past-workout.models.ts`: `setFigures`, `pastWorkoutIdFrom`); a program's set says what it
+asked for through `setClientTargetText` (training-read.models.ts: reps, the coach's weight unless swapped, the effort,
+never a step), and every set "1 · 80 kg × 5 · RPE 8", "Not logged", the PR mark from the summary's records and
+"Corrected"; "Start from this workout" only where Training's history offers it (it reads the program, and the upcoming
+read when one runs). "Correct this set" is `CorrectSet` (`correct-set-sheet.ts`), which sends the four values with the
+logged RPE back. History's top line is `a.history-top` (`training-program-history.scss`, apart from the lists' sheet,
+which is near its budget). `UiConfirm` takes `tone="danger"`. On a workout of one's own the finish question with sets
+logged says only what stays true (section 3). The first download stays 518.79 kB.
+
 ### T10a · Routines, the server
 
 **Fixes** F7's other half (repeating a workout). Decision D9, which changes decision 28.
@@ -2669,6 +2691,34 @@ Rows add their lines here: the row, the question, what was built, the other way,
   logged."; a finished one `workout_immutable` "Completed workout history is immutable." as every other change to it;
   a discarded workout answers 404 to every route but discard, which answers 204 again, as the row says. The other way: other words.
   Recommendation: keep; T9c offers Discard only where it works, so a trainee should never read them.
+- **T9c · "Start from this workout" on a workout's page.** The row offers it to trainees. Built: where Training's
+  history offers it, so not beside a program that runs while its plan grants, and on a program's finished workout
+  too (its lifts still in the library come in). The other way: on every finished workout of a trainee, whatever
+  runs. Recommendation: keep, so the page and history never disagree.
+- **T9c · what a set's line and the notes say.** The row shows "1 · 80 kg × 5" and "Workout notes". Built: the
+  effort logged follows the figures ("80 kg × 5 · RPE 8"), a set's own note sits under it, and the workout's
+  notes are one list as history draws them, who and the words, with no time (the read carries no time zone). The
+  other way: no effort; each note under its exercise with its time, which needs the zone on the read, a server
+  change. Recommendation: keep.
+- **T9c · a running workout opened by its address.** History links only finished workouts, but the read answers
+  a running one. Built: "This workout is still running." with Carry on to the player, and no menu and no start;
+  Discard stays the player's. The other way: the player's Discard on the page too. Recommendation: keep.
+- **T9c · the danger look.** The row asks `UiConfirm` for an opt-in danger look. Built: `tone="danger"` draws the
+  answer that acts outlined in the danger colour, as the closing dialog's (L24), never filled; "Finish workout?"
+  keeps the filled look. The other way: a filled danger button, the kit-wide variant L24 turned down.
+  Recommendation: keep.
+- **T9c · a notice's link to a workout.** The row keeps `?workout=` working. Built: it still marks the row on
+  Training (a coach's note on a program's workout; no notice names a workout of one's own). The other way: notices
+  open the workout's page, where its notes are. Recommendation: point them at the page in T24.
+- **T9c · the finish question once sets are logged.** The row rewords only the empty case. A finished workout of
+  one's own can now be corrected and removed, so "You can't change this workout afterwards." was untrue there too.
+  Built: on a workout of one's own, "1 of 2 sets logged. The empty ones can't be logged afterwards.", or "2 of 2 sets
+  logged." with every set logged; a program's workout keeps its sentence. The other way: "You can correct a set
+  from your history." added. Recommendation: keep.
+- **T9c · the note words T3b left to this row.** T3b recommended one note vocabulary "in T9c", which reworks
+  workouts of one's own on screen; the row's builds do not name it, so it is not built: a workout of one's own
+  keeps "Workout note", "Save note" and "Workout note added.". Recommendation: the owner decides; it is a small
+  web change either way.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

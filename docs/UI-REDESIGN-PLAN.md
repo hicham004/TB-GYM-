@@ -1556,6 +1556,9 @@ Tokens are theme-ready from R1, so this costs little later.
     out of sight. Specs find an open menu's items with `menuChoices` (`src/testing/dom.ts`).
     Since critique B9 an item with `href` is a real link to an outside page, opened in a new tab with
     `rel="noopener noreferrer"` (the exercise card's "Watch on YouTube"); the menu closes as it opens.
+- Added by the trainee fix plan's T9c: `UiConfirm` takes `tone="danger"` for an answer that takes something away
+  for good (Discard workout, Remove workout): the answer that acts is outlined in the danger colour, never filled,
+  so neither answer looks safe; every other confirmation keeps the filled look (no kit-wide danger button, L24).
 - Built in critique B2b: the fold, the sidebar on short windows, and Cards / List.
   - `UiDisclosure` (`ui/disclosure.ts`), the one fold: a native `<details>` whose 44 px row holds the
     label, an optional hint and count, and the kit's chevron at its end, turned over while open (200 ms,

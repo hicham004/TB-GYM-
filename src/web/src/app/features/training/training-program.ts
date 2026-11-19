@@ -78,6 +78,7 @@ const HISTORY_PREVIEW = 4;
   styleUrls: [
     './training-program.scss',
     './training-program-lists.scss',
+    './training-program-history.scss',
     './training-program-own.scss',
     './training-program-house.scss',
   ],

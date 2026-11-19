@@ -9,6 +9,7 @@ import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import type {
   ClientTrainingDayResult,
   ClientTrainingUpcomingView,
+  ClientWorkoutDetailResult,
   ClientWorkoutView,
   MediaAccessView,
   OwnWorkoutSetView,
@@ -20,6 +21,7 @@ import type {
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { LIBRARY_SEARCH_PAUSE } from '../../ui/paged-search';
+import { UiToast } from '../../ui/toast';
 import {
   button,
   field,
@@ -155,6 +157,28 @@ function finished(): WorkoutExecutionView {
   };
 }
 
+/** T9a's read of a workout that is still there: the player only asks whether it answers 404. */
+function stillThere(): ClientWorkoutDetailResult {
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    program: null,
+    own: gobletWorkout({ status: 'Completed' }),
+    programName: null,
+    startedOn: '2026-11-13',
+    plannedOn: null,
+    summary: null,
+    actions: {
+      canLog: false,
+      canFinish: false,
+      canDiscard: false,
+      canRemove: true,
+      canCorrect: true,
+    },
+    nextNotesSkip: null,
+  };
+}
+
 /** A refusal of N9b2's routes: a 409 with its code and the server's English. */
 function refused(code: string, message: string): HttpErrorResponse {
   return new HttpErrorResponse({ status: 409, error: { code, message } });
@@ -195,6 +219,9 @@ async function render(options: Options = {}) {
     removeExercise: vi.fn<OwnWorkoutApi['removeExercise']>(() => of(gobletWorkout())),
     addSet: vi.fn<OwnWorkoutApi['addSet']>(() => of(gobletWorkout())),
     removeSet: vi.fn<OwnWorkoutApi['removeSet']>(() => of(gobletWorkout())),
+    discard: vi.fn<OwnWorkoutApi['discard']>(() => of(undefined)),
+    // A workout's own read (T9a): it is still there unless a test says it was discarded elsewhere.
+    get: vi.fn<OwnWorkoutApi['get']>(() => of(stillThere())),
     ...options.own,
   };
   const pool = {
@@ -1291,6 +1318,292 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
     });
   });
 
+  describe('discarding it (trainee fix plan T9c, D5)', () => {
+    /** The header's menu of a running workout of one's own. */
+    const more = (host: HTMLElement) =>
+      host.querySelector<HTMLButtonElement>(
+        '.player-top button[aria-label="More for this workout"]',
+      );
+
+    async function chooseDiscard(fixture: Awaited<ReturnType<typeof render>>['fixture']) {
+      const host = fixture.nativeElement as HTMLElement;
+      more(host)!.click();
+      await settle(fixture);
+      const choices = menuChoices(more(host)!);
+      expect(choices.map((item) => textOf(item.querySelector('.item-title')))).toEqual([
+        'Discard workout',
+      ]);
+      expect(choices[0].classList).toContain('danger');
+      choices[0].click();
+      await settle(fixture);
+    }
+
+    function threeLogged(): OwnWorkoutView {
+      return gobletWorkout({
+        exercises: [
+          goblet([loggedOwnSetView(), secondSet(true)]),
+          deadlift([loggedOwnSetView({ performanceId: 'own-set-3' })]),
+        ],
+      });
+    }
+
+    it('offers More for this workout, 44 px, on a running workout of one’s own, and none on a program’s', async () => {
+      const program: ClientWorkoutView = {
+        sessionId: 'session-1',
+        mesocycleId: 'mesocycle-1',
+        workoutExecutionId: 'execution-1',
+        name: 'Lower A',
+        coachNotes: null,
+        status: 'InProgress',
+        exercises: [],
+        notes: [],
+        executionVersion: 3,
+      };
+      const { fixture, host } = await render({
+        today: ownDay(gobletWorkout(), [program]),
+        upcoming: { hasAssignedProgram: true, hasVisibleSessions: true },
+      });
+
+      expect(more(host)).not.toBeNull();
+      expect(more(host)!.classList).toContain('trigger-touch');
+
+      button(host, 'Choose workout').click();
+      await settle(fixture);
+      menuChoices(button(host, 'Choose workout'))[1].click();
+      await settle(fixture);
+      expect(textOf(query(host, '.player-top h1'))).toBe('Lower A');
+      // A program's workout is finished, even empty, and stays in history (D5): no menu, and Finish, not
+      // Discard, under its empty page.
+      expect(more(host)).toBeNull();
+      expect(host.querySelector('[data-discard-workout]')).toBeNull();
+      expect(
+        Array.from(host.querySelectorAll('.player-actions button')).map((item) => textOf(item)),
+      ).toEqual(['Finish workout']);
+    });
+
+    it('asks in the danger colour, counting its logged sets, then goes to Today with a toast', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, own, refresh } = await render({ today: ownDay(threeLogged()) });
+        const toast = vi.spyOn(TestBed.inject(UiToast), 'show');
+
+        await chooseDiscard(fixture);
+        const asked = dialog()!;
+        expect(textOf(query(asked, 'h2'))).toBe('Discard this workout?');
+        expect(textOf(query(asked, '.message'))).toBe(
+          'Its 3 logged sets go with it. It won’t be in your history.',
+        );
+        const answers = Array.from(asked.querySelectorAll<HTMLButtonElement>('.actions button'));
+        expect(answers.map(textOf)).toEqual(['Keep training', 'Discard workout']);
+        expect(answers[1].classList).toContain('danger');
+        // Over the player it is dark, as every question of the player's is.
+        expect(asked.closest('.cdk-overlay-pane')?.getAttribute('data-mode')).toBe('dark');
+
+        press(asked, 'Discard workout');
+        await settle(fixture);
+
+        expect(own.discard).toHaveBeenCalledExactlyOnceWith('own-1', 5);
+        // A fresh antiforgery token first: a write straight after sign-in is refused without it.
+        expect(Math.max(...refresh.mock.invocationCallOrder)).toBeLessThan(
+          vi.mocked(own.discard).mock.invocationCallOrder[0],
+        );
+        expect(navigate).toHaveBeenCalledWith(['/']);
+        expect(toast).toHaveBeenCalledWith('Workout discarded.', { tone: 'success' });
+        // Nothing it held is asked about on the way out.
+        expect(await fixture.componentInstance.canLeave()).toBe(true);
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('keeps it with Keep training, and says one logged set in the singular', async () => {
+      const { fixture, host, own } = await render({
+        today: ownDay(gobletWorkout({ exercises: [goblet([loggedOwnSetView(), secondSet()])] })),
+      });
+
+      await chooseDiscard(fixture);
+      expect(textOf(query(dialog()!, '.message'))).toBe(
+        'Its logged set goes with it. It won’t be in your history.',
+      );
+      press(dialog()!, 'Keep training');
+      await settle(fixture);
+
+      expect(own.discard).not.toHaveBeenCalled();
+      expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Goblet squat']);
+    });
+
+    it('discards an empty workout from the button where Finish was: nothing in it is kept', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, host, own } = await render({
+          today: ownDay(gobletWorkout({ exercises: [] })),
+        });
+
+        press(host, 'Discard workout');
+        await settle(fixture);
+        expect(textOf(query(dialog()!, '.message'))).toBe('Nothing in it is kept.');
+        press(dialog()!, 'Discard workout');
+        await settle(fixture);
+
+        expect(own.discard).toHaveBeenCalledExactlyOnceWith('own-1', 5);
+        expect(navigate).toHaveBeenCalledWith(['/']);
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('drops sets typed and not logged with it, without asking about them', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, host, own } = await render();
+        fill(setCards(host)[0], 'Reps', '9');
+        await settle(fixture);
+
+        await chooseDiscard(fixture);
+        expect(textOf(query(dialog()!, '.message'))).toBe('Nothing in it is kept.');
+        press(dialog()!, 'Discard workout');
+        await settle(fixture);
+
+        expect(own.discard).toHaveBeenCalledTimes(1);
+        expect(await fixture.componentInstance.canLeave()).toBe(true);
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('waits for a set still saving, and sends the version the set left', async () => {
+      const save = new Subject<WorkoutSetSaveView>();
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, host, own } = await render({
+          api: { recordMyTrainingSet: vi.fn(() => save) },
+        });
+        fill(setCards(host)[0], 'Reps', '10');
+        await settle(fixture);
+        press(setCards(host)[0], 'Log set');
+        await settle(fixture);
+
+        await chooseDiscard(fixture);
+        // The ✓ on its way counts as logged.
+        expect(textOf(query(dialog()!, '.message'))).toBe(
+          'Its logged set goes with it. It won’t be in your history.',
+        );
+        press(dialog()!, 'Discard workout');
+        await settle(fixture);
+        expect(own.discard).not.toHaveBeenCalled();
+
+        save.next(saved());
+        save.complete();
+        await settle(fixture);
+        expect(own.discard).toHaveBeenCalledExactlyOnceWith('own-1', 7);
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('reads it again when it changed on another phone, says so, stays, and the next try sends the new version', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const discard = vi
+          .fn()
+          .mockReturnValueOnce(
+            throwError(() =>
+              refused('concurrency_conflict', 'Training data was changed by another request.'),
+            ),
+          )
+          .mockReturnValue(of(undefined));
+        const getMyTrainingToday = vi
+          .fn()
+          .mockReturnValueOnce(of(ownDay()))
+          .mockReturnValue(of(ownDay(gobletWorkout({ version: 6 }))));
+        const { fixture, host, api } = await render({
+          own: { discard },
+          api: { getMyTrainingToday },
+        });
+
+        await chooseDiscard(fixture);
+        press(dialog()!, 'Discard workout');
+        await settle(fixture);
+
+        expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+        expect(errorLine(host)).toBe(
+          'This workout changed on another phone or tab. It’s up to date now, so try again.',
+        );
+        expect(navigate).not.toHaveBeenCalled();
+        expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Goblet squat']);
+
+        await chooseDiscard(fixture);
+        press(dialog()!, 'Discard workout');
+        await settle(fixture);
+        expect(discard).toHaveBeenLastCalledWith('own-1', 6);
+        expect(navigate).toHaveBeenCalledWith(['/']);
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('sends nothing when the workspace changes while the token is read, and stays put', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, own, refresh, tenant } = await render();
+        let letGo: () => void = () => undefined;
+        refresh.mockImplementationOnce(() => new Promise<void>((resolve) => (letGo = resolve)));
+
+        await chooseDiscard(fixture);
+        press(dialog()!, 'Discard workout');
+        await settle(fixture);
+        tenant.set('another-space');
+        await settle(fixture);
+        letGo();
+        await settle(fixture);
+
+        expect(own.discard).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalledWith(['/']);
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('says so when it was finished on another phone, and keeps it on show, read only', async () => {
+      const getMyTrainingToday = vi
+        .fn()
+        .mockReturnValueOnce(of(ownDay()))
+        .mockReturnValue(of(ownDay(null)));
+      const discard = vi.fn(() =>
+        throwError(() => refused('workout_immutable', 'Completed workout history is immutable.')),
+      );
+      const { fixture, host } = await render({ api: { getMyTrainingToday }, own: { discard } });
+
+      await chooseDiscard(fixture);
+      press(dialog()!, 'Discard workout');
+      await settle(fixture);
+
+      expect(errorLine(host)).toBe(
+        'This workout was finished on another phone or tab, so it can’t be discarded now.',
+      );
+      expect(textOf(query(host, 'app-status-label'))).toBe('Completed · read only');
+      expect(more(host)).toBeNull();
+    });
+
+    it('takes a workout discarded on another phone out of the player, where it read as finished before', async () => {
+      const getMyTrainingToday = vi
+        .fn()
+        .mockReturnValueOnce(of(ownDay()))
+        .mockReturnValue(of(ownDay(null)));
+      const addSet = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 })));
+      const get = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 })));
+      const { fixture, host } = await render({ api: { getMyTrainingToday }, own: { addSet, get } });
+
+      press(host, 'Add set');
+      await settle(fixture);
+
+      expect(get).toHaveBeenCalledExactlyOnceWith('own-1');
+      expect(host.querySelector('.workout-exercise')).toBeNull();
+      expect(host.textContent).not.toContain('Completed · read only');
+      expect(await fixture.componentInstance.canLeave()).toBe(true);
+    });
+  });
+
   describe('when it changed or closed elsewhere', () => {
     it('reads it again when it changed on another phone, says so, and adds on the version it has now', async () => {
       const getMyTrainingToday = vi
@@ -1463,14 +1776,17 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
   });
 
   describe('finishing and leaving', () => {
-    it('asks before finishing with nothing logged, since it then stays in history with no sets', async () => {
+    it('asks before finishing with nothing logged: finish it empty, or discard it (T9c)', async () => {
       const { fixture, host, api } = await render();
 
       press(host, 'Finish workout');
       await settle(fixture);
+      // A finished workout of one's own can still be removed or corrected, so nothing is promised about afterwards.
       expect(textOf(query(dialog()!, '.message'))).toBe(
-        'Nothing is logged yet. If you finish now, this workout stays in your history with no sets, and you can’t change it afterwards.',
+        'Nothing is logged yet. Finish it empty, or discard it.',
       );
+      // Finishing is no danger: its answer keeps the filled look.
+      expect(button(dialog()!, 'Confirm finish').classList).not.toContain('danger');
       press(dialog()!, 'Confirm finish');
       await settle(fixture);
 
@@ -1480,16 +1796,37 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(textOf(query(host, '.finish-summary [data-stat="sets"] strong'))).toBe('0');
     });
 
-    it('counts the sets logged before finishing once something is logged', async () => {
+    it('counts the sets logged before finishing, and says only what stays true afterwards (T9c)', async () => {
       const { fixture, host } = await render({
         today: ownDay(gobletWorkout({ exercises: [goblet([loggedOwnSetView(), secondSet()])] })),
       });
 
       press(host, 'Finish workout');
       await settle(fixture);
+      // A logged set can be corrected from the workout's page later; an empty one is never logged.
       expect(textOf(query(dialog()!, '.message'))).toBe(
-        '1 of 2 sets logged. You can’t change this workout afterwards.',
+        '1 of 2 sets logged. The empty ones can’t be logged afterwards.',
       );
+      press(dialog()!, 'Keep training');
+      await settle(fixture);
+      fixture.componentInstance['day'].update((day) =>
+        day
+          ? {
+              ...day,
+              workouts: day.workouts.map((workout) => ({
+                ...workout,
+                exercises: workout.exercises.map((exercise) => ({
+                  ...exercise,
+                  sets: exercise.sets.map((set) => ({ ...set, isCompleted: true })),
+                })),
+              })),
+            }
+          : day,
+      );
+      await settle(fixture);
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(textOf(query(dialog()!, '.message'))).toBe('2 of 2 sets logged.');
     });
 
     it('saves a note of one’s own, and before leaving one unsaved asks in words for nobody else', async () => {
@@ -2160,14 +2497,15 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
     });
 
     describe('the buttons that end an exercise', () => {
-      it('gives an empty workout’s accent to Add an exercise, with Finish grey', async () => {
+      it('gives an empty workout’s accent to Add an exercise, with Discard grey where Finish was (T9c)', async () => {
         const { host } = await render({ today: ownDay(gobletWorkout({ exercises: [] })) });
 
         expect(button(host, 'Add an exercise').classList).toContain('own-add-first');
-        const finish = button(host, 'Finish workout');
-        expect(finish.classList).toContain('finish-quiet');
-        expect(finish.disabled).toBe(false);
-        expect(actions(host)).toEqual(['Finish workout']);
+        const discard = button(host, 'Discard workout');
+        expect(discard.classList).toContain('discard-button');
+        expect(discard.disabled).toBe(false);
+        expect(actions(host)).toEqual(['Discard workout']);
+        expect(host.querySelector('.finish-button')).toBeNull();
       });
 
       it('ends each exercise with one accent: Next while there is one, Finish grey before it, else Finish', async () => {

@@ -36,6 +36,23 @@ class Touch {}
 @Component({
   imports: [UiConfirm],
   template: `
+    <app-confirm
+      size="touch"
+      tone="danger"
+      message="Its 3 logged sets go with it. It won’t be in your history."
+      confirmLabel="Discard workout"
+      cancelLabel="Keep training"
+      (answer)="answers.push($event)"
+    />
+  `,
+})
+class Danger {
+  readonly answers: boolean[] = [];
+}
+
+@Component({
+  imports: [UiConfirm],
+  template: `
     <button type="button" (click)="ask()">Remove Lea</button>
     <ng-template #question let-dialog>
       <app-confirm
@@ -100,6 +117,28 @@ describe('UiConfirm', () => {
     expect(answers.map(words)).toEqual(['Keep training', 'Confirm finish']);
     expect(answers.every((answer) => answer.classList.contains('tb-button--touch'))).toBe(true);
     expect(answers[1].classList).toContain('tb-button--filled');
+  });
+
+  it('draws the answer that takes something away in the danger colour, outlined, only when asked (T9c)', async () => {
+    const { fixture, host } = await render(Danger);
+    const answers = Array.from(host.querySelectorAll<HTMLButtonElement>('.actions button'));
+    expect(answers.map(words)).toEqual(['Keep training', 'Discard workout']);
+    expect(answers[0].classList).toContain('tb-button--text');
+    expect(answers[1].classList).toContain('tb-button--outlined');
+    expect(answers[1].classList).toContain('danger');
+    expect(answers[1].classList).not.toContain('tb-button--filled');
+    expect(answers.every((answer) => answer.classList.contains('tb-button--touch'))).toBe(true);
+
+    press(host, 'Keep training');
+    await settle(fixture);
+    press(host, 'Discard workout');
+    await settle(fixture);
+    expect(fixture.componentInstance.answers).toEqual([false, true]);
+
+    // Every other confirmation keeps the filled look.
+    TestBed.resetTestingModule();
+    const { host: plain } = await render(Inline);
+    expect(plain.querySelector('.actions .danger')).toBeNull();
   });
 
   it('answers false for the safe answer and true for the one that acts', async () => {

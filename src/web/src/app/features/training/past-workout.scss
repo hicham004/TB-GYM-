@@ -1,0 +1,268 @@
+// A past workout's page (trainee fix plan T9c): the exercise page's shape, Training's kicker, one kit card an
+// exercise with its sets as a list, then the workout's notes. Brand v2 tokens only, so it follows the person's
+// light or dark mode; logical properties only, so it reads right to left.
+:host {
+  color: var(--tb-ink);
+  display: block;
+}
+* {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.past-page {
+  display: grid;
+  gap: var(--space-24);
+  margin-inline: auto;
+  max-inline-size: 44rem;
+}
+h1,
+h2,
+p,
+ol,
+ul {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.95rem, 7vw, 2.4rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+h1:focus {
+  outline: none;
+}
+.muted {
+  color: var(--tb-muted);
+}
+
+// Back to Training, as the exercise page goes back to the library.
+.back {
+  align-items: center;
+  color: var(--tb-muted);
+  display: inline-flex;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  gap: var(--space-4);
+  justify-self: start;
+  margin-block-end: calc(-1 * var(--space-12));
+  margin-inline-start: -0.375rem;
+  min-block-size: 2.75rem;
+  padding-inline: 0.375rem;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--tb-ink);
+  }
+
+  &:focus-visible {
+    border-radius: var(--tb-radius-control);
+    outline: 3px solid var(--tb-focus);
+  }
+}
+.back-icon {
+  transform: scaleX(-1);
+}
+:host-context([dir='rtl']) .back-icon {
+  transform: none;
+}
+
+// ---------- the header: kicker, name, day, and the workout's menu ----------
+
+.head {
+  align-items: start;
+  display: flex;
+  gap: var(--space-12);
+  justify-content: space-between;
+}
+.head-text {
+  display: grid;
+  gap: var(--space-8);
+}
+.kicker {
+  color: var(--tb-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+.when {
+  color: var(--tb-muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.head-menu {
+  flex: none;
+}
+.running a {
+  color: var(--tb-accent-ink);
+  font-weight: 600;
+}
+
+// ---------- the one action, and why it did not happen ----------
+
+.offer {
+  display: grid;
+  max-inline-size: 24rem;
+}
+.start {
+  inline-size: 100%;
+  justify-content: center;
+}
+.problem-box {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.problem {
+  background: var(--tb-danger-soft);
+  border-radius: var(--tb-radius-control);
+  color: var(--tb-ink);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.75rem;
+}
+
+// ---------- an exercise and its sets ----------
+
+.exercise section {
+  display: grid;
+  gap: var(--space-8);
+}
+.exercise h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sets {
+  display: grid;
+  list-style: none;
+  padding: 0;
+}
+.set {
+  border-block-start: 1px solid var(--tb-line);
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-8);
+
+  &:first-child {
+    border-block-start: 0;
+  }
+
+  &:last-child {
+    padding-block-end: 0;
+  }
+}
+// The set's line and its menu; the line keeps at least 44 px so a row without a menu stands as tall.
+.set-row {
+  align-items: center;
+  display: flex;
+  gap: var(--space-8);
+  justify-content: space-between;
+  min-block-size: 2.75rem;
+}
+.set-line {
+  align-items: center;
+  column-gap: var(--space-8);
+  display: flex;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  row-gap: var(--space-4);
+}
+.set-number {
+  color: var(--tb-muted);
+  white-space: pre;
+}
+.figures {
+  font-weight: 600;
+}
+.pr-badge {
+  background: var(--tb-accent);
+  border-radius: 6px;
+  color: var(--tb-on-accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+}
+.corrected {
+  border: 1px solid var(--tb-line-strong);
+  border-radius: 6px;
+  color: var(--tb-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 1px 6px;
+}
+.target,
+.set-note {
+  color: var(--tb-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.set-note {
+  white-space: pre-wrap;
+}
+
+// ---------- the workout's notes, as history draws them ----------
+
+.notes {
+  display: grid;
+  gap: var(--space-8);
+}
+.notes h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.note-list {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+  padding: 0;
+}
+.note-list li {
+  border-inline-start: 3px solid var(--tb-line-strong);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9375rem;
+  padding-inline-start: var(--space-8);
+}
+.note-list li.coach {
+  border-inline-start-color: var(--tb-accent-ink);
+}
+.note-from {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.note-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+// ---------- the states ----------
+
+.panel {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  box-shadow: var(--tb-shadow-card);
+}
+.pad {
+  padding: 1.25rem;
+}
+.load-failed {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+
+@media (forced-colors: active) {
+  .pr-badge,
+  .corrected {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,44 @@
+// A history row's top line (trainee fix plan T9c): its name and day are the link to the workout's page,
+// 44 px high with a chevron at its end. Apart from training-program-lists.scss, which is near its budget.
+.history-top {
+  align-items: center;
+  border-radius: var(--tb-radius-control);
+  color: inherit;
+  display: flex;
+  gap: var(--space-8);
+  justify-content: space-between;
+  margin-inline: calc(-1 * var(--space-4));
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-4);
+  text-decoration: none;
+  touch-action: manipulation;
+
+  &:hover strong {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width, 2px) solid var(--tb-focus);
+    outline-offset: 2px;
+  }
+}
+.history-title {
+  align-items: baseline;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  justify-content: space-between;
+}
+.history-top strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.history-chevron {
+  color: var(--tb-muted);
+  flex: none;
+}
+.history-chevron:dir(rtl) {
+  transform: scaleX(-1);
+}

@@ -930,3 +930,278 @@ test.describe('a start the server refuses', () => {
     await expect(failed).toHaveCount(0);
   });
 });
+
+// The trainee fix plan's T9c: a past workout's page, opened from history's name and day. A finished workout of
+// one's own is removed from its header's menu and its logged sets corrected from theirs (D5); the page follows
+// the person's mode, under the tab bar with Training the tab in use.
+
+/** T9a's read of the trainee's finished workout of their own: Goblet squat with a record, then a set left. */
+function ownPast(overrides: { corrected?: number; version?: number } = {}) {
+  const logged = (
+    id: string,
+    position: number,
+    load: number,
+    reps: number,
+    isCorrected = false,
+  ) => ({
+    performanceId: id,
+    position,
+    actualRepetitions: reps,
+    actualLoad: load,
+    actualLoadUnit: 'Kilogram',
+    actualRpe: null,
+    actualRir: null,
+    isCompleted: true,
+    clientNote: null,
+    isCorrected,
+  });
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    program: null,
+    own: {
+      workoutExecutionId: 'own-past',
+      name: 'Workout',
+      date: '2026-09-29',
+      status: 'Completed',
+      startedAtUtc: '2026-09-29T17:30:00Z',
+      completedAtUtc: '2026-09-29T18:10:00Z',
+      version: overrides.version ?? 9,
+      exercises: [
+        {
+          performanceId: 'perf-goblet',
+          exerciseId: 'goblet',
+          exerciseName: 'Goblet squat',
+          position: 1,
+          mediaAssetIds: [],
+          previousPerformance: null,
+          sets: [
+            logged('own-set-1', 1, 20, 12),
+            logged('own-set-2', 2, 22, 10),
+            logged(
+              'own-set-3',
+              3,
+              overrides.corrected ?? 24,
+              10,
+              overrides.corrected !== undefined,
+            ),
+          ],
+        },
+        {
+          performanceId: 'perf-plank',
+          exerciseId: 'plank',
+          exerciseName: 'Plank',
+          position: 2,
+          mediaAssetIds: [],
+          previousPerformance: null,
+          sets: [
+            {
+              performanceId: 'own-set-4',
+              position: 1,
+              actualRepetitions: null,
+              actualLoad: null,
+              actualLoadUnit: null,
+              actualRpe: null,
+              actualRir: null,
+              isCompleted: false,
+              clientNote: null,
+              isCorrected: false,
+            },
+          ],
+        },
+      ],
+      notes: [
+        {
+          id: 'note-1',
+          exercisePerformanceId: null,
+          authorUserId: user.id,
+          authorRole: 'Client',
+          text: 'Short on time, so Plank waits for next time.',
+          createdAtUtc: '2026-09-29T18:05:00Z',
+        },
+      ],
+    },
+    programName: null,
+    startedOn: '2026-09-29',
+    plannedOn: null,
+    summary: {
+      durationSeconds: 2400,
+      completedSetCount: 3,
+      totalSetCount: 4,
+      volume: [],
+      personalRecords: [
+        {
+          setPerformanceId: 'own-set-3',
+          exerciseName: 'Goblet squat',
+          repetitions: 10,
+          load: overrides.corrected ?? 24,
+          unit: 'Kilogram',
+          ruleKey: 'ExactRepsLoad',
+          ruleVersion: 1,
+        },
+      ],
+      finishedProgram: null,
+    },
+    actions: {
+      canLog: false,
+      canFinish: false,
+      canDiscard: false,
+      canRemove: true,
+      canCorrect: true,
+    },
+    nextNotesSkip: null,
+  };
+}
+
+const PAST_ROUTE = 'GET /api/training/me/workouts/own-past';
+
+/** From Training's history to the workout's page, by the row's name and day. */
+async function openPastWorkout(page: Page) {
+  await page.locator('.history-item a.history-top').first().click();
+  await expect(page).toHaveURL('/training/workouts/own-past');
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+  await waitForFonts(page);
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [320, 640],
+  [1440, 900],
+] as const) {
+  test(`at ${width}px a trainee opens a finished workout of their own from history (T9c)`, async ({
+    page,
+  }) => {
+    await openTraineeTraining(page, width, height, {
+      [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast()),
+    });
+    const link = page.locator('.history-item a.history-top').first();
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await openPastWorkout(page);
+
+    await expect(page.locator('.kicker')).toHaveText('Your own workout');
+    await expect(page.locator('.when')).toHaveText('Tue 29 Sep · 40 min');
+    await expect(page.locator('.exercise h2')).toHaveText(['Goblet squat', 'Plank']);
+    await expect(page.locator('.set .figures')).toHaveText([
+      '20 kg × 12',
+      '22 kg × 10',
+      '24 kg × 10',
+    ]);
+    await expect(page.locator('.set .pr-badge')).toHaveCount(1);
+    await expect(page.getByText('Not logged')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start from this workout' })).toBeVisible();
+    // Training stays the tab in use, as on its other pages.
+    await expect(
+      page.locator('app-client-tabs').getByRole('link', { name: 'Training' }),
+    ).toHaveAttribute('aria-current', 'true');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`t9c-past-workout-${width}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('at 390px in dark mode and at 200% text a past workout’s page keeps its words apart (T9c)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openTraineeTraining(page, 390, 844, {
+    [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast()),
+  });
+  await openPastWorkout(page);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('t9c-past-workout-390-dark.png'),
+    fullPage: true,
+  });
+
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expectNoHorizontalOverflow(page);
+  // Each set's menu stays beside its line, never past the screen's edge.
+  const menus = page.locator('.set button[aria-label^="More for set"]');
+  await expect(menus).toHaveCount(3);
+  const rights = await menus.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().right),
+  );
+  for (const right of rights) expect(right).toBeLessThanOrEqual(390);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('t9c-past-workout-390-200.png'),
+    fullPage: true,
+  });
+});
+
+test('a trainee corrects a set, then removes the workout, and Training says so (T9c)', async ({
+  page,
+}) => {
+  const sent: { route: string; body: unknown }[] = [];
+  let corrected = false;
+  await openTraineeTraining(page, 390, 844, {
+    [PAST_ROUTE]: (route: Route) =>
+      json(route, 200, ownPast(corrected ? { corrected: 80, version: 10 } : {})),
+    'PUT /api/training/me/workouts/own-past/sets/own-set-3/correction': (route: Route) => {
+      sent.push({ route: 'correct', body: route.request().postDataJSON() });
+      corrected = true;
+      return json(route, 200, ownPast({ corrected: 80, version: 10 }));
+    },
+    'POST /api/training/me/workouts/own-past/remove': (route: Route) => {
+      sent.push({ route: 'remove', body: route.request().postDataJSON() });
+      return route.fulfill({ status: 204 });
+    },
+  });
+  await openPastWorkout(page);
+
+  // The record set: its menu, "Correct this set", then the sheet in the person's mode.
+  await page.getByRole('button', { name: 'More for set 3 of Goblet squat' }).click();
+  await page.getByRole('button', { name: 'Correct this set' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Correct this set' });
+  await expect(sheet.locator('[data-was]')).toHaveText('Was 24 kg × 10.');
+  await expect(sheet.getByRole('spinbutton', { name: 'Load' })).toHaveValue('24');
+  await axe(page);
+  await page.screenshot({ path: test.info().outputPath('t9c-correct-set-390.png') });
+  await sheet.getByRole('spinbutton', { name: 'Load' }).fill('80');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('app-toast-host')).toContainText('Set corrected.');
+  await expect(page.locator('.set').nth(2)).toContainText('80 kg × 10');
+  await expect(page.locator('.set').nth(2).locator('[data-corrected]')).toHaveText('Corrected');
+  expect(sent[0]).toEqual({
+    route: 'correct',
+    body: { repetitions: 10, load: 80, loadUnit: 'Kilogram', rpe: null, rir: null, version: 9 },
+  });
+
+  // Removing it, from the header's menu only, asks in the danger colour.
+  await page.locator('.head').getByRole('button', { name: 'More for this workout' }).click();
+  await page.getByRole('button', { name: 'Remove workout' }).click();
+  const question = page.getByRole('dialog', { name: 'Remove this workout?' });
+  await expect(question).toContainText(
+    'It leaves your history, and its sets stop counting for your records and last time.',
+  );
+  await expect(question.getByRole('button', { name: 'Remove workout' })).toHaveClass(/danger/);
+  await axe(page);
+  await question.getByRole('button', { name: 'Remove workout' }).click();
+  await expect(page).toHaveURL('/training/program');
+  await expect(page.locator('app-toast-host')).toContainText('Workout removed.');
+  expect(sent[1]).toEqual({ route: 'remove', body: { version: 10 } });
+});
+
+test.describe('a past workout not there (T9c)', () => {
+  test.use({
+    allowedConsoleErrors: { patterns: [/status of 404 .*\/api\/training\/me\/workouts\//] },
+  });
+
+  test('says it isn’t in the history, with the way back to Training', async ({ page }) => {
+    await openTraineeTraining(page, 390, 844);
+    await page.goto('/training/workouts/gone-1');
+    const empty = page.locator('app-empty-state');
+    await expect(empty.getByRole('heading', { level: 1 })).toHaveText(
+      'This workout isn’t in your history',
+    );
+    await expect(empty.getByRole('link', { name: 'Back to Training' })).toHaveAttribute(
+      'href',
+      '/training/program',
+    );
+    await axe(page);
+  });
+});

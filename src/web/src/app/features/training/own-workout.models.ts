@@ -112,7 +112,7 @@ export function exerciseHasNote(
   return workout.notes.some((note) => note.exercisePerformanceId === exercisePerformanceId);
 }
 
-/** The refusals of N9b2's routes that a screen answers in its own way. */
+/** The refusals of N9b2's routes, and T9a's and T9b's, that a screen answers in its own way. */
 export type OwnRefusal =
   | 'in-progress'
   | 'daily-limit'
@@ -124,7 +124,11 @@ export type OwnRefusal =
   | 'finished'
   | 'changed'
   | 'closed'
-  | 'gone';
+  | 'gone'
+  | 'own-only'
+  | 'not-finished'
+  | 'not-logged'
+  | 'released';
 
 export function ownRefusal(error: unknown): OwnRefusal | null {
   if (!(error instanceof HttpErrorResponse)) return null;
@@ -150,6 +154,14 @@ export function ownRefusal(error: unknown): OwnRefusal | null {
       return 'finished';
     case 'concurrency_conflict':
       return 'changed';
+    case 'own_workout_only':
+      return 'own-only';
+    case 'own_workout_not_finished':
+      return 'not-finished';
+    case 'set_not_logged':
+      return 'not-logged';
+    case 'client_released':
+      return 'released';
     default:
       return null;
   }
@@ -194,6 +206,22 @@ export function changeRefusalWords(error: unknown, fallback: string): string {
       return $localize`That isn’t in this workout or in the exercise library anymore.`;
     default:
       return apiErrorMessage(error, fallback);
+  }
+}
+
+/**
+ * A refused discard (T9c), in the player's words: finished or changed elsewhere, as every change says it,
+ * and a workout no longer there. The player offers Discard only on a running workout of one's own, so the
+ * server's other refusals are not expected; its words stand if one comes.
+ */
+export function discardRefusalWords(error: unknown): string {
+  switch (ownRefusal(error)) {
+    case 'finished':
+      return $localize`This workout was finished on another phone or tab, so it can’t be discarded now.`;
+    case 'gone':
+      return $localize`This workout isn’t here anymore. It was taken out on another phone or tab.`;
+    default:
+      return changeRefusalWords(error, $localize`The workout couldn’t be discarded. Try again.`);
   }
 }
 

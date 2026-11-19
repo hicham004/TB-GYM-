@@ -31,8 +31,11 @@
   // Never narrower than its longest word, so large text wraps the row instead (as the player's actions).
   min-inline-size: auto;
 }
-// The player's danger token is drawn for the night: readable on its colour (UIQ-18).
-.exercise-actions .own-remove {
+// The player's danger token is drawn for the night: readable on its colour (UIQ-18). An empty workout's
+// Discard (T9c) stands grey where Finish was, its words in the danger colour: its selector outranks the
+// grey rule's (`.player-actions button:not(.next-button):not(.finish-button)`), which sets white words.
+.exercise-actions .own-remove,
+.player-actions button.discard-button:not(.next-button):not(.finish-button) {
   color: var(--tb-danger, #f4a38f);
 }
 .own-add {
@@ -48,4 +51,35 @@
   border-color: transparent;
   background: var(--tb-accent, #d9ed94);
   color: var(--tb-on-accent, #11201b);
+}
+
+// The header with a workout of one's own's menu (T9c): ×, the title, the clock and the menu in one row. Where the
+// header is narrow for its text (200% text on a phone; 17.5 rem stays under a 320 px phone's header at the usual
+// size), the title takes a row of its own under them, instead of being squeezed to a letter's width.
+.player-top {
+  container: player-top / inline-size;
+}
+@container player-top (max-inline-size: 17.5rem) {
+  .player-top > .round,
+  .player-top > .clock,
+  .player-top > app-menu {
+    grid-row: 1;
+  }
+  .player-top > .clock,
+  .player-top > app-menu {
+    justify-self: end;
+  }
+  // Under the ×, the clock and the menu, the clock's and the menu's columns included.
+  .player-top > div {
+    grid-column: 1 / span 3;
+    grid-row: 2;
+  }
+}
+// Narrower still (320 px at 200% text), the clock takes a row of its own too, under the title.
+@container player-top (max-inline-size: 9.5rem) {
+  .player-top > .clock {
+    grid-column: 1 / span 3;
+    grid-row: 3;
+    justify-self: start;
+  }
 }

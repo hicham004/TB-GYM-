@@ -244,6 +244,24 @@ export function setTargetText(set: ClientSetView, locale: string): string {
   return text === '' ? $localize`Open` : text;
 }
 
+/**
+ * What a set asked for, as the client's player says it (the trainee fix plan's T9c): reps, the coach's weight
+ * unless the lift was swapped (TRN-029), and the effort; never the step of a last time + step set (decision
+ * 21). Null when nothing was asked, as on a program the coach keeps back once finished (TRN-031).
+ */
+export function setClientTargetText(
+  set: ClientSetView,
+  swapped: boolean,
+  locale: string,
+): string | null {
+  const text = joined([
+    repsText(set.prescribedRepetitionsMinimum, set.prescribedRepetitionsMaximum, locale),
+    swapped ? null : loadText(set.prescribedLoad, set.prescribedLoadUnit, locale),
+    effortText(set.prescribedTargetRpe, set.prescribedTargetRir, locale),
+  ]);
+  return text === '' ? null : text;
+}
+
 /** What the client logged in a set, or a dash when nothing was entered (the status says Not logged). */
 export function setActualText(set: ClientSetView, locale: string): string {
   const text = joined([

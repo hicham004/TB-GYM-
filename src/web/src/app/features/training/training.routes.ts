@@ -52,6 +52,17 @@ export const trainingRoutes: Routes = [
     loadComponent: () => import('./today-training').then((module) => module.TodayTraining),
   },
   {
+    // Any workout of the client's, as it was done (trainee fix plan T9c, on T9a's read): opened from Training's
+    // history, under the tab bar with Training the tab in use. A finished workout of one's own is removed and
+    // its logged sets corrected here, so a correction typed and not saved is asked about before it is left.
+    path: 'workouts/:workoutId',
+    canActivate: [clientGuard],
+    canDeactivate: [confirmSheetLeave],
+    title: $localize`Workout | TB Gym`,
+    data: REDESIGNED,
+    loadComponent: () => import('./past-workout').then((module) => module.PastWorkoutPage),
+  },
+  {
     // TB Gym's exercise pool for a client of the house (notes plan N9b4, LIB-006): browsed, searched and
     // filtered, each exercise with its demo playing; the server answers 404 in any other space. It
     // follows the person's mode, under the tab bar (Training stays the tab in use).

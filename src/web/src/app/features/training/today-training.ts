@@ -56,6 +56,7 @@ import type { ModalSurface } from '../../ui/modal-surface';
 import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control';
 import { UiSheet } from '../../ui/sheet';
 import { StatusLabel } from '../../ui/status-label';
+import { UiToast } from '../../ui/toast';
 import type { ShareFact } from '../share-cards/share-card.models';
 import { ShareTeaser } from '../share-cards/share-teaser';
 import { PoolPicker } from './pool-picker';
@@ -71,6 +72,7 @@ import {
   OWN_EXERCISE_LIMIT,
   OWN_SET_LIMIT,
   OWN_WORKOUT_NAME,
+  discardRefusalWords,
   ownRefusal,
   ownWorkoutAsPlayed,
   startRefusalWords,
@@ -203,6 +205,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   private readonly tenants = inject(TenantStore);
   private readonly dialogs = inject(UiDialog);
   private readonly sheets = inject(UiSheet);
+  private readonly toast = inject(UiToast);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
@@ -251,6 +254,17 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly removeMessage = signal('');
   protected readonly removeConfirm = signal('');
   protected readonly removeCancel = signal('');
+  /** A question whose answer takes something away for good draws it in the danger colour (T9c). */
+  protected readonly removeTone = signal<'default' | 'danger'>('default');
+  /**
+   * "More for this workout" on a running workout of one's own (trainee fix plan T9c, D5): its one item
+   * discards it. A program's workout has no menu: it is finished, even empty, and stays in history.
+   */
+  protected readonly workoutMenu: readonly UiMenuItem[] = [
+    { label: $localize`Discard workout`, action: 'discard', danger: true },
+  ];
+  /** The workout on its way out, so a second press asks nothing. */
+  private discarding: string | null = null;
   /**
    * Who reads the player, asked once on each arrival (T3b) and set before the page is drawn: the words of
    * its notes, its loads and its closed access follow it, and with nothing to train a trainee of TB Gym's
@@ -746,10 +760,12 @@ export class TodayTraining implements HoldsUnsavedWork {
     message: string,
     confirm: string,
     cancel = $localize`Keep it`,
+    tone: 'default' | 'danger' = 'default',
   ): Promise<boolean> {
     this.removeMessage.set(message);
     this.removeConfirm.set(confirm);
     this.removeCancel.set(cancel);
+    this.removeTone.set(tone);
     const dialog = this.dialogs.open<boolean>(this.removeDialog(), {
       title,
       closeLabel: $localize`Close`,
@@ -1527,11 +1543,16 @@ export class TodayTraining implements HoldsUnsavedWork {
     const generation = this.contextGeneration;
     const logged = this.loggedSetCount(workout);
     const total = this.totalSetCount(workout);
-    // No discard exists yet: a workout of one's own finished with nothing logged stays in history (TRN-033).
-    const message =
-      isOwnWorkout(workout) && logged === 0
-        ? $localize`Nothing is logged yet. If you finish now, this workout stays in your history with no sets, and you can’t change it afterwards.`
-        : $localize`${logged}:logged: of ${total}:total: sets logged. You can’t change this workout afterwards.`;
+    // A workout of one's own with nothing logged may be finished empty or discarded (T9c). Once finished it can
+    // still be removed and its logged sets corrected from its page, so its question promises nothing about
+    // afterwards but what stays true: a set left empty is never logged later (T9b). A program's stays frozen.
+    const message = !isOwnWorkout(workout)
+      ? $localize`${logged}:logged: of ${total}:total: sets logged. You can’t change this workout afterwards.`
+      : logged === 0
+        ? $localize`Nothing is logged yet. Finish it empty, or discard it.`
+        : logged < total
+          ? $localize`${logged}:logged: of ${total}:total: sets logged. The empty ones can’t be logged afterwards.`
+          : $localize`${logged}:logged: of ${total}:total: sets logged.`;
     const confirmed = await this.ask(
       $localize`Finish workout?`,
       message,
@@ -1542,6 +1563,122 @@ export class TodayTraining implements HoldsUnsavedWork {
     const current = this.activeWorkout();
     if (current?.sessionId !== workout.sessionId || current.status === 'Completed') return;
     await this.complete(current);
+  }
+
+  /** The workout's menu (T9c): its one item discards a running workout of one's own. */
+  protected workoutAction(action: string, workout: ClientWorkoutView): void {
+    if (action === 'discard') void this.requestDiscard(workout);
+  }
+
+  /**
+   * "Discard this workout?" (trainee fix plan T9c, D5): a running workout of one's own, started by mistake,
+   * is taken out; the server keeps its rows with who and when, and it leaves every read. Its logged sets are
+   * counted as Remove exercise counts them, a ✓ still saving included. Discarded, the player goes to Today
+   * and a toast says so. Sets typed and not logged go with it, so nothing is asked about them.
+   */
+  protected async requestDiscard(workout: ClientWorkoutView): Promise<void> {
+    const workoutId = workout.workoutExecutionId;
+    if (!workoutId || !isOwnWorkout(workout) || workout.status === 'Completed') return;
+    if (this.discarding !== null) return;
+    this.discarding = workoutId;
+    try {
+      this.clearMessages();
+      const generation = this.contextGeneration;
+      const logged = workout.exercises
+        .flatMap((exercise) => exercise.sets)
+        .filter((set) => this.loggedOrLogging(set)).length;
+      const message =
+        logged === 0
+          ? $localize`Nothing in it is kept.`
+          : logged === 1
+            ? $localize`Its logged set goes with it. It won’t be in your history.`
+            : $localize`Its ${logged}:count: logged sets go with it. It won’t be in your history.`;
+      const confirmed = await this.ask(
+        $localize`Discard this workout?`,
+        message,
+        $localize`Discard workout`,
+        $localize`Keep training`,
+        'danger',
+      );
+      if (!confirmed || !this.ownsContext(generation)) return;
+      if (!(await this.discardOwn(workoutId)) || !this.ownsContext(generation)) return;
+      this.forgetWorkout(workoutId);
+      await this.router?.navigate(['/']);
+      this.toast.show($localize`Workout discarded.`, { tone: 'success' });
+    } finally {
+      this.discarding = null;
+    }
+  }
+
+  /**
+   * The discard itself, queued behind any set still saving to the workout (each moves the version) and sent
+   * on the version the page holds then. A refusal reads the workout again and says why, as every change to
+   * a workout of one's own does; asked again after it went, the server answers as done.
+   */
+  private async discardOwn(workoutId: string): Promise<boolean> {
+    return this.scope.run(
+      `own:${++this.ownChanges}`,
+      async (owner) => {
+        const generation = this.contextGeneration;
+        const previous = this.workoutSaveQueues.get(workoutId) ?? Promise.resolve(true);
+        const operation = previous.then(async () => {
+          if (!this.ownsContext(generation)) return false;
+          this.busy.set(true);
+          this.clearMessages();
+          try {
+            await owner.wait(this.csrf.refresh());
+            const current = this.day()?.workouts.find(
+              (item) => item.workoutExecutionId === workoutId,
+            );
+            if (!current || current.status === 'Completed' || current.executionVersion == null) {
+              return false;
+            }
+            await owner.wait(
+              firstValueFrom(this.ownApi.discard(workoutId, numeric(current.executionVersion))),
+            );
+            return this.ownsContext(generation);
+          } catch (error) {
+            if (!owner.current || !this.ownsContext(generation)) return false;
+            const refusal = ownRefusal(error);
+            if (refusal === 'closed') await this.refreshAccess(generation);
+            else if (refusal !== null) await owner.wait(this.load(false));
+            if (this.ownsContext(generation)) this.reportError(discardRefusalWords(error), true);
+            return false;
+          } finally {
+            if (owner.current && this.ownsContext(generation)) this.busy.set(false);
+          }
+        });
+        this.workoutSaveQueues.set(workoutId, operation);
+        const done = await owner.wait(operation);
+        if (this.workoutSaveQueues.get(workoutId) === operation) {
+          this.workoutSaveQueues.delete(workoutId);
+        }
+        return done;
+      },
+      false,
+    );
+  }
+
+  /**
+   * A workout gone from the record (discarded here or elsewhere) leaves the day with what this page held for
+   * it: its drafts, its typed note and its screen lock, so leaving asks about nothing it took with it.
+   */
+  private forgetWorkout(workoutId: string): void {
+    const gone = this.day()?.workouts.find((item) => item.workoutExecutionId === workoutId);
+    if (!gone) return;
+    this.day.update((day) =>
+      day
+        ? { ...day, workouts: day.workouts.filter((item) => item.workoutExecutionId !== workoutId) }
+        : day,
+    );
+    const day = this.day();
+    if (day) {
+      this.setDrafts.update((drafts) => reconcileWorkoutSetDrafts(day, drafts, this.chosenUnits));
+    }
+    delete this.workoutNotes[gone.sessionId];
+    this.chosenUnits.delete(gone.sessionId);
+    this.restTimer()?.stop();
+    this.releaseScreen();
   }
 
   /**
@@ -2072,11 +2209,16 @@ export class TodayTraining implements HoldsUnsavedWork {
         const allowed = day.isAllowed && upcoming.isAllowed;
         // A workout of one's own in progress comes first (TRN-033). Today's read carries only an
         // unfinished one, so one shown here that the read no longer carries was finished on another
-        // phone or tab: it stays, read only, as a finished program's workout does.
+        // phone or tab: it stays, read only, as a finished program's workout does. Or it was discarded
+        // there (T9c): its own read answers 404 then, and it leaves the player instead.
         const own = day.ownWorkout ? ownWorkoutAsPlayed(day.ownWorkout) : null;
-        const finishedElsewhere = (this.day()?.workouts ?? [])
+        const vanished = (this.day()?.workouts ?? [])
           .filter(isOwnWorkout)
-          .filter((item) => item.workoutExecutionId !== own?.workoutExecutionId)
+          .filter((item) => item.workoutExecutionId !== own?.workoutExecutionId);
+        const discarded = await owner.wait(this.discardedElsewhere(vanished));
+        if (!this.ownsLoad(generation, request)) return;
+        const finishedElsewhere = vanished
+          .filter((item) => !discarded.has(item.workoutExecutionId ?? ''))
           .map((item) =>
             item.status === 'Completed' ? item : { ...item, status: 'Completed' as const },
           );
@@ -2143,6 +2285,33 @@ export class TodayTraining implements HoldsUnsavedWork {
         }
       }
     });
+  }
+
+  /**
+   * Which running workouts of one's own that today's read no longer carries were discarded on another
+   * phone or tab (T9c): their own read answers 404. Any other answer, or none, keeps the old reading,
+   * finished elsewhere. Asked only when one vanished, so a usual read costs nothing more.
+   */
+  private async discardedElsewhere(
+    vanished: readonly ClientWorkoutView[],
+  ): Promise<ReadonlySet<string>> {
+    const running = vanished.filter(
+      (item) => item.status !== 'Completed' && item.workoutExecutionId,
+    );
+    if (!running.length) return new Set();
+    const gone = await Promise.all(
+      running.map(async (item) => {
+        try {
+          await firstValueFrom(this.ownApi.get(item.workoutExecutionId!));
+          return null;
+        } catch (error) {
+          return error instanceof HttpErrorResponse && error.status === 404
+            ? item.workoutExecutionId!
+            : null;
+        }
+      }),
+    );
+    return new Set(gone.filter((id): id is string => id !== null));
   }
 
   /**

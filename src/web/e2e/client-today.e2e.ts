@@ -1073,6 +1073,87 @@ for (const [width, height] of [
   });
 }
 
+for (const [width, height] of [
+  [390, 844],
+  [320, 640],
+] as const) {
+  test(`at ${width}px a workout of one’s own started by mistake is discarded from the player’s menu, and Today says so (T9c)`, async ({
+    page,
+  }) => {
+    let discarded = false;
+    const sent: unknown[] = [];
+    await openTraineeToday(page, width, height, {
+      day: () => ({
+        ...STATES['nothing assigned'].day,
+        ownWorkout: discarded ? null : ownWorkout(),
+      }),
+      heading: 'Workout',
+      extra: {
+        [`POST /api/training/me/workouts/${OWN_WORKOUT_ID}/discard`]: (route: Route) => {
+          sent.push(route.request().postDataJSON());
+          discarded = true;
+          return route.fulfill({ status: 204 });
+        },
+      },
+    });
+    await page.locator('section.today-card').getByRole('link', { name: 'Carry on' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+
+    // The header's menu, a thumb's size, beside the clock; its one item in the danger colour.
+    const more = page.locator('.player-top').getByRole('button', { name: 'More for this workout' });
+    const box = (await more.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(await pastTheEdgeOf(page, '.player-top > *')).toEqual([]);
+    // At 200% text the title takes a row of its own under the ×, the clock and the menu, still readable.
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    expect(await pastTheEdgeOf(page, '.player-top > *')).toEqual([]);
+    expect((await page.locator('.player-top h1').boundingBox())!.width).toBeGreaterThan(150);
+    await expectNoHorizontalOverflow(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await more.click();
+    const item = page.getByRole('button', { name: 'Discard workout' });
+    await expect(item).toHaveClass(/danger/);
+    await item.click();
+
+    const question = page.getByRole('dialog', { name: 'Discard this workout?' });
+    await expect(question).toContainText(
+      'Its logged set goes with it. It won’t be in your history.',
+    );
+    const pane = page.locator('.tb-modal-pane').filter({ has: question });
+    await expect(pane).toHaveAttribute('data-mode', 'dark');
+    await expect(question.locator('.actions button')).toHaveText([
+      'Keep training',
+      'Discard workout',
+    ]);
+    await expect(question.getByRole('button', { name: 'Discard workout' })).toHaveClass(/danger/);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath(`t9c-discard-question-${width}.png`) });
+
+    await question.getByRole('button', { name: 'Discard workout' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('app-toast-host')).toContainText('Workout discarded.');
+    expect(sent).toEqual([{ version: 4 }]);
+    // Today's read no longer carries it: the card offers a start again.
+    await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
+    await expect(page.locator('section.today-card [data-start-own]')).toBeVisible();
+  });
+}
+
+/** What `selector` finds that runs past the screen's sides. */
+function pastTheEdgeOf(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((selector) => {
+    const width = document.documentElement.clientWidth;
+    return [...document.querySelectorAll<HTMLElement>(selector)]
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        return box.left < -1 || box.right > width + 1;
+      })
+      .map((element) => `${element.tagName.toLowerCase()}.${element.className}`);
+  }, selector);
+}
+
 test('a workout of one’s own started on an earlier day says when, and that it holds no exercise yet', async ({
   page,
 }) => {

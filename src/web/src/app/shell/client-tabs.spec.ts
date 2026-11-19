@@ -157,6 +157,8 @@ describe('clientTabState', () => {
   it('selects a section for another page of it, and nothing elsewhere', () => {
     expect(clientTabState('/progress', progress)).toBe('section');
     expect(clientTabState('/training/today?sessionId=a', training)).toBe('section');
+    // A past workout's page lights Training (trainee fix plan T9c).
+    expect(clientTabState('/training/workouts/w-1', training)).toBe('section');
     expect(clientTabState('/me', today)).toBeNull();
     expect(clientTabState('/checkins/me', today)).toBeNull();
   });

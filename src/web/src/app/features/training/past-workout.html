@@ -1,0 +1,229 @@
+<div class="past-page tb-theme">
+  <a class="back" routerLink="/training/program">
+    <app-icon name="chevron-right" class="back-icon" />
+    <span i18n>Training</span>
+  </a>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel pad" aria-busy="true">
+        <app-skeleton [label]="loadingLabel" [lines]="4" />
+      </div>
+    }
+    @case ('error') {
+      <div class="panel pad load-failed">
+        <p role="alert" i18n>This workout couldn’t be loaded.</p>
+        <button appButton type="button" variant="outlined" size="touch" (click)="load()" i18n>
+          Try again
+        </button>
+      </div>
+    }
+    @case ('gone') {
+      <app-empty-state
+        class="panel"
+        [headingLevel]="1"
+        heading="This workout isn’t in your history"
+        i18n-heading
+        description="It may have been removed, or the link is wrong."
+        i18n-description
+        data-workout-gone
+      >
+        <a
+          appButton
+          empty-state-action
+          variant="outlined"
+          size="touch"
+          routerLink="/training/program"
+          i18n
+          >Back to Training</a
+        >
+      </app-empty-state>
+    }
+    @case ('closed') {
+      <app-empty-state
+        class="panel"
+        [headingLevel]="1"
+        heading="Training is not available"
+        i18n-heading
+        [description]="closedWords()"
+        data-workout-closed
+      />
+    }
+    @default {
+      @if (workout(); as current) {
+        <header class="head">
+          <div class="head-text">
+            <p class="kicker">
+              @if (current.own) {
+                <ng-container i18n>Your own workout</ng-container>
+              } @else {
+                <bdi dir="auto">{{ current.programName }}</bdi>
+              }
+            </p>
+            <h1 tabindex="-1" dir="auto">{{ current.name }}</h1>
+            @if (whenLine()) {
+              <p class="when">{{ whenLine() }}</p>
+            }
+          </div>
+          <!-- Never on a history row: here, where the whole workout shows (T9c). -->
+          @if (current.actions.canRemove) {
+            <app-menu
+              class="head-menu"
+              label="More for this workout"
+              i18n-label
+              icon="more"
+              size="touch"
+              [items]="workoutMenu"
+              [disabled]="working()"
+              (chosen)="workoutAction($event)"
+            />
+          }
+        </header>
+
+        @if (current.running) {
+          <p class="running">
+            <ng-container i18n>This workout is still running.</ng-container>&ngsp;
+            <a routerLink="/training/today" [queryParams]="{ sessionId: current.sessionId }" i18n
+              >Carry on</a
+            >
+          </p>
+        }
+
+        @if (startOffered()) {
+          <div class="offer">
+            <button
+              appButton
+              type="button"
+              size="touch"
+              class="start"
+              data-start-from
+              [loading]="starting()"
+              (click)="startFrom()"
+              i18n
+            >
+              Start from this workout
+            </button>
+          </div>
+        }
+        @if (problem(); as shown) {
+          <div class="problem-box">
+            <p class="problem" role="alert">{{ shown.text }}</p>
+            @if (shown.carryOn) {
+              <a appButton variant="outlined" size="touch" routerLink="/training/today" i18n
+                >Carry on</a
+              >
+            }
+          </div>
+        }
+
+        @for (exercise of current.exercises; track exercise.id) {
+          <app-card class="exercise">
+            <section [attr.aria-labelledby]="'past-exercise-' + exercise.id">
+              <h2 [id]="'past-exercise-' + exercise.id" dir="auto">{{ exercise.name }}</h2>
+              <ol class="sets">
+                @for (set of exercise.sets; track set.id ?? set.number) {
+                  <li class="set" [class.not-logged]="!set.logged">
+                    <div class="set-row">
+                      <p class="set-line">
+                        <span class="tb-visually-hidden">{{ setName(set) }}: </span>
+                        <span class="set-number" aria-hidden="true">{{ set.number }} · </span>
+                        @if (set.line; as line) {
+                          <span class="figures">{{ line }}</span>
+                        } @else {
+                          <span class="muted" i18n>Not logged</span>
+                        }
+                        @if (set.isRecord) {
+                          <span class="pr-badge" aria-hidden="true" i18n>PR</span>
+                          <span class="tb-visually-hidden" i18n>, personal record</span>
+                        }
+                        @if (set.isCorrected) {
+                          <span class="corrected" data-corrected i18n>Corrected</span>
+                        }
+                      </p>
+                      @if (current.actions.canCorrect && set.logged && set.id) {
+                        <app-menu
+                          [label]="setMenuLabel(set, exercise)"
+                          icon="more"
+                          size="touch"
+                          [items]="setMenu"
+                          [disabled]="working()"
+                          (chosen)="setAction($event, exercise, set)"
+                        />
+                      }
+                    </div>
+                    @if (set.target; as target) {
+                      <p class="target" i18n>Target: {{ target }}</p>
+                    }
+                    @if (set.note; as note) {
+                      <p class="set-note" dir="auto">{{ note }}</p>
+                    }
+                  </li>
+                }
+              </ol>
+            </section>
+          </app-card>
+        } @empty {
+          <p class="muted" i18n>There are no exercises in this workout.</p>
+        }
+
+        <section class="notes" aria-labelledby="past-notes-heading">
+          <h2 id="past-notes-heading" i18n>Workout notes</h2>
+          @if (current.notes.length > 0) {
+            <ul class="note-list">
+              @for (note of current.notes; track note.id) {
+                <li [class.coach]="note.fromCoach">
+                  <b class="note-from">{{ author(note) }}</b>
+                  <span class="note-text" dir="auto">{{ note.text }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted" i18n>No workout notes.</p>
+          }
+        </section>
+      }
+    }
+  }
+</div>
+
+<!-- Correct this set (T9c): over the page, in the person's own mode. -->
+<ng-template #correctSheet let-sheet>
+  @if (correcting(); as target) {
+    @if (workout(); as current) {
+      <app-correct-set
+        [workoutId]="current.id"
+        [version]="current.version"
+        [set]="target.set"
+        [exerciseName]="target.exerciseName"
+        (dirtyChange)="dirty = $event"
+        (stale)="stale()"
+        (closed)="corrected($event, sheet)"
+      />
+    }
+  }
+</ng-template>
+
+<!-- Remove this workout? (T9c): the answer that takes it away in the danger colour. -->
+<ng-template #removeQuestion let-dialog>
+  <app-confirm
+    size="touch"
+    tone="danger"
+    [message]="removeMessage"
+    [confirmLabel]="removeConfirm"
+    [cancelLabel]="removeCancel"
+    (answer)="dialog.close($event)"
+  />
+</ng-template>
+
+<!-- Closing the sheet with numbers typed asks first (R5.3d). -->
+<ng-template #confirmTemplate let-dialog>
+  @if (asking(); as leave) {
+    <app-confirm
+      size="touch"
+      [message]="leave.message"
+      [confirmLabel]="leave.confirm"
+      [cancelLabel]="leave.cancel"
+      (answer)="dialog.close($event)"
+    />
+  }
+</ng-template>

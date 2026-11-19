@@ -407,19 +407,27 @@
                 [id]="'workout-' + item.id"
                 [class.is-linked]="item.id === linkedWorkout()"
               >
-                <div class="history-top">
-                  <strong dir="auto">{{ item.name }}</strong>
-                  <span class="history-date">
-                    @if (item.plannedFor; as planned) {
-                      <ng-container i18n
-                        >{{ item.date + 'T12:00:00' | date: 'EEE d MMM' }} · planned for
-                        {{ planned + 'T12:00:00' | date: 'EEE d MMM' }}</ng-container
-                      >
-                    } @else {
-                      {{ item.date + 'T12:00:00' | date: 'EEE d MMM' }}
-                    }
+                <!-- The name and the day open the workout's page (T9c): its sets, notes and what may be done. -->
+                <a
+                  class="history-top"
+                  [routerLink]="['/training/workouts', item.id]"
+                  data-open-workout
+                >
+                  <span class="history-title">
+                    <strong dir="auto">{{ item.name }}</strong>
+                    <span class="history-date">
+                      @if (item.plannedFor; as planned) {
+                        <ng-container i18n
+                          >{{ item.date + 'T12:00:00' | date: 'EEE d MMM' }} · planned for
+                          {{ planned + 'T12:00:00' | date: 'EEE d MMM' }}</ng-container
+                        >
+                      } @else {
+                        {{ item.date + 'T12:00:00' | date: 'EEE d MMM' }}
+                      }
+                    </span>
                   </span>
-                </div>
+                  <app-icon name="chevron-right" class="history-chevron" />
+                </a>
                 <p class="history-meta">
                   <span i18n>{{ item.completedSets }} of {{ item.totalSets }} sets</span>
                   @for (volume of item.volume; track volume.unit) {

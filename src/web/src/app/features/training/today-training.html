@@ -27,6 +27,19 @@
           {{ clockLabel(seconds) }}
         </span>
       }
+      <!-- A running workout of one's own (T9c): its menu's one item discards it. -->
+      @if (isOwn(shown) && shown.workoutExecutionId && shown.status !== 'Completed') {
+        <app-menu
+          class="workout-more"
+          label="More for this workout"
+          i18n-label
+          icon="more"
+          size="touch"
+          [items]="workoutMenu"
+          [disabled]="busy()"
+          (chosen)="workoutAction($event, shown)"
+        />
+      }
     }
   </header>
   <p
@@ -836,16 +849,30 @@
               </button>
             }
             @if (workout.workoutExecutionId && workout.status !== 'Completed') {
-              <button
-                type="button"
-                class="finish-button"
-                [class.finish-quiet]="hasNext || !workout.exercises.length"
-                [disabled]="busy()"
-                (click)="requestFinish(workout)"
-                i18n
-              >
-                Finish workout
-              </button>
+              <!-- An empty workout of one's own has nothing to finish: Discard stands where Finish was (T9c). -->
+              @if (own && !workout.exercises.length) {
+                <button
+                  type="button"
+                  class="discard-button"
+                  data-discard-workout
+                  [disabled]="busy()"
+                  (click)="requestDiscard(workout)"
+                  i18n
+                >
+                  Discard workout
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="finish-button"
+                  [class.finish-quiet]="hasNext || !workout.exercises.length"
+                  [disabled]="busy()"
+                  (click)="requestFinish(workout)"
+                  i18n
+                >
+                  Finish workout
+                </button>
+              }
             }
             @if (hasNext) {
               <button
@@ -968,11 +995,12 @@
   />
 </ng-template>
 
-<!-- The player's questions: before something logged is taken away or a far-off load is logged (T5a), and
-     Finish workout? (T5b, E14). -->
+<!-- The player's questions: before something logged is taken away or a far-off load is logged (T5a),
+     Finish workout? (T5b, E14), and Discard this workout? in the danger colour (T9c). -->
 <ng-template #removeDialog let-dialog>
   <app-confirm
     size="touch"
+    [tone]="removeTone()"
     [message]="removeMessage()"
     [confirmLabel]="removeConfirm()"
     [cancelLabel]="removeCancel()"
