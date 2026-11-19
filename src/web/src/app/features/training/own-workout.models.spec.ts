@@ -50,6 +50,8 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
         ownExerciseView({
           mediaAssetIds: ['m-goblet-video'],
           previousPerformance: lastTime,
+          // How to do it, as the pool reads it now (trainee fix plan T7).
+          instructions: 'Hold the bell at the chest.\nSit between the heels.',
           sets: [
             loggedOwnSetView({
               actualRpe: 8,
@@ -88,6 +90,7 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
           mediaAssetIds: ['m-goblet-video'],
           previousPerformance: lastTime,
           weightNote: null,
+          instructions: 'Hold the bell at the chest.\nSit between the heels.',
           sets: [
             {
               prescriptionId: 'own-set-1',

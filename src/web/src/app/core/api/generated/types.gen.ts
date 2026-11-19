@@ -842,6 +842,7 @@ export type ClientExerciseView = {
   previousPerformance: null | PreviousExercisePerformanceView;
   sets: Array<ClientSetView>;
   weightNote?: null | ClientWeightNoteView;
+  instructions?: null | string;
 };
 
 export type ClientNutritionDayView = {
@@ -3598,6 +3599,7 @@ export type OwnWorkoutExerciseView = {
   mediaAssetIds: Array<string>;
   previousPerformance: null | PreviousExercisePerformanceView;
   sets: Array<OwnWorkoutSetView>;
+  instructions?: null | string;
 };
 
 export type OwnWorkoutSetView = {

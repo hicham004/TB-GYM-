@@ -287,18 +287,25 @@ internal sealed partial class TrainingApplicationService
                 ? WeightNoteCandidates(started)
                 : WeightNoteCandidates(item.Session)).ToArray(),
             cancellationToken);
+        // How to do each lift shown, from its program's copy (TRN-012, T7): one query for the day.
+        var instructions = await ReadProgramInstructionsAsync(
+            scheduled.SelectMany(item => executions.TryGetValue(item.Session.Id, out var started)
+                ? InstructionLifts(started)
+                : InstructionLifts(item.MesocycleId, item.Session)).Distinct().ToArray(),
+            cancellationToken);
 
         var workouts = scheduled.Select(item =>
         {
             executions.TryGetValue(item.Session.Id, out var execution);
             return execution is null
-                ? ToClientWorkout(item.MesocycleId, item.Session, exerciseNames, previous, weightNotes)
+                ? ToClientWorkout(item.MesocycleId, item.Session, exerciseNames, previous, weightNotes, instructions)
                 : ToClientWorkout(
                     execution,
                     notes.Where(note => note.WorkoutExecutionId == execution.Id).ToArray(),
                     exerciseNames,
                     previous,
-                    weightNotes);
+                    weightNotes,
+                    instructions);
         }).ToArray();
         return new ClientTrainingDayResult(true, access.Reason.ToString(), today, workouts, ownWorkout);
     }
@@ -1130,7 +1137,8 @@ internal sealed partial class TrainingApplicationService
         TrainingSession session,
         IReadOnlyDictionary<Guid, string> names,
         IReadOnlyDictionary<Guid, PreviousExercisePerformanceView> previous,
-        IReadOnlyDictionary<Guid, ClientWeightNoteView> weightNotes) =>
+        IReadOnlyDictionary<Guid, ClientWeightNoteView> weightNotes,
+        IReadOnlyDictionary<(Guid MesocycleId, Guid ExerciseId), string> instructions) =>
         new(
             session.Id,
             mesocycleId,
@@ -1154,7 +1162,8 @@ internal sealed partial class TrainingApplicationService
                 exercise.Media.OrderBy(item => item.DisplayOrder).Select(item => item.MediaAssetId).ToArray(),
                 previous.GetValueOrDefault(exercise.ExerciseId),
                 exercise.Sets.OrderBy(item => item.Position).Select(ToClientSet).ToArray(),
-                weightNotes.GetValueOrDefault(exercise.Id))).ToArray(),
+                weightNotes.GetValueOrDefault(exercise.Id),
+                instructions.GetValueOrDefault((mesocycleId, exercise.ExerciseId)))).ToArray(),
             [],
             null);
 
@@ -1164,7 +1173,8 @@ internal sealed partial class TrainingApplicationService
         IReadOnlyList<WorkoutNote> notes,
         IReadOnlyDictionary<Guid, string> names,
         IReadOnlyDictionary<Guid, PreviousExercisePerformanceView> previous,
-        IReadOnlyDictionary<Guid, ClientWeightNoteView> weightNotes) =>
+        IReadOnlyDictionary<Guid, ClientWeightNoteView> weightNotes,
+        IReadOnlyDictionary<(Guid MesocycleId, Guid ExerciseId), string> instructions) =>
         new(
             execution.TrainingSessionId ?? throw new InvalidOperationException("A workout of one's own has no session."),
             execution.MesocycleId ?? throw new InvalidOperationException("A workout of one's own has no program."),
@@ -1190,7 +1200,10 @@ internal sealed partial class TrainingApplicationService
                 exercise.Sets.OrderBy(item => item.Position).Select(ToClientSet).ToArray(),
                 exercise.WasSubstituted || exercise.ExercisePrescriptionId is not { } prescriptionId
                     ? null
-                    : weightNotes.GetValueOrDefault(prescriptionId))).ToArray(),
+                    : weightNotes.GetValueOrDefault(prescriptionId),
+                execution.MesocycleId is { } programId
+                    ? instructions.GetValueOrDefault((programId, exercise.ActualExerciseId))
+                    : null)).ToArray(),
             notes.Select(ToView).ToArray(),
             execution.Version,
             execution.StartedAtUtc,

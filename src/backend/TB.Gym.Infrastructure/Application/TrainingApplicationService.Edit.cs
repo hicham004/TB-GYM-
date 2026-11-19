@@ -129,6 +129,7 @@ internal sealed partial class TrainingApplicationService
 
             TrackAsAdded(applied.AddedSessions);
             TrackAsAdded(applied.ReplacedSessions.SelectMany(session => session.Exercises));
+            await AddProgramInstructionsAsync(mesocycle, isNew: false, cancellationToken);
             dbContext.ProgramEdits.Add(ProgramEdit.Record(
                 tenantContext.TenantId,
                 mesocycle.Id,

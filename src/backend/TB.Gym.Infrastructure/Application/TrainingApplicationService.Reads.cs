@@ -196,6 +196,9 @@ internal sealed partial class TrainingApplicationService
         // A running workout's applied weights say why (N6c, STR-020), in one query for every workout, or none.
         var weightNotes = await ReadWeightNotesAsync(
             executions.Values.SelectMany(execution => WeightNoteCandidates(execution)).ToArray(), cancellationToken);
+        // How to do each lift done, from its program's copy (TRN-012, T7), in one query for every workout.
+        var instructions = await ReadProgramInstructionsAsync(
+            executions.Values.SelectMany(InstructionLifts).Distinct().ToArray(), cancellationToken);
         var details = new List<DatedWorkoutView>();
         foreach (var id in workoutExecutionIds)
         {
@@ -208,7 +211,8 @@ internal sealed partial class TrainingApplicationService
             var previous = await LoadPreviousPerformancesAsync(
                 execution.ClientProfileId, execution.ScheduledDateSnapshot, exerciseIds, cancellationToken);
             details.Add(new(execution.ScheduledDateSnapshot, timeZones[blockId],
-                ToClientWorkout(execution, notes.Take(WorkoutNotesPageSize).ToArray(), names, previous, weightNotes),
+                ToClientWorkout(execution, notes.Take(WorkoutNotesPageSize).ToArray(), names, previous, weightNotes,
+                    instructions),
                 notes.Count > WorkoutNotesPageSize));
         }
         return details;

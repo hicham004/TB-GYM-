@@ -399,6 +399,10 @@ internal sealed partial class TrainingApplicationService
         var demos = exerciseIds.Length == 0
             ? Array.Empty<PoolDemo>().ToLookup(item => item.ExerciseId)
             : await HousePool.DemosAsync(dbContext, exerciseIds, cancellationToken);
+        // How to do each exercise, read from the pool as it is now, as its demos are (MED-017, TRN-012, T7).
+        var instructions = exerciseIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await HousePool.InstructionsAsync(dbContext, exerciseIds, cancellationToken);
         var previous = exerciseIds.Length == 0
             ? new Dictionary<Guid, PreviousExercisePerformanceView>()
             : await LoadPreviousPerformancesAsync(
@@ -441,7 +445,8 @@ internal sealed partial class TrainingApplicationService
                                 set.ActualRpe is null ? null : TrainingExertion.RirFromRpe(set.ActualRpe.Value),
                                 set.IsCompleted,
                                 set.ClientNote)),
-                        ])),
+                        ],
+                        instructions.GetValueOrDefault(exercise.ActualExerciseId))),
             ],
             [.. notes.Select(ToView)]);
     }

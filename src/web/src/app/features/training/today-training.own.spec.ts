@@ -2337,3 +2337,75 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
     });
   });
 });
+
+describe('TodayTraining, how to do each exercise of a workout of one’s own (trainee fix plan T7)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  const GOBLET_WORDS = 'Hold the bell at the chest.\nSit between the heels.';
+  const BENCH_WORDS = 'Feet flat.\nBar to the lower chest.';
+
+  it('folds each exercise’s words as the pool reads them under its name, and none for an exercise without words', async () => {
+    const { fixture, host } = await render({
+      today: ownDay(
+        gobletWorkout({
+          exercises: [
+            ownExerciseView({ previousPerformance: LAST_TIME, instructions: GOBLET_WORDS }),
+            deadlift([ownSetView({ performanceId: 'own-set-2' })]),
+          ],
+        }),
+      ),
+    });
+
+    const how = query<HTMLElement>(host, '.workout-exercise app-disclosure.exercise-how');
+    expect(query(host, '.workout-exercise header.exercise-heading').nextElementSibling).toBe(how);
+    await toggleFold(fixture, host, 'How to do it');
+    const words = query<HTMLElement>(how, '.how-text');
+    expect(words.textContent).toBe(GOBLET_WORDS);
+    expect(words.getAttribute('dir')).toBe('auto');
+
+    press(host, 'Next exercise →');
+    await settle(fixture);
+    expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Romanian deadlift']);
+    expect(host.querySelector('app-disclosure.exercise-how')).toBeNull();
+  });
+
+  it('shows the words of an exercise just added from the picker, as the server’s answer reads them', async () => {
+    const bench = (sets: OwnWorkoutSetView[]) =>
+      ownExerciseView({
+        performanceId: 'own-exercise-2',
+        exerciseId: POOL_BENCH_PRESS.id,
+        exerciseName: POOL_BENCH_PRESS.name,
+        position: 2,
+        instructions: BENCH_WORDS,
+        sets,
+      });
+    const addExercise = vi.fn(() =>
+      of(gobletWorkout({ version: 6, exercises: [goblet(), bench([])] })),
+    );
+    const addSet = vi.fn(() =>
+      of(
+        gobletWorkout({
+          version: 7,
+          exercises: [goblet(), bench([ownSetView({ performanceId: 'own-set-9' })])],
+        }),
+      ),
+    );
+    const { fixture, host } = await render({ own: { addExercise, addSet } });
+    expect(host.querySelector('app-disclosure.exercise-how')).toBeNull();
+
+    press(host, 'Add an exercise');
+    await settle(fixture);
+    pick('Add Bench press').click();
+    await settle(fixture);
+    press(sheet(), 'Done');
+    await settle(fixture);
+
+    expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Bench press']);
+    await toggleFold(fixture, host, 'How to do it');
+    expect(query(host, '.workout-exercise .how-text').textContent).toBe(BENCH_WORDS);
+  });
+});

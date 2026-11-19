@@ -112,6 +112,7 @@ internal sealed partial class TrainingApplicationService
             mesocycle.AppendWeeks(preview.GeneratedWeeks);
             dbContext.MesocycleWeeks.AddRange(
                 mesocycle.Weeks.Where(item => !existingWeekIds.Contains(item.Id)));
+            await AddProgramInstructionsAsync(mesocycle, isNew: false, cancellationToken);
             dbContext.ProgressionApplications.Add(ProgressionApplication.Record(
                 tenantContext.TenantId,
                 mesocycle.Id,

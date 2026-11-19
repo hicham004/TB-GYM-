@@ -203,6 +203,8 @@ public sealed partial class GymDbContext(
 
     public DbSet<ExercisePrescriptionMediaSnapshot> ExercisePrescriptionMediaSnapshots => Set<ExercisePrescriptionMediaSnapshot>();
 
+    public DbSet<ProgramExerciseInstruction> ProgramExerciseInstructions => Set<ProgramExerciseInstruction>();
+
     public DbSet<SetPrescription> SetPrescriptions => Set<SetPrescription>();
 
     public DbSet<WorkoutExecution> WorkoutExecutions => Set<WorkoutExecution>();
@@ -1087,6 +1089,7 @@ public sealed partial class GymDbContext(
         RejectAppendOnlyMutations<ProgramEdit>("Program edits are append-only.");
         RejectAppendOnlyMutations<LiftWeightApplication>("Applied weights are append-only.");
         RejectAppendOnlyMutations<MesocycleLifecycleEvent>("Mesocycle lifecycle events are append-only.");
+        RejectAppendOnlyMutations<ProgramExerciseInstruction>("A program's copy of how to do an exercise never changes (TRN-012).");
         RejectAppendOnlyMutations<FoodItemVersion>("Food item versions are immutable.");
         RejectAppendOnlyMutations<CookingFactorRecord>("Cooking factors are versioned and immutable.");
         RejectAppendOnlyMutations<NutritionCalculationSnapshot>("Nutrition calculation snapshots are append-only.");

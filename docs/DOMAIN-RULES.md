@@ -1031,7 +1031,15 @@ reps/load/exertion/completion/note are separate fields. Completed execution and 
 rows cannot be rewritten even when templates or future prescriptions change. A workout of one's own
 (TRN-033) snapshots no prescription: each exercise is its own prescribed one and its sets hold nothing
 prescribed. While it runs, an exercise added by mistake (with its sets) or an exercise's last set may be
-deleted: the only workout rows ever deleted, and never a row of a program's workout.
+deleted: the only workout rows ever deleted, and never a row of a program's workout. Since the trainee fix
+plan's T7 a program also keeps how to do each of its exercises, prescribed and approved swaps alike: Assign
+program and the house's Start copy the library's instructions into `training."ProgramExerciseInstructions"`,
+one append-only row per program and exercise (a row with none when the library had none), and Edit weeks,
+Replace session and Build next block copy only an exercise new to the program, so the first copy wins and a
+later library edit never reaches an assigned program. The client's workout reads the copy of the lift actually
+done, the swapped one's after a swap, on Today, Upcoming and the coach's detail; the player folds it under
+the clip as "How to do it". A workout of one's own holds no copy: it reads the pool's words as they are now,
+as it reads its demos. The migration backfilled running and coming programs; a finished or stopped one shows none.
 
 **TRN-013** Planned and Active are derived from the mesocycle dates in its snapshotted time
 zone. Completed and Cancelled are explicit terminal states. Cancellation requires an audit
@@ -1305,7 +1313,7 @@ answers 404, and with Training closed 403. One unfinished at a time (a partial u
 and it never closes by itself. While the house's library holds no exercise in use (the trainee fix plan's T4a), a start
 answers 409 `exercise_library_empty`, "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back
 soon.", after the unfinished one's answer and before the day's count, with nothing stored. While it runs the client adds exercises in use in the house's pool (LIB-006), each its own prescribed one,
-locked, with its demos read from the pool (MED-017), adds empty sets, logs them through the set route (typed
+locked, with its demos and its instructions read from the pool (MED-017, TRN-012), adds empty sets, logs them through the set route (typed
 weights only, each with its unit, TRN-016), and takes away an exercise with its sets, unless a note names it, or an
 exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). A set ticked done with neither
 reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with

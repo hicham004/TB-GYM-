@@ -71,6 +71,14 @@ rows alone; a program's workout never gains a deletable row, a workout row is ne
 finished workout is frozen. Tables of its own were the other way, at the price of a second copy of
 every read and of the player.
 
+Amended 19 Nov 2026 (trainee fix plan T7, TRN-012): an assigned program also keeps how to do each of
+its exercises, prescribed and approved swaps alike, copied from the library once per program and
+exercise into an append-only row, so a later library edit never reaches it, as no template edit
+reaches the program; a workout of one's own reads the library's words live, as it reads its demos.
+The copy lives beside the snapshot, not in it, so a library edit between an edit's preview and its
+apply never changes the preview's hash. Its migration refuses a revert that would lose or rewrite a
+copy (ADR 0040: a rollback is a forward fix).
+
 Strength max observations are append-only and distinguish tested 1RM, estimated 1RM, and
 coach working max, with date, unit, source, method key/version, and evidence reference. Every
 calculated lift receives a mesocycle working-max snapshot. Phase 3 deliberately performs no
@@ -114,8 +122,9 @@ managed object storage, shared key protection, scanning, and a CDN/private deliv
 ## Database protections
 
 - Tenant-composite foreign keys protect tenant ownership throughout each aggregate graph.
-- Template content, append-only max records/snapshots/notes/progression applications, and
-  completed workout history are protected by PostgreSQL triggers.
+- Template content, append-only max records/snapshots/notes/progression applications, a
+  program's copies of its exercises' instructions, and completed workout history are protected by
+  PostgreSQL triggers.
 - Started/completed session prescriptions and workout snapshots cannot be rewritten.
 - Primary mesocycle overlap is protected against concurrent races by an exclusion constraint.
 - Trigram indexes support tenant-scoped exercise and tag search.

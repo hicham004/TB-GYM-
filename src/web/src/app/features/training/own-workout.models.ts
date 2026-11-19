@@ -46,6 +46,8 @@ export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
         mediaAssetIds: exercise.mediaAssetIds,
         previousPerformance: exercise.previousPerformance,
         weightNote: null,
+        // How to do it, as the pool reads it now (TRN-012, trainee fix plan T7).
+        instructions: exercise.instructions ?? null,
         sets: [...exercise.sets]
           .sort((a, b) => Number(a.position) - Number(b.position))
           .map((set) => ({

@@ -1768,7 +1768,7 @@ Exercise Library + coach media
   -> the coach's own ProgramDraft (autosaved, unchecked shape; TRN-024)
   -> Publish: immutable ProgramTemplateVersion
   -> assignment command + one Training enrollment + explicit start/time zone
-  -> deep TrainingMesocycle snapshot + WorkingMaxSnapshots
+  -> deep TrainingMesocycle snapshot + WorkingMaxSnapshots + ProgramExerciseInstructions (first copy wins)
   -> date-derived Planned/Active or audited Completed/Cancelled lifecycle
   -> published/date/reveal availability
   -> WorkoutExecution prescription snapshot

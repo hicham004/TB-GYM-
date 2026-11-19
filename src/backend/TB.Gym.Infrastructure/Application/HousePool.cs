@@ -47,6 +47,20 @@ internal static class HousePool
         .OrderBy(item => item.DisplayOrder)
         .ThenBy(item => item.MediaAssetId)
         .ToLookup(item => item.ExerciseId);
+
+    /// <summary>
+    /// How to do those of these exercises in use that have words, as the library reads now (TRN-012, the trainee fix
+    /// plan's T7); an archived exercise has none, as its demos close.
+    /// </summary>
+    public static async Task<Dictionary<Guid, string>> InstructionsAsync(
+        GymDbContext dbContext,
+        IReadOnlyCollection<Guid> exerciseIds,
+        CancellationToken cancellationToken) =>
+        (await InUse(dbContext)
+            .Where(item => exerciseIds.Contains(item.Id) && item.Instructions != null)
+            .Select(item => new { item.Id, item.Instructions })
+            .ToListAsync(cancellationToken))
+        .ToDictionary(item => item.Id, item => item.Instructions!);
 }
 
 internal sealed record PoolDemo(Guid ExerciseId, Guid MediaAssetId, int DisplayOrder, MediaSource Source, MediaKind Kind);

@@ -385,6 +385,30 @@ public sealed partial class GymDbContext
             ConfigureTenantEntity(entity);
         });
 
+        // How to do each of a program's exercises (TRN-012, the trainee fix plan's T7): one append-only copy per program
+        // and exercise, the first one winning; null text when the library had none then.
+        builder.Entity<ProgramExerciseInstruction>(entity =>
+        {
+            entity.ToTable("ProgramExerciseInstructions", "training");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Text).HasMaxLength(ProgramExerciseInstruction.MaximumTextLength);
+            entity.HasIndex(item => new { item.TenantId, item.MesocycleId, item.ExerciseId }).IsUnique();
+            entity.HasOne<TrainingMesocycle>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.MesocycleId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Exercise>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ExerciseId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_ProgramExerciseInstructions_Text",
+                "\"Text\" IS NULL OR length(btrim(\"Text\")) > 0"));
+            ConfigureTenantEntity(entity);
+        });
+
         builder.Entity<ExercisePrescriptionAlternative>(entity =>
         {
             entity.ToTable("ExercisePrescriptionAlternatives", "training");

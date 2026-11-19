@@ -1141,6 +1141,10 @@ public sealed record ClientWorkoutView(
     DateTimeOffset? StartedAtUtc = null,
     int? DurationSeconds = null);
 
+/// <param name="Instructions">
+/// How to do the lift actually done, the swapped one after a swap: the program's copy taken when the lift came into it
+/// (TRN-012, the trainee fix plan's T7), so a later library edit never shows; null when it had none.
+/// </param>
 public sealed record ClientExerciseView(
     Guid PrescriptionId,
     Guid? PerformanceId,
@@ -1155,7 +1159,8 @@ public sealed record ClientExerciseView(
     IReadOnlyList<Guid> MediaAssetIds,
     PreviousExercisePerformanceView? PreviousPerformance,
     IReadOnlyList<ClientSetView> Sets,
-    ClientWeightNoteView? WeightNote = null);
+    ClientWeightNoteView? WeightNote = null,
+    string? Instructions = null);
 
 /// <summary>
 /// Why the coach set this lift's weight (notes plan N6c, STR-020): the latest weight a coach applied from where the
@@ -1563,6 +1568,10 @@ public sealed record OwnWorkoutView(
 
 /// <param name="MediaAssetIds">The exercise's demos in the pool that open now (MED-017), in the house's order.</param>
 /// <param name="PreviousPerformance">Last time (TRN-029): the latest earlier day the client did the exercise.</param>
+/// <param name="Instructions">
+/// How to do the exercise as the pool reads it now, as its demos are (MED-017, TRN-012); null when it has none or is no
+/// longer in use.
+/// </param>
 public sealed record OwnWorkoutExerciseView(
     Guid PerformanceId,
     Guid ExerciseId,
@@ -1570,7 +1579,8 @@ public sealed record OwnWorkoutExerciseView(
     int Position,
     IReadOnlyList<Guid> MediaAssetIds,
     PreviousExercisePerformanceView? PreviousPerformance,
-    IReadOnlyList<OwnWorkoutSetView> Sets);
+    IReadOnlyList<OwnWorkoutSetView> Sets,
+    string? Instructions = null);
 
 public sealed record OwnWorkoutSetView(
     Guid PerformanceId,

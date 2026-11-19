@@ -13,6 +13,7 @@ import {
   POOL_BENCH_PRESS,
   POOL_GOBLET_SQUAT,
   POOL_PLANK,
+  POOL_WALKING_LUNGE,
   poolExercise,
   poolPage,
 } from '../../../testing/own-workout-fixtures';
@@ -707,5 +708,142 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
 
     expect(done).toHaveBeenCalledTimes(1);
     expect(chosen).not.toHaveBeenCalled();
+  });
+});
+
+/** Instructions over two lines, and no demo. */
+const POOL_SPLIT_SQUAT = poolExercise('Split squat', {
+  instructions: 'Front foot flat.\nBack knee to the floor.',
+});
+
+/** The info button that opens the row's instructions, by the name a screen reader hears. */
+function howButton(host: ParentNode, name: string): HTMLButtonElement {
+  return query<HTMLButtonElement>(host, `button.how-toggle[aria-label="How to do ${name}"]`);
+}
+
+function rowOf(host: HTMLElement, name: string): HTMLElement {
+  const row = Array.from(host.querySelectorAll<HTMLElement>('li.row')).find(
+    (item) => textOf(item.querySelector('.name')) === name,
+  );
+  if (!row) throw new Error(`No row is named "${name}".`);
+  return row;
+}
+
+describe('PoolPicker, how to do each exercise (trainee fix plan T7)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives a row with instructions an info button beside its button, which opens them under the row, line breaks kept', async () => {
+    const { fixture, host, chosen } = await render({
+      search: () => of(poolPage([POOL_BENCH_PRESS, POOL_SPLIT_SQUAT])),
+    });
+
+    // One info button, the touch size, named for its exercise, closed, and never inside the row's button.
+    expect(host.querySelectorAll('button.how-toggle')).toHaveLength(1);
+    const info = howButton(host, 'Split squat');
+    expect(info.classList).toContain('tb-icon-button--touch');
+    expect(info.getAttribute('type')).toBe('button');
+    expect(info.getAttribute('aria-expanded')).toBe('false');
+    expect(info.getAttribute('aria-controls')).toBeNull();
+    expect(info.closest('button.pick')).toBeNull();
+    const row = rowOf(host, 'Split squat');
+    expect(row.querySelector('.how')).toBeNull();
+
+    info.click();
+    await settle(fixture);
+
+    const words = query<HTMLElement>(row, ':scope > p.how');
+    expect(words.textContent).toBe('Front foot flat.\nBack knee to the floor.');
+    expect(words.getAttribute('dir')).toBe('auto');
+    expect(getComputedStyle(words).whiteSpace).toBe('pre-line');
+    expect(info.getAttribute('aria-expanded')).toBe('true');
+    expect(info.getAttribute('aria-controls')).toBe(words.id);
+    expect(row.lastElementChild).toBe(words);
+    // Opening them adds nothing to the workout.
+    expect(chosen).not.toHaveBeenCalled();
+
+    info.click();
+    await settle(fixture);
+    expect(row.querySelector('.how')).toBeNull();
+    expect(info.getAttribute('aria-expanded')).toBe('false');
+    expect(info.getAttribute('aria-controls')).toBeNull();
+  });
+
+  it('keeps the info button’s place on every row while one listed exercise has instructions, and none otherwise', async () => {
+    const { fixture, host } = await render({
+      search: (asked) =>
+        of(
+          asked?.skip
+            ? poolPage([POOL_SPLIT_SQUAT], 3)
+            : poolPage([POOL_BENCH_PRESS, POOL_PLANK], 3),
+        ),
+    });
+
+    // No instructions listed: no place, each card still ending on its button (T6).
+    expect(host.querySelector('.how-slot')).toBeNull();
+    for (const item of host.querySelectorAll<HTMLElement>('li.row')) {
+      expect(item.lastElementChild).toBe(query(item, 'button.pick'));
+    }
+
+    press(host, 'Show more exercises');
+    await settle(fixture);
+    const rows = Array.from(host.querySelectorAll<HTMLElement>('li.row'));
+    expect(rows).toHaveLength(3);
+    for (const item of rows) {
+      expect(query(item, 'button.pick').nextElementSibling?.classList).toContain('how-slot');
+    }
+    expect(query(rowOf(host, 'Bench press'), ':scope > .how-slot').children).toHaveLength(0);
+    expect(howButton(rowOf(host, 'Split squat'), 'Split squat')).toBeTruthy();
+    // Show more still hands focus to the first new row's own button.
+    expect(document.activeElement).toBe(pick(host, 'Add Split squat'));
+  });
+
+  it('puts the info button between the row’s button and its demo, and keeps several open at once', async () => {
+    const { fixture, host } = await render({
+      search: () => of(poolPage([POOL_SPLIT_SQUAT, POOL_WALKING_LUNGE])),
+    });
+
+    const lunge = rowOf(host, 'Walking lunge');
+    expect(Array.from(lunge.children).map((child) => child.className.split(' ')[0])).toEqual([
+      'pick',
+      'how-slot',
+      'demo-slot',
+    ]);
+
+    howButton(host, 'Split squat').click();
+    howButton(host, 'Walking lunge').click();
+    await settle(fixture);
+
+    expect(textOf(query(rowOf(host, 'Split squat'), ':scope > p.how'))).toBe(
+      'Front foot flat. Back knee to the floor.',
+    );
+    expect(query<HTMLElement>(lunge, ':scope > p.how').textContent).toBe(
+      'Step forward and lower the back knee.\nPush through the front heel to stand.',
+    );
+    expect(lunge.lastElementChild?.classList).toContain('how');
+  });
+
+  it('draws instructions as text, never as markup', async () => {
+    const { fixture, host } = await render({
+      search: () =>
+        of(
+          poolPage([
+            poolExercise('Marked squat', {
+              instructions: '<b>Brace</b> <img src="x" onerror="alert(1)"> then sit.',
+            }),
+          ]),
+        ),
+    });
+
+    howButton(host, 'Marked squat').click();
+    await settle(fixture);
+
+    const words = query<HTMLElement>(host, 'p.how');
+    expect(words.textContent).toBe('<b>Brace</b> <img src="x" onerror="alert(1)"> then sit.');
+    expect(words.querySelector('b, img')).toBeNull();
   });
 });

@@ -1415,6 +1415,11 @@ export class TodayTraining implements HoldsUnsavedWork {
       : null;
   }
 
+  /** How to do the lift shown (trainee fix plan T7): its words, or none, which draws no fold. */
+  protected howToDo(exercise: ClientExerciseView): string | null {
+    return exercise.instructions?.trim() || null;
+  }
+
   protected previousSet(exercise: ClientExerciseView, set: ClientSetView) {
     return previousSetFor(exercise, set);
   }

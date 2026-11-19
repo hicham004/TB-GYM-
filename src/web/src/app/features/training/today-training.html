@@ -294,6 +294,16 @@
                       [exerciseName]="exercise.actualExerciseName"
                     />
                   }
+                  <!-- How to do it (trainee fix plan T7, TRN-012), under the clip: the words of the lift
+                       actually done, the swapped one's after a swap, as the program kept them, or as the
+                       library reads now in a workout of one's own. Text, its line breaks kept; none, no fold. -->
+                  @if (howToDo(exercise); as how) {
+                    <app-disclosure class="exercise-how" label="How to do it" i18n-label>
+                      <ng-template appDisclosureContent>
+                        <p class="how-text" dir="auto">{{ how }}</p>
+                      </ng-template>
+                    </app-disclosure>
+                  }
                   @if (exercise.coachNotes) {
                     <p class="coach-note" dir="auto">{{ exercise.coachNotes }}</p>
                   }

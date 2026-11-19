@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type { PoolExerciseView } from '../../core/api/generated';
-import { Button } from '../../ui/button';
+import { Button, IconButton } from '../../ui/button';
 import { Icon } from '../../ui/icon';
 import { ModalFooter } from '../../ui/modal-footer';
 import { LIBRARY_SEARCH_PAUSE, PagedSearch, type SearchPage } from '../../ui/paged-search';
@@ -33,12 +33,22 @@ const PAGE = 50;
  * (LIB-006), searched as the coach's library is, a page at a time, each exercise with its demo (MED-017).
  * An uploaded video loops beside its row like a GIF and a picture stays a picture (notes plan N9b4), as
  * thumbnails the list's one pause holds; a YouTube or Vimeo link keeps its button, which opens it on
- * its site. A press adds the exercise; the picker stays open for the next. It reads only; the server
- * decides what may be added (TRN-033).
+ * its site. An exercise with instructions has an info button beside it that opens them under its row
+ * (trainee fix plan T7). A press adds the exercise; the picker stays open for the next. It reads only;
+ * the server decides what may be added (TRN-033).
  */
 @Component({
   selector: 'app-pool-picker',
-  imports: [Button, DemoClip, DemoClipsToggle, ExerciseDemo, Icon, ModalFooter, Skeleton],
+  imports: [
+    Button,
+    DemoClip,
+    DemoClipsToggle,
+    ExerciseDemo,
+    Icon,
+    IconButton,
+    ModalFooter,
+    Skeleton,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pool-picker.html',
   styleUrl: './pool-picker.scss',
@@ -105,6 +115,7 @@ export class PoolPicker {
         demos,
         ids: demos.map((demo) => demo.id),
         shown: chosenDemo(demos)?.kind ?? null,
+        how: exercise.instructions?.trim() || null,
       };
     }),
   );
@@ -113,6 +124,16 @@ export class PoolPicker {
    * list with none draws its cards to the sheet's edge (trainee fix plan T6, V1).
    */
   protected readonly hasDemos = computed(() => this.rows().some((row) => row.shown !== null));
+  /**
+   * Some listed row has instructions: only then does every row keep the info button's place, so the
+   * cards and their marks line up with one or without (trainee fix plan T7).
+   */
+  protected readonly hasHow = computed(() => this.rows().some((row) => row.how !== null));
+  /**
+   * The exercises whose instructions are open, by id: several may be, so opening one never closes
+   * another and moves the rows under the person's finger.
+   */
+  private readonly opened = signal<ReadonlySet<string>>(new Set());
   /** A listed row's clip loops: the list then offers the one pause its thumbnails share (WCAG 2.2.2). */
   protected readonly looping = computed(() => this.rows().some((row) => row.shown === 'Video'));
   protected readonly noMatch = computed(
@@ -171,6 +192,25 @@ export class PoolPicker {
   /** "Added", or how many times when more than once, so a second add is seen as well as heard. */
   protected addedCount(exercise: PoolExerciseView): number {
     return this.added().get(exercise.id) ?? 0;
+  }
+
+  protected isOpen(exercise: PoolExerciseView): boolean {
+    return this.opened().has(exercise.id);
+  }
+
+  protected toggleHow(exercise: PoolExerciseView): void {
+    const opened = new Set(this.opened());
+    if (!opened.delete(exercise.id)) opened.add(exercise.id);
+    this.opened.set(opened);
+  }
+
+  /** "How to do Back Squat": the info button's name, which says whose instructions it opens. */
+  protected howLabel(exercise: PoolExerciseView): string {
+    return $localize`How to do ${exercise.name}:exercise:`;
+  }
+
+  protected howId(exercise: PoolExerciseView): string {
+    return `picker-how-${exercise.id}`;
   }
 
   protected addLabel(exercise: PoolExerciseView): string {

@@ -61,7 +61,13 @@
   <ul class="items" role="list" [attr.aria-busy]="list.searching() || null">
     @for (row of rows(); track row.exercise.id) {
       @let count = addedCount(row.exercise);
-      <li class="row">
+      @let open = isOpen(row.exercise);
+      <li
+        class="row"
+        [class.with-how]="hasHow()"
+        [class.with-demo]="hasDemos()"
+        [class.how-open]="open && !!row.how"
+      >
         <button
           type="button"
           class="pick"
@@ -88,6 +94,27 @@
             <span class="add" aria-hidden="true"><app-icon name="plus" /></span>
           }
         </button>
+        <!-- How to do it (trainee fix plan T7): an info button beside the row's button, never inside
+             it, that opens the exercise's instructions under the row. Its place is kept on every row
+             while some listed exercise has instructions, so the cards line up. -->
+        @if (hasHow()) {
+          <div class="how-slot">
+            @if (row.how) {
+              <button
+                appIconButton
+                type="button"
+                size="touch"
+                class="how-toggle"
+                [label]="howLabel(row.exercise)"
+                [attr.aria-expanded]="open"
+                [attr.aria-controls]="open ? howId(row.exercise) : null"
+                (click)="toggleHow(row.exercise)"
+              >
+                <app-icon name="info" />
+              </button>
+            }
+          </div>
+        }
         <!-- Beside the row's button, never inside it: an upload loops there as a square thumbnail
              (notes plan N9b4), a link keeps its button, which opens it on its site. The place is
              kept only while some listed exercise has a demo (T6, V1). -->
@@ -109,6 +136,10 @@
               />
             }
           </div>
+        }
+        @if (row.how && open) {
+          <!-- TB Gym's words as typed: text, never markup, its line breaks kept. -->
+          <p class="how" dir="auto" [id]="howId(row.exercise)">{{ row.how }}</p>
         }
       </li>
     }

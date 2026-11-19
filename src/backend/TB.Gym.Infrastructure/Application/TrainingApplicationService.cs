@@ -366,8 +366,9 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
     }
 
     /// <summary>
-    /// Adds a client's program, its first maxes and its Assigned event to the context, unsaved: the snapshot of a
-    /// published version both Assign program and a trainee's Start make (TRN-001, TRN-003, TRN-034).
+    /// Adds a client's program, its first maxes, its copy of how to do each exercise and its Assigned event to the
+    /// context, unsaved: the snapshot of a published version both Assign program and a trainee's Start make (TRN-001,
+    /// TRN-003, TRN-012, TRN-034).
     /// </summary>
     private async Task<(TrainingMesocycle Mesocycle, string TimeZoneId)> AddMesocycleSnapshotAsync(
         Guid clientProfileId,
@@ -422,6 +423,7 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
 
         dbContext.MesocycleWorkingMaxSnapshots.AddRange(workingMaxes.Values);
         dbContext.TrainingMesocycles.Add(mesocycle);
+        await AddProgramInstructionsAsync(mesocycle, isNew: true, cancellationToken);
         dbContext.MesocycleLifecycleEvents.Add(MesocycleLifecycleEvent.Record(
             tenantContext.TenantId,
             mesocycle.Id,
@@ -631,6 +633,7 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
             var visibleBefore = await ClientVisibleWeeksAsync(mesocycle, cancellationToken);
             mesocycle.ReplaceFutureSession(sessionId, calculated);
             dbContext.ExercisePrescriptions.AddRange(session.Exercises);
+            await AddProgramInstructionsAsync(mesocycle, isNew: false, cancellationToken);
             await QueueClientWeekNoticesAsync(mesocycle, visibleBefore, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
             return SuccessMesocycle(await ToViewAsync(mesocycle, cancellationToken));
@@ -645,6 +648,11 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
         }
         catch (DbUpdateConcurrencyException)
         {
+            return ConcurrencyConflict();
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            // Two changes at once each copied how to do a lift new to the program (TRN-012): the other one won.
             return ConcurrencyConflict();
         }
     }

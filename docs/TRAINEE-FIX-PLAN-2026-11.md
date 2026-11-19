@@ -934,6 +934,20 @@ workout (section 5).
 assignment does not reach the program; a swap's text; wrong tenant; `TenancyModelInvariantTests`. Web:
 `pool-picker.spec.ts`, `today-training.own.spec.ts`, `today-training.interaction.spec.ts`.
 
+**As built, T7** (19 November 2026), for later rows. The copy is `ProgramExerciseInstruction` (Training module;
+`training."ProgramExerciseInstructions"`, unique on tenant, program and exercise, nullable `Text`, a check against blank
+words, an append-only trigger and EF guard). `AddProgramInstructionsAsync(mesocycle, isNew)` in
+`TrainingApplicationService.Instructions.cs` copies every lift and approved swap the program holds no copy of; it is
+called by `AddMesocycleSnapshotAsync` (Assign program, the house's Start), `ApplyProgramEditAsync`,
+`ReplaceSessionAsync` (which now answers a unique clash with 409) and `ApplyProgressionAsync`, so a row that adds
+another way to bring a lift into a program calls it too. Reads go through `ReadProgramInstructionsAsync` (one query a
+read) keyed by program and the lift actually done; a workout of one's own reads `HousePool.InstructionsAsync`. Both
+views carry `instructions` as an optional field. The migration refuses its own revert while a copy exists that its
+backfill would not rebuild as it is. On screen the player's fold is `app-disclosure.exercise-how` (`howToDo()`,
+`.how-text`, styles in `today-training-clip.scss`); the picker's `hasHow()`, `opened`, `.how-slot`, `.how-toggle` and
+`p.how`, and its rows' `with-how`, `with-demo` and `how-open` classes drive a container query (`picker-items`, under
+15rem) that stacks the info button over the thumbnail beside the card.
+
 ### T8 · The day a workout was done, and what comes next
 
 **Fixes** SR1, SR2, E23, X2. Changes every coaching space: a session done late shows the day it was done.
@@ -2549,6 +2563,24 @@ Rows add their lines here: the row, the question, what was built, the other way,
   until the next visit. The other way: read those too. Recommendation: keep for now, and read the plan's ending again
   with T13, which tells the trainee about their plan.
 
+- **T7 · a lift with no words when the program was given keeps none.** The row says the first copy wins. Built: the
+  program keeps a copy of every lift it holds, a copy with no words too, so a coach who writes a lift's instructions
+  after the program was given does not reach that program; the next program given copies them. The other way: let a
+  lift's first words in when its copy holds none. Recommendation: keep for now, and add a coach's "update how-to" on
+  the program with T16 or later if coaches ask.
+- **T7 · which programs got a copy when T7 shipped.** Built: programs running or still to come (not finished or
+  stopped, ending after today in their own calendar) were given the library's words as they read that day, which no
+  client had seen before; a finished, stopped or ended program got none and shows no fold. The other way: every
+  program, finished ones too. Recommendation: keep.
+- **T7 · the picker's info button.** Built: while one listed exercise has instructions, every row keeps the 48 px
+  place, so the cards line up; several rows may be open at once, so opening one never moves the rows under the
+  finger; under large text on a phone the button and the thumbnail stack beside the card, the button first, so the
+  card keeps its width. The other way: the place only on rows with words, one open at a time. Recommendation: keep.
+- **T7 · the exercise editor's line under "How to do it".** It says "Clients read this in their workout, beside the
+  demo.", which is now true for programs given after an edit, but a coach is not told that programs already given keep
+  the words they had. The row does not change coaches' words, so it was left as it is. The other way: add "Programs
+  already given keep the words they had." Recommendation: add it, one line, with the next row that touches the
+  exercise sheet.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

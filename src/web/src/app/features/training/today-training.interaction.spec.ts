@@ -3308,3 +3308,127 @@ describe('TodayTraining on every phone (trainee fix plan T5b)', () => {
     });
   });
 });
+
+describe('TodayTraining, how to do each lift (trainee fix plan T7, TRN-012)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  const SQUAT_WORDS = 'Brace before you unrack.\nSit between the hips.\nDrive the floor away.';
+  const GOBLET_WORDS = 'Hold the bell at the chest.\nSit between the heels.';
+
+  /** Lower A: Back squat with a clip and its words, then Walking lunge with neither. */
+  function howDay(status: ClientWorkoutView['status'] = 'InProgress'): ClientTrainingDayResult {
+    return day({
+      workouts: [
+        workout({
+          status,
+          exercises: [
+            exercise({ mediaAssetIds: ['clip-squat'], instructions: SQUAT_WORDS }),
+            exercise({
+              prescriptionId: 'prescription-2',
+              performanceId: 'exercise-performance-2',
+              prescribedExerciseId: 'exercise-2',
+              prescribedExerciseName: 'Walking lunge',
+              actualExerciseId: 'exercise-2',
+              actualExerciseName: 'Walking lunge',
+              instructions: null,
+              sets: [set({ prescriptionId: 'prescription-3', performanceId: 'performance-3' })],
+            }),
+          ],
+        }),
+      ],
+    });
+  }
+
+  it('folds the lift’s words under its clip, kept closed until opened, line breaks kept, and none for a lift without words', async () => {
+    const batch = vi.fn(() => of({ items: [] }));
+    const { fixture, host } = await render({ createMediaAccessBatch: batch }, howDay());
+
+    const clip = query<HTMLElement>(host, '.workout-exercise app-demo-clip.exercise-clip');
+    const how = query<HTMLElement>(host, '.workout-exercise app-disclosure.exercise-how');
+    expect(clip.nextElementSibling).toBe(how);
+    expect(
+      how.compareDocumentPosition(query(host, '.set-card')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The kit's fold, closed, its words made only once it opens; it names no lift of its own.
+    expect(fold(host, 'How to do it').open).toBe(false);
+    expect(how.querySelector('.how-text')).toBeNull();
+    expect(how.querySelector('[aria-label]')).toBeNull();
+
+    await toggleFold(fixture, host, 'How to do it');
+
+    const words = query<HTMLElement>(how, '.how-text');
+    expect(words.textContent).toBe(SQUAT_WORDS);
+    expect(words.getAttribute('dir')).toBe('auto');
+    expect(getComputedStyle(words).whiteSpace).toBe('pre-line');
+
+    press(host, 'Next exercise →');
+    await settle(fixture);
+    expect(textOf(query(host, '.workout-exercise h2'))).toBe('Walking lunge');
+    expect(host.querySelector('app-disclosure.exercise-how')).toBeNull();
+    expect(host.textContent).not.toContain('How to do it');
+  });
+
+  it('reads the swapped lift’s words once the exercise is swapped, the fold then right under its name', async () => {
+    const squat = (swapped: boolean) =>
+      day({
+        workouts: [
+          workout({
+            exercises: [
+              exercise({
+                mediaAssetIds: ['clip-squat'],
+                modificationPolicy: 'CoachApprovedSwap',
+                alternatives: [{ exerciseId: 'exercise-2', name: 'Goblet squat' }],
+                instructions: swapped ? GOBLET_WORDS : SQUAT_WORDS,
+                ...(swapped
+                  ? {
+                      wasSubstituted: true,
+                      actualExerciseId: 'exercise-2',
+                      actualExerciseName: 'Goblet squat',
+                    }
+                  : {}),
+              }),
+            ],
+          }),
+        ],
+      });
+    let swapped = false;
+    const { fixture, host } = await render(
+      {
+        createMediaAccessBatch: vi.fn(() => of({ items: [] })),
+        getMyTrainingToday: vi.fn(() => of(squat(swapped))),
+      },
+      squat(false),
+    );
+    await toggleFold(fixture, host, 'How to do it');
+    expect(query(host, '.workout-exercise .how-text').textContent).toBe(SQUAT_WORDS);
+
+    swapped = true;
+    press(host, 'Swap exercise');
+    await settle(fixture);
+    press(menuList(), 'Goblet squat');
+    await settle(fixture);
+
+    // No clip after a swap (the demos stay the prescribed lift's): the fold follows the name, and the
+    // words are the swapped lift's, as the server read them again.
+    expect(textOf(query(host, '.workout-exercise h2'))).toBe('Goblet squat');
+    expect(host.querySelector('app-demo-clip')).toBeNull();
+    const how = query<HTMLElement>(host, '.workout-exercise app-disclosure.exercise-how');
+    expect(query(host, '.workout-exercise header.exercise-heading').nextElementSibling).toBe(how);
+    await toggleFold(fixture, host, 'How to do it');
+    expect(query(how, '.how-text').textContent).toBe(GOBLET_WORDS);
+  });
+
+  it('keeps the fold on a finished workout, which is only read', async () => {
+    const { fixture, host } = await render(
+      { createMediaAccessBatch: vi.fn(() => of({ items: [] })) },
+      howDay('Completed'),
+    );
+
+    await toggleFold(fixture, host, 'How to do it');
+    expect(query(host, '.workout-exercise .how-text').textContent).toBe(SQUAT_WORDS);
+  });
+});

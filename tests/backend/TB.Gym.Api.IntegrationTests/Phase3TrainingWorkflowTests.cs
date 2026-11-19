@@ -681,13 +681,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         HttpClient coach,
         string name,
         Guid[] alternatives,
-        Guid[] mediaIds)
+        Guid[] mediaIds,
+        string? instructions = "Use controlled technique.")
     {
         await RefreshCsrfAsync(coach);
         var response = await coach.PostAsJsonAsync("/api/exercises/", new
         {
             name,
-            instructions = "Use controlled technique.",
+            instructions,
             equipment = "Barbell",
             movementPattern = "Squat",
             classification = "Strength",

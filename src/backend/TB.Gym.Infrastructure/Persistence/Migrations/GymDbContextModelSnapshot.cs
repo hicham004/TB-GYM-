@@ -11743,6 +11743,62 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TB.Gym.Modules.Training.ProgramExerciseInstruction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MesocycleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "ExerciseId");
+
+                    b.HasIndex("TenantId", "MesocycleId", "ExerciseId")
+                        .IsUnique();
+
+                    b.ToTable("ProgramExerciseInstructions", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProgramExerciseInstructions_Text", "\"Text\" IS NULL OR length(btrim(\"Text\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("TB.Gym.Modules.Training.ProgramTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -15463,6 +15519,23 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TB.Gym.Modules.Training.ProgramEdit", b =>
                 {
+                    b.HasOne("TB.Gym.Modules.Training.TrainingMesocycle", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "MesocycleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Training.ProgramExerciseInstruction", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.ExerciseLibrary.Exercise", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExerciseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("TB.Gym.Modules.Training.TrainingMesocycle", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "MesocycleId")
