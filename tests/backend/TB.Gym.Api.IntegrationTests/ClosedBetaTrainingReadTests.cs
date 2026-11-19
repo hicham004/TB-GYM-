@@ -35,17 +35,15 @@ public sealed partial class Phase3TrainingWorkflowTests
                 isCompleted = true, clientNote = (string?)null, version = first.Version });
         await AssertStatusAsync(saved, HttpStatusCode.OK);
         var savedSet = await ReadSlicePayloadAsync<WorkoutSetSaveView>(saved);
-        Assert.IsTrue(savedSet.IsPersonalRecord);
-        Assert.AreEqual(1, savedSet.PersonalRecordRuleVersion);
+        Assert.IsFalse(savedSet.IsPersonalRecord, "The first workout of the lift is its starting line.");
+        Assert.AreEqual(("StrengthRecords", 2), (savedSet.PersonalRecordRuleKey, savedSet.PersonalRecordRuleVersion));
         await RefreshCsrfAsync(client);
         var complete = await client.PostAsJsonAsync($"/api/training/me/workouts/{first.Id}/complete",
             new { version = savedSet.ExecutionVersion });
         await AssertStatusAsync(complete, HttpStatusCode.OK);
         var firstFinish = await ReadSlicePayloadAsync<WorkoutExecutionView>(complete);
         Assert.IsNotNull(firstFinish.FinishSummary);
-        Assert.HasCount(1, firstFinish.FinishSummary.PersonalRecords);
-        Assert.AreEqual("ExactRepsLoad", firstFinish.FinishSummary.PersonalRecords[0].RuleKey);
-        Assert.AreEqual(1, firstFinish.FinishSummary.PersonalRecords[0].RuleVersion);
+        Assert.IsEmpty(firstFinish.FinishSummary.PersonalRecords);
         Assert.AreEqual(400m, firstFinish.FinishSummary.Volume.Single().LoadTimesRepetitions);
 
         RequiredTestClock.Advance(TimeSpan.FromDays(7));
@@ -71,7 +69,9 @@ public sealed partial class Phase3TrainingWorkflowTests
                 isCompleted = true, clientNote = (string?)null, version = second.Version });
         await AssertStatusAsync(saved, HttpStatusCode.OK);
         savedSet = await ReadSlicePayloadAsync<WorkoutSetSaveView>(saved);
-        Assert.IsTrue(savedSet.IsPersonalRecord);
+        Assert.AreEqual(
+            (true, (WorkoutRecordKind?)WorkoutRecordKind.StrongestSet, (decimal?)99.167m),
+            (savedSet.IsPersonalRecord, savedSet.RecordKind, savedSet.EstimatedMax));
         await RefreshCsrfAsync(client);
         complete = await client.PostAsJsonAsync($"/api/training/me/workouts/{second.Id}/complete",
             new { version = savedSet.ExecutionVersion });
@@ -81,7 +81,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(1, finish.FinishSummary.CompletedSetCount);
         Assert.AreEqual(1, finish.FinishSummary.TotalSetCount);
         Assert.HasCount(1, finish.FinishSummary.PersonalRecords);
-        Assert.AreEqual(85m, finish.FinishSummary.PersonalRecords[0].Load);
+        var finishRecord = finish.FinishSummary.PersonalRecords[0];
+        Assert.AreEqual(
+            ((decimal?)85m, WorkoutRecordKind.StrongestSet, (decimal?)99.167m, "StrengthRecords", 2),
+            (finishRecord.Load, finishRecord.Kind, finishRecord.EstimatedMax, finishRecord.RuleKey, finishRecord.RuleVersion));
         var records = await ReadSliceAsync<ClientPersonalRecordsResult>(client,
             "/api/training/me/personal-records");
         Assert.IsTrue(records.IsAllowed);

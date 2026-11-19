@@ -381,21 +381,20 @@ public sealed class N9b2OwnWorkoutDomainTests
         workout.RecordSetActual(squatSets[0].Id, 5, 100m, TrainingLoadUnit.Kilogram, null, isCompleted: true, null);
         workout.RecordSetActual(squatSets[1].Id, 5, 120m, TrainingLoadUnit.Kilogram, null, isCompleted: false, null);
 
-        var inOrder = WorkoutPersonalRecordRule.CompletedSetsInOrder(workout);
+        var inOrder = StrengthRecords.CompletedSetsInOrder(workout);
         CollectionAssert.AreEqual(
             new[] { squatSets[0].Id, squatSets[2].Id, holdSet.Id },
             inOrder.Select(set => set.SetId).ToArray());
         Assert.AreEqual(new PerformedSet(squatSets[0].Id, SquatId, 5, 100m, TrainingLoadUnit.Kilogram, true), inOrder[0]);
         Assert.AreEqual(new PerformedSet(holdSet.Id, HoldId, 30, null, null, true), inOrder[2]);
 
-        // Against an earlier best of 102.5 kg for five, only the 105 kg set is a record; with none, both squat sets are.
+        // Against an earlier best of 102.5 kg for five (119.583), only the 105 kg set (122.500) is a record, and the first
+        // hold starts its line; with nothing earlier the workout is the starting line and marks nothing (T12a).
         var earlier = new[] { new PerformedSet(Guid.NewGuid(), SquatId, 5, 102.5m, TrainingLoadUnit.Kilogram, true) };
-        CollectionAssert.AreEqual(new[] { squatSets[2].Id }, WorkoutPersonalRecordRule.RecordSetIds(inOrder, earlier).ToArray());
         CollectionAssert.AreEqual(
-            new[] { squatSets[0].Id, squatSets[2].Id },
-            WorkoutPersonalRecordRule.RecordSetIds(inOrder, Array.Empty<PerformedSet>()).ToArray());
-        Assert.IsTrue(WorkoutPersonalRecordRule.IsRecordSet(squatSets[2].Id, inOrder, earlier));
-        Assert.IsFalse(WorkoutPersonalRecordRule.IsRecordSet(squatSets[1].Id, inOrder, earlier));
+            new[] { new SetRecord(squatSets[2].Id, WorkoutRecordKind.StrongestSet, 122.5m) },
+            StrengthRecords.Of(inOrder, earlier).ToArray());
+        Assert.IsEmpty(StrengthRecords.Of(inOrder, Array.Empty<PerformedSet>()));
     }
 
     /// <summary>TRN-033: a workout started from a finished one gives each exercise the sets done there, at least one and at most twenty.</summary>

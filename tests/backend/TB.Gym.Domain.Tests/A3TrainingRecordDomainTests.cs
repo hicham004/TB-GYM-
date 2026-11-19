@@ -7,7 +7,7 @@ namespace TB.Gym.Domain.Tests;
 /// <summary>
 /// Audit batch A3: the training rules that protect the record. A set logged under a lift stays that lift's
 /// (CLIENT-2), a swapped session keeps its day (TRAIN-3), the set save and the finish summary read records by one
-/// rule (BEA-4), a weight that rounds to nothing is a refusal of the set's numbers (BEA-10), and a logged set's
+/// rule (BEA-4; `StrengthRecords` v2 since T12a), a weight that rounds to nothing is a refusal of the set's numbers (BEA-10), and a logged set's
 /// max is read on the RTS chart when it carries an RPE the chart covers (TRAIN-4).
 /// </summary>
 [TestClass]
@@ -89,20 +89,52 @@ public sealed class A3TrainingRecordDomainTests
         var backOff = execution.Exercises.Single(item => item.Position == 1).Sets.First();
         execution.RecordSetActual(top.Id, 8, 20m, TrainingLoadUnit.Kilogram, 9m, true, null);
         execution.RecordSetActual(backOff.Id, 8, 15m, TrainingLoadUnit.Kilogram, 7m, true, null);
-        var inOrder = WorkoutPersonalRecordRule.CompletedSetsInOrder(execution);
+        var inOrder = StrengthRecords.CompletedSetsInOrder(execution);
         PerformedSet[] earlier = [new(Guid.NewGuid(), SplitSquatId, 8, 12.5m, TrainingLoadUnit.Kilogram, true)];
 
         CollectionAssert.AreEqual(new[] { top.Id, backOff.Id }, inOrder.Select(item => item.SetId).ToArray());
-        CollectionAssert.AreEqual(new[] { top.Id }, WorkoutPersonalRecordRule.RecordSetIds(inOrder, earlier).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { new SetRecord(top.Id, WorkoutRecordKind.StrongestSet, 25.333m) },
+            StrengthRecords.Of(inOrder, earlier).ToArray());
 
-        // The set save asks the same question of each set, and gets the same answer.
-        Assert.IsTrue(WorkoutPersonalRecordRule.IsRecordSet(top.Id, inOrder, earlier));
-        Assert.IsFalse(WorkoutPersonalRecordRule.IsRecordSet(backOff.Id, inOrder, earlier));
+        // The set save asks the same question of the lift's sets, and gets the same answer for each.
+        Assert.IsNotNull(RecordOf(top.Id, inOrder, earlier));
+        Assert.IsNull(RecordOf(backOff.Id, inOrder, earlier));
 
         // A set not done is not read at all.
         execution.RecordSetActual(backOff.Id, 8, 25m, TrainingLoadUnit.Kilogram, 9m, false, null);
-        Assert.IsFalse(WorkoutPersonalRecordRule.IsRecordSet(
-            backOff.Id, WorkoutPersonalRecordRule.CompletedSetsInOrder(execution), earlier));
+        Assert.IsNull(RecordOf(backOff.Id, StrengthRecords.CompletedSetsInOrder(execution), earlier));
+    }
+
+    [TestMethod]
+    public void ASetLoggedUnderASwappedLiftCountsOnTheLiftDone()
+    {
+        // Walking Lunge was swapped in for the split squat: its sets are read as lunges, against the lunges before.
+        var execution = Start(Session("Lower B", 0, Exercise(SplitSquatId, "Bulgarian Split Squat", 0, LungeId)));
+        var exercise = execution.Exercises.Single();
+        execution.SelectActuallyPerformedExercise(exercise.Id, LungeId, "Walking Lunge");
+        var set = exercise.Sets.First();
+        execution.RecordSetActual(set.Id, 8, 20m, TrainingLoadUnit.Kilogram, 8m, true, null);
+        var inOrder = StrengthRecords.CompletedSetsInOrder(execution);
+        Assert.AreEqual(LungeId, inOrder.Single().ExerciseId);
+
+        // Heavier split squats before do not speak for the lunge; a lighter lunge before makes this one a PR.
+        PerformedSet[] squats = [new(Guid.NewGuid(), SplitSquatId, 8, 40m, TrainingLoadUnit.Kilogram, true)];
+        Assert.IsNull(RecordOf(set.Id, inOrder, squats), "The first lunges start their line.");
+        PerformedSet[] lunges = [.. squats, new(Guid.NewGuid(), LungeId, 8, 15m, TrainingLoadUnit.Kilogram, true)];
+        Assert.AreEqual(new SetRecord(set.Id, WorkoutRecordKind.StrongestSet, 25.333m), RecordOf(set.Id, inOrder, lunges));
+    }
+
+    /// <summary>The set save's answer for one set: the workout's sets of that set's lift, read in order.</summary>
+    private static SetRecord? RecordOf(Guid setId, IReadOnlyList<PerformedSet> inOrder, IEnumerable<PerformedSet> earlier)
+    {
+        if (inOrder.SingleOrDefault(item => item.SetId == setId) is not { } set)
+        {
+            return null;
+        }
+
+        return StrengthRecords.Of(inOrder.Where(item => item.ExerciseId == set.ExerciseId), earlier)
+            .SingleOrDefault(item => item.SetId == setId);
     }
 
     [TestMethod]

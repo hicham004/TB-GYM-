@@ -81,9 +81,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var workout = view.Activity[1];
         Assert.AreEqual((mayaId, workoutId, "Squat day 1"), (workout.Client.ClientProfileId, workout.SubjectId, workout.Title));
         Assert.IsNotNull(workout.DurationSeconds);
-        var record = workout.PersonalRecords.Single();
-        Assert.AreEqual(("Scenario squat", 5, 80m, CoachActivityLoadUnit.Kilogram),
-            (record.ExerciseName, record.Repetitions, record.Load, record.Unit));
+        Assert.IsEmpty(workout.PersonalRecords, "Maya's first workout of the lift is its starting line.");
         Assert.AreEqual(("Weekly check-in", checkIn.AssignmentId), (view.Activity[0].Title, view.Activity[0].SubjectId));
 
         var list = await ReadSliceAsync<ClientOverviewView>(coach, ClientOverviewUrl);

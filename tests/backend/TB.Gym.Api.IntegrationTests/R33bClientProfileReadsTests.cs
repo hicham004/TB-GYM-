@@ -42,10 +42,12 @@ public sealed partial class Phase3TrainingWorkflowTests
         var own = await ReadSliceAsync<ClientPersonalRecordsResult>(maya, "/api/training/me/personal-records");
         Assert.IsTrue(seen.IsAllowed);
         var record = seen.Items.Single();
-        Assert.AreEqual(("Scenario squat", 5, 85m, TrainingLoadUnit.Kilogram, today.AddDays(7)),
-            (record.ExerciseName, record.Repetitions, record.Load, record.Unit, record.Date));
         Assert.AreEqual(
-            (WorkoutPersonalRecordRule.Key, WorkoutPersonalRecordRule.Version),
+            ("Scenario squat", WorkoutRecordKind.StrongestSet, 5, (decimal?)85m, (TrainingLoadUnit?)TrainingLoadUnit.Kilogram,
+                today.AddDays(7), (decimal?)99.167m),
+            (record.ExerciseName, record.Kind, record.Repetitions, record.Load, record.Unit, record.Date, record.EstimatedMax));
+        Assert.AreEqual(
+            (StrengthRecords.Key, StrengthRecords.Version),
             (record.RuleKey, record.RuleVersion));
         Assert.AreEqual(own.Items.Single(), record, "The coach and the client read one list by one rule.");
     }

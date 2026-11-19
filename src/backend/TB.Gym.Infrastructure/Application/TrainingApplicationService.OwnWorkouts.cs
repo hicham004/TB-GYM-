@@ -659,6 +659,7 @@ internal sealed partial class TrainingApplicationService
         WorkoutExecution execution,
         uint version,
         string? name,
+        RecordReader reader,
         CancellationToken cancellationToken)
     {
         try
@@ -686,7 +687,7 @@ internal sealed partial class TrainingApplicationService
         }
 
         // Its records count as a program's workout's do (TRN-019), so the finish summary is the share card's source too.
-        return SuccessWorkout(execution, await BuildFinishSummaryAsync(execution, cancellationToken));
+        return SuccessWorkout(execution, await BuildFinishSummaryAsync(execution, reader, cancellationToken));
     }
 
     private async Task<WorkoutExecution?> LoadOwnExecutionAsync(Guid id, CancellationToken cancellationToken) =>

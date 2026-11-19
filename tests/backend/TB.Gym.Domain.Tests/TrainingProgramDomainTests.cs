@@ -94,24 +94,48 @@ public sealed class TrainingProgramDomainTests
         var third = Set(Squat, 5, 105m); // ties the set just logged in the same workout
         var fourth = Set(Squat, 3, 112.5m);
 
-        var records = WorkoutPersonalRecordRule.RecordSetIds([first, second, third, fourth], earlier);
+        var records = StrengthRecords.Of([first, second, third, fourth], earlier);
 
-        CollectionAssert.AreEqual(new[] { second.SetId, fourth.SetId }, records.ToArray());
+        // The earlier best is 110 × 3 (121.000). 105 × 5 (122.500) is stronger; 112.5 × 3 (123.750) is stronger and
+        // heavier, and marked PR alone.
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                new SetRecord(second.SetId, WorkoutRecordKind.StrongestSet, 122.5m),
+                new SetRecord(fourth.SetId, WorkoutRecordKind.StrongestSet, 123.75m),
+            },
+            records.ToArray());
     }
 
     [TestMethod]
-    public void RecordsAreKeptApartByExerciseRepsAndUnitAndIgnoreUnfinishedSets()
+    public void RecordsAreKeptApartByExerciseAndUnitAndIgnoreUnfinishedSets()
     {
-        var earlier = new[] { Set(Squat, 5, 100m) };
+        var earlier = new[]
+        {
+            Set(Squat, 5, 100m),
+            Set(Squat, 5, 200m, TrainingLoadUnit.Pound),
+            new PerformedSet(Guid.NewGuid(), Squat, 10, null, null, true),
+        };
         var otherExercise = Set(Bench, 5, 60m);
-        var pounds = Set(Squat, 5, 90m, TrainingLoadUnit.Pound);
+        var lighterPounds = Set(Squat, 5, 90m, TrainingLoadUnit.Pound);
+        var pounds = Set(Squat, 5, 210m, TrainingLoadUnit.Pound);
+        var kilograms = Set(Squat, 5, 101m);
         var notDone = Set(Squat, 5, 120m, completed: false);
-        var noLoad = new PerformedSet(Guid.NewGuid(), Squat, 5, null, TrainingLoadUnit.Kilogram, true);
+        var noLoad = new PerformedSet(Guid.NewGuid(), Squat, 12, null, TrainingLoadUnit.Kilogram, true);
+        var nothingLoaded = Set(Squat, 11, 0m);
 
-        var records = WorkoutPersonalRecordRule.RecordSetIds([otherExercise, pounds, notDone, noLoad], earlier);
+        var records = StrengthRecords.Of(
+            [otherExercise, lighterPounds, pounds, kilograms, notDone, noLoad, nothingLoaded], earlier);
 
-        // A first bench set and a first set in pounds are records; kg and lb are never compared.
-        CollectionAssert.AreEqual(new[] { otherExercise.SetId, pounds.SetId }, records.ToArray());
+        // A first bench set starts its line; kg and lb are never compared; a set with no weight counts its reps alone.
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                new SetRecord(pounds.SetId, WorkoutRecordKind.StrongestSet, 245m),
+                new SetRecord(kilograms.SetId, WorkoutRecordKind.StrongestSet, 117.833m),
+                new SetRecord(noLoad.SetId, WorkoutRecordKind.MostReps, null),
+            },
+            records.ToArray());
     }
 
     [TestMethod]

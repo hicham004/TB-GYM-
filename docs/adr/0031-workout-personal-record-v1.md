@@ -1,6 +1,7 @@
 # ADR 0031: Workout personal record v1
 
-Status: accepted for R2.2, 2026-09-30
+Status: accepted for R2.2, 2026-09-30; superseded on 2026-11-19 by ADR 0043 (workout records v2, the trainee fix
+plan's T12a).
 
 ## Decision
 

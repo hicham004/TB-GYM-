@@ -9,37 +9,45 @@ namespace TB.Gym.Infrastructure.Application;
 
 internal sealed partial class TrainingApplicationService
 {
+    /// <summary>How many exercises the records lists name: the twelve whose newest standing record is newest.</summary>
+    private const int PersonalRecordExercises = 12;
+
     public async Task<ClientPersonalRecordsResult> GetMyPersonalRecordsAsync(
         CancellationToken cancellationToken)
     {
         var client = await FindSelfClientAsync(cancellationToken);
-        return client is null
-            ? new ClientPersonalRecordsResult(false, FeatureAccessReason.MembershipInactive.ToString(), [])
-            : await ReadPersonalRecordsAsync(
-                client.Id,
-                await GetTrainingAccessAsync(client.Id, cancellationToken),
-                cancellationToken);
+        if (client is null)
+        {
+            return new ClientPersonalRecordsResult(false, FeatureAccessReason.MembershipInactive.ToString(), []);
+        }
+
+        var access = await GetTrainingAccessAsync(client.Id, cancellationToken);
+        return await ReadPersonalRecordsAsync(client.Id, access, new RecordReader(client, access), cancellationToken);
     }
 
     public async Task<ClientPersonalRecordsResult?> GetClientPersonalRecordsAsync(
         Guid clientProfileId,
         CancellationToken cancellationToken) =>
         await dbContext.ClientProfiles.AsNoTracking().AnyAsync(item => item.Id == clientProfileId, cancellationToken)
+            // Staff always read a PR's estimate (D6).
             ? await ReadPersonalRecordsAsync(
                 clientProfileId,
                 await GetCoachTrainingAccessAsync(clientProfileId, cancellationToken),
+                clientReader: null,
                 cancellationToken)
             : null;
 
     /// <summary>
-    /// The client's records (TRN-019) while their plan includes training: for each exercise, exact
-    /// repetition count and unit, the heaviest completed load and the day it was lifted, the day its workout
-    /// was done (`WorkoutDay` v1, T8), newest first. The client and their coach read the same list by the same
-    /// rule, so a record on one screen is on the other.
+    /// The client's standing records (TRN-019, `StrengthRecords` v2) while their plan includes training: for each
+    /// exercise and unit the PR and, when it is another set, the heaviest weight, or with no weight the most reps, each
+    /// dated by the day its workout was done (`WorkoutDay` v1, T8); the twelve exercises with the newest, newest first.
+    /// The client and their coach read the same list by the same rule, so a record on one screen is on the other; a PR's
+    /// estimate reaches the client only when they may see it (<paramref name="clientReader"/>; null for staff).
     /// </summary>
     private async Task<ClientPersonalRecordsResult> ReadPersonalRecordsAsync(
         Guid clientProfileId,
         FeatureAccessDecision access,
+        RecordReader? clientReader,
         CancellationToken cancellationToken)
     {
         if (!access.IsAllowed)
@@ -47,64 +55,64 @@ internal sealed partial class TrainingApplicationService
             return new ClientPersonalRecordsResult(false, access.Reason.ToString(), []);
         }
 
-        var performances =
-            from set in dbContext.WorkoutSetPerformances.AsNoTracking()
-            join exercise in dbContext.WorkoutExercisePerformances.AsNoTracking()
-                on new { set.TenantId, Id = set.WorkoutExercisePerformanceId }
-                equals new { exercise.TenantId, exercise.Id }
-            join workout in dbContext.WorkoutExecutions.AsNoTracking()
-                on new { exercise.TenantId, Id = exercise.WorkoutExecutionId }
-                equals new { workout.TenantId, workout.Id }
-            where workout.ClientProfileId == clientProfileId &&
-                  workout.Status == WorkoutExecutionStatus.Completed &&
-                  set.IsCompleted && set.ActualRepetitions != null &&
-                  set.ActualLoad > 0 && set.ActualLoadUnit != null
-            select new
-            {
-                ExerciseId = exercise.ActualExerciseId,
-                Reps = set.ActualRepetitions!.Value,
-                Load = set.ActualLoad!.Value,
-                Unit = set.ActualLoadUnit!.Value,
-                Date = workout.StartedOn,
-            };
-        var best = from item in performances
-                   group item by new { item.ExerciseId, item.Reps, item.Unit } into grouped
-                   select new
-                   {
-                       grouped.Key.ExerciseId,
-                       grouped.Key.Reps,
-                       grouped.Key.Unit,
-                       Load = grouped.Max(item => item.Load),
-                   };
-        var recordRows =
-            from item in performances
-            join record in best on new { item.ExerciseId, item.Reps, item.Unit, item.Load }
-                equals new { record.ExerciseId, record.Reps, record.Unit, record.Load }
-            group item by new { item.ExerciseId, item.Reps, item.Unit, item.Load } into grouped
-            select new
-            {
-                grouped.Key.ExerciseId,
-                grouped.Key.Reps,
-                grouped.Key.Unit,
-                grouped.Key.Load,
-                Date = grouped.Max(item => item.Date),
-            };
-        var rows = await recordRows.OrderByDescending(item => item.Date)
-            .ThenBy(item => item.ExerciseId).Take(12).ToListAsync(cancellationToken);
-        var exerciseIds = rows.Select(item => item.ExerciseId).Distinct().ToArray();
+        var standing = await WorkoutRecordsReader.ReadStandingAsync(dbContext, clientProfileId, cancellationToken);
+        var place = standing
+            .GroupBy(item => item.Line.ExerciseId)
+            .Select(group => new { ExerciseId = group.Key, Newest = group.Max(item => item.On) })
+            .OrderByDescending(item => item.Newest).ThenBy(item => item.ExerciseId)
+            .Take(PersonalRecordExercises)
+            .Select((item, index) => (item.ExerciseId, Index: index))
+            .ToDictionary(item => item.ExerciseId, item => item.Index);
+        var shown = standing
+            .Where(item => place.ContainsKey(item.Line.ExerciseId))
+            .OrderBy(item => place[item.Line.ExerciseId])
+            .ThenBy(item => item.Line.Unit is null).ThenBy(item => item.Line.Unit).ThenBy(item => item.Kind)
+            .ToArray();
+        var exerciseIds = place.Keys.ToArray();
         // The library's name, or the client's own for an exercise of theirs (LIB-008), removed ones too: the records are
         // the client's, so their own exercises are named for them and for TB Gym's coach alike (D6).
         var names = await HousePool.LibraryAndOwnOf(dbContext, clientProfileId)
             .Where(item => exerciseIds.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
-        var items = rows
+        var showEstimate = clientReader is null || shown.All(item => item.Strength is null) ||
+                           await ShowsRecordEstimateAsync(clientReader, cancellationToken);
+        var items = shown
             .Select(item => new ClientPersonalRecordView(
-                item.ExerciseId, names.GetValueOrDefault(item.ExerciseId, "Exercise"),
-                item.Date, item.Reps, item.Load,
-                item.Unit, WorkoutPersonalRecordRule.Key, WorkoutPersonalRecordRule.Version))
+                item.Line.ExerciseId, names.GetValueOrDefault(item.Line.ExerciseId, "Exercise"),
+                item.Kind, item.On, item.Repetitions, item.Load, item.Line.Unit,
+                showEstimate ? item.Strength : null,
+                StrengthRecords.Key, StrengthRecords.Version))
             .ToArray();
         return new ClientPersonalRecordsResult(true, access.Reason.ToString(), items);
     }
+
+    /// <summary>The signed-in client a read or a write answers, with their Training access: whom a PR's estimate may reach.</summary>
+    private sealed record RecordReader(ClientProfile Client, FeatureAccessDecision Access);
+
+    /// <summary>
+    /// Whether the signed-in client reads a PR's estimate (`SetStrength` v1, TRN-019): a coach's client always, and a
+    /// trainee of the house unless held to Free (PRG-015, TRN-036), where nothing is worked out (N9). Staff reads never
+    /// ask: they always carry it. Asked only when a read holds an estimate, so a coach's client costs no query.
+    /// </summary>
+    private async Task<bool> ShowsRecordEstimateAsync(RecordReader reader, CancellationToken cancellationToken) =>
+        !reader.Client.IsSelfDirected ||
+        !await houseTiers.HeldToFreeAsync(
+            reader.Client.Id, (await CalendarAsync(cancellationToken)).Today, [reader.Access], cancellationToken);
+
+    private static bool HasEstimate(IEnumerable<WorkoutPersonalRecordView> records) =>
+        records.Any(item => item.EstimatedMax is not null);
+
+    private static WorkoutPersonalRecordView[] WithoutEstimate(IEnumerable<WorkoutPersonalRecordView> records) =>
+        records.Select(item => item with { EstimatedMax = null }).ToArray();
+
+    /// <summary>A workout's records as the signed-in client may read them.</summary>
+    private async Task<IReadOnlyList<WorkoutPersonalRecordView>> ShownToAsync(
+        IReadOnlyList<WorkoutPersonalRecordView> records,
+        RecordReader reader,
+        CancellationToken cancellationToken) =>
+        HasEstimate(records) && !await ShowsRecordEstimateAsync(reader, cancellationToken)
+            ? WithoutEstimate(records)
+            : records;
 
     public async Task<ClientTrainingWeekView> GetMyWeekAsync(CancellationToken cancellationToken)
     {
@@ -433,7 +441,8 @@ internal sealed partial class TrainingApplicationService
             return NotFound();
         }
 
-        if (await ClientExecutionRefusalAsync(execution, cancellationToken) is { } refusal)
+        var (refusal, reader) = await ClientExecutionCheckAsync(execution, finishing: false, cancellationToken);
+        if (refusal is not null)
         {
             return refusal;
         }
@@ -453,8 +462,9 @@ internal sealed partial class TrainingApplicationService
             await dbContext.SaveChangesAsync(cancellationToken);
             var saved = execution.Exercises.SelectMany(item => item.Sets)
                 .Single(item => item.Id == setPerformanceId);
-            var isRecord = await IsNewPersonalRecordAsync(execution, saved, cancellationToken);
-            return SuccessSet(execution, saved, isRecord);
+            var record = await SavedSetRecordAsync(execution, saved, cancellationToken);
+            return SuccessSet(execution, saved, record,
+                record?.Strength is not null && await ShowsRecordEstimateAsync(reader!, cancellationToken));
         }
         catch (ArgumentException exception)
         {
@@ -543,7 +553,8 @@ internal sealed partial class TrainingApplicationService
 
         // A workout already started may be finished with what was logged, even once its program's plan has stopped
         // granting (TRN-034): that is what lets the program close and free its days.
-        if (await ClientExecutionRefusalAsync(execution, finishing: true, cancellationToken) is { } refusal)
+        var (refusal, reader) = await ClientExecutionCheckAsync(execution, finishing: true, cancellationToken);
+        if (refusal is not null)
         {
             return refusal;
         }
@@ -551,7 +562,7 @@ internal sealed partial class TrainingApplicationService
         // A workout of one's own finishes alone (TRN-033): no program or session marks it done.
         if (execution.TrainingSessionId is not { } sessionId)
         {
-            return await CompleteOwnWorkoutAsync(execution, request.Version, request.Name, cancellationToken);
+            return await CompleteOwnWorkoutAsync(execution, request.Version, request.Name, reader!, cancellationToken);
         }
 
         // A program's workout keeps its session's name (TRN-036).
@@ -585,7 +596,7 @@ internal sealed partial class TrainingApplicationService
                     clock.UtcNow));
             }
             await dbContext.SaveChangesAsync(cancellationToken);
-            var summary = await BuildFinishSummaryAsync(execution, cancellationToken);
+            var summary = await BuildFinishSummaryAsync(execution, reader!, cancellationToken);
             if (mesocycleCompleted)
             {
                 summary = summary with
@@ -919,24 +930,35 @@ internal sealed partial class TrainingApplicationService
     private async Task<TrainingCommandResult?> ClientExecutionRefusalAsync(
         WorkoutExecution execution,
         bool finishing,
+        CancellationToken cancellationToken) =>
+        (await ClientExecutionCheckAsync(execution, finishing, cancellationToken)).Refusal;
+
+    /// <summary>
+    /// The same check, keeping the client and the access it read when it lets the write through, so a write that answers
+    /// with records knows whom they reach (TRN-019) without reading either again.
+    /// </summary>
+    private async Task<(TrainingCommandResult? Refusal, RecordReader? Reader)> ClientExecutionCheckAsync(
+        WorkoutExecution execution,
+        bool finishing,
         CancellationToken cancellationToken)
     {
         var client = await FindSelfClientAsync(cancellationToken);
         if (client is null || client.Id != execution.ClientProfileId)
         {
-            return NotFound();
+            return (NotFound(), null);
         }
 
         // A workout the client took out of their record is gone from every read, so every write answers as for a
         // missing one (ADR 0042).
         if (execution.IsRemoved)
         {
-            return NotFound();
+            return (NotFound(), null);
         }
 
-        if (!(await GetTrainingAccessAsync(client.Id, cancellationToken)).IsAllowed)
+        var access = await GetTrainingAccessAsync(client.Id, cancellationToken);
+        if (!access.IsAllowed)
         {
-            return new TrainingCommandResult(TrainingCommandStatus.Forbidden);
+            return (new TrainingCommandResult(TrainingCommandStatus.Forbidden), null);
         }
 
         // A program's workout in the house stays shut once the program's own plan stops granting (TRN-034).
@@ -947,10 +969,10 @@ internal sealed partial class TrainingApplicationService
                 .SingleOrDefaultAsync(cancellationToken) is { } enrollmentId &&
             await HouseProgramPlanClosedAsync(enrollmentId, cancellationToken))
         {
-            return ProgramPlanClosed();
+            return (ProgramPlanClosed(), null);
         }
 
-        return null;
+        return (null, new RecordReader(client, access));
     }
 
     private async Task<TrainingMesocycle?> LoadMesocycleBySessionAsync(
@@ -1092,57 +1114,43 @@ internal sealed partial class TrainingApplicationService
                 });
     }
 
+    /// <summary>
+    /// A workout's sets, volume and records against what finished before it began (TRN-019), as the finish screen and the
+    /// past workout's page show them to the signed-in client.
+    /// </summary>
     private async Task<WorkoutFinishSummaryView> BuildFinishSummaryAsync(
         WorkoutExecution execution,
+        RecordReader reader,
         CancellationToken cancellationToken)
     {
-        var earlier = await LoadEarlierSetsAsync(
-            execution.ClientProfileId,
-            execution.Exercises.Select(item => item.ActualExerciseId).Distinct().ToArray(),
-            execution.StartedAtUtc,
-            cancellationToken);
-        var summary = SummarizeWorkout(execution, earlier.Where(item => item.WorkoutId != execution.Id));
+        var records = await WorkoutRecordsReader.ReadAsync(dbContext, execution, onlyExerciseId: null, cancellationToken);
+        var summary = SummarizeWorkout(execution, records);
         return new WorkoutFinishSummaryView(
             WorkoutDurationSeconds(execution), summary.CompletedSetCount, summary.TotalSetCount,
-            summary.Volume, summary.PersonalRecords);
+            summary.Volume, await ShownToAsync(summary.PersonalRecords, reader, cancellationToken));
     }
 
-    private async Task<bool> IsNewPersonalRecordAsync(
+    /// <summary>
+    /// The record a saved set set, or null: the finish summary's answer for that one set (TRN-019). The workout's sets
+    /// of the lift actually done are read in its order, whichever of its exercises they sit under, against the grouped
+    /// bests of the workouts finished before it began. A set the rule does not count asks the database nothing.
+    /// </summary>
+    private async Task<SetRecord?> SavedSetRecordAsync(
         WorkoutExecution execution,
         WorkoutSetPerformance saved,
         CancellationToken cancellationToken)
     {
-        if (!WorkoutPersonalRecordRule.IsRecord(saved.IsCompleted, saved.ActualRepetitions,
-                saved.ActualLoad, saved.ActualLoadUnit, null))
+        var exercise = execution.Exercises.Single(item => item.Sets.Any(set => set.Id == saved.Id));
+        var performed = new PerformedSet(saved.Id, exercise.ActualExerciseId, saved.ActualRepetitions, saved.ActualLoad,
+            saved.ActualLoadUnit, saved.IsCompleted);
+        if (StrengthRecords.LineOf(performed) is null)
         {
-            return false;
+            return null;
         }
 
-        // The finish summary's question for this one set (TRN-019): the workout's sets in its order, whichever
-        // of its exercises they sit under, against the workouts finished before it started. Only the same lift,
-        // reps and unit can speak, so those workouts are read as their one best load.
-        var exercise = execution.Exercises.Single(item => item.Sets.Any(set => set.Id == saved.Id));
-        var historical = await (
-            from set in dbContext.WorkoutSetPerformances.AsNoTracking()
-            join performance in dbContext.WorkoutExercisePerformances.AsNoTracking()
-                on new { set.TenantId, Id = set.WorkoutExercisePerformanceId }
-                equals new { performance.TenantId, performance.Id }
-            join workout in dbContext.WorkoutExecutions.AsNoTracking()
-                on new { performance.TenantId, Id = performance.WorkoutExecutionId }
-                equals new { workout.TenantId, workout.Id }
-            where workout.ClientProfileId == execution.ClientProfileId &&
-                  workout.Status == WorkoutExecutionStatus.Completed &&
-                  workout.CompletedAtUtc <= execution.StartedAtUtc &&
-                  performance.ActualExerciseId == exercise.ActualExerciseId &&
-                  set.IsCompleted && set.ActualRepetitions == saved.ActualRepetitions &&
-                  set.ActualLoadUnit == saved.ActualLoadUnit
-            select set.ActualLoad).MaxAsync(cancellationToken);
-        PerformedSet[] earlier = historical is { } best
-            ? [new PerformedSet(Guid.Empty, exercise.ActualExerciseId, saved.ActualRepetitions, best,
-                saved.ActualLoadUnit, true)]
-            : [];
-        return WorkoutPersonalRecordRule.IsRecordSet(
-            saved.Id, WorkoutPersonalRecordRule.CompletedSetsInOrder(execution), earlier);
+        var records = await WorkoutRecordsReader.ReadAsync(
+            dbContext, execution, exercise.ActualExerciseId, cancellationToken);
+        return records.SingleOrDefault(item => item.SetId == saved.Id);
     }
 
     private static ClientWorkoutView ToClientWorkout(
@@ -1309,7 +1317,8 @@ internal sealed partial class TrainingApplicationService
     private static TrainingCommandResult SuccessSet(
         WorkoutExecution execution,
         WorkoutSetPerformance set,
-        bool isPersonalRecord) =>
+        SetRecord? record,
+        bool showEstimate) =>
         new(
             TrainingCommandStatus.Success,
             SetSave: new WorkoutSetSaveView(
@@ -1323,9 +1332,11 @@ internal sealed partial class TrainingApplicationService
                 set.ActualRpe is null ? null : TrainingExertion.RirFromRpe(set.ActualRpe.Value),
                 set.IsCompleted,
                 set.ClientNote,
-                isPersonalRecord,
-                WorkoutPersonalRecordRule.Key,
-                WorkoutPersonalRecordRule.Version));
+                record is not null,
+                StrengthRecords.Key,
+                StrengthRecords.Version,
+                record?.Kind,
+                showEstimate ? record?.Strength : null));
 
     private sealed record TodayScheduleRow(Guid MesocycleId, Guid SessionId);
 

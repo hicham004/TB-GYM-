@@ -9,18 +9,22 @@ namespace TB.Gym.Domain.Tests;
 public sealed class Phase3TrainingDomainTests
 {
     [TestMethod]
-    public void ExactRepLoadPersonalRecordRuleIsVersionedAndUnitBoundByCaller()
+    public void TheRecordRuleCountsADoneSetWithRepsOnItsLiftsLineInItsUnitOrWithNoWeight()
     {
-        Assert.IsTrue(WorkoutPersonalRecordRule.IsRecord(
-            true, 8, 72.5m, TrainingLoadUnit.Kilogram, 70m));
-        Assert.IsFalse(WorkoutPersonalRecordRule.IsRecord(
-            true, 8, 70m, TrainingLoadUnit.Kilogram, 70m));
-        Assert.IsFalse(WorkoutPersonalRecordRule.IsRecord(
-            false, 8, 72.5m, TrainingLoadUnit.Kilogram, 70m));
-        Assert.IsFalse(WorkoutPersonalRecordRule.IsRecord(
-            true, 8, 72.5m, null, 70m));
-        Assert.IsFalse(WorkoutPersonalRecordRule.IsRecord(
-            true, null, 72.5m, TrainingLoadUnit.Kilogram, 70m));
+        static RecordLine? Line(int? reps, decimal? load, TrainingLoadUnit? unit, bool done = true) =>
+            StrengthRecords.LineOf(new PerformedSet(Guid.NewGuid(), ExerciseId, reps, load, unit, done));
+
+        Assert.AreEqual(new RecordLine(ExerciseId, TrainingLoadUnit.Kilogram), Line(8, 72.5m, TrainingLoadUnit.Kilogram));
+        Assert.AreEqual(new RecordLine(ExerciseId, TrainingLoadUnit.Pound), Line(8, 72.5m, TrainingLoadUnit.Pound));
+        Assert.IsNull(Line(8, 72.5m, TrainingLoadUnit.Kilogram, done: false));
+        Assert.IsNull(Line(8, 72.5m, null));
+        Assert.IsNull(Line(null, 72.5m, TrainingLoadUnit.Kilogram));
+        Assert.IsNull(Line(0, 72.5m, TrainingLoadUnit.Kilogram));
+
+        // Reps alone, or a load of nothing, is a set with no weight whatever unit it carries.
+        Assert.AreEqual(new RecordLine(ExerciseId, null), Line(8, null, TrainingLoadUnit.Kilogram));
+        Assert.AreEqual(new RecordLine(ExerciseId, null), Line(8, 0m, TrainingLoadUnit.Pound));
+        Assert.AreEqual(new RecordLine(ExerciseId, null), Line(8, null, null));
     }
 
     private static readonly Guid TenantId = Guid.Parse("10000000-0000-0000-0000-000000000003");

@@ -342,7 +342,8 @@ public sealed partial class Phase3TrainingWorkflowTests
     /// A client the house's Coach invited and gave a program: their own 5 × 800 typo before the program's 5 × 100 hides the
     /// program's record, in the share facts, Coach Today, the coach's records and history of the lift; corrected, the
     /// record comes back everywhere; removed, the workout leaves the coach's reads and the client page's last workout,
-    /// and a max the coach recorded from it keeps its own record (STR-017).
+    /// the program's workout becomes the lift's starting line, so its record goes with it (T12a), and a max the coach
+    /// recorded from it keeps its own record (STR-017).
     /// </summary>
     [TestMethod]
     public async Task T9bAShareFactsCoachTodayAndTheCoachsReadsFollowACorrectionAndARemoval()
@@ -367,14 +368,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(0, (await ReadSliceAsync<ClientProgramSummaryResult>(rana, R61aSummaryUrl(block.Id))).Program!.PersonalRecordCount);
         var programId = (await ReadSliceAsync<ClientWorkoutHistoryPage>(rana, "/api/training/me/history")).Items
             .Single(item => !item.IsOwnWorkout).WorkoutExecutionId;
-        Assert.AreEqual("none | 800 Kilogram", await T9bCoachFeedAsync(coach, programId, ownId));
+        Assert.AreEqual("none | none", await T9bCoachFeedAsync(coach, programId, ownId), "The 800 was the lift's starting line.");
         Assert.AreEqual(800m, (await T9bCoachRecordsAsync(coach, ranaId)).Single().Load);
 
         // Corrected to 80: the program's 100 is a record in the share facts, Coach Today, history and the coach's records.
         await N9b2AOkAsync<ClientWorkoutDetailResult>(
             T9bCorrectAsync(rana, ownId, own.Own.Exercises[0].Sets[0].PerformanceId, 5, 80m, own.Own.Version));
         Assert.AreEqual(1, (await ReadSliceAsync<ClientProgramSummaryResult>(rana, R61aSummaryUrl(block.Id))).Program!.PersonalRecordCount);
-        Assert.AreEqual("100 Kilogram | 80 Kilogram", await T9bCoachFeedAsync(coach, programId, ownId));
+        Assert.AreEqual("100 Kilogram | none", await T9bCoachFeedAsync(coach, programId, ownId));
         Assert.AreEqual(100m, (await T9bCoachRecordsAsync(coach, ranaId)).Single().Load);
         var history = await ReadSliceAsync<ClientWorkoutHistoryPage>(rana, "/api/training/me/history");
         Assert.AreEqual("100 Kilogram", A13cRecords(history.Items.Single(item => item.WorkoutExecutionId == programId)));
@@ -383,12 +384,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((2, (decimal?)80m), (corrected.Total, corrected.Items.Single(item => item.WorkoutExecutionId == ownId).Load));
         Assert.AreEqual(maxesBefore, await coach.GetStringAsync(maxes), "A max keeps its own numbers.");
 
-        // Removed: it leaves the coach's history of the lift, Coach Today and the client page; the program's record stays.
+        // Removed: it leaves the coach's history of the lift, Coach Today and the client page. The program's workout is now
+        // the lift's first, its starting line, so it marks no record; 100 stands as the strongest set so far.
         await AssertStatusAsync(await T9bRemoveAsync(rana, ownId, (await T9bReadAsync(rana, ownId)).Own!.Version), HttpStatusCode.NoContent);
-        Assert.AreEqual("100 Kilogram", await T9bCoachFeedAsync(coach, programId, ownId));
+        Assert.AreEqual("none", await T9bCoachFeedAsync(coach, programId, ownId));
         Assert.AreEqual(1, (await ReadSliceAsync<ExerciseHistoryPage>(coach, liftHistory)).Total);
         Assert.AreEqual(100m, (await T9bCoachRecordsAsync(coach, ranaId)).Single().Load);
-        Assert.AreEqual(1, (await ReadSliceAsync<ClientProgramSummaryResult>(rana, R61aSummaryUrl(block.Id))).Program!.PersonalRecordCount);
+        Assert.AreEqual(0, (await ReadSliceAsync<ClientProgramSummaryResult>(rana, R61aSummaryUrl(block.Id))).Program!.PersonalRecordCount);
         var overview = await ReadSliceAsync<ClientProfileOverviewView>(coach, $"/api/clients/{ranaId}/overview");
         Assert.AreEqual(programId, overview.LastWorkout!.SubjectId);
         Assert.AreEqual(programId, (await ReadSliceAsync<ClientWorkoutHistoryPage>(rana, "/api/training/me/history")).Items.Single().WorkoutExecutionId);

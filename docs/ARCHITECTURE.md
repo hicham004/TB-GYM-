@@ -818,8 +818,9 @@ change. `GET /api/training/me/program` describes one block: the one covering tod
 else the last finished (at most eight open blocks are read, as for coverage). It sends every week's
 number, start and sharing, but sessions only for weeks the calendar policy shows (TRN-006), each
 with its `ClientSessionStatePolicy` state (TRN-020). `GET /api/training/me/history` pages finished
-workouts ten at a time, newest first. Its records come from the same `RecordSetIds` helper as the
-finish summary, compared with the client's workouts finished before each one started.
+workouts ten at a time, newest first. Its records come from the same rule and reader as the finish summary
+(`StrengthRecords` v2 and `WorkoutRecordsReader` since T12a, ADR 0043), compared with the client's workouts finished
+before each one started.
 
 Audit A9 adds fields and no schema: both program reads give each started session its start day in the
 block's time zone and whether that was late (`StartedOn`, `IsLate`, TRN-020 v2), from the workout's
@@ -909,15 +910,20 @@ To decide every client's access at once, `ICoachingFeatureAccessService` gained 
 Critique B18 added `EvaluateOnDayAsync`, the same path read against a day still to come, so a program
 shown early (TRN-023) asks the rule that will open it on its first day rather than a second payment check.
 Since audit A13c (BEB-2) the feed's records, and the client page's last workout, read the history once,
-grouped by the database: each client's heaviest load per lift, exact rep count and unit among the workouts
-finished before the earliest shown workout began, the shown ones left out by id. Beside it come the shown
-workouts' own sets and the sets of workouts finished between the earliest and the latest shown start (the
-feed's own week, longer only while a shown workout had been started weeks before it finished), so each
-workout is still compared with exactly the workouts finished before it began, itself left out, by the same
-`WorkoutPersonalRecordRule`, whatever a clock stamped. The rows read grow with the feed, never with a client's
-history, and there is no date floor (records are all-time, ADR 0031). On a copy with two years of the demo's
-training (28,864 logged sets) Coach Today answered in about 80–110 ms against 105–235 ms before. The client's
-own history and finish summary still read the earlier sets themselves.
+grouped by the database: each client's heaviest load per lift, rep count and unit (a set with no weight one row
+for each rep count) among the workouts finished before the earliest shown workout began, the shown ones left out by
+id.
+Beside it come the shown workouts' own sets and the same bests, workout by workout, of the workouts finished
+between the earliest and the latest shown start (the feed's own week, longer only while a shown workout had been
+started weeks before it finished), so each workout is still compared with exactly the workouts finished before it
+began, itself left out, whatever a clock stamped; a single workout needs one grouped read. The rows read grow with
+the feed, never with a client's history, and there is no date floor (records are all-time, ADR 0043). On a copy
+with two years of the demo's training (28,864 logged sets) Coach Today answered in about 80–110 ms against
+105–235 ms before. Since the trainee fix plan's T12a this is `WorkoutRecordsReader`, which the set save, the finish
+summary, the past workout's page, history, the share facts and the records lists read too (E28): page one of a
+trainee's history read 47 rows in 16 commands after 11 workouts and 58 after 22 before, and 51 rows in 21 commands
+after either since (the second grouped read, and four reads that decide a PR's estimate for a trainee of the house). The records lists group the same rows over all time and pick each line's standing records in C#
+(`StrengthRecords.Standing`).
 
 R3.2 draws Coach Today from that read with no other call. `ApiClient.getCoachToday` returns the
 generated contract, and `coach-today.models.ts` turns it into sentences and links inside the lazy

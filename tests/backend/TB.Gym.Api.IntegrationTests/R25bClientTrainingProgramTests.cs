@@ -98,7 +98,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         await R25bFinishTodaysWorkoutAsync(client, 85m);
 
         var history = await ReadSliceAsync<ClientWorkoutHistoryPage>(client, "/api/training/me/history");
-        Assert.AreEqual((WorkoutPersonalRecordRule.Key, WorkoutPersonalRecordRule.Version),
+        Assert.AreEqual((StrengthRecords.Key, StrengthRecords.Version),
             (history.PersonalRecordRuleKey, history.PersonalRecordRuleVersion));
         Assert.AreEqual("Squat day 3, Squat day 2, Squat day 1",
             string.Join(", ", history.Items.Select(item => item.Name)));
@@ -107,10 +107,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsEmpty(latest.PersonalRecords, "Tying the best is not a new record.");
         Assert.AreEqual((today.AddDays(14), 1, 1), (latest.Date, latest.CompletedSetCount, latest.TotalSetCount));
         Assert.AreEqual(425m, latest.Volume.Single().LoadTimesRepetitions);
-        Assert.AreEqual(85m, history.Items[1].PersonalRecords.Single().Load);
-        var first = history.Items[2].PersonalRecords.Single();
-        Assert.AreEqual(("Scenario squat", 5, 80m, TrainingLoadUnit.Kilogram),
-            (first.ExerciseName, first.Repetitions, first.Load, first.Unit));
+        // 85 × 5 (99.167) beats the first workout's 80 × 5, which was the lift's starting line; a coach's client reads the
+        // PR's estimate.
+        var record = history.Items[1].PersonalRecords.Single();
+        Assert.AreEqual(
+            ("Scenario squat", WorkoutRecordKind.StrongestSet, 5, (decimal?)85m, (TrainingLoadUnit?)TrainingLoadUnit.Kilogram, (decimal?)99.167m),
+            (record.ExerciseName, record.Kind, record.Repetitions, record.Load, record.Unit, record.EstimatedMax));
+        Assert.IsEmpty(history.Items[2].PersonalRecords, "The first workout of a lift is its starting line.");
         var blockName = (await ReadSliceAsync<TrainingMesocycleView>(coach,
             $"/api/training/mesocycles/{block.Id}")).Name;
         Assert.IsTrue(history.Items.All(item => item.ProgramName == blockName));

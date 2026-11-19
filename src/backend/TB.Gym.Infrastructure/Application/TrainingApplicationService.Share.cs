@@ -43,7 +43,8 @@ internal sealed partial class TrainingApplicationService
 
     /// <summary>
     /// Its weeks, the workouts finished in it, and the records each of those set against the workouts
-    /// finished before it started: the records the finish summary and history showed (TRN-019).
+    /// finished before it started: the records the finish summary and history showed (TRN-019), one a set
+    /// whatever its kind.
     /// </summary>
     private async Task<ClientProgramSummaryView> SummarizeProgramAsync(
         FinishedProgramRow program,
@@ -56,16 +57,8 @@ internal sealed partial class TrainingApplicationService
             .Include(item => item.Exercises).ThenInclude(item => item.Sets)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
-        var earlier = workouts.Count == 0
-            ? []
-            : await LoadEarlierSetsAsync(
-                program.ClientProfileId,
-                workouts.SelectMany(item => item.Exercises).Select(item => item.ActualExerciseId)
-                    .Distinct().ToArray(),
-                workouts.Max(item => item.StartedAtUtc),
-                cancellationToken);
-        var records = workouts.Sum(workout => SummarizeWorkout(workout, earlier.Where(set =>
-            set.WorkoutId != workout.Id && set.CompletedAtUtc <= workout.StartedAtUtc)).PersonalRecords.Count);
+        var records = (await WorkoutRecordsReader.ReadAsync(dbContext, RecordWorkouts(workouts), cancellationToken))
+            .Values.Sum(item => item.Count);
         return new ClientProgramSummaryView(
             program.Id,
             program.Name,
@@ -74,8 +67,8 @@ internal sealed partial class TrainingApplicationService
             weekCount,
             workouts.Count,
             records,
-            WorkoutPersonalRecordRule.Key,
-            WorkoutPersonalRecordRule.Version);
+            StrengthRecords.Key,
+            StrengthRecords.Version);
     }
 
     private sealed record FinishedProgramRow(

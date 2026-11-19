@@ -33,12 +33,15 @@ internal sealed class CoachOverviewReader(
     HouseTierReader houseTiers)
     : ICoachOverviewService
 {
-    /// <summary>Names the three record reads in the SQL they send, for logs and for the test that counts their rows.</summary>
+    /// <summary>
+    /// Names the three record reads in the SQL they send, for logs and for the test that counts their rows: the sets of
+    /// the workouts shown, then the record reader's two grouped reads (<see cref="WorkoutRecordsReader"/>).
+    /// </summary>
     internal const string RecordSetsTag = "Coach overview: the sets of the workouts shown";
 
-    internal const string EarlierBestTag = "Coach overview: each client's best loads before the workouts shown";
+    internal const string EarlierBestTag = WorkoutRecordsReader.EarlierBestTag;
 
-    internal const string RecentSetsTag = "Coach overview: the sets finished while the workouts shown began";
+    internal const string RecentSetsTag = WorkoutRecordsReader.RecentSetsTag;
 
     /// <summary>Names This month's two reads (critique B4b) in the SQL they send, for logs and for the tests that count them.</summary>
     internal const string MoneyReceivedTag = "Coach overview: money received this month";
@@ -1178,12 +1181,10 @@ internal sealed class CoachOverviewReader(
     /// started: the same comparison the client's own history makes.
     /// </summary>
     /// <remarks>
-    /// The history is read once, grouped by the database: each client's heaviest load at each lift, rep
-    /// count and unit among the workouts finished before the earliest workout shown began. Only the sets of
-    /// workouts finished since then, up to the latest start shown (the feed's own week), are read one by
-    /// one, so each workout is compared with exactly the workouts finished before it began, itself left
-    /// out. The rows read grow with the feed, never with a client's history (BEB-2), and there is no date
-    /// floor: a record is the best ever lifted (ADR 0031).
+    /// Each workout's records (`StrengthRecords` v2, TRN-019) come from <see cref="WorkoutRecordsReader"/>, the reader the
+    /// client's own history uses: the history before the workouts shown is grouped by the database, so the rows read
+    /// grow with the feed, never with a client's history (BEB-2), and there is no date floor: a record is the best ever
+    /// lifted (ADR 0043). Staff always read a PR's estimate (D6).
     /// </remarks>
     private async Task<ILookup<Guid, CoachActivityRecordView>> ReadRecordsAsync(
         IReadOnlyList<FinishedWorkout> workouts,
@@ -1201,7 +1202,7 @@ internal sealed class CoachOverviewReader(
                 on new { set.TenantId, Id = set.WorkoutExercisePerformanceId }
                 equals new { exercise.TenantId, exercise.Id }
             where workoutIds.Contains(exercise.WorkoutExecutionId) && set.IsCompleted
-            orderby exercise.Position, set.Position
+            orderby exercise.Position, exercise.Id, set.Position, set.Id
             select new
             {
                 exercise.WorkoutExecutionId,
@@ -1216,83 +1217,30 @@ internal sealed class CoachOverviewReader(
             return Empty<CoachActivityRecordView>();
         }
 
-        var clientIds = workouts.Select(item => item.ClientProfileId).Distinct().ToArray();
-        var exerciseIds = sets.Select(item => item.Set.ExerciseId).Distinct().ToArray();
-        var earliestStart = workouts.Min(item => item.StartedAtUtc);
-        var latestStart = workouts.Max(item => item.StartedAtUtc);
-        var finished =
-            from set in dbContext.WorkoutSetPerformances.AsNoTracking()
-            join exercise in dbContext.WorkoutExercisePerformances.AsNoTracking()
-                on new { set.TenantId, Id = set.WorkoutExercisePerformanceId }
-                equals new { exercise.TenantId, exercise.Id }
-            join workout in dbContext.WorkoutExecutions.AsNoTracking()
-                on new { exercise.TenantId, Id = exercise.WorkoutExecutionId }
-                equals new { workout.TenantId, workout.Id }
-            where clientIds.Contains(workout.ClientProfileId) &&
-                  workout.Status == WorkoutExecutionStatus.Completed &&
-                  workout.CompletedAtUtc != null &&
-                  exerciseIds.Contains(exercise.ActualExerciseId) &&
-                  set.IsCompleted && set.ActualRepetitions != null &&
-                  set.ActualLoad != null && set.ActualLoadUnit != null
-            select new
-            {
-                WorkoutId = workout.Id,
-                workout.ClientProfileId,
-                CompletedAtUtc = workout.CompletedAtUtc!.Value,
-                ExerciseId = exercise.ActualExerciseId,
-                Repetitions = set.ActualRepetitions!.Value,
-                Load = set.ActualLoad!.Value,
-                Unit = set.ActualLoadUnit!.Value,
-            };
-        // The workouts shown are left out by id, and read with the sets since, so the comparison stays exact
-        // even if a clock stepped back and stamped one as finished before it began.
-        var before = await finished
-            .Where(item => item.CompletedAtUtc < earliestStart && !workoutIds.Contains(item.WorkoutId))
-            .GroupBy(item => new { item.ClientProfileId, item.ExerciseId, item.Repetitions, item.Unit })
-            .Select(best => new
-            {
-                best.Key.ClientProfileId,
-                best.Key.ExerciseId,
-                best.Key.Repetitions,
-                best.Key.Unit,
-                Load = best.Max(item => item.Load),
-            })
-            .TagWith(EarlierBestTag)
-            .ToListAsync(cancellationToken);
-        var since = await finished
-            .Where(item => (item.CompletedAtUtc >= earliestStart && item.CompletedAtUtc <= latestStart) ||
-                           workoutIds.Contains(item.WorkoutId))
-            .TagWith(RecentSetsTag)
-            .ToListAsync(cancellationToken);
-
         var setsByWorkout = sets.ToLookup(item => item.WorkoutExecutionId);
-        var beforeByClient = before.ToLookup(item => item.ClientProfileId);
+        var records = await WorkoutRecordsReader.ReadAsync(
+            dbContext,
+            workouts.Select(workout => new WorkoutRecordsReader.RecordWorkout(
+                    workout.Id, workout.ClientProfileId, workout.StartedAtUtc,
+                    setsByWorkout[workout.Id].Select(item => item.Set).ToArray()))
+                .ToArray(),
+            cancellationToken);
         return workouts
             .SelectMany(workout =>
             {
-                var earlierBest = beforeByClient[workout.ClientProfileId].ToDictionary(
-                    item => new PersonalRecordKey(item.ExerciseId, item.Repetitions, item.Unit),
-                    item => item.Load);
-                foreach (var item in since.Where(item => item.ClientProfileId == workout.ClientProfileId &&
-                                                         item.WorkoutId != workout.Id &&
-                                                         item.CompletedAtUtc <= workout.StartedAtUtc))
+                var bySet = setsByWorkout[workout.Id].ToDictionary(item => item.Set.SetId);
+                return records[workout.Id].Select(record =>
                 {
-                    var key = new PersonalRecordKey(item.ExerciseId, item.Repetitions, item.Unit);
-                    earlierBest[key] = earlierBest.TryGetValue(key, out var best)
-                        ? Math.Max(best, item.Load)
-                        : item.Load;
-                }
-
-                var own = setsByWorkout[workout.Id].ToArray();
-                var recordIds = WorkoutPersonalRecordRule.RecordSetIds(own.Select(item => item.Set), earlierBest)
-                    .ToHashSet();
-                return own
-                    .Where(item => recordIds.Contains(item.Set.SetId))
-                    .Select(item => (workout.Id, Record: new CoachActivityRecordView(
+                    var item = bySet[record.SetId];
+                    var weighted = record.Kind != WorkoutRecordKind.MostReps;
+                    return (workout.Id, Record: new CoachActivityRecordView(
                         item.ActualExerciseName,
+                        Kind(record.Kind),
                         item.Set.Repetitions!.Value,
-                        item.Set.Load!.Value,
-                        Unit(item.Set.Unit!.Value))));
+                        weighted ? item.Set.Load : null,
+                        weighted ? Unit(item.Set.Unit!.Value) : null,
+                        record.Strength));
+                });
             })
             .ToLookup(item => item.Id, item => item.Record);
     }
@@ -1464,6 +1412,14 @@ internal sealed class CoachOverviewReader(
     private static DateOnly Latest(DateOnly left, DateOnly right) => left > right ? left : right;
 
     private static ILookup<Guid, T> Empty<T>() => Array.Empty<(Guid Key, T Value)>().ToLookup(item => item.Key, item => item.Value);
+
+    private static CoachActivityRecordKind Kind(WorkoutRecordKind kind) => kind switch
+    {
+        WorkoutRecordKind.StrongestSet => CoachActivityRecordKind.StrongestSet,
+        WorkoutRecordKind.HeaviestWeight => CoachActivityRecordKind.HeaviestWeight,
+        WorkoutRecordKind.MostReps => CoachActivityRecordKind.MostReps,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown record kind."),
+    };
 
     private static CoachActivityLoadUnit Unit(TrainingLoadUnit unit) => unit switch
     {

@@ -1381,22 +1381,41 @@ public sealed record PreviousSetPerformanceView(
     TrainingLoadUnit? LoadUnit,
     decimal? Rpe);
 
+/// <summary>A set that set a record in its workout, of one kind (`StrengthRecords` v2, TRN-019).</summary>
+/// <param name="Load">The load lifted; null on a Most reps record, a set with no weight.</param>
+/// <param name="Unit">The load's unit; null on a Most reps record.</param>
+/// <param name="EstimatedMax">
+/// A PR's strength (`SetStrength` v1), the estimate of the most one could lift once, sent only to someone who may see
+/// it: staff, a coach's client, and a trainee while a paid plan of the house grants today. Null on Free, and on the
+/// other kinds.
+/// </param>
 public sealed record WorkoutPersonalRecordView(
     Guid SetPerformanceId,
     string ExerciseName,
+    WorkoutRecordKind Kind,
     int Repetitions,
-    decimal Load,
-    TrainingLoadUnit Unit,
+    decimal? Load,
+    TrainingLoadUnit? Unit,
+    decimal? EstimatedMax,
     string RuleKey,
     int RuleVersion);
 
+/// <summary>
+/// One standing record of an exercise (TRN-019): its PR in a unit, its heaviest weight in that unit when that is
+/// another set, or its most reps with no weight, with the day its workout was first done.
+/// </summary>
+/// <param name="Load">The load lifted; null on a Most reps record.</param>
+/// <param name="Unit">The load's unit; null on a Most reps record.</param>
+/// <param name="EstimatedMax">A PR's strength, to the same readers as a workout's records; else null.</param>
 public sealed record ClientPersonalRecordView(
     Guid ExerciseId,
     string ExerciseName,
+    WorkoutRecordKind Kind,
     DateOnly Date,
     int Repetitions,
-    decimal Load,
-    TrainingLoadUnit Unit,
+    decimal? Load,
+    TrainingLoadUnit? Unit,
+    decimal? EstimatedMax,
     string RuleKey,
     int RuleVersion);
 
@@ -1626,6 +1645,9 @@ public sealed record WorkoutExecutionView(
     uint Version,
     WorkoutFinishSummaryView? FinishSummary = null);
 
+/// <param name="IsPersonalRecord">The saved set set a record of any kind, as the finish summary will say (TRN-019).</param>
+/// <param name="RecordKind">Which record: PR, Heaviest weight or Most reps; null when none.</param>
+/// <param name="EstimatedMax">A PR's strength, to the same readers as the finish summary's; else null.</param>
 public sealed record WorkoutSetSaveView(
     Guid WorkoutExecutionId,
     uint ExecutionVersion,
@@ -1638,8 +1660,10 @@ public sealed record WorkoutSetSaveView(
     bool IsCompleted,
     string? ClientNote,
     bool IsPersonalRecord = false,
-    string PersonalRecordRuleKey = WorkoutPersonalRecordRule.Key,
-    int PersonalRecordRuleVersion = WorkoutPersonalRecordRule.Version);
+    string PersonalRecordRuleKey = StrengthRecords.Key,
+    int PersonalRecordRuleVersion = StrengthRecords.Version,
+    WorkoutRecordKind? RecordKind = null,
+    decimal? EstimatedMax = null);
 
 public sealed record RecordSetActualRequest(
     int? Repetitions,

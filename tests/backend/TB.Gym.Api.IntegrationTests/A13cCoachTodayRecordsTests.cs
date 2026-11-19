@@ -56,10 +56,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((workouts[2], "90 Kilogram"), A13cOnlyWorkout(weekThree.View));
         Assert.AreEqual((workouts[11], "92.5 Kilogram"), A13cOnlyWorkout(weekTwelve.View));
 
-        // One read each of the workout's sets, the best loads before it and the sets since, with the same rows
-        // after 3 workouts or 12.
+        // One read each of the workout's sets and its grouped bests (a feed of one workout needs no read of the sets
+        // since), with the same rows after 3 workouts or 12.
         Assert.AreEqual(
-            (1, 1, 1),
+            (1, 1, 0),
             (weekThree.Sets.Commands, weekThree.Best.Commands, weekThree.Recent.Commands));
         Assert.AreEqual(weekThree.Sets, weekTwelve.Sets);
         Assert.AreEqual(weekThree.Best, weekTwelve.Best, "Nine more earlier workouts must not add a row to read.");
@@ -71,6 +71,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         var last = page.LastWorkout ?? throw new AssertFailedException("Maya has a finished workout.");
         Assert.AreEqual((workouts[11], "92.5 Kilogram"), (last.SubjectId, A13cRecords(last)));
         Assert.AreEqual(weekTwelve.Best, RequiredTodayQueryCounter.ReadsTagged(CoachOverviewReader.EarlierBestTag));
+
+        // A PR, with the estimate staff always read: 92.5 × 5 is 107.917.
+        var pr = weekTwelve.View.Activity.Single(item => item.Kind == CoachActivityKind.WorkoutCompleted).PersonalRecords.Single();
+        Assert.AreEqual((CoachActivityRecordKind.StrongestSet, (decimal?)107.917m), (pr.Kind, pr.EstimatedMax));
 
         // And the client's own history names the same records for those workouts.
         var history = await ReadSliceAsync<ClientWorkoutHistoryPage>(maya, "/api/training/me/history");
@@ -132,6 +136,11 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         Assert.AreEqual(string.Empty, A13cRecords(history.Items.Single(entry => entry.WorkoutExecutionId == workouts[4])),
             "Day 4's 80 kg ties day 0's.");
+        Assert.AreEqual(
+            " | ",
+            $"{A13cRecords(history.Items.Single(entry => entry.WorkoutExecutionId == workouts[0]))} | " +
+            A13cRecords(history.Items.Single(entry => entry.WorkoutExecutionId == workouts[2])),
+            "Day 0 starts the kilograms line and day 2 the pounds line: neither marks a record.");
     }
 
     private async Task<CoachRecordReads> A13cReadCoachTodayAsync(HttpClient coach)
@@ -154,13 +163,16 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     private static string A13cRecords(CoachActivityItemView item) =>
-        string.Join(", ", item.PersonalRecords.Select(record => A13cRecord(record.Load, record.Unit.ToString())));
+        string.Join(", ", item.PersonalRecords.Select(record => A13cRecord(record.Repetitions, record.Load, record.Unit?.ToString())));
 
     private static string A13cRecords(ClientWorkoutHistoryItemView item) =>
-        string.Join(", ", item.PersonalRecords.Select(record => A13cRecord(record.Load, record.Unit.ToString())));
+        string.Join(", ", item.PersonalRecords.Select(record => A13cRecord(record.Repetitions, record.Load, record.Unit?.ToString())));
 
-    private static string A13cRecord(decimal load, string unit) =>
-        $"{load.ToString("0.##", CultureInfo.InvariantCulture)} {unit}";
+    /// <summary>A record as "load unit", or "reps reps" for one with no weight (Most reps).</summary>
+    private static string A13cRecord(int repetitions, decimal? load, string? unit) =>
+        load is { } weight
+            ? $"{weight.ToString("0.##", CultureInfo.InvariantCulture)} {unit}"
+            : string.Create(CultureInfo.InvariantCulture, $"{repetitions} reps");
 
     /// <summary>Starts today's single session, logs its one set as 5 reps at the load and unit, and finishes it.</summary>
     private static async Task<Guid> A13cFinishTodaysWorkoutAsync(HttpClient client, decimal load, string unit)

@@ -114,10 +114,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         var carrySet = workout.Exercises[1].Sets.Single().PerformanceId;
 
         // Logged through the set route a program's workout uses, each with the version the last answer gave: the first
-        // squat is a record, the lighter second is not, and the carry is logged too.
+        // workout of a lift is its starting line, so no set is a record (T12a), and the carry is logged too.
         var first = await N9b2AOkAsync<WorkoutSetSaveView>(N9b2ALogAsync(client, id, squatSets[0], 5, 100m, 8m, workout.Version));
         Assert.AreEqual(
-            ("5x100 Kilogram @8", (decimal?)2m, true, true),
+            ("5x100 Kilogram @8", (decimal?)2m, true, false),
             (N9b2ATyped(first.ActualRepetitions, first.ActualLoad, first.ActualLoadUnit, first.ActualRpe), first.ActualRir,
                 first.IsCompleted, first.IsPersonalRecord));
         var second = await N9b2AOkAsync<WorkoutSetSaveView>(N9b2ALogAsync(client, id, squatSets[1], 5, 90m, 7m, first.ExecutionVersion));
@@ -141,7 +141,7 @@ public sealed partial class Phase3TrainingWorkflowTests
                 gone));
         }
 
-        // Finished forty minutes in through the finish route: two of two sets, 950 kg moved, and the first squat a record.
+        // Finished forty minutes in through the finish route: two of two sets, 950 kg moved, and no record yet.
         RequiredTestClock.Advance(TimeSpan.FromMinutes(40));
         var finished = await N9b2AOkAsync<WorkoutExecutionView>(N9b2AFinishAsync(client, id, workout.Version));
         var summary = finished.FinishSummary!;
@@ -149,7 +149,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             (WorkoutExecutionStatus.Completed, (DateTimeOffset?)started.AddMinutes(40), 2400, 2, 2, (ClientProgramSummaryView?)null),
             (finished.Status, finished.CompletedAtUtc, summary.DurationSeconds, summary.CompletedSetCount, summary.TotalSetCount, summary.FinishedProgram));
         Assert.AreEqual("950 Kilogram", N9b2AVolume(summary.Volume));
-        var record = $"{squatSets[0]} Back Squat 5x100 Kilogram ExactRepsLoad v1";
+        var record = string.Empty;
         Assert.AreEqual(record, N9b2ARecords(summary.PersonalRecords));
 
         // History lists it as a workout of their own, under its name, with no program.
@@ -160,12 +160,14 @@ public sealed partial class Phase3TrainingWorkflowTests
             (item.WorkoutExecutionId, item.Name, item.ProgramName, item.IsOwnWorkout, item.Date, item.DurationSeconds, item.CompletedSetCount, item.TotalSetCount));
         Assert.AreEqual(("950 Kilogram", record), (N9b2AVolume(item.Volume), N9b2ARecords(item.PersonalRecords)));
 
-        // The record is theirs on the records read.
+        // Their strongest set so far is theirs on the records read, its estimate hidden on Free (T12a).
         var records = await ReadSliceAsync<ClientPersonalRecordsResult>(client, "/api/training/me/personal-records");
         var best = records.Items.Single();
         Assert.AreEqual(
-            (true, library.Squat.Id, "Back Squat", today, 5, 100m, TrainingLoadUnit.Kilogram),
-            (records.IsAllowed, best.ExerciseId, best.ExerciseName, best.Date, best.Repetitions, best.Load, best.Unit));
+            (true, library.Squat.Id, "Back Squat", WorkoutRecordKind.StrongestSet, today, 5, (decimal?)100m,
+                (TrainingLoadUnit?)TrainingLoadUnit.Kilogram, (decimal?)null),
+            (records.IsAllowed, best.ExerciseId, best.ExerciseName, best.Kind, best.Date, best.Repetitions, best.Load, best.Unit,
+                best.EstimatedMax));
 
         // Today has nothing to carry on with again, and the week counts it on its day apart from any program's sessions.
         day = await N9b2ATodayAsync(client);
@@ -757,8 +759,11 @@ public sealed partial class Phase3TrainingWorkflowTests
             coach, $"/api/training/clients/{trainee.ProfileId}/personal-records");
         var record = records.Items.Single();
         Assert.AreEqual(
-            (true, library.Squat.Id, "Back Squat", today, 5, 100m, TrainingLoadUnit.Kilogram),
-            (records.IsAllowed, record.ExerciseId, record.ExerciseName, record.Date, record.Repetitions, record.Load, record.Unit));
+            (true, library.Squat.Id, "Back Squat", today, 5, (decimal?)100m, (TrainingLoadUnit?)TrainingLoadUnit.Kilogram,
+                (decimal?)116.667m),
+            (records.IsAllowed, record.ExerciseId, record.ExerciseName, record.Date, record.Repetitions, record.Load, record.Unit,
+                record.EstimatedMax),
+            "Staff read the estimate the trainee on Free does not.");
 
         var history = await ReadSliceAsync<ExerciseHistoryPage>(
             coach, $"/api/training/clients/{trainee.ProfileId}/exercises/{library.Squat.Id}/history");

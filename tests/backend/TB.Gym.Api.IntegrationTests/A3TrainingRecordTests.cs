@@ -16,6 +16,8 @@ namespace TB.Gym.Api.IntegrationTests;
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
 {
+    private static readonly string[] A3TwoWeeks = ["Week 1", "Week 2"];
+
     private static async Task<HttpResponseMessage> A3SwapAsync(
         HttpClient client,
         Guid workoutId,
@@ -86,7 +88,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var afterSwap = await ReadSlicePayloadAsync<WorkoutExecutionView>(swapped);
         var logged = await A3LogAsync(
             client, workout.Id, exercise.Sets.Single().PerformanceId!.Value, 8, 10m, 8m, afterSwap.Version);
-        Assert.IsTrue(logged.IsPersonalRecord);
+        Assert.IsFalse(logged.IsPersonalRecord, "The first set of the lift done is its starting line (T12a).");
 
         // Swapping back would make that set the prescribed lift's: refused, in words the player shows.
         var back = await A3SwapAsync(client, workout.Id, performanceId, resources.Exercise.Id, logged.ExecutionVersion);
@@ -111,11 +113,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(same, HttpStatusCode.OK);
         var current = await ReadSlicePayloadAsync<WorkoutExecutionView>(same);
 
-        // The finished workout's record, and the client's records, are the lift actually done.
+        // The client's standing records are the lift actually done: the alternative's, never the prescribed lift's.
         var finished = await A3FinishAsync(client, workout.Id, current.Version);
-        Assert.AreEqual("Scenario alternative", finished.FinishSummary!.PersonalRecords.Single().ExerciseName);
+        Assert.IsEmpty(finished.FinishSummary!.PersonalRecords);
         var records = await ReadSliceAsync<ClientPersonalRecordsResult>(client, "/api/training/me/personal-records");
-        Assert.AreEqual(resources.Alternative.Id, records.Items.Single().ExerciseId);
+        var record = records.Items.Single();
+        Assert.AreEqual(
+            (resources.Alternative.Id, "Scenario alternative", WorkoutRecordKind.StrongestSet, (decimal?)10m),
+            (record.ExerciseId, record.ExerciseName, record.Kind, record.Load));
     }
 
     [TestMethod]
@@ -241,11 +246,13 @@ public sealed partial class Phase3TrainingWorkflowTests
     [TestMethod]
     public async Task A3TheSetSaveAndTheFinishSummaryAgreeOnRecordsWhenALiftIsPrescribedTwice()
     {
+        // At midday, so the week stepped below lands on the day meant (T12a made this test two weeks long).
+        var today = R61aStartAtMidday();
         using var coach = CreateClient();
         using var client = CreateClient();
         await RegisterCoachAsync(coach, "a3-records@example.test", "A3 Coach", "A3 Records Gym");
         var clientId = await InviteAndAcceptAsync(coach, client, "a3-records-client@example.test", newAccount: true);
-        var enrollment = await CreateTrainingEnrollmentAsync(coach, clientId, TenantToday(), 8);
+        var enrollment = await CreateTrainingEnrollmentAsync(coach, clientId, today, 8);
         var lift = await CreateExerciseAsync(coach, "Bulgarian split squat", [], []);
         object Prescription(int position, decimal load) => new
         {
@@ -258,29 +265,26 @@ public sealed partial class Phase3TrainingWorkflowTests
             sets = new[] { P1Set(1, "Direct", rpe: 8m, reps: 8, direct: load) },
         };
 
-        // A heavy top set, then the same lift again for a lighter back-off set.
+        // A heavy top set, then the same lift again for a lighter back-off set, two weeks running.
         var created = await PublishProgramContentAsync(coach, new
         {
             name = "Top and back-off",
             description = (string?)null,
-            weeks = new[]
+            weeks = A3TwoWeeks.Select(label => new
             {
-                new
+                label,
+                isPublished = true,
+                sessions = new[]
                 {
-                    label = "Week 1",
-                    isPublished = true,
-                    sessions = new[]
+                    new
                     {
-                        new
-                        {
-                            name = "Lower B",
-                            dayOffset = 0,
-                            coachNotes = (string?)null,
-                            exercises = new[] { Prescription(1, 20m), Prescription(2, 15m) },
-                        },
+                        name = "Lower B",
+                        dayOffset = 0,
+                        coachNotes = (string?)null,
+                        exercises = new[] { Prescription(1, 20m), Prescription(2, 15m) },
                     },
                 },
-            },
+            }).ToArray(),
         });
         await AssertStatusAsync(created, HttpStatusCode.OK);
         var template = await RequiredJsonAsync<TemplateVersion>(created);
@@ -290,7 +294,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             {
                 enrollmentId = enrollment.Id,
                 templateVersionId = template.Id,
-                startDate = TenantToday(),
+                startDate = today,
                 kind = "Primary",
                 loadUnit = "Kilogram",
                 loadIncrement = 2.5m,
@@ -300,24 +304,37 @@ public sealed partial class Phase3TrainingWorkflowTests
             }),
             HttpStatusCode.OK);
 
+        // Week 1 is the lift's starting line: lighter sets, no record.
+        var (weekOne, weekOneDay) = await A3StartTodayAsync(client);
+        var logged = await A3LogAsync(
+            client, weekOne.Id, weekOneDay.Exercises[0].Sets.Single().PerformanceId!.Value, 8, 17.5m, 8m, weekOne.Version);
+        logged = await A3LogAsync(
+            client, weekOne.Id, weekOneDay.Exercises[1].Sets.Single().PerformanceId!.Value, 8, 12.5m, 7m, logged.ExecutionVersion);
+        Assert.IsFalse(logged.IsPersonalRecord);
+        Assert.IsEmpty((await A3FinishAsync(client, weekOne.Id, logged.ExecutionVersion)).FinishSummary!.PersonalRecords);
+        RequiredTestClock.Advance(TimeSpan.FromDays(7));
+
         // The player lists the session's exercises in their order: the top set's first.
         var (workout, day) = await A3StartTodayAsync(client);
         var topSet = day.Exercises[0].Sets.Single().PerformanceId!.Value;
         var backOffSet = day.Exercises[1].Sets.Single().PerformanceId!.Value;
         Assert.AreEqual((20m, 15m), (day.Exercises[0].Sets.Single().PrescribedLoad, day.Exercises[1].Sets.Single().PrescribedLoad));
 
-        // The top set is the first 8-rep load of the lift: a record. The back-off set is lighter: not one,
-        // although nothing under its own prescription came before it.
+        // The top set beats week 1's 17.5 kg for 8 (22.167): a PR (25.333). The back-off set is weaker: not one,
+        // although it beats week 1's back-off and nothing under its own prescription came before it.
         var first = await A3LogAsync(client, workout.Id, topSet, 8, 20m, 8m, workout.Version);
-        Assert.IsTrue(first.IsPersonalRecord);
+        Assert.AreEqual(
+            (true, (WorkoutRecordKind?)WorkoutRecordKind.StrongestSet, (decimal?)25.333m),
+            (first.IsPersonalRecord, first.RecordKind, first.EstimatedMax));
         var second = await A3LogAsync(client, workout.Id, backOffSet, 8, 15m, 7m, first.ExecutionVersion);
-        Assert.IsFalse(second.IsPersonalRecord);
+        Assert.AreEqual((false, (WorkoutRecordKind?)null), (second.IsPersonalRecord, second.RecordKind));
 
         // The finish summary and the history say the same, set by set.
         var finished = await A3FinishAsync(client, workout.Id, second.ExecutionVersion);
-        Assert.AreEqual(topSet, finished.FinishSummary!.PersonalRecords.Single().SetPerformanceId);
+        var record = finished.FinishSummary!.PersonalRecords.Single();
+        Assert.AreEqual((topSet, WorkoutRecordKind.StrongestSet, (decimal?)25.333m), (record.SetPerformanceId, record.Kind, record.EstimatedMax));
         var history = await ReadSliceAsync<ClientWorkoutHistoryPage>(client, "/api/training/me/history");
-        Assert.AreEqual(topSet, history.Items.Single().PersonalRecords.Single().SetPerformanceId);
+        Assert.AreEqual(record, history.Items[0].PersonalRecords.Single());
     }
 
     [TestMethod]

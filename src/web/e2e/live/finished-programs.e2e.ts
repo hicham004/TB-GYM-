@@ -15,7 +15,7 @@ import {
  * Finished programs, live (critique B19, TRN-031), against PostgreSQL and the real antiforgery. Karim
  * gives a client created here a program of one workout, today, and the client finishes it. Unticking
  * "Can see finished programs" takes it off their Training page on the server, share card included,
- * while their logged workout and record stay and the coach's screen does not change; ticking it again
+ * while their logged workout stays and the coach's screen does not change; ticking it again
  * brings it back. A running program does not move.
  */
 requireLive();
@@ -296,13 +296,14 @@ test('a finished program leaves the client’s Training page when the coach unti
   expect(await read(client, tenantId)).toMatchObject({ isAllowed: true, program: null });
   expect((await api(client, 'GET', summaryUrl, { tenantId })).status).toBe(404);
 
-  // The client's own workout and record stay, under the page's own words.
+  // The client's own workout stays, under the page's own words. It was the lift's first, its starting
+  // line, so it marks no record (TRN-019, the trainee fix plan's T12a).
   await expect(client.getByRole('heading', { name: 'Finished workouts' })).toBeVisible();
   const logged = client.locator('.history-item');
   await expect(logged).toHaveCount(1);
   await expect(logged).toContainText('Workout 1');
   await expect(logged).toContainText('1 of 1 sets');
-  await expect(logged.locator('.pr-badge')).toBeVisible();
+  await expect(logged.locator('.pr-badge')).toHaveCount(0);
   const history = await api<{ items: { workoutExecutionId: string }[] }>(
     client,
     'GET',

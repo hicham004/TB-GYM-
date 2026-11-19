@@ -116,7 +116,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         // History keeps the name as logged; the records name it as the trainee does now, for them and for TB Gym's coach.
         Assert.AreEqual("Sled push", (await T9bReadAsync(client, workoutId)).Own!.Exercises[0].ExerciseName);
         var mine = await ReadSliceAsync<ClientPersonalRecordsResult>(client, "/api/training/me/personal-records");
-        Assert.AreEqual("Heavy sled push 6x140, Heavy sled push 8x120", T11aRecords(mine, sled.ExerciseId));
+        // 140 × 6 (168.000) is both the strongest and the heaviest sled set: one standing record (T12a).
+        Assert.AreEqual("Heavy sled push 6x140", T11aRecords(mine, sled.ExerciseId));
         Assert.AreEqual("Back Squat 5x100", T11aRecords(mine, library.Squat.Id));
         var coachReads = await ReadSliceAsync<ClientPersonalRecordsResult>(
             house.Coach!, $"/api/training/clients/{dalia.ProfileId}/personal-records");

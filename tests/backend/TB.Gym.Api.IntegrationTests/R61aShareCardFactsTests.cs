@@ -31,14 +31,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         RequiredTestClock.Advance(TimeSpan.FromDays(7));
         var last = await R61aFinishTodaysWorkoutAsync(client, 85m);
 
-        // 80 and then 85 were records; the second 85 only tied. The last session done finished it.
+        // 80 was the lift's starting line and 85 a record; the second 85 only tied. The last session done finished it.
         var finished = last.FinishedProgram
             ?? throw new AssertFailedException("The workout that finished the program did not say so.");
         var name = (await ReadSliceAsync<TrainingMesocycleView>(coach, $"/api/training/mesocycles/{block.Id}")).Name;
         Assert.AreEqual((block.Id, name, today, today.AddDays(21)),
             (finished.Id, finished.Name, finished.StartDate, finished.EndDateExclusive));
-        Assert.AreEqual((3, 3, 2), (finished.WeekCount, finished.WorkoutCount, finished.PersonalRecordCount));
-        Assert.AreEqual((WorkoutPersonalRecordRule.Key, WorkoutPersonalRecordRule.Version),
+        Assert.AreEqual((3, 3, 1), (finished.WeekCount, finished.WorkoutCount, finished.PersonalRecordCount));
+        Assert.AreEqual((StrengthRecords.Key, StrengthRecords.Version),
             (finished.PersonalRecordRuleKey, finished.PersonalRecordRuleVersion));
         Assert.IsEmpty(last.PersonalRecords, "The tie set no record of its own.");
 
@@ -81,8 +81,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         RequiredTestClock.Advance(TimeSpan.FromDays(7));
         var read = await ReadSliceAsync<ClientProgramSummaryResult>(client, R61aSummaryUrl(block.Id));
         var program = read.Program ?? throw new AssertFailedException("A program past its last day is finished.");
-        Assert.AreEqual((block.Id, 2, 1, 1),
-            (program.Id, program.WeekCount, program.WorkoutCount, program.PersonalRecordCount));
+        Assert.AreEqual((block.Id, 2, 1, 0),
+            (program.Id, program.WeekCount, program.WorkoutCount, program.PersonalRecordCount),
+            "Its one workout was the lift's starting line.");
         var page = await ReadSliceAsync<ClientTrainingProgramView>(client, "/api/training/me/program");
         Assert.AreEqual((block.Id, ClientProgramPhase.Finished), (page.Program?.Id, page.Program?.Phase),
             "The Training page calls the same program finished.");

@@ -127,6 +127,17 @@ public enum CoachActivityLoadUnit
 }
 
 /// <summary>
+/// The kind of a record a finished workout set (`StrengthRecords` v2, TRN-019): its PR (the strongest set), its
+/// heaviest weight, or its most reps with no weight.
+/// </summary>
+public enum CoachActivityRecordKind
+{
+    StrongestSet = 1,
+    HeaviestWeight = 2,
+    MostReps = 3,
+}
+
+/// <summary>
 /// Who an item is about, and who coaches them, so an Owner can tell their team's clients apart. <paramref name="MayCoach"/>
 /// says whether the caller is this client's own coach (C8, ADR 0026); when false (the Owner on another coach's client)
 /// the item or row carries the business side alone: the plan, payments, renewals, sessions and the counts, with nothing
@@ -199,11 +210,16 @@ public sealed record CoachWeekView(
     IReadOnlyList<SessionDayCountView> Days);
 
 /// <summary>A record set in a finished workout (TRN-019), in the unit it was lifted in.</summary>
+/// <param name="Load">The load lifted; null on a Most reps record, a set with no weight.</param>
+/// <param name="Unit">The load's unit; null on a Most reps record.</param>
+/// <param name="EstimatedMax">A PR's strength (`SetStrength` v1), which staff always see; null on the other kinds.</param>
 public sealed record CoachActivityRecordView(
     string ExerciseName,
+    CoachActivityRecordKind Kind,
     int Repetitions,
-    decimal Load,
-    CoachActivityLoadUnit Unit);
+    decimal? Load,
+    CoachActivityLoadUnit? Unit,
+    decimal? EstimatedMax);
 
 /// <summary>
 /// One line of the feed. A finished workout carries its session name as Title, its duration and its

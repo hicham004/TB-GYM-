@@ -1119,17 +1119,35 @@ published; an unpublished week reads "This week's plan is on its way", and no co
 "Your next program starts …" or "Nothing assigned yet". Wording shown to the client never blames
 the coach.
 
-**TRN-019** Workout PR v1 is the highest positive load for one exercise, exact repetition count,
-and explicit unit among completed sets (ADR 0031). A tie is not a new PR. Set saves and workout
+**TRN-019** Workout records v2 (`StrengthRecords` 2, ADR 0043, the owner's decision D10 of 2026-11-15, the trainee
+fix plan's T12a; it replaced the exact-reps v1 of ADR 0031) mark a completed set of at least one rep with one of three
+kinds, all-time, per exercise and per unit. A set's strength is `SetStrength` v1: its load for a single, else load × (1 +
+reps ÷ 30), reps above 30 counted as 30, to three decimals rounding half away from zero; effort does not enter it, and it
+never works out a program's weight (Epley v1 keeps its 12-rep ceiling, STR-005). **PR** (`StrongestSet`): stronger than
+every earlier set of the exercise in that unit. **Heaviest weight** (`HeaviestWeight`): not a PR, but a load above every
+earlier one of the exercise in that unit. **Most reps** (`MostReps`): a set with no weight (no load, or 0) with more reps
+than every earlier no-weight set of the exercise, whatever unit it stored. "Earlier" is every such set of the workouts
+the person finished before this one started, and the sets before it in this workout. The first workout holding a
+counted set of a line (an exercise in a unit, or with no weight) is its starting line and marks nothing on it. A tie is
+never a record, kilograms and pounds are never compared, and a set both stronger and heavier is a PR alone. A PR carries
+its strength as `estimatedMax`, sent to staff and to a coach's client always, and to a trainee of the house only while
+they are not held to Free (PRG-015): on Free the mark shows and the number does not. Set saves and workout
 completion evaluate the same named, versioned server rule; the UI does not convert units. Both read
 a workout's completed sets in one order, its exercises by place and then each one's sets by place,
 so a lift the session prescribes twice is read across both prescriptions, and a set save asks the
-finish summary's question for that one set (audit A3, BEA-4). Records are worked out on read, so a removed workout's
+finish summary's question for that one set (audit A3, BEA-4). Earlier bests are grouped by the database (each lift's
+heaviest load at each rep count and unit), never read set by set (E28). Records are worked out on read, so a removed workout's
 sets leave every record and a corrected set counts with its new numbers at once, later workouts compared with what
 remains (T9b); a max recorded from a set keeps its own numbers (STR-017).
+A removed workout can also make a later workout a lift's starting line, taking its record away.
 The client's workout history (R2.5b) shows, for each finished workout, the records it set against
-the workouts finished before it started, through the same rule. A record is dated the day its workout was done
-(`WorkoutDay` v1, TRN-035), and the list reads newest first by that day (the trainee fix plan's T8). A coach reads a client's records
+the workouts finished before it started, through the same rule. The records list gives, for each exercise and unit, the
+standing PR (the strongest set so far, the starting line's included, the first to reach it), the standing heaviest
+weight when its load is above the PR's, and with no weight the most reps, for the twelve exercises whose newest standing
+record is newest. A record is dated the day its workout was done
+(`WorkoutDay` v1, TRN-035, the trainee fix plan's T8). The list reads its exercises newest first by the day of each one's
+newest record, and an exercise's records together: kilograms, then pounds, then no weight, each as PR, then Heaviest
+weight, then Most reps (T12a). A coach reads a client's records
 (R3.3b, `GET /api/training/clients/{clientProfileId}/personal-records`) as the same list by the
 same rule, for their own clients only (CLI-013) and while the client's plan includes training
 (TRN-023): a lapsed or paused plan, a block or a former client closes it for the coach too, answering
@@ -1306,7 +1324,9 @@ A finished program is one of the signed-in client's own (their current profile, 
 has started, is not cancelled, and is completed or past its last day: the one the Training page calls
 finished. Its facts (`GET /api/training/me/programs/{programId}/summary`) are its name and dates, its
 weeks, the workouts finished in it, and the records those workouts set, each counted as the finish
-summary and history showed it, so a record beaten twice counts twice. The finish summary of the workout
+summary and history showed it, one a set whatever its kind (TRN-019), so a record beaten twice counts twice. Since
+T12a every read shows records by `StrengthRecords` v2, old workouts included; a picture saved before keeps what it
+shows. The finish summary of the workout
 that completes a program carries the same facts. Another client's or workspace's program, a cancelled
 one, one still running and one the coach keeps back (TRN-031) answer 404; a closed plan answers with its
 reason and no facts; a former client is refused at the workspace (ADR 0027).
@@ -1762,8 +1782,8 @@ lb): more than 0, at most 500 kg or 1,100 lb, two decimals at most, dated the ho
 recorded as a coach's training max is (STR-001: a training max, typed, append-only) under the method `TraineeTyped` 1.0,
 so the coach's max history says who typed it. Elsewhere, for a client the house invited, or for a lift not of the house,
 the route answers 404; with Training closed 403; on Free 409 `house_program_needs_pass` (Free has no calculations,
-decision 26). A program the trainee starts reads it (TRN-034); a program already running keeps its maxes (STR-002), so a
-new max reaches the next block.
+decision 26; a record's estimate is hidden there too, TRN-019). A program the trainee starts reads it (TRN-034); a
+program already running keeps its maxes (STR-002), so a new max reaches the next block.
 
 ## 6. Nutrition, recipes, and calorie targets
 

@@ -292,7 +292,7 @@ internal sealed partial class TrainingApplicationService
         if (client is null || access is not { IsAllowed: true })
         {
             return new(false, (access?.Reason ?? FeatureAccessReason.MembershipInactive).ToString(), [],
-                null, WorkoutPersonalRecordRule.Key, WorkoutPersonalRecordRule.Version);
+                null, StrengthRecords.Key, StrengthRecords.Version);
         }
 
         // Finished workouts are the client's own immutable facts (TRN-012, TRN-015), so later
@@ -317,19 +317,15 @@ internal sealed partial class TrainingApplicationService
             .AsSplitQuery()
             .ToDictionaryAsync(item => item.Id, cancellationToken);
         var notes = (await ReadNewestNotesAsync(ids, cancellationToken)).ToLookup(item => item.WorkoutExecutionId);
-        var earlier = workouts.Count == 0
-            ? []
-            : await LoadEarlierSetsAsync(
-                client.Id,
-                workouts.Values.SelectMany(item => item.Exercises).Select(item => item.ActualExerciseId)
-                    .Distinct().ToArray(),
-                workouts.Values.Max(item => item.StartedAtUtc),
-                cancellationToken);
+        // Each workout's records against what finished before it began, from grouped bests (E28): the rows read grow
+        // with the page, never with the client's history.
+        var records = await WorkoutRecordsReader.ReadAsync(dbContext, RecordWorkouts(workouts.Values), cancellationToken);
+        var summaries = workouts.Values.ToDictionary(item => item.Id, item => SummarizeWorkout(item, records[item.Id]));
+        var reader = new RecordReader(client, access);
         var items = shown.Select(row =>
         {
             var workout = workouts[row.Id];
-            var summary = SummarizeWorkout(workout, earlier.Where(set =>
-                set.WorkoutId != workout.Id && set.CompletedAtUtc <= workout.StartedAtUtc));
+            var summary = summaries[workout.Id];
             return new ClientWorkoutHistoryItemView(
                 workout.Id,
                 // A workout of one's own reads under its own name, its routine's or the one given at its finish (TRN-036).
@@ -346,9 +342,15 @@ internal sealed partial class TrainingApplicationService
                 notes[workout.Id].Select(ToView).ToArray(),
                 workout.IsOwn);
         }).ToArray();
+        // The page asks once whether its reader sees a PR's estimate, and only when it holds one.
+        if (items.Any(item => HasEstimate(item.PersonalRecords)) && !await ShowsRecordEstimateAsync(reader, cancellationToken))
+        {
+            items = items.Select(item => item with { PersonalRecords = WithoutEstimate(item.PersonalRecords) }).ToArray();
+        }
+
         return new(true, access.Reason.ToString(), items,
             page.Count > HistoryPageSize ? skip + HistoryPageSize : null,
-            WorkoutPersonalRecordRule.Key, WorkoutPersonalRecordRule.Version);
+            StrengthRecords.Key, StrengthRecords.Version);
     }
 
     private async Task<ClientProgramView> ReadProgramAsync(
@@ -432,52 +434,26 @@ internal sealed partial class TrainingApplicationService
             .ToArray());
     }
 
-    /// <summary>
-    /// The completed sets of this client's workouts that finished by <paramref name="completedBy"/>,
-    /// for the given exercises: what the record rule compares a workout against (TRN-019).
-    /// </summary>
-    private async Task<IReadOnlyList<EarlierSetRow>> LoadEarlierSetsAsync(
-        Guid clientProfileId,
-        Guid[] exerciseIds,
-        DateTimeOffset completedBy,
-        CancellationToken cancellationToken) =>
-        await (
-            from set in dbContext.WorkoutSetPerformances.AsNoTracking()
-            join exercise in dbContext.WorkoutExercisePerformances.AsNoTracking()
-                on new { set.TenantId, Id = set.WorkoutExercisePerformanceId }
-                equals new { exercise.TenantId, exercise.Id }
-            join workout in dbContext.WorkoutExecutions.AsNoTracking()
-                on new { exercise.TenantId, Id = exercise.WorkoutExecutionId }
-                equals new { workout.TenantId, workout.Id }
-            where workout.ClientProfileId == clientProfileId &&
-                  workout.Status == WorkoutExecutionStatus.Completed &&
-                  workout.CompletedAtUtc <= completedBy &&
-                  exerciseIds.Contains(exercise.ActualExerciseId) &&
-                  set.IsCompleted && set.ActualRepetitions != null &&
-                  set.ActualLoad != null && set.ActualLoadUnit != null
-            select new EarlierSetRow(
-                workout.Id,
-                workout.CompletedAtUtc!.Value,
-                new PerformedSet(set.Id, exercise.ActualExerciseId, set.ActualRepetitions,
-                    set.ActualLoad, set.ActualLoadUnit, true)))
-            .ToListAsync(cancellationToken);
+    /// <summary>Workouts as the record reader takes them: each with its client, its start and its sets in the rule's order.</summary>
+    private static WorkoutRecordsReader.RecordWorkout[] RecordWorkouts(IEnumerable<WorkoutExecution> workouts) =>
+        workouts.Select(item => new WorkoutRecordsReader.RecordWorkout(
+                item.Id, item.ClientProfileId, item.StartedAtUtc, StrengthRecords.CompletedSetsInOrder(item)))
+            .ToArray();
 
-    /// <summary>Sets, volume and records of one workout; the finish summary and history share it.</summary>
-    private static WorkoutSummary SummarizeWorkout(WorkoutExecution workout, IEnumerable<EarlierSetRow> earlier)
+    /// <summary>
+    /// Sets, volume and records of one workout; the finish summary, the past workout's page and history share it. A PR
+    /// carries its estimate here, and each client read takes it out when its reader may not see it.
+    /// </summary>
+    private static WorkoutSummary SummarizeWorkout(WorkoutExecution workout, IReadOnlyList<SetRecord> records)
     {
         var ordered = workout.Exercises.OrderBy(item => item.Position)
             .SelectMany(exercise => exercise.Sets.OrderBy(item => item.Position)
                 .Select(set => (exercise, set)))
             .ToArray();
         var completed = ordered.Where(item => item.set.IsCompleted).ToArray();
-        var recordIds = WorkoutPersonalRecordRule.RecordSetIds(
-            WorkoutPersonalRecordRule.CompletedSetsInOrder(workout),
-            earlier.Select(item => item.Set)).ToHashSet();
-        var records = completed.Where(item => recordIds.Contains(item.set.Id))
-            .Select(item => new WorkoutPersonalRecordView(
-                item.set.Id, item.exercise.ActualExerciseName, item.set.ActualRepetitions!.Value,
-                item.set.ActualLoad!.Value, item.set.ActualLoadUnit!.Value,
-                WorkoutPersonalRecordRule.Key, WorkoutPersonalRecordRule.Version))
+        var bySet = records.ToDictionary(item => item.SetId);
+        var views = completed.Where(item => bySet.ContainsKey(item.set.Id))
+            .Select(item => ToRecordView(item.exercise, item.set, bySet[item.set.Id]))
             .ToArray();
         var volume = completed
             .Where(item => item.set.ActualLoad is not null && item.set.ActualRepetitions is not null &&
@@ -486,7 +462,26 @@ internal sealed partial class TrainingApplicationService
             .Select(group => new WorkoutVolumeView(group.Key,
                 group.Sum(item => item.set.ActualLoad!.Value * item.set.ActualRepetitions!.Value)))
             .ToArray();
-        return new WorkoutSummary(completed.Length, ordered.Length, volume, records);
+        return new WorkoutSummary(completed.Length, ordered.Length, volume, views);
+    }
+
+    /// <summary>One record as a workout's summary names it: a set with no weight names no load and no unit.</summary>
+    private static WorkoutPersonalRecordView ToRecordView(
+        WorkoutExercisePerformance exercise,
+        WorkoutSetPerformance set,
+        SetRecord record)
+    {
+        var weighted = record.Kind != WorkoutRecordKind.MostReps;
+        return new WorkoutPersonalRecordView(
+            set.Id,
+            exercise.ActualExerciseName,
+            record.Kind,
+            set.ActualRepetitions!.Value,
+            weighted ? set.ActualLoad : null,
+            weighted ? set.ActualLoadUnit : null,
+            record.Strength,
+            StrengthRecords.Key,
+            StrengthRecords.Version);
     }
 
     private int WorkoutDurationSeconds(WorkoutExecution workout) =>
@@ -507,8 +502,6 @@ internal sealed partial class TrainingApplicationService
         DateOnly EndDateExclusive,
         string TimeZoneId,
         bool RevealAllWeeks);
-
-    private sealed record EarlierSetRow(Guid WorkoutId, DateTimeOffset CompletedAtUtc, PerformedSet Set);
 
     private sealed record WorkoutSummary(
         int CompletedSetCount,

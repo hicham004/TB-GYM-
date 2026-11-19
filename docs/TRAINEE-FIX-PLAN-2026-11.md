@@ -1444,6 +1444,20 @@ equals the summary; key and version pinned. `A3TrainingRecordDomainTests`, `A13c
 `R61aShareCardFactsTests`. `estimatedMax` null for a Free trainee, and present for a Pro+ trainee, a coach's
 client and staff. History's query count, before and after.
 
+**As built, T12a** (19 November 2026), for T12b. Server only; the web client is not regenerated. The rule is
+`StrengthRecords` 2 (`Modules/Training/StrengthRecords.cs`, with `SetStrength` 1) and every read goes through
+`Application/WorkoutRecordsReader.cs`. Each record now carries `kind`, one of `StrongestSet` ("PR"), `HeaviestWeight`
+and `MostReps` (`CoachActivityRecordKind` with the same names on Coach Today and the client page), and `estimatedMax`,
+a PR's strength to three decimals, null on the other kinds and for a trainee held to Free. A Most reps record sends
+`load` and `unit` null. The set save keeps `isPersonalRecord` (true for any kind) and adds `recordKind` and
+`estimatedMax`; `personalRecordRuleKey` is "StrengthRecords", version 2, everywhere. The records lists return per
+exercise the PR and, when heavier, the Heaviest weight for each unit, then Most reps, in that order, for the twelve
+exercises with the newest record; a lift logged once lists its PR. The program's share facts count every mark. Until
+T12b regenerates the client, today's screens label every kind "PR" and draw a Most reps record as "0 kg × N"; the web's
+mocked fixtures still pin "ExactRepsLoad" (`src/testing/*-fixtures.ts`, `e2e/training-program.e2e.ts`,
+`e2e/workout-progress.e2e.ts`). The live spec `finished-programs.e2e.ts` now expects no PR badge on a client's first
+workout.
+
 ### T12b · Records by strength, on screen
 
 **Fixes** F12 (the screens). Decision D10. Changes coaches' screens too.
@@ -2936,6 +2950,29 @@ Rows add their lines here: the row, the question, what was built, the other way,
   (nothing a trainee sees; the mocked Playwright guard lets that one read through). The other way: the list answering 200
   with "switched off", a server change. Recommendation: answer 200 with the routines' read when T23 touches the house's
   settings.
+- **T12a · the records list after the starting line.** The row marks nothing in a lift's first workout and gives the
+  list "the standing PR". Built: the list shows the strongest set so far, the starting line's included (the first set to
+  reach it), so a trainee who has logged a lift once already sees "PR · 100 kg × 10", while no set was marked in that
+  workout; T12b's ⓘ words it "your strongest set so far". The other way: list only sets that were marked, so a lift
+  done once lists nothing. Recommendation: keep.
+- **T12a · when the heaviest weight is "another set".** Built: the list adds the standing heaviest weight only when its
+  load is above the PR's load, so a heavier rep count at the PR's own weight (100 kg × 5 beside a PR of 100 kg × 10)
+  adds no second line. The other way: list it whenever the first set to reach the top load is not the PR set itself.
+  Recommendation: keep.
+- **T12a · a load of 0 is no weight.** Built: a set logged at 0 kg or 0 lb counts on the no-weight line, for Most reps,
+  as a set of reps alone does (v1 counted neither). The other way: no record at all for a set at 0. Recommendation: keep.
+- **T12a · what counts as a record in the program's share facts and the set save.** Built: the share card's count of a
+  finished program counts every mark, PR, Heaviest weight and Most reps, one a set; the set save's `isPersonalRecord`
+  is true for any kind, with `recordKind` saying which. The other way: count PRs alone. Recommendation: keep, and let
+  T12b word the count "records".
+- **T12a · who reads the estimate.** The row says "a trainee only while a paid plan of the house grants today". Built:
+  the reading PRG-015 and the routines' limit already use, "not held to Free": a trainee on Pro+ or Max, or with a paid
+  plan of the house with no tier, reads it; one whose plan is booked but unpaid, paused or over does not; a client the
+  house invited (not self-directed) always does, as a coach's client. The other way: hide it from an invited client of
+  the house on the Free product too. Recommendation: keep.
+- **T12a · a removal can take a later record away.** Records are worked out on read, so removing a lift's first workout
+  (T9b) makes the next one the starting line, and its marks go. Built that way; nothing is stored. The other way: keep a
+  mark once given, which needs records stored and rewritten. Recommendation: keep.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

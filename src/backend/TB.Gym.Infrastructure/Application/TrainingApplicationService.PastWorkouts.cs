@@ -40,7 +40,7 @@ internal sealed partial class TrainingApplicationService
         }
 
         var skip = Math.Max(0, notesSkip);
-        var summary = await BuildFinishSummaryAsync(execution, cancellationToken);
+        var summary = await BuildFinishSummaryAsync(execution, new RecordReader(client, access), cancellationToken);
         var running = execution.Status == WorkoutExecutionStatus.InProgress;
         if (execution.IsOwn)
         {
