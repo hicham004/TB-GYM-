@@ -694,6 +694,73 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
       });
     });
 
+    describe('Free’s routines (the trainee fix plan’s T10a and T10b, D9)', () => {
+      const LABEL = 'Routines on Free';
+      const CHANGE = 'Change the number of routines on Free';
+      /** Every setting with Max's and then Free's routines last, as the server lists them. */
+      const withRoutines =
+        (value: string | null = null, version = 0) =>
+        (): HouseAdminView => {
+          const house = houseWithEverySetting();
+          return {
+            ...house,
+            settings: [
+              ...house.settings,
+              houseSetting({ setting: 'MaxPlaces', value: null, version: 0 }),
+              houseSetting({
+                setting: 'RoutinesOnFree',
+                value,
+                version,
+                ...(version === 0
+                  ? { changedAtUtc: null, changedByUserId: null, changedByName: null }
+                  : {}),
+              }),
+            ],
+          };
+        };
+
+      it('lists it last, Empty while built switched off, and saves the owner’s 3 at the version read', async () => {
+        const { fixture, host, api } = await render({}, withRoutines());
+
+        expect(settingRows(host)).toHaveLength(7);
+        expect(settingRows(host)[6]).toEqual([
+          'RoutinesOnFree',
+          LABEL,
+          'Empty',
+          'Never set',
+          CHANGE,
+        ]);
+        const sheet = await openChange(fixture, host, 'RoutinesOnFree');
+        expect(titleOf(sheet)).toBe(CHANGE);
+        expect(textOf(sheet)).toContain(
+          'Routines a trainee on Free may keep, a whole number from 1 to 50. Empty keeps routines switched off for every trainee. A paid plan keeps up to 50.',
+        );
+        fill(sheet, LABEL, '3');
+        api.getHouse.mockReturnValue(of(toHouseAdmin(withRoutines('3', 1)())));
+        await settle(fixture);
+        press(sheet, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).toHaveBeenCalledWith('RoutinesOnFree', '3', 0);
+        expect(toast()).toContain('Routines on Free is now 3.');
+        expect(textOf(query(host, 'li[data-setting="RoutinesOnFree"] [data-value]'))).toBe('3');
+      });
+
+      it('says routines are switched off when it is emptied', async () => {
+        const { fixture, host, api } = await render({}, withRoutines('3', 1));
+
+        const sheet = await openChange(fixture, host, 'RoutinesOnFree');
+        fill(sheet, LABEL, '');
+        api.getHouse.mockReturnValue(of(toHouseAdmin(withRoutines(null, 2)())));
+        await settle(fixture);
+        press(sheet, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).toHaveBeenCalledWith('RoutinesOnFree', null, 1);
+        expect(toast()).toContain('Routines on Free is now empty, so routines are switched off.');
+      });
+    });
+
     it('says sign-up is closed when new sign-ups a week is set to 0', async () => {
       const { fixture, host } = await render();
 

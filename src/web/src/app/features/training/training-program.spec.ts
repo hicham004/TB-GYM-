@@ -13,9 +13,14 @@ import type {
 } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { button, press, settle } from '../../../testing/dom';
+import { button, field, fill, menuChoices, press, query, settle } from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { ownWorkout } from '../../../testing/own-workout-day-fixtures';
+import {
+  routineExerciseView,
+  routinesView,
+  routineView,
+} from '../../../testing/own-workout-fixtures';
 import { programSummary } from '../../../testing/share-card-fixtures';
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
 import { fakeClientAccess } from '../../../testing/today-fixtures';
@@ -28,6 +33,7 @@ import {
   programView,
 } from '../../../testing/training-program-fixtures';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
+import { UiToast } from '../../ui/toast';
 import { OwnWorkoutApi } from './own-workout-api';
 import { TrainingProgram } from './training-program';
 
@@ -73,6 +79,8 @@ async function render(
     start: vi.fn((fromWorkoutId?: string | null) =>
       of(ownWorkout({ workoutExecutionId: fromWorkoutId ? 'own-copy' : 'own-new', version: 1 })),
     ),
+    // The house keeps routines switched off unless told (T10b): every routine route answers 404.
+    routines: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))),
     ...own,
   };
   await TestBed.configureTestingModule({
@@ -725,15 +733,17 @@ describe('TrainingProgram', () => {
       const getSelfProfile = trainee();
       const { host, ownApi, settle, textOf, read } = await render({
         getMyTrainingProgram: noProgram(),
+        getMyWorkoutHistory: vi.fn(() => of(historyPage([]))),
         getSelfProfile,
       });
       const navigate = navigation();
       const refresh = vi.mocked(TestBed.inject(CsrfService).refresh);
 
+      // Before the first finished workout (T10b): the empty state, which says nothing is below yet.
       const empty = host.querySelector('app-empty-state')!;
       expect(textOf(empty.querySelector('h2'))).toBe('Train on your own');
       expect(textOf(empty.querySelector('p'))).toBe(
-        'Start a workout, pick exercises from TB Gym’s exercise library and log each set. Your finished workouts are below.',
+        'Start a workout, pick exercises and log each set.',
       );
       const start = empty.querySelector<HTMLButtonElement>('button[data-start-own]')!;
       expect(textOf(start)).toBe('Start a workout');
@@ -765,6 +775,7 @@ describe('TrainingProgram', () => {
     it('offers TB Gym’s exercise library beside Start a workout, outlined, so Start stays the one filled action (notes plan N9b4)', async () => {
       const { host, textOf } = await render({
         getMyTrainingProgram: noProgram(),
+        getMyWorkoutHistory: vi.fn(() => of(historyPage([]))),
         getSelfProfile: trainee(),
       });
 
@@ -979,7 +990,8 @@ describe('TrainingProgram', () => {
       press(host, 'Start a workout');
       await settle();
 
-      const problem = host.querySelector('app-empty-state + .own-problem');
+      // After a finished workout the row stands alone (T10b), and the reason sits under it.
+      const problem = host.querySelector('[data-own-row] + .own-problem');
       expect(textOf(problem?.querySelector('[role="alert"]'))).toBe(
         'You’ve started 10 workouts today, the most one day holds. Start the next one tomorrow.',
       );
@@ -1009,7 +1021,7 @@ describe('TrainingProgram', () => {
       press(host, 'Start a workout');
       await settle();
 
-      const problem = host.querySelector('app-empty-state + .own-problem');
+      const problem = host.querySelector('[data-own-row] + .own-problem');
       expect(textOf(problem?.querySelector('[role="alert"]'))).toBe(
         'TB Gym hasn’t added any exercises yet, so there is nothing to log. Check back soon.',
       );
@@ -1589,6 +1601,391 @@ describe('TrainingProgram', () => {
     });
   });
 
+  describe('saved routines and the page that leads (the trainee fix plan’s T10b, D9)', () => {
+    const noProgram = () => vi.fn(() => of(programView({ program: null })));
+    const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
+    const legs = () =>
+      routineView({
+        routineId: 'routine-2',
+        name: 'Legs',
+        version: 3,
+        lastStartedOn: null,
+        exercises: [
+          routineExerciseView(),
+          routineExerciseView({ exerciseId: 'lunge', position: 2 }),
+          routineExerciseView({ exerciseId: 'gone', position: 3, inUse: false }),
+        ],
+      });
+    const routinesOn = (list = routinesView([routineView(), legs()])) => ({
+      routines: vi.fn(() => of(list)),
+    });
+    const traineePage = (own: Record<string, unknown> = routinesOn()) =>
+      render(
+        { getMyTrainingProgram: noProgram(), getSelfProfile: trainee() },
+        fakeClientAccess(),
+        '/',
+        own,
+      );
+    const cards = (host: HTMLElement) => Array.from(host.querySelectorAll('.routine'));
+    const routineMore = (host: HTMLElement, name: string) =>
+      query<HTMLButtonElement>(host, `.routine button[aria-label="More for ${name}"]`);
+    const navigation = () => vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    it('reads Your workouts over a trainee’s page with no program, and Your program over everyone else’s', async () => {
+      // Until the page knows who reads it, the kicker holds its line with nothing in it.
+      const waiting = await render({
+        getMyTrainingProgram: vi.fn(() => new Subject()),
+        getSelfProfile: trainee(),
+      });
+      const blank = query(waiting.host, '.kicker');
+      expect(waiting.textOf(blank)).toBe('');
+      expect(blank.getAttribute('aria-hidden')).toBe('true');
+      TestBed.resetTestingModule();
+
+      const own = await traineePage();
+      expect(own.textOf(own.host.querySelector('.kicker'))).toBe('Your workouts');
+      TestBed.resetTestingModule();
+
+      const running = await render({ getSelfProfile: trainee() });
+      expect(running.textOf(running.host.querySelector('.kicker'))).toBe('Your program');
+      TestBed.resetTestingModule();
+
+      const coached = await render({ getMyTrainingProgram: noProgram() });
+      expect(coached.textOf(coached.host.querySelector('.kicker'))).toBe('Your program');
+    });
+
+    it('holds a skeleton until history has answered, then shows the row alone, with no picture and no heading', async () => {
+      const history = new Subject<ReturnType<typeof historyPage>>();
+      const { host, settle, textOf } = await render(
+        {
+          getMyTrainingProgram: noProgram(),
+          getSelfProfile: trainee(),
+          getMyWorkoutHistory: vi.fn(() => history),
+        },
+        fakeClientAccess(),
+        '/',
+        routinesOn(),
+      );
+
+      expect(host.querySelector('[data-own-waiting]')).not.toBeNull();
+      expect(host.querySelector('app-empty-state')).toBeNull();
+      expect(host.querySelector('[data-own-row]')).toBeNull();
+      expect(host.querySelector('[data-routines]')).toBeNull();
+
+      history.next(historyPage());
+      history.complete();
+      await settle();
+
+      expect(host.querySelector('[data-own-waiting]')).toBeNull();
+      expect(host.querySelector('app-empty-state')).toBeNull();
+      const row = query(host, '[data-own-row]');
+      expect(Array.from(row.children).map((action) => textOf(action))).toEqual([
+        'Start a workout',
+        'Browse exercises',
+        'TB Gym’s programs',
+      ]);
+      expect(row.querySelector('h2, svg')).toBeNull();
+      expect(row.querySelector('[data-start-own]')?.classList).toContain('tb-button--filled');
+      expect(row.querySelector('[data-browse-pool]')?.classList).toContain('tb-button--outlined');
+      // The row, then Your routines, then Finished workouts.
+      const headings = Array.from(host.querySelectorAll('h2')).map((heading) => textOf(heading));
+      expect(headings).toEqual(['Your routines', 'Finished workouts']);
+    });
+
+    it('keeps the empty state before the first finished workout, routines or none', async () => {
+      const { host, textOf } = await render(
+        {
+          getMyTrainingProgram: noProgram(),
+          getSelfProfile: trainee(),
+          getMyWorkoutHistory: vi.fn(() => of(historyPage([]))),
+        },
+        fakeClientAccess(),
+        '/',
+        routinesOn(routinesView([])),
+      );
+
+      expect(textOf(host.querySelector('app-empty-state h2'))).toBe('Train on your own');
+      expect(host.querySelector('[data-own-row]')).toBeNull();
+      // Nothing to save from yet, so no list says how.
+      expect(host.querySelector('[data-routines]')).toBeNull();
+    });
+
+    it('lists each routine with what it starts with, the day last done, Start and its menu', async () => {
+      const { host, textOf, spoken } = await traineePage();
+
+      const [push, legsCard] = cards(host);
+      expect(textOf(push.querySelector('.routine-name'))).toBe('Push day');
+      expect(push.querySelector('.routine-name')?.getAttribute('dir')).toBe('auto');
+      expect(spoken(push.querySelector('.routine-meta'))).toBe('1 exercise, last done Sun 15 Nov');
+      // An exercise taken out of the library is left out of what a start takes.
+      expect(textOf(legsCard.querySelector('.routine-meta'))).toBe('2 exercises');
+      const start = query<HTMLButtonElement>(push, '[data-start-routine]');
+      expect(textOf(start)).toBe('Start: Push day');
+      expect(start.classList).toContain('tb-button--outlined');
+      expect(start.classList).toContain('tb-button--touch');
+      expect(routineMore(host, 'Push day').getAttribute('aria-label')).toBe('More for Push day');
+    });
+
+    it('says how to save one once a workout is finished and none is saved', async () => {
+      const { host, textOf } = await traineePage(routinesOn(routinesView([])));
+
+      expect(textOf(query(host, '[data-routines] .empty-line'))).toBe(
+        'None yet. Save a workout of your own as a routine as you finish it, or from its page, to start it again in one tap.',
+      );
+    });
+
+    it('starts a workout from a routine and opens the player on it', async () => {
+      const startFromRoutine = vi.fn(() =>
+        of(ownWorkout({ workoutExecutionId: 'own-routine', version: 1, name: 'Push day' })),
+      );
+      const { host, ownApi, settle } = await traineePage({ ...routinesOn(), startFromRoutine });
+      const navigate = navigation();
+
+      query<HTMLButtonElement>(cards(host)[0], '[data-start-routine]').click();
+      await settle();
+
+      expect(startFromRoutine).toHaveBeenCalledWith('routine-1');
+      expect(ownApi.start).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/training/today'], {
+        queryParams: { sessionId: 'own-routine' },
+      });
+    });
+
+    it('says under the routine why it could not start, and reads the list again for one removed elsewhere', async () => {
+      const routines = vi.fn(() => of(routinesView([routineView(), legs()])));
+      const startFromRoutine = vi
+        .fn()
+        .mockReturnValueOnce(
+          throwError(
+            () => new HttpErrorResponse({ status: 409, error: { code: 'routine_empty' } }),
+          ),
+        )
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+      const { host, settle, textOf } = await traineePage({ routines, startFromRoutine });
+      const navigate = navigation();
+
+      query<HTMLButtonElement>(cards(host)[0], '[data-start-routine]').click();
+      await settle();
+      expect(textOf(cards(host)[0].querySelector('[role="alert"]'))).toBe(
+        'None of this routine’s exercises is in the exercise library now, so there is nothing to start.',
+      );
+      expect(cards(host)[1].querySelector('[role="alert"]')).toBeNull();
+      expect(routines).toHaveBeenCalledTimes(1);
+
+      routines.mockReturnValue(of(routinesView([routineView()])));
+      query<HTMLButtonElement>(cards(host)[1], '[data-start-routine]').click();
+      await settle();
+      expect(routines).toHaveBeenCalledTimes(2);
+      expect(cards(host)).toHaveLength(1);
+      // Its card went with the read again; the reason stays, over the list.
+      expect(textOf(query(host, '[data-routines] > [role="alert"]'))).toBe(
+        'This routine isn’t saved anymore. It was removed on another phone or tab.',
+      );
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('after a rename refused as changed elsewhere, sends the routine’s new version when Rename is tried again', async () => {
+      const routines = vi
+        .fn()
+        .mockReturnValueOnce(of(routinesView([routineView(), legs()])))
+        .mockReturnValue(of(routinesView([routineView({ name: 'Push A', version: 2 }), legs()])));
+      const changeRoutine = vi
+        .fn()
+        .mockReturnValueOnce(
+          throwError(
+            () => new HttpErrorResponse({ status: 409, error: { code: 'concurrency_conflict' } }),
+          ),
+        )
+        .mockReturnValueOnce(of(routineView({ name: 'Push B', version: 3 })));
+      const { host, settle, textOf } = await traineePage({ routines, changeRoutine });
+      const more = routineMore(host, 'Push day');
+      more.click();
+      await settle();
+      menuChoices(more)[0].click();
+      await settle();
+      const sheet = dialog()!;
+
+      fill(sheet, 'Name', 'Push B');
+      await settle();
+      press(sheet, 'Rename');
+      await settle();
+      expect(textOf(sheet.querySelector('app-form-summary'))).toBe(
+        'This routine changed on another phone or tab. It’s up to date now, so try again.',
+      );
+      expect(routines).toHaveBeenCalledTimes(2);
+      // What was typed stays in the box while the routine under it is read again.
+      expect(field(sheet, 'Name').value).toBe('Push B');
+
+      press(sheet, 'Rename');
+      await settle();
+      expect(changeRoutine).toHaveBeenNthCalledWith(2, 'routine-1', { version: 2, name: 'Push B' });
+      expect(dialog()).toBeNull();
+      expect(textOf(cards(host)[0].querySelector('.routine-name'))).toBe('Push B');
+    });
+
+    it('renames a routine in a sheet, in its place, with a toast', async () => {
+      const changeRoutine = vi.fn(() => of(routineView({ name: 'Push', version: 2 })));
+      const { host, settle, textOf } = await traineePage({ ...routinesOn(), changeRoutine });
+      const toast = vi.spyOn(TestBed.inject(UiToast), 'show');
+      const more = routineMore(host, 'Push day');
+
+      more.click();
+      await settle();
+      const choices = menuChoices(more);
+      expect(choices.map((item) => textOf(item.querySelector('.item-title')))).toEqual([
+        'Rename',
+        'Remove',
+      ]);
+      expect(choices[1].classList).toContain('danger');
+      choices[0].click();
+      await settle();
+
+      const sheet = dialog()!;
+      expect(textOf(query(sheet, 'h2'))).toBe('Rename routine');
+      expect(field(sheet, 'Name').value).toBe('Push day');
+      fill(sheet, 'Name', '  Push  ');
+      await settle();
+      press(sheet, 'Rename');
+      await settle();
+
+      expect(changeRoutine).toHaveBeenCalledWith('routine-1', { version: 1, name: 'Push' });
+      expect(dialog()).toBeNull();
+      expect(cards(host).map((card) => textOf(card.querySelector('.routine-name')))).toEqual([
+        'Push',
+        'Legs',
+      ]);
+      expect(toast).toHaveBeenCalledWith('Routine renamed.', { tone: 'success' });
+    });
+
+    it('keeps the sheet open with the reason when the name is taken, and asks for one when it is emptied', async () => {
+      const changeRoutine = vi.fn(() =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { code: 'routine_name_taken', message: 'taken' },
+            }),
+        ),
+      );
+      const { host, settle, textOf } = await traineePage({ ...routinesOn(), changeRoutine });
+      const more = routineMore(host, 'Push day');
+      more.click();
+      await settle();
+      menuChoices(more)[0].click();
+      await settle();
+      const sheet = dialog()!;
+
+      fill(sheet, 'Name', '   ');
+      await settle();
+      press(sheet, 'Rename');
+      await settle();
+      expect(changeRoutine).not.toHaveBeenCalled();
+      expect(textOf(sheet.querySelector('app-field'))).toContain('Give the routine a name.');
+
+      fill(sheet, 'Name', 'legs');
+      await settle();
+      press(sheet, 'Rename');
+      await settle();
+      expect(changeRoutine).toHaveBeenCalledTimes(1);
+      expect(dialog()).toBe(sheet);
+      expect(textOf(sheet.querySelector('app-form-summary'))).toBe(
+        'You already have a routine with this name. Choose another name.',
+      );
+    });
+
+    it('asks Remove {name}? in the danger colour, keeps it on Keep it, and removes it outright', async () => {
+      const removeRoutine = vi.fn(() => of(undefined));
+      const { host, settle, textOf } = await traineePage({ ...routinesOn(), removeRoutine });
+      const toast = vi.spyOn(TestBed.inject(UiToast), 'show');
+      const choose = async () => {
+        const more = routineMore(host, 'Legs');
+        more.click();
+        await settle();
+        menuChoices(more)[1].click();
+        await settle();
+      };
+
+      await choose();
+      const question = dialog()!;
+      expect(textOf(query(question, 'h2'))).toBe('Remove Legs?');
+      expect(textOf(query(question, '.message'))).toBe(
+        'Workouts you did from it stay in your history.',
+      );
+      expect(button(question, 'Remove routine').classList).toContain('danger');
+      press(question, 'Keep it');
+      await settle();
+      expect(removeRoutine).not.toHaveBeenCalled();
+
+      await choose();
+      press(dialog()!, 'Remove routine');
+      await settle();
+      expect(removeRoutine).toHaveBeenCalledWith('routine-2', 3);
+      expect(cards(host).map((card) => textOf(card.querySelector('.routine-name')))).toEqual([
+        'Push day',
+      ]);
+      expect(toast).toHaveBeenCalledWith('Routine removed.', { tone: 'success' });
+    });
+
+    it('shows nothing of routines while the house keeps them switched off, and keeps Start from this workout', async () => {
+      const { host, ownApi } = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: trainee(),
+      });
+
+      expect(ownApi.routines).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('[data-routines]')).toBeNull();
+      expect(host.querySelector('[data-start-routine]')).toBeNull();
+      expect(host.querySelector('[data-own-row]')).not.toBeNull();
+      expect(host.querySelectorAll('[data-start-from]').length).toBeGreaterThan(0);
+    });
+
+    it('never asks a coach’s client for routines', async () => {
+      const routines = vi.fn(() => of(routinesView()));
+      const { host } = await render(
+        { getMyTrainingProgram: noProgram() },
+        fakeClientAccess(),
+        '/',
+        { routines },
+      );
+
+      expect(routines).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-routines]')).toBeNull();
+    });
+
+    it('gives Max their routines under the empty state that says their coach will put a program here', async () => {
+      const { host, textOf } = await render(
+        {
+          getMyTrainingProgram: noProgram(),
+          getSelfProfile: vi.fn(() =>
+            of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+          ),
+          getOwnCoach: vi.fn(() => of({ name: 'Lea Haddad' })),
+        },
+        fakeClientAccess(),
+        '/',
+        routinesOn(),
+      );
+
+      expect(textOf(host.querySelector('.kicker'))).toBe('Your program');
+      expect(textOf(host.querySelector('app-empty-state h2'))).toBe('No program yet');
+      expect(cards(host)).toHaveLength(2);
+    });
+
+    it('opens on the routines when Today’s All routines brings the trainee here', async () => {
+      const scrolled = vi.fn();
+      Element.prototype.scrollIntoView = scrolled;
+      const { host } = await render(
+        { getMyTrainingProgram: noProgram(), getSelfProfile: trainee() },
+        fakeClientAccess(),
+        '/#routines',
+        routinesOn(),
+      );
+
+      expect(host.querySelector('#routines')).not.toBeNull();
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('words true for who reads the page (trainee fix plan T3b)', () => {
     const noProgram = () => vi.fn(() => of(programView({ program: null })));
     const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
@@ -1648,6 +2045,7 @@ describe('TrainingProgram', () => {
       const getOwnCoach = vi.fn(() => of({ name: 'Lea Haddad' }));
       const own = await render({
         getMyTrainingProgram: noProgram(),
+        getMyWorkoutHistory: vi.fn(() => of(historyPage([]))),
         getSelfProfile: trainee(),
         getOwnCoach,
       });

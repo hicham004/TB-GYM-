@@ -44,6 +44,9 @@ import {
   POOL_GOBLET_SQUAT,
   POOL_PLANK,
   poolPage,
+  routineExerciseView,
+  routinesView,
+  routineView,
 } from '../../../testing/own-workout-fixtures';
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
@@ -1772,6 +1775,257 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(textOf(query(host, 'app-empty-state p'))).toBe(
         'You no longer train with TB Gym, so training is closed.',
       );
+    });
+  });
+
+  describe('routines at the finish (the trainee fix plan’s T10b, D9)', () => {
+    const routinesOn = (list = routinesView([])) => ({
+      routines: vi.fn<OwnWorkoutApi['routines']>(() => of(list)),
+    });
+    /** A workout started from Push day (Goblet squat, 3 sets), with the sets given. */
+    const fromPushDay = (sets: OwnWorkoutSetView[]) =>
+      ownDay(
+        gobletWorkout({
+          name: 'Push day',
+          sourceRoutineId: 'routine-1',
+          exercises: [goblet(sets)],
+        }),
+      );
+    const nameBox = () => field(dialog()!, 'Name this workout (optional)');
+
+    it('asks the workout’s name in Finish workout? while the house keeps routines, and finishes it under that name', async () => {
+      const { fixture, host, api } = await render({ own: routinesOn() });
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(textOf(query(dialog()!, 'h2'))).toBe('Finish workout?');
+      expect(textOf(query(dialog()!, '.message'))).toBe(
+        'Nothing is logged yet. Finish it empty, or discard it.',
+      );
+      // A workout still named only "Workout" gives the box nothing to start from.
+      expect(nameBox().value).toBe('');
+      expect(nameBox().getAttribute('maxlength')).toBe('60');
+      expect(nameBox().getAttribute('dir')).toBe('auto');
+      fill(dialog()!, 'Name this workout (optional)', '  Push day ');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+
+      expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', {
+        version: 5,
+        name: 'Push day',
+      });
+      expect(textOf(query(host, '.finish-summary p[dir="auto"]'))).toBe('Push day');
+    });
+
+    it('keeps the workout’s name when the box is left as it was, and Keep training finishes nothing', async () => {
+      const { fixture, host, api } = await render({ own: routinesOn() });
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Keep training');
+      await settle(fixture);
+      expect(api.completeMyWorkout).not.toHaveBeenCalled();
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
+      expect(host.querySelector('.finish-summary p[dir="auto"]')).toBeNull();
+    });
+
+    it('asks no name and offers no routine while the house keeps routines switched off', async () => {
+      const routines = vi.fn<OwnWorkoutApi['routines']>(() =>
+        throwError(() => new HttpErrorResponse({ status: 404 })),
+      );
+      const { fixture, host } = await render({ own: { routines } });
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(routines).toHaveBeenCalledTimes(1);
+      expect(dialog()!.querySelector('input')).toBeNull();
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(host.querySelector('app-finish-routine')).toBeNull();
+    });
+
+    it('saves the finished workout as a routine from the finish screen, its name typed at the finish', async () => {
+      const saveRoutine = vi.fn<OwnWorkoutApi['saveRoutine']>(() =>
+        of(routineView({ name: 'Push day' })),
+      );
+      const { fixture, host } = await render({ own: { ...routinesOn(), saveRoutine } });
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      fill(dialog()!, 'Name this workout (optional)', 'Push day');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+
+      const save = button(query(host, '.finish-summary'), 'Save as a routine');
+      expect(save.classList).toContain('tb-button--outlined');
+      // Back to Today stays the finish screen's one filled way on, after it.
+      expect(
+        save.compareDocumentPosition(query(host, '.finish-home')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      save.click();
+      await settle(fixture);
+      expect(textOf(query(sheet(), 'h2'))).toBe('Save as a routine');
+      expect(field(sheet(), 'Name').value).toBe('Push day');
+      press(sheet(), 'Save routine');
+      await settle(fixture);
+
+      expect(saveRoutine).toHaveBeenCalledExactlyOnceWith('Push day', 'own-1');
+      const savedLine = query(host, '[data-routine-saved]');
+      expect(textOf(savedLine)).toBe('Saved as a routine. Start it from Today or Training.');
+      // The button that had focus is gone: the line in its place takes it, and is read out.
+      expect(savedLine.getAttribute('role')).toBe('status');
+      expect(document.activeElement).toBe(savedLine);
+      expect(host.querySelector('[data-save-routine]')).toBeNull();
+    });
+
+    it('reads the routines for a workout started in the player itself, and asks its name at the finish', async () => {
+      const routines = vi.fn<OwnWorkoutApi['routines']>(() => of(routinesView([])));
+      const { fixture, host } = await render({
+        today: ownDay(null),
+        own: { routines, start: vi.fn(() => of(gobletWorkout())) },
+      });
+      expect(routines).not.toHaveBeenCalled();
+
+      press(host, 'Start a workout');
+      await settle(fixture);
+      expect(routines).toHaveBeenCalledTimes(1);
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(nameBox()).not.toBeNull();
+    });
+
+    it('waits for the routines’ read before asking Finish workout?, so a quick Finish still asks the name', async () => {
+      const answer = new Subject<ReturnType<typeof routinesView>>();
+      const { fixture, host } = await render({
+        own: { routines: vi.fn<OwnWorkoutApi['routines']>(() => answer) },
+      });
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(dialog()).toBeNull();
+      answer.next(routinesView([]));
+      answer.complete();
+      await settle(fixture);
+      expect(textOf(query(dialog()!, 'h2'))).toBe('Finish workout?');
+      expect(nameBox()).not.toBeNull();
+    });
+
+    it('asks before the save sheet closes on a name typed and not saved', async () => {
+      const saveRoutine = vi.fn<OwnWorkoutApi['saveRoutine']>(() => of(routineView()));
+      const { fixture, host } = await render({ own: { ...routinesOn(), saveRoutine } });
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      press(host, 'Save as a routine');
+      await settle(fixture);
+
+      fill(sheet(), 'Name', 'Legs');
+      await settle(fixture);
+      press(sheet(), 'Cancel');
+      await settle(fixture);
+      const question = dialog()!;
+      expect(textOf(query(question, 'h2'))).toBe('Discard what you typed?');
+      expect(question.closest('.tb-modal-pane')?.getAttribute('data-mode')).toBe('dark');
+      press(question, 'Keep editing');
+      await settle(fixture);
+      expect(field(sheet(), 'Name').value).toBe('Legs');
+      expect(saveRoutine).not.toHaveBeenCalled();
+    });
+
+    it('says Free’s limit in Save’s place once the trainee keeps as many as they may', async () => {
+      const { fixture, host } = await render({
+        own: routinesOn(routinesView([routineView(), routineView(), routineView()])),
+      });
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+
+      expect(host.querySelector('[data-save-routine]')).toBeNull();
+      expect(textOf(query(host, '[data-routine-limit]'))).toBe(
+        'Free keeps 3 routines. Remove one to save another.',
+      );
+    });
+
+    it('offers Update {name} to match, in one tap, after a workout from a routine that came out different', async () => {
+      const changeRoutine = vi.fn<OwnWorkoutApi['changeRoutine']>(() =>
+        of(routineView({ version: 2, exercises: [routineExerciseView({ sets: 1 })] })),
+      );
+      const { fixture, host, api } = await render({
+        today: fromPushDay([loggedOwnSetView()]),
+        own: { ...routinesOn(routinesView([routineView()])), changeRoutine },
+      });
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      // The routine's name is the workout's own: left as it is, nothing more is sent.
+      expect(nameBox().value).toBe('Push day');
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
+
+      expect(host.querySelector('[data-save-routine]')).toBeNull();
+      const update = button(host, 'Update Push day to match');
+      expect(update.classList).toContain('tb-button--outlined');
+      update.click();
+      await settle(fixture);
+
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(changeRoutine).toHaveBeenCalledExactlyOnceWith('routine-1', {
+        version: 1,
+        fromWorkoutId: 'own-1',
+      });
+      expect(textOf(query(host, '[data-routine-updated]'))).toBe(
+        'Push day now matches this workout.',
+      );
+    });
+
+    it('offers nothing for a routine done as it is, and says why an update was refused', async () => {
+      const done = await render({
+        today: fromPushDay(
+          [1, 2, 3].map((position) =>
+            loggedOwnSetView({ performanceId: `own-set-${position}`, position }),
+          ),
+        ),
+        own: routinesOn(routinesView([routineView()])),
+      });
+      press(done.host, 'Finish workout');
+      await settle(done.fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(done.fixture);
+      expect(done.host.querySelector('[data-update-routine]')).toBeNull();
+      expect(done.host.querySelector('[data-save-routine]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const routines = vi.fn<OwnWorkoutApi['routines']>(() => of(routinesView([routineView()])));
+      const changeRoutine = vi.fn<OwnWorkoutApi['changeRoutine']>(() =>
+        throwError(() => refused('concurrency_conflict', 'Changed.')),
+      );
+      const { fixture, host } = await render({
+        today: fromPushDay([loggedOwnSetView()]),
+        own: { routines, changeRoutine },
+      });
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      press(host, 'Update Push day to match');
+      await settle(fixture);
+
+      expect(textOf(query(host, 'app-finish-routine [role="alert"]'))).toBe(
+        'This routine changed on another phone or tab. It’s up to date now, so try again.',
+      );
+      expect(routines).toHaveBeenCalledTimes(2);
     });
   });
 

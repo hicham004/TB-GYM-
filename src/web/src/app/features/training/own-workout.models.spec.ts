@@ -66,6 +66,7 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
 
     expect(ownWorkoutAsPlayed(view)).toEqual({
       own: true,
+      sourceRoutineId: null,
       sessionId: 'own-1',
       mesocycleId: '',
       workoutExecutionId: 'own-1',

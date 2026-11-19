@@ -36,7 +36,7 @@ import { UiMenu, type UiMenuItem } from '../../ui/menu';
 import { Skeleton } from '../../ui/skeleton';
 import { CorrectSet } from './correct-set-sheet';
 import { OwnWorkoutApi } from './own-workout-api';
-import { ownRefusal, startRefusalWords } from './own-workout.models';
+import { OWN_WORKOUT_NAME, ownRefusal, startRefusalWords } from './own-workout.models';
 import {
   mapPastWorkout,
   pastWorkoutIdFrom,
@@ -47,6 +47,14 @@ import {
 } from './past-workout.models';
 import { mapTrainingProgram } from './training-program.models';
 import { trainingReadAccessLabel } from './training-read.models';
+import { RoutineNameSheet } from './routine-name-sheet';
+import {
+  mapRoutines,
+  routineLimitWords,
+  withRoutine,
+  type RoutineCard,
+  type RoutineList,
+} from './workout-routines.models';
 
 type PageState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
 
@@ -75,6 +83,7 @@ interface Problem {
     EmptyState,
     Icon,
     RouterLink,
+    RoutineNameSheet,
     Skeleton,
     UiConfirm,
     UiMenu,
@@ -96,6 +105,7 @@ export class PastWorkoutPage extends GuardedSheets {
   private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmTemplate');
   private readonly removeQuestion = viewChild.required<TemplateRef<unknown>>('removeQuestion');
   private readonly correctSheet = viewChild.required<TemplateRef<unknown>>('correctSheet');
+  private readonly saveRoutineSheet = viewChild.required<TemplateRef<unknown>>('saveRoutineSheet');
 
   private readonly workoutId = toSignal(
     this.route.paramMap.pipe(map((params) => pastWorkoutIdFrom(params.get('workoutId')))),
@@ -113,6 +123,11 @@ export class PastWorkoutPage extends GuardedSheets {
   protected readonly working = signal(false);
   protected readonly starting = signal(false);
   protected readonly problem = signal<Problem | null>(null);
+  /**
+   * The trainee's routines (T10b), read for a finished workout of their own; null while the house keeps them
+   * switched off, when Save as a routine never shows.
+   */
+  private readonly routines = signal<RoutineList | null>(null);
   /** The set the correction sheet is open on, with its exercise's name. */
   protected readonly correcting = signal<{ set: PastSet; exerciseName: string } | null>(null);
 
@@ -152,11 +167,36 @@ export class PastWorkoutPage extends GuardedSheets {
     );
   });
 
+  /**
+   * Save as a routine (T10b, D9): under the start, for a finished workout of one's own with an exercise in it.
+   * At the limit its place says how many may be kept; the server decides either way.
+   */
+  protected readonly saveOffered = computed(() => {
+    const workout = this.workout();
+    return (
+      this.routines() !== null &&
+      workout !== null &&
+      workout.actions.canRemove &&
+      !workout.running &&
+      workout.exercises.length > 0
+    );
+  });
+  protected readonly saveLimitWords = computed(() => {
+    const list = this.routines();
+    return list && !list.canSave ? routineLimitWords(list) : null;
+  });
+  /** The routine's name to start from: the workout's own, unless it is only "Workout". */
+  protected readonly suggestedName = computed(() => {
+    const name = this.workout()?.name ?? '';
+    return name === OWN_WORKOUT_NAME ? '' : name;
+  });
+
   constructor() {
     super();
     // Another workspace starts from nothing, and the effect below reads it again.
     this.scope.onReset(() => {
       this.closeSheets();
+      this.routines.set(null);
       this.state.set('loading');
       this.workout.set(null);
       this.closedReason.set('');
@@ -223,7 +263,14 @@ export class PastWorkoutPage extends GuardedSheets {
         return;
       }
       if ((who === 'trainee' || who === 'max') && !read.workout.running) {
-        this.ownOffered.set(await owner.wait(this.readOwnOffered()));
+        const [offered, routines] = await owner.wait(
+          Promise.all([
+            this.readOwnOffered(),
+            read.workout.actions.canRemove ? this.readRoutines() : Promise.resolve(null),
+          ]),
+        );
+        this.ownOffered.set(offered);
+        this.routines.set(routines);
       }
       this.workout.set(read.workout);
       this.state.set('ready');
@@ -251,6 +298,36 @@ export class PastWorkoutPage extends GuardedSheets {
     } catch {
       return true;
     }
+  }
+
+  /** The trainee's routines; null when the house keeps them switched off (404) or they cannot be read. */
+  private async readRoutines(): Promise<RoutineList | null> {
+    try {
+      return mapRoutines(await firstValueFrom(this.ownApi.routines()));
+    } catch {
+      return null;
+    }
+  }
+
+  protected saveAsRoutine(): void {
+    if (!this.saveOffered() || this.working() || this.starting()) return;
+    this.problem.set(null);
+    this.show(this.saveRoutineSheet(), $localize`Save as a routine`);
+  }
+
+  /** The routine saved: a toast says where it starts; closed without one, it asks first when a name was typed. */
+  protected savedRoutine(routine: RoutineCard | null, sheet: Closable): void {
+    if (routine === null) {
+      void this.closeAsking(sheet);
+      return;
+    }
+    this.routines.update((list) => (list ? withRoutine(list, routine) : list));
+    this.done(sheet, $localize`Routine saved. Start it from Today or Training.`);
+  }
+
+  /** The routines moved on under the sheet (the limit reached on another phone, routines closed): read again. */
+  protected async routinesStale(): Promise<void> {
+    this.routines.set(await this.readRoutines());
   }
 
   protected day(date: string): string {

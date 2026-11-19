@@ -28,6 +28,8 @@ import {
   ownSetView,
   ownWorkoutNote,
   ownWorkoutView,
+  routinesView,
+  routineView,
 } from '../../../testing/own-workout-fixtures';
 import { programView } from '../../../testing/training-program-fixtures';
 import { OwnWorkoutApi } from './own-workout-api';
@@ -790,6 +792,122 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(ownApi.correctSet).not.toHaveBeenCalled();
       // With nothing typed the way out asks nothing.
       expect(await page.canLeave()).toBe(true);
+    });
+  });
+
+  describe('saving it as a routine (the trainee fix plan’s T10b, D9)', () => {
+    const routinesOn = (list = routinesView([])) => ({ routines: vi.fn(() => of(list)) });
+
+    it('offers Save as a routine, outlined, under Start from this workout, while the house keeps routines', async () => {
+      const { host } = await render({ own: routinesOn() });
+
+      const offer = query(host, '.offer');
+      const buttons = Array.from(offer.querySelectorAll('button')).map((item) => textOf(item));
+      expect(buttons).toEqual(['Start from this workout', 'Save as a routine']);
+      const save = button(host, 'Save as a routine');
+      expect(save.classList).toContain('tb-button--outlined');
+      expect(save.classList).toContain('tb-button--touch');
+    });
+
+    it('offers nothing to save while routines are switched off, nor on a program’s workout', async () => {
+      const off = await render({
+        own: { routines: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))) },
+      });
+      expect(off.host.querySelector('[data-save-routine]')).toBeNull();
+      expect(off.host.querySelector('[data-start-from]')).not.toBeNull();
+      TestBed.resetTestingModule();
+
+      const routines = vi.fn(() => of(routinesView([])));
+      const program = await render({
+        url: '/training/workouts/execution-1',
+        get: () => of(programDetail()),
+        own: { routines },
+      });
+      expect(program.host.querySelector('[data-save-routine]')).toBeNull();
+      expect(routines).not.toHaveBeenCalled();
+    });
+
+    it('saves it under the name typed, and says where it starts', async () => {
+      const saveRoutine = vi.fn(() => of(routineView({ name: 'Push day' })));
+      const {
+        host,
+        refresh,
+        settle: done,
+      } = await render({
+        own: { ...routinesOn(), saveRoutine },
+      });
+      const toast = vi.spyOn(TestBed.inject(UiToast), 'show');
+
+      press(host, 'Save as a routine');
+      await done();
+      const sheet = dialog()!;
+      expect(textOf(query(sheet, 'h2'))).toBe('Save as a routine');
+      // A workout still named only "Workout" gives the box nothing to start from.
+      expect(field(sheet, 'Name').value).toBe('');
+      expect(field(sheet, 'Name').getAttribute('maxlength')).toBe('60');
+      expect(field(sheet, 'Name').getAttribute('dir')).toBe('auto');
+      refresh.mockClear();
+      fill(sheet, 'Name', 'Push day');
+      await done();
+      press(sheet, 'Save routine');
+      await done();
+
+      expect(saveRoutine).toHaveBeenCalledExactlyOnceWith('Push day', 'own-1');
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(dialog()).toBeNull();
+      expect(toast).toHaveBeenCalledWith('Routine saved. Start it from Today or Training.', {
+        tone: 'success',
+      });
+    });
+
+    it('starts the box from the workout’s own name', async () => {
+      const { host, settle: done } = await render({
+        get: () => of(ownDetail({ own: { ...ownDetail().own!, name: 'Upper' } })),
+        own: routinesOn(),
+      });
+
+      press(host, 'Save as a routine');
+      await done();
+      expect(field(dialog()!, 'Name').value).toBe('Upper');
+    });
+
+    it('says Free’s limit in the button’s place once the trainee keeps as many as they may', async () => {
+      const { host } = await render({
+        own: routinesOn(routinesView([routineView(), routineView(), routineView()])),
+      });
+
+      expect(host.querySelector('[data-save-routine]')).toBeNull();
+      expect(textOf(query(host, '[data-routine-limit]'))).toBe(
+        'Free keeps 3 routines. Remove one to save another.',
+      );
+    });
+
+    it('keeps the sheet open with the server’s limit when it was reached on another phone, and reads the routines again', async () => {
+      const routines = vi.fn(() => of(routinesView([])));
+      const saveRoutine = vi.fn(() =>
+        throwError(() =>
+          refused('routine_limit', 'Free keeps 3 routines. Remove one to save another.'),
+        ),
+      );
+      const { host, settle: done } = await render({ own: { routines, saveRoutine } });
+
+      press(host, 'Save as a routine');
+      await done();
+      const sheet = dialog()!;
+      fill(sheet, 'Name', 'Push day');
+      await done();
+      routines.mockReturnValue(of(routinesView([routineView(), routineView(), routineView()])));
+      press(sheet, 'Save routine');
+      await done();
+
+      expect(dialog()).toBe(sheet);
+      expect(textOf(query(sheet, 'app-form-summary'))).toBe(
+        'Free keeps 3 routines. Remove one to save another.',
+      );
+      expect(routines).toHaveBeenCalledTimes(2);
+      expect(textOf(query(host, '[data-routine-limit]'))).toBe(
+        'Free keeps 3 routines. Remove one to save another.',
+      );
     });
   });
 

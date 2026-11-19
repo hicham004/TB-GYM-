@@ -105,7 +105,15 @@ h1:focus {
 
 .offer {
   display: grid;
+  gap: var(--space-8);
   max-inline-size: 24rem;
+}
+// Free's limit in Save as a routine's place (T10b): a quiet line, not a refusal.
+.routine-limit {
+  color: var(--tb-muted);
+  font-size: 0.875rem;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .start {
   inline-size: 100%;

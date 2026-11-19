@@ -1,6 +1,13 @@
 <div class="training tb-theme">
   <header class="page-head">
-    <p class="kicker" i18n>Your program</p>
+    <!-- Held as a blank line until the page knows who reads it, so the heading never moves (T10b). -->
+    <p class="kicker" [attr.aria-hidden]="kicker() === null ? 'true' : null">
+      @if (kicker(); as text) {
+        {{ text }}
+      } @else {
+        &nbsp;
+      }
+    </p>
     <h1 #heading tabindex="-1" i18n>Training</h1>
   </header>
 
@@ -317,43 +324,87 @@
       }
     } @else if (houseTrainee()) {
       <!-- A trainee of TB Gym's own space trains on their own (TRN-033, notes plan N9b3); Max's words say
-           their coach will put a program here (T3b). -->
-      <app-empty-state [heading]="ownEmpty().heading" [description]="ownEmpty().description">
-        <div class="own-actions" empty-state-action>
-          <button
-            appButton
-            type="button"
-            size="touch"
-            data-start-own
-            [loading]="startingOwn() === 'new'"
-            [disabled]="startingOwn() !== null && startingOwn() !== 'new'"
-            (click)="startOwn(null)"
-            i18n
-          >
-            Start a workout
-          </button>
-          <!-- The pool's page: each exercise's demo, and a workout started with it (notes plan N9b4). -->
-          <a
-            appButton
-            variant="outlined"
-            size="touch"
-            routerLink="/training/pool"
-            data-browse-pool
-            i18n
-            >Browse exercises</a
-          >
-          <!-- TB Gym's programs, one at a time under Pro+ (notes plan N9c4). -->
-          <a
-            appButton
-            variant="outlined"
-            size="touch"
-            routerLink="/training/house-programs"
-            data-house-programs
-            i18n
-            >TB Gym’s programs</a
-          >
-        </div>
-      </app-empty-state>
+           their coach will put a program here (T3b). Once history has answered: the empty state before the
+           first finished workout, the row of actions alone after it (T10b, V8). -->
+      @switch (ownLead()) {
+        @case ('waiting') {
+          <div class="hero hero-skeleton" data-own-waiting>
+            <app-skeleton label="Loading your workouts…" i18n-label [lines]="3" />
+          </div>
+        }
+        @case ('row') {
+          <div class="own-actions own-row" data-own-row>
+            <button
+              appButton
+              type="button"
+              size="touch"
+              data-start-own
+              [loading]="startingOwn() === 'new'"
+              [disabled]="startingOwn() !== null && startingOwn() !== 'new'"
+              (click)="startOwn(null)"
+              i18n
+            >
+              Start a workout
+            </button>
+            <a
+              appButton
+              variant="outlined"
+              size="touch"
+              routerLink="/training/pool"
+              data-browse-pool
+              i18n
+              >Browse exercises</a
+            >
+            <a
+              appButton
+              variant="outlined"
+              size="touch"
+              routerLink="/training/house-programs"
+              data-house-programs
+              i18n
+              >TB Gym’s programs</a
+            >
+          </div>
+        }
+        @default {
+          <app-empty-state [heading]="ownEmpty().heading" [description]="ownEmpty().description">
+            <div class="own-actions" empty-state-action>
+              <button
+                appButton
+                type="button"
+                size="touch"
+                data-start-own
+                [loading]="startingOwn() === 'new'"
+                [disabled]="startingOwn() !== null && startingOwn() !== 'new'"
+                (click)="startOwn(null)"
+                i18n
+              >
+                Start a workout
+              </button>
+              <!-- The pool's page: each exercise's demo, and a workout started with it (notes plan N9b4). -->
+              <a
+                appButton
+                variant="outlined"
+                size="touch"
+                routerLink="/training/pool"
+                data-browse-pool
+                i18n
+                >Browse exercises</a
+              >
+              <!-- TB Gym's programs, one at a time under Pro+ (notes plan N9c4). -->
+              <a
+                appButton
+                variant="outlined"
+                size="touch"
+                routerLink="/training/house-programs"
+                data-house-programs
+                i18n
+                >TB Gym’s programs</a
+              >
+            </div>
+          </app-empty-state>
+        }
+      }
       @if (ownProblem(); as problem) {
         @if (problem.from === 'new') {
           <div class="own-problem">
@@ -379,6 +430,93 @@
           >
         }
       </app-empty-state>
+    }
+    <!-- Saved routines (T10a, T10b, D9) wherever workouts of one's own start: each started in one tap, renamed
+         and removed here; none of it while the house keeps routines switched off. -->
+    @if (current.isAllowed && routinesShown(); as list) {
+      <section
+        class="block routines"
+        [id]="routinesFragment"
+        aria-labelledby="routines-heading"
+        data-routines
+      >
+        <div class="block-head">
+          <h2 id="routines-heading" tabindex="-1" i18n>Your routines</h2>
+        </div>
+        @if (orphanRoutineProblem(); as message) {
+          <p class="do-now-problem" role="alert">{{ message }}</p>
+        }
+        @if (list.routines.length === 0) {
+          <p class="empty-line" i18n>
+            None yet. Save a workout of your own as a routine as you finish it, or from its page, to
+            start it again in one tap.
+          </p>
+        } @else {
+          <ul class="routine-list">
+            @for (routine of list.routines; track routine.id) {
+              <li class="routine" [attr.data-routine]="routine.id">
+                <div class="routine-head">
+                  <strong class="routine-name" dir="auto">{{ routine.name }}</strong>
+                  <app-menu
+                    [label]="routineMenuLabel(routine)"
+                    icon="more"
+                    size="touch"
+                    [items]="routineMenu"
+                    [disabled]="routineWorking()"
+                    (chosen)="routineAction($event, routine)"
+                  />
+                </div>
+                <p class="routine-meta">
+                  <span>{{ routineExercises(routine) }}</span>
+                  @if (routineLastDone(routine); as lastDone) {
+                    <span aria-hidden="true"> · </span>
+                    <span class="tb-visually-hidden">, </span>
+                    <span>{{ lastDone }}</span>
+                  }
+                </p>
+                <button
+                  appButton
+                  type="button"
+                  variant="outlined"
+                  size="touch"
+                  class="routine-start"
+                  data-start-routine
+                  [loading]="startingOwn() === 'routine:' + routine.id"
+                  [disabled]="startingOwn() !== null && startingOwn() !== 'routine:' + routine.id"
+                  (click)="startRoutine(routine)"
+                >
+                  <ng-container i18n>Start</ng-container
+                  ><span class="tb-visually-hidden"
+                    >: <bdi>{{ routine.name }}</bdi></span
+                  >
+                </button>
+                @if (ownProblem(); as problem) {
+                  @if (problem.from === 'routine:' + routine.id) {
+                    <div class="own-problem">
+                      <p class="do-now-problem" role="alert">{{ problem.message }}</p>
+                      @if (problem.carryOn) {
+                        <a
+                          appButton
+                          variant="outlined"
+                          size="touch"
+                          routerLink="/training/today"
+                          i18n
+                          >Carry on</a
+                        >
+                      }
+                    </div>
+                  }
+                }
+                @if (routineProblem(); as problem) {
+                  @if (problem.id === routine.id) {
+                    <p class="do-now-problem" role="alert">{{ problem.message }}</p>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
     }
 
     @if (current.isAllowed) {
@@ -553,6 +691,43 @@
 
 <ng-template #shareSheet>
   <app-share-sheet [facts]="shareFacts()" />
+</ng-template>
+
+<!-- Rename routine (T10b): over the page, in the person's own mode. -->
+<ng-template #renameSheet let-sheet>
+  @if (routineInHand(); as routine) {
+    <app-routine-name
+      [routine]="routine"
+      (dirtyChange)="dirty = $event"
+      (stale)="routinesStale()"
+      (closed)="renamed($event, sheet)"
+    />
+  }
+</ng-template>
+
+<!-- Remove {name}? (T10b): the answer that takes it away in the danger colour. -->
+<ng-template #removeRoutineQuestion let-dialog>
+  <app-confirm
+    size="touch"
+    tone="danger"
+    [message]="removeRoutineMessage"
+    [confirmLabel]="removeRoutineConfirm"
+    [cancelLabel]="removeRoutineCancel"
+    (answer)="dialog.close($event)"
+  />
+</ng-template>
+
+<!-- Closing the rename sheet with a name typed asks first (R5.3d). -->
+<ng-template #confirmTemplate let-dialog>
+  @if (asking(); as leave) {
+    <app-confirm
+      size="touch"
+      [message]="leave.message"
+      [confirmLabel]="leave.confirm"
+      [cancelLabel]="leave.cancel"
+      (answer)="dialog.close($event)"
+    />
+  }
 </ng-template>
 
 <ng-template #doItNowDialog let-dialog>

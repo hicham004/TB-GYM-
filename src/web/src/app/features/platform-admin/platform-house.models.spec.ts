@@ -202,6 +202,7 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
         'MaxPlaces',
         'MediaStorageGigabytes',
         'MinimumSignUpAge',
+        'RoutinesOnFree',
         'SignUpsPerWeek',
         'WhishNumber',
       ]);
@@ -268,6 +269,17 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
         unit: 'count',
       });
       expect(words.MaxPlaces.label).not.toMatch(/place/i);
+      // The trainee fix plan's T10a and T10b (D9): Free's routines, 1 to 50, empty keeping them switched off.
+      expect(words.RoutinesOnFree).toEqual({
+        kind: 'number',
+        label: 'Routines on Free',
+        inSentence: 'the number of routines on Free',
+        help: 'Routines a trainee on Free may keep, a whole number from 1 to 50. Empty keeps routines switched off for every trainee. A paid plan keeps up to 50.',
+        reason: 'Enter a whole number of routines from 1 to 50, or leave it empty.',
+        min: 1,
+        max: 50,
+        unit: 'count',
+      });
     });
 
     it('keeps a number setting’s bounds and unit, and a text setting’s longest form, by its kind', () => {
@@ -282,6 +294,7 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
         [1, 10_240, 'gigabytes'],
         [40],
         [0, 1_000, 'count'],
+        [1, 50, 'count'],
       ]);
     });
 

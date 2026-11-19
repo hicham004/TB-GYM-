@@ -194,8 +194,15 @@ export { expect, json };
  *
  * `allowedConsoleErrors` is the explicit, per-test escape hatch, and the default list is empty: a
  * signed-out visitor's session check is answered "nobody" with a 200 by the real API (audit AUTH-12),
- * so an ordinary page logs nothing at all.
+ * so an ordinary page logs nothing at all but the routines read while routines are switched off.
  */
+/**
+ * A trainee's routines read while the house keeps routines switched off, as it is built (the trainee fix plan's
+ * T10a and T10b): every routine route answers 404, so a trainee's Today, Training, a past workout and the player
+ * log the browser's own "Failed to load resource" line for it. A test that mocks the read never logs it.
+ */
+const ROUTINES_SWITCHED_OFF = /status of 404 .*\/api\/training\/me\/routines$/;
+
 export const test = base.extend<{
   // An object rather than a bare array: Playwright reads a two-element array as a fixture tuple.
   allowedConsoleErrors: { patterns: RegExp[] };
@@ -206,6 +213,7 @@ export const test = base.extend<{
     async ({ page, allowedConsoleErrors }, use) => {
       const problems: string[] = [];
       const allowed = (message: string) =>
+        ROUTINES_SWITCHED_OFF.test(message) ||
         allowedConsoleErrors.patterns.some((pattern) => pattern.test(message));
 
       page.on('console', (message) => {

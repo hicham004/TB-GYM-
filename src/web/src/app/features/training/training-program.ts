@@ -20,20 +20,22 @@ import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { apiErrorMessage } from '../../core/api/api-error';
+import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
-import { UiDialog } from '../../ui/dialog';
 import { EmptyState } from '../../ui/empty-state';
 import { Icon } from '../../ui/icon';
+import { UiMenu, type UiMenuItem } from '../../ui/menu';
 import { UiSheet } from '../../ui/sheet';
 import { Skeleton } from '../../ui/skeleton';
 import type { ShareFact } from '../share-cards/share-card.models';
 import { ShareSheet, shareSheetTitle } from '../share-cards/share-sheet';
 import { OwnWorkoutApi } from './own-workout-api';
 import { ownRefusal, startRefusalWords } from './own-workout.models';
+import { RoutineNameSheet } from './routine-name-sheet';
 import { trainingReadAccessLabel } from './training-read.models';
 import {
   focusWeek,
@@ -47,6 +49,17 @@ import {
   type ProgramWeek,
   type TrainingProgramRead,
 } from './training-program.models';
+import {
+  mapRoutines,
+  ROUTINES_FRAGMENT,
+  routineChangeRefusalWords,
+  routineExercisesLine,
+  routineLastDoneLine,
+  routineStartRefusalWords,
+  withRoutine,
+  type RoutineCard,
+  type RoutineList,
+} from './workout-routines.models';
 
 /** Finished workouts shown before "Show more": history is collapsed by default (§2 rule 7). */
 const HISTORY_PREVIEW = 4;
@@ -57,7 +70,9 @@ const HISTORY_PREVIEW = 4;
  * records. Session states and records come from the server (TRN-019, TRN-020); the workout
  * itself still happens in `TodayTraining`. A missed session of the program running now offers
  * "Do it now" (TRN-020 v2, the owner's decision of 2026-10-19): asked once, the workout starts and
- * the player opens on it, and it then counts as done late rather than missed.
+ * the player opens on it, and it then counts as done late rather than missed. A trainee of the house with no
+ * program running starts workouts of their own here, from a finished one or from a saved routine, which they
+ * rename and remove here too (the trainee fix plan's T10b, D9).
  */
 @Component({
   selector: 'app-training-program',
@@ -70,9 +85,11 @@ const HISTORY_PREVIEW = 4;
     ButtonLink,
     EmptyState,
     Icon,
+    RoutineNameSheet,
     ShareSheet,
     Skeleton,
     UiConfirm,
+    UiMenu,
   ],
   templateUrl: './training-program.html',
   styleUrls: [
@@ -81,9 +98,10 @@ const HISTORY_PREVIEW = 4;
     './training-program-history.scss',
     './training-program-own.scss',
     './training-program-house.scss',
+    './training-program-routines.scss',
   ],
 })
-export class TrainingProgram {
+export class TrainingProgram extends GuardedSheets {
   private readonly api = inject(ApiClient);
   private readonly self = inject(ClientSelfStore);
   private readonly ownApi = inject(OwnWorkoutApi);
@@ -92,9 +110,8 @@ export class TrainingProgram {
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly sheets = inject(UiSheet);
+  private readonly shareSheets = inject(UiSheet);
   private readonly shareSheet = viewChild.required<TemplateRef<unknown>>('shareSheet');
-  private readonly dialogs = inject(UiDialog);
   private readonly doItNowDialog = viewChild.required<TemplateRef<unknown>>('doItNowDialog');
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
@@ -111,6 +128,12 @@ export class TrainingProgram {
   protected readonly linkedWorkout = signal(
     this.route?.snapshot.queryParamMap.get('workout') ?? null,
   );
+  /** Today's "All routines" (T10b) opens the page at its routines, once they have loaded. */
+  private linkedRoutines = this.route?.snapshot.fragment === ROUTINES_FRAGMENT;
+  private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmTemplate');
+  private readonly renameSheet = viewChild.required<TemplateRef<unknown>>('renameSheet');
+  private readonly removeRoutineQuestion =
+    viewChild.required<TemplateRef<unknown>>('removeRoutineQuestion');
 
   protected readonly read = signal<TrainingProgramRead | null>(null);
   protected readonly loading = signal(true);
@@ -183,12 +206,21 @@ export class TrainingProgram {
   private readonly hasCoach = computed(
     () => this.profile() === 'coached' || (this.profile() === 'max' && !this.waitingForCoach()),
   );
+  /** "Your workouts" over the page of a trainee of their own with no program (T10b); everyone else's program. */
+  protected readonly kicker = computed(() => {
+    // Nothing until the page knows who reads it, so a trainee's never reads "Your program" first.
+    if (this.loading() || this.profile() === null) return null;
+    return this.profile() === 'trainee' && this.program() === null
+      ? $localize`Your workouts`
+      : $localize`Your program`;
+  });
   /** The page with no program, for a trainee of TB Gym's own space: their own workouts, as Max reads it too. */
   protected readonly ownEmpty = computed(() => {
     if (this.profile() !== 'max') {
       return {
         heading: $localize`Train on your own`,
-        description: $localize`Start a workout, pick exercises from TB Gym’s exercise library and log each set. Your finished workouts are below.`,
+        // Shown only before the first finished workout now (T10b): nothing is below yet.
+        description: $localize`Start a workout, pick exercises and log each set.`,
       };
     }
     return {
@@ -221,6 +253,63 @@ export class TrainingProgram {
     readonly message: string;
     readonly carryOn: boolean;
   } | null>(null);
+  /**
+   * The trainee's saved routines (T10a, T10b): null until read, and for good while the house keeps routines
+   * switched off (every routine route answers 404), when nothing of them shows.
+   */
+  protected readonly routines = signal<RoutineList | null>(null);
+  /** The routines' read has answered, or was never asked: Training draws its top once it and history have. */
+  protected readonly routinesSettled = signal(false);
+  /**
+   * What leads the page of a trainee with no program running (T10b, V8): a skeleton until history and the
+   * routines have answered, so nothing jumps; then the empty state before the first finished workout, and
+   * after it the row of actions alone, with no picture and no heading. Max keeps the empty state, whose words
+   * say their coach will put a program there.
+   */
+  protected readonly ownLead = computed<'waiting' | 'empty' | 'row'>(() => {
+    if (this.profile() !== 'trainee') return 'empty';
+    if (this.historyLoading() || !this.routinesSettled()) return 'waiting';
+    return this.history().length > 0 || this.historyError() !== null ? 'row' : 'empty';
+  });
+  /**
+   * "Your routines" (T10b) wherever workouts of one's own start, once history has answered: with a routine, or
+   * after the first finished workout, when it says how to save one.
+   */
+  protected readonly routinesShown = computed(() => {
+    const list = this.routines();
+    if (!list || !this.ownWorkouts() || this.historyLoading()) return null;
+    return list.routines.length > 0 || this.history().length > 0 ? list : null;
+  });
+  protected readonly routinesFragment = ROUTINES_FRAGMENT;
+  /**
+   * A routine's refusal whose card the read again took away (removed on another phone or tab): said over the
+   * list, so the reason stays when the card goes.
+   */
+  protected readonly orphanRoutineProblem = computed(() => {
+    const list = this.routines()?.routines ?? [];
+    const listed = (id: string) => list.some((item) => item.id === id);
+    const start = this.ownProblem();
+    if (start?.from.startsWith('routine:') && !listed(start.from.slice('routine:'.length))) {
+      return start.message;
+    }
+    const change = this.routineProblem();
+    return change && !listed(change.id) ? change.message : null;
+  });
+  protected readonly routineMenu: readonly UiMenuItem[] = [
+    { label: $localize`Rename`, action: 'rename' },
+    { label: $localize`Remove`, action: 'remove', danger: true },
+  ];
+  /** The routine being renamed, or the one whose removal is asked. */
+  protected readonly routineInHand = signal<RoutineCard | null>(null);
+  protected readonly routineWorking = signal(false);
+  protected readonly removeRoutineMessage = $localize`Workouts you did from it stay in your history.`;
+  protected readonly removeRoutineConfirm = $localize`Remove routine`;
+  protected readonly removeRoutineCancel = $localize`Keep it`;
+  /** A refused rename or removal, said under the routine's card. */
+  protected readonly routineProblem = signal<{
+    readonly id: string;
+    readonly message: string;
+  } | null>(null);
   protected readonly canShowMoreHistory = computed(
     () =>
       (!this.showAllHistory() && this.history().length > HISTORY_PREVIEW) ||
@@ -228,6 +317,7 @@ export class TrainingProgram {
   );
 
   constructor() {
+    super();
     // A new workspace or session starts from nothing, and the effect below reloads it.
     this.scope.onReset(() => {
       this.loadedTenantId = null;
@@ -247,6 +337,10 @@ export class TrainingProgram {
       });
     });
     afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }));
+    // Today's "All routines" (T10b) is followed once the list is on the page, after history has answered.
+    effect(() => {
+      if (this.routinesShown() !== null) untracked(() => this.followRoutinesLink());
+    });
   }
 
   protected isOpen(week: ProgramWeek): boolean {
@@ -304,7 +398,7 @@ export class TrainingProgram {
         }
         const facts: ShareFact[] = [{ kind: 'program', program: read.program }];
         this.shareFacts.set(facts);
-        this.sheets.open(this.shareSheet(), {
+        this.shareSheets.open(this.shareSheet(), {
           title: shareSheetTitle(facts),
           closeLabel: $localize`Close`,
         });
@@ -428,6 +522,9 @@ export class TrainingProgram {
         }
         // Only a trainee's program can lose its plan while it runs; a coach's client never asks.
         const profile = this.profile();
+        // A trainee's routines, read beside the rest; a coach's client has none to ask for (T10b).
+        if (profile === 'trainee' || profile === 'max') void this.loadRoutines();
+        else this.routinesSettled.set(true);
         this.planClosed.set(
           (profile === 'trainee' || profile === 'max') &&
             read.isAllowed &&
@@ -491,16 +588,31 @@ export class TrainingProgram {
    * where it was asked, with Carry on when one is already in progress.
    */
   protected async startOwn(fromWorkoutId: string | null): Promise<void> {
+    return this.startOwnFrom(fromWorkoutId ?? 'new', () => this.ownApi.start(fromWorkoutId));
+  }
+
+  /** A workout of one's own from a saved routine (T10b), which takes its name; refused as any start is. */
+  protected async startRoutine(routine: RoutineCard): Promise<void> {
+    return this.startOwnFrom(`routine:${routine.id}`, () =>
+      this.ownApi.startFromRoutine(routine.id),
+    );
+  }
+
+  private async startOwnFrom(
+    from: string,
+    start: () => ReturnType<OwnWorkoutApi['start']>,
+  ): Promise<void> {
     // Asked before the lane is taken, since a second press would otherwise cancel the first start; the
     // action's first line runs at once, in the same call, so no press slips in between.
     if (this.startingOwn() !== null) return;
-    const from = fromWorkoutId ?? 'new';
+    const fromRoutine = from.startsWith('routine:');
     return this.scope.run('start-own', async (owner) => {
       this.startingOwn.set(from);
       this.ownProblem.set(null);
+      this.routineProblem.set(null);
       try {
         await owner.wait(this.csrf.refresh());
-        const view = await owner.wait(firstValueFrom(this.ownApi.start(fromWorkoutId)));
+        const view = await owner.wait(firstValueFrom(start()));
         await this.router.navigate(['/training/today'], {
           queryParams: { sessionId: view.workoutExecutionId },
         });
@@ -508,14 +620,138 @@ export class TrainingProgram {
         if (owner.current) {
           this.ownProblem.set({
             from,
-            message: startRefusalWords(error),
+            message: fromRoutine
+              ? routineStartRefusalWords(error, startRefusalWords)
+              : startRefusalWords(error),
             carryOn: ownRefusal(error) === 'in-progress',
           });
+          // A routine removed elsewhere, or routines switched off: the list is read again (T10b).
+          if (fromRoutine && ownRefusal(error) === 'gone') void this.loadRoutines();
         }
       } finally {
         if (owner.current) this.startingOwn.set(null);
       }
     });
+  }
+
+  /** The trainee's routines; a 404 means the house keeps them switched off, and any failure shows none. */
+  private async loadRoutines(): Promise<void> {
+    return this.scope.run('routines', async (owner) => {
+      try {
+        this.routines.set(mapRoutines(await owner.wait(firstValueFrom(this.ownApi.routines()))));
+      } catch {
+        if (owner.current) this.routines.set(null);
+      } finally {
+        if (owner.current) this.routinesSettled.set(true);
+      }
+    });
+  }
+
+  protected routineExercises(routine: RoutineCard): string {
+    return routineExercisesLine(routine);
+  }
+
+  protected routineLastDone(routine: RoutineCard): string | null {
+    return routineLastDoneLine(routine, this.locale);
+  }
+
+  protected routineMenuLabel(routine: RoutineCard): string {
+    return $localize`More for ${routine.name}:name:`;
+  }
+
+  protected routineAction(action: string, routine: RoutineCard): void {
+    if (this.routineWorking()) return;
+    this.routineProblem.set(null);
+    if (action === 'rename') {
+      this.routineInHand.set(routine);
+      this.show(this.renameSheet(), $localize`Rename routine`);
+    } else if (action === 'remove') {
+      void this.requestRemoveRoutine(routine);
+    }
+  }
+
+  /**
+   * The routine moved on elsewhere, or routines closed: the list is read again under the open sheet, which then
+   * holds the routine as it stands now, its new version and name, so Rename tried again can work.
+   */
+  protected async routinesStale(): Promise<void> {
+    const held = this.routineInHand();
+    await this.loadRoutines();
+    const fresh = held ? this.routines()?.routines.find((item) => item.id === held.id) : undefined;
+    if (fresh) this.routineInHand.set(fresh);
+  }
+
+  /** The rename sheet closed: renamed in place with a toast, or closed as it was, asking first when typed. */
+  protected async renamed(routine: RoutineCard | null, sheet: Closable): Promise<void> {
+    if (!routine) {
+      await this.closeAsking(sheet);
+      return;
+    }
+    this.routines.update((list) => (list ? withRoutine(list, routine) : list));
+    this.done(sheet, $localize`Routine renamed.`);
+  }
+
+  /**
+   * "Remove {name}?" in the danger colour: a routine is a template, so it is deleted outright, and the
+   * workouts done from it stay in history.
+   */
+  private async requestRemoveRoutine(routine: RoutineCard): Promise<void> {
+    this.routineInHand.set(routine);
+    const dialog = this.dialogs.open<boolean>(this.removeRoutineQuestion(), {
+      title: $localize`Remove ${routine.name}:name:?`,
+      closeLabel: $localize`Close`,
+    });
+    if ((await firstValueFrom(dialog.closed)) !== true) return;
+    return this.scope.run('routine-write', async (owner) => {
+      this.routineWorking.set(true);
+      try {
+        await owner.wait(this.csrf.refresh());
+        await owner.wait(firstValueFrom(this.ownApi.removeRoutine(routine.id, routine.version)));
+        this.routines.update((list) =>
+          list
+            ? {
+                ...list,
+                routines: list.routines.filter((item) => item.id !== routine.id),
+                canSave: true,
+              }
+            : list,
+        );
+        this.toast.show($localize`Routine removed.`, { tone: 'success' });
+        this.focusRoutinesHeading();
+      } catch (error) {
+        if (!owner.current) return;
+        this.routineProblem.set({
+          id: routine.id,
+          message: routineChangeRefusalWords(
+            error,
+            'change',
+            $localize`The routine couldn’t be removed. Try again.`,
+          ),
+        });
+        if (ownRefusal(error) !== null) void this.loadRoutines();
+      } finally {
+        if (owner.current) this.routineWorking.set(false);
+      }
+    });
+  }
+
+  /** A removed routine's card takes its menu, which had focus, away: the list's heading takes it. */
+  private focusRoutinesHeading(): void {
+    afterNextRender(
+      () => document.getElementById('routines-heading')?.focus({ preventScroll: true }),
+      { injector: this.injector },
+    );
+  }
+
+  protected confirmDialog(): TemplateRef<unknown> {
+    return this.confirmTemplate();
+  }
+
+  /** Today's "All routines" link, followed once its part of the page is there. */
+  private followRoutinesLink(): void {
+    if (!this.linkedRoutines) return;
+    this.linkedRoutines = false;
+    this.bringIntoView(ROUTINES_FRAGMENT);
   }
 
   private async loadHistory(): Promise<void> {
@@ -597,5 +833,11 @@ export class TrainingProgram {
     this.planClosed.set(false);
     this.startingOwn.set(null);
     this.ownProblem.set(null);
+    this.routines.set(null);
+    this.routinesSettled.set(false);
+    this.routineInHand.set(null);
+    this.routineWorking.set(false);
+    this.routineProblem.set(null);
+    this.closeSheets();
   }
 }

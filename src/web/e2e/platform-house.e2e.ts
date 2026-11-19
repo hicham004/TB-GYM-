@@ -37,7 +37,8 @@ type Setting =
   | 'FreeProgressDays'
   | 'MediaStorageGigabytes'
   | 'WhishNumber'
-  | 'MaxPlaces';
+  | 'MaxPlaces'
+  | 'RoutinesOnFree';
 
 /** A Whish number in the one form the server keeps (CLI-023): each run of spaces one, none after the +. */
 function whishForm(value: string | null): string | null {
@@ -544,8 +545,8 @@ test('emptying a setting sends no value, and the toast says sign-up is closed', 
 
 /**
  * Every setting the house has since notes plan N9c5a: sign-up's two, Free's window, the house's storage, its
- * Whish number for plans, never set yet, so asks for a paid plan are closed, and Max's places, last as the
- * server lists them, never set either, so Max is closed (it is built switched off).
+ * Whish number for plans, never set yet, so asks for a paid plan are closed, Max's places and Free's routines
+ * (T10a), last as the server lists them, never set either, so Max is closed and routines are switched off.
  */
 function allSettings(): SettingView[] {
   return [
@@ -576,6 +577,15 @@ function allSettings(): SettingView[] {
     },
     {
       setting: 'MaxPlaces',
+      value: null,
+      version: 0,
+      changedAtUtc: null,
+      changedByUserId: null,
+      changedByName: null,
+    },
+    // The trainee fix plan's T10a: Free's routines, last, never set, so routines are switched off.
+    {
+      setting: 'RoutinesOnFree',
       value: null,
       version: 0,
       changedAtUtc: null,
@@ -767,10 +777,14 @@ for (const [width, dark] of [
     });
     const max = settingRow(page, 'MaxPlaces');
     const value = max.locator('[data-value]');
-    // Last, as the server lists it, and never named for this week's sign-up places.
-    await expect(page.locator('[data-settings] li[data-setting]').last()).toHaveAttribute(
+    // Just before Free's routines (T10a), as the server lists it, and never named for this week's sign-up places.
+    await expect(page.locator('[data-settings] li[data-setting]').nth(-2)).toHaveAttribute(
       'data-setting',
       'MaxPlaces',
+    );
+    await expect(page.locator('[data-settings] li[data-setting]').last()).toHaveAttribute(
+      'data-setting',
+      'RoutinesOnFree',
     );
     await expect(max.locator('strong')).toHaveText(MAX_LABEL);
     await expect(value).toHaveText('Empty');
@@ -839,6 +853,94 @@ for (const [width, dark] of [
     ]);
   });
 }
+
+// The trainee fix plan's T10a and T10b (D9): Free's routines, last as the server lists them, built switched off.
+const ROUTINES_LABEL = 'Routines on Free';
+const ROUTINES_CHANGE = 'Change the number of routines on Free';
+const ROUTINES_HELP =
+  'Routines a trainee on Free may keep, a whole number from 1 to 50. Empty keeps routines switched off for every trainee. A paid plan keeps up to 50.';
+const routinesSheet = (page: Page) =>
+  page.getByRole('dialog', { name: ROUTINES_CHANGE, exact: true });
+
+for (const [width, dark] of [
+  [390, false],
+  [1440, false],
+  [390, true],
+] as const) {
+  test(`routines on Free at ${width}px${dark ? ' in dark mode' : ''} is set in its sheet, and empty switches routines off (T10b)`, async ({
+    page,
+  }) => {
+    const record = await openHouse(page, width, {
+      dark,
+      record: new HouseRecord({ settings: allSettings() }),
+    });
+    const routines = settingRow(page, 'RoutinesOnFree');
+    const value = routines.locator('[data-value]');
+    await expect(routines.locator('strong')).toHaveText(ROUTINES_LABEL);
+    await expect(value).toHaveText('Empty');
+    await expect(routines.locator('[data-changed]')).toHaveText('Never set');
+    if (dark) await expectDark(page);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+
+    await routines.getByRole('button', { name: ROUTINES_CHANGE }).click();
+    const sheet = routinesSheet(page);
+    const number = sheet.getByLabel(ROUTINES_LABEL);
+    await expect(sheet).toContainText(ROUTINES_HELP);
+    await expect(number).toHaveAttribute('min', '1');
+    await expect(number).toHaveAttribute('max', '50');
+    // 0 is no number of routines: the sheet says why and sends nothing.
+    await number.fill('0');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(
+      sheet.getByText('Enter a whole number of routines from 1 to 50, or leave it empty.'),
+    ).toBeVisible();
+    expect(record.puts).toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath(`t10b-house-routines-sheet-${width}${dark ? '-dark' : ''}.png`),
+    });
+
+    await number.fill('3');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Routines on Free is now 3.')).toBeVisible();
+    await expect(value).toHaveText('3');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`t10b-house-routines-${width}${dark ? '-dark' : ''}.png`),
+      fullPage: true,
+    });
+
+    await routines.getByRole('button', { name: ROUTINES_CHANGE }).click();
+    await routinesSheet(page).getByLabel(ROUTINES_LABEL).fill('');
+    await routinesSheet(page).getByRole('button', { name: 'Save' }).click();
+    await expect(
+      page.getByText('Routines on Free is now empty, so routines are switched off.'),
+    ).toBeVisible();
+    await expect(value).toHaveText('Empty');
+    expect(record.puts).toEqual([
+      { setting: 'RoutinesOnFree', body: { value: '3', expectedVersion: 0 } },
+      { setting: 'RoutinesOnFree', body: { value: null, expectedVersion: 1 } },
+    ]);
+  });
+}
+
+test('routines on Free and its sheet reflow at 200% text on a phone (T10b)', async ({ page }) => {
+  await openHouse(page, 390, { record: new HouseRecord({ settings: allSettings() }) });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const routines = settingRow(page, 'RoutinesOnFree');
+  await routines.scrollIntoViewIfNeeded();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({
+    path: test.info().outputPath('t10b-house-routines-200.png'),
+    fullPage: true,
+  });
+  await routines.getByRole('button', { name: ROUTINES_CHANGE }).click();
+  await expect(routinesSheet(page)).toContainText(ROUTINES_HELP);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: test.info().outputPath('t10b-house-routines-sheet-200.png') });
+});
 
 test('Platform billing’s House link opens the page, and its own link leads back', async ({
   page,

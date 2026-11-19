@@ -10,6 +10,7 @@ import type {
   RecordSetActualRequest,
 } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
+import { routinesView, routineView } from '../src/testing/own-workout-fixtures';
 import {
   type BatchAsks,
   clipGrant,
@@ -2264,6 +2265,81 @@ function pickerRow(sheet: Locator, name: string): Locator {
 
 // Notes plan N9b4, C20's fourth slice: where a trainee trains on their own, an exercise's uploaded video
 // plays like a GIF too, in the player and as a thumbnail in the picker, granted only once it is seen.
+// The trainee fix plan's T10b (D9): while the house keeps routines, Finish workout? asks the workout's name, and
+// the finish screen saves it as a routine, every dialog dark over the player.
+test.describe('Routines at the finish (T10b)', () => {
+  for (const [width, large] of [
+    [390, false],
+    [390, true],
+    [1440, false],
+  ] as const) {
+    test(`at ${width}px${large ? ' at 200% text' : ''} Finish workout? asks the name, and the finish screen saves the workout as a routine`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const server = ownServer(
+        ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1, true)])], 3),
+      );
+      const saves: unknown[] = [];
+      await traineeSession(page, {
+        ...server.handlers,
+        'GET /api/training/me/routines': (route) => json(route, 200, routinesView([])),
+        'POST /api/training/me/routines': (route) => {
+          saves.push(route.request().postDataJSON());
+          return json(route, 200, routineView({ name: 'Push day' }));
+        },
+      });
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto('/training/today');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workout');
+      await waitForFonts(page);
+      if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const suffix = `${width}${large ? '-200' : ''}`;
+
+      await page.getByRole('button', { name: 'Finish workout' }).click();
+      const question = page.getByRole('dialog', { name: 'Finish workout?' });
+      await expect(question.locator('.message')).toHaveText('1 of 1 sets logged.');
+      const name = question.getByRole('textbox', { name: 'Name this workout (optional)' });
+      await expect(name).toHaveValue('');
+      await expectDark(page, 'Finish workout?');
+      await name.fill('Push day');
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath(`t10b-finish-question-${suffix}.png`) });
+      const finished = page.waitForRequest(
+        (request) => request.method() === 'POST' && request.url().endsWith(`${OWN_ROUTE}/complete`),
+      );
+      await question.getByRole('button', { name: 'Confirm finish' }).click();
+      expect((await finished).postDataJSON()).toEqual({ version: 3, name: 'Push day' });
+
+      const summary = page.getByRole('region', { name: 'Workout summary' });
+      await expect(summary.locator(':scope > p[dir="auto"]')).toHaveText('Push day');
+      const save = summary.getByRole('button', { name: 'Save as a routine' });
+      await expect(save).toBeVisible();
+      expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`t10b-finish-summary-${suffix}.png`),
+        fullPage: true,
+      });
+
+      await save.click();
+      const sheet = page.getByRole('dialog', { name: 'Save as a routine' });
+      await expectDark(page, 'Save as a routine');
+      await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('Push day');
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`t10b-finish-save-sheet-${suffix}.png`),
+      });
+      await sheet.getByRole('button', { name: 'Save routine' }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(
+        summary.getByText('Saved as a routine. Start it from Today or Training.'),
+      ).toBeVisible();
+      expect(saves).toEqual([{ name: 'Push day', fromWorkoutId: OWN }]);
+    });
+  }
+});
+
 test.describe('Demo clips in a workout of one’s own (N9b4)', () => {
   test.beforeAll(async ({ browser }) => {
     clip ??= await recordClip(browser);

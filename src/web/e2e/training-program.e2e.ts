@@ -2,7 +2,14 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import type { OwnWorkoutView } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
-import { POOL_BENCH_PRESS, POOL_PLANK, poolPage } from '../src/testing/own-workout-fixtures';
+import {
+  POOL_BENCH_PRESS,
+  POOL_PLANK,
+  poolPage,
+  routineExerciseView,
+  routinesView,
+  routineView,
+} from '../src/testing/own-workout-fixtures';
 import {
   historyItem,
   historyPage,
@@ -324,7 +331,8 @@ async function openTraineeTraining(
   });
   await page.goto('/training/program');
   await expect(page.getByRole('heading', { name: 'Training', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Train on your own' })).toBeVisible();
+  // After the first finished workout the actions lead alone, with no picture and no heading (T10b, V8).
+  await expect(page.locator('[data-own-row]')).toBeVisible();
   await expect(page.locator('.history-item')).toHaveCount(2);
   await waitForFonts(page);
 }
@@ -338,11 +346,8 @@ for (const [width, height] of [
   }) => {
     await openTraineeTraining(page, width, height);
 
-    await expect(
-      page.getByText(
-        'Start a workout, pick exercises from TB Gym’s exercise library and log each set. Your finished workouts are below.',
-      ),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Train on your own' })).toHaveCount(0);
+    await expect(page.locator('.kicker')).toHaveText('Your workouts');
     await expect(page.getByRole('button', { name: 'Start a workout' })).toHaveAttribute(
       'data-start-own',
       '',
@@ -1130,6 +1135,236 @@ test('at 390px in dark mode and at 200% text a past workout’s page keeps its w
     path: test.info().outputPath('t9c-past-workout-390-200.png'),
     fullPage: true,
   });
+});
+
+// The trainee fix plan's T10b (D9): a trainee's saved routines on Training, and Save as a routine on a past
+// workout's page. The house keeps routines switched off unless a test answers the routines read.
+
+const routinesOn = (list = routinesView([routineView(), longRoutine()])) => ({
+  'GET /api/training/me/routines': (route: Route) => json(route, 200, list),
+});
+/** A routine with a long name, which wraps at 320 px, never pushing the page sideways. */
+const longRoutine = () =>
+  routineView({
+    routineId: 'routine-2',
+    name: 'Upper body strength with a long name that wraps',
+    version: 2,
+    lastStartedOn: null,
+    exercises: [
+      routineExerciseView(),
+      routineExerciseView({ exerciseId: 'plank', exerciseName: 'Plank', position: 2, sets: 2 }),
+    ],
+  });
+
+for (const [width, height] of [
+  [390, 844],
+  [320, 640],
+  [1440, 900],
+] as const) {
+  test(`at ${width}px a trainee’s Training leads with its actions, then Your routines, then Finished workouts (T10b)`, async ({
+    page,
+  }) => {
+    await openTraineeTraining(page, width, height, routinesOn());
+
+    await expect(page.locator('.kicker')).toHaveText('Your workouts');
+    await expect(page.locator('app-empty-state')).toHaveCount(0);
+    await expect(page.locator('h2')).toHaveText(['Your routines', 'Finished workouts']);
+    const cards = page.locator('.routine');
+    await expect(cards.locator('.routine-name')).toHaveText([
+      'Push day',
+      'Upper body strength with a long name that wraps',
+    ]);
+    await expect(cards.first().locator('.routine-meta')).toHaveText(
+      /^1 exercise\s*·\s*, last done Sun 15 Nov$/,
+    );
+    await expect(cards.nth(1).locator('.routine-meta')).toHaveText('2 exercises');
+    // The name's hidden part is a block of its own, so the name may hold a space before its colon (as T9c's).
+    await expect(cards.first().getByRole('button', { name: /^Start ?: Push day$/ })).toBeVisible();
+    await expect(cards.first().getByRole('button', { name: 'More for Push day' })).toBeVisible();
+    // Every Start and menu is a thumb's 44 px.
+    for (const target of await page.locator('.routine button').all()) {
+      expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`t10b-training-routines-${width}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('at 390px in dark mode and at 200% text a trainee’s routines keep their words apart (T10b)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openTraineeTraining(page, 390, 844, routinesOn());
+  await expect(page.locator('.routine')).toHaveCount(2);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('t10b-training-routines-390-dark.png'),
+    fullPage: true,
+  });
+
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expectNoHorizontalOverflow(page);
+  // Each routine's menu keeps its 44 px beside a long name, never past the screen's edge.
+  const menus = page.locator('.routine button[aria-label^="More for"]');
+  const rights = await menus.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().right),
+  );
+  for (const right of rights) expect(right).toBeLessThanOrEqual(390);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('t10b-training-routines-390-200.png'),
+    fullPage: true,
+  });
+});
+
+test('a trainee renames a routine, removes it, and starts a workout from one (T10b)', async ({
+  page,
+}) => {
+  const sent: { route: string; body: unknown }[] = [];
+  const record = (route: Route) =>
+    sent.push({
+      route: `${route.request().method()} ${new URL(route.request().url()).pathname}`,
+      body: route.request().postDataJSON(),
+    });
+  const view = { ...started(null), name: 'Push', exercises: started('own-past').exercises };
+  await openTraineeTraining(page, 390, 844, {
+    ...routinesOn(),
+    'PUT /api/training/me/routines/routine-1': (route: Route) => {
+      record(route);
+      return json(route, 200, routineView({ name: 'Push', version: 2 }));
+    },
+    'DELETE /api/training/me/routines/routine-2': (route: Route) => {
+      record(route);
+      return route.fulfill({ status: 204 });
+    },
+    'POST /api/training/me/workouts': (route: Route) => {
+      record(route);
+      return json(route, 200, view);
+    },
+    'GET /api/training/me/today': (route: Route) =>
+      json(route, 200, {
+        isAllowed: true,
+        accessReason: 'Granted',
+        localDate: '2026-09-30',
+        workouts: [],
+        ownWorkout: view,
+      }),
+    'GET /api/training/me/upcoming': (route: Route) =>
+      json(route, 200, {
+        isAllowed: true,
+        accessReason: 'Granted',
+        localDate: '2026-09-30',
+        timeZoneId: 'Asia/Beirut',
+        hasAssignedProgram: false,
+        hasVisibleSessions: false,
+        searchThrough: '2026-12-29',
+        nextSession: null,
+        unfinishedWorkouts: [],
+        nextSkip: null,
+        todayCoverage: { activeBlock: null, nextBlockStartDate: null },
+      }),
+  });
+
+  await page.getByRole('button', { name: 'More for Push day' }).click();
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Rename routine' });
+  await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('Push day');
+  await axe(page);
+  await page.screenshot({ path: test.info().outputPath('t10b-rename-390.png') });
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('Push');
+  await sheet.getByRole('button', { name: 'Rename' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('.routine-name').first()).toHaveText('Push');
+
+  await page
+    .getByRole('button', { name: 'More for Upper body strength with a long name that wraps' })
+    .click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  const question = page.getByRole('dialog', {
+    name: 'Remove Upper body strength with a long name that wraps?',
+  });
+  await expect(question).toContainText('Workouts you did from it stay in your history.');
+  await axe(page);
+  await page.screenshot({ path: test.info().outputPath('t10b-remove-routine-390.png') });
+  await question.getByRole('button', { name: 'Remove routine' }).click();
+  await expect(page.locator('.routine')).toHaveCount(1);
+  await expect(page.getByText('Routine removed.')).toBeVisible();
+
+  await page.getByRole('button', { name: /^Start ?: Push$/ }).click();
+  await expect(page).toHaveURL('/training/today?sessionId=own-new');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Push');
+  expect(sent).toEqual([
+    { route: 'PUT /api/training/me/routines/routine-1', body: { version: 1, name: 'Push' } },
+    { route: 'DELETE /api/training/me/routines/routine-2', body: { version: 2 } },
+    { route: 'POST /api/training/me/workouts', body: { fromRoutineId: 'routine-1' } },
+  ]);
+});
+
+for (const [width, height, dark] of [
+  [390, 844, false],
+  [390, 844, true],
+  [1440, 900, false],
+] as const) {
+  test(`at ${width}px${dark ? ' in dark mode' : ''} a past workout of one’s own offers Save as a routine under its start (T10b)`, async ({
+    page,
+  }) => {
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    const saves: unknown[] = [];
+    await openTraineeTraining(page, width, height, {
+      ...routinesOn(routinesView([routineView()])),
+      [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast()),
+      'POST /api/training/me/routines': (route: Route) => {
+        saves.push(route.request().postDataJSON());
+        return json(route, 200, routineView({ routineId: 'routine-3', name: 'Legs' }));
+      },
+    });
+    await openPastWorkout(page);
+
+    const offer = page.locator('.offer');
+    await expect(offer.getByRole('button')).toHaveText([
+      'Start from this workout',
+      'Save as a routine',
+    ]);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`t10b-past-save-${width}${dark ? '-dark' : ''}.png`),
+      fullPage: true,
+    });
+
+    await offer.getByRole('button', { name: 'Save as a routine' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Save as a routine' });
+    await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('');
+    await sheet.getByRole('textbox', { name: 'Name' }).fill('Legs');
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`t10b-past-save-sheet-${width}${dark ? '-dark' : ''}.png`),
+    });
+    await sheet.getByRole('button', { name: 'Save routine' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByText('Routine saved. Start it from Today or Training.')).toBeVisible();
+    expect(saves).toEqual([{ name: 'Legs', fromWorkoutId: 'own-past' }]);
+  });
+}
+
+test('at the limit a past workout’s page says Free keeps 3 routines in Save’s place (T10b)', async ({
+  page,
+}) => {
+  await openTraineeTraining(page, 390, 844, {
+    ...routinesOn(routinesView([routineView(), routineView(), routineView()])),
+    [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast()),
+  });
+  await openPastWorkout(page);
+
+  await expect(page.getByRole('button', { name: 'Save as a routine' })).toHaveCount(0);
+  await expect(page.locator('[data-routine-limit]')).toHaveText(
+    'Free keeps 3 routines. Remove one to save another.',
+  );
+  await axe(page);
 });
 
 test('a trainee corrects a set, then removes the workout, and Training says so (T9c)', async ({

@@ -6,6 +6,9 @@ import type {
   OwnWorkoutView,
   PoolExerciseView,
   WorkoutNoteView,
+  WorkoutRoutineExerciseView,
+  WorkoutRoutinesView,
+  WorkoutRoutineView,
 } from '../app/core/api/generated';
 
 /**
@@ -176,5 +179,47 @@ export function ownWorkoutNote(
     authorRole: 'Client',
     text,
     createdAtUtc: '2026-11-13T07:20:00Z',
+  };
+}
+
+/**
+ * A saved routine (the trainee fix plan's T10a and T10b) as `GET /api/training/me/routines` lists it: "Push day"
+ * at version 1, Goblet squat with 3 sets, last started on Sun 15 Nov 2026.
+ */
+export function routineExerciseView(
+  overrides: Partial<WorkoutRoutineExerciseView> = {},
+): WorkoutRoutineExerciseView {
+  return {
+    exerciseId: POOL_GOBLET_SQUAT.id,
+    exerciseName: POOL_GOBLET_SQUAT.name,
+    position: 1,
+    sets: 3,
+    inUse: true,
+    ...overrides,
+  };
+}
+
+export function routineView(overrides: Partial<WorkoutRoutineView> = {}): WorkoutRoutineView {
+  return {
+    routineId: 'routine-1',
+    name: 'Push day',
+    version: 1,
+    exercises: [routineExerciseView()],
+    lastStartedOn: '2026-11-15',
+    ...overrides,
+  };
+}
+
+/** The trainee's routines on Free with the owner's number, 3 (D9), and room for one more unless told. */
+export function routinesView(
+  routines: WorkoutRoutineView[] = [routineView()],
+  overrides: Partial<WorkoutRoutinesView> = {},
+): WorkoutRoutinesView {
+  return {
+    routines,
+    limit: 3,
+    isFreeLimit: true,
+    canSave: routines.length < 3,
+    ...overrides,
   };
 }

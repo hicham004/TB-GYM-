@@ -27,6 +27,7 @@ import {
 } from '../../../testing/intake-fixtures';
 import { fakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { dayWithOwn, ownWorkout, trainingWeek } from '../../../testing/own-workout-day-fixtures';
+import { routinesView, routineView } from '../../../testing/own-workout-fixtures';
 import { HOUSE_NAME } from '../../../testing/platform-admin-fixtures';
 import { day, fakeClientAccess, TODAY, upcoming, workout } from '../../../testing/today-fixtures';
 import { ClientToday } from './client-today';
@@ -1711,6 +1712,178 @@ describe('ClientToday', () => {
       expect(document.activeElement).toBe(heading);
       // Nothing is kept on the device: the profile's InProgress keeps it away everywhere.
       expect(firstRunClosedHere('maya')).toBe(false);
+    });
+  });
+
+  describe('saved routines on the start card (the trainee fix plan’s T10b, D9)', () => {
+    const card = (host: HTMLElement) => host.querySelector<HTMLElement>('section.today-card')!;
+    const starts = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('button[data-start-routine]'));
+    const navigation = () =>
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const named = (...names: string[]) =>
+      routinesView(
+        names.map((name, index) => routineView({ routineId: `routine-${index + 1}`, name })),
+        { limit: 50, isFreeLimit: false, canSave: true },
+      );
+    const withRoutines = (
+      list = named('Push day', 'Legs'),
+      more: Record<string, unknown> = {},
+    ) => ({
+      ...trainee(),
+      day: day(),
+      upcoming: nothingAssigned(),
+      ownApi: { routines: vi.fn(() => of(list)), ...more },
+    });
+
+    it('offers each routine as an outlined start by its name, under Start a workout, the one filled action', async () => {
+      const { host } = await render(withRoutines());
+
+      const section = card(host);
+      expect(section.classList).toContain('today-card--hero');
+      const buttons = starts(host);
+      expect(buttons.map((item) => textOf(item))).toEqual(['Push day', 'Legs']);
+      expect(buttons.map((item) => item.getAttribute('aria-label'))).toEqual([
+        'Start Push day',
+        'Start Legs',
+      ]);
+      for (const item of buttons) {
+        expect(item.classList).toContain('tb-button--outlined');
+        expect(item.classList).toContain('tb-button--touch');
+        expect(item.classList).not.toContain('today-action');
+        expect(item.querySelector('[dir="auto"]')).not.toBeNull();
+      }
+      expect(section.querySelectorAll('.today-action')).toHaveLength(1);
+      const start = section.querySelector('button[data-start-own]')!;
+      const browse = section.querySelector('a[data-browse-pool]')!;
+      expect(
+        start.compareDocumentPosition(buttons[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        buttons[1].compareDocumentPosition(browse) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(section.querySelector('[data-all-routines]')).toBeNull();
+      // On the hero's brand the outlines take its ink, focus ring included.
+      expect(focusRings(buttons[0]).at(-1)).toBe('var(--tb-on-brand)');
+    });
+
+    it('offers three, and past three links All routines to Training’s list', async () => {
+      const { host } = await render(withRoutines(named('A', 'B', 'C', 'D')));
+
+      expect(starts(host).map((item) => textOf(item))).toEqual(['A', 'B', 'C']);
+      const all = host.querySelector<HTMLAnchorElement>('a[data-all-routines]')!;
+      expect(textOf(all)).toBe('All routines');
+      expect(all.getAttribute('href')).toBe('/training/program#routines');
+      expect(all.classList).toContain('text-link');
+    });
+
+    it('starts a workout from a routine, the others waiting, and opens the player on it', async () => {
+      const answer = new Subject<OwnWorkoutView>();
+      const startFromRoutine = vi.fn(() => answer);
+      const { fixture, host, ownApi } = await render(
+        withRoutines(named('Push day', 'Legs'), { startFromRoutine }),
+      );
+      const navigate = navigation();
+
+      starts(host)[1].click();
+      await settle(fixture);
+      expect(startFromRoutine).toHaveBeenCalledWith('routine-2');
+      expect(ownApi.start).not.toHaveBeenCalled();
+      expect(starts(host)[1].classList).toContain('tb-button--loading');
+      expect(starts(host)[1].getAttribute('aria-disabled')).toBe('true');
+      expect(starts(host)[0].disabled).toBe(true);
+      expect(host.querySelector<HTMLButtonElement>('button[data-start-own]')?.disabled).toBe(true);
+      starts(host)[0].click();
+      await settle(fixture);
+      expect(startFromRoutine).toHaveBeenCalledTimes(1);
+
+      answer.next(ownWorkout({ workoutExecutionId: 'own-legs', version: 1, name: 'Legs' }));
+      answer.complete();
+      await settle(fixture);
+      expect(navigate).toHaveBeenCalledWith('/training/today?sessionId=own-legs');
+    });
+
+    it('says on the card why a routine could not start, and drops one removed elsewhere', async () => {
+      const routines = vi.fn(() => of(named('Push day', 'Legs')));
+      const startFromRoutine = vi
+        .fn()
+        .mockReturnValueOnce(
+          throwError(
+            () => new HttpErrorResponse({ status: 409, error: { code: 'routine_empty' } }),
+          ),
+        )
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+      const { fixture, host } = await render({
+        ...withRoutines(),
+        ownApi: { routines, startFromRoutine },
+      });
+      const navigate = navigation();
+
+      starts(host)[0].click();
+      await settle(fixture);
+      expect(textOf(host.querySelector('.today-problem'))).toBe(
+        'None of this routine’s exercises is in the exercise library now, so there is nothing to start.',
+      );
+
+      routines.mockReturnValue(of(named('Push day')));
+      starts(host)[1].click();
+      await settle(fixture);
+      expect(textOf(host.querySelector('.today-problem'))).toBe(
+        'This routine isn’t saved anymore. It was removed on another phone or tab.',
+      );
+      expect(routines).toHaveBeenCalledTimes(2);
+      expect(starts(host).map((item) => textOf(item))).toEqual(['Push day']);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows none while the house keeps routines switched off, and never asks a coach’s client', async () => {
+      const off = await render({
+        ...trainee(),
+        day: day(),
+        upcoming: nothingAssigned(),
+        ownApi: { routines: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))) },
+      });
+      expect(off.host.querySelector('button[data-start-own]')).not.toBeNull();
+      expect(off.host.querySelector('.today-routines')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const routines = vi.fn(() => of(named('Push day')));
+      const coached = await render({
+        day: day(),
+        upcoming: nothingAssigned(),
+        ownApi: { routines },
+      });
+      expect(routines).not.toHaveBeenCalled();
+      expect(coached.host.querySelector('.today-routines')).toBeNull();
+    });
+
+    it('offers a trainee Max coaches their routines too', async () => {
+      const routines = vi.fn(() => of(named('Push day')));
+      const { host } = await render({
+        ...maxTrainee(),
+        day: day(),
+        upcoming: nothingAssigned(),
+        ownApi: { routines },
+      });
+
+      expect(starts(host).map((item) => textOf(item))).toEqual(['Push day']);
+    });
+
+    it('draws the day’s card once the routines have answered, so no button grows it after', async () => {
+      const answer = new Subject<ReturnType<typeof routinesView>>();
+      const { fixture, host } = await render({
+        ...trainee(),
+        day: day(),
+        upcoming: nothingAssigned(),
+        ownApi: { routines: vi.fn(() => answer) },
+      });
+
+      expect(host.querySelector('button[data-start-own]')).toBeNull();
+      answer.next(named('Push day'));
+      answer.complete();
+      await settle(fixture);
+      expect(host.querySelector('button[data-start-own]')).not.toBeNull();
+      expect(starts(host)).toHaveLength(1);
     });
   });
 

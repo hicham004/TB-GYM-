@@ -1,7 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { finishedProfile, newTraineeProfile } from '../src/testing/intake-fixtures';
-import { POOL_BENCH_PRESS, POOL_PLANK, poolPage } from '../src/testing/own-workout-fixtures';
+import {
+  POOL_BENCH_PRESS,
+  POOL_PLANK,
+  poolPage,
+  routinesView,
+  routineView,
+} from '../src/testing/own-workout-fixtures';
 import { personFacing } from './axe-target-size';
 import {
   expect,
@@ -1642,6 +1648,100 @@ test('personal mode persists when the account screen reloads', async ({ page }) 
   await expect(page.getByRole('radio', { name: /Dark/ })).toBeChecked();
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
+});
+
+// The trainee fix plan's T10b (D9): saved routines as outlined starts under Start a workout, three at most,
+// "All routines" past them. The house keeps routines switched off unless a test answers the routines read.
+const routineNamed = (name: string, index: number) =>
+  routineView({ routineId: `routine-${index + 1}`, name });
+const routinesRead = (...names: string[]) => ({
+  'GET /api/training/me/routines': (route: Route) =>
+    json(route, 200, routinesView(names.map(routineNamed))),
+});
+
+for (const [width, height, dark] of [
+  [390, 844, false],
+  [390, 844, true],
+  [320, 640, false],
+  [1440, 900, false],
+] as const) {
+  test(`at ${width}px${dark ? ' in dark mode' : ''} a trainee’s Today offers each routine under Start a workout (T10b)`, async ({
+    page,
+  }) => {
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    await openTraineeToday(page, width, height, {
+      extra: routinesRead('Push day', 'Upper body strength with a long name that wraps'),
+    });
+
+    const card = page.locator('section.today-card');
+    await expect(card.locator('[data-start-routine]')).toHaveText([
+      'Push day',
+      'Upper body strength with a long name that wraps',
+    ]);
+    await expect(card.getByRole('button', { name: 'Start Push day' })).toBeVisible();
+    // Start a workout stays the card's one filled action; the routines are outlined in the hero's ink.
+    await expect(card.locator('.today-action')).toHaveCount(1);
+    await expect(card.locator('[data-start-routine].tb-button--outlined')).toHaveCount(2);
+    await expect(card.locator('[data-all-routines]')).toHaveCount(0);
+    for (const target of await card.locator('[data-start-routine]').all()) {
+      expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`t10b-today-routines-${width}${dark ? '-dark' : ''}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('at 200% text a trainee’s routines on Today wrap and stay on the screen (T10b)', async ({
+  page,
+}) => {
+  await openTraineeToday(page, 390, 844, {
+    extra: routinesRead('Push day', 'Upper body strength with a long name that wraps'),
+  });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('t10b-today-routines-390-200.png'),
+    fullPage: true,
+  });
+});
+
+test('past three routines Today links All routines to Training’s list, and a routine starts the player (T10b)', async ({
+  page,
+}) => {
+  const sent: unknown[] = [];
+  let begun = false;
+  const pushDay = {
+    ...ownWorkout({ exercises: [], version: 1 }),
+    name: 'Push day',
+    sourceRoutineId: 'routine-1',
+  };
+  await openTraineeToday(page, 390, 844, {
+    // The player reads the day again once it opens, and finds the workout just started.
+    day: () => ({ ...STATES['nothing assigned'].day, ownWorkout: begun ? pushDay : null }),
+    extra: {
+      ...routinesRead('Push day', 'Legs', 'Pull', 'Core'),
+      'POST /api/training/me/workouts': (route: Route) => {
+        sent.push(route.request().postDataJSON());
+        begun = true;
+        return json(route, 200, pushDay);
+      },
+    },
+  });
+
+  const card = page.locator('section.today-card');
+  await expect(card.locator('[data-start-routine]')).toHaveText(['Push day', 'Legs', 'Pull']);
+  const all = card.getByRole('link', { name: 'All routines' });
+  await expect(all).toHaveAttribute('href', '/training/program#routines');
+
+  await card.getByRole('button', { name: 'Start Push day' }).click();
+  await expect(page).toHaveURL(`/training/today?sessionId=${OWN_WORKOUT_ID}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Push day');
+  expect(sent).toEqual([{ fromRoutineId: 'routine-1' }]);
 });
 
 test.describe('on an iPhone', () => {

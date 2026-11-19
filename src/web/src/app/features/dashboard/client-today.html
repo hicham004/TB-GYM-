@@ -451,6 +451,7 @@
                   class="today-action"
                   data-start-own
                   [loading]="startingOwn()"
+                  [disabled]="startingRoutine() !== null"
                   (click)="startOwn()"
                   i18n
                 >
@@ -458,6 +459,43 @@
                 </button>
                 @if (startProblem(); as problem) {
                   <p class="today-problem" role="alert">{{ problem }}</p>
+                }
+                <!-- Saved routines (T10b, D9): each an outlined start by its name, Start a workout the one
+                     filled action; past three, Training's list. -->
+                @if (todayRoutines().length > 0) {
+                  <ul class="today-routines" aria-label="Your routines" i18n-aria-label>
+                    @for (routine of todayRoutines(); track routine.id) {
+                      <li>
+                        <button
+                          appButton
+                          type="button"
+                          variant="outlined"
+                          size="touch"
+                          class="today-routine"
+                          data-start-routine
+                          [loading]="startingRoutine() === routine.id"
+                          [disabled]="
+                            startingOwn() ||
+                            (startingRoutine() !== null && startingRoutine() !== routine.id)
+                          "
+                          [attr.aria-label]="routineLabel(routine)"
+                          (click)="startRoutine(routine)"
+                        >
+                          <span dir="auto">{{ routine.name }}</span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                  @if (moreRoutines()) {
+                    <a
+                      class="text-link"
+                      routerLink="/training/program"
+                      [fragment]="routinesFragment"
+                      data-all-routines
+                      i18n
+                      >All routines</a
+                    >
+                  }
                 }
                 <!-- The exercise library's page, a plain link: only the card's action grows into the player (W7). -->
                 <a class="text-link" routerLink="/training/pool" data-browse-pool i18n

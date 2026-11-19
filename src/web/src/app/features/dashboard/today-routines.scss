@@ -1,0 +1,44 @@
+// A trainee's saved routines on Today's start card (the trainee fix plan's T10b, D9): one outlined start each,
+// by its name, under Start a workout, which stays the one filled action. The card is the hero, so the
+// outlines take its ink in every state, as My plan's copy button does on its brand header.
+
+// Scoped under the card so it outranks the card's own `> *` margin reset: 8px under Start, as its hint.
+.today-card .today-routines {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+  margin-block: calc(-1 * var(--space-8)) 0;
+  padding: 0;
+}
+
+.today-routine {
+  inline-size: 100%;
+}
+
+.today-card--hero .today-routine {
+  border-color: color-mix(in srgb, var(--tb-on-brand) 55%, transparent);
+  color: var(--tb-on-brand);
+  z-index: 1;
+}
+
+.today-card--hero .today-routine:active:not(:disabled, [aria-disabled='true']) {
+  background-color: color-mix(in srgb, var(--tb-on-brand) 22%, transparent);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .today-card--hero .today-routine:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(in srgb, var(--tb-on-brand) 14%, transparent);
+  }
+}
+
+.today-card--hero .today-routine:disabled,
+.today-card--hero .today-routine[aria-disabled='true'] {
+  border-color: color-mix(in srgb, var(--tb-on-brand) 35%, transparent);
+  color: color-mix(in srgb, var(--tb-on-brand) 60%, transparent);
+}
+
+// The accent ring vanishes on the brand in light mode: the hero's own ink, as its links take.
+.today-card--hero .today-routine:focus-visible {
+  outline-color: var(--tb-on-brand);
+}

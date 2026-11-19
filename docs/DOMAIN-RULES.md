@@ -1495,7 +1495,9 @@ measured, one save at a time per trainee: past the limit 409 `routine_limit`, "F
 save another." ("Free keeps 1 routine. Remove it to save another.") or, under a paid plan, "You can keep 50 routines.
 Remove one to save another." When a plan ends every routine stays and is renamed, replaced and started as before.
 Training closed: 403; the same person in a coach's space: 404. Routines are tenant-owned rows of the house, and
-`platform-admin house clear` refuses while one exists.
+`platform-admin house clear` refuses while one exists. On screen (T10b) a 404 from the list reads as routines switched
+off and shows none of them; while they are on, a workout of one's own is named in its "Finish workout?", and "Update
+{name} to match" compares the workout with its routine as a save would write it, the server deciding either way.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

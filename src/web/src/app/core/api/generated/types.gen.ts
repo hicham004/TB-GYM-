@@ -526,6 +526,12 @@ export type ChangeProductOfferPriceRequest = {
   idempotencyKey: string;
 };
 
+export type ChangeWorkoutRoutineRequest = {
+  version: number | string;
+  name?: null | string;
+  fromWorkoutId?: null | string;
+};
+
 export type CheckInAnswerChoiceView = {
   questionOptionId: string;
   order: number | string;
@@ -1717,6 +1723,7 @@ export type CompleteNutritionLogRequest = {
 
 export type CompleteWorkoutRequest = {
   version: number | string;
+  name?: null | string;
 };
 
 export type ConfirmationLinkRequest = {
@@ -2793,7 +2800,8 @@ export type HouseSetting =
   | 'FreeProgressDays'
   | 'MediaStorageGigabytes'
   | 'WhishNumber'
-  | 'MaxPlaces';
+  | 'MaxPlaces'
+  | 'RoutinesOnFree';
 
 export type HouseSettingView = {
   setting: HouseSetting;
@@ -3657,6 +3665,7 @@ export type OwnWorkoutView = {
   version: number | string;
   exercises: Array<OwnWorkoutExerciseView>;
   notes: Array<WorkoutNoteView>;
+  sourceRoutineId?: null | string;
 };
 
 export type PaymentInstructionsView = {
@@ -4481,6 +4490,10 @@ export type RemoveProgressPhotoRequest = {
   version: number | string;
 };
 
+export type RemoveWorkoutRoutineRequest = {
+  version: number | string;
+};
+
 export type RenameCheckInFormRequest = {
   title: string;
   description: null | string;
@@ -4629,6 +4642,11 @@ export type SaveSessionTemplateRequest = {
   name: string;
   sourceTemplateVersionId: string;
   sourceTemplateSessionId: string;
+};
+
+export type SaveWorkoutRoutineRequest = {
+  name: null | string;
+  fromWorkoutId: null | string;
 };
 
 export type SendMessageRequest = {
@@ -4808,6 +4826,7 @@ export type StartingWeightView = {
 
 export type StartOwnWorkoutRequest = {
   fromWorkoutId?: null | string;
+  fromRoutineId?: null | string;
 };
 
 export type StepsBand = 'Sedentary' | 'LowActive' | 'SomewhatActive' | 'Active' | 'HighlyActive';
@@ -5321,6 +5340,29 @@ export type WorkoutPersonalRecordView = {
   unit: TrainingLoadUnit;
   ruleKey: string;
   ruleVersion: number | string;
+};
+
+export type WorkoutRoutineExerciseView = {
+  exerciseId: string;
+  exerciseName: string;
+  position: number | string;
+  sets: number | string;
+  inUse: boolean;
+};
+
+export type WorkoutRoutinesView = {
+  routines: Array<WorkoutRoutineView>;
+  limit: number | string;
+  isFreeLimit: boolean;
+  canSave: boolean;
+};
+
+export type WorkoutRoutineView = {
+  routineId: string;
+  name: string;
+  version: number | string;
+  exercises: Array<WorkoutRoutineExerciseView>;
+  lastStartedOn: null | string;
 };
 
 export type WorkoutSetSaveView = {
@@ -10360,6 +10402,10 @@ export type CompleteMyWorkoutData = {
 
 export type CompleteMyWorkoutErrors = {
   /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
    * Conflict
    */
   409: ProblemDetails;
@@ -10385,6 +10431,10 @@ export type StartMyOwnWorkoutData = {
 };
 
 export type StartMyOwnWorkoutErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
   /**
    * Forbidden
    */
@@ -10663,6 +10713,144 @@ export type GetMyWorkoutResponses = {
 };
 
 export type GetMyWorkoutResponse = GetMyWorkoutResponses[keyof GetMyWorkoutResponses];
+
+export type GetMyRoutinesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/training/me/routines';
+};
+
+export type GetMyRoutinesErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyRoutinesResponses = {
+  /**
+   * OK
+   */
+  200: WorkoutRoutinesView;
+};
+
+export type GetMyRoutinesResponse = GetMyRoutinesResponses[keyof GetMyRoutinesResponses];
+
+export type SaveMyRoutineData = {
+  body: SaveWorkoutRoutineRequest;
+  path?: never;
+  query?: never;
+  url: '/api/training/me/routines';
+};
+
+export type SaveMyRoutineErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type SaveMyRoutineError = SaveMyRoutineErrors[keyof SaveMyRoutineErrors];
+
+export type SaveMyRoutineResponses = {
+  /**
+   * OK
+   */
+  200: WorkoutRoutineView;
+};
+
+export type SaveMyRoutineResponse = SaveMyRoutineResponses[keyof SaveMyRoutineResponses];
+
+export type RemoveMyRoutineData = {
+  body: RemoveWorkoutRoutineRequest;
+  path: {
+    routineId: string;
+  };
+  query?: never;
+  url: '/api/training/me/routines/{routineId}';
+};
+
+export type RemoveMyRoutineErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type RemoveMyRoutineError = RemoveMyRoutineErrors[keyof RemoveMyRoutineErrors];
+
+export type RemoveMyRoutineResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type RemoveMyRoutineResponse = RemoveMyRoutineResponses[keyof RemoveMyRoutineResponses];
+
+export type ChangeMyRoutineData = {
+  body: ChangeWorkoutRoutineRequest;
+  path: {
+    routineId: string;
+  };
+  query?: never;
+  url: '/api/training/me/routines/{routineId}';
+};
+
+export type ChangeMyRoutineErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type ChangeMyRoutineError = ChangeMyRoutineErrors[keyof ChangeMyRoutineErrors];
+
+export type ChangeMyRoutineResponses = {
+  /**
+   * OK
+   */
+  200: WorkoutRoutineView;
+};
+
+export type ChangeMyRoutineResponse = ChangeMyRoutineResponses[keyof ChangeMyRoutineResponses];
 
 export type AddWorkoutNoteData = {
   body: AddWorkoutNoteRequest;

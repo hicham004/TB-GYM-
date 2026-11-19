@@ -89,20 +89,42 @@
           </p>
         }
 
-        @if (startOffered()) {
+        @if (startOffered() || saveOffered()) {
           <div class="offer">
-            <button
-              appButton
-              type="button"
-              size="touch"
-              class="start"
-              data-start-from
-              [loading]="starting()"
-              (click)="startFrom()"
-              i18n
-            >
-              Start from this workout
-            </button>
+            @if (startOffered()) {
+              <button
+                appButton
+                type="button"
+                size="touch"
+                class="start"
+                data-start-from
+                [loading]="starting()"
+                (click)="startFrom()"
+                i18n
+              >
+                Start from this workout
+              </button>
+            }
+            <!-- Save as a routine (T10b, D9): outlined under the start; at the limit, how many may be kept. -->
+            @if (saveOffered()) {
+              @if (saveLimitWords(); as limit) {
+                <p class="routine-limit" data-routine-limit>{{ limit }}</p>
+              } @else {
+                <button
+                  appButton
+                  type="button"
+                  variant="outlined"
+                  size="touch"
+                  class="start"
+                  data-save-routine
+                  [disabled]="working() || starting()"
+                  (click)="saveAsRoutine()"
+                  i18n
+                >
+                  Save as a routine
+                </button>
+              }
+            }
           </div>
         }
         @if (problem(); as shown) {
@@ -200,6 +222,19 @@
         (closed)="corrected($event, sheet)"
       />
     }
+  }
+</ng-template>
+
+<!-- Save as a routine (T10b): over the page, in the person's own mode. -->
+<ng-template #saveRoutineSheet let-sheet>
+  @if (workout(); as current) {
+    <app-routine-name
+      [fromWorkoutId]="current.id"
+      [suggestedName]="suggestedName()"
+      (dirtyChange)="dirty = $event"
+      (stale)="routinesStale()"
+      (closed)="savedRoutine($event, sheet)"
+    />
   }
 </ng-template>
 

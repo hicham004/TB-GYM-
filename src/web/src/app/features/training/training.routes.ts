@@ -35,6 +35,8 @@ export const trainingRoutes: Routes = [
   {
     path: 'program',
     canActivate: [clientGuard],
+    // A routine's name typed in Rename and not saved is asked about before it is left (T10b).
+    canDeactivate: [confirmSheetLeave],
     title: $localize`Training | TB Gym`,
     // The client's Training follows their mode (M3, checked in dark in R5.4b).
     data: REDESIGNED,

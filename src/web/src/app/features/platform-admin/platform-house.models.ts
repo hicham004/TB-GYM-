@@ -195,6 +195,17 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
       max: 1_000,
       unit: 'count',
     },
+    // The trainee fix plan's T10a and T10b (D9): Free's number of saved routines; a paid plan keeps 50.
+    RoutinesOnFree: {
+      kind: 'number',
+      label: $localize`Routines on Free`,
+      inSentence: $localize`the number of routines on Free`,
+      help: $localize`Routines a trainee on Free may keep, a whole number from 1 to 50. Empty keeps routines switched off for every trainee. A paid plan keeps up to 50.`,
+      reason: $localize`Enter a whole number of routines from 1 to 50, or leave it empty.`,
+      min: 1,
+      max: 50,
+      unit: 'count',
+    },
   };
 }
 

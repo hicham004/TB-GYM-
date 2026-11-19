@@ -43,6 +43,12 @@ import { InstallCard } from '../install/install-card';
 import { OwnWorkoutApi } from '../training/own-workout-api';
 import { ownRefusal, startRefusalWords } from '../training/own-workout.models';
 import {
+  mapRoutines,
+  ROUTINES_FRAGMENT,
+  routineStartRefusalWords,
+  type RoutineCard,
+} from '../training/workout-routines.models';
+import {
   mapUpcomingTraining,
   trainingReadAccessLabel,
   type UpcomingTraining,
@@ -73,6 +79,8 @@ import {
 export const TODAY_REREAD_AFTER_MS = 60_000;
 /** While the page is in view, Today is read again once this long has passed since its last read (X5). */
 export const TODAY_REREAD_EVERY_MS = 15 * 60_000;
+/** The routines Today's start card offers under Start a workout; past them, "All routines" (T10b). */
+export const TODAY_ROUTINES = 3;
 
 /**
  * The client's Today: the workspace date, the one training decision for the day,
@@ -100,7 +108,12 @@ export const TODAY_REREAD_EVERY_MS = 15 * 60_000;
     TodayRenewal,
   ],
   templateUrl: './client-today.html',
-  styleUrls: ['./client-today.scss', './today-week.scss', './today-card.scss'],
+  styleUrls: [
+    './client-today.scss',
+    './today-week.scss',
+    './today-card.scss',
+    './today-routines.scss',
+  ],
 })
 export class ClientToday {
   private readonly api = inject(ApiClient);
@@ -217,6 +230,21 @@ export class ClientToday {
   /** A workout of one's own on its way to starting, and why the last start was refused (notes plan N9b3). */
   protected readonly startingOwn = signal(false);
   protected readonly startProblem = signal<string | null>(null);
+  /**
+   * A house trainee's saved routines (the trainee fix plan's T10b, D9), each an outlined start under Start a
+   * workout: null until read, and for good while the house keeps routines switched off (the read's 404).
+   */
+  private readonly routines = signal<readonly RoutineCard[] | null>(null);
+  /** The routines' read has answered, or will never be asked: the day's card waits for it, so none jumps in. */
+  private readonly routinesSettled = signal(false);
+  /** The routine whose workout is on its way to starting. */
+  protected readonly startingRoutine = signal<string | null>(null);
+  /** Today offers three; past three, "All routines" opens Training's list. */
+  protected readonly todayRoutines = computed(
+    () => this.routines()?.slice(0, TODAY_ROUTINES) ?? [],
+  );
+  protected readonly moreRoutines = computed(() => (this.routines()?.length ?? 0) > TODAY_ROUTINES);
+  protected readonly routinesFragment = ROUTINES_FRAGMENT;
 
   /** Today in the workspace, or null (no date at all) when neither read could say. */
   protected readonly localDate = computed(
@@ -298,6 +326,8 @@ export class ClientToday {
       this.trainingAnswered() &&
       !this.trainingLoading() &&
       this.profileAnswered() &&
+      // A house trainee's routines too (T10b): their buttons sit in the card, which must not grow under them.
+      (!this.houseTrainee() || this.routinesSettled()) &&
       (this.week() !== null || this.weekFailed()),
   );
   /** Also today and the coach's message, drawn below once they and everything above have answered. */
@@ -360,6 +390,9 @@ export class ClientToday {
       this.renewal.set(null);
       this.startingOwn.set(false);
       this.startProblem.set(null);
+      this.routines.set(null);
+      this.routinesSettled.set(false);
+      this.startingRoutine.set(null);
       this.risen.clear();
       if (tenant) {
         void this.load();
@@ -469,15 +502,27 @@ export class ClientToday {
    * press does (W7). A refusal is said on the card; one already started elsewhere turns it into Carry on.
    */
   protected async startOwn(): Promise<void> {
+    return this.startFrom(null);
+  }
+
+  /** A workout of one's own from a saved routine (T10b), which takes its name; refused as any start is. */
+  protected async startRoutine(routine: RoutineCard): Promise<void> {
+    return this.startFrom(routine);
+  }
+
+  private async startFrom(routine: RoutineCard | null): Promise<void> {
     // Asked before the lane is taken, since a second press would otherwise cancel the first start; the
     // action's first line runs at once, in the same call, so no press slips in between.
-    if (this.startingOwn()) return;
+    if (this.startingOwn() || this.startingRoutine() !== null) return;
     return this.scope.run('start-own', async (owner) => {
-      this.startingOwn.set(true);
+      if (routine) this.startingRoutine.set(routine.id);
+      else this.startingOwn.set(true);
       this.startProblem.set(null);
       try {
         await owner.wait(this.csrf.refresh());
-        const view = await owner.wait(firstValueFrom(this.ownApi.start()));
+        const view = await owner.wait(
+          firstValueFrom(routine ? this.ownApi.startFromRoutine(routine.id) : this.ownApi.start()),
+        );
         const url = this.router.serializeUrl(
           this.router.createUrlTree(['/training/today'], {
             queryParams: { sessionId: view.workoutExecutionId },
@@ -495,7 +540,11 @@ export class ClientToday {
         }
       } catch (error) {
         if (!owner.current) return;
-        this.startProblem.set(startRefusalWords(error));
+        this.startProblem.set(
+          routine ? routineStartRefusalWords(error, startRefusalWords) : startRefusalWords(error),
+        );
+        // A routine removed on another phone or tab, or routines switched off: its button goes.
+        if (routine && ownRefusal(error) === 'gone') void this.loadRoutines();
         if (ownRefusal(error) === 'in-progress') {
           // One started on another phone or tab: the card becomes its Carry on, still saying why, and
           // focus moves to it, since the Start button is gone.
@@ -503,7 +552,29 @@ export class ClientToday {
           if (!this.error()) setTimeout(() => this.trainingHeading()?.nativeElement.focus());
         }
       } finally {
-        if (owner.current) this.startingOwn.set(false);
+        if (owner.current) {
+          this.startingOwn.set(false);
+          this.startingRoutine.set(null);
+        }
+      }
+    });
+  }
+
+  /** A routine's button reads its name; its accessible name says what it does, the name within it. */
+  protected routineLabel(routine: RoutineCard): string {
+    return $localize`Start ${routine.name}:name:`;
+  }
+
+  /** A house trainee's routines; a 404 says the house keeps them switched off, and any failure shows none. */
+  private async loadRoutines(): Promise<void> {
+    return this.scope.run('routines', async (owner) => {
+      try {
+        const list = mapRoutines(await owner.wait(firstValueFrom(this.ownApi.routines())));
+        this.routines.set(list.routines);
+      } catch {
+        if (owner.current) this.routines.set(null);
+      } finally {
+        if (owner.current) this.routinesSettled.set(true);
       }
     });
   }
@@ -577,6 +648,7 @@ export class ClientToday {
       this.trainingLoading() ||
       this.error() ||
       this.startingOwn() ||
+      this.startingRoutine() !== null ||
       this.document.documentElement.classList.contains(REVEAL_CLASS)
     );
   }
@@ -699,6 +771,9 @@ export class ClientToday {
           this.houseTrainee.set(self.selfDirected === true);
           this.ownProfile.set(self);
           this.firstRunClosed.set(firstRunClosedHere(this.auth.user()?.id));
+          // Only a trainee of the house keeps routines; a coach's client would be answered 404 (T10b).
+          if (self.selfDirected !== true) this.routinesSettled.set(true);
+          else if (!this.routinesSettled()) void this.loadRoutines();
         }
         if (self.selfDirected === true && self.coachedByTheHouse !== true) {
           if (owner.current) this.selfDirected.set(true);
@@ -778,5 +853,8 @@ export class ClientToday {
     this.error.set(false);
     this.startingOwn.set(false);
     this.startProblem.set(null);
+    this.routines.set(null);
+    this.routinesSettled.set(false);
+    this.startingRoutine.set(null);
   }
 }

@@ -79,6 +79,9 @@ import {
   type OwnPlayedWorkout,
 } from './own-workout.models';
 import { PlatesSheet } from './plates-sheet';
+import { FinishQuestion, type FinishAnswer } from './finish-question';
+import { FinishRoutine } from './finish-routine';
+import { mapRoutines, type RoutineList } from './workout-routines.models';
 import { backToToday, playerCloseTarget } from './player-close';
 import { type FinishFormats, finishSetsFigure, playFinishMoment } from './finish-moment';
 import { playPlayerMoment } from './player-moment';
@@ -166,6 +169,8 @@ function sameDemos(a: readonly ClipDemo[], b: readonly ClipDemo[]): boolean {
     Button,
     ButtonLink,
     DemoClip,
+    FinishQuestion,
+    FinishRoutine,
     PoolPicker,
     FormsModule,
     DatePipe,
@@ -239,8 +244,12 @@ export class TodayTraining implements HoldsUnsavedWork {
   private readonly pickerSheet = viewChild<TemplateRef<unknown>>('pickerSheet');
   private pickerRef: DialogRef<unknown, ModalSurface> | null = null;
   /** The open question (Remove, a far-off load, Finish workout?), closed when the space or page goes. */
-  private questionRef: DialogRef<boolean, ModalSurface> | null = null;
+  /** The question open over the player, closed quietly when the space switches or the page goes. */
+  private questionRef: { close(): void } | null = null;
   private readonly removeDialog = viewChild.required<TemplateRef<unknown>>('removeDialog');
+  private readonly finishOwnDialog = viewChild.required<TemplateRef<unknown>>('finishOwnDialog');
+  /** The name "Finish workout?" starts its box with, for a workout of one's own (T10b). */
+  protected readonly finishName = signal('');
   /** The exercises added since the picker opened, and those on their way, so a second press adds none. */
   protected readonly pickerAdded = signal<ReadonlyMap<string, number>>(new Map());
   private readonly pickerPending = new Set<string>();
@@ -321,6 +330,18 @@ export class TodayTraining implements HoldsUnsavedWork {
     ];
   });
   protected readonly finishedWorkoutName = signal('');
+  /**
+   * The trainee's routines (the trainee fix plan's T10b, D9), read once a workout of one's own is first shown:
+   * the finish question then asks its name, and the finish screen offers to save it or to update the routine
+   * it came from. Null while the house keeps routines switched off (the read's 404), when none of it shows.
+   */
+  protected readonly routines = signal<RoutineList | null>(null);
+  /** The workout of one's own whose routines were read, so a read again of the day never asks twice. */
+  private routinesReadFor: string | null = null;
+  /** The routines' read under way, which "Finish workout?" waits for. */
+  private routinesPending: Promise<void> | null = null;
+  /** The workout of one's own as it was finished, with the name it took: the finish screen's routine reads it. */
+  protected readonly finishedWorkout = signal<OwnPlayedWorkout | null>(null);
   /** The finished workout was one's own: its summary has no eyebrow, and counts sets without "of" (T5a). */
   protected readonly finishedOwn = signal(false);
   /** The name under "Workout done.", left out where it would only say "Workout" again (T5a). */
@@ -526,7 +547,9 @@ export class TodayTraining implements HoldsUnsavedWork {
           try {
             const view = await owner.wait(firstValueFrom(this.ownApi.start()));
             if (!this.ownsContext(generation)) return;
-            this.showOwn(this.applyOwnWorkout(view));
+            const played = this.applyOwnWorkout(view);
+            this.showOwn(played);
+            this.readRoutinesFor(played);
             this.say($localize`Workout started.`, true);
             void this.keepScreenAwake();
             // The Start button is gone with the empty state: focus goes to the first thing to do.
@@ -1553,16 +1576,87 @@ export class TodayTraining implements HoldsUnsavedWork {
         : logged < total
           ? $localize`${logged}:logged: of ${total}:total: sets logged. The empty ones can’t be logged afterwards.`
           : $localize`${logged}:logged: of ${total}:total: sets logged.`;
-    const confirmed = await this.ask(
-      $localize`Finish workout?`,
-      message,
-      $localize`Confirm finish`,
-      $localize`Keep training`,
-    );
-    if (!confirmed || !this.ownsContext(generation) || this.busy()) return;
+    // While the house keeps routines, a workout of one's own is named as it is finished (T10b, T10a's item 4); a
+    // read of them still under way is waited for, so a quick Finish never asks without the name.
+    if (isOwnWorkout(workout) && this.routinesPending) await this.routinesPending;
+    if (!this.ownsContext(generation)) return;
+    const named = isOwnWorkout(workout) && this.routines() !== null;
+    let name: string | null = null;
+    if (named) {
+      const answer = await this.askFinishOwn(message, workout.name);
+      if (answer === null) return;
+      name = answer.name;
+    } else {
+      const confirmed = await this.ask(
+        $localize`Finish workout?`,
+        message,
+        $localize`Confirm finish`,
+        $localize`Keep training`,
+      );
+      if (!confirmed) return;
+    }
+    if (!this.ownsContext(generation) || this.busy()) return;
     const current = this.activeWorkout();
     if (current?.sessionId !== workout.sessionId || current.status === 'Completed') return;
-    await this.complete(current);
+    await this.complete(current, name && name !== current.name ? name : null);
+  }
+
+  /**
+   * "Finish workout?" with "Name this workout (optional)" (T10b), dark over the player as every question of
+   * its; closing it keeps training. The box starts from the workout's name, unless it is only "Workout".
+   */
+  private async askFinishOwn(message: string, current: string): Promise<FinishAnswer> {
+    this.removeMessage.set(message);
+    this.removeConfirm.set($localize`Confirm finish`);
+    this.removeCancel.set($localize`Keep training`);
+    this.finishName.set(current === OWN_WORKOUT_NAME ? '' : current);
+    const dialog = this.dialogs.open<FinishAnswer>(this.finishOwnDialog(), {
+      title: $localize`Finish workout?`,
+      closeLabel: $localize`Close`,
+      mode: 'dark',
+    });
+    this.questionRef = dialog;
+    const answer = await firstValueFrom(dialog.closed);
+    if (this.questionRef === dialog) this.questionRef = null;
+    return answer ?? null;
+  }
+
+  /** Reads the routines once for a running workout of one's own, however it came to be shown (T10b). */
+  private readRoutinesFor(workout: ClientWorkoutView): void {
+    if (
+      !isOwnWorkout(workout) ||
+      !workout.workoutExecutionId ||
+      workout.status === 'Completed' ||
+      workout.workoutExecutionId === this.routinesReadFor
+    ) {
+      return;
+    }
+    this.routinesReadFor = workout.workoutExecutionId;
+    void this.loadRoutines();
+  }
+
+  /** The trainee's routines; a 404 says the house keeps them switched off, and any failure shows none. */
+  private loadRoutines(): Promise<void> {
+    const read = this.scope.run('routines', async (owner) => {
+      try {
+        const list = mapRoutines(await owner.wait(firstValueFrom(this.ownApi.routines())));
+        this.routines.set(list);
+      } catch {
+        if (owner.current) this.routines.set(null);
+      }
+    });
+    const pending = read
+      .then(() => undefined)
+      .finally(() => {
+        if (this.routinesPending === pending) this.routinesPending = null;
+      });
+    this.routinesPending = pending;
+    return pending;
+  }
+
+  /** The finish screen's routine moved on elsewhere: the routines are read again. */
+  protected routinesStale(): void {
+    void this.loadRoutines();
   }
 
   /** The workout's menu (T9c): its one item discards a running workout of one's own. */
@@ -1986,7 +2080,8 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
   }
 
-  protected async complete(workout: ClientWorkoutView): Promise<void> {
+  /** Finishes the workout; `name` is what a workout of one's own takes as it finishes (T10b), else its own stays. */
+  protected async complete(workout: ClientWorkoutView, name: string | null = null): Promise<void> {
     return this.scope.run('complete', async (owner) => {
       if (!workout.workoutExecutionId || workout.executionVersion === null) {
         return;
@@ -2001,6 +2096,7 @@ export class TodayTraining implements HoldsUnsavedWork {
             firstValueFrom(
               this.api.completeMyWorkout(workout.workoutExecutionId!, {
                 version: numeric(workout.executionVersion!),
+                ...(name ? { name } : {}),
               }),
             ),
           );
@@ -2015,6 +2111,7 @@ export class TodayTraining implements HoldsUnsavedWork {
                     item.workoutExecutionId === workout.workoutExecutionId
                       ? {
                           ...item,
+                          ...(name ? { name } : {}),
                           status: response.status,
                           executionVersion: response.version,
                           durationSeconds: response.finishSummary?.durationSeconds ?? null,
@@ -2026,7 +2123,10 @@ export class TodayTraining implements HoldsUnsavedWork {
           );
           const own = isOwnWorkout(workout);
           this.finishedOwn.set(own);
-          this.finishedWorkoutName.set(workout.name);
+          this.finishedWorkoutName.set(name ?? workout.name);
+          this.finishedWorkout.set(
+            isOwnWorkout(workout) ? { ...workout, name: name ?? workout.name } : null,
+          );
           this.finishSummary.set(response.finishSummary ?? null);
           this.restTimer()?.stop();
           this.releaseScreen();
@@ -2248,6 +2348,8 @@ export class TodayTraining implements HoldsUnsavedWork {
         const active =
           combined.workouts.find((item) => item.sessionId === this.selectedSession()) ??
           combined.workouts[0];
+        // A workout of one's own reads the trainee's routines once (T10b), before its finish asks for a name.
+        if (active) this.readRoutinesFor(active);
         // A workout shown for the first time opens where work is left (T5a); a read again keeps the place.
         if (active && active.sessionId !== this.landedSessionId) {
           this.activeExerciseIndex.set(landingExerciseIndex(active, this.landingExercise));
@@ -2409,6 +2511,10 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishSummary.set(null);
     this.finishedWorkoutName.set('');
     this.finishedOwn.set(false);
+    this.finishedWorkout.set(null);
+    this.routines.set(null);
+    this.routinesReadFor = null;
+    this.routinesPending = null;
     this.activeExerciseIndex.set(0);
     // The exercise asked for in the address (T5a) stays for the first read, which comes after this.
     this.landedSessionId = null;
@@ -2550,6 +2656,10 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishSummary.set(null);
     this.finishedWorkoutName.set('');
     this.finishedOwn.set(false);
+    this.finishedWorkout.set(null);
+    this.routines.set(null);
+    this.routinesReadFor = null;
+    this.routinesPending = null;
     this.activeExerciseIndex.set(0);
     this.landedSessionId = null;
     this.landingExercise = null;

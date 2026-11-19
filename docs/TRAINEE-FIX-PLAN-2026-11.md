@@ -1279,6 +1279,24 @@ it is. Names take `dir="auto"` and wrap at 320 px.
 spec; `training-program.e2e.ts`, `client-today.e2e.ts`. A live spec: finish a workout, save it as "Push day",
 start it from Today, change it, update the routine.
 
+**As built, T10b** (19 November 2026). Web only; the API types were regenerated from T10a's server. `OwnWorkoutApi` gains
+`routines()`, `saveRoutine`, `changeRoutine`, `removeRoutine` and `startFromRoutine`, out of the first download;
+`workout-routines.models.ts` maps the list (`RoutineCard` keeps the steps a start takes, those still in the library),
+words the limit, a card's line and the refusals, and compares a workout with its routine as a save would write it
+(`workoutSteps`, `differsFromRoutine`). A 404 from the list reads as routines switched off everywhere. Training: the
+kicker "Your workouts" for a trainee of their own with no program; a skeleton until history and the routines answer;
+the empty state before the first finished workout, the row of actions (`[data-own-row]`) after it; "Your routines"
+(`#routines`, `training-program-routines.scss`) wherever workouts of one's own start, each card with its name, its
+line, Start and a menu with Rename (`RoutineNameSheet`, `routine-name-sheet.ts`, shared with both saves) and Remove
+(the danger question); the page is a `GuardedSheets` host and its route asks before a typed name is left. Today: up to
+three outlined starts in the hero's ink (`today-routines.scss`), "All routines" to `#routines` past them, the card drawn
+once the list has answered. The past workout's page: "Save as a routine" under Start from this workout, Free's limit in
+its place. The player: the routines read once a workout of one's own is shown or started there, which "Finish
+workout?" waits for; while they are on it is `FinishQuestion` with "Name this workout (optional)"; the finish screen's
+`FinishRoutine` (a dark `GuardedSheets` host: `GuardedSheets` gains an optional `modalMode`) offers Save as a routine,
+the limit, or "Update {name} to match" for a workout from a routine that came out different. The House page words
+`RoutinesOnFree`. The mocked Playwright guard lets the routines-off 404 through.
+
 ### T11 · Exercises of one's own
 
 **Fixes** F4 (its second half), X7 (first part). Decision D4.
@@ -2776,6 +2794,46 @@ Rows add their lines here: the row, the question, what was built, the other way,
   Built: they stay under the anonymised record with the workouts they were saved from, whose names repeat theirs,
   and nobody reaches them again. The other way: the closing deletes them, as it deletes the declared allergens; the
   names stay in the workouts all the same. CLI-027's kept list now names routines. Recommendation: keep.
+- **T10b · the name box sits in "Finish workout?".** The row puts "Name this workout (optional)" on the finish
+  screen, but a workout of one's own takes its name only with the request that finishes it (T10a; the history
+  trigger refuses it later). Built: the box is in the finish question of a workout of one's own while routines are
+  on, starting from the workout's name unless it is only "Workout"; left as it was, nothing more is sent. The finish
+  screen keeps "Save as a routine". The other way: a server route that renames a finished workout of one's own, so
+  the box can sit on the finish screen. Recommendation: keep.
+- **T10b · who gets the new top of Training.** Built: "Your workouts" over the page and the row of actions alone
+  after the first finished workout (any in history, a program's too), for a trainee of their own whatever the
+  setting, since V8 is not about routines; a history that cannot be read shows the row; before it, the empty state
+  reads "Start a workout, pick exercises and log each set." A trainee Max coaches keeps "Your program" and the
+  empty state, whose words say their coach will put a program there, with their routines under it. The other way:
+  the row for Max too, or the whole of item 1 only while routines are on. Recommendation: keep.
+- **T10b · where "Your routines" shows, in what order, and with none.** Built: wherever a workout of one's own
+  starts (no program, or beside one finished, one yet to begin or one whose plan stopped), in the order saved, on
+  Training and on Today (its first three); with none saved and a workout finished, "None yet. Save a workout of
+  your own as a routine as you finish it, or from its page, to start it again in one tap." (true even when history
+  holds only a program's workouts, which cannot be saved); before the first finished workout, nothing. A card counts the exercises a start takes (one taken out of the library is left out; with none, "No
+  exercise of it is in the library now"), and one never started has no "last done". The other way: the most
+  recently started first, or no list while it is empty. Recommendation: keep.
+- **T10b · the words the row did not give.** Built: the sheet "Rename routine" (Name; Rename and Cancel; "That is
+  its name already. Change it, or cancel.") and the toasts "Routine renamed." and "Routine removed."; the sheet "Save
+  as a routine" ("Start it again from Today or Training, with the same exercises and sets, empty to fill in.", Name,
+  "Save routine"), after which the workout's page says "Routine saved. Start it from Today or Training." in a toast
+  and the finish screen in its own line; "{name} now matches this workout."; a routine removed on another phone,
+  "This routine isn't saved anymore. It was removed on another phone or tab."; Today's buttons read "Start {name}"
+  to a screen reader; the House page's "Routines on Free" with the server's bounds. The other way: other words.
+  Recommendation: keep.
+- **T10b · the finish screen of a workout started from a routine.** Built: while that routine is still saved, it
+  offers "Update {name} to match" when the workout came out different and nothing when it did not; "Save as a
+  routine" stays on the workout's page for a copy under another name. One from a routine since removed offers
+  "Save as a routine". The other way: both on the finish screen. Recommendation: keep, so the screen asks one thing.
+- **T10b · what counts as different.** Built: the save's own reading (each exercise in order with the sets logged
+  there, at least one), against the routine's exercises still in the library, so a set left empty offers the update
+  (Push day's 3 sets become 2), as the update then writes. Hevy and Strong ask when sets were added or removed. The
+  other way: count every set, logged or not. Recommendation: keep: the button writes exactly what it compared.
+- **T10b · the browser's 404 while routines are off.** Built: the screens ask for the routines and read T10a's 404
+  as switched off, so until the setting is filled every trainee's Today, Training, past workout page and player
+  logs that 404 in the browser's console (nothing a trainee sees; the mocked Playwright guard lets that one line
+  through). The other way: the list answering 200 with "switched off", a server change. Recommendation: keep for
+  now; answer 200 when a later row touches the house's settings (T23).
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

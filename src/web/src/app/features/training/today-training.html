@@ -113,6 +113,12 @@
       @if (shareFacts().length) {
         <app-share-teaser [facts]="shareFacts()" />
       }
+      <!-- A workout of one's own saved as a routine, or its routine updated to match (T10b, D9). -->
+      @if (finishedWorkout(); as finished) {
+        @if (routines(); as list) {
+          <app-finish-routine [workout]="finished" [routines]="list" (stale)="routinesStale()" />
+        }
+      }
       <a routerLink="/" class="finish-home" i18n>Back to Today</a>
     </section>
   } @else if (loading()) {
@@ -1002,6 +1008,17 @@
     size="touch"
     [tone]="removeTone()"
     [message]="removeMessage()"
+    [confirmLabel]="removeConfirm()"
+    [cancelLabel]="removeCancel()"
+    (answer)="dialog.close($event)"
+  />
+</ng-template>
+
+<!-- Finish workout? for a workout of one's own while the house keeps routines: its name asked too (T10b). -->
+<ng-template #finishOwnDialog let-dialog>
+  <app-finish-question
+    [message]="removeMessage()"
+    [initialName]="finishName()"
     [confirmLabel]="removeConfirm()"
     [cancelLabel]="removeCancel()"
     (answer)="dialog.close($event)"

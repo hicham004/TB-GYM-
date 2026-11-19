@@ -57,6 +57,12 @@ export abstract class GuardedSheets {
   /** The host's `<ng-template>` that holds `<app-confirm>` for `asking()`. */
   protected abstract confirmDialog(): TemplateRef<unknown>;
 
+  /**
+   * The mode its sheets and questions are drawn in whatever the person chose: unset follows them, and a host
+   * over the workout player, which is always dark, draws them dark (R6.1a; the trainee fix plan's T10b).
+   */
+  protected readonly modalMode: 'light' | 'dark' | undefined = undefined;
+
   async canLeave(): Promise<boolean> {
     const discarding = this.dirty;
     const allowed = await this.canClose();
@@ -90,6 +96,7 @@ export abstract class GuardedSheets {
       closeLabel: $localize`Close`,
       closeOnNavigation: false,
       canClose: () => this.canClose(),
+      ...(this.modalMode ? { mode: this.modalMode } : {}),
     });
     this.openedSheet = sheet;
     sheet.closed.subscribe(() => {
@@ -137,6 +144,7 @@ export abstract class GuardedSheets {
       closeOnNavigation: false,
       title,
       closeLabel: $localize`Close`,
+      ...(this.modalMode ? { mode: this.modalMode } : {}),
     });
     this.activeConfirm = dialog;
     this.leaveDecision = firstValueFrom(dialog.closed).then((answer) => answer === true);

@@ -9,17 +9,22 @@ import { trainingReadAccessLabel } from './training-read.models';
  * nothing prescribed, so logging, last time, records and the finish summary run as for a program's
  * workout. Its session key is its own id, which no program session shares.
  */
-export type OwnPlayedWorkout = ClientWorkoutView & { readonly own: true };
+export type OwnPlayedWorkout = ClientWorkoutView & {
+  readonly own: true;
+  /** The routine it was started from (T10a), whose finish screen offers "Update {name} to match" (T10b). */
+  readonly sourceRoutineId: string | null;
+};
 
 /** The server's limits (TRN-024, TRN-033), so the buttons say so before the server refuses. */
 export const OWN_EXERCISE_LIMIT = 40;
 export const OWN_SET_LIMIT = 20;
-/** The name every workout of one's own has for now (the server's `OwnWorkoutRule.Name`). */
+/** The name a workout of one's own has until it is named (the server's `OwnWorkoutRule.Name`, T10a). */
 export const OWN_WORKOUT_NAME = 'Workout';
 
 export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
   return {
     own: true,
+    sourceRoutineId: view.sourceRoutineId ?? null,
     sessionId: view.workoutExecutionId,
     mesocycleId: '',
     workoutExecutionId: view.workoutExecutionId,

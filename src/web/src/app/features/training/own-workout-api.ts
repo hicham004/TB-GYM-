@@ -2,12 +2,16 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type {
+  ChangeWorkoutRoutineRequest,
   ClientWorkoutDetailResult,
   CorrectWorkoutSetRequest,
   OwnWorkoutView,
+  WorkoutRoutinesView,
+  WorkoutRoutineView,
 } from '../../core/api/generated';
 
 const WORKOUTS = '/api/training/me/workouts';
+const ROUTINES = '/api/training/me/routines';
 
 /**
  * A workout of one's own (TRN-033, notes plan N9b3 on N9b2's routes): started empty or from a finished
@@ -16,7 +20,9 @@ const WORKOUTS = '/api/training/me/workouts';
  * are logged and the workout finished through the player's existing routes. The server decides who may
  * do each of these; kept out of `ApiClient`, which is in every page's first download. Any workout of the
  * client's opens on its own page (T9a's read); one of one's own is discarded while it runs, removed once
- * finished, and a logged set of it corrected (T9a, T9b, the trainee fix plan's T9c).
+ * finished, and a logged set of it corrected (T9a, T9b, the trainee fix plan's T9c). A finished one is saved
+ * as a routine, which starts a workout of its name again (T10a, T10b); every routine route answers 404 while
+ * the house keeps routines switched off.
  */
 @Injectable({ providedIn: 'root' })
 export class OwnWorkoutApi {
@@ -24,6 +30,34 @@ export class OwnWorkoutApi {
 
   start(fromWorkoutId: string | null = null): Observable<OwnWorkoutView> {
     return this.http.post<OwnWorkoutView>(WORKOUTS, fromWorkoutId ? { fromWorkoutId } : {});
+  }
+
+  /** A workout of one's own from a saved routine: its exercises still in the library, each with its sets, empty. */
+  startFromRoutine(routineId: string): Observable<OwnWorkoutView> {
+    return this.http.post<OwnWorkoutView>(WORKOUTS, { fromRoutineId: routineId });
+  }
+
+  /** Every routine of the trainee, in the order saved, with how many they may keep and whether one more fits. */
+  routines(): Observable<WorkoutRoutinesView> {
+    return this.http.get<WorkoutRoutinesView>(ROUTINES);
+  }
+
+  /** A finished workout of one's own saved as a routine under a name: its exercises, each with the sets done. */
+  saveRoutine(name: string, fromWorkoutId: string): Observable<WorkoutRoutineView> {
+    return this.http.post<WorkoutRoutineView>(ROUTINES, { name, fromWorkoutId });
+  }
+
+  /** A routine renamed, or given another finished workout's exercises ("Update {name} to match"). */
+  changeRoutine(
+    routineId: string,
+    request: ChangeWorkoutRoutineRequest,
+  ): Observable<WorkoutRoutineView> {
+    return this.http.put<WorkoutRoutineView>(`${ROUTINES}/${routineId}`, request);
+  }
+
+  /** A routine deleted outright (a template, not a completed fact); the workouts done from it stay (204). */
+  removeRoutine(routineId: string, version: number): Observable<void> {
+    return this.http.delete<void>(`${ROUTINES}/${routineId}`, { body: { version } });
   }
 
   addExercise(workoutId: string, exerciseId: string, version: number): Observable<OwnWorkoutView> {
