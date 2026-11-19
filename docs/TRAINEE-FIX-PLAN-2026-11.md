@@ -60,7 +60,7 @@ runner passes over them, and the owner opens a group by saying so.
 | T9a | Own workouts: discard, and a past workout's page · the server | D5: a trainee may discard, correct and remove a workout of their own. Nothing is erased. | Done · 2026-11-19 · 8ab1ada; four lines added to section 3 |
 | T9b | Own workouts: remove and correct · the server | D5. A program's workout stays frozen. | Done · 2026-11-19 · 8a49a8a; two lines added to section 3 |
 | T9c | Own workouts: discard, remove, correct · on screen | | Done · 2026-11-19 · 1b69d78; seven lines added to section 3 |
-| T10a | Routines · the server | D9: three saved routines on Free. The number is a house setting. | Open |
+| T10a | Routines · the server | D9: three saved routines on Free. The number is a house setting. | Done · 2026-11-19 · f7c0821; seven lines added to section 3 |
 | T10b | Routines · on screen | | Open |
 | T11 | Exercises of one's own | D4: private, up to seven. The number is a house setting. | Open |
 | T12a | Records by strength · the server | D10: "PR" is the strongest set by estimated one-rep max, all-time. "Heaviest weight" is its own mark. The estimate's number is hidden on Free. | Open |
