@@ -141,6 +141,25 @@ public sealed class TenancyModelInvariantTests
     }
 
     /// <summary>
+    /// The exercise table carries two filters (LIB-008, the trainee fix plan's T11a): the tenant's, and the
+    /// library-only filter that keeps a trainee's own exercises out of every read but their owner's own.
+    /// EF Core 10 refuses a named filter beside an unnamed one, so both are named; an owner's read switches
+    /// off the second alone by its name.
+    /// </summary>
+    private static readonly string[] ExerciseFilterNames = ["LibraryOnly", "Tenant"];
+
+    [TestMethod]
+    public void TheExerciseTableFiltersByTenantAndToTheLibrarysRows()
+    {
+        using var context = BuildContext();
+        var exercise = context.Model.FindEntityType(typeof(TB.Gym.Modules.ExerciseLibrary.Exercise))
+            ?? throw new AssertFailedException("The exercise table is not in the model.");
+        CollectionAssert.AreEquivalent(
+            ExerciseFilterNames,
+            exercise.GetDeclaredQueryFilters().Select(filter => filter.Key).ToArray());
+    }
+
+    /// <summary>
     /// Guards the three tests above against the failure they cannot see themselves: passing because
     /// they found nothing to check.
     /// </summary>

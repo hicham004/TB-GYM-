@@ -141,21 +141,23 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     [TestMethod]
-    public async Task N9b1PoolTheSearchFindsEveryWordInANameOrATagAndTheFiltersAndPagesNarrowIt()
+    public async Task N9b1PoolTheSearchFindsEveryWordInANameAndTheFiltersAndPagesNarrowIt()
     {
         using var house = await N9a1OpenHouseAsync("pool-search", withCoach: true, withExercise: false);
         await N9b1PLibraryAsync(house.Coach!);
         using var trainee = await N9a1TraineeAsync(
             house.TenantId, "n9b1-pool-search-omar@example.test", "Omar", "Khalil", address: "203.0.113.31");
 
-        // Every word typed, in any order and any case, in the name or a tag (LIB-003): a tag is searched though the
-        // trainee never reads it. Nothing finds the archived goblet squat, words no one exercise holds together find
-        // none, and a wildcard typed is taken literally (SEC-10), so it lists nothing rather than everything.
+        // Every word typed, in any order and any case, in the name (LIB-003, LIB-006): since the trainee fix plan's T11a
+        // a staff tag's word finds nothing, as the trainee never reads the staff's tags, while the staff's own search
+        // still finds the exercise by it. Nothing finds the archived goblet squat, words no one exercise holds together
+        // find none, and a wildcard typed is taken literally (SEC-10), so it lists nothing rather than everything.
         foreach (var (query, names) in new[]
                  {
                      ("squat", "Back Squat"),
-                     ("KNEE%20squat", "Back Squat"),
-                     ("anti", "arch hold"),
+                     ("KNEE%20squat", string.Empty),
+                     ("knee", string.Empty),
+                     ("anti", string.Empty),
                      ("hold%20ARCH", "arch hold"),
                      ("goblet", string.Empty),
                      ("squat%20carry", string.Empty),
@@ -165,6 +167,12 @@ public sealed partial class Phase3TrainingWorkflowTests
         {
             Assert.AreEqual(names, N9b1PNames(await N9b1PPageAsync(trainee.Client, $"?query={query}")), query);
         }
+
+        // The staff's library still finds an exercise by a word of its tag (LIB-003).
+        Assert.AreEqual(
+            ("Back Squat", "arch hold"),
+            ((await A13cSearchAsync(house.Coach!, "/api/exercises?query=KNEE%20squat", patterns: false)).Names,
+                (await A13cSearchAsync(house.Coach!, "/api/exercises?query=anti", patterns: false)).Names));
 
         // An equipment, any of several movements, a muscle in either role, a type, and Other's own name in any case.
         foreach (var (filter, names) in new[]

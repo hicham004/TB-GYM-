@@ -35,7 +35,7 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// Marking also makes the house's Free plan when it has none, or puts it back on sale (SUB-019), in the same
 /// transaction, so a house is never without one; a plan of the space's own already sold as Free stops the mark until
 /// it is renamed. Clearing takes Free off sale with the mark, and is refused while a plan of the house's tiers is
-/// booked for anyone, or while a client's routine or workout of their own is kept there.
+/// booked for anyone, or while a client's routine, exercise or workout of their own is kept there.
 /// </para>
 /// </remarks>
 public static class PlatformAdminCommand
@@ -269,6 +269,17 @@ public static class PlatformAdminCommand
         {
             await output.WriteLineAsync(
                 $"{house.Name} ({house.Slug}) holds routines its clients saved and keeps its mark.");
+            return 2;
+        }
+
+        // An exercise of one's own is a client's, kept in the house alone (LIB-008), a removed one too, which history may
+        // name: the mark stays while one exists, so none lands in an ordinary coach's library. Both filters are off here,
+        // so the owner names the rows asked for.
+        if (await dbContext.Exercises.IgnoreQueryFilters()
+                .AnyAsync(exercise => exercise.TenantId == houseId && exercise.OwnerClientProfileId != null))
+        {
+            await output.WriteLineAsync(
+                $"{house.Name} ({house.Slug}) holds exercises its clients added and keeps its mark.");
             return 2;
         }
 

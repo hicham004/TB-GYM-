@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using TB.Gym.SharedKernel;
 
@@ -179,8 +180,91 @@ public static class ExerciseEndpoints
         .Produces<ExercisePoolExerciseResult>()
         .Produces(StatusCodes.Status404NotFound);
 
+        // Exercises of one's own (LIB-008, T11a): a current client of the house adds, renames and removes their own,
+        // private to them. Every route answers as missing while the house's setting is empty.
+        var own = endpoints
+            .MapGroup("/api/exercise-library/me/own")
+            .RequireAuthorization(AuthorizationPolicies.TenantClient)
+            .WithTags(ExerciseLibraryModule.Name);
+
+        own.MapGet("/", async (IOwnExerciseService service, CancellationToken cancellationToken) =>
+            ToResult(await service.ListAsync(cancellationToken)))
+        .WithName("GetOwnExercises")
+        .Produces<OwnExercisesView>()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound);
+
+        own.MapPost("/", async (
+            AddOwnExerciseRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IOwnExerciseService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.AddAsync(request, cancellationToken));
+        })
+        .WithName("AddOwnExercise")
+        .Produces<OwnExerciseView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        own.MapPut("/{exerciseId:guid}", async (
+            Guid exerciseId,
+            ChangeOwnExerciseRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IOwnExerciseService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.ChangeAsync(exerciseId, request, cancellationToken));
+        })
+        .WithName("ChangeOwnExercise")
+        .Produces<OwnExerciseView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        own.MapDelete("/{exerciseId:guid}", async (
+            Guid exerciseId,
+            [FromBody] RemoveOwnExerciseRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IOwnExerciseService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.RemoveAsync(exerciseId, request, cancellationToken));
+        })
+        .WithName("RemoveOwnExercise")
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
         return endpoints;
     }
+
+    private static IResult ToResult(OwnExerciseResult result) =>
+        result.Status switch
+        {
+            OwnExerciseStatus.Success when result.List is { } list => Results.Ok(list),
+            OwnExerciseStatus.Success => Results.Ok(result.Exercise),
+            OwnExerciseStatus.Removed => Results.NoContent(),
+            OwnExerciseStatus.NotFound => Results.NotFound(),
+            OwnExerciseStatus.Forbidden => Results.Forbid(),
+            OwnExerciseStatus.Invalid => Results.ValidationProblem(
+                result.Errors ?? new Dictionary<string, string[]>()),
+            _ => Results.Conflict(new
+            {
+                code = result.Code ?? "own_exercise_conflict",
+                message = result.Message ?? "The exercise changed or conflicts with what you keep.",
+            }),
+        };
 
     private static IResult ToResult(ExerciseCommandResult result) =>
         result.Status switch

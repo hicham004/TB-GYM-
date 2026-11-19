@@ -53,7 +53,8 @@ internal sealed class ExerciseLibraryApplicationService(
             request.Classification,
             request.TypeName,
             request.Muscle,
-            request.Tag);
+            request.Tag,
+            matchTags: true);
         var total = await query.CountAsync(cancellationToken);
         var items = await InNameOrder(query)
             .Skip(skip)
@@ -74,8 +75,9 @@ internal sealed class ExerciseLibraryApplicationService(
     }
 
     /// <summary>
-    /// LIB-003's search over a library: every word typed found in the name or a tag, in any order and any case, up to
-    /// the first eight, then the filters. The coach's library and the house's pool (LIB-006) search alike.
+    /// LIB-003's search over a library: every word typed found in the name, or in a tag too when
+    /// <paramref name="matchTags"/>, in any order and any case, up to the first eight, then the filters. The coach's
+    /// library matches tags; the house's pool (LIB-006) matches names only, since a trainee never reads the staff's tags.
     /// </summary>
     internal static IQueryable<Exercise> Search(
         IQueryable<Exercise> query,
@@ -85,13 +87,16 @@ internal sealed class ExerciseLibraryApplicationService(
         ExerciseClassification? classification,
         string? typeName,
         MuscleGroup? muscle,
-        string? tag)
+        string? tag,
+        bool matchTags)
     {
         foreach (var pattern in LikePattern.EachWord(text))
         {
-            query = query.Where(item =>
-                EF.Functions.ILike(item.Name, pattern, LikePattern.EscapeCharacter) ||
-                item.Tags.Any(link => EF.Functions.ILike(link.Value, pattern, LikePattern.EscapeCharacter)));
+            query = matchTags
+                ? query.Where(item =>
+                    EF.Functions.ILike(item.Name, pattern, LikePattern.EscapeCharacter) ||
+                    item.Tags.Any(link => EF.Functions.ILike(link.Value, pattern, LikePattern.EscapeCharacter)))
+                : query.Where(item => EF.Functions.ILike(item.Name, pattern, LikePattern.EscapeCharacter));
         }
 
         if (equipment is { } wantedEquipment)

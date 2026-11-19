@@ -32,7 +32,8 @@ since the trainee fix plan's T4a also while the house's library holds no exercis
 would have nothing to log.
 N9b5 added how far back a Free trainee's Progress reaches (empty: no limit, PRG-015) and the house's media
 storage (empty: the platform's allowance, MED-019); sign-up reads its own two alone. The trainee fix plan's T10a adds
-how many routines a Free trainee keeps (1 to 50; empty keeps routines switched off, TRN-036).
+how many routines a Free trainee keeps (1 to 50; empty keeps routines switched off, TRN-036). T11a adds how many
+exercises of their own a trainee keeps, the same on every plan (1 to 50; empty keeps them switched off, LIB-008).
 
 **Sign-up** (CLI-024) is `POST /api/auth/register/trainee`, anonymous, with Talk to us's honeypot and a
 stamp of its own purpose, a rate limit of its own (20 an hour by address) and the age check before any
@@ -116,6 +117,16 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   `WorkoutRoutines` and `WorkoutRoutineExercises`, tenant-owned, read and written through `TrainingApplicationService`
   with the setting read from Tenancy and the tier from `HouseTierReader` (TRN-036); past the cap nothing is locked,
   only a new save is refused (L10). `house clear` refuses while a routine exists.
+- A trainee's own exercises as D4 changed the notes plan's "nobody but the house's staff adds to the pool" (15 Nov 2026,
+  the trainee fix plan's T11a): a trainee of the house adds up to the house's number (seven, the owner's), private to
+  them. Each is a row of the ExerciseLibrary module's own table with an owner (`OwnerClientProfileId`, a composite key
+  to a client of the same workspace), kept out of every read of the library by a second, named query filter
+  (`LibraryOnly`, beside the now named `Tenant` filter: EF Core 10 names every filter of an entity with two), which
+  only the owner's own reads switch off for their own rows (LIB-008). The routes are composed in Infrastructure by
+  `OwnExerciseService`, which reads the mark and the setting from Tenancy and the profile through `CurrentFor`;
+  Training takes them through `HousePool` in workouts of one's own and routines, never in a program. A removed one a
+  workout names is archived and frees its place (L11). The pool's search stops matching the staff's tags. `house
+  clear` refuses while one exists.
 
 ## Migration and recovery
 
@@ -132,4 +143,7 @@ exists it stops with "roll forward". T4a's `WeightUnitAskedOnce` adds no house f
 unit moment and the load check, and reverting loses only which accounts chose their unit. T10a's `WorkoutRoutines`
 adds the two routine tables, a workout's `OwnName` and `SourceRoutineId` and T9b's guard with their two rules; its
 `Down` restores T9b's guard and drops them while no routine is saved and no workout named, and stops with "roll
-forward" once one is, since both are what a person typed.
+forward" once one is, since both are what a person typed. T11a's `OwnExercises` adds the owner's column, its key and
+check, the trainee's name index and the library's name index narrowed to the library's rows; its `Down` restores the
+index across the table and drops the rest while no trainee has added an exercise, and stops with "roll forward" once
+one has, since dropping the owner would put a trainee's private exercise in the library.

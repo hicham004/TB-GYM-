@@ -48,16 +48,19 @@ internal static class HouseReader
 
     /// <summary>
     /// The house's exercises in use (LIB-004), read by the house's id because the routes that ask carry no workspace.
-    /// Sign-up stays closed while there are none (CLI-024 v2, T4): a new trainee would have nothing to log.
+    /// Sign-up stays closed while there are none (CLI-024 v2, T4): a new trainee would have nothing to log. The
+    /// library's alone: only the tenant filter is switched off, so a trainee's own exercises never count (LIB-008).
     /// </summary>
     public static Task<int> ExercisesInUseAsync(
         GymDbContext dbContext,
         Guid houseId,
         CancellationToken cancellationToken) =>
         dbContext.Exercises
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters([GymDbContext.TenantFilter])
             .AsNoTracking()
-            .CountAsync(exercise => exercise.TenantId == houseId && !exercise.IsArchived, cancellationToken);
+            .CountAsync(
+                exercise => exercise.TenantId == houseId && exercise.OwnerClientProfileId == null && !exercise.IsArchived,
+                cancellationToken);
 
     /// <summary>Whether the house's sign-up takes people now: its settings filled and its library not empty (CLI-024).</summary>
     public static async Task<bool> IsOpenAsync(

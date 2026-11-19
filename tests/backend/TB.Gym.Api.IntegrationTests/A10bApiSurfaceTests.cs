@@ -31,7 +31,7 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     /// <summary>The modules Program.cs composes under the routine limit at the group level.</summary>
     private static readonly string[] A10bRoutineModules =
-        ["/api/exercises", "/api/strength", "/api/training", "/api/nutrition", "/api/progress"];
+        ["/api/exercises", "/api/exercise-library", "/api/strength", "/api/training", "/api/nutrition", "/api/progress"];
 
     /// <summary>The routes of those modules that name a stricter policy of their own.</summary>
     private static readonly string[] A10bStricterRoutes =

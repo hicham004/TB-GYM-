@@ -92,7 +92,9 @@ internal sealed partial class TrainingApplicationService
         var rows = await recordRows.OrderByDescending(item => item.Date)
             .ThenBy(item => item.ExerciseId).Take(12).ToListAsync(cancellationToken);
         var exerciseIds = rows.Select(item => item.ExerciseId).Distinct().ToArray();
-        var names = await dbContext.Exercises.AsNoTracking()
+        // The library's name, or the client's own for an exercise of theirs (LIB-008), removed ones too: the records are
+        // the client's, so their own exercises are named for them and for TB Gym's coach alike (D6).
+        var names = await HousePool.LibraryAndOwnOf(dbContext, clientProfileId)
             .Where(item => exerciseIds.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
         var items = rows

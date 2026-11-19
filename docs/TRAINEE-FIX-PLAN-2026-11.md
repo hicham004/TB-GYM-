@@ -62,7 +62,8 @@ runner passes over them, and the owner opens a group by saying so.
 | T9c | Own workouts: discard, remove, correct · on screen | | Done · 2026-11-19 · 1b69d78; seven lines added to section 3 |
 | T10a | Routines · the server | D9: three saved routines on Free. The number is a house setting. | Done · 2026-11-19 · f7c0821; seven lines added to section 3 |
 | T10b | Routines · on screen | | Done · 2026-11-19 · 72560c1; seven lines added to section 3 |
-| T11 | Exercises of one's own | D4: private, up to seven. The number is a house setting. | Open |
+| T11a | Exercises of one's own · the server: the owner's rows kept out of every other read, the four routes, the cap, where they count, the pool searched by name | Split from T11 by its chat (2026-11-19): items 1 to 4 and 6. D4: private, up to seven. The number is a house setting. | Open |
+| T11b | Exercises of one's own · on screen: the picker's "Your exercises" and its sheet, the library page, the House page's words | Split from T11 by its chat (2026-11-19): item 5 and the small details' screens. D4. | Open |
 | T12a | Records by strength · the server | D10: "PR" is the strongest set by estimated one-rep max, all-time. "Heaviest weight" is its own mark. The estimate's number is hidden on Free. | Open |
 | T12b | Records by strength · on screen | D10. Changes coaches' screens too. | Open |
 | | **Before any money is taken** | | |
@@ -1340,6 +1341,29 @@ nothing for a trainee and still finds it for staff; another trainee never sees o
 logged, then in history, records and last time. The cap, and two adds at once; a coach's client 404; wrong
 tenant; `TenancyModelInvariantTests`, `ModuleDependencyTests`. Web: `pool-picker.spec.ts`,
 `exercise-pool.spec.ts`; `workout-progress.e2e.ts`, `exercise-pool.e2e.ts`.
+
+**Split** by its chat (19 November 2026), as T9 and T10 were: **T11a** is the server, items 1 to 4 and 6 with the
+rules and docs and the server's tests; **T11b** is item 5, the library page's "Your exercises" with T6's compact tile,
+the House page's words for the new setting, the regenerated web client, the web tests above and the live pass.
+
+**As built, T11a** (19 November 2026), for T11b. Server only; the web client is not regenerated. An exercise of one's
+own is a row of `exercise_library."Exercises"` with `OwnerClientProfileId` (a composite key to the client's profile),
+made by `Exercise.CreateOwn` and changed by `ChangeOwn` (`OwnExerciseRule`: a name of 2 to 80, `NameKey`, the type,
+the codes and words); the library's edit refuses it. The table's tenant filter is now named `Tenant`, beside a second,
+`LibraryOnly`, which keeps every existing read the library's; `HousePool.LibraryAndOwnOf` and `PickableForAsync` are
+how an owner's own paths reach their rows. Migration `20261119174754_OwnExercises`: the column and key,
+`CK_Exercises_OwnExercise`, `UX_Exercises_OneOwnNamePerClient` (the owner's rows still kept) and the library's name index
+filtered to the library's rows; Down refuses once one is added. `HouseSetting.OwnExercisesPerTrainee = 8` (1 to 50).
+Routes (`OwnExerciseService`, TenantClient, routine writes): `GET /api/exercise-library/me/own` (`OwnExercisesView`:
+`exercises` in natural order of name, each `OwnExerciseView` with `exerciseId`, `name`, `type`, `version` and
+`isLogged`; then `limit`, `used` and `canAdd`), `POST { name, type }` (200, the exercise), `PUT /{exerciseId} { name,
+type?, version }` (200; what stands answers 200 whatever version), `DELETE /{exerciseId} { version }` (204, then 404).
+Codes: `own_exercise_limit`, `own_exercise_name_taken`, `own_exercise_type_locked`, `concurrency_conflict`; 400 under
+`name` or `type`. Every route answers 404 while the setting is empty, 403 to staff and while Training is closed. A
+workout of one's own adds one through the usual `POST /me/workouts/{id}/exercises { exerciseId, version }`; routines
+save and start it; the pool never lists it and searches names only (`Search(..., matchTags)`). The House page's
+`Record<HouseSetting, ...>` (`platform-house.models.ts`) will not compile after T11b regenerates the client until
+`OwnExercisesPerTrainee` has words.
 
 ### T12a · Records by strength, the server
 
@@ -2834,6 +2858,34 @@ Rows add their lines here: the row, the question, what was built, the other way,
   logs that 404 in the browser's console (nothing a trainee sees; the mocked Playwright guard lets that one line
   through). The other way: the list answering 200 with "switched off", a server change. Recommendation: keep for
   now; answer 200 when a later row touches the house's settings (T23).
+- **T11a · the type before a set is logged.** The row's `PUT` takes `{ name, version }`, and item 4 says the type
+  "cannot change once a set is logged on it". Built: `PUT` also takes an optional `type`, taken while no set is logged
+  on the exercise and refused after (409 `own_exercise_type_locked`, "Sets are logged on this exercise, so its type
+  stays as it is."), so a wrong pick can be put right before the first set. The other way: the type fixed from the
+  start, as Hevy does. Recommendation: keep; T11b may offer the type only while `isLogged` is false.
+- **T11a · one number on every plan.** The row and D4 name one number and no tier. Built: the house's number caps a
+  trainee on Free and under a paid plan alike (routines give 50 under a plan). Lowering it locks nothing: every one
+  kept is renamed and logged, only adding is refused (as L10). The other way: a higher ceiling under a paid plan.
+  Recommendation: keep until Pro is designed.
+- **T11a · switched off with some already kept.** Built: with the setting emptied every route answers 404, a workout
+  takes none and a routine's start leaves them out (as an archived exercise), and each is kept with its history; filled
+  again, all are back. The other way: keep them usable while new ones are refused. Recommendation: keep; it is the
+  admin's off switch.
+- **T11a · what removing keeps.** Built: one that any workout names (logged or not, discarded or removed too) or a
+  routine names is archived, so every row that names it still finds it; one nothing names is deleted. Either way it
+  leaves the list and the count (L11), and its name is free for a new one. The other way: archive every removal.
+  Recommendation: keep; nothing a trainee did is lost.
+- **T11a · the name on records and history.** Built: a workout's page, history, last time and Coach Today keep the
+  name as it was logged (the workout's own copy, D6); the records list names an exercise of one's own by its name now,
+  for the trainee and for TB Gym's coach alike, as it names the library's. The other way: the records under the name
+  last logged. Recommendation: keep; T12a rewrites the records anyway.
+- **T11a · the house's empty library.** A start still answers `exercise_library_empty` while TB Gym's library holds no
+  exercise in use, even for a trainee with exercises of their own (sign-up is closed then too, L3). The other way: let
+  them start on their own exercises. Recommendation: keep; it happens only if the house archives its whole library.
+- **T11a · the House page's words for the new setting.** No row names them. Built: nothing on screen (server only);
+  the page skips a setting it has no words for until T11b regenerates the client. Recommendation: T11b adds
+  "Exercises of one's own", "How many exercises of their own a trainee keeps, on every plan. Empty keeps them off.",
+  as T10b did for routines.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

@@ -1217,6 +1217,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<Guid?>("OwnerClientProfileId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -1241,13 +1244,21 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "NormalizedName")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"OwnerClientProfileId\" IS NULL");
+
+                    b.HasIndex("TenantId", "OwnerClientProfileId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Exercises_OneOwnNamePerClient")
+                        .HasFilter("\"OwnerClientProfileId\" IS NOT NULL AND NOT \"IsArchived\"");
 
                     b.HasIndex("TenantId", "IsArchived", "Classification", "Equipment", "MovementPattern");
 
                     b.ToTable("Exercises", "exercise_library", t =>
                         {
                             t.HasCheckConstraint("CK_Exercises_Classification", "\"Classification\" IN ('Strength', 'Power', 'Conditioning', 'Mobility', 'Balance', 'WarmUp', 'Other')");
+
+                            t.HasCheckConstraint("CK_Exercises_OwnExercise", "\"OwnerClientProfileId\" IS NULL OR (char_length(\"Name\") BETWEEN 2 AND 80 AND \"Name\" = btrim(\"Name\") AND \"TypeName\" IS NULL AND \"Instructions\" IS NULL AND \"Equipment\" = 'Other' AND \"MovementPattern\" = 'Other')");
 
                             t.HasCheckConstraint("CK_Exercises_TypeName", "\"TypeName\" IS NULL OR (\"Classification\" = 'Other' AND \"TypeName\" = btrim(\"TypeName\") AND \"TypeName\" <> '')");
                         });
@@ -13822,6 +13833,15 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.ExerciseLibrary.Exercise", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Clients.ClientProfile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OwnerClientProfileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("TB.Gym.Modules.ExerciseLibrary.ExerciseAlternative", b =>

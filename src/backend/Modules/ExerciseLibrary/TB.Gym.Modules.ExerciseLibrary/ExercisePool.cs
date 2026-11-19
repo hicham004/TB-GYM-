@@ -2,9 +2,9 @@ namespace TB.Gym.Modules.ExerciseLibrary;
 
 /// <summary>
 /// The house's exercise pool (LIB-006, notes plan N9b1): the house's own library as a client of the house reads it
-/// while they have Training access, the exercises in use alone, searched as the coach's library is (LIB-003). It is
-/// the library grant MED-002 names, built for the house alone: a coach's client still reads no library, and nobody
-/// writes to the pool through it.
+/// while they have Training access, the exercises in use alone, searched by name only (LIB-003's words, never the
+/// staff's tags). It is the library grant MED-002 names, built for the house alone: a coach's client still reads no
+/// library, and nobody writes to the pool through it. A trainee's exercises of their own (LIB-008) are never in it.
 /// </summary>
 public interface IExercisePoolService
 {

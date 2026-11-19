@@ -312,7 +312,7 @@ internal sealed partial class TrainingApplicationService
             return (Conflict(OwnWorkoutConflictException.NotFinishedCode, WorkoutRoutineRule.NotFinishedMessage), []);
         }
 
-        var kept = await StillInPoolAsync(StepsOf(source), cancellationToken);
+        var kept = await StillInPoolAsync(StepsOf(source), clientProfileId, cancellationToken);
         return kept.Count == 0
             ? (Conflict(WorkoutRoutineRule.EmptyCode, WorkoutRoutineRule.NothingToSaveMessage), [])
             : (null, [.. kept.Select(item => item.Step)]);
@@ -330,11 +330,12 @@ internal sealed partial class TrainingApplicationService
     ];
 
     /// <summary>
-    /// Those of <paramref name="steps"/> still in use in the house's pool (LIB-004), in their order, with the pool's name
-    /// for each now, at most a workout's 40.
+    /// Those of <paramref name="steps"/> still in use in the house's pool (LIB-004), or kept as the client's own while the
+    /// house keeps them on (LIB-008), in their order, with the name each has now, at most a workout's 40.
     /// </summary>
     private async Task<IReadOnlyList<(WorkoutRoutineStep Step, string Name)>> StillInPoolAsync(
         IReadOnlyList<WorkoutRoutineStep> steps,
+        Guid clientProfileId,
         CancellationToken cancellationToken)
     {
         if (steps.Count == 0)
@@ -343,7 +344,11 @@ internal sealed partial class TrainingApplicationService
         }
 
         var ids = steps.Select(item => item.ExerciseId).Distinct().ToArray();
-        var inPool = await HousePool.InUse(dbContext)
+        var inPool = await (await HousePool.PickableForAsync(
+                dbContext,
+                tenantContext.TenantId,
+                clientProfileId,
+                cancellationToken))
             .Where(item => ids.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
         return
@@ -356,8 +361,9 @@ internal sealed partial class TrainingApplicationService
     }
 
     /// <summary>
-    /// Routines as the trainee reads them: each exercise under the library's name now, whether it is still in use, and
-    /// the house's day a workout was last started from each (one discarded or removed left out, ADR 0042).
+    /// Routines as the trainee reads them: each exercise under the library's name now, or its own name for one of the
+    /// client's own (LIB-008), whether a start would take it, and the house's day a workout was last started from each
+    /// (one discarded or removed left out, ADR 0042).
     /// </summary>
     private async Task<IReadOnlyList<WorkoutRoutineView>> ReadRoutinesAsync(
         Guid clientProfileId,
@@ -370,10 +376,14 @@ internal sealed partial class TrainingApplicationService
         }
 
         var exerciseIds = routines.SelectMany(item => item.Exercises).Select(item => item.ExerciseId).Distinct().ToArray();
-        var exercises = await dbContext.Exercises.AsNoTracking()
+        var exercises = await HousePool.LibraryAndOwnOf(dbContext, clientProfileId)
             .Where(item => exerciseIds.Contains(item.Id))
-            .Select(item => new { item.Id, item.Name, item.IsArchived })
+            .Select(item => new { item.Id, item.Name, item.IsArchived, IsOwn = item.OwnerClientProfileId != null })
             .ToDictionaryAsync(item => item.Id, cancellationToken);
+        // One of the client's own is in use while it is kept and the house keeps them on, as a start would take it.
+        var ownOn = exercises.Values.Any(item => item.IsOwn) &&
+                    await HousePool.OwnExercisesPerTraineeAsync(dbContext, tenantContext.TenantId, cancellationToken)
+                        is not null;
         var routineIds = routines.Select(item => (Guid?)item.Id).ToArray();
         var lastStarted = await dbContext.WorkoutExecutions.AsNoTracking()
             .Where(item => item.ClientProfileId == clientProfileId &&
@@ -398,7 +408,7 @@ internal sealed partial class TrainingApplicationService
                             exercise?.Name ?? string.Empty,
                             item.Position,
                             item.SetCount,
-                            exercise is { IsArchived: false });
+                            exercise is { IsArchived: false } && (!exercise.IsOwn || ownOn));
                     }),
                 ],
                 lastStarted.TryGetValue(routine.Id, out var day) ? day : null)),

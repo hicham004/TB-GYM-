@@ -427,6 +427,7 @@ public sealed partial class Phase3TrainingWorkflowTests
                 new N9a1HouseSetting("WhishNumber", null, 0, null, null, null),
                 new N9a1HouseSetting("MaxPlaces", null, 0, null, null, null),
                 new N9a1HouseSetting("RoutinesOnFree", null, 0, null, null, null),
+                new N9a1HouseSetting("OwnExercisesPerTrainee", null, 0, null, null, null),
             },
             empty.Settings);
         Assert.AreEqual("Closed", empty.SignUp!.Status);
@@ -503,6 +504,7 @@ public sealed partial class Phase3TrainingWorkflowTests
                 new N9a1HouseSetting("WhishNumber", null, 0, null, null, null),
                 new N9a1HouseSetting("MaxPlaces", null, 0, null, null, null),
                 new N9a1HouseSetting("RoutinesOnFree", null, 0, null, null, null),
+                new N9a1HouseSetting("OwnExercisesPerTrainee", null, 0, null, null, null),
             },
             (await N9a1HouseReadAsync(rami)).Settings);
     }

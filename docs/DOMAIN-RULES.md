@@ -334,7 +334,7 @@ workspace: its trainees are client profiles under the same tenant filter, write 
 coach's clients. Only the `platform-admin house set <slug or id>` and `house clear` commands write the mark; a
 unique index refuses a second one, and the database refuses to clear it while the house holds a sign-up or a
 self-directed trainee; the command also refuses while it holds a plan of the house's tiers (SUB-019), a routine
-(TRN-036) or a workout of one's own (TRN-033). Marking a space for the first time opens nothing; a space cleared and marked again keeps
+(TRN-036), an exercise of one's own (LIB-008) or a workout of one's own (TRN-033). Marking a space for the first time opens nothing; a space cleared and marked again keeps
 the settings it was given before (CLI-023's rows are never deleted), and the command says whether sign-up is open.
 The caller's own list of spaces (`GET /api/tenants`) carries `isHouse` on each membership (trainee plan T3), so a
 member of the house, trainee or staff, can tell which space is TB Gym's; it lists only the caller's active
@@ -355,7 +355,8 @@ trainee sends a paid plan's money to (6 to 20 digits, an optional + in front and
 characters at most; empty keeps asks for a paid plan closed, SUB-020). Since notes plan N9c5: Max's places, how many
 trainees Max coaches at a time, the trainer partner's hours (0 to 1,000; empty or 0 keeps Max closed, SUB-021).
 Since the trainee fix plan's T10a: how many routines a Free trainee keeps (1 to 50; empty keeps routines switched
-off, TRN-036). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
+off, TRN-036). Since T11a: how many exercises of their own a trainee keeps, the same on every plan (1 to 50; empty
+keeps them switched off, LIB-008). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
 are the house's alone: a trigger refuses one for any other workspace.
 
 **CLI-024** Trainee sign-up v2 (`TraineeSignUp`; decisions 24, 25 and 34). `POST /api/auth/register/trainee` is
@@ -486,7 +487,7 @@ the one change that row ever takes (SUB-020), the ask and its booking staying; t
 once (MED-020); a sign-up still waiting is deleted; and the account is emptied as CLI-025 empties one (a reserved
 address, no name, phone or password, locked, every session and link spent), so it can never sign in again and its
 email may sign up as a new person. Kept under the anonymous record, as SYS-004 asks: payments, plans, workouts,
-routines (TRN-036), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
+routines (TRN-036), exercises of their own (LIB-008), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
 `identity."AccountClosures"` row records whose account, when, who closed it and the counts; logs carry counts only.
 A closed account takes nothing new: the database refuses, at commit, an active membership, a client record or an
 upload for it, so a join, an invitation's acceptance or an upload under way when it closed cannot put the person back.
@@ -1359,7 +1360,7 @@ answers 404, and with Training closed 403. One unfinished at a time (a partial u
 409 `own_workout_in_progress`) and at most ten started on one of the house's days (409 `own_workout_daily_limit`),
 and it never closes by itself. While the house's library holds no exercise in use (the trainee fix plan's T4a), a start
 answers 409 `exercise_library_empty`, "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back
-soon.", after the unfinished one's answer and before the day's count, with nothing stored. While it runs the client adds exercises in use in the house's pool (LIB-006), each its own prescribed one,
+soon.", after the unfinished one's answer and before the day's count, with nothing stored. While it runs the client adds exercises in use in the house's pool (LIB-006), or exercises of their own still kept while the house keeps them on (LIB-008; another trainee's, a removed one, or any while they are off answers 404), each its own prescribed one,
 locked, with its demos and its instructions read from the pool (MED-017, TRN-012), adds empty sets, logs them through the set route (typed
 weights only, each with its unit, TRN-016), and takes away an exercise with its sets, unless a note names it, or an
 exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). A set ticked done with neither
@@ -1471,7 +1472,7 @@ on Wednesday, and it still counts as Monday's in the week and for the coach.
 **TRN-036** A routine (`WorkoutRoutine`, the trainee fix plan's T10a; decision D9, which changes decision 28; the lead's
 call L10). A current client of the house, as for a workout of one's own (TRN-033), saves a finished workout of their
 own to start again: `POST /api/training/me/routines { name, fromWorkoutId }` keeps its exercises still in use in the
-library (LIB-004), in their order, each with as many sets as were done there (at least one), at most 40, under a name
+library (LIB-004) or kept as the client's own while the house keeps them on (LIB-008), in their order, each with as many sets as were done there (at least one), at most 40, under a name
 of 1 to 60 characters, trimmed, once per client whatever its case (409 `routine_name_taken`). A program's workout
 answers 409 `own_workout_only`, a running one `own_workout_not_finished`, one with nothing left to keep
 `routine_empty`, and another person's, a discarded or a removed one 404. `GET` lists them in the order they were
@@ -3174,7 +3175,8 @@ media in one save. Rows the save adds are written as new: before, a second video
 save answer `concurrency_conflict`, because the database was asked to update rows that did not exist yet.
 
 **LIB-003** Searching the exercise or recipe library finds every word typed, in any order and any case, up to
-the first eight words: an exercise by its name or a tag, a recipe by its name (audit A13c). Accents count and
+the first eight words: an exercise by its name or a tag, a recipe by its name (audit A13c); the house's pool (LIB-006)
+by name alone, since a trainee never reads the staff's tags (the trainee fix plan's T11a). Accents count and
 equipment, pattern and muscle words are not searched. The Exercises page, the strength picker and the builders
 all ask the server, a page at a time in natural order of name; the builders' chips ask for a movement group.
 
@@ -3194,12 +3196,13 @@ The tags in use are a filter of their own, each with how many exercises carry it
 
 **LIB-006** The house's exercise pool (notes plan N9b1; MED-002's library grant, built for the house alone). Any
 current client of the house reads the house's exercise library while Training is open to them (`GET
-/api/exercise-pool` and `GET /api/exercise-pool/{exerciseId}`): the exercises in use alone (LIB-004), searched as the
-coach's library is (LIB-003) and filtered by equipment, movement, muscle and type, each with its name, type,
+/api/exercise-pool` and `GET /api/exercise-pool/{exerciseId}`): the exercises in use alone (LIB-004), never a
+trainee's own (LIB-008), searched by name alone (LIB-003; since T11a a staff tag's word finds nothing here) and filtered by equipment, movement, muscle and type, each with its name, type,
 equipment, movement, muscles, instructions and the demos that open now (MED-017), never the staff's tags, swaps or
 notes. Only the request's own workspace counts: a coach's workspace has no pool (404), so a coach's client still reads
 no library. With Training locked the read says why, as the Training reads do, and lists nothing. Nobody writes to the
-pool through it: the library's routes stay the staff's. On screen (notes plan N9b4) a self-directed trainee browses it at
+pool through it: the library's routes stay the staff's, and a trainee's exercises of their own are theirs alone
+(LIB-008). On screen (notes plan N9b4) a self-directed trainee browses it at
 `/training/pool` (a search, a muscle and the equipment, kept in the address) and opens an exercise's page with its
 demo, its facts and its instructions, where "Start a workout" (or "Add to your workout" while one is unfinished) adds
 it to a workout of one's own with one empty set (TRN-033); the server answers every refusal.
@@ -3223,6 +3226,30 @@ is archived, is left as it is and its line refused before anything is uploaded. 
 being left out of the sheet, so the same sheet again changes nothing. A refused line is said
 with its reason and the rest load; a full allowance or unavailable storage stops the run at that line. The dry run
 checks the same and writes nothing, and says how much the house stores, its allowance and what the run would upload.
+
+**LIB-008** An exercise of one's own (the trainee fix plan's T11a; decision D4, which changes ADR 0041's "nobody but the
+house's staff adds"; the lead's call L11). A current client of the house, as for a workout of one's own (TRN-033), adds
+an exercise TB Gym's library lacks, private to them: `POST /api/exercise-library/me/own { name, type }`, a name of 2 to
+80 characters, trimmed, once among their own still kept whatever its case (409 `own_exercise_name_taken`; a library
+name may be one's own too), and one of the seven types (LIB-005; no name of Other's own). It is a row of the library's
+table with its owner, a name and a type alone: no muscles, words, tags, swaps or demos, its equipment and movement
+Other. `GET` lists those kept, in natural order of name, each with whether a set is logged on it, with the house's
+number, how many are kept and whether another may be added. `PUT /{exerciseId} { name, type?, version }` renames it, or
+gives it another type until a set is logged on it (409 `own_exercise_type_locked`); what already stands writes nothing.
+`DELETE /{exerciseId} { version }` removes it: one a workout or a routine names is archived, so history keeps it and
+its name, and it leaves the list, the count and the picker; one nothing names is deleted; again, 404. The house's
+setting `OwnExercisesPerTrainee` (CLI-023) caps how many are kept, the same on every plan: past it, 409
+`own_exercise_limit`, "You can keep {n} exercises of your own. Remove one to add another." ("You can keep 1 exercise of
+your own. Remove it to add another."), measured under a per-trainee lock so two adds at once leave one; a removed one
+frees its place; lowering the number locks nothing, only adding is refused. Empty keeps them switched off: every route
+answers 404, a workout or a routine's start takes none, and each is kept. The house's staff and a coach's client
+answer 403 and 404, Training closed 403, another trainee's 404. Kept apart from TB Gym's library by the table's
+library-only query filter: no staff read, pool read (LIB-006), program, max, swap, loader (LIB-007) or the house's
+count of exercises in use (CLI-024) ever returns one, and only its owner's own paths switch the filter off, for their
+own rows. It counts only in its owner's workouts of their own (TRN-033) and routines (TRN-036), never in a program; its
+sets count for history, records and last time as any exercise's, and TB Gym's coach reads them where they read any set
+(D6), under the name logged, the records under its name now. The library's name is once per workspace among the
+library's rows alone.
 
 ## 9. Theme and gamification
 

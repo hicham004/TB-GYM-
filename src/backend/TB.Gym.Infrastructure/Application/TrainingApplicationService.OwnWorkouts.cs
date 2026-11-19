@@ -100,11 +100,13 @@ internal sealed partial class TrainingApplicationService
             routine?.Id);
         if (routine is not null)
         {
-            // The routine's exercises still in the library, in their order, each with its sets, empty (LIB-004).
+            // The routine's exercises still in the library or kept as the client's own, in their order, each with its
+            // sets, empty (LIB-004, LIB-008).
             foreach (var (step, name) in await StillInPoolAsync(
                          [.. routine.Exercises
                              .OrderBy(item => item.Position)
                              .Select(item => new WorkoutRoutineStep(item.ExerciseId, item.SetCount))],
+                         client.Id,
                          cancellationToken))
             {
                 execution.AddOwnExercise(step.ExerciseId, name, step.Sets);
@@ -136,8 +138,9 @@ internal sealed partial class TrainingApplicationService
                 return Conflict("own_workout_nothing_to_copy", "That workout has no exercises to start from.");
             }
 
-            // The lifts done there, as the pool names them now; one that left the pool stays out (LIB-004).
-            foreach (var (step, name) in await StillInPoolAsync(StepsOf(source), cancellationToken))
+            // The lifts done there, as the pool or the client's own list names them now; one that left either stays out
+            // (LIB-004, LIB-008).
+            foreach (var (step, name) in await StillInPoolAsync(StepsOf(source), client.Id, cancellationToken))
             {
                 execution.AddOwnExercise(step.ExerciseId, name, step.Sets);
             }
@@ -181,22 +184,64 @@ internal sealed partial class TrainingApplicationService
             return refusal;
         }
 
-        var exerciseName = await HousePool.IsOpenHereAsync(dbContext, tenantContext.TenantId, cancellationToken)
-            ? await HousePool.InUse(dbContext)
-                .Where(item => item.Id == request.ExerciseId)
-                .Select(item => item.Name)
-                .SingleOrDefaultAsync(cancellationToken)
-            : null;
-        if (exerciseName is null)
+        var tenantId = tenantContext.TenantId;
+        if (!await HousePool.IsOpenHereAsync(dbContext, tenantId, cancellationToken))
         {
             return NotFound();
         }
 
-        return await ChangeOwnWorkoutAsync(
-            execution,
-            request.Version,
-            () => TrackOwnAsAdded(execution.AddOwnExercise(request.ExerciseId, exerciseName)),
-            cancellationToken);
+        // An exercise of the house's pool in use.
+        var exerciseName = await HousePool.InUse(dbContext)
+            .Where(item => item.Id == request.ExerciseId)
+            .Select(item => item.Name)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (exerciseName is not null)
+        {
+            return await ChangeOwnWorkoutAsync(
+                execution,
+                request.Version,
+                () => TrackOwnAsAdded(execution.AddOwnExercise(request.ExerciseId, exerciseName)),
+                cancellationToken);
+        }
+
+        // Else one of the client's own still kept while the house keeps them on (LIB-008); another trainee's answers as
+        // missing, as any exercise outside these does. It is read and added under the trainee's lock held shared, so a
+        // removal of it waits and then sees this workout name it (and archives it), or goes first and this finds none.
+        var clientId = execution.ClientProfileId;
+        if (await HousePool.OwnExercisesPerTraineeAsync(dbContext, tenantId, cancellationToken) is null)
+        {
+            return NotFound();
+        }
+
+        return await dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            dbContext.ChangeTracker.Clear();
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await dbContext.Database.ExecuteSqlAsync(
+                $"SELECT pg_advisory_xact_lock_shared({HousePool.OwnExerciseLockKey(tenantId, clientId)}) /* own-exercises */",
+                cancellationToken);
+            var ownName = await HousePool.LibraryAndOwnOf(dbContext, clientId)
+                .Where(item => item.Id == request.ExerciseId && item.OwnerClientProfileId == clientId && !item.IsArchived)
+                .Select(item => item.Name)
+                .SingleOrDefaultAsync(cancellationToken);
+            var current = ownName is null ? null : await LoadOwnExecutionAsync(workoutExecutionId, cancellationToken);
+            if (current is null)
+            {
+                return NotFound();
+            }
+
+            var result = await ChangeOwnWorkoutAsync(
+                current,
+                request.Version,
+                () => TrackOwnAsAdded(current.AddOwnExercise(request.ExerciseId, ownName!)),
+                cancellationToken);
+            if (result.Status == TrainingCommandStatus.Success)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return result;
+        });
     }
 
     public async Task<TrainingCommandResult> RemoveOwnWorkoutExerciseAsync(

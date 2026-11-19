@@ -13,9 +13,9 @@ namespace TB.Gym.Infrastructure.Application;
 /// </summary>
 /// <remarks>
 /// Only the request's own workspace counts: a person who is a client of the house and of a coach reads nothing of the
-/// pool under the coach's header, and the coach's workspace has no pool. The exercises in use alone, searched as the
-/// coach's library is; every demo the read names is one that opens now (ready, an exercise's media), in the house's
-/// order. Nothing here writes.
+/// pool under the coach's header, and the coach's workspace has no pool. The library's exercises in use alone, never a
+/// trainee's own (LIB-008), searched by name only (LIB-006: a trainee never reads the staff's tags); every demo the read
+/// names is one that opens now (ready, an exercise's media), in the house's order. Nothing here writes.
 /// </remarks>
 internal sealed class ExercisePoolService(
     GymDbContext dbContext,
@@ -48,7 +48,8 @@ internal sealed class ExercisePoolService(
             request.Classification,
             request.TypeName,
             request.Muscle,
-            tag: null);
+            tag: null,
+            matchTags: false);
         var total = await query.CountAsync(cancellationToken);
         var items = await ExerciseLibraryApplicationService.InNameOrder(query)
             .Skip(Math.Max(request.Skip, 0))

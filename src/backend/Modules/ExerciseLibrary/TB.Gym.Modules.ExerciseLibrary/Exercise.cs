@@ -19,6 +19,14 @@ public sealed class Exercise : TenantEntity
         ApplyDefinition(definition);
     }
 
+    private Exercise(Guid tenantId, Guid ownerClientProfileId)
+        : base(tenantId)
+    {
+        OwnerClientProfileId = ownerClientProfileId;
+        Equipment = ExerciseEquipment.Other;
+        MovementPattern = MovementPattern.Other;
+    }
+
     public string Name { get; private set; } = string.Empty;
 
     public string NormalizedName { get; private set; } = string.Empty;
@@ -39,6 +47,14 @@ public sealed class Exercise : TenantEntity
 
     public bool IsArchived { get; private set; }
 
+    /// <summary>
+    /// The client whose exercise of their own this is (LIB-008, T11a), or null for the library's. One with an owner is
+    /// a name and a type alone, read by its owner's own reads only: the library-only filter keeps it out of the rest.
+    /// </summary>
+    public Guid? OwnerClientProfileId { get; private set; }
+
+    public bool IsOwn => OwnerClientProfileId is not null;
+
     public IReadOnlyCollection<ExerciseMuscle> Muscles => muscles;
 
     public IReadOnlyCollection<ExerciseTag> Tags => tags;
@@ -50,8 +66,62 @@ public sealed class Exercise : TenantEntity
     public static Exercise Create(Guid tenantId, ExerciseDefinition definition) =>
         new(tenantId, definition);
 
+    /// <summary>
+    /// An exercise of one's own (LIB-008): a name of 2 to 80 characters and one of the library's types, with no
+    /// muscles, words, tags, swaps or demos, its equipment and pattern Other.
+    /// </summary>
+    public static Exercise CreateOwn(
+        Guid tenantId,
+        Guid ownerClientProfileId,
+        string name,
+        ExerciseClassification type)
+    {
+        if (ownerClientProfileId == Guid.Empty)
+        {
+            throw new ArgumentException("An exercise of one's own needs its owner.", nameof(ownerClientProfileId));
+        }
+
+        var exercise = new Exercise(tenantId, ownerClientProfileId);
+        exercise.ChangeOwn(name, OwnExerciseRule.Type(type));
+        return exercise;
+    }
+
+    /// <summary>
+    /// Renames an exercise of one's own, or gives it another type; the caller has checked no set is logged on it
+    /// before the type changes. Returns whether anything changed.
+    /// </summary>
+    public bool ChangeOwn(string name, ExerciseClassification type)
+    {
+        if (!IsOwn)
+        {
+            throw new InvalidOperationException("Only an exercise of one's own is changed this way.");
+        }
+
+        if (IsArchived)
+        {
+            throw new InvalidOperationException("A removed exercise cannot be changed.");
+        }
+
+        var kept = OwnExerciseRule.Name(name);
+        var wanted = OwnExerciseRule.Type(type);
+        if (string.Equals(Name, kept, StringComparison.Ordinal) && Classification == wanted)
+        {
+            return false;
+        }
+
+        Name = kept;
+        NormalizedName = OwnExerciseRule.NameKey(kept);
+        Classification = wanted;
+        return true;
+    }
+
     public void Update(ExerciseDefinition definition)
     {
+        if (IsOwn)
+        {
+            throw new InvalidOperationException("An exercise of one's own is not edited as the library's.");
+        }
+
         if (IsArchived)
         {
             throw new InvalidOperationException("An archived exercise cannot be edited.");

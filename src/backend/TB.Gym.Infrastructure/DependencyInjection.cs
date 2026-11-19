@@ -210,6 +210,7 @@ public static class DependencyInjection
         services.AddScoped<IExerciseLibraryApplicationService, ExerciseLibraryApplicationService>();
         // The house's exercise pool, read by its trainees (LIB-006, notes plan N9b1).
         services.AddScoped<IExercisePoolService, ExercisePoolService>();
+        services.AddScoped<IOwnExerciseService, OwnExerciseService>();
         services.AddScoped<IStrengthApplicationService, StrengthApplicationService>();
         services.AddScoped<ITrainingApplicationService, TrainingApplicationService>();
         services.AddScoped<INutritionApplicationService, NutritionApplicationService>();

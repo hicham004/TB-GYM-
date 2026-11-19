@@ -19,9 +19,61 @@ internal static class HousePool
         dbContext.Tenants.AsNoTracking()
             .AnyAsync(tenant => tenant.Id == tenantId && tenant.IsHouse && tenant.IsActive, cancellationToken);
 
-    /// <summary>The house's exercises in use (LIB-004); the tenant filter keeps them the house's.</summary>
+    /// <summary>
+    /// The house's exercises in use (LIB-004); the tenant filter keeps them the house's, and the library-only filter
+    /// keeps every trainee's exercises of their own out (LIB-008).
+    /// </summary>
     public static IQueryable<Exercise> InUse(GymDbContext dbContext) =>
         dbContext.Exercises.AsNoTracking().Where(item => !item.IsArchived);
+
+    /// <summary>
+    /// The library's exercises and this client's own (LIB-008), kept and removed, for the client's own paths alone: the
+    /// library-only filter is switched off for their rows and nobody else's, and the tenant filter stays on.
+    /// </summary>
+    public static IQueryable<Exercise> LibraryAndOwnOf(GymDbContext dbContext, Guid clientProfileId) =>
+        dbContext.Exercises.AsNoTracking()
+            .IgnoreQueryFilters([GymDbContext.LibraryOnlyFilter])
+            .Where(item => item.OwnerClientProfileId == null || item.OwnerClientProfileId == clientProfileId);
+
+    /// <summary>
+    /// What a workout of one's own and a routine may take now (TRN-033, TRN-036): the library's exercises in use, and
+    /// the client's own still kept while the house keeps them on (LIB-008).
+    /// </summary>
+    public static async Task<IQueryable<Exercise>> PickableForAsync(
+        GymDbContext dbContext,
+        Guid tenantId,
+        Guid clientProfileId,
+        CancellationToken cancellationToken) =>
+        await OwnExercisesPerTraineeAsync(dbContext, tenantId, cancellationToken) is null
+            ? InUse(dbContext)
+            : LibraryAndOwnOf(dbContext, clientProfileId).Where(item => !item.IsArchived);
+
+    /// <summary>
+    /// The key of a trainee's lock on their exercises of their own (LIB-008), taken in a transaction as
+    /// <c>/* own-exercises */</c>: whole by an add, which counts them, and by a removal, which asks whether a workout names
+    /// one; shared by adding one of them to a workout, so a removal sees every workout that names it.
+    /// </summary>
+    public static long OwnExerciseLockKey(Guid tenantId, Guid clientProfileId) =>
+        BitConverter.ToInt64(tenantId.ToByteArray(), 0)
+        ^ BitConverter.ToInt64(tenantId.ToByteArray(), 8)
+        ^ BitConverter.ToInt64(clientProfileId.ToByteArray(), 0)
+        ^ BitConverter.ToInt64(clientProfileId.ToByteArray(), 8)
+        ^ OwnExerciseLockNamespace;
+
+    private const long OwnExerciseLockNamespace = 0x4f3e_a1c7;
+
+    /// <summary>
+    /// How many exercises of their own a trainee of this house keeps (LIB-008), or null while the house's setting is
+    /// empty and they are switched off.
+    /// </summary>
+    public static async Task<int?> OwnExercisesPerTraineeAsync(
+        GymDbContext dbContext,
+        Guid tenantId,
+        CancellationToken cancellationToken) =>
+        (await HouseReader.SettingsAsync(dbContext, tenantId, cancellationToken)).OwnExercisesPerTrainee is { } limit &&
+        limit > 0
+            ? limit
+            : null;
 
     /// <summary>
     /// The demos of those of these exercises in use that open now (ready, an exercise's media), each exercise's in the

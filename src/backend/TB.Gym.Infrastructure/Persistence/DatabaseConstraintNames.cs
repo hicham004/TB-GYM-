@@ -333,4 +333,11 @@ internal static class DatabaseConstraintNames
     /// </summary>
     public const string OneRoutineNamePerClient =
         "UX_WorkoutRoutines_OneNamePerClient";
+
+    /// <summary>
+    /// One exercise of one's own per client and name among those still kept, whatever its case (LIB-008, T11a); a second
+    /// add or a rename to a name in use answers <c>own_exercise_name_taken</c>. A removed one frees its name.
+    /// </summary>
+    public const string OneOwnExerciseNamePerClient =
+        "UX_Exercises_OneOwnNamePerClient";
 }

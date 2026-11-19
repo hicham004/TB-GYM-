@@ -268,7 +268,11 @@ Request flow:
 `ClientProfile` proves this pipeline now. Every new tenant-owned aggregate must receive the
 same filter, write guard, composite indexes, authorization test, and cross-tenant negative
 integration test. Calling `IgnoreQueryFilters` is restricted to explicit platform operations
-that separately authorize and scope the query.
+that separately authorize and scope the query. The exercise table alone carries a second, named filter
+(`LibraryOnly`, beside its named `Tenant` filter; T11a): a trainee's own exercises (LIB-008) stay out of every read
+but their owner's, whose own paths switch that one off by name (`IgnoreQueryFilters([LibraryOnlyFilter])`) and ask
+for the owner's profile. A bare `IgnoreQueryFilters()` there switches both off, so a platform read names the rows it
+wants (`OwnerClientProfileId == null` for the library's).
 
 Database row-level security can be added later as defense in depth after connection/session
 context and migration behavior are integration-tested. It must not replace application
@@ -315,7 +319,8 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
   the person may not open now, and another client's workout (the set, substitution, finish, note, discard
   and read routes) answers 404, as a row that does not exist does; so does the client's own discarded
   workout (ADR 0042) on every route but discard, which answers 204 again, and their own removed one on every route
-  but remove (T9b); so does another client's routine on its routes and on a start from it (T10a). A client's own workout while their training is closed is still 403 with its reason,
+  but remove (T9b); so does another client's routine on its routes and on a start from it (T10a), and another
+  trainee's exercise of their own on its routes and in a workout (T11a). A client's own workout while their training is closed is still 403 with its reason,
   and its read 200 with the reason and no workout.
   Search boxes match their words literally: `LikePattern` escapes `%`, `_` and `\` for `ILIKE` (SEC-10).
 - Failed API authorization returns 401 or 403, never an HTML redirect. The SPA reads a 401 from
@@ -467,7 +472,10 @@ row lock ending a relationship now also takes before it cancels plans. `HouseTie
 client's plan read through the access port. The pool (LIB-006) is the ExerciseLibrary module's contract and route
 (`/api/exercise-pool`, TenantClient); `ExercisePoolService` in Infrastructure composes it from the library, the
 house's mark, the caller's `CurrentFor` profile and the access port, and the media grant reads the same mark (MED-017),
-so neither ExerciseLibrary nor Media references Tenancy or Clients.
+so neither ExerciseLibrary nor Media references Tenancy or Clients. A trainee's own exercises (LIB-008, T11a) are the
+same module's contract and routes (`/api/exercise-library/me/own`, TenantClient); `OwnExerciseService` composes them
+the same way with the house's `OwnExercisesPerTrainee` setting, and the owner's composite key to `ClientProfiles` is
+configured in Infrastructure, so the module still references neither.
 
 Asking for one of the house's plans (SUB-020, notes plan N9c1) is the Subscriptions module's: its records
 (`HousePlanAsk`, `HousePlanTransfer` for the trainee's word on the money, `HousePlanAskOutcome`), its rule and its routes
@@ -864,6 +872,17 @@ with its places, and a delete is a real one, its places going by cascade. A work
 routine's id from the start and lets the name change only in the update that sets a workout of one's own to
 `Completed`; a finished row was already compared whole. The reads that name a workout use `DisplayName`, or
 `OwnName ?? SessionNameSnapshot` in a projection. Server only: T10b regenerates the web client and puts it on screen.
+
+T11a (LIB-008) adds a trainee's own exercises to the ExerciseLibrary module's table, not a table of their own, so a
+workout's and a routine's keys and every read that keys on an exercise's id work unchanged: `Exercise.OwnerClientProfileId`
+(a composite key to the client's profile, `Restrict`), `CK_Exercises_OwnExercise` (a name of 2 to 80 and a type alone),
+`UX_Exercises_OneOwnNamePerClient` (filtered to the owner's rows still kept) and the library's name index filtered to
+the library's rows. The `LibraryOnly` filter keeps every existing read the library's; `HousePool.LibraryAndOwnOf` and
+`PickableForAsync` are the only ways Training reaches an owner's rows (adding to a workout of one's own, a routine's
+steps and starts, the routines read, the records' names). An add counts and inserts under a per-trainee advisory lock
+(`/* own-exercises */`). Remove archives one that a workout or a routine names (a workout's exercise rows carry no key
+to the table), else deletes it, under the same lock taken whole, which adding one of them to a workout holds shared, so
+a removal never deletes one a workout is taking at that moment. Server only: T11b regenerates the web client and puts it on screen.
 
 R2.5c adds one column and one endpoint: `identity."Users"."PreferredWeightUnit"` (`Kilogram` or
 `Pound`, default `Kilogram`, a database check) and `PUT /api/auth/me/weight-unit`, beside the personal

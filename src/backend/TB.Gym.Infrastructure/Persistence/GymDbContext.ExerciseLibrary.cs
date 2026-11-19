@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TB.Gym.Modules.Clients;
 using TB.Gym.Modules.ExerciseLibrary;
 using TB.Gym.Modules.Media;
 
@@ -28,8 +29,26 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_Exercises_TypeName",
                     "\"TypeName\" IS NULL OR (\"Classification\" = 'Other' AND \"TypeName\" = btrim(\"TypeName\") AND \"TypeName\" <> '')");
+                // An exercise of one's own (LIB-008) is a name of 2 to 80 characters and a type, nothing more.
+                table.HasCheckConstraint(
+                    "CK_Exercises_OwnExercise",
+                    "\"OwnerClientProfileId\" IS NULL OR (char_length(\"Name\") BETWEEN 2 AND 80 AND \"Name\" = btrim(\"Name\") " +
+                    "AND \"TypeName\" IS NULL AND \"Instructions\" IS NULL AND \"Equipment\" = 'Other' AND \"MovementPattern\" = 'Other')");
             });
-            entity.HasIndex(item => new { item.TenantId, item.NormalizedName }).IsUnique();
+            // A library name once per workspace among the library's rows alone: a trainee's own exercise may share one.
+            entity.HasIndex(item => new { item.TenantId, item.NormalizedName })
+                .IsUnique()
+                .HasFilter("\"OwnerClientProfileId\" IS NULL");
+            // One name per trainee among the exercises of their own still kept, whatever its case (LIB-008).
+            entity.HasIndex(item => new { item.TenantId, item.OwnerClientProfileId, item.NormalizedName })
+                .IsUnique()
+                .HasDatabaseName(DatabaseConstraintNames.OneOwnExerciseNamePerClient)
+                .HasFilter("\"OwnerClientProfileId\" IS NOT NULL AND NOT \"IsArchived\"");
+            entity.HasOne<ClientProfile>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.OwnerClientProfileId })
+                .HasPrincipalKey(profile => new { profile.TenantId, profile.Id })
+                .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(item => new
             {
                 item.TenantId,
@@ -58,7 +77,8 @@ public sealed partial class GymDbContext
                 .HasForeignKey(item => new { item.TenantId, item.ExerciseId })
                 .HasPrincipalKey(item => new { item.TenantId, item.Id })
                 .OnDelete(DeleteBehavior.Cascade);
-            ConfigureTenantEntity(entity);
+            ConfigureTenantEntity(entity, TenantFilter);
+            entity.HasQueryFilter(LibraryOnlyFilter, item => item.OwnerClientProfileId == null);
         });
 
         builder.Entity<ExerciseMuscle>(entity =>
