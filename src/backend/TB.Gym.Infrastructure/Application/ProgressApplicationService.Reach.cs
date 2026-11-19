@@ -43,7 +43,7 @@ internal sealed partial class ProgressApplicationService
 
         // Any paid plan lifts the reach while it grants, a plan the house's staff made without a tier and a pack
         // too: on the tier read such a plan leaves the trainee on Free, though they have paid for it.
-        return await UntieredPaidPlanGrantsAsync(clientProfileId, calendar.Today, cancellationToken)
+        return await houseTierReader.UntieredPaidPlanGrantsAsync(clientProfileId, calendar.Today, cancellationToken)
             ? null
             : new ProgressReach(
                 FreeProgressReachRule.MethodKey,
@@ -51,31 +51,6 @@ internal sealed partial class ProgressApplicationService
                 windowDays.Value,
                 earliestShown);
     }
-
-    /// <summary>
-    /// Whether a plan of the house with no tier, priced above nothing, active and paid in full, covers
-    /// <paramref name="today"/>: read as the tier read reads a plan (SUB-019), receipts against the price.
-    /// </summary>
-    private Task<bool> UntieredPaidPlanGrantsAsync(
-        Guid clientProfileId,
-        DateOnly today,
-        CancellationToken cancellationToken) =>
-        dbContext.ClientEnrollments.AsNoTracking()
-            .Where(enrollment =>
-                enrollment.ClientProfileId == clientProfileId &&
-                enrollment.HouseTier == null &&
-                enrollment.Status == EnrollmentStatus.Active &&
-                enrollment.PriceAmount > 0m &&
-                enrollment.StartDate <= today &&
-                today < enrollment.EndDateExclusive)
-            .AnyAsync(
-                enrollment =>
-                    (dbContext.PaymentRecords
-                        .Where(payment =>
-                            payment.EnrollmentId == enrollment.Id &&
-                            payment.Operation == PaymentOperation.Receipt)
-                        .Sum(payment => (decimal?)payment.Amount) ?? 0m) >= enrollment.PriceAmount,
-                cancellationToken);
 
     /// <summary>A read's first day, moved up to the reach's earliest day when it starts before it.</summary>
     private static DateOnly AtOrAfter(DateOnly date, ProgressReach? reach) =>

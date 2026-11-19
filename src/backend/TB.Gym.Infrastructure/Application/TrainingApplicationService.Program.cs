@@ -332,7 +332,8 @@ internal sealed partial class TrainingApplicationService
                 set.WorkoutId != workout.Id && set.CompletedAtUtc <= workout.StartedAtUtc));
             return new ClientWorkoutHistoryItemView(
                 workout.Id,
-                workout.SessionNameSnapshot,
+                // A workout of one's own reads under its own name, its routine's or the one given at its finish (TRN-036).
+                workout.DisplayName,
                 row.ProgramName ?? string.Empty,
                 workout.ScheduledDateSnapshot,
                 workout.StartedOn,

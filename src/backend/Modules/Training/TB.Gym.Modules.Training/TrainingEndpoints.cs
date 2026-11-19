@@ -754,6 +754,7 @@ public static class TrainingEndpoints
         })
         .WithName("CompleteMyWorkout")
         .Produces<WorkoutExecutionView>()
+        .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status409Conflict);
 
         // A workout of one's own (TRN-033, notes plan N9b2): a client of the house logs it from the pool. Its sets are
@@ -771,6 +772,7 @@ public static class TrainingEndpoints
         })
         .WithName("StartMyOwnWorkout")
         .Produces<OwnWorkoutView>()
+        .ProducesValidationProblem()
         .Produces(StatusCodes.Status403Forbidden)
         .Produces(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
@@ -932,6 +934,71 @@ public static class TrainingEndpoints
         .Produces<ClientWorkoutDetailResult>()
         .Produces(StatusCodes.Status404NotFound);
 
+        // Routines (TRN-036, the trainee fix plan's T10a): a trainee's workouts of their own saved to start again. Not
+        // found while the house's setting keeps them switched off; a start from one is the start route above.
+        client.MapGet("/routines", async (
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+            ToResult(await service.GetMyRoutinesAsync(cancellationToken)))
+        .WithName("GetMyRoutines")
+        .Produces<WorkoutRoutinesView>()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound);
+
+        client.MapPost("/routines", async (
+            SaveWorkoutRoutineRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.SaveMyRoutineAsync(request, cancellationToken));
+        })
+        .WithName("SaveMyRoutine")
+        .Produces<WorkoutRoutineView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        client.MapPut("/routines/{routineId:guid}", async (
+            Guid routineId,
+            ChangeWorkoutRoutineRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.ChangeMyRoutineAsync(routineId, request, cancellationToken));
+        })
+        .WithName("ChangeMyRoutine")
+        .Produces<WorkoutRoutineView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // A routine is a template, so it is deleted outright; the workouts started from it stay (TRN-036).
+        client.MapDelete("/routines/{routineId:guid}", async (
+            Guid routineId,
+            [FromBody] RemoveWorkoutRoutineRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            var result = await service.RemoveMyRoutineAsync(routineId, request, cancellationToken);
+            return result.Status == TrainingCommandStatus.Success ? Results.NoContent() : ToResult(result);
+        })
+        .WithName("RemoveMyRoutine")
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
         var member = endpoints
             .MapGroup("/api/training/workouts")
             .RequireAuthorization(AuthorizationPolicies.TenantMember)
@@ -1065,6 +1132,8 @@ public static class TrainingEndpoints
                 (object?)result.HouseListing ??
                 (object?)result.HouseProgramStarted ??
                 (object?)result.WorkoutDetail ??
+                (object?)result.Routine ??
+                (object?)result.Routines ??
                 result.WorkoutExecution),
             TrainingCommandStatus.NotFound => Results.NotFound(),
             TrainingCommandStatus.Forbidden => Results.Forbid(),

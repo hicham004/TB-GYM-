@@ -63,6 +63,10 @@ public sealed class OwnWorkoutConflictException(string code, string message) : I
     public const string NotOwnRemoveMessage =
         "Only a workout of your own can be removed. A program's workout stays in your history.";
 
+    /// <summary>What a program's workout answers when it is given a name at its finish (TRN-036, T10a).</summary>
+    public const string NotOwnNameMessage =
+        "Only a workout of your own takes a name. A program's workout keeps its session's name.";
+
     /// <summary>What a program's workout answers when one of its sets is to be corrected (ADR 0042, T9b).</summary>
     public const string NotOwnCorrectMessage =
         "Only a set in a workout of your own can be corrected. A program's workout stays as you logged it.";

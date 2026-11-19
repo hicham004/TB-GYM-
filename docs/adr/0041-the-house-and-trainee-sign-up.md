@@ -31,7 +31,8 @@ rows add theirs as values of the same table. Sign-up is closed while no space is
 since the trainee fix plan's T4a also while the house's library holds no exercise in use (CLI-024 v2): a trainee
 would have nothing to log.
 N9b5 added how far back a Free trainee's Progress reaches (empty: no limit, PRG-015) and the house's media
-storage (empty: the platform's allowance, MED-019); sign-up reads its own two alone.
+storage (empty: the platform's allowance, MED-019); sign-up reads its own two alone. The trainee fix plan's T10a adds
+how many routines a Free trainee keeps (1 to 50; empty keeps routines switched off, TRN-036).
 
 **Sign-up** (CLI-024) is `POST /api/auth/register/trainee`, anonymous, with Talk to us's honeypot and a
 stamp of its own purpose, a rate limit of its own (20 an hour by address) and the age check before any
@@ -110,6 +111,11 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   house a program's sessions follow the plan it sits under, since Free opens Training beside every plan.
   N9c5 adds Max's places to the settings (empty keeps Max closed) and their rule (SUB-021) to the Subscriptions module,
   kept by `HousePlanAskService` under a house-wide lock of its own; no migration.
+- Decision 28 as D9 changed it (15 Nov 2026, the trainee fix plan's T10a): own routines now, three on Free by the
+  house's setting and 50 under a paid plan, unlimited later with Pro. They are the Training module's
+  `WorkoutRoutines` and `WorkoutRoutineExercises`, tenant-owned, read and written through `TrainingApplicationService`
+  with the setting read from Tenancy and the tier from `HouseTierReader` (TRN-036); past the cap nothing is locked,
+  only a new save is refused (L10). `house clear` refuses while a routine exists.
 
 ## Migration and recovery
 
@@ -123,4 +129,7 @@ its `Down` stops with "roll forward" too. T1a's `TraineeSignUpWaitingLine` adds 
 the guard trigger take it once, adds `PlaceOpened` to the notices and `CK_ClientProfiles_TraineeBirthDate` NOT VALID;
 its `Down` restores the guard and drops them while nobody has been let in by the Worker; once a `PlaceOpened` notice
 exists it stops with "roll forward". T4a's `WeightUnitAskedOnce` adds no house fact: its `Down` drops the account's
-unit moment and the load check, and reverting loses only which accounts chose their unit.
+unit moment and the load check, and reverting loses only which accounts chose their unit. T10a's `WorkoutRoutines`
+adds the two routine tables, a workout's `OwnName` and `SourceRoutineId` and T9b's guard with their two rules; its
+`Down` restores T9b's guard and drops them while no routine is saved and no workout named, and stops with "roll
+forward" once one is, since both are what a person typed.

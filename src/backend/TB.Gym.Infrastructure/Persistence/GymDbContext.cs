@@ -219,6 +219,10 @@ public sealed partial class GymDbContext(
 
     public DbSet<WorkoutSetCorrection> WorkoutSetCorrections => Set<WorkoutSetCorrection>();
 
+    public DbSet<WorkoutRoutine> WorkoutRoutines => Set<WorkoutRoutine>();
+
+    public DbSet<WorkoutRoutineExercise> WorkoutRoutineExercises => Set<WorkoutRoutineExercise>();
+
     public DbSet<WorkoutNote> WorkoutNotes => Set<WorkoutNote>();
 
     public DbSet<ProgressionApplication> ProgressionApplications => Set<ProgressionApplication>();

@@ -333,8 +333,8 @@ marked as the house, TB Gym's own space, the one a person signs up into with no 
 workspace: its trainees are client profiles under the same tenant filter, write guard and feature access as any
 coach's clients. Only the `platform-admin house set <slug or id>` and `house clear` commands write the mark; a
 unique index refuses a second one, and the database refuses to clear it while the house holds a sign-up or a
-self-directed trainee; the command also refuses while it holds a plan of the house's tiers (SUB-019) or a workout
-of one's own (TRN-033). Marking a space for the first time opens nothing; a space cleared and marked again keeps
+self-directed trainee; the command also refuses while it holds a plan of the house's tiers (SUB-019), a routine
+(TRN-036) or a workout of one's own (TRN-033). Marking a space for the first time opens nothing; a space cleared and marked again keeps
 the settings it was given before (CLI-023's rows are never deleted), and the command says whether sign-up is open.
 The caller's own list of spaces (`GET /api/tenants`) carries `isHouse` on each membership (trainee plan T3), so a
 member of the house, trainee or staff, can tell which space is TB Gym's; it lists only the caller's active
@@ -354,7 +354,8 @@ trainee's Progress reaches (1 to 3,650 days; empty means no limit, PRG-015) and 
 trainee sends a paid plan's money to (6 to 20 digits, an optional + in front and single spaces between groups, 40
 characters at most; empty keeps asks for a paid plan closed, SUB-020). Since notes plan N9c5: Max's places, how many
 trainees Max coaches at a time, the trainer partner's hours (0 to 1,000; empty or 0 keeps Max closed, SUB-021).
-Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
+Since the trainee fix plan's T10a: how many routines a Free trainee keeps (1 to 50; empty keeps routines switched
+off, TRN-036). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
 are the house's alone: a trigger refuses one for any other workspace.
 
 **CLI-024** Trainee sign-up v2 (`TraineeSignUp`; decisions 24, 25 and 34). `POST /api/auth/register/trainee` is
@@ -485,7 +486,7 @@ the one change that row ever takes (SUB-020), the ask and its booking staying; t
 once (MED-020); a sign-up still waiting is deleted; and the account is emptied as CLI-025 empties one (a reserved
 address, no name, phone or password, locked, every session and link spent), so it can never sign in again and its
 email may sign up as a new person. Kept under the anonymous record, as SYS-004 asks: payments, plans, workouts,
-records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
+routines (TRN-036), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
 `identity."AccountClosures"` row records whose account, when, who closed it and the counts; logs carry counts only.
 A closed account takes nothing new: the database refuses, at commit, an active membership, a client record or an
 upload for it, so a join, an invitation's acceptance or an upload under way when it closed cannot put the person back.
@@ -1351,8 +1352,9 @@ snapshot.
 **TRN-033** A workout of one's own (notes plan N9b2; decision 26 as the owner changed it on 11 Nov 2026, 28 and 32;
 ADR 0007). A current client of the house (ADR 0041) with Training open, whatever they are on, starts a workout with
 no program behind it (`POST /api/training/me/workouts`): empty, or from one of their finished workouts, whose
-exercises still in the pool come in their order, each with as many empty sets as were done there (at least one);
-nothing is carried in as prescribed, and a workout with no exercise left to copy is refused. Elsewhere the route
+exercises still in the pool come in their order, each with as many empty sets as were done there (at least one), or
+from one of their routines (`fromRoutineId`, TRN-036, never with `fromWorkoutId`: 400); nothing is carried in as
+prescribed, and a workout with no exercise left to copy is refused. Elsewhere the route
 answers 404, and with Training closed 403. One unfinished at a time (a partial unique index; a second start answers
 409 `own_workout_in_progress`) and at most ten started on one of the house's days (409 `own_workout_daily_limit`),
 and it never closes by itself. While the house's library holds no exercise in use (the trainee fix plan's T4a), a start
@@ -1363,7 +1365,8 @@ weights only, each with its unit, TRN-016), and takes away an exercise with its 
 exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's limits). A set ticked done with neither
 reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with
 nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Every write asks Training
-again and the workout's version. It is finished through the finish route, even with nothing logged, and is then
+again and the workout's version. It is finished through the finish route, even with nothing logged, which takes an
+optional `name` (TRN-036; a program's workout answers 409 `own_workout_only` to one), and is then
 as frozen as a program's workout (TRN-012), but for being removed or having a logged set corrected (T9b, below).
 While it runs it may be discarded instead (TRN-008, the trainee fix plan's T9a): `POST /api/training/me/workouts/{id}/discard { version }` answers 204, and 204 again once it is
 discarded, whatever version comes; 409 `own_workout_only` for a program's workout, `workout_immutable` for a finished
@@ -1379,7 +1382,8 @@ set's limits and T5a's rule (400 `set`), answers 200 with the workout's page rea
 corrected), and writes nothing when the numbers already stand, whatever version comes; 409 `own_workout_only`,
 `own_workout_not_finished`, `set_not_logged` for a set never ticked done, or `concurrency_conflict`. The page's
 `canRemove` and `canCorrect` are true on a finished workout of one's own. A former trainee's workouts are read-only
-(ADR 0027): their membership is gone, so both routes answer 403. Its name is "Workout" and its day the house's day it started
+(ADR 0027): their membership is gone, so both routes answer 403. Its name is its own (`OwnName`, TRN-036): its
+routine's, or the one given at its finish, else "Workout"; and its day the house's day it started
 (`WorkoutDay` v1, TRN-035, worked out from the one instant it is started at; a database check keeps its planned day the
 same). It counts
 in history, records (TRN-019, the coach's read and Coach Today's too), last time (TRN-029), the finish summary a
@@ -1394,7 +1398,7 @@ beside a finished one is half a ring (the trainee fix plan's T6). It is the clie
 note in it, the client's notes on it tell nobody, and the coach's workout read answers 404 for it. The other routes
 on it answer 404 for another client's workout, or a row not in it, and 409 `own_workout_only` for a program's
 workout. Database checks keep its program and session empty together, its exercises their own and its sets with
-nothing prescribed, and the workout triggers refuse any other shape. The house keeps its mark while it holds one
+nothing prescribed, and the workout triggers refuse any other shape. The house keeps its mark while it holds one, or a routine
 (`platform-admin house clear` refuses), so a workout of one's own never sits in an ordinary coach's space. On
 screen (notes plan N9b3) a self-directed trainee's Today and Training offer "Start a workout", Today "Carry on" while one
 is unfinished, and history "Start from this workout"; the player shows nothing prescribed, its sets starting at last
@@ -1463,6 +1467,35 @@ something done: history (`startedOn` beside the session's `date`, the page newes
 adherence, the program timeline (which marks a late one, TRN-020), Upcoming's list of unfinished workouts and where a
 lift stands (STR-019). So a coach's client who does Monday's session on Wednesday reads it in history and the records
 on Wednesday, and it still counts as Monday's in the week and for the coach.
+
+**TRN-036** A routine (`WorkoutRoutine`, the trainee fix plan's T10a; decision D9, which changes decision 28; the lead's
+call L10). A current client of the house, as for a workout of one's own (TRN-033), saves a finished workout of their
+own to start again: `POST /api/training/me/routines { name, fromWorkoutId }` keeps its exercises still in use in the
+library (LIB-004), in their order, each with as many sets as were done there (at least one), at most 40, under a name
+of 1 to 60 characters, trimmed, once per client whatever its case (409 `routine_name_taken`). A program's workout
+answers 409 `own_workout_only`, a running one `own_workout_not_finished`, one with nothing left to keep
+`routine_empty`, and another person's, a discarded or a removed one 404. `GET` lists them in the order they were
+saved, each exercise under the library's name now with its sets and whether it is still in use, and the house's day a
+workout was last started from each (one discarded or removed left out), with the limit in force, whether it is Free's
+and whether another may be saved. `PUT /{routineId} { name?, fromWorkoutId?, version }` renames it, replaces what it
+holds, or both (neither sent: 400; what already stands writes nothing, whatever version comes; a stale version 409
+`concurrency_conflict`). `DELETE /{routineId} { version }` deletes it outright with its exercises, since a routine is a
+template and not something done (204; a stale version 409; again, 404). A start from one (`POST
+/api/training/me/workouts { fromRoutineId }`) is refused and counted as any start is (TRN-033), leaves out exercises
+no longer in use (none left: 409 `routine_empty`, nothing stored), gives each its sets, empty, and the workout takes
+the routine's name (`OwnName`) and keeps its id (`SourceRoutineId`, a plain id), which stay when the routine is
+deleted. A workout of one's own may also take a name at its finish (up to 60 characters; nothing typed keeps its
+name), written by the change that finishes it: the history trigger keeps the routine's id from the start and lets the
+name change only then, and a check keeps both off a program's workout. History, the workout's page, Today's "Carry
+on", Coach Today and the client page read a workout under its own name. The house's setting `RoutinesOnFree`
+(CLI-023, 1 to 50) switches routines on: while it is empty every routine route and a start from one answer 404 and
+the routines saved stay. A trainee held to Free (Free by the tier read and no paid plan of the house covering the
+day, as PRG-015 reads it) keeps that many; anyone else, a client on no tier too, 50. Only saving a new one is
+measured, one save at a time per trainee: past the limit 409 `routine_limit`, "Free keeps {n} routines. Remove one to
+save another." ("Free keeps 1 routine. Remove it to save another.") or, under a paid plan, "You can keep 50 routines.
+Remove one to save another." When a plan ends every routine stays and is renamed, replaced and started as before.
+Training closed: 403; the same person in a coach's space: 404. Routines are tenant-owned rows of the house, and
+`platform-admin house clear` refuses while one exists.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

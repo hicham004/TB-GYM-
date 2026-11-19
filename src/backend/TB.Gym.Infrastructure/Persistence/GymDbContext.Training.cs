@@ -17,6 +17,7 @@ public sealed partial class GymDbContext
         ConfigureProgramTemplates(builder);
         ConfigureMesocycles(builder);
         ConfigureWorkoutExecution(builder);
+        ConfigureWorkoutRoutines(builder);
     }
 
     private void ConfigureProgramTemplates(ModelBuilder builder)
@@ -453,6 +454,9 @@ public sealed partial class GymDbContext
             entity.Property(item => item.StartedOn).HasColumnType("date");
             entity.Property(item => item.SessionNameSnapshot).HasMaxLength(160).IsRequired();
             entity.Property(item => item.SessionCoachNotesSnapshot).HasMaxLength(4_000);
+            // The name of a workout of one's own (TRN-036): its routine's, or the one given at its finish. Its routine is
+            // a plain id with no foreign key, since a routine is deleted outright and the workout stays.
+            entity.Property(item => item.OwnName).HasMaxLength(WorkoutRoutineRule.MaximumNameLength);
             entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(24);
             entity.Property(item => item.MutationSequence);
             entity.HasIndex(item => new { item.TenantId, item.TrainingSessionId }).IsUnique();
@@ -508,6 +512,11 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_WorkoutExecutions_Removal",
                     "(\"Status\" IN ('Discarded', 'Voided')) = (\"RemovedAtUtc\" IS NOT NULL) AND (\"RemovedAtUtc\" IS NULL) = (\"RemovedByUserId\" IS NULL) AND (\"RemovedAtUtc\" IS NULL OR \"TrainingSessionId\" IS NULL) AND (\"Status\" <> 'Discarded' OR \"CompletedAtUtc\" IS NULL) AND (\"Status\" <> 'Voided' OR \"CompletedAtUtc\" IS NOT NULL)");
+                // Only a workout of one's own has a name of its own or a routine behind it (TRN-036), and the name is
+                // trimmed and never empty.
+                table.HasCheckConstraint(
+                    "CK_WorkoutExecutions_OwnName",
+                    $"(\"TrainingSessionId\" IS NULL OR (\"OwnName\" IS NULL AND \"SourceRoutineId\" IS NULL)) AND (\"OwnName\" IS NULL OR (char_length(\"OwnName\") BETWEEN 1 AND {WorkoutRoutineRule.MaximumNameLength} AND \"OwnName\" = btrim(\"OwnName\")))");
             });
             ConfigureTenantEntity(entity);
         });
@@ -801,5 +810,63 @@ public sealed partial class GymDbContext
         table.HasCheckConstraint(
             $"CK_{prefix}_LoadStep",
             "\"LoadStep\" IS NULL OR \"LoadStrategy\" = 'LastTimeStep'");
+    }
+
+    /// <summary>
+    /// A client's routines (TRN-036, the trainee fix plan's T10a): templates of workouts of one's own, each name once per
+    /// client whatever its case, each exercise one of the workspace's library at a place from 1. Deleted outright, with
+    /// their exercises, since nothing was done in them.
+    /// </summary>
+    private void ConfigureWorkoutRoutines(ModelBuilder builder)
+    {
+        builder.Entity<WorkoutRoutine>(entity =>
+        {
+            entity.ToTable("WorkoutRoutines", "training", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_WorkoutRoutines_Name",
+                    $"char_length(\"Name\") BETWEEN 1 AND {WorkoutRoutineRule.MaximumNameLength} AND \"Name\" = btrim(\"Name\") AND \"NormalizedName\" <> ''");
+                table.HasCheckConstraint("CK_WorkoutRoutines_MutationSequence", "\"MutationSequence\" >= 0");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(WorkoutRoutineRule.MaximumNameLength).IsRequired();
+            entity.Property(item => item.NormalizedName).HasMaxLength(WorkoutRoutineRule.MaximumNameLength).IsRequired();
+            entity.Property(item => item.MutationSequence);
+            entity.HasIndex(item => new { item.TenantId, item.ClientProfileId, item.NormalizedName })
+                .IsUnique()
+                .HasDatabaseName(DatabaseConstraintNames.OneRoutineNamePerClient);
+            entity.HasOne<ClientProfile>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(item => item.Exercises)
+                .WithOne()
+                .HasForeignKey(item => new { item.TenantId, item.RoutineId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            ConfigureTenantEntity(entity);
+        });
+
+        builder.Entity<WorkoutRoutineExercise>(entity =>
+        {
+            entity.ToTable("WorkoutRoutineExercises", "training", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_WorkoutRoutineExercises_Position",
+                    $"\"Position\" BETWEEN 1 AND {WorkoutRoutineRule.MaximumExercises}");
+                table.HasCheckConstraint(
+                    "CK_WorkoutRoutineExercises_SetCount",
+                    $"\"SetCount\" BETWEEN 1 AND {WorkoutRoutineRule.MaximumSetsPerExercise}");
+            });
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.TenantId, item.RoutineId, item.Position }).IsUnique();
+            entity.HasOne<Exercise>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ExerciseId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ConfigureTenantEntity(entity);
+        });
     }
 }

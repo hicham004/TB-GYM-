@@ -44,7 +44,9 @@ public sealed class WorkoutExecution : TenantEntity
         Guid tenantId,
         Guid clientProfileId,
         string timeZoneId,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? name,
+        Guid? sourceRoutineId)
         : base(tenantId)
     {
         if (clientProfileId == Guid.Empty)
@@ -52,11 +54,18 @@ public sealed class WorkoutExecution : TenantEntity
             throw new ArgumentException("A client id is required.");
         }
 
+        if (sourceRoutineId == Guid.Empty)
+        {
+            throw new ArgumentException("A routine id cannot be empty.", nameof(sourceRoutineId));
+        }
+
         // The house's day comes from the one instant the workout starts at, never from a second read of the clock (T8).
         var day = WorkoutDayRule.Of(now, timeZoneId);
         ClientProfileId = clientProfileId;
         ScheduledDateSnapshot = day;
         SessionNameSnapshot = OwnWorkoutRule.Name;
+        OwnName = WorkoutRoutineRule.WorkoutName(name);
+        SourceRoutineId = sourceRoutineId;
         Status = WorkoutExecutionStatus.InProgress;
         StartedAtUtc = now;
         StartedOn = day;
@@ -79,6 +88,22 @@ public sealed class WorkoutExecution : TenantEntity
     public DateOnly ScheduledDateSnapshot { get; private set; }
 
     public string SessionNameSnapshot { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// The name of a workout of one's own (TRN-036, the trainee fix plan's T10a): its routine's, taken at the start, or
+    /// the one given by the update that finishes it. Null reads as <see cref="SessionNameSnapshot"/>, the rule's
+    /// "Workout"; always null on a program's workout, as a database check keeps it.
+    /// </summary>
+    public string? OwnName { get; private set; }
+
+    /// <summary>
+    /// The routine a workout of one's own was started from (TRN-036): a plain id with no foreign key, since the routine
+    /// may be deleted while the workout stays. Set at the start and never changed, as the history trigger keeps it.
+    /// </summary>
+    public Guid? SourceRoutineId { get; private set; }
+
+    /// <summary>The name the workout reads under: its own name, else its session's (or the rule's "Workout").</summary>
+    public string DisplayName => OwnName ?? SessionNameSnapshot;
 
     public string? SessionCoachNotesSnapshot { get; private set; }
 
@@ -130,14 +155,17 @@ public sealed class WorkoutExecution : TenantEntity
 
     /// <summary>
     /// Starts a workout of one's own (TRN-033) on the house's day, the day <paramref name="now"/> falls on in the
-    /// house's time zone: no program, no session and no exercise yet, under the rule's name, since nothing names it.
+    /// house's time zone: no program, no session and no exercise yet, under the rule's name unless it is started from a
+    /// routine (TRN-036), whose name and id it then keeps.
     /// </summary>
     public static WorkoutExecution StartOwn(
         Guid tenantId,
         Guid clientProfileId,
         string timeZoneId,
-        DateTimeOffset now) =>
-        new(tenantId, clientProfileId, timeZoneId, now);
+        DateTimeOffset now,
+        string? name = null,
+        Guid? sourceRoutineId = null) =>
+        new(tenantId, clientProfileId, timeZoneId, now, name, sourceRoutineId);
 
     /// <summary>
     /// Adds an exercise to a workout of one's own, after the others, with that many empty sets (TRN-033). The caller
@@ -210,10 +238,27 @@ public sealed class WorkoutExecution : TenantEntity
         return set;
     }
 
-    public void Complete(DateTimeOffset now)
+    /// <summary>
+    /// Finishes the workout. A workout of one's own may take a name in the same change (TRN-036, T10a); nothing typed
+    /// keeps the name it has, and a program's workout keeps its session's.
+    /// </summary>
+    public void Complete(DateTimeOffset now, string? ownName = null)
     {
         EnsureMutable();
+        var named = WorkoutRoutineRule.WorkoutName(ownName);
+        if (named is not null && !IsOwn)
+        {
+            throw new OwnWorkoutConflictException(
+                OwnWorkoutConflictException.NotOwnCode,
+                OwnWorkoutConflictException.NotOwnNameMessage);
+        }
+
         RegisterMutation();
+        if (named is not null)
+        {
+            OwnName = named;
+        }
+
         Status = WorkoutExecutionStatus.Completed;
         CompletedAtUtc = now;
     }

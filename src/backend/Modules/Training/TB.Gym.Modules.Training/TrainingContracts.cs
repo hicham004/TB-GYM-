@@ -323,6 +323,29 @@ public interface ITrainingApplicationService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// The signed-in trainee's routines (TRN-036, the trainee fix plan's T10a) and how many they may keep now. Not found
+    /// outside the house, for no current client, and while the house's setting keeps routines switched off.
+    /// </summary>
+    Task<TrainingCommandResult> GetMyRoutinesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Saves a routine from one of the trainee's finished workouts of their own (TRN-036).</summary>
+    Task<TrainingCommandResult> SaveMyRoutineAsync(
+        SaveWorkoutRoutineRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>Renames one of the trainee's routines, or replaces what it holds, or both (TRN-036).</summary>
+    Task<TrainingCommandResult> ChangeMyRoutineAsync(
+        Guid routineId,
+        ChangeWorkoutRoutineRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>Deletes one of the trainee's routines (TRN-036): the workouts started from it stay as they are.</summary>
+    Task<TrainingCommandResult> RemoveMyRoutineAsync(
+        Guid routineId,
+        RemoveWorkoutRoutineRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// One of the signed-in client's workouts, running or finished (the trainee fix plan's T9a); null for another
     /// person's, another workspace's or a discarded or removed one.
     /// </summary>
@@ -1630,13 +1653,75 @@ public sealed record RecordSetActualRequest(
 
 public sealed record SubstituteExerciseRequest(Guid ExerciseId, uint Version);
 
-public sealed record CompleteWorkoutRequest(uint Version);
+/// <param name="Version">The workout's version as last read.</param>
+/// <param name="Name">
+/// A name for a workout of one's own (TRN-036, the trainee fix plan's T10a), up to 60 characters, written by the
+/// change that finishes it. Null or blank keeps the name it has; a program's workout takes none.
+/// </param>
+public sealed record CompleteWorkoutRequest(uint Version, string? Name = null);
 
 /// <param name="FromWorkoutId">
 /// One of the client's finished workouts to start from (TRN-033): its exercises still in the pool, in their order, each
 /// with as many empty sets as were done there. Null for an empty workout.
 /// </param>
-public sealed record StartOwnWorkoutRequest(Guid? FromWorkoutId = null);
+/// <param name="FromRoutineId">
+/// One of the client's routines to start from (TRN-036): its exercises still in the library, in their order, each with
+/// its sets, empty; the workout takes the routine's name. Never sent with <paramref name="FromWorkoutId"/>.
+/// </param>
+public sealed record StartOwnWorkoutRequest(Guid? FromWorkoutId = null, Guid? FromRoutineId = null);
+
+/// <summary>A routine saved from a finished workout of one's own (TRN-036, the trainee fix plan's T10a).</summary>
+/// <param name="Name">Its name, 1 to 60 characters, once per client whatever its case.</param>
+/// <param name="FromWorkoutId">
+/// A finished workout of one's own: its exercises still in the library, in their order, each with the sets done there
+/// (at least one).
+/// </param>
+public sealed record SaveWorkoutRoutineRequest(string? Name, Guid? FromWorkoutId);
+
+/// <summary>
+/// A routine renamed, or given the exercises of a finished workout of one's own in place of what it holds, or both
+/// (TRN-036). Nothing changes, whatever version comes, when it already holds what is sent.
+/// </summary>
+/// <param name="Version">The routine's version as last read.</param>
+public sealed record ChangeWorkoutRoutineRequest(uint Version, string? Name = null, Guid? FromWorkoutId = null);
+
+/// <param name="Version">The routine's version as last read.</param>
+public sealed record RemoveWorkoutRoutineRequest(uint Version);
+
+/// <summary>
+/// The signed-in trainee's routines (TRN-036), in the order they were saved, with how many they may keep now.
+/// </summary>
+/// <param name="Limit">The most they may keep now: the house's number on Free, 50 under a paid plan.</param>
+/// <param name="IsFreeLimit">The limit is Free's, so a screen can say "Free keeps {n} routines".</param>
+/// <param name="CanSave">Another routine may be saved now: fewer are kept than the limit.</param>
+public sealed record WorkoutRoutinesView(
+    IReadOnlyList<WorkoutRoutineView> Routines,
+    int Limit,
+    bool IsFreeLimit,
+    bool CanSave);
+
+/// <param name="LastStartedOn">
+/// The house's day a workout was last started from it (TRN-035's day), one discarded or removed left out; null when none.
+/// </param>
+/// <param name="Version">The version a change or removal sends back.</param>
+public sealed record WorkoutRoutineView(
+    Guid RoutineId,
+    string Name,
+    uint Version,
+    IReadOnlyList<WorkoutRoutineExerciseView> Exercises,
+    DateOnly? LastStartedOn);
+
+/// <param name="ExerciseName">The library's name for it now.</param>
+/// <param name="Sets">The empty sets it starts with.</param>
+/// <param name="InUse">
+/// Still in use in the library (LIB-004); a start leaves an exercise taken out of the library out of the workout.
+/// </param>
+public sealed record WorkoutRoutineExerciseView(
+    Guid ExerciseId,
+    string ExerciseName,
+    int Position,
+    int Sets,
+    bool InUse);
 
 /// <param name="ExerciseId">An exercise in use in the house's pool (LIB-006).</param>
 /// <param name="Version">The workout's version as last read.</param>
@@ -1663,7 +1748,9 @@ public sealed record CorrectWorkoutSetRequest(
 /// A workout of one's own as its player reads it (TRN-033, notes plan N9b2): the exercises from the house's pool in
 /// their order, each set as it was typed, and nothing prescribed.
 /// </summary>
-/// <param name="Name">The rule's name for it (<c>OwnWorkoutRule.Name</c>), since nothing names it.</param>
+/// <param name="Name">
+/// Its own name (TRN-036): its routine's, or the one given at its finish; else the rule's (<c>OwnWorkoutRule.Name</c>).
+/// </param>
 /// <param name="Date">The house's day it was started on, which history, records and last time read as its day.</param>
 /// <param name="Version">The version every change to it sends back.</param>
 public sealed record OwnWorkoutView(
@@ -1675,7 +1762,8 @@ public sealed record OwnWorkoutView(
     DateTimeOffset? CompletedAtUtc,
     uint Version,
     IReadOnlyList<OwnWorkoutExerciseView> Exercises,
-    IReadOnlyList<WorkoutNoteView> Notes);
+    IReadOnlyList<WorkoutNoteView> Notes,
+    Guid? SourceRoutineId = null);
 
 /// <param name="MediaAssetIds">The exercise's demos in the pool that open now (MED-017), in the house's order.</param>
 /// <param name="PreviousPerformance">
@@ -1763,7 +1851,9 @@ public sealed record TrainingCommandResult(
     OwnWorkoutView? OwnWorkout = null,
     HouseProgramListingView? HouseListing = null,
     HouseProgramStartedView? HouseProgramStarted = null,
-    ClientWorkoutDetailResult? WorkoutDetail = null);
+    ClientWorkoutDetailResult? WorkoutDetail = null,
+    WorkoutRoutineView? Routine = null,
+    WorkoutRoutinesView? Routines = null);
 
 public enum TrainingCommandStatus
 {

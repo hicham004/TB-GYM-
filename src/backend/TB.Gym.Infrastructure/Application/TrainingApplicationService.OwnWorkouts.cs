@@ -31,6 +31,32 @@ internal sealed partial class TrainingApplicationService
             return new TrainingCommandResult(TrainingCommandStatus.Forbidden);
         }
 
+        // From one of the client's routines (TRN-036): not found while the house keeps routines switched off, or for a
+        // routine that is not theirs; then refused, counted and started as any start is.
+        WorkoutRoutine? routine = null;
+        if (request.FromRoutineId is { } fromRoutineId)
+        {
+            if (request.FromWorkoutId is not null)
+            {
+                return Invalid("fromRoutineId", "Start from a workout or from a routine, not both.");
+            }
+
+            if (await RoutinesOnFreeAsync(cancellationToken) is null)
+            {
+                return NotFound();
+            }
+
+            routine = await dbContext.WorkoutRoutines.AsNoTracking()
+                .Include(item => item.Exercises)
+                .SingleOrDefaultAsync(
+                    item => item.Id == fromRoutineId && item.ClientProfileId == client.Id,
+                    cancellationToken);
+            if (routine is null)
+            {
+                return NotFound();
+            }
+        }
+
         if (await dbContext.WorkoutExecutions.AsNoTracking().AnyAsync(
                 item => item.ClientProfileId == client.Id &&
                         item.TrainingSessionId == null &&
@@ -65,8 +91,31 @@ internal sealed partial class TrainingApplicationService
                 $"You have started {OwnWorkoutRule.MaximumStartedPerDay} workouts today, the most one day holds. Start the next one tomorrow.");
         }
 
-        var execution = WorkoutExecution.StartOwn(tenantContext.TenantId, client.Id, houseZone, now);
-        if (request.FromWorkoutId is { } fromWorkoutId)
+        var execution = WorkoutExecution.StartOwn(
+            tenantContext.TenantId,
+            client.Id,
+            houseZone,
+            now,
+            routine?.Name,
+            routine?.Id);
+        if (routine is not null)
+        {
+            // The routine's exercises still in the library, in their order, each with its sets, empty (LIB-004).
+            foreach (var (step, name) in await StillInPoolAsync(
+                         [.. routine.Exercises
+                             .OrderBy(item => item.Position)
+                             .Select(item => new WorkoutRoutineStep(item.ExerciseId, item.SetCount))],
+                         cancellationToken))
+            {
+                execution.AddOwnExercise(step.ExerciseId, name, step.Sets);
+            }
+
+            if (execution.Exercises.Count == 0)
+            {
+                return Conflict(WorkoutRoutineRule.EmptyCode, WorkoutRoutineRule.NothingToStartMessage);
+            }
+        }
+        else if (request.FromWorkoutId is { } fromWorkoutId)
         {
             var source = await dbContext.WorkoutExecutions.AsNoTracking()
                 .Include(item => item.Exercises).ThenInclude(item => item.Sets)
@@ -88,20 +137,9 @@ internal sealed partial class TrainingApplicationService
             }
 
             // The lifts done there, as the pool names them now; one that left the pool stays out (LIB-004).
-            var sourceIds = source.Exercises.Select(item => item.ActualExerciseId).Distinct().ToArray();
-            var inPool = await HousePool.InUse(dbContext)
-                .Where(item => sourceIds.Contains(item.Id))
-                .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
-            foreach (var exercise in source.Exercises
-                         .Where(item => inPool.ContainsKey(item.ActualExerciseId))
-                         .OrderBy(item => item.Position)
-                         .ThenBy(item => item.Id)
-                         .Take(OwnWorkoutRule.MaximumExercises))
+            foreach (var (step, name) in await StillInPoolAsync(StepsOf(source), cancellationToken))
             {
-                execution.AddOwnExercise(
-                    exercise.ActualExerciseId,
-                    inPool[exercise.ActualExerciseId],
-                    OwnWorkoutRule.SetsCarriedOver(exercise.Sets.Count(set => set.IsCompleted)));
+                execution.AddOwnExercise(step.ExerciseId, name, step.Sets);
             }
 
             if (execution.Exercises.Count == 0)
@@ -575,13 +613,19 @@ internal sealed partial class TrainingApplicationService
     private async Task<TrainingCommandResult> CompleteOwnWorkoutAsync(
         WorkoutExecution execution,
         uint version,
+        string? name,
         CancellationToken cancellationToken)
     {
         try
         {
             dbContext.Entry(execution).Property(item => item.Version).OriginalValue = version;
-            execution.Complete(clock.UtcNow);
+            // A name given here is written by the change that finishes it (TRN-036); nothing typed keeps its name.
+            execution.Complete(clock.UtcNow, name);
             await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (ArgumentException exception)
+        {
+            return Invalid("name", exception.PersonMessage());
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -654,7 +698,7 @@ internal sealed partial class TrainingApplicationService
             : [];
         return (new OwnWorkoutView(
             execution.Id,
-            execution.SessionNameSnapshot,
+            execution.DisplayName,
             execution.StartedOn,
             execution.Status,
             execution.StartedAtUtc,
@@ -686,7 +730,8 @@ internal sealed partial class TrainingApplicationService
                         ],
                         instructions.GetValueOrDefault(exercise.ActualExerciseId))),
             ],
-            [.. notes.Select(ToView)]), newest.Count > WorkoutNote.NewestRead);
+            [.. notes.Select(ToView)],
+            execution.SourceRoutineId), newest.Count > WorkoutNote.NewestRead);
     }
 
     private void TrackOwnAsAdded(WorkoutExercisePerformance exercise)

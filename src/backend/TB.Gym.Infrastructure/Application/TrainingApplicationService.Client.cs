@@ -549,7 +549,13 @@ internal sealed partial class TrainingApplicationService
         // A workout of one's own finishes alone (TRN-033): no program or session marks it done.
         if (execution.TrainingSessionId is not { } sessionId)
         {
-            return await CompleteOwnWorkoutAsync(execution, request.Version, cancellationToken);
+            return await CompleteOwnWorkoutAsync(execution, request.Version, request.Name, cancellationToken);
+        }
+
+        // A program's workout keeps its session's name (TRN-036).
+        if (!string.IsNullOrWhiteSpace(request.Name))
+        {
+            return Conflict(OwnWorkoutConflictException.NotOwnCode, OwnWorkoutConflictException.NotOwnNameMessage);
         }
 
         var mesocycle = await LoadMesocycleBySessionAsync(sessionId, cancellationToken);

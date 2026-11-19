@@ -1123,7 +1123,8 @@ internal sealed class CoachOverviewReader(
                 .Select(item => new FinishedWorkout(
                     item.Id,
                     item.ClientProfileId,
-                    item.SessionNameSnapshot,
+                    // A workout of one's own under its own name, else its session's (TRN-036).
+                    item.OwnName ?? item.SessionNameSnapshot,
                     item.StartedAtUtc,
                     item.CompletedAtUtc!.Value))
                 .ToListAsync(cancellationToken);
@@ -1313,7 +1314,7 @@ internal sealed class CoachOverviewReader(
             .Select(item => new FinishedWorkout(
                 item.Id,
                 item.ClientProfileId,
-                item.SessionNameSnapshot,
+                item.OwnName ?? item.SessionNameSnapshot,
                 item.StartedAtUtc,
                 item.CompletedAtUtc!.Value))
             .FirstOrDefaultAsync(cancellationToken);
@@ -1407,13 +1408,18 @@ internal sealed class CoachOverviewReader(
                     .Select(group => group
                         .OrderByDescending(item => item.CompletedAtUtc)
                         .ThenByDescending(item => item.Id)
-                        .Select(item => new { item.ClientProfileId, item.CompletedAtUtc, item.SessionNameSnapshot })
+                        .Select(item => new
+                        {
+                            item.ClientProfileId,
+                            item.CompletedAtUtc,
+                            Name = item.OwnName ?? item.SessionNameSnapshot,
+                        })
                         .First())
                     .ToListAsync(cancellationToken))
                 .Select(item => (item.ClientProfileId, new LastActivity(
                     CoachActivityKind.WorkoutCompleted,
                     item.CompletedAtUtc!.Value,
-                    item.SessionNameSnapshot))));
+                    item.Name))));
         }
 
         var lastCheckIns = new Dictionary<Guid, DateTimeOffset>();

@@ -1231,6 +1231,25 @@ Free, none under a plan, and Free again; another trainee's routine 404; a coach'
 403; two saves at once at the cap; a start from a routine holding an archived exercise; the setting empty;
 wrong tenant; the migration's revert.
 
+**As built, T10a** (19 November 2026), for T10b. Server only; the web client is not regenerated (T10b does it, and
+gives the House page words for the new setting). Domain: `WorkoutRoutineRule` (a name of 1 to 60, `NameKey`,
+`WorkoutName`, `Ceiling(routinesOnFree, onFree)`, `LimitRefusal`, the codes and words), `WorkoutRoutine` (`Save`,
+`Rename` and `Replace`, which change nothing when nothing differs) and `WorkoutRoutineExercise` (`Position`,
+`ExerciseId`, `SetCount`); `WorkoutExecution.OwnName`, `SourceRoutineId`, `DisplayName`, `StartOwn(..., name,
+routineId)` and `Complete(now, ownName)`; `HouseSetting.RoutinesOnFree = 7` (1 to 50) and `HouseSettings.RoutinesOnFree`;
+`HouseTierReader.HeldToFreeAsync`, which shares Progress's paid-plan read. Migration `20261119101410_WorkoutRoutines`:
+the two tables (`UX_WorkoutRoutines_OneNamePerClient` on the normalized name, places 1 to 40, sets 1 to 20, the
+library's exercise by a composite key, places deleted by cascade), the two columns, `CK_WorkoutExecutions_OwnName`, and
+T9b's guard with the routine's id frozen from the start and the name changed only by the finish of a workout of one's
+own; Down refuses once a routine is saved or a workout named. Routes: `GET /api/training/me/routines`
+(`WorkoutRoutinesView`: the routines in the order saved, each `WorkoutRoutineView` with `routineId`, `name`, `version`,
+`exercises` (`exerciseId`, `exerciseName`, `position`, `sets`, `inUse`) and `lastStartedOn`; then `limit`,
+`isFreeLimit` and `canSave`), `POST` `{ name, fromWorkoutId }` (200, the routine), `PUT /{routineId}` `{ version,
+name?, fromWorkoutId? }` (200, the routine), `DELETE /{routineId}` `{ version }` (204); `POST /me/workouts` takes
+`fromRoutineId`, and the finish an optional `name`. `OwnWorkoutView` carries `sourceRoutineId`, so the finish screen
+can compare the workout with its routine for "Update {name} to match", which is `PUT { fromWorkoutId }`. Every routine
+route answers 404 while the setting is empty. Seven lines added to section 3.
+
 ### T10b · Routines on screen
 
 **Fixes** V8, and the second review's row on the Free Training tab. Decision D9.
@@ -2719,6 +2738,44 @@ Rows add their lines here: the row, the question, what was built, the other way,
   workouts of one's own on screen; the row's builds do not name it, so it is not built: a workout of one's own
   keeps "Workout note", "Save note" and "Workout note added.". Recommendation: the owner decides; it is a small
   web change either way.
+- **T10a · who keeps routines, and who is held to Free's number.** The row says "for the house's trainees" and "on
+  Free". Built: every current client of the house who may start a workout of one's own (TRN-033), a client the
+  house's Coach invited too; Free's number holds for whoever the tier read puts on Free with no paid plan of the house
+  covering the day, as Free's Progress window reads it (PRG-015), and anyone else, a client on no tier too, keeps 50.
+  The other way: routines for self-directed trainees alone, or Free's number for anyone not on Pro+ or Max.
+  Recommendation: keep.
+- **T10a · the words the row did not give.** Built: `routine_name_taken`, "You already have a routine with this name.
+  Choose another name."; `routine_empty` at a start, "None of this routine's exercises is in the exercise library now,
+  so there is nothing to start.", and at a save, "That workout has no exercises in the exercise library now, so there
+  is nothing to save."; a program's workout `own_workout_only`, "Only a workout of your own can be saved as a
+  routine. A program's workout stays with its program.", and at the finish, "Only a workout of your own takes a name.
+  A program's workout keeps its session's name."; a running one `own_workout_not_finished`, "Finish this workout
+  before you save it as a routine."; under a paid plan, "You can keep 50 routines. Remove one to save another.";
+  Free's sentence for a number of one, "Free keeps 1 routine. Remove it to save another."; and the setting's, "Enter a
+  whole number of routines from 1 to 50, or leave it empty. Empty keeps routines switched off." The other way: other
+  words. Recommendation: keep; T10b shows the limit before a save, so the refusals should rarely be read.
+- **T10a · a name at the finish while routines are switched off.** The row's item 4 stands apart from the setting.
+  Built: the finish takes a name whatever the setting, since the name is the workout's own and needs no routine.
+  The other way: refuse or drop a name while the setting is empty. Recommendation: keep the server open, and let
+  T10b hide the field while routines are off, as its "none of this shows" says.
+- **T10a · what the routines read gives, and in what order.** The row asks the exercises' names, the set counts and
+  the day last started. Built: the routines in the order they were saved; each exercise under the library's name
+  now, with its sets and whether it is still in use (one taken out of the library stays listed and marked, and a
+  start leaves it out); the day a workout was last started from it, a discarded or removed one left out; and the
+  limit, whether it is Free's and whether another may be saved, so T10b can say "Free keeps 3 routines" before a
+  tap. The other way: the most recently started first. Recommendation: keep; T10b may order them on screen.
+- **T10a · a change that changes nothing, and a second delete.** Built: a rename or replacement that leaves the
+  routine as it stands writes nothing and answers 200 whatever version comes, as T9b's correction does; a delete is
+  a real one, so a second answers 404. The other way: a stale version refused even when nothing changes, and 204 for
+  a routine already gone. Recommendation: keep.
+- **T10a · the House page's words for the new setting.** The admin's House page words each setting from a typed map,
+  which needs `RoutinesOnFree` once T10b regenerates the API types; no row names its words. Built: nothing on screen
+  (server only); until then the page skips a setting it has no words for. Recommendation: T10b adds "Routines on
+  Free" with the setting's sentence.
+- **T10a · a closed account's routines.** Closing an account (CLI-027) does not name routines, which did not exist.
+  Built: they stay under the anonymised record with the workouts they were saved from, whose names repeat theirs,
+  and nobody reaches them again. The other way: the closing deletes them, as it deletes the declared allergens; the
+  names stay in the workouts all the same. CLI-027's kept list now names routines. Recommendation: keep.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

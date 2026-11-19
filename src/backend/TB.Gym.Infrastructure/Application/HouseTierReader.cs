@@ -103,6 +103,44 @@ internal sealed class HouseTierReader(
         CancellationToken cancellationToken) =>
         isSelfDirected && !await CoachedOnMaxAsync(clientProfileId, isSelfDirected: true, cancellationToken);
 
+    /// <summary>
+    /// Whether a client of the house is held to Free's limits today (PRG-015, TRN-036): on Free by the tier read, and no
+    /// plan of the house without a tier paid for covers <paramref name="houseToday"/>, since such a plan, a pack too,
+    /// leaves the tier read on Free though the trainee has paid. A client on no tier is not held.
+    /// </summary>
+    public async Task<bool> HeldToFreeAsync(
+        Guid clientProfileId,
+        DateOnly houseToday,
+        IReadOnlyList<FeatureAccessDecision>? decisions,
+        CancellationToken cancellationToken) =>
+        await TierAsync(clientProfileId, decisions, cancellationToken) == HouseTier.Free &&
+        !await UntieredPaidPlanGrantsAsync(clientProfileId, houseToday, cancellationToken);
+
+    /// <summary>
+    /// Whether a plan of the house with no tier, priced above nothing, active and paid in full, covers
+    /// <paramref name="today"/>: read as the tier read reads a plan (SUB-019), receipts against the price.
+    /// </summary>
+    internal Task<bool> UntieredPaidPlanGrantsAsync(
+        Guid clientProfileId,
+        DateOnly today,
+        CancellationToken cancellationToken) =>
+        dbContext.ClientEnrollments.AsNoTracking()
+            .Where(enrollment =>
+                enrollment.ClientProfileId == clientProfileId &&
+                enrollment.HouseTier == null &&
+                enrollment.Status == EnrollmentStatus.Active &&
+                enrollment.PriceAmount > 0m &&
+                enrollment.StartDate <= today &&
+                today < enrollment.EndDateExclusive)
+            .AnyAsync(
+                enrollment =>
+                    (dbContext.PaymentRecords
+                        .Where(payment =>
+                            payment.EnrollmentId == enrollment.Id &&
+                            payment.Operation == PaymentOperation.Receipt)
+                        .Sum(payment => (decimal?)payment.Amount) ?? 0m) >= enrollment.PriceAmount,
+                cancellationToken);
+
     private static bool Excluded(IReadOnlyList<FeatureAccessDecision> decisions) =>
         decisions.Any(decision => decision.Reason is
             FeatureAccessReason.MembershipInactive or

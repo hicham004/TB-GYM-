@@ -326,4 +326,11 @@ internal static class DatabaseConstraintNames
     /// <summary>The acknowledgement read path, abbreviated for the same reason.</summary>
     public const string RealtimeAcknowledgementsByConversation =
         "IX_RealtimeAcks_TenantId_ConversationId_AcknowledgedAtUtc";
+
+    /// <summary>
+    /// One routine per client and name, whatever its case or the spaces around it (TRN-036); a second save or a rename
+    /// to a name in use answers <c>routine_name_taken</c>.
+    /// </summary>
+    public const string OneRoutineNamePerClient =
+        "UX_WorkoutRoutines_OneNamePerClient";
 }

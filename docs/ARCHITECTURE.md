@@ -315,7 +315,7 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
   the person may not open now, and another client's workout (the set, substitution, finish, note, discard
   and read routes) answers 404, as a row that does not exist does; so does the client's own discarded
   workout (ADR 0042) on every route but discard, which answers 204 again, and their own removed one on every route
-  but remove (T9b). A client's own workout while their training is closed is still 403 with its reason,
+  but remove (T9b); so does another client's routine on its routes and on a start from it (T10a). A client's own workout while their training is closed is still 403 with its reason,
   and its read 200 with the reason and no workout.
   Search boxes match their words literally: `LikePattern` escapes `%`, `_` and `\` for `ILIKE` (SEC-10).
 - Failed API authorization returns 401 or 403, never an HTML redirect. The SPA reads a 401 from
@@ -852,6 +852,18 @@ removal columns, so none changed; records and last time are worked out on read, 
 T9c puts both on screen: the player's discard, and `/training/workouts/:workoutId` (`PastWorkoutPage`, a
 `GuardedSheets` host over T9a's read) for remove and correct; the four calls live in `OwnWorkoutApi`, out of the
 first download, and the menus follow the read's `actions`, which the server alone decides.
+
+T10a (TRN-036) adds routines to the Training module: `WorkoutRoutine` with its `WorkoutRoutineExercise` places, two
+tenant-owned tables (a client's names unique on a normalized column, positions 1 to 40, sets 1 to 20, the library's
+exercise by a composite key), written and read in `TrainingApplicationService.Routines.cs` behind the house trainee's
+check, the house's `RoutinesOnFree` setting read from Tenancy (`HouseReader`) and `HouseTierReader.HeldToFreeAsync`,
+which shares Progress's paid-plan read. A save counts and inserts under a per-trainee advisory lock
+(`/* workout-routines */`); a rename or replacement moves the routine's `MutationSequence`, so its `xmin` version moves
+with its places, and a delete is a real one, its places going by cascade. A workout of one's own gains `OwnName` and
+`SourceRoutineId` (no foreign key, since a routine is deleted outright): `protect_workout_execution()` freezes the
+routine's id from the start and lets the name change only in the update that sets a workout of one's own to
+`Completed`; a finished row was already compared whole. The reads that name a workout use `DisplayName`, or
+`OwnName ?? SessionNameSnapshot` in a projection. Server only: T10b regenerates the web client and puts it on screen.
 
 R2.5c adds one column and one endpoint: `identity."Users"."PreferredWeightUnit"` (`Kilogram` or
 `Pound`, default `Kilogram`, a database check) and `PUT /api/auth/me/weight-unit`, beside the personal

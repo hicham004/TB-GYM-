@@ -76,6 +76,13 @@ public enum HouseSetting
     /// (notes plan N9c5: built switched off); a booked Max plan holds a place until it ends.
     /// </summary>
     MaxPlaces = 6,
+
+    /// <summary>
+    /// How many routines a Free trainee keeps (TRN-036, the trainee fix plan's T10a, decision D9). Empty keeps routines
+    /// switched off: their routes answer as missing and nothing shows. Under a paid plan the ceiling is
+    /// <see cref="HouseSettingRule.MaximumRoutines"/>.
+    /// </summary>
+    RoutinesOnFree = 7,
 }
 
 /// <summary>What a setting's typed value comes to: the stored form, or why it is refused.</summary>
@@ -138,6 +145,15 @@ public static class HouseSettingRule
     public const string MaxPlacesRefusal =
         "Enter a whole number of places from 0 to 1,000, or leave it empty. Empty or 0 keeps Max closed.";
 
+    /// <summary>
+    /// The most routines anyone keeps, a paid plan's ceiling (TRN-036): Free's setting never passes it. The Training
+    /// module holds the same figure (<c>WorkoutRoutineRule.MaximumPerTrainee</c>), and a test keeps the two equal.
+    /// </summary>
+    public const int MaximumRoutines = 50;
+
+    public const string RoutinesOnFreeRefusal =
+        "Enter a whole number of routines from 1 to 50, or leave it empty. Empty keeps routines switched off.";
+
     public const string UnknownSettingRefusal = "Choose one of the house's settings.";
 
     /// <summary>The value as it is stored: trimmed, empty as none, a number without leading zeros.</summary>
@@ -163,6 +179,7 @@ public static class HouseSettingRule
                 WholeNumber(text, 1, MaximumMediaStorageGigabytes, MediaStorageGigabytesRefusal),
             HouseSetting.WhishNumber => WhishNumber(text),
             HouseSetting.MaxPlaces => WholeNumber(text, 0, MaximumMaxPlaces, MaxPlacesRefusal),
+            HouseSetting.RoutinesOnFree => WholeNumber(text, 1, MaximumRoutines, RoutinesOnFreeRefusal),
             _ => HouseSettingValue.Refused(UnknownSettingRefusal),
         };
     }
@@ -221,7 +238,8 @@ public sealed record HouseSettings(
     int? FreeProgressDays = null,
     int? MediaStorageGigabytes = null,
     string? WhishNumber = null,
-    int? MaxPlaces = null)
+    int? MaxPlaces = null,
+    int? RoutinesOnFree = null)
 {
     public static HouseSettings Empty { get; } = new(null, null);
 
@@ -238,7 +256,8 @@ public sealed record HouseSettings(
             HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.FreeProgressDays)),
             HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.MediaStorageGigabytes)),
             values.GetValueOrDefault(HouseSetting.WhishNumber),
-            HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.MaxPlaces)));
+            HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.MaxPlaces)),
+            HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.RoutinesOnFree)));
     }
 }
 

@@ -12756,6 +12756,10 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<int>("MutationSequence")
                         .HasColumnType("integer");
 
+                    b.Property<string>("OwnName")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<long>("PrescriptionVersionSnapshot")
                         .HasColumnType("bigint");
 
@@ -12776,6 +12780,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
+
+                    b.Property<Guid?>("SourceRoutineId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("StartedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -12828,6 +12835,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_WorkoutExecutions_CompletedState", "\"Status\" <> 'Completed' OR \"CompletedAtUtc\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_WorkoutExecutions_MutationSequence", "\"MutationSequence\" >= 0");
+
+                            t.HasCheckConstraint("CK_WorkoutExecutions_OwnName", "(\"TrainingSessionId\" IS NULL OR (\"OwnName\" IS NULL AND \"SourceRoutineId\" IS NULL)) AND (\"OwnName\" IS NULL OR (char_length(\"OwnName\") BETWEEN 1 AND 60 AND \"OwnName\" = btrim(\"OwnName\")))");
 
                             t.HasCheckConstraint("CK_WorkoutExecutions_OwnWorkoutDay", "\"TrainingSessionId\" IS NOT NULL OR \"StartedOn\" = \"ScheduledDateSnapshot\"");
 
@@ -13088,6 +13097,127 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "WorkoutExecutionId", "CreatedAtUtc");
 
                     b.ToTable("WorkoutNotes", "training");
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutRoutine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MutationSequence")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ClientProfileId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WorkoutRoutines_OneNamePerClient");
+
+                    b.ToTable("WorkoutRoutines", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkoutRoutines_MutationSequence", "\"MutationSequence\" >= 0");
+
+                            t.HasCheckConstraint("CK_WorkoutRoutines_Name", "char_length(\"Name\") BETWEEN 1 AND 60 AND \"Name\" = btrim(\"Name\") AND \"NormalizedName\" <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutRoutineExercise", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ExerciseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RoutineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SetCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "ExerciseId");
+
+                    b.HasIndex("TenantId", "RoutineId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("WorkoutRoutineExercises", "training", t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkoutRoutineExercises_Position", "\"Position\" BETWEEN 1 AND 40");
+
+                            t.HasCheckConstraint("CK_WorkoutRoutineExercises_SetCount", "\"SetCount\" BETWEEN 1 AND 20");
+                        });
                 });
 
             modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutSetCorrection", b =>
@@ -15869,6 +15999,33 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutRoutine", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Clients.ClientProfile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClientProfileId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutRoutineExercise", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.ExerciseLibrary.Exercise", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExerciseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TB.Gym.Modules.Training.WorkoutRoutine", null)
+                        .WithMany("Exercises")
+                        .HasForeignKey("TenantId", "RoutineId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutSetCorrection", b =>
                 {
                     b.HasOne("TB.Gym.Modules.Training.WorkoutExecution", null)
@@ -16063,6 +16220,11 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Navigation("Media");
 
                     b.Navigation("Sets");
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutRoutine", b =>
+                {
+                    b.Navigation("Exercises");
                 });
 #pragma warning restore 612, 618
         }
