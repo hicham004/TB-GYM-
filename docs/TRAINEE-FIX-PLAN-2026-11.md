@@ -55,7 +55,7 @@ runner passes over them, and the owner opens a group by saying so.
 | T5a | The player's basics · logging: the set above, ✓ with nothing typed, a far-off weight, the empty player, landing, one accent, the finish screen | Split from T5 by its chat (2026-11-18): items 1 to 7. Items 8 to 15 are T5b's. | Done · 2026-11-18 · 1e617be; four lines added to section 3 |
 | T5b | The player's basics · on every phone: the screen reader's line, the wake lock, a logged set's unit, the swipe, the finish question, ×, touch sizes, the boxes' limits | Split from T5 by its chat (2026-11-18): items 8 to 15. | Done · 2026-11-18 · 3eb0af8; four lines added to section 3 |
 | T6 | Small fixes on Today, the picker, the library and Progress | | Done · 2026-11-19 · 547422d; four lines added to section 3 |
-| T7 | Instructions where the lifting happens | | Open |
+| T7 | Instructions where the lifting happens | | Done · 2026-11-19 · 5af25ee; four lines added to section 3 |
 | T8 | The day a workout was done, and what comes next | The lead's call: every coaching space shows the day a late session was really done. | Open |
 | T9a | Own workouts: discard, and a past workout's page · the server | D5: a trainee may discard, correct and remove a workout of their own. Nothing is erased. | Open |
 | T9b | Own workouts: remove and correct · the server | D5. A program's workout stays frozen. | Open |
