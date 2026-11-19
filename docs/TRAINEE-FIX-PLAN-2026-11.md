@@ -57,7 +57,7 @@ runner passes over them, and the owner opens a group by saying so.
 | T6 | Small fixes on Today, the picker, the library and Progress | | Done · 2026-11-19 · 547422d; four lines added to section 3 |
 | T7 | Instructions where the lifting happens | | Done · 2026-11-19 · 5af25ee; four lines added to section 3 |
 | T8 | The day a workout was done, and what comes next | The lead's call: every coaching space shows the day a late session was really done. | Done · 2026-11-19 · 207c0c3; five lines added to section 3 |
-| T9a | Own workouts: discard, and a past workout's page · the server | D5: a trainee may discard, correct and remove a workout of their own. Nothing is erased. | Open |
+| T9a | Own workouts: discard, and a past workout's page · the server | D5: a trainee may discard, correct and remove a workout of their own. Nothing is erased. | Done · 2026-11-19 · 8ab1ada; four lines added to section 3 |
 | T9b | Own workouts: remove and correct · the server | D5. A program's workout stays frozen. | Open |
 | T9c | Own workouts: discard, remove, correct · on screen | | Open |
 | T10a | Routines · the server | D9: three saved routines on Free. The number is a house setting. | Open |
