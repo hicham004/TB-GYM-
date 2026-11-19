@@ -38,6 +38,8 @@ resets (the owner, 2026-10-12: Fable first, then Opus 5.5). When no other model 
 -OnWeeklyLimit wait (the owner, 2026-10-29: "use it all, then carry on") waits for the reset
 and resumes the chat; -OnWeeklyLimit stop ends the run instead. Claude Code's --fallback-model
 does the same for a model that is overloaded or unavailable. A STOP file ends any wait.
+A chat that loses the network ("Can't reach the API server", a DNS or connection error) is resumed
+as soon as the API's host answers again, looked for every minute for up to 24 hours (2026-11-19).
 A chat whose usage window is rejected until after its deadline is stopped at its limit result,
 or once it is quiet for 10 minutes or past the deadline, so that wait takes over: N10c's chat
 waited on its own servers past the weekly limit, the laptop slept, and StepHours ended the run
@@ -125,6 +127,14 @@ $script:exhaustedUntil = @{}
 $script:pushStop = $false
 # A chat whose usage window is rejected past its deadline and that writes nothing this long is stopped for the limit wait.
 $script:limitQuietMinutes = 10
+# What Claude Code says when the network is gone rather than the API busy: such a chat is resumed as soon
+# as the API's host answers again. On 2026-11-19 a power cut took the router down for 17 minutes, T10a's
+# chat gave up on "Can't reach the API server ... (ENOTFOUND)", nothing here counted that as passing, and
+# the run stood still until the owner looked, three and a half hours later.
+# The sentences and codes are Claude Code 2.1.327's own, read from its program file.
+$script:connectionLossPattern = '(?i)reach the API server|unable to connect to API|no internet route|connection refused|connect through your proxy|check your (internet|connection)|ENOTFOUND|EAI_AGAIN|FailedToOpenSocket|ENETUNREACH|ENETDOWN|EHOSTUNREACH|EHOSTDOWN|ECONN|EPIPE|ETIMEDOUT|ConnectionClosed|ConnectionRefused|ERR_SOCKET_CLOSED|UND_ERR_SOCKET|ERR_PROXY_TUNNEL|getaddrinfo|connection error|fetch failed|socket hang up|network (error|is unreachable|connection)'
+# The longest the runner waits for the API's host to answer before it stops the run.
+$script:connectionWaitHours = 24
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $gateSign = [char]::ConvertFromUtf32(0x1F6A6)
 [IO.Directory]::CreateDirectory($logDir) | Out-Null
@@ -454,9 +464,9 @@ $pushNote = 'the runner pushes the branch once your step ends Done, and CI runs 
 if ($NoPush) { $pushNote = 'the owner pushes' }
 $stepPrompt = ($planPrompts[$Plan] + "`n" + $sharedRules).Replace('<<PUSH>>', $pushNote)
 
-$resumePrompt = 'The run stopped ({0}). Servers you started may still be running, and test runs you started have ended. Carry on with step {1} from where you stopped. The unattended-run rules in the first message still apply.'
+$resumePrompt = 'The run stopped ({0}). Servers you started may still be running, and test runs you started have ended. An agent or workflow that was running then may have ended with an error instead of its findings: read what it left before relying on it, and run again what did not finish. Carry on with step {1} from where you stopped. The unattended-run rules in the first message still apply.'
 # For -ResumeSession: hours may have passed since the chat stopped, and its runner has exited.
-$stoppedResumePrompt = 'A usage limit or the owner stopped this chat and ended that run of the runner. A new run resumes you now, so the clock has moved on: read it before a backend test run. Servers you started may still be running, test runs you started have ended, and other commits may have reached main. Uncommitted changes another session made in files outside your step may have been set aside since: commit only your own files. Carry on with step {0} from where you stopped. The unattended-run rules in the first message still apply.'
+$stoppedResumePrompt = 'A usage limit, a lost connection or the owner stopped this chat and ended that run of the runner. A new run resumes you now, so the clock has moved on: read it before a backend test run. Servers you started may still be running, test runs you started have ended, and other commits may have reached main. An agent or workflow that was running then may have ended with an error instead of its findings: read what it left before relying on it, and run again what did not finish. Uncommitted changes another session made in files outside your step may have been set aside since: commit only your own files. Carry on with step {0} from where you stopped. The unattended-run rules in the first message still apply.'
 # After -OnWeeklyLimit wait: the same run waited, possibly for days, while the chat was stopped.
 $weeklyResumePrompt = 'A weekly usage limit stopped this chat, and the runner waited for it to reset, so the clock has moved on: read it before a backend test run. Servers you started may still be running, and test runs you started have ended. Carry on with step {0} from where you stopped. The unattended-run rules in the first message still apply.'
 # A resumed chat runs in a new process: name ultracode again, as the notes and trainee plans' first message does.
@@ -919,7 +929,50 @@ function Test-Retryable($Run) {
     if ((Get-Field $Run.RateLimit 'status') -eq 'rejected') { return $true }
     if ($null -eq $Run.Result) { return $false }
     if (-not (Get-Field $Run.Result 'is_error')) { return $false }
-    return (Get-ResultText $Run) -match '(?i)usage limit|limit reached|hit your limit|reached your [\w .-]*limit|resets|overloaded|rate.?limit|\b(429|500|502|503|504|529)\b|timed? ?out|ECONN|attention required'
+    $text = Get-ResultText $Run
+    if ($text -match $script:connectionLossPattern) { return $true }
+    return $text -match '(?i)usage limit|limit reached|hit your limit|reached your [\w .-]*limit|resets|overloaded|rate.?limit|\b(429|500|502|503|504|529)\b|timed? ?out|ECONN|attention required'
+}
+
+# True when the chat's last turn failed because the network was gone, with no usage limit in play.
+function Test-ConnectionLoss($Run) {
+    if ($Run.Stopped -or $null -eq $Run.Result) { return $false }
+    if (-not (Get-Field $Run.Result 'is_error')) { return $false }
+    if ((Get-Field $Run.RateLimit 'status') -eq 'rejected') { return $false }
+    return (Get-ResultText $Run) -match $script:connectionLossPattern
+}
+
+# True when the host Claude Code calls (or the proxy it goes through) takes a connection: enough to tell a
+# dead network from a live one.
+function Test-ApiReachable {
+    $address = [uri]'https://api.anthropic.com'
+    foreach ($setting in $env:HTTPS_PROXY, $env:ANTHROPIC_BASE_URL) {
+        $custom = $null
+        if ($setting -and [uri]::TryCreate($setting, [UriKind]::Absolute, [ref]$custom)) { $address = $custom; break }
+    }
+    $client = New-Object Net.Sockets.TcpClient
+    try {
+        $attempt = $client.BeginConnect($address.Host, $address.Port, $null, $null)
+        if (-not $attempt.AsyncWaitHandle.WaitOne(10000)) { return $false }
+        $client.EndConnect($attempt)
+        return $client.Connected
+    }
+    catch { return $false }
+    finally { $client.Close() }
+}
+
+# After a chat lost the connection: looks every minute until the API's host answers twice running (a
+# router coming back flaps). False when the STOP file appears or $Hours have passed.
+function Wait-ForApi([double]$Hours = $script:connectionWaitHours, [int]$EverySeconds = 60) {
+    $until = (Get-Date).AddHours($Hours)
+    $answers = 0
+    while ((Get-Date) -lt $until) {
+        if (Test-Path $stopFile) { return $false }
+        if (Test-ApiReachable) { $answers++ } else { $answers = 0 }
+        if ($answers -ge 2) { return $true }
+        Start-Sleep -Seconds $EverySeconds
+    }
+    return $false
 }
 
 # The epoch second the chat's usage window resets, when its last rate-limit event or result says.
@@ -1088,6 +1141,18 @@ function Invoke-Step($Row, [string]$ResumeId = '', [string]$FirstPrompt = '') {
             }
             $run.Stopped = 'the usage limit of {0} resets {1}, more than 12 hours away' -f $stepModel, $resetText
             break
+        }
+        if (Test-ConnectionLoss $run) {
+            # The network, not a limit: carry on once the API answers, not half an hour later.
+            Write-Note ('The chat lost the connection ("{0}"). Resuming it once the API answers ({1} of {2}).' -f $reason, $waits, $MaxLimitWaits)
+            if (-not (Wait-ForApi)) {
+                $run.Stopped = 'the API did not answer for {0} hours' -f $script:connectionWaitHours
+                if (Test-Path $stopFile) { $run.Stopped = 'the STOP file ended the wait for the connection' }
+                break
+            }
+            Write-Note 'The API answers again.'
+            $run = Invoke-Chat -Prompt $prompt -Name $name -WorkDir $repositoryRoot -LogPath $log -ResumeId $run.SessionId -ChatModel $stepModel
+            continue
         }
         Write-Note ('The chat stopped on "{0}". Resuming it at {1:HH:mm} ({2} of {3}).' -f $reason, (Get-Date).AddSeconds($delay), $waits, $MaxLimitWaits)
         if (-not (Wait-UnlessStopped $delay)) { $run.Stopped = 'the STOP file ended the wait for the usage limit'; break }
