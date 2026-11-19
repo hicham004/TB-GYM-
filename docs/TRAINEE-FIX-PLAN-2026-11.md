@@ -62,7 +62,7 @@ runner passes over them, and the owner opens a group by saying so.
 | T9c | Own workouts: discard, remove, correct · on screen | | Done · 2026-11-19 · 1b69d78; seven lines added to section 3 |
 | T10a | Routines · the server | D9: three saved routines on Free. The number is a house setting. | Done · 2026-11-19 · f7c0821; seven lines added to section 3 |
 | T10b | Routines · on screen | | Done · 2026-11-19 · 72560c1; seven lines added to section 3 |
-| T11a | Exercises of one's own · the server: the owner's rows kept out of every other read, the four routes, the cap, where they count, the pool searched by name | Split from T11 by its chat (2026-11-19): items 1 to 4 and 6. D4: private, up to seven. The number is a house setting. | Open |
+| T11a | Exercises of one's own · the server: the owner's rows kept out of every other read, the four routes, the cap, where they count, the pool searched by name | Split from T11 by its chat (2026-11-19): items 1 to 4 and 6. D4: private, up to seven. The number is a house setting. | Done · 2026-11-19 · 219870b; seven lines added to section 3 |
 | T11b | Exercises of one's own · on screen: the picker's "Your exercises" and its sheet, the library page, the House page's words | Split from T11 by its chat (2026-11-19): item 5 and the small details' screens. D4. | Open |
 | T12a | Records by strength · the server | D10: "PR" is the strongest set by estimated one-rep max, all-time. "Heaviest weight" is its own mark. The estimate's number is hidden on Free. | Open |
 | T12b | Records by strength · on screen | D10. Changes coaches' screens too. | Open |
