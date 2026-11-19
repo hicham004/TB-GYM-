@@ -5,8 +5,8 @@ namespace TB.Gym.Infrastructure.Application;
 
 /// <summary>
 /// A past workout's page (the trainee fix plan's T9a, ADR 0042): one of the signed-in client's workouts, running or
-/// finished, a program's or one of their own, with its summary and what they may do with it now. It reuses the
-/// player's reads, so the page shows what the player showed.
+/// finished, a program's or one of their own, with its summary and what they may do with it now (T9b adds remove and
+/// correct). It reuses the player's reads, so the page shows what the player showed.
 /// </summary>
 internal sealed partial class TrainingApplicationService
 {
@@ -15,7 +15,7 @@ internal sealed partial class TrainingApplicationService
         int notesSkip,
         CancellationToken cancellationToken)
     {
-        // Another person's, another workspace's (the tenant filter) and a discarded one answer as missing alike.
+        // Another person's, another workspace's (the tenant filter) and a discarded or removed one answer as missing alike.
         var client = await FindSelfClientAsync(cancellationToken);
         var execution = client is null
             ? null
@@ -54,7 +54,8 @@ internal sealed partial class TrainingApplicationService
                 execution.StartedOn,
                 null,
                 summary,
-                new ClientWorkoutActionsView(running, running, running, false, false),
+                // Running, it is logged, finished or discarded; finished, it is removed or its logged sets corrected (T9b).
+                new ClientWorkoutActionsView(running, running, running, !running, !running),
                 hasMoreNotes ? skip + WorkoutNote.NewestRead : null);
         }
 

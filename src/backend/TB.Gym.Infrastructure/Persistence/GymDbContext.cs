@@ -217,6 +217,8 @@ public sealed partial class GymDbContext(
 
     public DbSet<WorkoutSetPerformance> WorkoutSetPerformances => Set<WorkoutSetPerformance>();
 
+    public DbSet<WorkoutSetCorrection> WorkoutSetCorrections => Set<WorkoutSetCorrection>();
+
     public DbSet<WorkoutNote> WorkoutNotes => Set<WorkoutNote>();
 
     public DbSet<ProgressionApplication> ProgressionApplications => Set<ProgressionApplication>();
@@ -1121,6 +1123,12 @@ public sealed partial class GymDbContext(
         if (ChangeTracker.Entries<EnrollmentStatusChange>().Any(item => item.State != EntityState.Unchanged))
         {
             throw new InvalidOperationException("Enrollment history is written by the database, never by the application.");
+        }
+
+        // A set's old numbers are kept by its own trigger when it is corrected (ADR 0042), never written here.
+        if (ChangeTracker.Entries<WorkoutSetCorrection>().Any(item => item.State != EntityState.Unchanged))
+        {
+            throw new InvalidOperationException("Set corrections are written by the database, never by the application.");
         }
 
         if (ChangeTracker.Entries<WorkspaceDiscount>().Any(item => item.State == EntityState.Deleted))

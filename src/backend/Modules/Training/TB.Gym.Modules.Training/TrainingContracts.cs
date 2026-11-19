@@ -303,8 +303,28 @@ public interface ITrainingApplicationService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Removes the client's finished workout of their own (ADR 0042, the trainee fix plan's T9b): out of their record,
+    /// its rows kept. Success again once it is removed.
+    /// </summary>
+    Task<TrainingCommandResult> RemoveOwnWorkoutAsync(
+        Guid workoutExecutionId,
+        OwnWorkoutChangeRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Corrects a logged set of the client's finished workout of their own (ADR 0042, T9b): its four actual values are
+    /// replaced and the database keeps the old ones. Success carries the workout's page read again
+    /// (<see cref="TrainingCommandResult.WorkoutDetail"/>); numbers that already stand write nothing.
+    /// </summary>
+    Task<TrainingCommandResult> CorrectOwnWorkoutSetAsync(
+        Guid workoutExecutionId,
+        Guid setPerformanceId,
+        CorrectWorkoutSetRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// One of the signed-in client's workouts, running or finished (the trainee fix plan's T9a); null for another
-    /// person's, another workspace's or a discarded one.
+    /// person's, another workspace's or a discarded or removed one.
     /// </summary>
     Task<ClientWorkoutDetailResult?> GetMyWorkoutAsync(
         Guid workoutExecutionId,
@@ -1182,7 +1202,8 @@ public sealed record ClientWorkoutDetailResult(
 /// <summary>
 /// What the client may do with a workout now (ADR 0042): a coach's client reads theirs only, so every action is false
 /// for them; in the house a running workout is logged and finished, a program's whose plan has closed only finished,
-/// and only a running workout of one's own is discarded. Remove and correct come with the trainee fix plan's T9b.
+/// only a running workout of one's own is discarded, and only a finished workout of one's own is removed or has its
+/// logged sets corrected (the trainee fix plan's T9b).
 /// </summary>
 public sealed record ClientWorkoutActionsView(
     bool CanLog,
@@ -1625,6 +1646,20 @@ public sealed record AddOwnWorkoutExerciseRequest(Guid ExerciseId, uint Version)
 public sealed record OwnWorkoutChangeRequest(uint Version);
 
 /// <summary>
+/// A logged set's four actual values, all of them, as they should have been (ADR 0042, T9b): what is not sent is
+/// cleared, so a page that changes only the weight sends the reps and effort back as they stand. RPE or RIR, never
+/// both (TRN-016's limits).
+/// </summary>
+/// <param name="Version">The workout's version as last read (its page's <c>own.version</c>).</param>
+public sealed record CorrectWorkoutSetRequest(
+    int? Repetitions,
+    decimal? Load,
+    TrainingLoadUnit? LoadUnit,
+    decimal? Rpe,
+    decimal? Rir,
+    uint Version);
+
+/// <summary>
 /// A workout of one's own as its player reads it (TRN-033, notes plan N9b2): the exercises from the house's pool in
 /// their order, each set as it was typed, and nothing prescribed.
 /// </summary>
@@ -1660,6 +1695,10 @@ public sealed record OwnWorkoutExerciseView(
     IReadOnlyList<OwnWorkoutSetView> Sets,
     string? Instructions = null);
 
+/// <param name="IsCorrected">
+/// The set was corrected after its workout was finished (ADR 0042, T9b), so its page can say so; false on a running
+/// workout.
+/// </param>
 public sealed record OwnWorkoutSetView(
     Guid PerformanceId,
     int Position,
@@ -1669,7 +1708,8 @@ public sealed record OwnWorkoutSetView(
     decimal? ActualRpe,
     decimal? ActualRir,
     bool IsCompleted,
-    string? ClientNote);
+    string? ClientNote,
+    bool IsCorrected = false);
 
 public sealed record AddWorkoutNoteRequest(Guid? ExercisePerformanceId, string Text);
 
@@ -1722,7 +1762,8 @@ public sealed record TrainingCommandResult(
     LiftWeightsAppliedView? LiftWeights = null,
     OwnWorkoutView? OwnWorkout = null,
     HouseProgramListingView? HouseListing = null,
-    HouseProgramStartedView? HouseProgramStarted = null);
+    HouseProgramStartedView? HouseProgramStarted = null,
+    ClientWorkoutDetailResult? WorkoutDetail = null);
 
 public enum TrainingCommandStatus
 {

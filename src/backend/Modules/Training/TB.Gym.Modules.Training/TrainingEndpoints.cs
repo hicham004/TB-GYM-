@@ -877,6 +877,46 @@ public static class TrainingEndpoints
         .Produces(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // A finished workout of one's own leaves the record, its rows kept (ADR 0042, the trainee fix plan's T9b).
+        client.MapPost("/workouts/{workoutExecutionId:guid}/remove", async (
+            Guid workoutExecutionId,
+            OwnWorkoutChangeRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            var result = await service.RemoveOwnWorkoutAsync(workoutExecutionId, request, cancellationToken);
+            return result.Status == TrainingCommandStatus.Success ? Results.NoContent() : ToResult(result);
+        })
+        .WithName("RemoveMyOwnWorkout")
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // A logged set of a finished workout of one's own corrected, its old numbers kept (ADR 0042, T9b).
+        client.MapPut("/workouts/{workoutExecutionId:guid}/sets/{setPerformanceId:guid}/correction", async (
+            Guid workoutExecutionId,
+            Guid setPerformanceId,
+            CorrectWorkoutSetRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.CorrectOwnWorkoutSetAsync(
+                workoutExecutionId, setPerformanceId, request, cancellationToken));
+        })
+        .WithName("CorrectMyOwnWorkoutSet")
+        .Produces<ClientWorkoutDetailResult>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
         // One of the client's workouts, running or finished, with what they may do with it now (the trainee fix plan's T9a).
         client.MapGet("/workouts/{workoutExecutionId:guid}", async (
             Guid workoutExecutionId,
@@ -1024,6 +1064,7 @@ public static class TrainingEndpoints
                 (object?)result.OwnWorkout ??
                 (object?)result.HouseListing ??
                 (object?)result.HouseProgramStarted ??
+                (object?)result.WorkoutDetail ??
                 result.WorkoutExecution),
             TrainingCommandStatus.NotFound => Results.NotFound(),
             TrainingCommandStatus.Forbidden => Results.Forbid(),

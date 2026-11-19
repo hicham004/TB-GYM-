@@ -317,14 +317,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(new ClientWorkoutActionsView(true, true, true, false, false), running.Actions);
         Assert.AreEqual((2, 3), (running.Summary!.CompletedSetCount, running.Summary.TotalSetCount));
 
-        // Finished: the finish screen's summary, and nothing left to do with it in this row.
+        // Finished: the finish screen's summary; it is removed or its sets corrected now (T9b), no longer logged.
         RequiredTestClock.Advance(TimeSpan.FromMinutes(42));
         var finish = await N9b2AFinishAsync(client, workout.WorkoutExecutionId, workout.Version);
         await AssertStatusAsync(finish, HttpStatusCode.OK);
         var summary = (await ReadSlicePayloadAsync<WorkoutExecutionView>(finish)).FinishSummary!;
         var finished = await ReadSliceAsync<ClientWorkoutDetailResult>(client, $"{N9b2AWorkoutsUrl}/{workout.WorkoutExecutionId}");
         Assert.AreEqual(WorkoutExecutionStatus.Completed, finished.Own!.Status);
-        Assert.AreEqual(ClientWorkoutActionsView.None, finished.Actions);
+        Assert.AreEqual(new ClientWorkoutActionsView(false, false, false, true, true), finished.Actions);
         Assert.AreEqual(
             (summary.DurationSeconds, summary.CompletedSetCount, summary.TotalSetCount),
             (finished.Summary!.DurationSeconds, finished.Summary.CompletedSetCount, finished.Summary.TotalSetCount));

@@ -36,14 +36,20 @@ public static class OwnWorkoutRule
 }
 
 /// <summary>
-/// A workout of one's own refused a change (TRN-033): the workout is a program's, a limit is reached, or the set is not
-/// its exercise's last.
+/// A workout of one's own refused a change (TRN-033): the workout is a program's, a limit is reached, the set is not
+/// its exercise's last, or (ADR 0042) the workout is not finished yet or the set was never logged.
 /// </summary>
 public sealed class OwnWorkoutConflictException(string code, string message) : InvalidOperationException(message)
 {
     public const string NotOwnCode = "own_workout_only";
     public const string LimitCode = "own_workout_limit";
     public const string NotLastSetCode = "own_workout_not_last_set";
+
+    /// <summary>A workout of one's own still running is changed in the player, or discarded; never removed (T9b).</summary>
+    public const string NotFinishedCode = "own_workout_not_finished";
+
+    /// <summary>A set never ticked done holds nothing logged, so there is nothing to correct (T9b).</summary>
+    public const string SetNotLoggedCode = "set_not_logged";
 
     /// <summary>What a program's workout answers when an exercise or set is added to it or taken from it.</summary>
     public const string NotOwnMessage =
@@ -52,6 +58,25 @@ public sealed class OwnWorkoutConflictException(string code, string message) : I
     /// <summary>What a program's workout answers when it is asked to be discarded (ADR 0042): it is finished instead.</summary>
     public const string NotOwnDiscardMessage =
         "Only a workout of your own can be discarded. Finish a program's workout with what you logged.";
+
+    /// <summary>What a program's workout answers when it is asked to be removed (ADR 0042, T9b): it stays.</summary>
+    public const string NotOwnRemoveMessage =
+        "Only a workout of your own can be removed. A program's workout stays in your history.";
+
+    /// <summary>What a program's workout answers when one of its sets is to be corrected (ADR 0042, T9b).</summary>
+    public const string NotOwnCorrectMessage =
+        "Only a set in a workout of your own can be corrected. A program's workout stays as you logged it.";
+
+    /// <summary>What a workout of one's own still running answers when it is asked to be removed (T9b).</summary>
+    public const string NotFinishedRemoveMessage =
+        "Only a finished workout can be removed. Discard a workout you are still doing.";
+
+    /// <summary>What a workout of one's own still running answers when a set is to be corrected (T9b).</summary>
+    public const string NotFinishedCorrectMessage =
+        "This workout isn't finished yet. Change the set in the workout itself.";
+
+    /// <summary>What a set never ticked done answers when it is to be corrected (T9b).</summary>
+    public const string SetNotLoggedMessage = "Only a set you logged can be corrected.";
 
     public string Code { get; } = code;
 }

@@ -82,7 +82,10 @@ copy (ADR 0040: a rollback is a forward fix).
 Amended 19 Nov 2026 (trainee fix plan T9a, TRN-008, ADR 0042): a workout of one's own still running may
 be discarded, a third status `Discarded` with who and when, which the workout guard allows from no other
 status and on no program's workout, and after which every workout row, child row and note is frozen. A
-workout row is still never deleted.
+workout row is still never deleted. Amended the same day by T9b: a finished workout of one's own may be removed
+(`Voided`, with who and when, its finish kept) and a ticked set of one corrected in its four actual values, the old
+ones kept in an append-only table by the set's trigger; this ADR's "completion corrections" are those, for a workout
+of one's own alone. A program's finished workout stays immutable.
 
 Strength max observations are append-only and distinguish tested 1RM, estimated 1RM, and
 coach working max, with date, unit, source, method key/version, and evidence reference. Every

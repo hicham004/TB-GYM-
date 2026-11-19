@@ -497,15 +497,17 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_WorkoutExecutions_OwnWorkoutDay",
                     "\"TrainingSessionId\" IS NOT NULL OR \"StartedOn\" = \"ScheduledDateSnapshot\"");
-                // A workout is in progress, finished, or discarded by its client (ADR 0042).
+                // A workout is in progress, finished, discarded by its client before it was finished, or removed by
+                // them after (ADR 0042).
                 table.HasCheckConstraint(
                     "CK_WorkoutExecutions_Status",
-                    "\"Status\" IN ('InProgress', 'Completed', 'Discarded')");
+                    "\"Status\" IN ('InProgress', 'Completed', 'Discarded', 'Voided')");
                 // Who took a workout out of the record, and when, are set exactly when it is out, and only on a workout
-                // of one's own: a program's workout is never removed (ADR 0042). A discarded one was never finished.
+                // of one's own: a program's workout is never removed (ADR 0042). A discarded one was never finished; a
+                // removed one was, and keeps when.
                 table.HasCheckConstraint(
                     "CK_WorkoutExecutions_Removal",
-                    "(\"Status\" = 'Discarded') = (\"RemovedAtUtc\" IS NOT NULL) AND (\"RemovedAtUtc\" IS NULL) = (\"RemovedByUserId\" IS NULL) AND (\"RemovedAtUtc\" IS NULL OR \"TrainingSessionId\" IS NULL) AND (\"Status\" <> 'Discarded' OR \"CompletedAtUtc\" IS NULL)");
+                    "(\"Status\" IN ('Discarded', 'Voided')) = (\"RemovedAtUtc\" IS NOT NULL) AND (\"RemovedAtUtc\" IS NULL) = (\"RemovedByUserId\" IS NULL) AND (\"RemovedAtUtc\" IS NULL OR \"TrainingSessionId\" IS NULL) AND (\"Status\" <> 'Discarded' OR \"CompletedAtUtc\" IS NULL) AND (\"Status\" <> 'Voided' OR \"CompletedAtUtc\" IS NOT NULL)");
             });
             ConfigureTenantEntity(entity);
         });
@@ -610,6 +612,29 @@ public sealed partial class GymDbContext
                     "CK_WorkoutSetPerformances_OwnHasNothingPrescribed",
                     "\"SetPrescriptionId\" IS NOT NULL OR (\"PrescribedRepetitionsMinimum\" IS NULL AND \"PrescribedRepetitionsMaximum\" IS NULL AND \"PrescribedLoad\" IS NULL AND \"PrescribedLoadUnit\" IS NULL AND \"LoadStrategySnapshot\" IS NULL AND \"PrescribedLoadStep\" IS NULL AND \"PrescribedTargetRpe\" IS NULL AND \"PrescribedRestSeconds\" IS NULL AND \"PrescribedTempo\" IS NULL AND \"CoachNotesSnapshot\" IS NULL AND \"CalculationStrategyKeySnapshot\" IS NULL AND \"CalculationStrategyVersionSnapshot\" IS NULL AND \"UnroundedRecommendedLoadSnapshot\" IS NULL)");
             });
+            ConfigureTenantEntity(entity);
+        });
+
+        // What a logged set held before each correction (ADR 0042, T9b): written by the set's own trigger, append-only.
+        builder.Entity<WorkoutSetCorrection>(entity =>
+        {
+            entity.ToTable("WorkoutSetCorrections", "training");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.PreviousLoad).HasPrecision(8, 3);
+            entity.Property(item => item.PreviousLoadUnit).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.PreviousRpe).HasPrecision(3, 1);
+            entity.HasIndex(item => new { item.TenantId, item.WorkoutSetPerformanceId, item.CorrectedAtUtc });
+            entity.HasIndex(item => new { item.TenantId, item.WorkoutExecutionId });
+            entity.HasOne<WorkoutExecution>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.WorkoutExecutionId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<WorkoutSetPerformance>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.WorkoutSetPerformanceId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
             ConfigureTenantEntity(entity);
         });
 

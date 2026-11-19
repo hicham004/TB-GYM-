@@ -335,9 +335,12 @@ internal sealed partial class TrainingApplicationService
             return NotFound();
         }
 
-        if (execution.Status == WorkoutExecutionStatus.Discarded)
+        // Asked again it answers as done; a removed one (T9b) is out of the record and answers as missing.
+        if (execution.IsRemoved)
         {
-            return new TrainingCommandResult(TrainingCommandStatus.Success);
+            return execution.Status == WorkoutExecutionStatus.Discarded
+                ? new TrainingCommandResult(TrainingCommandStatus.Success)
+                : NotFound();
         }
 
         if (!(await GetTrainingAccessAsync(client.Id, cancellationToken)).IsAllowed)
@@ -372,10 +375,152 @@ internal sealed partial class TrainingApplicationService
         return new TrainingCommandResult(TrainingCommandStatus.Success);
     }
 
-    private async Task<bool> DiscardedMeanwhileAsync(Guid workoutExecutionId, CancellationToken cancellationToken) =>
+    private Task<bool> DiscardedMeanwhileAsync(Guid workoutExecutionId, CancellationToken cancellationToken) =>
+        HasStatusAsync(workoutExecutionId, WorkoutExecutionStatus.Discarded, cancellationToken);
+
+    private async Task<bool> HasStatusAsync(
+        Guid workoutExecutionId,
+        WorkoutExecutionStatus status,
+        CancellationToken cancellationToken) =>
         await dbContext.WorkoutExecutions.AsNoTracking().AnyAsync(
-            item => item.Id == workoutExecutionId && item.Status == WorkoutExecutionStatus.Discarded,
+            item => item.Id == workoutExecutionId && item.Status == status,
             cancellationToken);
+
+    /// <summary>
+    /// Removes the client's finished workout of their own (TRN-008, ADR 0042, decision D5; the trainee fix plan's T9b):
+    /// it leaves their record, history, records and last time, and its rows stay with who removed it and when. Asked
+    /// again once done, it answers as done, whatever version comes with it. A program's workout is never removed.
+    /// </summary>
+    public async Task<TrainingCommandResult> RemoveOwnWorkoutAsync(
+        Guid workoutExecutionId,
+        OwnWorkoutChangeRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (currentUser.UserId is not { } userId)
+        {
+            return NotFound();
+        }
+
+        var execution = await dbContext.WorkoutExecutions
+            .SingleOrDefaultAsync(item => item.Id == workoutExecutionId, cancellationToken);
+        var client = execution is null ? null : await FindSelfClientAsync(cancellationToken);
+        if (execution is null || client is null || client.Id != execution.ClientProfileId)
+        {
+            return NotFound();
+        }
+
+        // Asked again it answers as done; a discarded one is out of the record and answers as missing.
+        if (execution.IsRemoved)
+        {
+            return execution.Status == WorkoutExecutionStatus.Voided
+                ? new TrainingCommandResult(TrainingCommandStatus.Success)
+                : NotFound();
+        }
+
+        if (!(await GetTrainingAccessAsync(client.Id, cancellationToken)).IsAllowed)
+        {
+            return new TrainingCommandResult(TrainingCommandStatus.Forbidden);
+        }
+
+        // A former client's record is read-only (ADR 0027).
+        await coachClientScope.EnsureNotReleasedAsync(execution.ClientProfileId, cancellationToken);
+        try
+        {
+            dbContext.Entry(execution).Property(item => item.Version).OriginalValue = request.Version;
+            execution.Remove(userId, clock.UtcNow);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (OwnWorkoutConflictException exception)
+        {
+            // A program's workout, or one of one's own still running.
+            return Conflict(exception.Code, exception.PersonMessage());
+        }
+        catch (Exception exception) when (exception is DbUpdateConcurrencyException || IsWorkoutGuardRefusal(exception))
+        {
+            // Two removes at once both answer as done; a correction that came first is a stale version.
+            return await HasStatusAsync(workoutExecutionId, WorkoutExecutionStatus.Voided, cancellationToken)
+                ? new TrainingCommandResult(TrainingCommandStatus.Success)
+                : ConcurrencyConflict();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict("workout_immutable", exception.PersonMessage());
+        }
+
+        return new TrainingCommandResult(TrainingCommandStatus.Success);
+    }
+
+    /// <summary>
+    /// Corrects a logged set of the client's finished workout of their own (TRN-008, ADR 0042, decision D5; T9b): its
+    /// reps, weight with its unit and effort are replaced within a logged set's limits, and the set's trigger keeps the
+    /// old ones in <c>training."WorkoutSetCorrections"</c>. Records and last time follow at once, since they are worked
+    /// out on read. Numbers that already stand write nothing and answer as done. Answers the workout's page read again.
+    /// </summary>
+    public async Task<TrainingCommandResult> CorrectOwnWorkoutSetAsync(
+        Guid workoutExecutionId,
+        Guid setPerformanceId,
+        CorrectWorkoutSetRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var execution = await LoadOwnExecutionAsync(workoutExecutionId, cancellationToken);
+        if (execution is null)
+        {
+            return NotFound();
+        }
+
+        // Another person's or a removed workout answers as missing, closed Training 403. A house program's closed plan
+        // is not asked here: a program's workout is refused below whatever its plan.
+        if (await ClientExecutionRefusalAsync(execution, finishing: true, cancellationToken) is { } refusal)
+        {
+            return refusal;
+        }
+
+        await coachClientScope.EnsureNotReleasedAsync(execution.ClientProfileId, cancellationToken);
+        if (!execution.Exercises.SelectMany(item => item.Sets).Any(item => item.Id == setPerformanceId))
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var canonicalRpe = CanonicalRpe(request.Rpe, request.Rir);
+            dbContext.Entry(execution).Property(item => item.Version).OriginalValue = request.Version;
+            if (execution.CorrectSet(setPerformanceId, request.Repetitions, request.Load, request.LoadUnit, canonicalRpe))
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
+        catch (OwnWorkoutConflictException exception)
+        {
+            // A program's workout, one of one's own still running, or a set never logged.
+            return Conflict(exception.Code, exception.PersonMessage());
+        }
+        catch (ArgumentException exception)
+        {
+            // Nothing typed, or the set's limits, as the set route answers them.
+            return Invalid("set", exception.PersonMessage());
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ConcurrencyConflict();
+        }
+        catch (Exception exception) when (IsWorkoutGuardRefusal(exception))
+        {
+            // Removed between the read and the write.
+            return ConcurrencyConflict();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict("workout_immutable", exception.PersonMessage());
+        }
+
+        dbContext.ChangeTracker.Clear();
+        return await GetMyWorkoutAsync(workoutExecutionId, 0, cancellationToken) is { } page
+            ? new TrainingCommandResult(TrainingCommandStatus.Success, WorkoutDetail: page)
+            : NotFound();
+    }
 
     private async Task<TrainingCommandResult> ChangeOwnWorkoutAsync(
         WorkoutExecution execution,
@@ -499,6 +644,14 @@ internal sealed partial class TrainingApplicationService
             .Take(WorkoutNote.NewestRead + 1)
             .ToListAsync(cancellationToken);
         var notes = newest.Take(WorkoutNote.NewestRead).Reverse().ToList();
+        // A finished workout's sets corrected since (ADR 0042, T9b), so its page can say which.
+        var corrected = execution.Status == WorkoutExecutionStatus.Completed
+            ? (await dbContext.WorkoutSetCorrections.AsNoTracking()
+                .Where(item => item.WorkoutExecutionId == execution.Id)
+                .Select(item => item.WorkoutSetPerformanceId)
+                .Distinct()
+                .ToListAsync(cancellationToken)).ToHashSet()
+            : [];
         return (new OwnWorkoutView(
             execution.Id,
             execution.SessionNameSnapshot,
@@ -528,7 +681,8 @@ internal sealed partial class TrainingApplicationService
                                 set.ActualRpe,
                                 set.ActualRpe is null ? null : TrainingExertion.RirFromRpe(set.ActualRpe.Value),
                                 set.IsCompleted,
-                                set.ClientNote)),
+                                set.ClientNote,
+                                corrected.Contains(set.Id))),
                         ],
                         instructions.GetValueOrDefault(exercise.ActualExerciseId))),
             ],

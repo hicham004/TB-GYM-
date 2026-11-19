@@ -314,7 +314,8 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
   (`POST /api/media/{id}/access`, authorized before its readiness is said) answers one 404 for any asset
   the person may not open now, and another client's workout (the set, substitution, finish, note, discard
   and read routes) answers 404, as a row that does not exist does; so does the client's own discarded
-  workout (ADR 0042) on every route but discard, which answers 204 again. A client's own workout while their training is closed is still 403 with its reason,
+  workout (ADR 0042) on every route but discard, which answers 204 again, and their own removed one on every route
+  but remove (T9b). A client's own workout while their training is closed is still 403 with its reason,
   and its read 200 with the reason and no workout.
   Search boxes match their words literally: `LikePattern` escapes `%`, `_` and `\` for `ILIKE` (SEC-10).
 - Failed API authorization returns 401 or 403, never an HTML redirect. The SPA reads a 401 from
@@ -836,6 +837,18 @@ other client write reaches a removed workout through `ClientExecutionRefusalAsyn
 asked again answers 204. The client's read of one
 workout (`GetMyWorkoutAsync`) reuses the player's reads (`ReadWorkoutDetailsAsync`, `ReadOwnWorkoutAsync`, now
 paging its notes) and the finish summary, and works out its actions from the house, the status and the program's plan.
+
+T9b (ADR 0042) adds a fourth status, `Voided`, for a finished workout of one's own the client removed: the same two
+removal columns, `CompletedAtUtc` kept, the checks widened to say so. `protect_workout_execution()` lets a finished
+workout of one's own change only its status to `Voided`, the removal columns, `MutationSequence` (which must move) and
+its update stamps, by comparing the new row with the old one carrying just those; a program's finished workout still
+takes no change. `protect_workout_set()` lets a ticked set of a finished workout of one's own change only its four
+actual values and update stamps the same way, and keep reps or a weight. An `AFTER UPDATE` trigger on those four
+columns, `record_workout_set_correction()`, writes the old values, who (the set's `UpdatedByUserId`) and when (its
+`UpdatedAtUtc`) into the append-only, tenant-filtered `training."WorkoutSetCorrections"`, which the application never
+writes. The correction route bumps the root's sequence, so the workout's version moves with the set and two
+corrections or a correction and a remove from the same read leave one. Every read already asks for `Completed` or the
+removal columns, so none changed; records and last time are worked out on read, so a correction reaches them at once.
 
 R2.5c adds one column and one endpoint: `identity."Users"."PreferredWeightUnit"` (`Kilogram` or
 `Pound`, default `Kilogram`, a database check) and `PUT /api/auth/me/weight-unit`, beside the personal

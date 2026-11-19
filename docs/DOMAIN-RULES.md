@@ -1003,7 +1003,11 @@ fix plan's T9a (ADR 0042, decision D5) the client may discard a workout of their
 status becomes `Discarded` and `RemovedAtUtc` and `RemovedByUserId` say when and who, its rows and notes
 stay, it leaves every read and frees the next start, and it still counts in the day's ten and keeps the
 house's mark. Only that change reaches it (the workout guard and database checks), and nothing after it. A
-program's workout is never discarded: it is finished, even empty, so its session stays done.
+program's workout is never discarded: it is finished, even empty, so its session stays done. Since T9b the client
+may also remove a finished workout of their own: its status becomes `Voided`, the same two columns say when and who,
+when it was finished stays, its rows and notes stay, it leaves every read (history, records, last time, the week,
+Progress, the share facts and the coach's reads), and it still counts in the day's ten and keeps the house's mark. A
+logged set of one may be corrected, the old values kept (TRN-012). A program's workout is never removed or corrected.
 
 **TRN-009** Template/prescription coach notes are snapshotted separately from append-only
 workout notes. Workout notes carry author user, Coach/Client role, optional exercise-performance
@@ -1051,7 +1055,12 @@ done, the swapped one's after a swap, on Today, Upcoming and the coach's detail;
 the clip as "How to do it". A workout of one's own holds no copy: it reads the pool's words as they are now,
 as it reads its demos. The migration backfilled running and coming programs; a finished or stopped one shows none.
 A discarded workout (TRN-008, T9a) is as frozen as a finished one: the exercise and set guards take a change only
-while their workout is `InProgress`, and a note on a workout out of the record is refused.
+while their workout is `InProgress`, and a note on a workout out of the record is refused. A removed one (`Voided`,
+T9b) is too. The one change a finished workout takes (T9b, ADR 0042): on a workout of one's own, a ticked set's
+actual reps, weight, unit and RPE may be corrected through its own route (TRN-033), and nothing else of the set, so
+its tick and note stay; the set's guard compares the whole row and still asks for reps or a weight. Its trigger writes
+what the set held, who (the set's update stamp) and when into `training."WorkoutSetCorrections"`, append-only and
+never written by the application, so the first numbers logged are never lost. A program's set never changes.
 
 **TRN-013** Planned and Active are derived from the mesocycle dates in its snapshotted time
 zone. Completed and Cancelled are explicit terminal states. Cancellation requires an audit
@@ -1113,7 +1122,9 @@ and explicit unit among completed sets (ADR 0031). A tie is not a new PR. Set sa
 completion evaluate the same named, versioned server rule; the UI does not convert units. Both read
 a workout's completed sets in one order, its exercises by place and then each one's sets by place,
 so a lift the session prescribes twice is read across both prescriptions, and a set save asks the
-finish summary's question for that one set (audit A3, BEA-4).
+finish summary's question for that one set (audit A3, BEA-4). Records are worked out on read, so a removed workout's
+sets leave every record and a corrected set counts with its new numbers at once, later workouts compared with what
+remains (T9b); a max recorded from a set keeps its own numbers (STR-017).
 The client's workout history (R2.5b) shows, for each finished workout, the records it set against
 the workouts finished before it started, through the same rule. A record is dated the day its workout was done
 (`WorkoutDay` v1, TRN-035), and the list reads newest first by that day (the trainee fix plan's T8). A coach reads a client's records
@@ -1353,11 +1364,22 @@ exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's lim
 reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with
 nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Every write asks Training
 again and the workout's version. It is finished through the finish route, even with nothing logged, and is then
-as frozen as a program's workout (TRN-012). While it runs it may be discarded instead (TRN-008, the trainee fix
-plan's T9a): `POST /api/training/me/workouts/{id}/discard { version }` answers 204, and 204 again once it is
+as frozen as a program's workout (TRN-012), but for being removed or having a logged set corrected (T9b, below).
+While it runs it may be discarded instead (TRN-008, the trainee fix plan's T9a): `POST /api/training/me/workouts/{id}/discard { version }` answers 204, and 204 again once it is
 discarded, whatever version comes; 409 `own_workout_only` for a program's workout, `workout_immutable` for a finished
 one and `concurrency_conflict` for a stale version; 403 while Training is closed. Every other route then answers 404
-for it, as for a workout that does not exist. Its name is "Workout" and its day the house's day it started
+for it, as for a workout that does not exist. Once finished it may be removed (TRN-008, T9b): `POST
+/api/training/me/workouts/{id}/remove { version }` answers 204, and 204 again once removed, whatever version comes;
+409 `own_workout_only` for a program's workout ("Only a workout of your own can be removed. A program's workout stays
+in your history."), `own_workout_not_finished` for one still running, `concurrency_conflict` for a stale version; 403
+while Training is closed; 404 for a discarded one, and every other route then answers 404 for it. A logged set of a
+finished one may be corrected (TRN-012): `PUT /api/training/me/workouts/{id}/sets/{setPerformanceId}/correction
+{ repetitions, load, loadUnit, rpe | rir, version }` replaces all four values, so what is not sent is cleared, within a
+set's limits and T5a's rule (400 `set`), answers 200 with the workout's page read again (each set saying whether it was
+corrected), and writes nothing when the numbers already stand, whatever version comes; 409 `own_workout_only`,
+`own_workout_not_finished`, `set_not_logged` for a set never ticked done, or `concurrency_conflict`. The page's
+`canRemove` and `canCorrect` are true on a finished workout of one's own. A former trainee's workouts are read-only
+(ADR 0027): their membership is gone, so both routes answer 403. Its name is "Workout" and its day the house's day it started
 (`WorkoutDay` v1, TRN-035, worked out from the one instant it is started at; a database check keeps its planned day the
 same). It counts
 in history, records (TRN-019, the coach's read and Coach Today's too), last time (TRN-029), the finish summary a

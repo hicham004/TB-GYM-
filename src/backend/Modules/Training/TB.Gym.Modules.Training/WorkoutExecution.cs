@@ -98,8 +98,8 @@ public sealed class WorkoutExecution : TenantEntity
     public DateTimeOffset? CompletedAtUtc { get; private set; }
 
     /// <summary>
-    /// When the client took the workout out of their record (TRN-008, ADR 0042): set once it is discarded, never
-    /// cleared, so nothing about it is erased. Null on every workout still in the record.
+    /// When the client took the workout out of their record (TRN-008, ADR 0042): set once it is discarded or removed,
+    /// never cleared, so nothing about it is erased. Null on every workout still in the record.
     /// </summary>
     public DateTimeOffset? RemovedAtUtc { get; private set; }
 
@@ -107,8 +107,8 @@ public sealed class WorkoutExecution : TenantEntity
     public Guid? RemovedByUserId { get; private set; }
 
     /// <summary>
-    /// Out of the client's record (ADR 0042): every read that lists or opens workouts leaves it out, and no write
-    /// reaches it again.
+    /// Out of the client's record (ADR 0042), discarded or removed: every read that lists or opens workouts leaves it
+    /// out, and no write reaches it again.
     /// </summary>
     public bool IsRemoved => RemovedAtUtc is not null;
 
@@ -244,6 +244,66 @@ public sealed class WorkoutExecution : TenantEntity
         RemovedByUserId = userId;
     }
 
+    /// <summary>
+    /// Removes a finished workout of one's own from the client's record (TRN-008, ADR 0042, decision D5): it becomes
+    /// <see cref="WorkoutExecutionStatus.Voided"/>, keeps when it was finished, and its rows stay with who removed it and
+    /// when. A program's workout is never removed: it stays in the record as it was logged.
+    /// </summary>
+    public void Remove(Guid userId, DateTimeOffset now)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("Who removes the workout is required.", nameof(userId));
+        }
+
+        EnsureFinishedOwn(
+            OwnWorkoutConflictException.NotOwnRemoveMessage,
+            OwnWorkoutConflictException.NotFinishedRemoveMessage);
+        AdvanceMutation();
+        Status = WorkoutExecutionStatus.Voided;
+        RemovedAtUtc = now;
+        RemovedByUserId = userId;
+    }
+
+    /// <summary>
+    /// Corrects a logged set of a finished workout of one's own (TRN-008, ADR 0042, decision D5): its reps, weight with
+    /// its unit and effort are replaced, within the set's limits, and the database keeps the old ones. Answers false,
+    /// changing nothing, when those numbers already stand. A program's workout stays as it was logged.
+    /// </summary>
+    public bool CorrectSet(
+        Guid setPerformanceId,
+        int? repetitions,
+        decimal? load,
+        TrainingLoadUnit? loadUnit,
+        decimal? rpe)
+    {
+        EnsureFinishedOwn(
+            OwnWorkoutConflictException.NotOwnCorrectMessage,
+            OwnWorkoutConflictException.NotFinishedCorrectMessage);
+        var set = exercises.SelectMany(item => item.Sets).SingleOrDefault(item => item.Id == setPerformanceId)
+            ?? throw new ArgumentException("The set performance does not belong to this workout.", nameof(setPerformanceId));
+        if (!set.IsCompleted)
+        {
+            throw new OwnWorkoutConflictException(
+                OwnWorkoutConflictException.SetNotLoggedCode,
+                OwnWorkoutConflictException.SetNotLoggedMessage);
+        }
+
+        // T5a's rule holds for a correction too: a logged set of one's own keeps reps or a weight.
+        if (repetitions is null && load is null)
+        {
+            throw new ArgumentException(OwnWorkoutRule.NothingTypedRefusal);
+        }
+
+        if (!set.CorrectActual(repetitions, load, loadUnit, rpe))
+        {
+            return false;
+        }
+
+        AdvanceMutation();
+        return true;
+    }
+
     public WorkoutExercisePerformance GetExercise(Guid performanceId)
     {
         EnsureMutable();
@@ -296,10 +356,16 @@ public sealed class WorkoutExecution : TenantEntity
     public void RegisterMutation()
     {
         EnsureMutable();
-        MutationSequence = checked(MutationSequence + 1);
+        AdvanceMutation();
     }
 
-    /// <summary>Only a workout in progress changes: a finished one is history, a discarded one is out of the record.</summary>
+    // The root's sequence moves with every change, its children's too, so the workout's version moves with them.
+    private void AdvanceMutation() => MutationSequence = checked(MutationSequence + 1);
+
+    /// <summary>
+    /// Only a workout in progress changes in the player: a finished one is history, corrected only through
+    /// <see cref="CorrectSet"/>, and a discarded or removed one is out of the record.
+    /// </summary>
     private void EnsureMutable()
     {
         if (Status == WorkoutExecutionStatus.Completed)
@@ -307,14 +373,42 @@ public sealed class WorkoutExecution : TenantEntity
             throw new InvalidOperationException("Completed workout history is immutable.");
         }
 
-        if (Status != WorkoutExecutionStatus.InProgress)
+        EnsureInRecord();
+    }
+
+    private void EnsureInRecord()
+    {
+        if (Status == WorkoutExecutionStatus.Voided)
+        {
+            throw new InvalidOperationException(VoidedRefusal);
+        }
+
+        if (Status is not (WorkoutExecutionStatus.InProgress or WorkoutExecutionStatus.Completed))
         {
             throw new InvalidOperationException(RemovedRefusal);
         }
     }
 
-    /// <summary>What a change to a workout taken out of the record answers (ADR 0042).</summary>
+    /// <summary>A finished workout of one's own, the only one removed or corrected (ADR 0042).</summary>
+    private void EnsureFinishedOwn(string notOwnMessage, string notFinishedMessage)
+    {
+        EnsureInRecord();
+        if (!IsOwn)
+        {
+            throw new OwnWorkoutConflictException(OwnWorkoutConflictException.NotOwnCode, notOwnMessage);
+        }
+
+        if (Status != WorkoutExecutionStatus.Completed)
+        {
+            throw new OwnWorkoutConflictException(OwnWorkoutConflictException.NotFinishedCode, notFinishedMessage);
+        }
+    }
+
+    /// <summary>What a change to a discarded workout answers (ADR 0042).</summary>
     public const string RemovedRefusal = "This workout was discarded, so it can't be changed.";
+
+    /// <summary>What a change to a removed workout answers (ADR 0042, T9b).</summary>
+    public const string VoidedRefusal = "This workout was removed, so it can't be changed.";
 
     private void EnsureOwnInProgress()
     {
@@ -702,6 +796,42 @@ public sealed class WorkoutSetPerformance : TenantEntity
         bool isCompleted,
         string? clientNote)
     {
+        var roundedLoad = CheckedActual(repetitions, load, loadUnit, rpe);
+        ActualRepetitions = repetitions;
+        ActualLoad = roundedLoad;
+        ActualLoadUnit = loadUnit;
+        ActualRpe = rpe;
+        IsCompleted = isCompleted;
+        ClientNote = TrainingText.Optional(clientNote, 1_000, nameof(clientNote));
+    }
+
+    /// <summary>
+    /// Replaces a logged set's four actual values (ADR 0042, T9b) within the limits every set keeps; its tick and note
+    /// stay. A unit with no weight means nothing, so none is kept. Answers false, changing nothing, when the numbers
+    /// already stand (80 kg is 80.000 kg).
+    /// </summary>
+    internal bool CorrectActual(int? repetitions, decimal? load, TrainingLoadUnit? loadUnit, decimal? rpe)
+    {
+        var roundedLoad = CheckedActual(repetitions, load, loadUnit, rpe);
+        var unit = roundedLoad is null ? null : loadUnit;
+        if (repetitions == ActualRepetitions &&
+            roundedLoad == ActualLoad &&
+            (roundedLoad is null || unit == ActualLoadUnit) &&
+            rpe == ActualRpe)
+        {
+            return false;
+        }
+
+        ActualRepetitions = repetitions;
+        ActualLoad = roundedLoad;
+        ActualLoadUnit = unit;
+        ActualRpe = rpe;
+        return true;
+    }
+
+    // A set's limits, which the database checks too: reps 0 to 200, a weight 0 to 2,000 with its unit, RPE 5 to 10.
+    private static decimal? CheckedActual(int? repetitions, decimal? load, TrainingLoadUnit? loadUnit, decimal? rpe)
+    {
         if (repetitions is < 0 or > 200 || load is < 0m or > 2_000m)
         {
             throw new ArgumentOutOfRangeException(nameof(repetitions), "Actual repetitions or load are outside the supported range.");
@@ -717,12 +847,7 @@ public sealed class WorkoutSetPerformance : TenantEntity
             TrainingExertion.ValidateRpe(actualRpe);
         }
 
-        ActualRepetitions = repetitions;
-        ActualLoad = load is null ? null : decimal.Round(load.Value, 3, MidpointRounding.AwayFromZero);
-        ActualLoadUnit = loadUnit;
-        ActualRpe = rpe;
-        IsCompleted = isCompleted;
-        ClientNote = TrainingText.Optional(clientNote, 1_000, nameof(clientNote));
+        return load is null ? null : decimal.Round(load.Value, 3, MidpointRounding.AwayFromZero);
     }
 }
 
@@ -808,6 +933,12 @@ public enum WorkoutExecutionStatus
 
     /// <summary>A workout of one's own the client discarded before finishing it (ADR 0042): out of their record.</summary>
     Discarded = 3,
+
+    /// <summary>
+    /// A finished workout of one's own the client removed (ADR 0042, T9b): out of their record, when it was finished
+    /// kept.
+    /// </summary>
+    Voided = 4,
 }
 
 public enum WorkoutNoteAuthorRole

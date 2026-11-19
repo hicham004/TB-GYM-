@@ -142,10 +142,11 @@ public sealed partial class Phase3TrainingWorkflowTests
             """,
             own.WorkoutExecutionId,
             T9aDOnlyOwnWords);
+        // A status no workout takes: the check (T9b made Voided one, for a finished workout of one's own alone).
         await N10bAssertRefusedByAsync(
             "23514",
             "CK_WorkoutExecutions_Status",
-            """UPDATE training."WorkoutExecutions" SET "Status" = 'Voided' WHERE "Id" = @id""",
+            """UPDATE training."WorkoutExecutions" SET "Status" = 'Abandoned' WHERE "Id" = @id""",
             ("id", own.WorkoutExecutionId));
 
         // A row written whole as a discarded program's workout, past the guard that has no insert branch: the check.

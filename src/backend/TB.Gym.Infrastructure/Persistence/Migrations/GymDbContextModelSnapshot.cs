@@ -12833,9 +12833,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_WorkoutExecutions_ProgramOrOwn", "(\"MesocycleId\" IS NOT NULL AND \"TrainingSessionId\" IS NOT NULL) OR (\"MesocycleId\" IS NULL AND \"TrainingSessionId\" IS NULL AND \"SessionCoachNotesSnapshot\" IS NULL AND \"PrescriptionVersionSnapshot\" = 0)");
 
-                            t.HasCheckConstraint("CK_WorkoutExecutions_Removal", "(\"Status\" = 'Discarded') = (\"RemovedAtUtc\" IS NOT NULL) AND (\"RemovedAtUtc\" IS NULL) = (\"RemovedByUserId\" IS NULL) AND (\"RemovedAtUtc\" IS NULL OR \"TrainingSessionId\" IS NULL) AND (\"Status\" <> 'Discarded' OR \"CompletedAtUtc\" IS NULL)");
+                            t.HasCheckConstraint("CK_WorkoutExecutions_Removal", "(\"Status\" IN ('Discarded', 'Voided')) = (\"RemovedAtUtc\" IS NOT NULL) AND (\"RemovedAtUtc\" IS NULL) = (\"RemovedByUserId\" IS NULL) AND (\"RemovedAtUtc\" IS NULL OR \"TrainingSessionId\" IS NULL) AND (\"Status\" <> 'Discarded' OR \"CompletedAtUtc\" IS NULL) AND (\"Status\" <> 'Voided' OR \"CompletedAtUtc\" IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_WorkoutExecutions_Status", "\"Status\" IN ('InProgress', 'Completed', 'Discarded')");
+                            t.HasCheckConstraint("CK_WorkoutExecutions_Status", "\"Status\" IN ('InProgress', 'Completed', 'Discarded', 'Voided')");
                         });
                 });
 
@@ -13088,6 +13088,75 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "WorkoutExecutionId", "CreatedAtUtc");
 
                     b.ToTable("WorkoutNotes", "training");
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutSetCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CorrectedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CorrectedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("PreviousLoad")
+                        .HasPrecision(8, 3)
+                        .HasColumnType("numeric(8,3)");
+
+                    b.Property<string>("PreviousLoadUnit")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("PreviousRepetitions")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("PreviousRpe")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("numeric(3,1)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("WorkoutExecutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WorkoutSetPerformanceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "WorkoutExecutionId");
+
+                    b.HasIndex("TenantId", "WorkoutSetPerformanceId", "CorrectedAtUtc");
+
+                    b.ToTable("WorkoutSetCorrections", "training");
                 });
 
             modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutSetPerformance", b =>
@@ -15798,6 +15867,23 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "WorkoutExercisePerformanceId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutSetCorrection", b =>
+                {
+                    b.HasOne("TB.Gym.Modules.Training.WorkoutExecution", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WorkoutExecutionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TB.Gym.Modules.Training.WorkoutSetPerformance", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WorkoutSetPerformanceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutSetPerformance", b =>

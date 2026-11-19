@@ -1111,6 +1111,21 @@ Today and the client overview; a correction keeps the old values and changes the
 409; another trainee 404; a program's workout 409 by route and by crafted SQL; a blocked trainee 403; the
 triggers' revert. `A13cCoachTodayRecordsTests`, `N9b5FreeProgressTests`, `R61aShareCardFactsTests`.
 
+**As built, T9b** (19 November 2026), for T9c. Server only; ADR 0042 is complete. `WorkoutExecutionStatus.Voided = 4`;
+`WorkoutExecution.Remove(userId, now)` and `CorrectSet(setId, reps, load, unit, rpe)` (false when the numbers already
+stand), `WorkoutExecution.VoidedRefusal`, and `WorkoutSetCorrection`, read-only to the application. Migration
+`20261119063452_WorkoutRemoveAndCorrect`: `CK_WorkoutExecutions_Status` with `Voided`, `CK_WorkoutExecutions_Removal`
+widened (a removed workout keeps `CompletedAtUtc`), `training."WorkoutSetCorrections"` (the old reps, weight, unit and
+RPE, `CorrectedAtUtc`, `CorrectedByUserId`) with `record_workout_set_correction()` and an append-only trigger, and the
+workout and set guards rewritten; Down refuses once a workout is removed or a set corrected. Routes: `POST
+/me/workouts/{id}/remove { version }` (204, `RemoveMyOwnWorkout`) and `PUT /me/workouts/{id}/sets/{setPerformanceId}/correction
+{ repetitions, load, loadUnit, rpe, rir, version }` (200 `ClientWorkoutDetailResult`, `CorrectMyOwnWorkoutSet`). A
+correction replaces all four values, so T9c's sheet, which shows the weight, its unit and the reps, sends the set's
+effort back as it stands (`actualRpe`), or it is cleared. Each `OwnWorkoutSetView` now carries `isCorrected`, true once
+a set of a finished workout was corrected: T9c's "Corrected". `canRemove` and `canCorrect` are true on a finished
+workout of one's own and false everywhere else. A removed workout answers 404 on every route but remove (204 again),
+discard included, and still counts in the ten a house day. The web client is not regenerated (T9c does it).
+
 ### T9c · Own workouts: discard, remove, correct, on screen
 
 **Fixes** F6, F7 (the screens). Decision D5.
@@ -2635,6 +2650,20 @@ Rows add their lines here: the row, the question, what was built, the other way,
   one, which never reached the Training page. Built: with the choice off, a cancelled program's workout is kept back
   like a finished one's, so the page never shows more of it than the Training page did. The other way: show a
   cancelled program's prescription whatever the choice. Recommendation: keep.
+- **T9b · the words of a remove or a correction refused.** The row gives the codes it needs, not the words. Built: a
+  program's workout answers 409 `own_workout_only`, "Only a workout of your own can be removed. A program's workout
+  stays in your history." or "Only a set in a workout of your own can be corrected. A program's workout stays as you
+  logged it."; a workout of one's own still running `own_workout_not_finished`, "Only a finished workout can be
+  removed. Discard a workout you are still doing." or "This workout isn't finished yet. Change the set in the workout
+  itself."; a set never ticked done `set_not_logged`, "Only a set you logged can be corrected."; a correction with
+  nothing typed or past a set's limits 400 `set` with the set route's words. The other way: other words.
+  Recommendation: keep; T9c offers Remove and Correct only where they work, so a trainee should never read them.
+- **T9b · a former trainee is answered 403, not 409 `client_released`.** The row says a former trainee's record is
+  read-only with 409 `client_released`. Built: read-only it is, but a trainee who left or was released has no
+  membership in the house any more, so the workspace's door answers 403 before either route runs, as every other
+  route of theirs does; both routes still ask the read-only check (409) behind it, which no request reaches today.
+  The other way: let a person with no membership reach the route to read 409, which would open the workspace to them.
+  Recommendation: keep.
 - **T9a · the words of a discard refused.** The row gives the codes, not the words. Built: a program's workout answers
   409 `own_workout_only` "Only a workout of your own can be discarded. Finish a program's workout with what you
   logged."; a finished one `workout_immutable` "Completed workout history is immutable." as every other change to it;
