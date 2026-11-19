@@ -236,7 +236,7 @@ public sealed partial class LastTimeStepDomainTests
                 Exercise(SquatId, 2, Assigned(Set(TrainingLoadStrategy.Direct, direct: 100m))),
             ]));
 
-        var execution = WorkoutExecution.Start(TenantId, ClientId, block.Id, block.Weeks.Single().Sessions.Single(), Now);
+        var execution = WorkoutExecution.Start(TenantId, ClientId, block, block.Weeks.Single().Sessions.Single(), Now);
 
         var curl = execution.Exercises.Single(item => item.PrescribedExerciseId == CurlId).Sets.OrderBy(item => item.Position).ToArray();
         Assert.AreEqual(

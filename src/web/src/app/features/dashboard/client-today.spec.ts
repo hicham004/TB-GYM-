@@ -377,7 +377,7 @@ describe('ClientToday', () => {
     });
 
     expect(read()).toContain('Rest day');
-    expect(read()).toContain('No workout is scheduled today.');
+    expect(read()).toContain('Nothing left to do today.');
     expect(read()).toContain('Next: Tue 22 Sep · Lower B');
     expect(host.querySelector('a.today-action')).toBeNull();
   });

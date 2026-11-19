@@ -481,6 +481,27 @@ describe('TrainingProgram', () => {
     expect(notes[1].classList.contains('coach')).toBe(true);
   });
 
+  it('dates a workout the day it was done, with its planned day beside it when they differ (T8)', async () => {
+    const { host, textOf } = await render({
+      getMyWorkoutHistory: vi.fn(() =>
+        of(
+          historyPage([
+            historyItem({
+              workoutExecutionId: 'early',
+              date: '2026-11-18',
+              startedOn: '2026-11-15',
+            }),
+            historyItem({ workoutExecutionId: 'onDay', date: '2026-11-13' }),
+          ]),
+        ),
+      ),
+    });
+
+    expect(
+      [...host.querySelectorAll('.history-item .history-date')].map((item) => textOf(item)),
+    ).toEqual(['Sun 15 Nov · planned for Wed 18 Nov', 'Fri 13 Nov']);
+  });
+
   it('names the program only on a workout from another one, and invites the first workout', async () => {
     const { host, spoken } = await render({
       getMyWorkoutHistory: vi.fn(() =>

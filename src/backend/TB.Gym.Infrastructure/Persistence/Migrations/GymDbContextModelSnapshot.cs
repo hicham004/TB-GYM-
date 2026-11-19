@@ -12774,6 +12774,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("StartedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly>("StartedOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -12808,6 +12811,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "ClientProfileId", "ScheduledDateSnapshot");
 
+                    b.HasIndex("TenantId", "ClientProfileId", "StartedOn");
+
                     b.HasIndex(new[] { "TenantId", "ClientProfileId" }, "UX_WorkoutExecutions_OneOwnInProgress")
                         .IsUnique()
                         .HasFilter("\"TrainingSessionId\" IS NULL AND \"Status\" = 'InProgress'");
@@ -12817,6 +12822,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_WorkoutExecutions_CompletedState", "\"Status\" <> 'Completed' OR \"CompletedAtUtc\" IS NOT NULL");
 
                             t.HasCheckConstraint("CK_WorkoutExecutions_MutationSequence", "\"MutationSequence\" >= 0");
+
+                            t.HasCheckConstraint("CK_WorkoutExecutions_OwnWorkoutDay", "\"TrainingSessionId\" IS NOT NULL OR \"StartedOn\" = \"ScheduledDateSnapshot\"");
 
                             t.HasCheckConstraint("CK_WorkoutExecutions_ProgramOrOwn", "(\"MesocycleId\" IS NOT NULL AND \"TrainingSessionId\" IS NOT NULL) OR (\"MesocycleId\" IS NULL AND \"TrainingSessionId\" IS NULL AND \"SessionCoachNotesSnapshot\" IS NULL AND \"PrescriptionVersionSnapshot\" = 0)");
                         });

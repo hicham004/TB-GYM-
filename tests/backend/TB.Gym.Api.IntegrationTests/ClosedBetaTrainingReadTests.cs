@@ -299,10 +299,17 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsNull(second.NextSkip);
         Assert.IsFalse(page.UnfinishedWorkouts.Any(item => item.Workout.SessionId == second.UnfinishedWorkouts[0].Workout.SessionId));
         var executionId = second.UnfinishedWorkouts[0].Workout.WorkoutExecutionId;
+        // Each side writes at most 30 notes on a workout (TRN-009, T8): the client's 30 and 21 of the coach's make 51.
         await RefreshCsrfAsync(client);
-        for (var index = 0; index < 51; index++)
+        for (var index = 0; index < 30; index++)
         {
             await AssertStatusAsync(await client.PostAsJsonAsync($"/api/training/workouts/{executionId}/notes",
+                new { text = $"Note {index}" }), HttpStatusCode.OK);
+        }
+        await RefreshCsrfAsync(coach);
+        for (var index = 30; index < 51; index++)
+        {
+            await AssertStatusAsync(await coach.PostAsJsonAsync($"/api/training/workouts/{executionId}/notes",
                 new { text = $"Note {index}" }), HttpStatusCode.OK);
         }
         var detailUrl = $"/api/training/clients/{clientId}/workouts/{executionId}";

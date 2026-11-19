@@ -1192,6 +1192,7 @@ export type ClientTrainingWeekDayView = {
   scheduled: number | string;
   completed: number | string;
   ownCompleted?: number | string;
+  trained?: number | string;
 };
 
 export type ClientTrainingWeekView = {
@@ -1218,6 +1219,7 @@ export type ClientWorkoutHistoryItemView = {
   name: string;
   programName: string;
   date: string;
+  startedOn: string;
   completedAtUtc: string;
   durationSeconds: number | string;
   completedSetCount: number | string;

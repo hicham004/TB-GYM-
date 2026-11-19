@@ -395,6 +395,8 @@ public sealed partial class Phase3TrainingWorkflowTests
             (1L, 4L, "Read at the migration."),
             (await A7ScalarAsync(T7TableSql), await A7ScalarAsync("""SELECT count(*) FROM training."ProgramExerciseInstructions" """),
                 await T7CopyAsync(runningBlock.Id, resources.Exercise.Id)));
+        // The migrations after this one may have gone back before the refusal: they go on again before the API is asked.
+        await migrator.MigrateAsync();
         Assert.AreEqual("Read at the migration.", (await T7TodayExerciseAsync(running)).Instructions);
     }
 

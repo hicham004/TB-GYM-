@@ -134,6 +134,15 @@ describe('Today training card', () => {
     });
   });
 
+  it('reads the day of a session done before it as a rest day, naming the session after it (T8)', () => {
+    // The server leaves a session finished on an earlier day off its own day's list, and names the next one not started.
+    const next = { sessionId: 'after', date: '2026-09-24', name: 'Upper B' };
+    expect(trainingCard(day([]), upcoming({ nextSession: next }), false)).toEqual({
+      kind: 'rest-day',
+      next: { date: '2026-09-24', name: 'Upper B' },
+    });
+  });
+
   it('says this week’s plan is on its way when the current week is not published', () => {
     const coverage = upcoming().todayCoverage!;
     const hidden = {

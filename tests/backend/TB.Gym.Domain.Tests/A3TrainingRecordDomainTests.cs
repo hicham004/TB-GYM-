@@ -144,7 +144,7 @@ public sealed class A3TrainingRecordDomainTests
     private static WorkoutExecution Start(TrainingSessionBlueprint session)
     {
         var mesocycle = Mesocycle(session);
-        return WorkoutExecution.Start(TenantId, ClientId, mesocycle.Id, mesocycle.Weeks.Single().Sessions.Single(), Now);
+        return WorkoutExecution.Start(TenantId, ClientId, mesocycle, mesocycle.Weeks.Single().Sessions.Single(), Now);
     }
 
     private static TrainingMesocycle Mesocycle(TrainingSessionBlueprint session) =>

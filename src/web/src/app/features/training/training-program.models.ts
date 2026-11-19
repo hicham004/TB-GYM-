@@ -87,7 +87,10 @@ export interface HistoryWorkout {
   /** Empty on a workout of one's own, which no program holds (TRN-033). */
   readonly programName: string;
   readonly isOwn: boolean;
+  /** The day the workout was done (`WorkoutDay` v1, T8): the day it was started. */
   readonly date: string;
+  /** The session's planned day, only when the workout was done on another day (T8); null otherwise. */
+  readonly plannedFor: string | null;
   /** Whole minutes, or null when the workout was opened and finished within a minute. */
   readonly minutes: number | null;
   readonly completedSets: number;
@@ -152,7 +155,8 @@ function mapProgram(program: ClientProgramView, today: string): TrainingProgram 
         opensPlayer:
           session.state === 'Today' ||
           session.state === 'InProgress' ||
-          (session.state === 'Completed' && session.scheduledDate === today),
+          (session.state === 'Completed' &&
+            listedToday(session.scheduledDate, session.startedOn ?? null, today)),
         startedOn: session.startedOn ?? null,
         isLate: session.isLate ?? false,
         canDoNow: session.state === 'Missed' && program.phase === 'Current',
@@ -176,6 +180,14 @@ function mapProgram(program: ClientProgramView, today: string): TrainingProgram 
   };
 }
 
+/**
+ * Whether today's read lists a finished session (TRN-020, T8): on the day it was done, and never again on its own day
+ * once done before it, nor on a later day when done late. A read from before the day done keeps its session's day.
+ */
+function listedToday(date: string, startedOn: string | null, today: string): boolean {
+  return startedOn === null ? date === today : startedOn === today && date >= today;
+}
+
 export function mapWorkoutHistory(value: ClientWorkoutHistoryPage): WorkoutHistory {
   return {
     isAllowed: value.isAllowed,
@@ -183,13 +195,16 @@ export function mapWorkoutHistory(value: ClientWorkoutHistoryPage): WorkoutHisto
     nextSkip: value.nextSkip == null ? null : Number(value.nextSkip),
     items: value.items.map((item) => {
       const seconds = Number(item.durationSeconds);
+      // A read from before T8 carries no day done: the session's day stands for it.
+      const done = item.startedOn ?? item.date;
       return {
         id: item.workoutExecutionId,
         name: item.name,
         programName: item.programName,
         // A read from before workouts of one's own carries no flag: every item was a program's.
         isOwn: item.isOwnWorkout === true,
-        date: item.date,
+        date: done,
+        plannedFor: item.isOwnWorkout !== true && done !== item.date ? item.date : null,
         minutes: seconds >= 60 ? Math.round(seconds / 60) : null,
         completedSets: Number(item.completedSetCount),
         totalSets: Number(item.totalSetCount),
@@ -232,7 +247,10 @@ export function programAction(program: TrainingProgram, today: string): ProgramA
   if (dueToday) return { kind: 'start', session: dueToday };
   const unfinished = find((session) => session.state === 'InProgress');
   if (unfinished) return { kind: 'continue', session: unfinished };
-  const doneToday = find((session) => session.state === 'Completed' && session.date === today);
+  const doneToday = find(
+    (session) =>
+      session.state === 'Completed' && listedToday(session.date, session.startedOn, today),
+  );
   if (doneToday) return { kind: 'view', session: doneToday };
   const next = find((session) => session.state === 'Upcoming');
   return next ? { kind: 'next', session: next } : { kind: 'none' };

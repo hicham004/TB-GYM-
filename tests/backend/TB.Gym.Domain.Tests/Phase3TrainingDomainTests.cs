@@ -60,7 +60,7 @@ public sealed class Phase3TrainingDomainTests
     {
         var mesocycle = CreateMesocycle(Program("Accessory block", "Chest-supported row"));
         var session = mesocycle.Weeks.Single().Sessions.Single();
-        var execution = WorkoutExecution.Start(TenantId, ClientId, mesocycle.Id, session, Now);
+        var execution = WorkoutExecution.Start(TenantId, ClientId, mesocycle, session, Now);
         var exercise = execution.Exercises.Single();
         var set = exercise.Sets.Single();
 
@@ -116,7 +116,7 @@ public sealed class Phase3TrainingDomainTests
         var execution = WorkoutExecution.Start(
             TenantId,
             ClientId,
-            mesocycle.Id,
+            mesocycle,
             mesocycle.Weeks.Single().Sessions.Single(),
             Now);
         var exercise = execution.Exercises.Single();

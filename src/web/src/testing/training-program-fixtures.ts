@@ -109,11 +109,14 @@ export function nextProgramView(overrides: Partial<ClientProgramView> = {}): Cli
 export function historyItem(
   overrides: Partial<ClientWorkoutHistoryItemView> = {},
 ): ClientWorkoutHistoryItemView {
+  // Done on its planned day unless a test says otherwise (WorkoutDay v1, T8).
+  const date = overrides.date ?? '2026-09-28';
   return {
     workoutExecutionId: 'w-s5',
     name: 'Upper A',
     programName: 'Strength Foundations',
-    date: '2026-09-28',
+    date,
+    startedOn: date,
     completedAtUtc: '2026-09-28T17:52:00Z',
     durationSeconds: 3120,
     completedSetCount: 12,

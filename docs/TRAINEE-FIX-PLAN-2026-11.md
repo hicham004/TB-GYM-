@@ -2581,6 +2581,30 @@ Rows add their lines here: the row, the question, what was built, the other way,
   the words they had. The row does not change coaches' words, so it was left as it is. The other way: add "Programs
   already given keep the words they had." Recommendation: add it, one line, with the next row that touches the
   exercise sheet.
+- **T8 · the order of history.** The row dates history by the day done but gives no order. Built: newest first by the
+  day done, then by when each was finished, so a session done late sits on the day it was done and the days read in
+  order down the page; before, the order was by when each was finished alone, which differs only for two workouts open
+  at once across midnight. The other way: keep the order by the time finished. Recommendation: keep.
+- **T8 · the week's `trained` is sent and nothing draws it.** The row adds `trained` to the week's days and keeps the
+  strip on the planned day. Built: the server counts every workout finished on the day it was done; the strip, its rings
+  and its hidden lines read only `scheduled`, `completed` and `ownCompleted` as before, so a trainee who does Monday's
+  session on Saturday sees Monday ticked and Saturday empty. The other way: mark the day trained on the strip too (a dot,
+  and "1 workout done" in the hidden line). Recommendation: with T24, or as soon as testers find Saturday empty.
+- **T8 · the note limit's words.** The row gives the code but no words. Built: "You've added 30 notes to this workout,
+  the most it holds." to the client, "Coaches have added 30 notes to this workout, the most it holds." to staff, both
+  shown where the note was typed, which stays in its box. The other way: other words. Recommendation: keep.
+- **T8 · the rest day's sentence, in every coaching space.** Leaving a session done early off its own day's list made
+  Today's and the player's "Rest day · No workout is scheduled today." untrue on that day, while the week strip ticks it
+  (the review of T8). Built: "Rest day · Nothing left to do today.", true on a real rest day and on that one, for every
+  client. The other way: keep the old sentence for a real rest day and say "Day B is done. You did it on Sat 21 Nov." on
+  the day of a session done early, which needs Today's week and the player's own read of it. Recommendation: keep, and
+  name the early session there if testers ask.
+- **T8 · where the planned day stays.** As the row's list of planned-day readers says: the coach's page of one workout
+  ("Wed 18 Nov · Read only"), Upcoming's unfinished workouts in the player ("Started for Mon 16 Nov"), the program
+  timeline (with its "done Thu 19 Nov" on a late one) and the week strip keep the session's day; history, the records,
+  the coach's history of a lift and last time read the day done. A last time whose latest day holds reps alone reads
+  "— × 8", as a set with no weight already did. The other way: the day done on the coach's page too. Recommendation:
+  T9a, which builds a past workout's page, decides it for both sides.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

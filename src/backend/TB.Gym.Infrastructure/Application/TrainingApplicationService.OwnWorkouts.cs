@@ -49,12 +49,15 @@ internal sealed partial class TrainingApplicationService
                 "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back soon.");
         }
 
-        // Ten a house day at most (OwnWorkoutRule): with one unfinished at a time, the count cannot be raced past.
-        var today = await GetTenantTodayAsync(cancellationToken);
+        // Ten a house day at most (OwnWorkoutRule): with one unfinished at a time, the count cannot be raced past. The
+        // day is the one the workout starts on, worked out from the one instant it is stamped with (`WorkoutDay` v1, T8).
+        var now = clock.UtcNow;
+        var houseZone = (await CalendarAsync(cancellationToken)).TimeZoneId;
+        var today = WorkoutDayRule.Of(now, houseZone);
         if (await dbContext.WorkoutExecutions.AsNoTracking().CountAsync(
                 item => item.ClientProfileId == client.Id &&
                         item.TrainingSessionId == null &&
-                        item.ScheduledDateSnapshot == today,
+                        item.StartedOn == today,
                 cancellationToken) >= OwnWorkoutRule.MaximumStartedPerDay)
         {
             return Conflict(
@@ -62,7 +65,7 @@ internal sealed partial class TrainingApplicationService
                 $"You have started {OwnWorkoutRule.MaximumStartedPerDay} workouts today, the most one day holds. Start the next one tomorrow.");
         }
 
-        var execution = WorkoutExecution.StartOwn(tenantContext.TenantId, client.Id, today, clock.UtcNow);
+        var execution = WorkoutExecution.StartOwn(tenantContext.TenantId, client.Id, houseZone, now);
         if (request.FromWorkoutId is { } fromWorkoutId)
         {
             var source = await dbContext.WorkoutExecutions.AsNoTracking()
@@ -407,18 +410,23 @@ internal sealed partial class TrainingApplicationService
             ? new Dictionary<Guid, PreviousExercisePerformanceView>()
             : await LoadPreviousPerformancesAsync(
                 execution.ClientProfileId,
-                execution.ScheduledDateSnapshot,
+                execution.StartedOn,
                 exerciseIds,
                 cancellationToken);
-        var notes = await dbContext.WorkoutNotes.AsNoTracking()
+        // The newest notes only, shown oldest first (TRN-009, T8).
+        var notes = (await dbContext.WorkoutNotes.AsNoTracking()
             .Where(item => item.WorkoutExecutionId == execution.Id)
-            .OrderBy(item => item.CreatedAtUtc)
-            .ThenBy(item => item.Id)
-            .ToListAsync(cancellationToken);
+            .OrderByDescending(item => item.CreatedAtUtc)
+            .ThenByDescending(item => item.Id)
+            .Take(WorkoutNote.NewestRead)
+            .ToListAsync(cancellationToken))
+            .AsEnumerable()
+            .Reverse()
+            .ToList();
         return new OwnWorkoutView(
             execution.Id,
             execution.SessionNameSnapshot,
-            execution.ScheduledDateSnapshot,
+            execution.StartedOn,
             execution.Status,
             execution.StartedAtUtc,
             execution.CompletedAtUtc,

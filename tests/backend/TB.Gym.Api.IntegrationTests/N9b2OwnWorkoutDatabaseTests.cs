@@ -255,6 +255,12 @@ public sealed partial class Phase3TrainingWorkflowTests
             await N10bAssertRefusedByAsync("23514", "CK_WorkoutExecutions_ProgramOrOwn", N9b2DCopyWorkoutSql(workoutId, change));
         }
 
+        // A workout of one's own is done the house's day it started, which is its day (TRN-033, TRN-035, T8).
+        await N10bAssertRefusedByAsync(
+            "23514",
+            "CK_WorkoutExecutions_OwnWorkoutDay",
+            N9b2DCopyWorkoutSql(own.WorkoutExecutionId, "r.\"StartedOn\" := r.\"StartedOn\" + 1;"));
+
         foreach (var change in new[]
         {
             "r.\"ModificationPolicySnapshot\" := 'CoachApprovedSwap';",
@@ -392,13 +398,17 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((N9b2DSchemaObjects, 0L, 6L), await N9b2DSchemaAsync());
         await migrator.MigrateAsync();
 
-        // Nothing was lost on either side: the trainee carries on with theirs, and the program's workout finishes.
+        // Nothing was lost on either side: the trainee carries on with theirs, and the program's workout finishes. The
+        // migrations after this one went back on, and T8's fills every workout's day again, so each workout carries a
+        // new version, read again as an open player reads it after a 409 (TRN-017).
         var day = await ReadSliceAsync<ClientTrainingDayResult>(trainee.Client, "/api/training/me/today");
         Assert.IsNotNull(day.OwnWorkout);
         Assert.AreEqual(
-            (own.WorkoutExecutionId, own.Version, 1, 1),
-            (day.OwnWorkout.WorkoutExecutionId, day.OwnWorkout.Version, day.OwnWorkout.Exercises.Count, day.OwnWorkout.Exercises[0].Sets.Count));
-        var finished = await A3FinishAsync(program.Client, program.WorkoutId, program.Version);
+            (own.WorkoutExecutionId, 1, 1),
+            (day.OwnWorkout.WorkoutExecutionId, day.OwnWorkout.Exercises.Count, day.OwnWorkout.Exercises[0].Sets.Count));
+        var programDay = await ReadSliceAsync<ClientTrainingDayResult>(program.Client, "/api/training/me/today");
+        var finished = await A3FinishAsync(
+            program.Client, program.WorkoutId, programDay.Workouts.Single().ExecutionVersion!.Value);
         Assert.AreEqual(WorkoutExecutionStatus.Completed, finished.Status);
     }
 

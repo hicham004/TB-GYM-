@@ -33,8 +33,9 @@ internal sealed partial class TrainingApplicationService
 
     /// <summary>
     /// The client's records (TRN-019) while their plan includes training: for each exercise, exact
-    /// repetition count and unit, the heaviest completed load and the day it was lifted. The client
-    /// and their coach read the same list by the same rule, so a record on one screen is on the other.
+    /// repetition count and unit, the heaviest completed load and the day it was lifted, the day its workout
+    /// was done (`WorkoutDay` v1, T8), newest first. The client and their coach read the same list by the same
+    /// rule, so a record on one screen is on the other.
     /// </summary>
     private async Task<ClientPersonalRecordsResult> ReadPersonalRecordsAsync(
         Guid clientProfileId,
@@ -64,7 +65,7 @@ internal sealed partial class TrainingApplicationService
                 Reps = set.ActualRepetitions!.Value,
                 Load = set.ActualLoad!.Value,
                 Unit = set.ActualLoadUnit!.Value,
-                Date = workout.ScheduledDateSnapshot,
+                Date = workout.StartedOn,
             };
         var best = from item in performances
                    group item by new { item.ExerciseId, item.Reps, item.Unit } into grouped
@@ -151,14 +152,14 @@ internal sealed partial class TrainingApplicationService
             .Select(item => item.TrainingSessionId!.Value)
             .ToListAsync(cancellationToken);
         var completedIds = completed.ToHashSet();
-        // The client's workouts of their own finished this week, on the day each was started (TRN-033).
-        var ownDays = await dbContext.WorkoutExecutions.AsNoTracking()
+        // Every workout the client finished this week, on the day it was done (`WorkoutDay` v1, T8): workouts of their
+        // own (TRN-033) and a program's alike. A session keeps its planned day in Scheduled and Completed.
+        var done = await dbContext.WorkoutExecutions.AsNoTracking()
             .Where(item => item.ClientProfileId == client.Id &&
-                           item.TrainingSessionId == null &&
                            item.Status == WorkoutExecutionStatus.Completed &&
-                           item.ScheduledDateSnapshot >= start &&
-                           item.ScheduledDateSnapshot < end)
-            .Select(item => item.ScheduledDateSnapshot)
+                           item.StartedOn >= start &&
+                           item.StartedOn < end)
+            .Select(item => new { item.StartedOn, Own = item.TrainingSessionId == null })
             .ToListAsync(cancellationToken);
         var days = Enumerable.Range(0, 7).Select(offset =>
         {
@@ -166,7 +167,8 @@ internal sealed partial class TrainingApplicationService
             var sessions = visible.Where(row => row.ScheduledDate == date).ToArray();
             return new ClientTrainingWeekDayView(date, sessions.Length,
                 sessions.Count(row => completedIds.Contains(row.Id)),
-                ownDays.Count(day => day == date));
+                done.Count(item => item.Own && item.StartedOn == date),
+                done.Count(item => item.StartedOn == date));
         }).ToArray();
         return new(true, access.Reason.ToString(), today, start, days);
     }
@@ -201,15 +203,19 @@ internal sealed partial class TrainingApplicationService
                   mesocycle.StartDate <= today &&
                   mesocycle.EndDateExclusive > today &&
                   week.IsPublished &&
-                  session.ScheduledDate == today
+                  session.ScheduledDate == today &&
+                  // A session finished before its day was done that day, and is not listed again on its own (T8).
+                  !dbContext.WorkoutExecutions.Any(execution =>
+                      execution.TrainingSessionId == session.Id &&
+                      execution.Status == WorkoutExecutionStatus.Completed &&
+                      execution.StartedOn < today)
             orderby session.Position
             select new TodayScheduleRow(mesocycle.Id, session.Id))
             .ToListAsync(cancellationToken);
         if (client.IsSelfDirected)
         {
             // A session of this week a self-directed trainee started before its day (TRN-020) is on today's list while
-            // its workout is open, and once finished on the day it was done: Carry on finds it (TRN-034).
-            var since = clock.UtcNow.AddHours(-36);
+            // its workout is open, and once finished on the day it was done (`WorkoutDay` v1): Carry on finds it (TRN-034).
             var early = await (
                 from execution in dbContext.WorkoutExecutions.AsNoTracking()
                 join session in dbContext.TrainingSessions.AsNoTracking()
@@ -224,14 +230,11 @@ internal sealed partial class TrainingApplicationService
                 where execution.ClientProfileId == client.Id &&
                       mesocycle.Status != MesocycleStatus.Cancelled &&
                       session.ScheduledDate > today &&
-                      (execution.Status == WorkoutExecutionStatus.InProgress || execution.StartedAtUtc >= since)
+                      (execution.Status == WorkoutExecutionStatus.InProgress || execution.StartedOn == today)
                 orderby session.ScheduledDate, session.Position
-                select new { MesocycleId = mesocycle.Id, SessionId = session.Id, execution.Status, execution.StartedAtUtc, mesocycle.TimeZoneId })
+                select new TodayScheduleRow(mesocycle.Id, session.Id))
                 .ToListAsync(cancellationToken);
-            schedule.AddRange(early
-                .Where(item => item.Status == WorkoutExecutionStatus.InProgress ||
-                    ClientSessionStatePolicy.StartedOn(item.StartedAtUtc, item.TimeZoneId) == today)
-                .Select(item => new TodayScheduleRow(item.MesocycleId, item.SessionId)));
+            schedule.AddRange(early);
         }
 
         // A house program whose own plan no longer grants is not on today's list (TRN-034).
@@ -263,11 +266,7 @@ internal sealed partial class TrainingApplicationService
             .Include(item => item.Exercises).ThenInclude(item => item.Media)
             .AsSplitQuery()
             .ToDictionaryAsync(item => item.TrainingSessionId!.Value, cancellationToken);
-        var executionIds = executions.Values.Select(item => item.Id).ToArray();
-        var notes = await dbContext.WorkoutNotes.AsNoTracking()
-            .Where(item => executionIds.Contains(item.WorkoutExecutionId))
-            .OrderBy(item => item.CreatedAtUtc)
-            .ToListAsync(cancellationToken);
+        var notes = await ReadNewestNotesAsync(executions.Values.Select(item => item.Id).ToArray(), cancellationToken);
 
         var exerciseIds = scheduled.SelectMany(item => item.Session.Exercises)
             .SelectMany(item => item.Alternatives.Select(alternative => alternative.ExerciseId).Append(item.ExerciseId))
@@ -280,7 +279,14 @@ internal sealed partial class TrainingApplicationService
         var exerciseNames = await dbContext.Exercises.AsNoTracking()
             .Where(item => exerciseIds.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, item => item.Name, cancellationToken);
-        var previous = await LoadPreviousPerformancesAsync(client.Id, today, exerciseIds, cancellationToken);
+        // Last time comes before the workout's own day (TRN-029, T8): today for a session not started, the day it was
+        // started for a workout started on an earlier day (a self-directed trainee's early start), as its other reads say.
+        var previousByDay = new Dictionary<DateOnly, IReadOnlyDictionary<Guid, PreviousExercisePerformanceView>>();
+        foreach (var cutoff in executions.Values.Select(item => item.StartedOn).Append(today).Distinct())
+        {
+            previousByDay[cutoff] = await LoadPreviousPerformancesAsync(client.Id, cutoff, exerciseIds, cancellationToken);
+        }
+
         // Why a lift's weight is what the coach applied (N6c, STR-020): a query only when a set carries one.
         var weightNotes = await ReadWeightNotesAsync(
             scheduled.SelectMany(item => executions.TryGetValue(item.Session.Id, out var started)
@@ -298,12 +304,12 @@ internal sealed partial class TrainingApplicationService
         {
             executions.TryGetValue(item.Session.Id, out var execution);
             return execution is null
-                ? ToClientWorkout(item.MesocycleId, item.Session, exerciseNames, previous, weightNotes, instructions)
+                ? ToClientWorkout(item.MesocycleId, item.Session, exerciseNames, previousByDay[today], weightNotes, instructions)
                 : ToClientWorkout(
                     execution,
                     notes.Where(note => note.WorkoutExecutionId == execution.Id).ToArray(),
                     exerciseNames,
-                    previous,
+                    previousByDay[execution.StartedOn],
                     weightNotes,
                     instructions);
         }).ToArray();
@@ -390,7 +396,7 @@ internal sealed partial class TrainingApplicationService
             var execution = WorkoutExecution.Start(
                 tenantContext.TenantId,
                 client.Id,
-                mesocycle.Id,
+                mesocycle,
                 session,
                 clock.UtcNow);
             mesocycle.MarkSessionStarted(session.Id);
@@ -654,19 +660,45 @@ internal sealed partial class TrainingApplicationService
             return Invalid("exercisePerformanceId", "The exercise does not belong to this workout.");
         }
 
+        var tenantId = tenantContext.TenantId;
+        var noteRole = authorRole.Value;
         try
         {
-            var note = WorkoutNote.Create(
-                tenantContext.TenantId,
-                execution.Id,
-                request.ExercisePerformanceId,
-                userId,
-                authorRole.Value,
-                request.Text);
-            dbContext.WorkoutNotes.Add(note);
-            await QueueWorkoutNoteNoticeAsync(execution, note, cancellationToken);
-            await dbContext.SaveChangesAsync(cancellationToken);
-            return SuccessWorkout(execution);
+            return await dbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                dbContext.ChangeTracker.Clear();
+                await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+                // Each side's notes are counted under the workout's row lock, so two notes at once never pass the cap
+                // together (TRN-009, T8). The lock moves no version: an open player saves on as before.
+                await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                    $"""SELECT 1 FROM training."WorkoutExecutions" WHERE "TenantId" = {tenantId} AND "Id" = {execution.Id} FOR UPDATE /* workout-note */""",
+                    cancellationToken);
+                var written = await dbContext.WorkoutNotes.CountAsync(
+                    item => item.WorkoutExecutionId == execution.Id && item.AuthorRole == noteRole,
+                    cancellationToken);
+                if (written >= WorkoutNote.MaximumPerAuthorRole)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Conflict(
+                        WorkoutNote.LimitCode,
+                        noteRole == WorkoutNoteAuthorRole.Client
+                            ? $"You've added {WorkoutNote.MaximumPerAuthorRole} notes to this workout, the most it holds."
+                            : $"Coaches have added {WorkoutNote.MaximumPerAuthorRole} notes to this workout, the most it holds.");
+                }
+
+                var note = WorkoutNote.Create(
+                    tenantId,
+                    execution.Id,
+                    request.ExercisePerformanceId,
+                    userId,
+                    noteRole,
+                    request.Text);
+                dbContext.WorkoutNotes.Add(note);
+                await QueueWorkoutNoteNoticeAsync(execution, note, cancellationToken);
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return SuccessWorkout(execution);
+            });
         }
         catch (ArgumentException exception)
         {
@@ -761,9 +793,12 @@ internal sealed partial class TrainingApplicationService
                   (set.ActualLoad != null || set.ActualRepetitions != null)
             select new { Execution = execution, Performance = performance, Set = set };
         var total = await query.CountAsync(cancellationToken);
+        // By the day each workout was done (`WorkoutDay` v1, T8), the latest started first on one day.
         var rows = await query
-            .OrderByDescending(item => item.Execution.ScheduledDateSnapshot)
+            .OrderByDescending(item => item.Execution.StartedOn)
+            .ThenByDescending(item => item.Execution.StartedAtUtc)
             .ThenByDescending(item => item.Execution.Id)
+            .ThenBy(item => item.Performance.Position)
             .ThenBy(item => item.Set.Position)
             .Skip(skip)
             .Take(take)
@@ -774,7 +809,7 @@ internal sealed partial class TrainingApplicationService
             var (estimate, method) = EstimateLoggedMax(item.Set, epley);
             return new ExerciseHistoryItem(
                 item.Execution.Id,
-                item.Execution.ScheduledDateSnapshot,
+                item.Execution.StartedOn,
                 item.Performance.PrescribedExerciseId,
                 item.Performance.ActualExerciseId,
                 item.Performance.WasSubstituted,
@@ -903,6 +938,31 @@ internal sealed partial class TrainingApplicationService
             : await LoadMesocycleAsync(mesocycleId.Value, tracking: true, cancellationToken);
     }
 
+    /// <summary>
+    /// The newest notes of each workout, in one query, oldest first (TRN-009, trainee fix plan T8): a client's read
+    /// carries at most <see cref="WorkoutNote.NewestRead"/> a workout, however many an older workout holds.
+    /// </summary>
+    private async Task<IReadOnlyList<WorkoutNote>> ReadNewestNotesAsync(
+        Guid[] workoutExecutionIds,
+        CancellationToken cancellationToken)
+    {
+        if (workoutExecutionIds.Length == 0)
+        {
+            return [];
+        }
+
+        var pages = await dbContext.WorkoutExecutions.AsNoTracking()
+            .Where(execution => workoutExecutionIds.Contains(execution.Id))
+            .Select(execution => dbContext.WorkoutNotes
+                .Where(note => note.WorkoutExecutionId == execution.Id)
+                .OrderByDescending(note => note.CreatedAtUtc)
+                .ThenByDescending(note => note.Id)
+                .Take(WorkoutNote.NewestRead)
+                .ToList())
+            .ToListAsync(cancellationToken);
+        return [.. pages.SelectMany(page => page).OrderBy(note => note.CreatedAtUtc).ThenBy(note => note.Id)];
+    }
+
     private async Task<WorkoutExecution?> LoadExecutionAsync(
         Guid id,
         bool tracking,
@@ -918,18 +978,18 @@ internal sealed partial class TrainingApplicationService
             : await query.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
     }
 
+    /// <summary>
+    /// Last time (TRN-029, trainee fix plan T8): for each lift, the latest day before <paramref name="beforeDay"/> that
+    /// holds a logged set of it, a set ticked with reps or a weight (reps alone count), each workout on the day it was
+    /// done (`WorkoutDay` v1), so a lift skipped or ticked empty in its latest workout does not hide the one before. On
+    /// one day the workout started last wins. Its best set is the heaviest loaded one, else the one with the most reps.
+    /// </summary>
     private async Task<IReadOnlyDictionary<Guid, PreviousExercisePerformanceView>> LoadPreviousPerformancesAsync(
         Guid clientProfileId,
-        DateOnly beforeDate,
+        DateOnly beforeDay,
         IReadOnlyList<Guid> exerciseIds,
         CancellationToken cancellationToken)
     {
-        var calendar = await CalendarAsync(cancellationToken);
-        var timeZoneId = calendar.TimeZoneId;
-        var beforeStartUtc = StartOfDayUtc(beforeDate, timeZoneId);
-        // Only a self-directed trainee, in the house, starts a session before its day (TRN-020): elsewhere a workout's
-        // day is its session's day, and the lift's latest one is found in one query, as before.
-        var earlyPossible = calendar.IsHouse;
         var candidates =
             from performance in dbContext.WorkoutExercisePerformances.AsNoTracking()
             join execution in dbContext.WorkoutExecutions.AsNoTracking()
@@ -937,113 +997,39 @@ internal sealed partial class TrainingApplicationService
                 equals new { execution.TenantId, execution.Id }
             where execution.ClientProfileId == clientProfileId &&
                   execution.Status == WorkoutExecutionStatus.Completed &&
-                  // A session a self-directed trainee did before its day counts from the day it was done (TRN-020);
-                  // nobody else starts a session before its day, so for them this is the scheduled day alone.
-                  (execution.ScheduledDateSnapshot < beforeDate || (earlyPossible && execution.StartedAtUtc < beforeStartUtc)) &&
-                  exerciseIds.Contains(performance.ActualExerciseId)
+                  execution.StartedOn < beforeDay &&
+                  exerciseIds.Contains(performance.ActualExerciseId) &&
+                  performance.Sets.Any(set =>
+                      set.IsCompleted && (set.ActualLoad != null || set.ActualRepetitions != null))
             select new { Performance = performance, Execution = execution };
-        var latestDates =
+        var latestDays =
             from item in candidates
             group item by item.Performance.ActualExerciseId
             into grouped
             select new
             {
                 ExerciseId = grouped.Key,
-                Date = grouped.Max(item => item.Execution.ScheduledDateSnapshot),
+                Day = grouped.Max(item => item.Execution.StartedOn),
             };
-        // A workout's day is the earlier of its session's day and the day it was done: the session's day for everyone
-        // who waits for it, the day it was done for a session a self-directed trainee started early (TRN-020). Such a
-        // session is at most six days early, so the latest workout lies within six days of the latest session day.
-        if (!earlyPossible)
-        {
-            var single = await (
-                from item in candidates
-                join latest in latestDates
-                    on new
-                    {
-                        ExerciseId = item.Performance.ActualExerciseId,
-                        Date = item.Execution.ScheduledDateSnapshot,
-                    }
-                    equals new { latest.ExerciseId, latest.Date }
-                let best = item.Performance.Sets
-                    .Where(set => set.IsCompleted && set.ActualLoad != null)
-                    .OrderByDescending(set => set.ActualLoad)
-                    .ThenByDescending(set => set.ActualRepetitions)
-                    .FirstOrDefault()
-                where best != null
-                orderby item.Execution.Id descending
-                select new
-                {
-                    item.Performance.ActualExerciseId,
-                    item.Execution.ScheduledDateSnapshot,
-                    best!.ActualLoad,
-                    best.ActualLoadUnit,
-                    best.ActualRepetitions,
-                    best.ActualRpe,
-                    Sets = item.Performance.Sets
-                        .Where(set => set.IsCompleted)
-                        .OrderBy(set => set.Position)
-                        .Select(set => new PreviousSetPerformanceView(
-                            set.Position, set.ActualRepetitions, set.ActualLoad,
-                            set.ActualLoadUnit, set.ActualRpe))
-                        .ToArray(),
-                })
-                .ToListAsync(cancellationToken);
-            return single.GroupBy(item => item.ActualExerciseId)
-                .ToDictionary(
-                    group => group.Key,
-                    group =>
-                    {
-                        var item = group.First();
-                        return new PreviousExercisePerformanceView(
-                            item.ScheduledDateSnapshot,
-                            item.ActualLoad,
-                            item.ActualLoadUnit,
-                            item.ActualRepetitions,
-                            item.ActualRpe,
-                            item.Sets);
-                    });
-        }
-
-        var latestDays = await latestDates.ToDictionaryAsync(item => item.ExerciseId, item => item.Date, cancellationToken);
-        if (latestDays.Count == 0)
-        {
-            return new Dictionary<Guid, PreviousExercisePerformanceView>();
-        }
-
-        var floor = latestDays.Values.Min().AddDays(-6);
-        var window = await (
-            from item in candidates
-            where item.Execution.ScheduledDateSnapshot >= floor
-            select new { item.Performance.ActualExerciseId, item.Execution.ScheduledDateSnapshot, item.Execution.StartedAtUtc })
-            .ToListAsync(cancellationToken);
-        var dayOf = (DateOnly scheduled, DateTimeOffset startedAtUtc) =>
-            Earlier(scheduled, ClientSessionStatePolicy.StartedOn(startedAtUtc, timeZoneId));
-        var lastDays = window
-            .Where(item => item.ScheduledDateSnapshot >= latestDays[item.ActualExerciseId].AddDays(-6))
-            .GroupBy(item => item.ActualExerciseId)
-            .ToDictionary(group => group.Key, group => group.Max(item => dayOf(item.ScheduledDateSnapshot, item.StartedAtUtc)));
-        var scheduledDays = window
-            .Where(item => lastDays.TryGetValue(item.ActualExerciseId, out var day) &&
-                dayOf(item.ScheduledDateSnapshot, item.StartedAtUtc) == day)
-            .Select(item => item.ScheduledDateSnapshot)
-            .Distinct()
-            .ToArray();
         var rows = await (
             from item in candidates
-            where scheduledDays.Contains(item.Execution.ScheduledDateSnapshot)
+            join latest in latestDays
+                on new { ExerciseId = item.Performance.ActualExerciseId, Day = item.Execution.StartedOn }
+                equals new { latest.ExerciseId, latest.Day }
+            // A loaded set first, then the heaviest, then the most reps: PostgreSQL sorts a null first when descending.
             let best = item.Performance.Sets
-                .Where(set => set.IsCompleted && set.ActualLoad != null)
-                .OrderByDescending(set => set.ActualLoad)
-                .ThenByDescending(set => set.ActualRepetitions)
+                .Where(set => set.IsCompleted && (set.ActualLoad != null || set.ActualRepetitions != null))
+                .OrderByDescending(set => set.ActualLoad != null)
+                .ThenByDescending(set => set.ActualLoad ?? 0m)
+                .ThenByDescending(set => set.ActualRepetitions ?? -1)
+                .ThenBy(set => set.Position)
                 .FirstOrDefault()
             where best != null
-            orderby item.Execution.Id descending
+            orderby item.Execution.StartedAtUtc descending, item.Execution.Id descending, item.Performance.Position
             select new
             {
                 item.Performance.ActualExerciseId,
-                item.Execution.ScheduledDateSnapshot,
-                item.Execution.StartedAtUtc,
+                item.Execution.StartedOn,
                 best!.ActualLoad,
                 best.ActualLoadUnit,
                 best.ActualRepetitions,
@@ -1057,22 +1043,17 @@ internal sealed partial class TrainingApplicationService
                     .ToArray(),
             })
             .ToListAsync(cancellationToken);
-        // The lift's latest workout by that day, newest first on a tie; none when it holds no logged weight.
-        var latestRows = rows
-            .Where(item => lastDays.TryGetValue(item.ActualExerciseId, out var day) &&
-                dayOf(item.ScheduledDateSnapshot, item.StartedAtUtc) == day)
-            .GroupBy(item => item.ActualExerciseId)
-            .Select(group => group.First()).ToArray();
-        return latestRows.GroupBy(item => item.ActualExerciseId)
+        return rows.GroupBy(item => item.ActualExerciseId)
             .ToDictionary(
                 group => group.Key,
                 group =>
                 {
                     var item = group.First();
                     return new PreviousExercisePerformanceView(
-                        lastDays[item.ActualExerciseId],
+                        item.StartedOn,
                         item.ActualLoad,
-                        item.ActualLoadUnit,
+                        // A unit names a load: a set of reps alone brings none (TRN-016).
+                        item.ActualLoad is null ? null : item.ActualLoadUnit,
                         item.ActualRepetitions,
                         item.ActualRpe,
                         item.Sets);
@@ -1316,18 +1297,6 @@ internal sealed partial class TrainingApplicationService
 
     private sealed record TodayScheduleRow(Guid MesocycleId, Guid SessionId);
 
-    /// <summary>The instant a day of the workspace begins: its first valid local minute, in UTC.</summary>
-    private static DateTimeOffset StartOfDayUtc(DateOnly day, string timeZoneId)
-    {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-        var local = day.ToDateTime(TimeOnly.MinValue);
-        while (zone.IsInvalidTime(local))
-        {
-            local = local.AddMinutes(30);
-        }
-
-        return new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime();
-    }
 
     private sealed record ScheduledSession(Guid MesocycleId, TrainingSession Session);
 }

@@ -178,12 +178,15 @@
         <app-empty-state
           heading="Rest day"
           i18n-heading
-          description="No workout is scheduled today."
+          description="Nothing left to do today."
           i18n-description
         />
       }
       @if (upcoming()?.nextSession; as next) {
-        <p class="next-up" dir="auto">{{ next.date | date: 'EEE d MMM' }} · {{ next.name }}</p>
+        <p class="next-up">
+          <ng-container i18n>Next:</ng-container> {{ next.date | date: 'EEE d MMM' }} ·
+          <bdi dir="auto">{{ next.name }}</bdi>
+        </p>
       }
     } @else {
       @if (currentDay.workouts.length > 1) {

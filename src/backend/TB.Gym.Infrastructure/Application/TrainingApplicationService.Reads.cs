@@ -65,8 +65,9 @@ internal sealed partial class TrainingApplicationService
             .Select(item => item.Id).ToArray();
         var hasVisibleSessions = await dbContext.TrainingSessions.AsNoTracking()
             .AnyAsync(item => visibleWeekIds.Contains(item.MesocycleWeekId), cancellationToken);
+        // What comes next is a session not started yet: one done early, or open, is not next again (TRN-020, T8).
         var next = await dbContext.TrainingSessions.AsNoTracking()
-            .Where(item => visibleWeekIds.Contains(item.MesocycleWeekId) &&
+            .Where(item => visibleWeekIds.Contains(item.MesocycleWeekId) && !item.HasStarted &&
                 item.ScheduledDate > today && item.ScheduledDate <= through)
             .OrderBy(item => item.ScheduledDate).ThenBy(item => item.Position).ThenBy(item => item.Id)
             .Select(item => new UpcomingTrainingSessionView(item.Id, item.ScheduledDate, item.Name))
@@ -94,7 +95,7 @@ internal sealed partial class TrainingApplicationService
             TrainingCalendarPolicy.GetWeekAvailability(candidate.StartDate, candidate.WeekNumber,
                 candidate.TimeZoneId, clock.UtcNow, candidate.RevealAllWeeks, true).IsVisible)
             .Select(item => item.Id).ToArray();
-        var unfinished = await ReadWorkoutDetailsAsync(visibleIds, 0, cancellationToken);
+        var unfinished = await ReadWorkoutDetailsAsync(visibleIds, 0, cancellationToken, clientRead: true);
         return new(true, access.Reason.ToString(), today, timeZoneId, hasProgram, hasVisibleSessions, through,
             next, unfinished, candidates.Count > UnfinishedPageSize ? skip + UnfinishedPageSize : null, coverage);
     }
@@ -169,8 +170,12 @@ internal sealed partial class TrainingApplicationService
     private async Task<IReadOnlyList<DatedWorkoutView>> ReadWorkoutDetailsAsync(
         Guid[] workoutExecutionIds,
         int notesSkip,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool clientRead = false)
     {
+        // The coach's page of a workout takes its notes in pages of 50, newest first; a client's read takes the newest
+        // 60, oldest first, as their other reads show them (TRN-009, T8).
+        var notesPageSize = clientRead ? WorkoutNote.NewestRead : WorkoutNotesPageSize;
         if (workoutExecutionIds.Length == 0)
         {
             return [];
@@ -207,13 +212,19 @@ internal sealed partial class TrainingApplicationService
             var notes = await dbContext.WorkoutNotes.AsNoTracking()
                 .Where(item => item.WorkoutExecutionId == id)
                 .OrderByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id)
-                .Skip(notesSkip).Take(WorkoutNotesPageSize + 1).ToListAsync(cancellationToken);
+                .Skip(notesSkip).Take(notesPageSize + 1).ToListAsync(cancellationToken);
+            // Last time before the day the workout was done (`WorkoutDay` v1, T8); the row keeps its session's day.
             var previous = await LoadPreviousPerformancesAsync(
-                execution.ClientProfileId, execution.ScheduledDateSnapshot, exerciseIds, cancellationToken);
+                execution.ClientProfileId, execution.StartedOn, exerciseIds, cancellationToken);
+            var page = notes.Take(notesPageSize).ToArray();
+            if (clientRead)
+            {
+                Array.Reverse(page);
+            }
+
             details.Add(new(execution.ScheduledDateSnapshot, timeZones[blockId],
-                ToClientWorkout(execution, notes.Take(WorkoutNotesPageSize).ToArray(), names, previous, weightNotes,
-                    instructions),
-                notes.Count > WorkoutNotesPageSize));
+                ToClientWorkout(execution, page, names, previous, weightNotes, instructions),
+                notes.Count > notesPageSize));
         }
         return details;
     }

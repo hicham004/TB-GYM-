@@ -1081,7 +1081,16 @@ public sealed record ClientTrainingWeekView(
 /// The client's workouts of their own finished that were started on the day (TRN-033), which no program planned and
 /// <c>Scheduled</c> never counts.
 /// </param>
-public sealed record ClientTrainingWeekDayView(DateOnly Date, int Scheduled, int Completed, int OwnCompleted = 0);
+/// <param name="Trained">
+/// Every workout finished that was done on the day (`WorkoutDay` v1, trainee fix plan T8), a program's and one's own:
+/// a session done early or late counts here on the day it was done, and in <c>Completed</c> on its planned day.
+/// </param>
+public sealed record ClientTrainingWeekDayView(
+    DateOnly Date,
+    int Scheduled,
+    int Completed,
+    int OwnCompleted = 0,
+    int Trained = 0);
 
 public sealed record ClientTrainingUpcomingView(
     bool IsAllowed,
@@ -1440,8 +1449,13 @@ public sealed record ClientWorkoutHistoryPage(
     int PersonalRecordRuleVersion);
 
 /// <param name="ProgramName">The program's name; empty on a workout of one's own, which no program holds.</param>
+/// <param name="Date">The session's planned day; on a workout of one's own the day it was started.</param>
+/// <param name="StartedOn">
+/// The day the workout was done (`WorkoutDay` v1, TRN-035, trainee fix plan T8), by which the history is ordered, newest
+/// first. A session done early or late shows it beside <c>Date</c>.
+/// </param>
 /// <param name="Notes">
-/// The notes on the workout, the client's and the coach's, oldest first (TRN-009), so a coach's note on a
+/// The newest notes on the workout, the client's and the coach's, oldest first (TRN-009), so a coach's note on a
 /// finished workout reaches the client after its day (P4).
 /// </param>
 /// <param name="IsOwnWorkout">A workout of one's own (TRN-033), started with no program behind it.</param>
@@ -1450,6 +1464,7 @@ public sealed record ClientWorkoutHistoryItemView(
     string Name,
     string ProgramName,
     DateOnly Date,
+    DateOnly StartedOn,
     DateTimeOffset CompletedAtUtc,
     int DurationSeconds,
     int CompletedSetCount,
@@ -1567,7 +1582,9 @@ public sealed record OwnWorkoutView(
     IReadOnlyList<WorkoutNoteView> Notes);
 
 /// <param name="MediaAssetIds">The exercise's demos in the pool that open now (MED-017), in the house's order.</param>
-/// <param name="PreviousPerformance">Last time (TRN-029): the latest earlier day the client did the exercise.</param>
+/// <param name="PreviousPerformance">
+/// Last time (TRN-029): the latest earlier day the client logged a set of the exercise, by the day each workout was done.
+/// </param>
 /// <param name="Instructions">
 /// How to do the exercise as the pool reads it now, as its demos are (MED-017, TRN-012); null when it has none or is no
 /// longer in use.

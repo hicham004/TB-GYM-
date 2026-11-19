@@ -699,6 +699,39 @@ describe('TodayTraining interactions', () => {
     expect(host.querySelector('.workout')).toBeNull();
   });
 
+  /** The empty day names what comes next as Today does, its name kept apart from the date's direction (T8). */
+  it('names the next session on an empty day: "Next:", its day and its name', async () => {
+    const { host } = await render(
+      {
+        getMyUpcomingTraining: vi.fn(() =>
+          of({
+            isAllowed: true,
+            accessReason: 'Granted',
+            localDate: '2026-11-15',
+            timeZoneId: 'Asia/Beirut',
+            hasAssignedProgram: true,
+            hasVisibleSessions: true,
+            searchThrough: '2026-12-13',
+            nextSession: { sessionId: 'session-b', date: '2026-11-18', name: 'Day B' },
+            unfinishedWorkouts: [],
+            nextSkip: null,
+            todayCoverage: null,
+          }),
+        ),
+      },
+      day({ localDate: '2026-11-15', workouts: [] }),
+    );
+
+    // True on a real rest day and on the day of a session done before it, which today's list leaves out (T8).
+    expect(host.querySelector('app-empty-state')?.textContent).toContain(
+      'Nothing left to do today.',
+    );
+    const next = query<HTMLElement>(host, '.next-up');
+    expect(next.textContent?.replace(/\s+/g, ' ').trim()).toBe('Next: Wed 18 Nov · Day B');
+    expect(next.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
+    expect(next.querySelector('bdi')?.textContent).toBe('Day B');
+  });
+
   it('distinguishes a real recovery day from a closed one', async () => {
     const rest = day({ workouts: [] });
     const { host } = await render({}, rest);

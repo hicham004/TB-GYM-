@@ -203,7 +203,7 @@ internal sealed partial class TrainingApplicationService
         var sessionIds = sessions.Select(item => (Guid?)item.Id).ToArray();
         var workouts = await dbContext.WorkoutExecutions.AsNoTracking()
             .Where(item => sessionIds.Contains(item.TrainingSessionId))
-            .Select(item => new { TrainingSessionId = item.TrainingSessionId!.Value, item.Id, item.Status, item.StartedAtUtc })
+            .Select(item => new { TrainingSessionId = item.TrainingSessionId!.Value, item.Id, item.Status, item.StartedOn })
             .ToDictionaryAsync(item => item.TrainingSessionId, cancellationToken);
         // Each block's history in one read, so a cancel reason is seen again on the Training tab (LOST-6).
         var lifecycle = (await dbContext.MesocycleLifecycleEvents.AsNoTracking()
@@ -237,9 +237,8 @@ internal sealed partial class TrainingApplicationService
                 var sessionViews = sessionsByWeek[week.Id].Select(session =>
                 {
                     workouts.TryGetValue(session.Id, out var workout);
-                    DateOnly? startedOn = workout is null
-                        ? null
-                        : ClientSessionStatePolicy.StartedOn(workout.StartedAtUtc, block.TimeZoneId);
+                    // The day its workout was done, as the workout keeps it (`WorkoutDay` v1, T8).
+                    DateOnly? startedOn = workout?.StartedOn;
                     return new CoachProgramSessionView(
                         session.Id,
                         session.Name,
@@ -306,7 +305,8 @@ internal sealed partial class TrainingApplicationService
                 equals new { block.TenantId, Id = (Guid?)block.Id } into blocks
             from block in blocks.DefaultIfEmpty()
             where execution.ClientProfileId == client.Id && execution.Status == WorkoutExecutionStatus.Completed
-            orderby execution.CompletedAtUtc descending, execution.Id descending
+            // By the day each was done (`WorkoutDay` v1, T8), so the days read newest first down the page.
+            orderby execution.StartedOn descending, execution.CompletedAtUtc descending, execution.Id descending
             select new { execution.Id, ProgramName = block == null ? null : block.Name })
             .Skip(skip).Take(HistoryPageSize + 1).ToListAsync(cancellationToken);
         var shown = page.Take(HistoryPageSize).ToArray();
@@ -316,11 +316,7 @@ internal sealed partial class TrainingApplicationService
             .Include(item => item.Exercises).ThenInclude(item => item.Sets)
             .AsSplitQuery()
             .ToDictionaryAsync(item => item.Id, cancellationToken);
-        var notes = (await dbContext.WorkoutNotes.AsNoTracking()
-                .Where(item => ids.Contains(item.WorkoutExecutionId))
-                .OrderBy(item => item.CreatedAtUtc)
-                .ToListAsync(cancellationToken))
-            .ToLookup(item => item.WorkoutExecutionId);
+        var notes = (await ReadNewestNotesAsync(ids, cancellationToken)).ToLookup(item => item.WorkoutExecutionId);
         var earlier = workouts.Count == 0
             ? []
             : await LoadEarlierSetsAsync(
@@ -339,6 +335,7 @@ internal sealed partial class TrainingApplicationService
                 workout.SessionNameSnapshot,
                 row.ProgramName ?? string.Empty,
                 workout.ScheduledDateSnapshot,
+                workout.StartedOn,
                 workout.CompletedAtUtc!.Value,
                 WorkoutDurationSeconds(workout),
                 summary.CompletedSetCount,
@@ -389,14 +386,13 @@ internal sealed partial class TrainingApplicationService
         var sessionIds = sessions.Select(item => (Guid?)item.Id).ToArray();
         var workouts = await dbContext.WorkoutExecutions.AsNoTracking()
             .Where(item => sessionIds.Contains(item.TrainingSessionId))
-            .Select(item => new { TrainingSessionId = item.TrainingSessionId!.Value, item.Id, item.Status, item.StartedAtUtc })
+            .Select(item => new { TrainingSessionId = item.TrainingSessionId!.Value, item.Id, item.Status, item.StartedOn })
             .ToDictionaryAsync(item => item.TrainingSessionId, cancellationToken);
         var views = sessions.Select(item =>
         {
             workouts.TryGetValue(item.Id, out var workout);
-            DateOnly? startedOn = workout is null
-                ? null
-                : ClientSessionStatePolicy.StartedOn(workout.StartedAtUtc, block.TimeZoneId);
+            // The day its workout was done, as the workout keeps it (`WorkoutDay` v1, T8).
+            DateOnly? startedOn = workout?.StartedOn;
             return (item.MesocycleWeekId, View: new ClientProgramSessionView(
                 item.Id,
                 item.Name,

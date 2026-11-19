@@ -449,12 +449,15 @@ public sealed partial class GymDbContext
             entity.ToTable("WorkoutExecutions", "training");
             entity.HasKey(item => item.Id);
             entity.Property(item => item.ScheduledDateSnapshot).HasColumnType("date");
+            // The day the workout was done (`WorkoutDay` v1, TRN-035), set at its start and kept by the history trigger.
+            entity.Property(item => item.StartedOn).HasColumnType("date");
             entity.Property(item => item.SessionNameSnapshot).HasMaxLength(160).IsRequired();
             entity.Property(item => item.SessionCoachNotesSnapshot).HasMaxLength(4_000);
             entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(24);
             entity.Property(item => item.MutationSequence);
             entity.HasIndex(item => new { item.TenantId, item.TrainingSessionId }).IsUnique();
             entity.HasIndex(item => new { item.TenantId, item.ClientProfileId, item.ScheduledDateSnapshot });
+            entity.HasIndex(item => new { item.TenantId, item.ClientProfileId, item.StartedOn });
             // One unfinished workout of one's own at a time (TRN-033), so two starts at once leave one.
             entity.HasIndex(item => new { item.TenantId, item.ClientProfileId }, "UX_WorkoutExecutions_OneOwnInProgress")
                 .IsUnique()
@@ -490,6 +493,10 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_WorkoutExecutions_ProgramOrOwn",
                     "(\"MesocycleId\" IS NOT NULL AND \"TrainingSessionId\" IS NOT NULL) OR (\"MesocycleId\" IS NULL AND \"TrainingSessionId\" IS NULL AND \"SessionCoachNotesSnapshot\" IS NULL AND \"PrescriptionVersionSnapshot\" = 0)");
+                // A workout of one's own has no planned day: its day is the house's day it was started (TRN-033, TRN-035).
+                table.HasCheckConstraint(
+                    "CK_WorkoutExecutions_OwnWorkoutDay",
+                    "\"TrainingSessionId\" IS NOT NULL OR \"StartedOn\" = \"ScheduledDateSnapshot\"");
             });
             ConfigureTenantEntity(entity);
         });

@@ -819,6 +819,14 @@ weigh-in's history walks back through the voids that name it as their replacemen
 PRG-011). The client's Today reads its coach card again on `MessagingRealtimeService.listRefreshRequests`,
 the same coalesced signal the unread badge follows, so no new channel or poll is added.
 
+The trainee fix plan's T8 stores that start day: `training."WorkoutExecutions"."StartedOn"` (`WorkoutDay` v1,
+TRN-035), set by the domain from the one start instant and the program's zone (the house's for a workout of one's
+own), indexed by tenant, client and day, kept by `protect_workout_execution()`, and backfilled by its migration with
+the trigger stepped aside. History, records, the coach's lift history, last time (one query now, the house's own
+fork gone) and the week's `trained` read it; the planned day stays the session's for the week, Progress, Coach Today
+and the timeline. Workout notes are counted per author role under a `FOR UPDATE` lock on the workout row (30 each),
+and the client's reads take each workout's newest 60 in one correlated query.
+
 R2.5c adds one column and one endpoint: `identity."Users"."PreferredWeightUnit"` (`Kilogram` or
 `Pound`, default `Kilogram`, a database check) and `PUT /api/auth/me/weight-unit`, beside the personal
 light/dark mode and answering with the same account shape (CLI-017). `AuthStore` saves personal

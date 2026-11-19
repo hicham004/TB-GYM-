@@ -52,10 +52,9 @@ public static class ClientSessionStatePolicy
             ? null
             : Evaluate(scheduledDate, today, workout);
 
-    /// <summary>The day a workout was started, in the program's own (snapshotted) time zone.</summary>
+    /// <summary>The day a workout was started, in the program's own (snapshotted) time zone (`WorkoutDay` v1).</summary>
     public static DateOnly StartedOn(DateTimeOffset startedAtUtc, string timeZoneId) =>
-        DateOnly.FromDateTime(
-            TimeZoneInfo.ConvertTime(startedAtUtc, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        WorkoutDayRule.Of(startedAtUtc, timeZoneId);
 
     /// <summary>
     /// Done late (v2): the session's workout was started on a day after the session's own. A workout

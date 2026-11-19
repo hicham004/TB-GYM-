@@ -1010,6 +1010,11 @@ on that set (the prescription's before the workout starts, the snapshot after), 
 set's target, and the coach's view of the workout shows it too. Staff write a note only while their
 read of that workout is open (audit BEA-8): the note asks `ICoachingFeatureAccessService` as the
 coach's workout read does, so a paused or blocked client's workout answers 403 and keeps no note.
+Since the trainee fix plan's T8 (X2) each side writes at most 30 notes on one workout, the client's and the
+coaches' (Owner and Coach together) counted apart under the workout's row lock, so two sent at once never pass
+it and a client never uses up the coach's room; past it a note answers 409 `workout_note_limit`, on a finished
+workout too. A client's read of a workout (Today, history, a workout of one's own, Upcoming's unfinished ones)
+carries its newest 60 notes, oldest first; the coach's workout page keeps its pages of 50, newest first.
 
 **TRN-010** Prescription modification is explicit: `Locked` or `CoachApprovedSwap`. A main
 lift is always `Locked`. A permitted client swap must use an alternative captured at assignment,
@@ -1056,7 +1061,8 @@ assignment, rescheduling, and progression apply. Preview exposes projected overf
 backend always recomputes on apply. Rejection is atomic and leaves the mesocycle unchanged.
 
 **TRN-015** Completing the last programmed session may make the mesocycle terminal, but the
-completed workout remains visible in the client's read model on its scheduled local date.
+completed workout remains visible in the client's read model on its scheduled local date (the program's
+weeks and the week strip; history dates it the day it was done, TRN-035).
 Prescribed values and actual performance remain separate and visible after completion. A finished
 workout in that read carries the time it took (`durationSeconds`, its finish summary's whole seconds
 from start to finish), which the player shows instead of a clock counting on (audit A4, UIQ-1).
@@ -1093,7 +1099,8 @@ a workout's completed sets in one order, its exercises by place and then each on
 so a lift the session prescribes twice is read across both prescriptions, and a set save asks the
 finish summary's question for that one set (audit A3, BEA-4).
 The client's workout history (R2.5b) shows, for each finished workout, the records it set against
-the workouts finished before it started, through the same rule. A coach reads a client's records
+the workouts finished before it started, through the same rule. A record is dated the day its workout was done
+(`WorkoutDay` v1, TRN-035), and the list reads newest first by that day (the trainee fix plan's T8). A coach reads a client's records
 (R3.3b, `GET /api/training/clients/{clientProfileId}/personal-records`) as the same list by the
 same rule, for their own clients only (CLI-013) and while the client's plan includes training
 (TRN-023): a lapsed or paused plan, a block or a former client closes it for the coach too, answering
@@ -1107,7 +1114,8 @@ no sessions, so it counts neither done nor missed. Since v2 (the owner's decisio
 CLIENT-12) a client may start a missed session late while its program runs: Training offers "Do it now"
 on it, asks once and opens the player. Its workout then decides like any other, so it is no longer
 missed for the client, on Coach Today or in the coach's timeline (TRN-021, TRN-022); both reads carry
-the day the workout was started in the program's time zone (`StartedOn`) and whether that was after the
+the day the workout was started in the program's time zone (`StartedOn`, the workout's stored day since T8,
+TRN-035) and whether that was after the
 session's own day (`IsLate`), so each says it was done late. A workout started on its day and finished
 after midnight is not late. The start refuses a session whose day has not come with 409
 `session_not_due`, a program shown early included (TRN-023) even while its plan has not begun, and a
@@ -1116,7 +1124,10 @@ TRN-013); a week the client cannot see stays a bare 403. Since notes plan N9c3 a
 start a session of the program's current week (the seven days from that week's first day, TRN-007) before its day,
 and the program read marks such a session `CanStartEarly`; a later week still answers `session_not_due`, and a coach's
 client still waits for the day (TRN-034). Today lists such a session while its workout is open, and on the day it was
-done once finished, and "last time" (TRN-029) counts it from the day it was done.
+done once finished, and "last time" (TRN-029) counts it from the day it was done. Since the trainee fix plan's T8
+(the second review's R1 and R2) it is not listed again on its own day once finished before it, and Upcoming's next
+session is the earliest one not yet started, so a session done early or still open is never "next"; the Training
+page offers "See today's workout" on a finished session only on the day today's read lists it.
 
 **TRN-021** Training signals v1 (`MissedSinceLastWorkoutAndUnsharedWeek`, R3.1) tell a coach about a
 client's training. Missed sessions are those TRN-020 calls Missed, scheduled after the day the
@@ -1251,7 +1262,11 @@ stay in that unit whatever the workout's choice. Kilograms
 and pounds are never converted, so choosing back brings the coach's number back; the player says when the
 coach's loads are in the other unit, every load names its unit, and the choice holds for that workout
 through every reload. Last time's set stays beside each set on a phone too. Web only: the server records
-what it is sent, except a tick with nothing typed on a workout of one's own (TRN-033).
+what it is sent, except a tick with nothing typed on a workout of one's own (TRN-033). Last time itself (the
+trainee fix plan's T8, E23) is the latest day before this workout's day (TRN-035) that holds a logged set of the
+exercise done, a set ticked with reps or a weight (reps alone count, bringing no weight and no unit), each workout on
+the day it was done, the one started last on a tie: a later workout where the lift was skipped or ticked empty never
+hides the one before. Its best set is the heaviest loaded one, else the one with the most reps.
 
 **TRN-030** Share cards of records and programs (R6.1a, M9; the owner's decision of 2026-10-11). A client
 may turn a personal record from a workout's finish summary (TRN-019) or a finished program into a picture
@@ -1319,7 +1334,9 @@ exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's lim
 reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with
 nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Every write asks Training
 again and the workout's version. It is finished through the finish route, even with nothing logged, and is then
-as frozen as a program's workout (TRN-012). Its name is "Workout" and its day the house's day it started. It counts
+as frozen as a program's workout (TRN-012). Its name is "Workout" and its day the house's day it started
+(`WorkoutDay` v1, TRN-035, worked out from the one instant it is started at; a database check keeps its planned day the
+same). It counts
 in history, records (TRN-019, the coach's read and Coach Today's too), last time (TRN-029), the finish summary a
 share card reads (TRN-030), the coach's exercise history (STR-016, whose estimates read its sets), the Clients row's
 last activity and the client page's last workout; never in a program's reads, Progress's planned sessions or where a
@@ -1387,6 +1404,20 @@ every plan, so starting a session, logging, swapping and the client's notes on a
 finished, with what was logged), and Today, Upcoming and the week leave out the sessions of such a program once it has
 begun (one still to begin waits for its plan's first day, TRN-023). What was logged stays the trainee's, readable in
 history (TRN-012); a coaching space is unchanged.
+
+**TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
+calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a
+workout of one's own; a workout started before midnight and finished after it stays on the day it started. It is
+stored at the start as `WorkoutExecutions."StartedOn"`, indexed, never changed (the history trigger refuses it like
+the start itself), and was backfilled for every workout started before T8 from its start and its program's zone (a
+workout of one's own from the day it was counted on). It dates the workout in every coaching space where it reads as
+something done: history (`startedOn` beside the session's `date`, the page newest first by it, a row saying "Sun 15 Nov
+· planned for Wed 18 Nov" where the two differ), the records (TRN-019), the coach's history of a lift and last time
+(TRN-029); the week's days count it as `trained`. What a coach plans keeps the session's own day: the week's
+`scheduled` and `completed` and the strip drawn from them, Progress's planned against done, Coach Today and its
+adherence, the program timeline (which marks a late one, TRN-020), Upcoming's list of unfinished workouts and where a
+lift stands (STR-019). So a coach's client who does Monday's session on Wednesday reads it in history and the records
+on Wednesday, and it still counts as Monday's in the week and for the coach.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

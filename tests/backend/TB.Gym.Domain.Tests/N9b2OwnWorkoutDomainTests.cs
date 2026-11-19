@@ -26,12 +26,13 @@ public sealed class N9b2OwnWorkoutDomainTests
     private static readonly Guid CarryId = Guid.Parse("30000000-0000-0000-0000-0000000039b2");
     private static readonly DateOnly Day = new(2026, 11, 13);
     private static readonly DateTimeOffset Now = new(2026, 11, 13, 9, 0, 0, TimeSpan.Zero);
+    private const string HouseZone = "Asia/Beirut";
 
     /// <summary>TRN-033: a workout of one's own starts empty, named "Workout", with no program or session; a program's still names both.</summary>
     [TestMethod]
     public void N9b2DAWorkoutOfOnesOwnStartsEmptyWithNoProgramWhileAProgramsWorkoutNamesBoth()
     {
-        var own = WorkoutExecution.StartOwn(HouseId, ProfileId, Day, Now);
+        var own = WorkoutExecution.StartOwn(HouseId, ProfileId, HouseZone, Now);
 
         Assert.AreEqual(
             ((Guid?)null, (Guid?)null, true, WorkoutExecutionStatus.InProgress, 0),
@@ -47,7 +48,7 @@ public sealed class N9b2OwnWorkoutDomainTests
 
         var mesocycle = Mesocycle();
         var session = mesocycle.Weeks.Single().Sessions.Single();
-        var program = WorkoutExecution.Start(HouseId, ProfileId, mesocycle.Id, session, Now);
+        var program = WorkoutExecution.Start(HouseId, ProfileId, mesocycle, session, Now);
         Assert.AreEqual(
             ((Guid?)mesocycle.Id, (Guid?)session.Id, false, "Lower A", WorkoutExecutionStatus.InProgress),
             (program.MesocycleId, program.TrainingSessionId, program.IsOwn, program.SessionNameSnapshot, program.Status));
@@ -56,7 +57,7 @@ public sealed class N9b2OwnWorkoutDomainTests
         Assert.HasCount(2, exercise.Sets);
         Assert.IsTrue(exercise.Sets.All(set => set.SetPrescriptionId is not null), "A program's set names its prescription.");
 
-        var refused = Assert.ThrowsExactly<ArgumentException>(() => WorkoutExecution.StartOwn(HouseId, Guid.Empty, Day, Now));
+        var refused = Assert.ThrowsExactly<ArgumentException>(() => WorkoutExecution.StartOwn(HouseId, Guid.Empty, HouseZone, Now));
         Assert.AreEqual("A client id is required.", refused.Message);
     }
 
@@ -482,14 +483,35 @@ public sealed class N9b2OwnWorkoutDomainTests
         Assert.AreEqual(1, program.MutationSequence);
     }
 
-    private static WorkoutExecution StartOwn() => WorkoutExecution.StartOwn(HouseId, ProfileId, Day, Now);
+    /// <summary>
+    /// The trainee fix plan's T8 (`WorkoutDay` v1): a program's workout is done the day its start falls on in the
+    /// program's own zone, here Beirut's, from the one instant it starts at; its planned day stays the session's.
+    /// </summary>
+    [TestMethod]
+    public void T8AProgramsWorkoutIsDoneTheDayItStartsInTheProgramsZone()
+    {
+        var mesocycle = Mesocycle();
+        var session = mesocycle.Weeks.Single().Sessions.Single();
+        var beforeMidnight = new DateTimeOffset(2026, 11, 13, 21, 30, 0, TimeSpan.Zero);
+        var afterMidnight = new DateTimeOffset(2026, 11, 13, 22, 30, 0, TimeSpan.Zero);
+
+        var late = WorkoutExecution.Start(HouseId, ProfileId, mesocycle, session, beforeMidnight);
+        var next = WorkoutExecution.Start(HouseId, ProfileId, mesocycle, session, afterMidnight);
+
+        Assert.AreEqual(
+            (new DateOnly(2026, 11, 13), new DateOnly(2026, 11, 14), session.ScheduledDate, session.ScheduledDate),
+            (late.StartedOn, next.StartedOn, late.ScheduledDateSnapshot, next.ScheduledDateSnapshot));
+        Assert.AreEqual(Day, StartOwn().StartedOn, "A workout of one's own is done the house's day it starts.");
+    }
+
+    private static WorkoutExecution StartOwn() => WorkoutExecution.StartOwn(HouseId, ProfileId, HouseZone, Now);
 
     private static string Positions(IEnumerable<WorkoutSetPerformance> sets) => string.Join(' ', sets.Select(set => set.Position));
 
     private static WorkoutExecution StartProgram()
     {
         var mesocycle = Mesocycle();
-        return WorkoutExecution.Start(HouseId, ProfileId, mesocycle.Id, mesocycle.Weeks.Single().Sessions.Single(), Now);
+        return WorkoutExecution.Start(HouseId, ProfileId, mesocycle, mesocycle.Weeks.Single().Sessions.Single(), Now);
     }
 
     private static (int? Repetitions, decimal? Load, TrainingLoadUnit? Unit, decimal? Rpe, bool IsCompleted, string? Note) Actuals(

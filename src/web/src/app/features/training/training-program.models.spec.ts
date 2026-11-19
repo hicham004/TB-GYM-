@@ -139,6 +139,31 @@ describe('mapTrainingProgram', () => {
       false,
     ]);
   });
+
+  it('opens a finished session on the day it was done, never on its own day once done before it (T8)', () => {
+    const sessions = withWeek3(
+      // Done early, today, for Friday: today's read lists it.
+      {
+        ...programSession('early', 'Upper B', '2026-10-02', 'Completed'),
+        startedOn: PROGRAM_TODAY,
+      },
+      // Due today but done on Monday: today's read no longer lists it.
+      {
+        ...programSession('before', 'Lower A', PROGRAM_TODAY, 'Completed'),
+        startedOn: '2026-09-28',
+      },
+      // Due on Monday but done late, today: today's read lists Monday's sessions only on Monday.
+      { ...programSession('late', 'Pull', '2026-09-28', 'Completed'), startedOn: PROGRAM_TODAY },
+      // Done today on its own day.
+      { ...programSession('onDay', 'Push', PROGRAM_TODAY, 'Completed'), startedOn: PROGRAM_TODAY },
+    ).weeks[2].sessions;
+    expect(sessions.map((session) => [session.sessionId, session.opensPlayer])).toEqual([
+      ['early', true],
+      ['before', false],
+      ['late', false],
+      ['onDay', true],
+    ]);
+  });
 });
 
 describe('programAction', () => {
@@ -180,6 +205,14 @@ describe('programAction', () => {
     const done = withWeek3(programSession('t', 'Lower A', PROGRAM_TODAY, 'Completed'));
     expect(programAction(done, PROGRAM_TODAY).kind).toBe('view');
 
+    // Today's session was done on an earlier day (T8): nothing of today's is left to view, so what comes next shows.
+    const doneBefore = withWeek3(
+      { ...programSession('t', 'Lower A', PROGRAM_TODAY, 'Completed'), startedOn: '2026-09-28' },
+      programSession('n', 'Lower B', '2026-10-01', 'Upcoming'),
+    );
+    const after = programAction(doneBefore, PROGRAM_TODAY);
+    expect(after.kind === 'next' && after.session.sessionId).toBe('n');
+
     const later = withWeek3(programSession('n', 'Lower B', '2026-10-01', 'Upcoming'));
     const next = programAction(later, PROGRAM_TODAY);
     expect(next.kind === 'next' && next.session.name).toBe('Lower B');
@@ -216,6 +249,35 @@ describe('mapWorkoutHistory', () => {
     ]);
     expect(item.volume).toEqual([{ unit: 'Kilogram', amount: 4250 }]);
     expect(history.nextSkip).toBe(10);
+  });
+
+  it('dates a workout the day it was done and keeps a session’s other planned day beside it (T8)', () => {
+    const items = mapWorkoutHistory(
+      historyPage([
+        historyItem({ workoutExecutionId: 'early', date: '2026-11-18', startedOn: '2026-11-15' }),
+        historyItem({ workoutExecutionId: 'late', date: '2026-11-11', startedOn: '2026-11-14' }),
+        historyItem({ workoutExecutionId: 'onDay', date: '2026-11-13' }),
+        historyItem({
+          workoutExecutionId: 'own',
+          date: '2026-11-12',
+          startedOn: '2026-11-12',
+          isOwnWorkout: true,
+        }),
+      ]),
+    ).items;
+    expect(items.map((item) => [item.id, item.date, item.plannedFor])).toEqual([
+      ['early', '2026-11-15', '2026-11-18'],
+      ['late', '2026-11-14', '2026-11-11'],
+      ['onDay', '2026-11-13', null],
+      ['own', '2026-11-12', null],
+    ]);
+
+    // A read from before T8 carries no day done: the session's day stands for it.
+    const older = { ...historyItem({ date: '2026-11-10' }), startedOn: undefined };
+    const [old] = mapWorkoutHistory(
+      historyPage([older as unknown as ReturnType<typeof historyItem>]),
+    ).items;
+    expect([old.date, old.plannedFor]).toEqual(['2026-11-10', null]);
   });
 
   it('shows no duration for a workout opened and finished within a minute', () => {

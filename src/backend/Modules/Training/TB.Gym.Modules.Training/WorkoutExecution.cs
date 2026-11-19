@@ -13,18 +13,18 @@ public sealed class WorkoutExecution : TenantEntity
     private WorkoutExecution(
         Guid tenantId,
         Guid clientProfileId,
-        Guid mesocycleId,
+        TrainingMesocycle mesocycle,
         TrainingSession session,
         DateTimeOffset now)
         : base(tenantId)
     {
-        if (clientProfileId == Guid.Empty || mesocycleId == Guid.Empty)
+        if (clientProfileId == Guid.Empty || mesocycle.Id == Guid.Empty)
         {
             throw new ArgumentException("Client and mesocycle ids are required.");
         }
 
         ClientProfileId = clientProfileId;
-        MesocycleId = mesocycleId;
+        MesocycleId = mesocycle.Id;
         TrainingSessionId = session.Id;
         ScheduledDateSnapshot = session.ScheduledDate;
         SessionNameSnapshot = session.Name;
@@ -32,6 +32,7 @@ public sealed class WorkoutExecution : TenantEntity
         PrescriptionVersionSnapshot = session.Version;
         Status = WorkoutExecutionStatus.InProgress;
         StartedAtUtc = now;
+        StartedOn = WorkoutDayRule.Of(now, mesocycle.TimeZoneId);
 
         foreach (var exercise in session.Exercises.OrderBy(item => item.Position))
         {
@@ -42,7 +43,7 @@ public sealed class WorkoutExecution : TenantEntity
     private WorkoutExecution(
         Guid tenantId,
         Guid clientProfileId,
-        DateOnly day,
+        string timeZoneId,
         DateTimeOffset now)
         : base(tenantId)
     {
@@ -51,11 +52,14 @@ public sealed class WorkoutExecution : TenantEntity
             throw new ArgumentException("A client id is required.");
         }
 
+        // The house's day comes from the one instant the workout starts at, never from a second read of the clock (T8).
+        var day = WorkoutDayRule.Of(now, timeZoneId);
         ClientProfileId = clientProfileId;
         ScheduledDateSnapshot = day;
         SessionNameSnapshot = OwnWorkoutRule.Name;
         Status = WorkoutExecutionStatus.InProgress;
         StartedAtUtc = now;
+        StartedOn = day;
     }
 
     public Guid ClientProfileId { get; private set; }
@@ -84,30 +88,41 @@ public sealed class WorkoutExecution : TenantEntity
 
     public DateTimeOffset StartedAtUtc { get; private set; }
 
+    /// <summary>
+    /// The day the workout was done (`WorkoutDay` v1, TRN-035): the day <see cref="StartedAtUtc"/> falls on in the
+    /// program's snapshotted zone, or the house's for a workout of one's own, where it is also
+    /// <see cref="ScheduledDateSnapshot"/>. Set at the start and never changed, as a database trigger keeps it.
+    /// </summary>
+    public DateOnly StartedOn { get; private set; }
+
     public DateTimeOffset? CompletedAtUtc { get; private set; }
 
     public int MutationSequence { get; private set; }
 
     public IReadOnlyCollection<WorkoutExercisePerformance> Exercises => exercises;
 
+    /// <summary>
+    /// Starts the workout of a program's session, its day done the day <paramref name="now"/> falls on in the program's
+    /// own time zone (`WorkoutDay` v1).
+    /// </summary>
     public static WorkoutExecution Start(
         Guid tenantId,
         Guid clientProfileId,
-        Guid mesocycleId,
+        TrainingMesocycle mesocycle,
         TrainingSession session,
         DateTimeOffset now) =>
-        new(tenantId, clientProfileId, mesocycleId, session, now);
+        new(tenantId, clientProfileId, mesocycle, session, now);
 
     /// <summary>
-    /// Starts a workout of one's own (TRN-033) on the house's day: no program, no session and no exercise yet, under
-    /// the rule's name, since nothing names it.
+    /// Starts a workout of one's own (TRN-033) on the house's day, the day <paramref name="now"/> falls on in the
+    /// house's time zone: no program, no session and no exercise yet, under the rule's name, since nothing names it.
     /// </summary>
     public static WorkoutExecution StartOwn(
         Guid tenantId,
         Guid clientProfileId,
-        DateOnly day,
+        string timeZoneId,
         DateTimeOffset now) =>
-        new(tenantId, clientProfileId, day, now);
+        new(tenantId, clientProfileId, timeZoneId, now);
 
     /// <summary>
     /// Adds an exercise to a workout of one's own, after the others, with that many empty sets (TRN-033). The caller
@@ -663,6 +678,17 @@ public sealed class WorkoutSetPerformance : TenantEntity
 
 public sealed class WorkoutNote : TenantEntity
 {
+    /// <summary>
+    /// The most notes one side writes on one workout (trainee fix plan T8, TRN-009): the client's notes and the coaches'
+    /// are counted apart, so a client cannot use up the coach's room. Past it a note answers 409 <see cref="LimitCode"/>.
+    /// </summary>
+    public const int MaximumPerAuthorRole = 30;
+
+    /// <summary>How many notes a client's read of a workout carries: its newest, shown oldest first.</summary>
+    public const int NewestRead = 60;
+
+    public const string LimitCode = "workout_note_limit";
+
     private WorkoutNote()
     {
     }
