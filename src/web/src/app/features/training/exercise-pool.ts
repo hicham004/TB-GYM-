@@ -12,6 +12,7 @@ import {
   LOCALE_ID,
   linkedSignal,
   signal,
+  type TemplateRef,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -19,17 +20,21 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import type { PoolExerciseView } from '../../core/api/generated';
+import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
+import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button } from '../../ui/button';
+import { UiConfirm } from '../../ui/confirm';
 import { EmptyState } from '../../ui/empty-state';
 import { Control, Field } from '../../ui/field';
-import { UiMenu } from '../../ui/menu';
+import { UiMenu, type UiMenuItem } from '../../ui/menu';
 import { LIBRARY_SEARCH_PAUSE } from '../../ui/paged-search';
 import { Skeleton } from '../../ui/skeleton';
 import { DemoClip } from './demo-clip';
 import { chosenDemo } from './demo-clips';
 import { DemoClipsToggle } from './demo-clips-toggle';
+import { initialsOf } from './exercise-library.models';
 import { ExercisePoolApi, type PoolQuery } from './exercise-pool-api';
 import {
   isPoolFiltered,
@@ -43,10 +48,25 @@ import {
   type PoolFilterKey,
   type PoolFilters,
 } from './exercise-pool.models';
-import { ownTrainingClosedWords } from './own-workout.models';
+import { OwnExerciseApi } from './own-exercise-api';
+import { OwnExerciseSheet } from './own-exercise-sheet';
+import { OwnWorkoutApi } from './own-workout-api';
+import {
+  mapOwnExercises,
+  matchesOwnSearch,
+  ownExerciseRefusalWords,
+  ownExercisesUsedLine,
+  withOwnExercise,
+  withoutOwnExercise,
+  type OwnExerciseCard,
+  type OwnExerciseList,
+} from './own-exercises.models';
+import { ownRefusal, ownTrainingClosedWords } from './own-workout.models';
 
 /** One page of the pool, as the picker reads it. */
 const PAGE = 50;
+/** What removing an exercise of one's own keeps (LIB-008: archived when a workout names it). */
+const REMOVE_KEEPS = $localize`Workouts you did with it stay in your history.`;
 
 type PoolState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
 
@@ -55,8 +75,12 @@ type PoolState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
  * order as cards, each with its demo playing like a GIF once it is near the screen, searched and
  * filtered by muscle and equipment as the coach's library is, the filters kept in the address so a
  * search can be shared, reloaded and come back to from an exercise. An exercise opens on its own page.
- * It reads only; the server decides who may (a current client of the house, Training open) and answers
- * 404 in any other space, which the page says in the house's words.
+ * The server decides who may (a current client of the house, Training open) and answers 404 in any other
+ * space, which the page says in the house's words. While the house keeps exercises of one's own on, the
+ * trainee's own are listed above TB Gym's under "Your exercises" as compact tiles, searched by the same words
+ * and left out under a muscle or equipment filter, none of them a link (they have no page of TB Gym's); each
+ * has a menu to edit it (its name, and its type until a set is logged on it) or remove it (the trainee fix
+ * plan's T11b, D4, LIB-008).
  */
 @Component({
   selector: 'app-exercise-pool',
@@ -67,16 +91,21 @@ type PoolState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
     DemoClipsToggle,
     EmptyState,
     Field,
+    OwnExerciseSheet,
     RouterLink,
     Skeleton,
+    UiConfirm,
     UiMenu,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './exercise-pool.html',
-  styleUrl: './exercise-pool.scss',
+  styleUrls: ['./exercise-pool.scss', './exercise-pool-own.scss'],
 })
-export class ExercisePool {
+export class ExercisePool extends GuardedSheets {
   private readonly pool = inject(ExercisePoolApi);
+  private readonly ownExercises = inject(OwnExerciseApi);
+  private readonly ownWorkouts = inject(OwnWorkoutApi);
+  private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -87,6 +116,9 @@ export class ExercisePool {
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
+  private readonly editSheet = viewChild.required<TemplateRef<unknown>>('editSheet');
+  private readonly removeQuestion = viewChild.required<TemplateRef<unknown>>('removeQuestion');
+  private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmTemplate');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** The search this page last put in the address, so its answer never undoes what was typed since. */
   private sentQuery: string | null = null;
@@ -134,6 +166,51 @@ export class ExercisePool {
   protected readonly moreFailed = signal(false);
 
   protected readonly cards = computed(() => this.items().map(poolCard));
+
+  /**
+   * The trainee's exercises of their own; null while unread, and when the house keeps them off (every route
+   * answers 404) or they could not be read: the page is then TB Gym's alone, as before.
+   */
+  protected readonly own = signal<OwnExerciseList | null>(null);
+  /**
+   * Those the search holds, as tiles: none under a muscle or equipment filter, since one's own has neither.
+   * The search is the one in the address, so they change with TB Gym's list.
+   */
+  protected readonly ownCards = computed(() => {
+    const own = this.own();
+    const filters = this.filters();
+    if (!own || this.state() !== 'ready' || filters.muscle || filters.equipment) return [];
+    return own.exercises
+      .filter((exercise) => matchesOwnSearch(exercise.name, filters.query))
+      .map((exercise) => ({ exercise, initials: initialsOf(exercise.name) }));
+  });
+  protected readonly ownUsed = computed(() => {
+    const own = this.own();
+    return own ? ownExercisesUsedLine(own) : '';
+  });
+  protected readonly ownMenu: readonly UiMenuItem[] = [
+    { label: $localize`Edit`, action: 'edit' },
+    { label: $localize`Remove`, action: 'remove', danger: true },
+  ];
+  /** The exercise being edited, or the one whose removal is asked. */
+  protected readonly ownInHand = signal<OwnExerciseCard | null>(null);
+  protected readonly ownWorking = signal(false);
+  /** Why the last edit or removal from a tile's menu did nothing, said under that tile. */
+  protected readonly ownProblem = signal<{ id: string; message: string } | null>(null);
+  /**
+   * A refusal whose exercise is no longer kept (removed elsewhere, or the house switched them off meanwhile): said
+   * over the list. One a search or a filter only hides is said under its tile when it shows again.
+   */
+  protected readonly ownProblemElsewhere = computed(() => {
+    const problem = this.ownProblem();
+    return problem && !this.own()?.exercises.some((exercise) => exercise.id === problem.id)
+      ? problem.message
+      : null;
+  });
+  /** What removing it keeps, and, when a routine of theirs names it, that the routine starts without it. */
+  protected readonly removeMessage = signal('');
+  protected readonly removeConfirm = $localize`Remove exercise`;
+  protected readonly removeCancel = $localize`Keep it`;
   /** A clip plays by itself only for an uploaded video: one pause for all of them then (WCAG 2.2.2). */
   protected readonly hasVideo = computed(() =>
     this.cards().some((card) => chosenDemo(card.demos)?.kind === 'Video'),
@@ -147,16 +224,25 @@ export class ExercisePool {
   protected readonly noMatch = computed(
     () => this.state() === 'ready' && this.cards().length === 0 && this.filtered(),
   );
-  protected readonly summary = computed(() =>
-    this.state() === 'ready'
-      ? poolSummaryLine(this.total(), this.cards().length, this.filtered(), this.locale)
-      : '',
+  /** Said of TB Gym's alone when some of one's own match, which show above it. */
+  protected readonly noMatchHeading = computed(() =>
+    this.ownCards().length > 0
+      ? $localize`None of TB Gym’s exercises matches`
+      : $localize`No exercise matches`,
   );
+  protected readonly summary = computed(() => {
+    if (this.state() !== 'ready') return '';
+    if (this.noMatch() && this.ownCards().length > 0) {
+      return $localize`None of TB Gym’s exercises matches.`;
+    }
+    return poolSummaryLine(this.total(), this.cards().length, this.filtered(), this.locale);
+  });
   protected readonly hasMore = computed(
     () => this.state() === 'ready' && !this.searching() && this.read() < this.total(),
   );
 
   constructor() {
+    super();
     afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }));
     inject(DestroyRef).onDestroy(() => this.stopTyping());
     // Another workspace starts from nothing; the effect below reads it again.
@@ -170,12 +256,26 @@ export class ExercisePool {
       this.searching.set(false);
       this.loadingMore.set(false);
       this.moreFailed.set(false);
+      this.own.set(null);
+      this.ownInHand.set(null);
+      this.ownProblem.set(null);
+      this.ownWorking.set(false);
+      this.closeSheets();
     });
     effect(() => {
       this.scope.epoch();
       this.requestKey();
       if (this.tenants.selectedTenantId()) untracked(() => void this.load());
     });
+    // One's own are read once a workspace, never with each search: the search holds them on the page.
+    effect(() => {
+      this.scope.epoch();
+      if (this.tenants.selectedTenantId()) untracked(() => void this.loadOwn());
+    });
+  }
+
+  protected confirmDialog(): TemplateRef<unknown> {
+    return this.confirmTemplate();
   }
 
   // ---------- the filters, in the address ----------
@@ -212,6 +312,8 @@ export class ExercisePool {
   }
 
   private navigate(filters: PoolFilters): void {
+    // A refusal is said once; a search or a filter never brings it back as a new alert.
+    this.ownProblem.set(null);
     const params = poolFilterParams(filters);
     this.sentQuery = (params['q'] as string | null) ?? '';
     void this.router.navigate([], {
@@ -295,6 +397,143 @@ export class ExercisePool {
   /** The link of the card at `index`, which names its exercise and opens it. */
   private cardLink(index: number): HTMLElement | undefined {
     return this.host.nativeElement.querySelectorAll<HTMLElement>('.exercise .name a')[index];
+  }
+
+  // ---------- one's own (T11b) ----------
+
+  /** The trainee's own, in their lane; a 404 (switched off) or any failure lists none. */
+  private async loadOwn(): Promise<void> {
+    return this.scope.run('own', async (owner) => {
+      try {
+        const list = mapOwnExercises(await owner.wait(firstValueFrom(this.ownExercises.list())));
+        if (owner.current) this.own.set(list);
+      } catch {
+        if (owner.current) this.own.set(null);
+      }
+    });
+  }
+
+  protected ownMenuLabel(exercise: OwnExerciseCard): string {
+    return $localize`More for ${exercise.name}:name:`;
+  }
+
+  protected ownAction(action: string, exercise: OwnExerciseCard): void {
+    if (this.ownWorking()) return;
+    this.ownProblem.set(null);
+    if (action === 'edit') {
+      this.ownInHand.set(exercise);
+      this.show(this.editSheet(), $localize`Edit exercise`);
+    } else if (action === 'remove') {
+      void this.requestRemove(exercise);
+    }
+  }
+
+  /** Edited in its place by name, with a toast; closed as it was, it asks first when something was typed. */
+  protected async ownEdited(exercise: OwnExerciseCard | null, sheet: Closable): Promise<void> {
+    if (!exercise) {
+      await this.closeAsking(sheet);
+      return;
+    }
+    this.own.update((list) => (list ? withOwnExercise(list, exercise) : list));
+    this.done(sheet, $localize`Exercise saved.`);
+    // Its tile may have moved to keep the order of names, or left the search: focus goes back to its menu, or to
+    // the list's heading, never to the page's body.
+    this.focusOwn(exercise.id);
+  }
+
+  /**
+   * The exercise moved on elsewhere: the list is read again under the open sheet, which then holds the
+   * exercise as it stands now, so trying again can work. One the house switched off keeps the sheet's words.
+   */
+  protected async ownStale(): Promise<void> {
+    const held = this.ownInHand();
+    try {
+      const list = mapOwnExercises(await firstValueFrom(this.ownExercises.list()));
+      this.own.set(list);
+      const fresh = held ? list.exercises.find((item) => item.id === held.id) : undefined;
+      if (fresh) this.ownInHand.set(fresh);
+    } catch {
+      // Kept as it was, see above; the next visit reads none.
+    }
+  }
+
+  /**
+   * "Remove {name}?" in the danger colour: it leaves the list and the count, and frees its place (L11); the
+   * server keeps it for the workouts and routines that name it, so history keeps its name.
+   */
+  private async requestRemove(exercise: OwnExerciseCard): Promise<void> {
+    this.ownInHand.set(exercise);
+    this.removeMessage.set(REMOVE_KEEPS);
+    void this.sayRoutines(exercise.id);
+    const dialog = this.dialogs.open<boolean>(this.removeQuestion(), {
+      title: $localize`Remove ${exercise.name}:name:?`,
+      closeLabel: $localize`Close`,
+    });
+    if ((await firstValueFrom(dialog.closed)) !== true) return;
+    return this.scope.run('own-write', async (owner) => {
+      this.ownWorking.set(true);
+      try {
+        await owner.wait(this.csrf.refresh());
+        await owner.wait(firstValueFrom(this.ownExercises.remove(exercise.id, exercise.version)));
+        this.own.update((list) => (list ? withoutOwnExercise(list, exercise.id) : list));
+        this.toast.show($localize`Exercise removed.`, { tone: 'success' });
+        this.focusOwn(null);
+      } catch (error) {
+        if (!owner.current) return;
+        this.ownProblem.set({
+          id: exercise.id,
+          message: ownExerciseRefusalWords(
+            error,
+            'change',
+            $localize`The exercise couldn’t be removed. Try again.`,
+          ),
+        });
+        if (ownRefusal(error) !== null) void this.loadOwn();
+      } finally {
+        if (owner.current) this.ownWorking.set(false);
+      }
+    });
+  }
+
+  /**
+   * A routine names the exercise (TRN-036): the question says it starts without it once removed, as the server
+   * starts it. Asked while the question shows; routines switched off (404) or unread leave the words as they are.
+   */
+  private async sayRoutines(exerciseId: string): Promise<void> {
+    try {
+      const routines = await firstValueFrom(this.ownWorkouts.routines());
+      const named = routines.routines.some((routine) =>
+        routine.exercises.some((item) => item.exerciseId === exerciseId),
+      );
+      if (named && this.ownInHand()?.id === exerciseId) {
+        this.removeMessage.set(
+          `${REMOVE_KEEPS} ${$localize`Routines that have it start without it.`}`,
+        );
+      }
+    } catch {
+      // No routines to speak of.
+    }
+  }
+
+  /**
+   * After a change or a removal from its menu: the exercise's menu takes focus where its tile is still listed;
+   * otherwise "Your exercises", or the page's heading when none is left to list.
+   */
+  private focusOwn(exerciseId: string | null): void {
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        const menu = exerciseId
+          ? host.querySelector<HTMLElement>(`[data-own-exercise="${exerciseId}"] app-menu button`)
+          : null;
+        (
+          menu ??
+          host.querySelector<HTMLElement>('#own-heading') ??
+          this.heading()?.nativeElement
+        )?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   private query(filters: PoolFilters, skip: number): PoolQuery {

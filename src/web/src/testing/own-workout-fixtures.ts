@@ -1,6 +1,8 @@
 import type {
   ExercisePoolExerciseResult,
   ExercisePoolPage,
+  OwnExercisesView,
+  OwnExerciseView,
   OwnWorkoutExerciseView,
   OwnWorkoutSetView,
   OwnWorkoutView,
@@ -220,6 +222,38 @@ export function routinesView(
     limit: 3,
     isFreeLimit: true,
     canSave: routines.length < 3,
+    ...overrides,
+  };
+}
+
+/**
+ * An exercise of the trainee's own (the trainee fix plan's T11a and T11b, D4) as `GET /api/exercise-library/me/own`
+ * lists it: a name and a type, no set logged on it yet unless told.
+ */
+export function keptOwnExercise(
+  name: string,
+  overrides: Partial<OwnExerciseView> = {},
+): OwnExerciseView {
+  return {
+    exerciseId: `own-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    name,
+    type: 'Strength',
+    version: 1,
+    isLogged: false,
+    ...overrides,
+  };
+}
+
+/** The trainee's exercises of their own with the owner's number, 7 (D4), and room for one more unless told. */
+export function ownExercisesList(
+  exercises: OwnExerciseView[] = [keptOwnExercise('Landmine press')],
+  overrides: Partial<OwnExercisesView> = {},
+): OwnExercisesView {
+  return {
+    exercises,
+    limit: 7,
+    used: exercises.length,
+    canAdd: exercises.length < 7,
     ...overrides,
   };
 }

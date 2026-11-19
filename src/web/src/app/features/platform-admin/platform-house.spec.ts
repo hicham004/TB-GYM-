@@ -761,6 +761,93 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
       });
     });
 
+    describe('exercises of one’s own (the trainee fix plan’s T11a and T11b, D4)', () => {
+      const LABEL = 'Exercises of one’s own';
+      const CHANGE = 'Change the number of exercises of one’s own';
+      /** Every setting with Max's, Free's routines and then exercises of one's own last, as the server lists them. */
+      const withOwn =
+        (value: string | null = null, version = 0) =>
+        (): HouseAdminView => {
+          const house = houseWithEverySetting();
+          return {
+            ...house,
+            settings: [
+              ...house.settings,
+              houseSetting({ setting: 'MaxPlaces', value: null, version: 0 }),
+              houseSetting({ setting: 'RoutinesOnFree', value: '3', version: 1 }),
+              houseSetting({
+                setting: 'OwnExercisesPerTrainee',
+                value,
+                version,
+                ...(version === 0
+                  ? { changedAtUtc: null, changedByUserId: null, changedByName: null }
+                  : {}),
+              }),
+            ],
+          };
+        };
+
+      it('lists it last, Empty while built switched off, and saves the owner’s 7 at the version read', async () => {
+        const { fixture, host, api } = await render({}, withOwn());
+
+        expect(settingRows(host)).toHaveLength(8);
+        expect(settingRows(host)[7]).toEqual([
+          'OwnExercisesPerTrainee',
+          LABEL,
+          'Empty',
+          'Never set',
+          CHANGE,
+        ]);
+        const sheet = await openChange(fixture, host, 'OwnExercisesPerTrainee');
+        expect(titleOf(sheet)).toBe(CHANGE);
+        expect(textOf(sheet)).toContain(
+          'How many exercises of their own a trainee keeps, a whole number from 1 to 50, the same on every plan. Empty keeps them switched off for every trainee.',
+        );
+        fill(sheet, LABEL, '7');
+        api.getHouse.mockReturnValue(of(toHouseAdmin(withOwn('7', 1)())));
+        await settle(fixture);
+        press(sheet, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).toHaveBeenCalledWith('OwnExercisesPerTrainee', '7', 0);
+        expect(toast()).toContain('Exercises of one’s own is now 7.');
+        expect(textOf(query(host, 'li[data-setting="OwnExercisesPerTrainee"] [data-value]'))).toBe(
+          '7',
+        );
+      });
+
+      it('refuses a number past the server’s bounds before it is sent', async () => {
+        const { fixture, host, api } = await render({}, withOwn());
+
+        const sheet = await openChange(fixture, host, 'OwnExercisesPerTrainee');
+        fill(sheet, LABEL, '51');
+        await settle(fixture);
+        press(sheet, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).not.toHaveBeenCalled();
+        expect(textOf(sheet)).toContain(
+          'Enter a whole number of exercises from 1 to 50, or leave it empty.',
+        );
+      });
+
+      it('says exercises of one’s own are switched off when it is emptied', async () => {
+        const { fixture, host, api } = await render({}, withOwn('7', 1));
+
+        const sheet = await openChange(fixture, host, 'OwnExercisesPerTrainee');
+        fill(sheet, LABEL, '');
+        api.getHouse.mockReturnValue(of(toHouseAdmin(withOwn(null, 2)())));
+        await settle(fixture);
+        press(sheet, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).toHaveBeenCalledWith('OwnExercisesPerTrainee', null, 1);
+        expect(toast()).toContain(
+          'Exercises of one’s own is now empty, so no trainee can add or pick one.',
+        );
+      });
+    });
+
     it('says sign-up is closed when new sign-ups a week is set to 0', async () => {
       const { fixture, host } = await render();
 

@@ -204,7 +204,7 @@ export class PlatformHouse extends GuardedSheets {
 
 /**
  * What emptying a setting does, in the toast: sign-up closes, Free's Progress has no limit, the platform's
- * room, asks for a paid plan close, Max closes (N9c5a), or routines are switched off (T10b). A case for every setting, so a new one does not
+ * room, asks for a paid plan close, Max closes (N9c5a), routines are switched off (T10b), or exercises of one's own are (T11b). A case for every setting, so a new one does not
  * compile without its own.
  */
 function emptiedWords(setting: HouseSetting, label: string): string {
@@ -222,5 +222,7 @@ function emptiedWords(setting: HouseSetting, label: string): string {
       return $localize`${label}:setting: is now empty, so Max is closed.`;
     case 'RoutinesOnFree':
       return $localize`${label}:setting: is now empty, so routines are switched off.`;
+    case 'OwnExercisesPerTrainee':
+      return $localize`${label}:setting: is now empty, so no trainee can add or pick one.`;
   }
 }

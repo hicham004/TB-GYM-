@@ -10,7 +10,12 @@ import type {
   RecordSetActualRequest,
 } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
-import { routinesView, routineView } from '../src/testing/own-workout-fixtures';
+import {
+  keptOwnExercise,
+  ownExercisesList,
+  routinesView,
+  routineView,
+} from '../src/testing/own-workout-fixtures';
 import {
   type BatchAsks,
   clipGrant,
@@ -1165,9 +1170,16 @@ function poolGrants(pool: readonly PoolExerciseView[]): MediaAccessView[] {
  */
 function ownServer(
   start: OwnWorkoutView | null = null,
-  options: { pool?: readonly PoolExerciseView[]; clip?: Buffer } = {},
+  options: {
+    pool?: readonly PoolExerciseView[];
+    clip?: Buffer;
+    /** The trainee's own exercises a workout may take (T11b), never listed in the pool's read. */
+    own?: readonly PoolExerciseView[];
+  } = {},
 ) {
   const pool = options.pool ?? POOL;
+  /** What a workout may take: TB Gym's pool and the trainee's own (TRN-033, LIB-008). */
+  const known = [...pool, ...(options.own ?? [])];
   const grantAsks: BatchAsks = [];
   let workout = start;
   let todayReads = 0;
@@ -1245,7 +1257,7 @@ function ownServer(
         });
       }
       const { exerciseId } = route.request().postDataJSON() as { exerciseId: string };
-      const exercise = pool.find((item) => item.id === exerciseId)!;
+      const exercise = known.find((item) => item.id === exerciseId)!;
       const made = (rowsMade.get(exerciseId) ?? 0) + 1;
       rowsMade.set(exerciseId, made);
       const row = made === 1 ? exerciseId : `${exerciseId}-${made}`;
@@ -1292,8 +1304,8 @@ function ownServer(
       });
     },
   };
-  // Each pool exercise's first row and a second, added again.
-  for (const row of pool.flatMap((exercise) => [exercise.id, `${exercise.id}-2`])) {
+  // Each exercise's first row and a second, added again.
+  for (const row of known.flatMap((exercise) => [exercise.id, `${exercise.id}-2`])) {
     const performanceId = `perf-${row}`;
     handlers[`POST ${OWN_ROUTE}/exercises/${performanceId}/sets`] = (route) => {
       written(route);
@@ -2336,6 +2348,135 @@ test.describe('Routines at the finish (T10b)', () => {
         summary.getByText('Saved as a routine. Start it from Today or Training.'),
       ).toBeVisible();
       expect(saves).toEqual([{ name: 'Push day', fromWorkoutId: OWN }]);
+    });
+  }
+});
+
+// The trainee fix plan's T11b (D4): while the house keeps exercises of one's own on, the picker lists the trainee's
+// own above TB Gym's, and "Can't find it? Add your own exercise" opens a sheet, dark over the player, whose new
+// exercise goes into the workout at once.
+test.describe('Exercises of one’s own in the picker (T11b)', () => {
+  /** An exercise of one's own as a workout takes it: a name alone, no equipment, muscles, words or demo. */
+  const own = (id: string, name: string): PoolExerciseView => ({
+    ...poolExercise(id, name, 'Other', 'Other', 'Abdominals'),
+    muscles: [],
+  });
+  const SLED = own('sled', 'Sled push');
+  const ZERCHER = own('zercher', 'Zercher squat');
+
+  for (const [width, large] of [
+    [390, false],
+    [390, true],
+    [1440, false],
+  ] as const) {
+    test(`at ${width}px${large ? ' at 200% text' : ''} the picker lists them above TB Gym’s, and one made in its sheet goes into the workout`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3), {
+        own: [SLED, ZERCHER],
+      });
+      const adds: unknown[] = [];
+      await traineeSession(page, {
+        ...server.handlers,
+        'GET /api/exercise-library/me/own': (route) =>
+          json(
+            route,
+            200,
+            ownExercisesList([
+              keptOwnExercise('Sled push', { exerciseId: 'sled', type: 'Conditioning' }),
+            ]),
+          ),
+        'POST /api/exercise-library/me/own': (route) => {
+          adds.push(route.request().postDataJSON());
+          return json(route, 200, keptOwnExercise('Zercher squat', { exerciseId: 'zercher' }));
+        },
+      });
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto('/training/today');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workout');
+      await waitForFonts(page);
+      if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      const suffix = `${width}${large ? '-200' : ''}`;
+
+      await page.getByRole('button', { name: 'Add an exercise' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Add an exercise' });
+      await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([
+        'Your exercises',
+        'TB Gym’s exercises',
+      ]);
+      await expect(sheet.locator('[data-own-list] .name')).toHaveText(['Sled push']);
+      await expect(sheet.locator('[data-own-list] .detail')).toHaveText(['Conditioning']);
+      await expect(sheet.locator('[data-library-list] button.pick')).toHaveCount(2);
+      await expect(sheet.locator('[data-own-offer]')).toContainText('Can’t find it?');
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath(`t11b-picker-${suffix}.png`) });
+      const picker =
+        '[role="dialog"], .tb-modal__body, app-pool-picker li, app-pool-picker button, app-pool-picker .name, app-pool-picker .detail, app-pool-picker h3, app-own-exercise-offer, app-own-exercise-offer p';
+      if (large) expect.soft(await pastTheEdge(page, picker)).toEqual([]);
+
+      // One of one's own, pressed, goes in as any exercise does, with its one empty set.
+      const sledSet = page.waitForRequest(
+        (request) =>
+          request.method() === 'POST' && request.url().endsWith('/exercises/perf-sled/sets'),
+      );
+      await sheet.getByRole('button', { name: 'Add Sled push', exact: true }).click();
+      await sledSet;
+      await expect(sheet.locator('p.tb-visually-hidden[role="status"]')).toHaveText(
+        'Sled push added.',
+      );
+
+      // A search that finds nothing of TB Gym's: "Can't find it?" opens the sheet with what was searched for.
+      await sheet.getByRole('searchbox', { name: 'Search exercises' }).fill('zercher');
+      await expect(sheet.getByText('No exercise matches “zercher”.')).toBeVisible();
+      await sheet.getByRole('button', { name: 'Add your own exercise' }).click();
+      const added = page.getByRole('dialog', { name: 'Add your own exercise' });
+      await expectDark(page, 'Add your own exercise');
+      await expect(added.getByRole('textbox', { name: 'Name' })).toHaveValue('zercher');
+      await expect(
+        added.getByText('Only you can pick it. It isn’t added to TB Gym’s exercises.'),
+      ).toBeVisible();
+      await expect(added.locator('[data-own-used]')).toHaveText('1 of 7 used');
+      await added.getByRole('textbox', { name: 'Name' }).fill('Zercher squat');
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath(`t11b-add-sheet-${suffix}.png`) });
+      if (large) {
+        expect
+          .soft(
+            await pastTheEdge(
+              page,
+              '.tb-modal__body, .tb-modal__footer, .tb-modal__footer button, app-own-exercise p, app-own-exercise input',
+            ),
+          )
+          .toEqual([]);
+      }
+
+      const zercherSet = page.waitForRequest(
+        (request) =>
+          request.method() === 'POST' && request.url().endsWith('/exercises/perf-zercher/sets'),
+      );
+      await added.getByRole('button', { name: 'Add exercise' }).click();
+      await zercherSet;
+      await expect(added).toHaveCount(0);
+      // Its row in the picker takes focus, said as added again now that it is in the workout.
+      await expect(sheet.getByRole('button', { name: 'Add Zercher squat again' })).toBeFocused();
+      expect(adds).toEqual([{ name: 'Zercher squat', type: 'Strength' }]);
+      await expect(sheet.locator('[data-own-list] .name')).toHaveText(['Zercher squat']);
+      await expect(sheet.locator('[data-own-list] .mark.added')).toHaveText('Added');
+      await expect(sheet.locator('p.tb-visually-hidden[role="status"]')).toHaveText(
+        'Zercher squat added.',
+      );
+      expect(
+        server.writes
+          .filter((write) => write.route === `POST ${OWN_ROUTE}/exercises`)
+          .map((write) => write.body),
+      ).toEqual([
+        { exerciseId: 'sled', version: 3 },
+        { exerciseId: 'zercher', version: 5 },
+      ]);
+      // The pool's own read never lists one of one's own.
+      expect(server.poolReads.every((read) => !read.includes('own'))).toBe(true);
+      await accessible(page);
     });
   }
 });

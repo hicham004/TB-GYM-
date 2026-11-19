@@ -88,6 +88,11 @@ export type AddNutritionCustomFoodRequest = {
   dailyLogVersion: null | number | string;
 };
 
+export type AddOwnExerciseRequest = {
+  name: null | string;
+  type: null | ExerciseClassification;
+};
+
 export type AddOwnWorkoutExerciseRequest = {
   exerciseId: string;
   version: number | string;
@@ -513,6 +518,12 @@ export type ChangeEnrollmentStatusRequest = {
 export type ChangeHouseSettingRequest = {
   value: null | string;
   expectedVersion: number | string;
+};
+
+export type ChangeOwnExerciseRequest = {
+  name: null | string;
+  version: number | string;
+  type?: null | ExerciseClassification;
 };
 
 export type ChangePasswordRequest = {
@@ -2801,7 +2812,8 @@ export type HouseSetting =
   | 'MediaStorageGigabytes'
   | 'WhishNumber'
   | 'MaxPlaces'
-  | 'RoutinesOnFree';
+  | 'RoutinesOnFree'
+  | 'OwnExercisesPerTrainee';
 
 export type HouseSettingView = {
   setting: HouseSetting;
@@ -3581,6 +3593,21 @@ export type OwnCoachView = {
   name: string;
   foundingCoach: boolean;
   lines: Array<OwnCoachLineView>;
+};
+
+export type OwnExercisesView = {
+  exercises: Array<OwnExerciseView>;
+  limit: number | string;
+  used: number | string;
+  canAdd: boolean;
+};
+
+export type OwnExerciseView = {
+  exerciseId: string;
+  name: string;
+  type: ExerciseClassification;
+  version: number | string;
+  isLogged: boolean;
 };
 
 export type OwnFreePlanView = {
@@ -4482,6 +4509,10 @@ export type ReleaseClientRequest = {
 };
 
 export type RemoveCoachRequest = {
+  version: number | string;
+};
+
+export type RemoveOwnExerciseRequest = {
   version: number | string;
 };
 
@@ -8705,6 +8736,146 @@ export type GetExercisePoolExerciseResponses = {
 
 export type GetExercisePoolExerciseResponse =
   GetExercisePoolExerciseResponses[keyof GetExercisePoolExerciseResponses];
+
+export type GetOwnExercisesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/exercise-library/me/own';
+};
+
+export type GetOwnExercisesErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetOwnExercisesResponses = {
+  /**
+   * OK
+   */
+  200: OwnExercisesView;
+};
+
+export type GetOwnExercisesResponse = GetOwnExercisesResponses[keyof GetOwnExercisesResponses];
+
+export type AddOwnExerciseData = {
+  body: AddOwnExerciseRequest;
+  path?: never;
+  query?: never;
+  url: '/api/exercise-library/me/own';
+};
+
+export type AddOwnExerciseErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type AddOwnExerciseError = AddOwnExerciseErrors[keyof AddOwnExerciseErrors];
+
+export type AddOwnExerciseResponses = {
+  /**
+   * OK
+   */
+  200: OwnExerciseView;
+};
+
+export type AddOwnExerciseResponse = AddOwnExerciseResponses[keyof AddOwnExerciseResponses];
+
+export type RemoveOwnExerciseData = {
+  body: RemoveOwnExerciseRequest;
+  path: {
+    exerciseId: string;
+  };
+  query?: never;
+  url: '/api/exercise-library/me/own/{exerciseId}';
+};
+
+export type RemoveOwnExerciseErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type RemoveOwnExerciseError = RemoveOwnExerciseErrors[keyof RemoveOwnExerciseErrors];
+
+export type RemoveOwnExerciseResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type RemoveOwnExerciseResponse =
+  RemoveOwnExerciseResponses[keyof RemoveOwnExerciseResponses];
+
+export type ChangeOwnExerciseData = {
+  body: ChangeOwnExerciseRequest;
+  path: {
+    exerciseId: string;
+  };
+  query?: never;
+  url: '/api/exercise-library/me/own/{exerciseId}';
+};
+
+export type ChangeOwnExerciseErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type ChangeOwnExerciseError = ChangeOwnExerciseErrors[keyof ChangeOwnExerciseErrors];
+
+export type ChangeOwnExerciseResponses = {
+  /**
+   * OK
+   */
+  200: OwnExerciseView;
+};
+
+export type ChangeOwnExerciseResponse =
+  ChangeOwnExerciseResponses[keyof ChangeOwnExerciseResponses];
 
 export type ListStrengthMaxHistoryData = {
   body?: never;

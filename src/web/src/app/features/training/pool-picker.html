@@ -46,121 +46,182 @@
       Try again
     </button>
   </div>
-} @else if (poolEmpty()) {
-  <div class="note">
-    <p role="status" i18n>No exercises yet. TB Gym adds them, so check back soon.</p>
-  </div>
-} @else if (rows().length === 0 && !list.searching()) {
-  <div class="note">
-    <p role="status">{{ noMatch() }}</p>
-    <button appButton type="button" variant="text" (click)="clear()" i18n>
-      Show all exercises
-    </button>
-  </div>
 } @else {
-  <ul class="items" role="list" [attr.aria-busy]="list.searching() || null">
-    @for (row of rows(); track row.exercise.id) {
-      @let count = addedCount(row.exercise);
-      @let open = isOpen(row.exercise);
-      <li
-        class="row"
-        [class.with-how]="hasHow()"
-        [class.with-demo]="hasDemos()"
-        [class.how-open]="open && !!row.how"
-      >
-        <button
-          type="button"
-          class="pick"
-          [attr.aria-label]="addLabel(row.exercise)"
-          (click)="chosen.emit(row.exercise)"
-        >
-          <span class="text">
-            <span class="name" dir="auto">{{ row.exercise.name }}</span>
-            @if (row.detail) {
-              <span class="detail">{{ row.detail }}</span>
-            }
-          </span>
-          @if (count > 1) {
-            <span class="mark added" aria-hidden="true"
-              ><app-icon name="check-circle" /><span i18n>Added ×{{ count }}</span></span
+  <!-- The trainee's own above TB Gym's (the trainee fix plan's T11b), searched by the same words. -->
+  @if (ownRows().length > 0) {
+    <section class="group" aria-labelledby="picker-own-heading" data-own-list>
+      <h3 class="group-heading" id="picker-own-heading" i18n>Your exercises</h3>
+      <ul class="items" role="list">
+        @for (exercise of ownRows(); track exercise.id) {
+          @let item = picked(exercise);
+          @let count = addedCount(item);
+          <li class="row" [class.with-how]="hasHow()" [class.with-demo]="hasDemos()">
+            <button
+              type="button"
+              class="pick"
+              [attr.data-own-exercise]="exercise.id"
+              [attr.aria-label]="addLabel(item)"
+              (click)="chosen.emit(item)"
             >
-          } @else if (count === 1) {
-            <span class="mark added" aria-hidden="true"
-              ><app-icon name="check-circle" /><span i18n>Added</span></span
-            >
-          } @else if (inWorkout().has(row.exercise.id)) {
-            <span class="mark" aria-hidden="true" i18n>In this workout</span>
-          } @else {
-            <span class="add" aria-hidden="true"><app-icon name="plus" /></span>
-          }
-        </button>
-        <!-- How to do it (trainee fix plan T7): an info button beside the row's button, never inside
-             it, that opens the exercise's instructions under the row. Its place is kept on every row
-             while some listed exercise has instructions, so the cards line up. -->
-        @if (hasHow()) {
-          <div class="how-slot">
-            @if (row.how) {
-              <button
-                appIconButton
-                type="button"
-                size="touch"
-                class="how-toggle"
-                [label]="howLabel(row.exercise)"
-                [attr.aria-expanded]="open"
-                [attr.aria-controls]="open ? howId(row.exercise) : null"
-                (click)="toggleHow(row.exercise)"
-              >
-                <app-icon name="info" />
-              </button>
+              <span class="text">
+                <span class="name" dir="auto">{{ exercise.name }}</span>
+                <span class="detail">{{ exercise.typeLabel }}</span>
+              </span>
+              @if (count > 1) {
+                <span class="mark added" aria-hidden="true"
+                  ><app-icon name="check-circle" /><span i18n>Added ×{{ count }}</span></span
+                >
+              } @else if (count === 1) {
+                <span class="mark added" aria-hidden="true"
+                  ><app-icon name="check-circle" /><span i18n>Added</span></span
+                >
+              } @else if (inWorkout().has(exercise.id)) {
+                <span class="mark" aria-hidden="true" i18n>In this workout</span>
+              } @else {
+                <span class="add" aria-hidden="true"><app-icon name="plus" /></span>
+              }
+            </button>
+            <!-- An exercise of one's own has no instructions or demo: their places are kept empty
+                 while TB Gym's rows below use them, so the cards and their marks line up. -->
+            @if (hasHow()) {
+              <div class="how-slot"></div>
             }
-          </div>
-        }
-        <!-- Beside the row's button, never inside it: an upload loops there as a square thumbnail
-             (notes plan N9b4), a link keeps its button, which opens it on its site. The place is
-             kept only while some listed exercise has a demo (T6, V1). -->
-        @if (hasDemos()) {
-          <div class="demo-slot">
-            @if (row.shown === 'VideoLink') {
-              <app-exercise-demo
-                [assetIds]="row.ids"
-                [exerciseName]="row.exercise.name"
-                compact
-                touch
-              />
-            } @else if (row.shown) {
-              <app-demo-clip
-                decorative
-                class="row-clip"
-                [demos]="row.demos"
-                [exerciseName]="row.exercise.name"
-              />
+            @if (hasDemos()) {
+              <div class="demo-slot"></div>
             }
-          </div>
+          </li>
         }
-        @if (row.how && open) {
-          <!-- TB Gym's words as typed: text, never markup, its line breaks kept. -->
-          <p class="how" dir="auto" [id]="howId(row.exercise)">{{ row.how }}</p>
-        }
-      </li>
-    }
-  </ul>
-  @if (list.hasMore() || moreFailed()) {
-    <div class="more">
-      @if (moreFailed()) {
-        <p role="alert" i18n>More exercises couldn’t be loaded. Try again.</p>
-      }
-      <button
-        appButton
-        type="button"
-        variant="outlined"
-        size="touch"
-        [loading]="list.loadingMore()"
-        (click)="more()"
-        i18n
-      >
-        Show more exercises
+      </ul>
+    </section>
+    <h3 class="group-heading" i18n>TB Gym’s exercises</h3>
+  }
+  @if (poolEmpty()) {
+    <div class="note">
+      <p role="status" i18n>No exercises yet. TB Gym adds them, so check back soon.</p>
+    </div>
+  } @else if (rows().length === 0 && !list.searching()) {
+    <div class="note">
+      <p role="status">{{ noMatch() }}</p>
+      <button appButton type="button" variant="text" (click)="clear()" i18n>
+        Show all exercises
       </button>
     </div>
+  } @else {
+    <ul class="items" role="list" data-library-list [attr.aria-busy]="list.searching() || null">
+      @for (row of rows(); track row.exercise.id) {
+        @let count = addedCount(row.exercise);
+        @let open = isOpen(row.exercise);
+        <li
+          class="row"
+          [class.with-how]="hasHow()"
+          [class.with-demo]="hasDemos()"
+          [class.how-open]="open && !!row.how"
+        >
+          <button
+            type="button"
+            class="pick"
+            [attr.aria-label]="addLabel(row.exercise)"
+            (click)="chosen.emit(row.exercise)"
+          >
+            <span class="text">
+              <span class="name" dir="auto">{{ row.exercise.name }}</span>
+              @if (row.detail) {
+                <span class="detail">{{ row.detail }}</span>
+              }
+            </span>
+            @if (count > 1) {
+              <span class="mark added" aria-hidden="true"
+                ><app-icon name="check-circle" /><span i18n>Added ×{{ count }}</span></span
+              >
+            } @else if (count === 1) {
+              <span class="mark added" aria-hidden="true"
+                ><app-icon name="check-circle" /><span i18n>Added</span></span
+              >
+            } @else if (inWorkout().has(row.exercise.id)) {
+              <span class="mark" aria-hidden="true" i18n>In this workout</span>
+            } @else {
+              <span class="add" aria-hidden="true"><app-icon name="plus" /></span>
+            }
+          </button>
+          <!-- How to do it (trainee fix plan T7): an info button beside the row's button, never inside
+               it, that opens the exercise's instructions under the row. Its place is kept on every row
+               while some listed exercise has instructions, so the cards line up. -->
+          @if (hasHow()) {
+            <div class="how-slot">
+              @if (row.how) {
+                <button
+                  appIconButton
+                  type="button"
+                  size="touch"
+                  class="how-toggle"
+                  [label]="howLabel(row.exercise)"
+                  [attr.aria-expanded]="open"
+                  [attr.aria-controls]="open ? howId(row.exercise) : null"
+                  (click)="toggleHow(row.exercise)"
+                >
+                  <app-icon name="info" />
+                </button>
+              }
+            </div>
+          }
+          <!-- Beside the row's button, never inside it: an upload loops there as a square thumbnail
+               (notes plan N9b4), a link keeps its button, which opens it on its site. The place is
+               kept only while some listed exercise has a demo (T6, V1). -->
+          @if (hasDemos()) {
+            <div class="demo-slot">
+              @if (row.shown === 'VideoLink') {
+                <app-exercise-demo
+                  [assetIds]="row.ids"
+                  [exerciseName]="row.exercise.name"
+                  compact
+                  touch
+                />
+              } @else if (row.shown) {
+                <app-demo-clip
+                  decorative
+                  class="row-clip"
+                  [demos]="row.demos"
+                  [exerciseName]="row.exercise.name"
+                />
+              }
+            </div>
+          }
+          @if (row.how && open) {
+            <!-- TB Gym's words as typed: text, never markup, its line breaks kept. -->
+            <p class="how" dir="auto" [id]="howId(row.exercise)">{{ row.how }}</p>
+          }
+        </li>
+      }
+    </ul>
+    @if (list.hasMore() || moreFailed()) {
+      <div class="more">
+        @if (moreFailed()) {
+          <p role="alert" i18n>More exercises couldn’t be loaded. Try again.</p>
+        }
+        <button
+          appButton
+          type="button"
+          variant="outlined"
+          size="touch"
+          [loading]="list.loadingMore()"
+          (click)="more()"
+          i18n
+        >
+          Show more exercises
+        </button>
+      </div>
+    }
+  }
+  <!-- At the end of TB Gym's list, and when nothing of it matches: one of one's own (D4), or the limit
+       in its place, while the house keeps them on. -->
+  @if (offersOwn() && own(); as list) {
+    <app-own-exercise-offer
+      data-own-offer
+      [list]="list"
+      [suggestedName]="ownSuggestion()"
+      (added)="ownAdded($event)"
+      (stale)="ownStale()"
+    />
   }
 }
 <p class="tb-visually-hidden" role="status">

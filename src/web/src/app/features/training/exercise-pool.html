@@ -77,7 +77,46 @@
         </div>
       }
 
+      <!-- The trainee's own above TB Gym's (the trainee fix plan's T11b): compact tiles with no page of
+           their own, each with a menu to edit or remove it. -->
+      @if (ownCards().length > 0) {
+        <section class="own" aria-labelledby="own-heading" data-own-exercises>
+          <div class="own-head">
+            <h2 id="own-heading" tabindex="-1" i18n>Your exercises</h2>
+            <p class="own-used" data-own-used>{{ ownUsed() }}</p>
+          </div>
+          <ul class="own-exercises" role="list">
+            @for (card of ownCards(); track card.exercise.id) {
+              <li class="own-exercise" [attr.data-own-exercise]="card.exercise.id">
+                <span class="letters" aria-hidden="true">{{ card.initials }}</span>
+                <div class="body">
+                  <h3 class="name" dir="auto">{{ card.exercise.name }}</h3>
+                  <p class="detail">{{ card.exercise.typeLabel }}</p>
+                </div>
+                <app-menu
+                  [label]="ownMenuLabel(card.exercise)"
+                  icon="more"
+                  size="touch"
+                  [items]="ownMenu"
+                  [disabled]="ownWorking()"
+                  (chosen)="ownAction($event, card.exercise)"
+                />
+                @if (ownProblem()?.id === card.exercise.id) {
+                  <p class="own-problem" role="alert">{{ ownProblem()?.message }}</p>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (ownProblemElsewhere(); as message) {
+        <p class="own-problem" role="alert">{{ message }}</p>
+      }
+
       <div class="results">
+        @if (ownCards().length > 0) {
+          <h2 class="group-heading" i18n>TB Gym’s exercises</h2>
+        }
         <!-- Present from the first draw, so what a search finds is heard when it changes. When
              nothing matches it is heard alone: the empty state below shows the same words. -->
         <p class="summary" role="status">
@@ -111,8 +150,7 @@
             } @else if (cards().length === 0) {
               <app-empty-state
                 class="panel"
-                heading="No exercise matches"
-                i18n-heading
+                [heading]="noMatchHeading()"
                 description="Try another word, or clear the filters."
                 i18n-description
                 data-pool-no-match
@@ -150,7 +188,7 @@
                       <span class="letters" aria-hidden="true">{{ card.initials }}</span>
                     }
                     <div class="body">
-                      <h2 class="name">
+                      <h2 class="name" [attr.aria-level]="ownCards().length > 0 ? 3 : null">
                         <a
                           dir="auto"
                           [routerLink]="['/training/pool', card.id]"
@@ -190,3 +228,42 @@
     }
   }
 </div>
+
+<!-- Editing one's own (T11b): its name, and its type until a set is logged on it. Closing it with
+     something typed asks first (R5.3d). -->
+<ng-template #editSheet let-sheet>
+  @if (ownInHand(); as exercise) {
+    @if (own(); as list) {
+      <app-own-exercise
+        [list]="list"
+        [exercise]="exercise"
+        (dirtyChange)="dirty = $event"
+        (stale)="ownStale()"
+        (closed)="ownEdited($event, sheet)"
+      />
+    }
+  }
+</ng-template>
+
+<ng-template #removeQuestion let-dialog>
+  <app-confirm
+    size="touch"
+    tone="danger"
+    [message]="removeMessage()"
+    [confirmLabel]="removeConfirm"
+    [cancelLabel]="removeCancel"
+    (answer)="dialog.close($event)"
+  />
+</ng-template>
+
+<ng-template #confirmTemplate let-dialog>
+  @if (asking(); as leave) {
+    <app-confirm
+      size="touch"
+      [message]="leave.message"
+      [confirmLabel]="leave.confirm"
+      [cancelLabel]="leave.cancel"
+      (answer)="dialog.close($event)"
+    />
+  }
+</ng-template>

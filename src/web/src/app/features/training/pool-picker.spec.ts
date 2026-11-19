@@ -1,15 +1,35 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
-import type { ExercisePoolPage, MediaAccessView } from '../../core/api/generated';
+import type {
+  ExerciseClassification,
+  ExercisePoolPage,
+  MediaAccessView,
+  OwnExercisesView,
+  OwnExerciseView,
+} from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
+import { TenantStore } from '../../core/tenancy/tenant.store';
 import { LIBRARY_SEARCH_PAUSE } from '../../ui/paged-search';
-import { button, field, fill, press, query, settle } from '../../../testing/dom';
+import {
+  button,
+  chooseOption,
+  field,
+  fill,
+  formSummary,
+  press,
+  query,
+  selectShows,
+  settle,
+} from '../../../testing/dom';
 import { access } from '../../../testing/exercise-fixtures';
 import { fakeMotion, type FakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import {
+  keptOwnExercise,
+  ownExercisesList,
   POOL_BENCH_PRESS,
   POOL_GOBLET_SQUAT,
   POOL_PLANK,
@@ -19,6 +39,10 @@ import {
 } from '../../../testing/own-workout-fixtures';
 import { PoolPicker } from './pool-picker';
 import { ExercisePoolApi } from './exercise-pool-api';
+import { OwnExerciseApi } from './own-exercise-api';
+
+/** The house keeps exercises of one's own off: every route answers 404 (T11a). */
+const OWN_OFF = () => throwError(() => new HttpErrorResponse({ status: 404 }));
 
 const WHOLE_POOL = [POOL_BENCH_PRESS, POOL_GOBLET_SQUAT, POOL_PLANK];
 
@@ -137,6 +161,9 @@ interface Options {
   readonly added?: ReadonlyMap<string, number>;
   /** Motion as the fake says; without one jsdom reads as reduced motion, and the clips start paused. */
   readonly motion?: FakeMotion;
+  /** The trainee's own (T11b); switched off unless told. */
+  readonly own?: () => Observable<OwnExercisesView>;
+  readonly addOwn?: (name: string, type: ExerciseClassification) => Observable<OwnExerciseView>;
 }
 
 async function render(options: Options = {}) {
@@ -149,10 +176,20 @@ async function render(options: Options = {}) {
     of({ items: ids.map(grantOf).filter((view) => view.source === 'Upload') }),
   );
   const refresh = vi.fn(() => Promise.resolve());
+  const own = {
+    list: vi.fn<OwnExerciseApi['list']>(options.own ?? OWN_OFF),
+    add: vi.fn<OwnExerciseApi['add']>(
+      options.addOwn ?? ((name, type) => of(keptOwnExercise(name, { type }))),
+    ),
+    change: vi.fn<OwnExerciseApi['change']>(),
+    remove: vi.fn<OwnExerciseApi['remove']>(),
+  };
   TestBed.configureTestingModule({
     imports: [PoolPicker],
     providers: [
       { provide: ExercisePoolApi, useValue: pool },
+      { provide: OwnExerciseApi, useValue: own },
+      { provide: TenantStore, useValue: { selectedTenantId: signal('house') } },
       // Demos ask the server for their grants (MED-017) through the app's client: a link's button
       // one at a time, the thumbnails together once seen (notes plan N9b4).
       { provide: ApiClient, useValue: { createMediaAccess: grant, createMediaAccessBatch: batch } },
@@ -173,6 +210,7 @@ async function render(options: Options = {}) {
     fixture,
     host: fixture.nativeElement as HTMLElement,
     pool,
+    own,
     grant,
     batch,
     refresh,
@@ -845,5 +883,332 @@ describe('PoolPicker, how to do each exercise (trainee fix plan T7)', () => {
     const words = query<HTMLElement>(host, 'p.how');
     expect(words.textContent).toBe('<b>Brace</b> <img src="x" onerror="alert(1)"> then sit.');
     expect(words.querySelector('b, img')).toBeNull();
+  });
+});
+
+describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const COUCH = keptOwnExercise('Couch stretch', { type: 'Mobility' });
+  const LANDMINE = keptOwnExercise('Landmine press');
+  const ON = () => of(ownExercisesList([COUCH, LANDMINE]));
+  /** A search finds nothing of TB Gym's; an empty one lists the whole pool. */
+  const NOTHING_MATCHES: ExercisePoolApi['search'] = (asked) =>
+    of(poolPage(asked?.query ? [] : WHOLE_POOL));
+  const headings = (host: HTMLElement) => Array.from(host.querySelectorAll('h3')).map(textOf);
+  const sheet = () => query<HTMLElement>(document, '.tb-modal-pane--sheet [role="dialog"]');
+  const dialogs = () => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
+
+  async function openSheet(fixture: Awaited<ReturnType<typeof render>>['fixture']) {
+    press(fixture.nativeElement as HTMLElement, 'Add your own exercise');
+    await settle(fixture);
+    return sheet();
+  }
+
+  it('is TB Gym’s alone while the house keeps them off: no heading, nothing of one’s own, nothing to add', async () => {
+    const { host, own } = await render({ search: NOTHING_MATCHES });
+
+    expect(own.list).toHaveBeenCalledOnce();
+    expect(host.querySelector('[data-own-list], [data-own-offer], h3')).toBeNull();
+    expect(host.textContent).not.toContain('Your exercises');
+    expect(host.textContent).not.toContain('Can’t find it?');
+  });
+
+  it('lists them above TB Gym’s, each with its type, and a press hands one to the player as TB Gym’s are', async () => {
+    const { fixture, host, chosen } = await render({ own: ON });
+
+    expect(headings(host)).toEqual(['Your exercises', 'TB Gym’s exercises']);
+    expect(listed(host)).toEqual([
+      ['Couch stretch', 'Mobility and flexibility'],
+      ['Landmine press', 'Strength'],
+      ['Bench press', 'Barbell · Chest'],
+      ['Goblet squat', 'Kettlebell · Quadriceps'],
+      ['Plank', 'Abdominals'],
+    ]);
+    expect(
+      Array.from(host.querySelectorAll('[data-own-list] .name')).map((name) =>
+        name.getAttribute('dir'),
+      ),
+    ).toEqual(['auto', 'auto']);
+    // The search stays first, in reach while the list scrolls.
+    expect(host.firstElementChild?.classList.contains('top')).toBe(true);
+
+    pick(host, 'Add Landmine press').click();
+    await settle(fixture);
+
+    expect(chosen).toHaveBeenCalledExactlyOnceWith({
+      id: 'own-landmine-press',
+      name: 'Landmine press',
+    });
+  });
+
+  it('marks one already in the workout, or added since the picker opened, as TB Gym’s are marked', async () => {
+    const { host } = await render({
+      own: ON,
+      inWorkout: new Set(['own-couch-stretch']),
+      added: new Map([['own-landmine-press', 2]]),
+    });
+
+    expect(textOf(query(host, '[data-own-exercise="own-couch-stretch"] .mark'))).toBe(
+      'In this workout',
+    );
+    expect(textOf(query(host, '[data-own-exercise="own-landmine-press"] .mark.added'))).toBe(
+      'Added ×2',
+    );
+    expect(pick(host, 'Add Couch stretch again')).toBeTruthy();
+  });
+
+  it('searches them by every word typed, at once, and says when only TB Gym’s have none', async () => {
+    const { fixture, host } = await render({ own: ON, search: NOTHING_MATCHES });
+
+    fill(host, 'Search exercises', 'PRESS land');
+    await settle(fixture);
+
+    expect(listed(host)).toEqual([['Landmine press', 'Strength']]);
+    expect(textOf(query(host, '.note [role="status"]'))).toBe(
+      'None of TB Gym’s exercises matches “PRESS land”.',
+    );
+
+    fill(host, 'Search exercises', 'zercher');
+    await settle(fixture);
+
+    expect(host.querySelector('[data-own-list]')).toBeNull();
+    expect(headings(host)).toEqual([]);
+    expect(textOf(query(host, '.note [role="status"]'))).toBe('No exercise matches “zercher”.');
+    expect(textOf(query(host, '[data-own-offer]'))).toBe('Can’t find it? Add your own exercise');
+  });
+
+  it('offers one of one’s own at the end of TB Gym’s list, not while more of it is to come', async () => {
+    const { fixture, host } = await render({
+      own: ON,
+      search: (asked) =>
+        of((asked?.skip ?? 0) === 0 ? poolPage(WHOLE_POOL, 4) : poolPage([POOL_WALKING_LUNGE], 4)),
+    });
+
+    expect(host.querySelector('[data-own-offer]')).toBeNull();
+
+    press(host, 'Show more exercises');
+    await settle(fixture);
+
+    expect(textOf(query(host, '[data-own-offer]'))).toBe('Can’t find it? Add your own exercise');
+    expect(button(host, 'Add your own exercise').getAttribute('aria-haspopup')).toBe('dialog');
+    // The next page's first row takes focus, never one of one's own above.
+    expect(document.activeElement).toBe(pick(host, 'Add Walking lunge'));
+  });
+
+  it('says the limit in the offer’s place once as many are kept as the house allows', async () => {
+    const seven = Array.from({ length: 7 }, (_, index) => keptOwnExercise(`Drill ${index + 1}`));
+    const { host } = await render({ own: () => of(ownExercisesList(seven)) });
+
+    expect(textOf(query(host, '[data-own-limit]'))).toBe(
+      'You can keep 7 exercises of your own. Remove one to add another.',
+    );
+    expect(host.querySelector('[data-add-own]')).toBeNull();
+  });
+
+  it('opens a dark sheet with the name searched for, the type, who can pick it and how many are used; Add exercise adds it and hands it to the player', async () => {
+    const { fixture, host, own, refresh, chosen } = await render({
+      own: ON,
+      search: NOTHING_MATCHES,
+    });
+    fill(host, 'Search exercises', 'Zercher squat');
+    await settle(fixture);
+
+    const opened = await openSheet(fixture);
+
+    expect(textOf(query(opened, 'h2'))).toBe('Add your own exercise');
+    expect(opened.closest('.tb-modal-pane')?.getAttribute('data-mode')).toBe('dark');
+    expect(field(opened, 'Name').value).toBe('Zercher squat');
+    expect(field(opened, 'Name').getAttribute('dir')).toBe('auto');
+    expect(selectShows(opened, 'Type')).toBe('Strength');
+    expect(opened.textContent).toContain(
+      'Only you can pick it. It isn’t added to TB Gym’s exercises.',
+    );
+    expect(textOf(query(opened, '[data-own-used]'))).toBe('2 of 7 used');
+
+    await chooseOption(fixture, opened, 'Type', 'Mobility and flexibility');
+    press(opened, 'Add exercise');
+    await settle(fixture);
+
+    expect(refresh).toHaveBeenCalled();
+    expect(own.add).toHaveBeenCalledExactlyOnceWith('Zercher squat', 'Mobility');
+    expect(chosen).toHaveBeenCalledExactlyOnceWith({
+      id: 'own-zercher-squat',
+      name: 'Zercher squat',
+    });
+    expect(document.querySelector('.tb-modal-pane--sheet')).toBeNull();
+    // It is listed in its place, where the search shows it, and its row takes focus.
+    expect(listed(host)).toEqual([['Zercher squat', 'Mobility and flexibility']]);
+    expect(document.activeElement).toBe(pick(host, 'Add Zercher squat'));
+  });
+
+  it('puts focus in the search box when the one added is hidden by the search and the offer went with the number', async () => {
+    const six = Array.from({ length: 6 }, (_, index) => keptOwnExercise(`Drill ${index + 1}`));
+    const { fixture, host } = await render({
+      own: () => of(ownExercisesList(six)),
+      search: NOTHING_MATCHES,
+      addOwn: (name, type) => of(keptOwnExercise('Sled push', { type })),
+    });
+    fill(host, 'Search exercises', 'zercher');
+    await settle(fixture);
+    const opened = await openSheet(fixture);
+
+    press(opened, 'Add exercise');
+    await settle(fixture);
+
+    expect(textOf(query(host, '[data-own-limit]'))).toBe(
+      'You can keep 7 exercises of your own. Remove one to add another.',
+    );
+    expect(document.activeElement).toBe(field(host, 'Search exercises'));
+  });
+
+  it('offers none while a search is on its way, so its answer never moves the offer under an open sheet', async () => {
+    const answer = new Subject<ExercisePoolPage>();
+    const { fixture, host } = await render({
+      own: ON,
+      search: (asked) => (asked?.query ? answer : of(poolPage(WHOLE_POOL))),
+    });
+    expect(host.querySelector('[data-own-offer]')).not.toBeNull();
+
+    fill(host, 'Search exercises', 'press');
+    await settle(fixture);
+    expect(host.querySelector('[data-own-offer]')).toBeNull();
+
+    answer.next(poolPage([POOL_BENCH_PRESS]));
+    answer.complete();
+    await settle(fixture);
+    expect(host.querySelector('[data-own-offer]')).not.toBeNull();
+  });
+
+  it('starts the name empty when TB Gym’s list still shows what was searched for', async () => {
+    const { fixture, host } = await render({
+      own: ON,
+      search: (asked) => of(poolPage(asked?.query ? [POOL_GOBLET_SQUAT] : WHOLE_POOL)),
+    });
+    fill(host, 'Search exercises', 'squat');
+    await settle(fixture);
+
+    const opened = await openSheet(fixture);
+
+    expect(field(opened, 'Name').value).toBe('');
+  });
+
+  it('checks the name before it is sent: given, 2 to 80 characters, and none of their own already', async () => {
+    const { fixture, own } = await render({ own: ON });
+    const opened = await openSheet(fixture);
+
+    press(opened, 'Add exercise');
+    await settle(fixture);
+    expect(textOf(field(opened, 'Name').closest('app-field'))).toContain(
+      'Give the exercise a name.',
+    );
+
+    fill(opened, 'Name', ' landmine PRESS ');
+    await settle(fixture);
+    press(opened, 'Add exercise');
+    await settle(fixture);
+    expect(textOf(field(opened, 'Name').closest('app-field'))).toContain(
+      'You already have an exercise of your own with that name.',
+    );
+    expect(own.add).not.toHaveBeenCalled();
+  });
+
+  it('says a refusal in the sheet, which stays open, and reads the list again when the limit was reached elsewhere', async () => {
+    let reads = 0;
+    const { fixture, host, own } = await render({
+      own: () =>
+        of(
+          ++reads === 1
+            ? ownExercisesList([COUCH, LANDMINE], { limit: 3 })
+            : ownExercisesList([COUCH, LANDMINE, keptOwnExercise('Sled push')], {
+                limit: 3,
+                canAdd: false,
+              }),
+        ),
+      addOwn: () =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'own_exercise_limit',
+                message: 'You can keep 3 exercises of your own. Remove one to add another.',
+              },
+            }),
+        ),
+    });
+    const opened = await openSheet(fixture);
+
+    fill(opened, 'Name', 'Zercher squat');
+    await settle(fixture);
+    press(opened, 'Add exercise');
+    await settle(fixture);
+
+    expect(textOf(formSummary(opened))).toBe(
+      'You can keep 3 exercises of your own. Remove one to add another.',
+    );
+    expect(sheet()).toBe(opened);
+    expect(own.list).toHaveBeenCalledTimes(2);
+    expect(textOf(query(host, '[data-own-limit]'))).toBe(
+      'You can keep 3 exercises of your own. Remove one to add another.',
+    );
+  });
+
+  it('keeps the sheet open on a name another phone took, with the words under the summary', async () => {
+    const { fixture, own } = await render({
+      own: ON,
+      addOwn: () =>
+        throwError(
+          () => new HttpErrorResponse({ status: 409, error: { code: 'own_exercise_name_taken' } }),
+        ),
+    });
+    const opened = await openSheet(fixture);
+
+    fill(opened, 'Name', 'Sled push');
+    await settle(fixture);
+    press(opened, 'Add exercise');
+    await settle(fixture);
+
+    expect(textOf(formSummary(opened))).toBe(
+      'You already have an exercise of your own with that name.',
+    );
+    // A name taken is the trainee's to change: the list is not read again for it.
+    expect(own.list).toHaveBeenCalledOnce();
+  });
+
+  it('asks before the sheet closes on a name typed and not added, dark as the sheet', async () => {
+    const { fixture, own } = await render({ own: ON });
+    const opened = await openSheet(fixture);
+
+    fill(opened, 'Name', 'Sled push');
+    await settle(fixture);
+    press(opened, 'Cancel');
+    await settle(fixture);
+
+    const question = dialogs().at(-1)!;
+    expect(textOf(query(question, 'h2'))).toBe('Discard what you typed?');
+    expect(question.closest('.tb-modal-pane')?.getAttribute('data-mode')).toBe('dark');
+    press(question, 'Keep editing');
+    await settle(fixture);
+    expect(field(sheet(), 'Name').value).toBe('Sled push');
+    expect(own.add).not.toHaveBeenCalled();
+  });
+
+  it('lists none of one’s own, and offers none, while Training is closed', async () => {
+    const { host } = await render({
+      own: ON,
+      search: () => of({ isAllowed: false, accessReason: 'Expired', total: 0, items: [] }),
+    });
+
+    expect(host.querySelector('[data-own-list], [data-own-offer]')).toBeNull();
+    expect(Array.from(host.querySelectorAll('.note p')).map(textOf)).toEqual([
+      'No exercise can be added now.',
+      'Training is closed for now. Check back soon.',
+    ]);
   });
 });

@@ -34,7 +34,6 @@ import type {
   ClientWorkoutView,
   MediaAccessView,
   OwnWorkoutView,
-  PoolExerciseView,
   PreviousSetPerformanceView,
   TrainingLoadUnit,
   WorkoutFinishSummaryView,
@@ -59,7 +58,7 @@ import { StatusLabel } from '../../ui/status-label';
 import { UiToast } from '../../ui/toast';
 import type { ShareFact } from '../share-cards/share-card.models';
 import { ShareTeaser } from '../share-cards/share-teaser';
-import { PoolPicker } from './pool-picker';
+import { PoolPicker, type PickedExercise } from './pool-picker';
 import { DemoClip } from './demo-clip';
 import { type ClipDemo, DemoClips } from './demo-clips';
 import { externalVideo } from './external-video';
@@ -599,10 +598,10 @@ export class TodayTraining implements HoldsUnsavedWork {
   }
 
   /**
-   * An exercise from the pool, shown at once with one empty set to type into (the server adds none);
-   * a second press on the same row while the first is on its way adds nothing.
+   * An exercise from the pool, or one of the trainee's own (T11b), shown at once with one empty set to type into
+   * (the server adds none); a second press on the same row while the first is on its way adds nothing.
    */
-  protected async addExercise(exercise: PoolExerciseView): Promise<void> {
+  protected async addExercise(exercise: PickedExercise): Promise<void> {
     const workout = this.activeWorkout();
     const workoutId = workout?.workoutExecutionId;
     if (!workout || !workoutId || !isOwnWorkout(workout) || workout.status === 'Completed') return;

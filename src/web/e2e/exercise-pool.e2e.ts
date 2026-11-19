@@ -1,12 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import type {
+  OwnExercisesView,
   MediaAccessView,
   OwnWorkoutView,
   PoolExerciseView,
 } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
+  keptOwnExercise,
+  ownExercisesList,
   ownExerciseView,
   ownSetView,
   ownWorkoutView,
@@ -195,6 +198,8 @@ interface Options {
   readonly runningElsewhere?: OwnWorkoutView;
   /** Where the page opens: the pool by default. */
   readonly path?: string;
+  /** The trainee's own exercises (T11b); the house keeps them off (every route a 404) unless given. */
+  readonly own?: OwnExercisesView;
 }
 
 interface Scene {
@@ -206,6 +211,8 @@ interface Scene {
   readonly calls: string[];
   /** Every write to a workout of one's own, its route and body, in order. */
   readonly writes: { route: string; body: unknown }[];
+  /** Every change or removal of one of one's own, its route and body, in order (T11b). */
+  readonly ownWrites: { route: string; body: unknown }[];
 }
 
 /**
@@ -219,6 +226,7 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
   const reads: URLSearchParams[] = [];
   const calls: string[] = [];
   const writes: { route: string; body: unknown }[] = [];
+  const ownWrites: { route: string; body: unknown }[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) calls.push(`${request.method()} ${url.pathname}`);
@@ -325,6 +333,41 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
       );
     },
   };
+  // One's own as T11a's routes answer them: read, renamed or retyped on the version read, removed (204).
+  let own = options.own ?? null;
+  if (own) {
+    handlers['GET /api/exercise-library/me/own'] = (route) => json(route, 200, own);
+    for (const exercise of own.exercises) {
+      const path = `/api/exercise-library/me/own/${exercise.exerciseId}`;
+      handlers[`PUT ${path}`] = (route) => {
+        const body = route.request().postDataJSON() as { name: string; type?: string };
+        ownWrites.push({ route: `PUT ${path}`, body });
+        const changedOne = {
+          ...exercise,
+          name: body.name,
+          ...(body.type ? { type: body.type as typeof exercise.type } : {}),
+          version: Number(exercise.version) + 1,
+        };
+        own = {
+          ...own!,
+          exercises: own!.exercises.map((item) =>
+            item.exerciseId === exercise.exerciseId ? changedOne : item,
+          ),
+        };
+        return json(route, 200, changedOne);
+      };
+      handlers[`DELETE ${path}`] = (route) => {
+        ownWrites.push({ route: `DELETE ${path}`, body: route.request().postDataJSON() });
+        own = {
+          ...own!,
+          exercises: own!.exercises.filter((item) => item.exerciseId !== exercise.exerciseId),
+          used: Number(own!.used) - 1,
+          canAdd: true,
+        };
+        return route.fulfill({ status: 204 });
+      };
+    }
+  }
   for (const exercise of pool) {
     handlers[`GET /api/exercise-pool/${exercise.id}`] = (route) => {
       if (options.gone) return notHere(route);
@@ -366,7 +409,7 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
     user: TRAINEE,
     extra: handlers,
   });
-  return { reads, media, calls, writes };
+  return { reads, media, calls, writes, ownWrites };
 }
 
 /** The pool's page, its heading drawn. */
@@ -1176,5 +1219,176 @@ test('at 390px the pool and an exercise follow dark mode, read right to left, an
   await page.screenshot({
     path: test.info().outputPath('n9b4-exercise-390-dark-rtl-200.png'),
     fullPage: true,
+  });
+});
+
+// The trainee fix plan's T11b (D4): while the house keeps exercises of one's own on, the library page lists the
+// trainee's own above TB Gym's as T6's compact tile, none of them a link, each with a menu to edit or remove it.
+test.describe('Exercises of one’s own on the library page (T11b)', () => {
+  const OWN = ownExercisesList([
+    keptOwnExercise('Couch stretch', { type: 'Mobility', version: 2 }),
+    keptOwnExercise('Landmine press', { version: 4, isLogged: true }),
+  ]);
+  const OWN_PARTS =
+    '[data-own-exercises], .own-head, .own-head h2, .own-used, li.own-exercise, li.own-exercise .name, li.own-exercise .detail, li.own-exercise app-menu, .group-heading';
+  const tile = (page: Page, name: string) =>
+    page
+      .locator('li.own-exercise')
+      .filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) });
+
+  for (const [width, height] of SIZES) {
+    test(`at ${width}px they are listed above TB Gym’s as compact tiles with a menu, none a link, and pass the scan`, async ({
+      page,
+    }) => {
+      await openPool(page, width, height, { own: OWN });
+
+      const section = page.locator('[data-own-exercises]');
+      await expect(section.getByRole('heading', { level: 2 })).toHaveText('Your exercises');
+      await expect(section.locator('[data-own-used]')).toHaveText('2 of 7 used');
+      await expect(section.locator('li.own-exercise h3')).toHaveText([
+        'Couch stretch',
+        'Landmine press',
+      ]);
+      await expect(section.locator('li.own-exercise .detail')).toHaveText([
+        'Mobility and flexibility',
+        'Strength',
+      ]);
+      await expect(section.locator('li.own-exercise .letters')).toHaveText(['CS', 'LP']);
+      await expect(section.locator('a')).toHaveCount(0);
+      await expect(page.locator('.group-heading')).toHaveText('TB Gym’s exercises');
+      // TB Gym's cards are as they were, their names one level under their own heading.
+      await expect(page.locator('li.exercise h2')).toHaveText(NAMES);
+      // Chrome gives an h2 with aria-level its level 3 (probed in its accessibility tree); Playwright's own
+      // role engine reads the tag, so the attribute is what is checked here.
+      expect(
+        await page
+          .locator('li.exercise h2')
+          .evaluateAll((names) => names.map((name) => name.getAttribute('aria-level'))),
+      ).toEqual(NAMES.map(() => '3'));
+      const menu = tile(page, 'Couch stretch').getByRole('button', {
+        name: 'More for Couch stretch',
+      });
+      const box = await menu.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      // Above TB Gym's list, as in the picker.
+      const ownTop = (await section.boundingBox())!.y;
+      const poolTop = (await page.locator('li.exercise').first().boundingBox())!.y;
+      expect(ownTop).toBeLessThan(poolTop);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`t11b-pool-own-${width}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('at 390px one is renamed in a sheet and another removed, its place freed and focus on the list’s heading', async ({
+    page,
+  }) => {
+    const scene = await openPool(page, 390, 844, { own: OWN });
+
+    await tile(page, 'Couch stretch')
+      .getByRole('button', { name: 'More for Couch stretch' })
+      .click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Edit exercise' });
+    await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('Couch stretch');
+    await expect(sheet.locator('app-select')).toBeVisible();
+    await expect(sheet.getByText('Only you can pick it')).toHaveCount(0);
+    await sheet.getByRole('textbox', { name: 'Name' }).fill('Ankle rocks');
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('t11b-pool-own-edit-390.png') });
+    await sheet.getByRole('button', { name: 'Save changes' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator('app-toast-host')).toContainText('Exercise saved.');
+    await expect(page.locator('li.own-exercise h3')).toHaveText(['Ankle rocks', 'Landmine press']);
+
+    // One with a set logged says its type instead of offering it.
+    await tile(page, 'Landmine press')
+      .getByRole('button', { name: 'More for Landmine press' })
+      .click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const logged = page.getByRole('dialog', { name: 'Edit exercise' });
+    await expect(logged.locator('[data-type-locked]')).toContainText(
+      'Sets are logged on it, so its type stays as it is.',
+    );
+    await expect(logged.locator('app-select')).toHaveCount(0);
+    await logged.getByRole('button', { name: 'Cancel' }).click();
+    await expect(logged).toHaveCount(0);
+
+    await tile(page, 'Landmine press')
+      .getByRole('button', { name: 'More for Landmine press' })
+      .click();
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    const question = page.getByRole('dialog', { name: 'Remove Landmine press?' });
+    await expect(question).toContainText('Workouts you did with it stay in your history.');
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('t11b-pool-own-remove-390.png') });
+    await question.getByRole('button', { name: 'Remove exercise' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(page.locator('li.own-exercise h3')).toHaveText(['Ankle rocks']);
+    await expect(page.locator('[data-own-used]')).toHaveText('1 of 7 used');
+    await expect(page.getByRole('heading', { level: 2, name: 'Your exercises' })).toBeFocused();
+    expect(scene.ownWrites).toEqual([
+      {
+        route: 'PUT /api/exercise-library/me/own/own-couch-stretch',
+        body: { name: 'Ankle rocks', version: 2 },
+      },
+      { route: 'DELETE /api/exercise-library/me/own/own-landmine-press', body: { version: 4 } },
+    ]);
+  });
+
+  test('at 390px they follow dark mode, take a name in any script, and stay on the screen at 200% text', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const LONG = 'Single-arm landmine press from half kneeling with a pause at the top each rep';
+    await openPool(page, 390, 844, {
+      own: ownExercisesList([
+        keptOwnExercise(LONG, { exerciseId: 'own-long' }),
+        keptOwnExercise('ضغط الكتف بالدمبل', { exerciseId: 'own-arabic', type: 'Power' }),
+      ]),
+    });
+
+    const tiles = page.locator('li.own-exercise');
+    await expect(tiles).toHaveCount(2);
+    expect(
+      await tiles
+        .locator('h3')
+        .evaluateAll((names) => names.map((name) => name.getAttribute('dir'))),
+    ).toEqual(['auto', 'auto']);
+    const surface = await lightness(tiles.first());
+    expect(surface.alpha, 'a tile draws its own background').toBe(255);
+    expect(surface.luminance, 'a tile is drawn dark').toBeLessThan(0.1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('t11b-pool-own-390-dark.png'),
+      fullPage: true,
+    });
+
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    expect.soft(await pastTheEdge(page, OWN_PARTS), 'one’s own at 200% text').toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath('t11b-pool-own-390-dark-200.png'),
+      fullPage: true,
+    });
+  });
+
+  test('lists none of one’s own under a muscle filter, and only those the search holds', async ({
+    page,
+  }) => {
+    await openPool(page, 1440, 900, { own: OWN, path: '/training/pool?q=press' });
+
+    await expect(page.locator('li.own-exercise h3')).toHaveText(['Landmine press']);
+
+    await page.goto('/training/pool?muscle=Glutes');
+    await expect(page.getByRole('heading', { level: 1, name: 'Exercises' })).toBeVisible();
+    await expect(page.locator('li.exercise').first()).toBeVisible();
+    await expect(page.locator('[data-own-exercises]')).toHaveCount(0);
   });
 });

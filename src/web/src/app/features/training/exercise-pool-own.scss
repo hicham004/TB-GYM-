@@ -1,0 +1,89 @@
+// The trainee's own exercises on the library page (the trainee fix plan's T11b): "Your exercises" above TB
+// Gym's, as T6's compact tile (the letters on a small square beside the name), with a menu at its end and no
+// link. A file of its own, so the page's stylesheet stays under its budget. Logical properties only.
+
+.own {
+  display: grid;
+  gap: var(--space-12);
+}
+.own-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  justify-content: space-between;
+}
+.own-head h2,
+.group-heading {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+// Focus is put on it after a removal; the page's heading looks the same way.
+.own-head h2:focus {
+  outline: none;
+}
+.own-used {
+  color: var(--tb-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.own-exercises {
+  display: grid;
+  gap: 0.875rem;
+  // TB Gym's cards' columns, so the two lists line up on a wide screen.
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  list-style: none;
+  padding: 0;
+}
+.own-exercise {
+  align-items: center;
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: var(--tb-radius-card);
+  box-shadow: var(--tb-shadow-card);
+  display: flex;
+  flex-wrap: wrap;
+  padding-inline-end: 0.25rem;
+}
+.own-exercise .body {
+  flex: 1 1 0;
+}
+.own-exercise h3 {
+  hyphens: auto;
+  margin: 0;
+}
+// A long name wraps beside it; the menu keeps its 44 px (plan §2 rule 6), at 200% text too.
+.own-exercise app-menu {
+  flex: none;
+}
+.own-problem {
+  background: var(--tb-danger-soft);
+  border-radius: var(--tb-radius-control);
+  color: var(--tb-ink);
+  font-size: 0.875rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.75rem;
+}
+.own-exercise .own-problem {
+  flex: 1 0 100%;
+  margin-block: 0 0.625rem;
+  margin-inline: 0.75rem 0.5rem;
+}
+
+@media (forced-colors: active) {
+  .own-exercise {
+    border-color: CanvasText;
+  }
+}
+
+// A phone: one tile a row, so the name keeps its room beside the square and the menu.
+@container (max-width: 40rem) {
+  .own-exercises {
+    gap: 0.625rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

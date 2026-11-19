@@ -67,9 +67,11 @@ export const trainingRoutes: Routes = [
   {
     // TB Gym's exercise pool for a client of the house (notes plan N9b4, LIB-006): browsed, searched and
     // filtered, each exercise with its demo playing; the server answers 404 in any other space. It
-    // follows the person's mode, under the tab bar (Training stays the tab in use).
+    // follows the person's mode, under the tab bar (Training stays the tab in use). The trainee's own
+    // exercises are edited there in a sheet (T11b), which asks before typed work is left.
     path: 'pool',
     canActivate: [clientGuard],
+    canDeactivate: [confirmSheetLeave],
     title: $localize`Exercises | TB Gym`,
     data: REDESIGNED,
     loadComponent: () => import('./exercise-pool').then((module) => module.ExercisePool),

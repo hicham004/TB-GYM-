@@ -1365,6 +1365,23 @@ save and start it; the pool never lists it and searches names only (`Search(...,
 `Record<HouseSetting, ...>` (`platform-house.models.ts`) will not compile after T11b regenerates the client until
 `OwnExercisesPerTrainee` has words.
 
+**As built, T11b** (19 November 2026). Web only; the API types were regenerated from T11a's server. `OwnExerciseApi`
+(`own-exercise-api.ts`: `list`, `add`, `change`, `remove`) and `own-exercises.models.ts` (`OwnExerciseCard`,
+`OwnExerciseList`, `withOwnExercise` and `withoutOwnExercise` in the server's order of name, `matchesOwnSearch` with the
+server's every-word rule, `ownNameIssues` with the server's key, the used line, the limit and the refusals) are out of
+the first download. `OwnExerciseSheet` (`app-own-exercise`) adds one (Name, Type from Strength, "Only you can pick it.
+It isn't added to TB Gym's exercises.", "{used} of {limit} used", "Add exercise") or edits one (its type only while
+`isLogged` is false; after a conflict it keeps what the trainee changed and takes the rest fresh). The picker reads the
+list once as it opens (any failure, the 404 included, shows nothing of it), lists "Your exercises" above "TB Gym's
+exercises" (`[data-own-list]`, `[data-library-list]`), emits `PickedExercise` (`{ id, name }`), which the player's
+`addExercise` now takes, and ends TB Gym's list with `OwnExerciseOffer` (`[data-own-offer]`, a dark `GuardedSheets`
+host): "Can't find it? Add your own exercise", or the limit in its place, never while a search is on its way; the new
+exercise goes into the workout at once and its row takes focus. The library page is a `GuardedSheets` host (its route
+asks before typed work is left) with "Your exercises" (`[data-own-exercises]`, `exercise-pool-own.scss`): T6's compact
+tile, no link, a menu with Edit and Remove; TB Gym's names are a level under "TB Gym's exercises" while it shows. The
+House page words `OwnExercisesPerTrainee`. The mocked Playwright guard lets the switched-off 404 of the list's read
+through.
+
 ### T12a · Records by strength, the server
 
 **Fixes** F12, E28. Decision D10. Changes records in every coaching space.
@@ -2886,6 +2903,39 @@ Rows add their lines here: the row, the question, what was built, the other way,
   the page skips a setting it has no words for until T11b regenerates the client. Recommendation: T11b adds
   "Exercises of one's own", "How many exercises of their own a trainee keeps, on every plan. Empty keeps them off.",
   as T10b did for routines.
+- **T11b · a new exercise goes into the workout at once.** The row says the sheet's "Add exercise" adds one of one's
+  own, not whether it goes into the workout too. Built: it is listed under "Your exercises" and added to the running
+  workout with its one empty set at once, said "{name} added.", as a press does. The other way: only list it, for a
+  second tap. Recommendation: keep; the trainee opened the picker to add an exercise.
+- **T11b · where editing and removing live.** The row names adding and the library page's list. Built: each tile on
+  the library page has a menu, "More for {name}", with Edit (the sheet "Edit exercise": Name, and Type while no set is
+  logged on it, else "Sets are logged on it, so its type stays as it is."; "Save changes"; "Exercise saved.") and Remove
+  ("Remove {name}?" / "Workouts you did with it stay in your history.", with "Routines that have it start without it."
+  when a routine names it / "Remove exercise" / "Keep it"; "Exercise removed."). The picker lists and adds only. The other
+  way: the same menu in the picker. Recommendation: keep; the picker stays for picking.
+- **T11b · no "Add your own exercise" on the library page.** The row puts adding in the picker alone, so the library page
+  lists, edits and removes. At the limit the picker says "Remove one to add another." without saying where. The other
+  way: the same button under "Your exercises", and "on the Exercises page" in the limit's sentence. Recommendation: add
+  both with T24's journey pass if testers look for them.
+- **T11b · the words the row did not give.** Built: the sheet's title "Add your own exercise", its type starting at
+  Strength (as the staff's sheet starts), "Adding…" and "Cancel"; in the picker "Your exercises" and "TB Gym's exercises"
+  as small headings, and "None of TB Gym's exercises matches “{search}”." when only one's own match (on the library page
+  "None of TB Gym's exercises matches"); the refusals "You already have an exercise of your own with that name.",
+  "Exercises of your own can't be added now. TB Gym has switched them off.", "This exercise changed on another phone or
+  tab. It's up to date now, so try again." and "Training isn't open for you right now, so your exercises can't change.";
+  the House page's "Exercises of one's own", "How many exercises of their own a trainee keeps, a whole number from 1 to
+  50, the same on every plan. Empty keeps them switched off for every trainee." and, emptied, "Exercises of one's own is
+  now empty, so no trainee can add or pick one." The other way: other words. Recommendation: keep.
+- **T11b · the name the sheet starts with.** Built: what was searched for when nothing of TB Gym's matched it, else
+  empty. The other way: always empty. Recommendation: keep; it is usually the exercise that was not found.
+- **T11b · one's own under the library page's filters.** Built: "Your exercises" follows the search in the address and
+  shows none under a muscle or equipment filter, since one's own has neither. The other way: all of them whatever the
+  filter. Recommendation: keep.
+- **T11b · the browser's 404 while switched off.** As T10b's routines: the picker and the library page read the list and
+  take T11a's 404 as switched off, so until the setting is filled each logs one 404 line in the browser's console
+  (nothing a trainee sees; the mocked Playwright guard lets that one read through). The other way: the list answering 200
+  with "switched off", a server change. Recommendation: answer 200 with the routines' read when T23 touches the house's
+  settings.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

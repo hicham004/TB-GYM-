@@ -194,7 +194,8 @@ export { expect, json };
  *
  * `allowedConsoleErrors` is the explicit, per-test escape hatch, and the default list is empty: a
  * signed-out visitor's session check is answered "nobody" with a 200 by the real API (audit AUTH-12),
- * so an ordinary page logs nothing at all but the routines read while routines are switched off.
+ * so an ordinary page logs nothing at all but the routines read while routines are switched off, and the read
+ * of a trainee's own exercises while those are.
  */
 /**
  * A trainee's routines read while the house keeps routines switched off, as it is built (the trainee fix plan's
@@ -202,6 +203,12 @@ export { expect, json };
  * log the browser's own "Failed to load resource" line for it. A test that mocks the read never logs it.
  */
 const ROUTINES_SWITCHED_OFF = /status of 404 .*\/api\/training\/me\/routines$/;
+/**
+ * A trainee's exercises of their own read while the house keeps them switched off, as it is built (the trainee fix
+ * plan's T11a and T11b): every route answers 404, so the picker and the library page log it once each. Only the
+ * list's read: a 404 from a change or a removal still fails the test.
+ */
+const OWN_EXERCISES_SWITCHED_OFF = /status of 404 .*\/api\/exercise-library\/me\/own$/;
 
 export const test = base.extend<{
   // An object rather than a bare array: Playwright reads a two-element array as a fixture tuple.
@@ -214,6 +221,7 @@ export const test = base.extend<{
       const problems: string[] = [];
       const allowed = (message: string) =>
         ROUTINES_SWITCHED_OFF.test(message) ||
+        OWN_EXERCISES_SWITCHED_OFF.test(message) ||
         allowedConsoleErrors.patterns.some((pattern) => pattern.test(message));
 
       page.on('console', (message) => {

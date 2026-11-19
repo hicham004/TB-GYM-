@@ -3249,7 +3249,13 @@ count of exercises in use (CLI-024) ever returns one, and only its owner's own p
 own rows. It counts only in its owner's workouts of their own (TRN-033) and routines (TRN-036), never in a program; its
 sets count for history, records and last time as any exercise's, and TB Gym's coach reads them where they read any set
 (D6), under the name logged, the records under its name now. The library's name is once per workspace among the
-library's rows alone.
+library's rows alone. On screen (the trainee fix plan's T11b) the picker of a workout of one's own reads the list once as
+it opens and lists those kept above TB Gym's under "Your exercises", searched by the same words; at the end of TB Gym's
+list, and when nothing of it matches, "Can't find it? Add your own exercise" opens a sheet (Name, Type, "{n} of {limit}
+used"), whose new exercise goes into the workout at once, or the limit is said in its place. The library page
+(`/training/pool`) lists them above TB Gym's as compact tiles with no page of their own, none under a muscle or equipment
+filter, each with a menu to edit it (its type only until a set is logged) or remove it. A 404 from the list shows none of
+this; the server decides every write.
 
 ## 9. Theme and gamification
 

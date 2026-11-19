@@ -24,6 +24,7 @@ import { LIBRARY_SEARCH_PAUSE } from '../../ui/paged-search';
 import { UiToast } from '../../ui/toast';
 import {
   button,
+  chooseOption,
   field,
   fill,
   fold,
@@ -35,7 +36,9 @@ import {
 } from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
+  keptOwnExercise,
   loggedOwnSetView,
+  ownExercisesList,
   ownExerciseView,
   ownSetView,
   ownWorkoutNote,
@@ -51,6 +54,7 @@ import {
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
 import { ExercisePoolApi } from './exercise-pool-api';
+import { OwnExerciseApi } from './own-exercise-api';
 import { OwnWorkoutApi } from './own-workout-api';
 import { TodayTraining } from './today-training';
 
@@ -193,6 +197,8 @@ interface Options {
   readonly api?: Partial<ApiClient>;
   readonly own?: Partial<OwnWorkoutApi>;
   readonly pool?: Partial<ExercisePoolApi>;
+  /** The trainee's exercises of their own (T11b): switched off, every route a 404, unless told. */
+  readonly ownExercises?: Partial<OwnExerciseApi>;
   /** The kg or lb the account chose (T4b); none unless told, as for someone who never chose. */
   readonly accountUnit?: 'Kilogram' | 'Pound' | null;
   /** The address's query, as the exercise page's "Add to your workout" opens the player (T5a). */
@@ -233,6 +239,15 @@ async function render(options: Options = {}) {
     ),
     ...options.pool,
   };
+  const ownExercises = {
+    list: vi.fn<OwnExerciseApi['list']>(() =>
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    ),
+    add: vi.fn<OwnExerciseApi['add']>(),
+    change: vi.fn<OwnExerciseApi['change']>(),
+    remove: vi.fn<OwnExerciseApi['remove']>(),
+    ...options.ownExercises,
+  };
   const units = { chosen: signal(options.accountUnit ?? null), adopt: vi.fn() };
   await TestBed.configureTestingModule({
     imports: [TodayTraining],
@@ -241,6 +256,7 @@ async function render(options: Options = {}) {
       { provide: ApiClient, useValue: api },
       { provide: OwnWorkoutApi, useValue: own },
       { provide: ExercisePoolApi, useValue: pool },
+      { provide: OwnExerciseApi, useValue: ownExercises },
       { provide: LIBRARY_SEARCH_PAUSE, useValue: 0 },
       { provide: CsrfService, useValue: { refresh } },
       { provide: TenantStore, useValue: { selectedTenantId: tenant } },
@@ -265,6 +281,7 @@ async function render(options: Options = {}) {
     api,
     own,
     pool,
+    ownExercises,
     refresh,
     tenant,
     units,
@@ -2999,5 +3016,87 @@ describe('TodayTraining, how to do each exercise of a workout of one’s own (tr
     expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Bench press']);
     await toggleFold(fixture, host, 'How to do it');
     expect(query(host, '.workout-exercise .how-text').textContent).toBe(BENCH_WORDS);
+  });
+});
+
+describe('TodayTraining, exercises of one’s own in the picker (the trainee fix plan’s T11b)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  const SLED = keptOwnExercise('Sled push', { type: 'Conditioning' });
+  /** The workout once the trainee's own Sled push is in it, with no set yet: the player adds its one empty set. */
+  const withSled = (version: number) =>
+    gobletWorkout({
+      version,
+      exercises: [
+        goblet(),
+        ownExerciseView({
+          performanceId: 'own-exercise-2',
+          exerciseId: SLED.exerciseId,
+          exerciseName: 'Sled push',
+          position: 2,
+          mediaAssetIds: [],
+          instructions: null,
+          previousPerformance: null,
+          sets: [],
+        }),
+      ],
+    });
+
+  it('adds one of one’s own as any exercise, through the same route, with its one empty set and no demo or instructions', async () => {
+    const addExercise = vi.fn<OwnWorkoutApi['addExercise']>(() => of(withSled(6)));
+    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() => of(withSled(7)));
+    const { fixture, host } = await render({
+      own: { addExercise, addSet },
+      ownExercises: { list: vi.fn(() => of(ownExercisesList([SLED]))) },
+    });
+    press(host, 'Add an exercise');
+    await settle(fixture);
+
+    expect(textOf(query(sheet(), '[data-own-list] h3'))).toBe('Your exercises');
+    pick('Add Sled push').click();
+    await settle(fixture);
+
+    expect(addExercise).toHaveBeenCalledExactlyOnceWith('own-1', 'own-sled-push', 5);
+    expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-2', 6);
+    expect(pickerSaid()).toBe('Sled push added.');
+    press(sheet(), 'Done');
+    await settle(fixture);
+    expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Sled push']);
+    expect(host.querySelector('.player-stage app-demo-clip, app-exercise-demo')).toBeNull();
+  });
+
+  it('adds one made in the sheet to the workout at once, as a press does', async () => {
+    const addExercise = vi.fn<OwnWorkoutApi['addExercise']>(() => of(withSled(6)));
+    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() => of(withSled(7)));
+    const add = vi.fn<OwnExerciseApi['add']>(() => of(SLED));
+    const { fixture, host, refresh } = await render({
+      own: { addExercise, addSet },
+      ownExercises: { list: vi.fn(() => of(ownExercisesList([]))), add },
+    });
+    press(host, 'Add an exercise');
+    await settle(fixture);
+    fill(sheet(), 'Search exercises', 'sled');
+    await settle(fixture);
+    press(sheet(), 'Add your own exercise');
+    await settle(fixture);
+
+    const added = dialog()!;
+    expect(textOf(query(added, 'h2'))).toBe('Add your own exercise');
+    await chooseOption(fixture, added, 'Type', 'Conditioning');
+    fill(added, 'Name', 'Sled push');
+    press(added, 'Add exercise');
+    await settle(fixture);
+
+    expect(add).toHaveBeenCalledExactlyOnceWith('Sled push', 'Conditioning');
+    expect(addExercise).toHaveBeenCalledExactlyOnceWith('own-1', 'own-sled-push', 5);
+    expect(refresh).toHaveBeenCalled();
+    // The picker stays open over the player, the new exercise in it, added.
+    expect(textOf(query(sheet(), 'h2'))).toBe('Add an exercise');
+    expect(textOf(pick('Add Sled push again').querySelector('.mark.added'))).toBe('Added');
+    expect(pickerSaid()).toBe('Sled push added.');
   });
 });

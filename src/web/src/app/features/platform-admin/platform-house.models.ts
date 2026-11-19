@@ -206,6 +206,17 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
       max: 50,
       unit: 'count',
     },
+    // The trainee fix plan's T11a and T11b (D4): a trainee's exercises of their own, the same number on every plan.
+    OwnExercisesPerTrainee: {
+      kind: 'number',
+      label: $localize`Exercises of one’s own`,
+      inSentence: $localize`the number of exercises of one’s own`,
+      help: $localize`How many exercises of their own a trainee keeps, a whole number from 1 to 50, the same on every plan. Empty keeps them switched off for every trainee.`,
+      reason: $localize`Enter a whole number of exercises from 1 to 50, or leave it empty.`,
+      min: 1,
+      max: 50,
+      unit: 'count',
+    },
   };
 }
 

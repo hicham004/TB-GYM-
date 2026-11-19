@@ -23,10 +23,25 @@ import { chosenDemo, type ClipDemo } from './demo-clips';
 import { DemoClipsToggle } from './demo-clips-toggle';
 import { ExerciseDemo } from './exercise-demo';
 import { ExercisePoolApi } from './exercise-pool-api';
+import { OwnExerciseApi } from './own-exercise-api';
+import { OwnExerciseOffer } from './own-exercise-offer';
+import {
+  mapOwnExercises,
+  matchesOwnSearch,
+  withOwnExercise,
+  type OwnExerciseCard,
+  type OwnExerciseList,
+} from './own-exercises.models';
 import { ownTrainingClosedWords, poolExerciseDetail } from './own-workout.models';
 
 /** One page of the pool, as the coach's library pages its list (WEA-14). */
 const PAGE = 50;
+
+/** What a press adds: an exercise of TB Gym's pool, or one of the trainee's own, by its id and name. */
+export interface PickedExercise {
+  readonly id: string;
+  readonly name: string;
+}
 
 /**
  * The exercise picker of a workout of one's own (notes plan N9b3): TB Gym's exercise pool in name order
@@ -34,8 +49,11 @@ const PAGE = 50;
  * An uploaded video loops beside its row like a GIF and a picture stays a picture (notes plan N9b4), as
  * thumbnails the list's one pause holds; a YouTube or Vimeo link keeps its button, which opens it on
  * its site. An exercise with instructions has an info button beside it that opens them under its row
- * (trainee fix plan T7). A press adds the exercise; the picker stays open for the next. It reads only;
- * the server decides what may be added (TRN-033).
+ * (trainee fix plan T7). A press adds the exercise; the picker stays open for the next. While the house keeps
+ * exercises of one's own on, the trainee's own are listed above TB Gym's under "Your exercises", searched by
+ * the same words, and "Can't find it? Add your own exercise" opens a sheet over the picker, dark as the player,
+ * whose new exercise is added to the workout at once (the trainee fix plan's T11b, D4). The server decides
+ * what may be added (TRN-033, LIB-008).
  */
 @Component({
   selector: 'app-pool-picker',
@@ -47,14 +65,16 @@ const PAGE = 50;
     Icon,
     IconButton,
     ModalFooter,
+    OwnExerciseOffer,
     Skeleton,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pool-picker.html',
-  styleUrl: './pool-picker.scss',
+  styleUrls: ['./pool-picker.scss', './pool-picker-own.scss'],
 })
 export class PoolPicker {
   private readonly pool = inject(ExercisePoolApi);
+  private readonly ownExercises = inject(OwnExerciseApi);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private destroyed = false;
@@ -70,7 +90,7 @@ export class PoolPicker {
   readonly announcement = input<{ readonly text: string; readonly version: number } | null>(null);
   /** Why the last press added nothing, said here since the player's own line is under the sheet. */
   readonly problem = input<string | null>(null);
-  readonly chosen = output<PoolExerciseView>();
+  readonly chosen = output<PickedExercise>();
   /** Done: the sheet closes. */
   readonly done = output<void>();
 
@@ -81,6 +101,11 @@ export class PoolPicker {
   /** Why Training is closed, when the pool says it is: nothing is listed then. */
   protected readonly closedReason = signal<string | null>(null);
   protected readonly closedWords = ownTrainingClosedWords;
+  /**
+   * The trainee's exercises of their own; null while unread, and for good when the house keeps them off (every
+   * route answers 404) or they could not be read: the picker is then TB Gym's alone.
+   */
+  protected readonly own = signal<OwnExerciseList | null>(null);
   protected readonly announcementLines = computed(() => {
     const said = this.announcement();
     return said ? [said] : [];
@@ -119,6 +144,24 @@ export class PoolPicker {
       };
     }),
   );
+  /** The trainee's own that hold every word typed, the moment it is typed: the list is theirs, read once. */
+  protected readonly ownRows = computed(() => {
+    const search = this.list.filter();
+    return (this.own()?.exercises ?? []).filter((exercise) =>
+      matchesOwnSearch(exercise.name, search),
+    );
+  });
+  /**
+   * Where TB Gym's list ends: "Can't find it?" is offered there, or the limit said in its place; never while a
+   * search is on its way, whose answer could move the end of the list under an open sheet.
+   */
+  protected readonly offersOwn = computed(
+    () => this.own() !== null && !this.list.searching() && !this.list.hasMore(),
+  );
+  /** The name "Add your own exercise" starts with: what was searched for, when nothing of TB Gym's matched it. */
+  protected readonly ownSuggestion = computed(() =>
+    this.rows().length === 0 ? this.list.filter().trim() : '',
+  );
   /**
    * Some listed row has a demo (an upload or a link): only then does every row keep its place, so a
    * list with none draws its cards to the sheet's edge (trainee fix plan T6, V1).
@@ -136,9 +179,13 @@ export class PoolPicker {
   private readonly opened = signal<ReadonlySet<string>>(new Set());
   /** A listed row's clip loops: the list then offers the one pause its thumbnails share (WCAG 2.2.2). */
   protected readonly looping = computed(() => this.rows().some((row) => row.shown === 'Video'));
-  protected readonly noMatch = computed(
-    () => $localize`No exercise matches “${this.list.filter().trim()}:search:”.`,
-  );
+  /** Nothing of TB Gym's matches: said of TB Gym's alone when some of one's own do. */
+  protected readonly noMatch = computed(() => {
+    const search = this.list.filter().trim();
+    return this.ownRows().length > 0
+      ? $localize`None of TB Gym’s exercises matches “${search}:search:”.`
+      : $localize`No exercise matches “${search}:search:”.`;
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -146,6 +193,7 @@ export class PoolPicker {
       this.list.stop();
     });
     void this.loadFirst();
+    void this.loadOwn();
   }
 
   protected async loadFirst(): Promise<void> {
@@ -155,6 +203,16 @@ export class PoolPicker {
       if (!this.destroyed && page) this.first.set(page);
     } catch {
       if (!this.destroyed) this.firstFailed.set(true);
+    }
+  }
+
+  /** The trainee's own, read once as the picker opens; a 404 (switched off) or any failure shows none. */
+  private async loadOwn(): Promise<void> {
+    try {
+      const list = mapOwnExercises(await firstValueFrom(this.ownExercises.list()));
+      if (!this.destroyed) this.own.set(list);
+    } catch {
+      if (!this.destroyed) this.own.set(null);
     }
   }
 
@@ -184,13 +242,59 @@ export class PoolPicker {
       return;
     }
     afterNextRender(
-      () => this.host.nativeElement.querySelectorAll<HTMLElement>('button.pick')[before]?.focus(),
+      () => {
+        // TB Gym's rows alone: one's own above them never count.
+        const rows = this.host.nativeElement.querySelectorAll<HTMLElement>(
+          '[data-library-list] button.pick',
+        );
+        rows[before]?.focus();
+      },
       { injector: this.injector },
     );
   }
 
+  /**
+   * Added in the sheet, it joins the list in its place and goes into the workout at once, as a press does; its
+   * row then takes focus, where the search shows it. Where it does not, and the button that opened the sheet went
+   * too (the last one the number allows), the search box takes focus, so it never falls out of the picker.
+   */
+  protected ownAdded(exercise: OwnExerciseCard): void {
+    this.own.update((list) => (list ? withOwnExercise(list, exercise) : list));
+    this.chosen.emit({ id: exercise.id, name: exercise.name });
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        const target =
+          this.ownButton(exercise.id) ??
+          (host.contains(document.activeElement) ? null : host.querySelector('input'));
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * The list moved on elsewhere: read again under the open sheet, whose refusal stays said. One the house
+   * switched off reads nothing now; the list stays as it was until the picker opens again, so the sheet keeps
+   * its words ("TB Gym has switched them off") until it is closed.
+   */
+  protected async ownStale(): Promise<void> {
+    try {
+      const list = mapOwnExercises(await firstValueFrom(this.ownExercises.list()));
+      if (!this.destroyed) this.own.set(list);
+    } catch {
+      // Kept as it was, see above.
+    }
+  }
+
+  private ownButton(exerciseId: string): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      `[data-own-list] [data-own-exercise="${exerciseId}"]`,
+    );
+  }
+
   /** "Added", or how many times when more than once, so a second add is seen as well as heard. */
-  protected addedCount(exercise: PoolExerciseView): number {
+  protected addedCount(exercise: PickedExercise): number {
     return this.added().get(exercise.id) ?? 0;
   }
 
@@ -213,10 +317,15 @@ export class PoolPicker {
     return `picker-how-${exercise.id}`;
   }
 
-  protected addLabel(exercise: PoolExerciseView): string {
+  protected addLabel(exercise: PickedExercise): string {
     return this.inWorkout().has(exercise.id)
       ? $localize`Add ${exercise.name}:exercise: again`
       : $localize`Add ${exercise.name}:exercise:`;
+  }
+
+  /** An exercise of one's own as a press adds it. */
+  protected picked(exercise: OwnExerciseCard): PickedExercise {
+    return { id: exercise.id, name: exercise.name };
   }
 
   private async page(text: string, skip: number): Promise<SearchPage<PoolExerciseView> | null> {

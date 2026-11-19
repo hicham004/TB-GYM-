@@ -38,7 +38,8 @@ type Setting =
   | 'MediaStorageGigabytes'
   | 'WhishNumber'
   | 'MaxPlaces'
-  | 'RoutinesOnFree';
+  | 'RoutinesOnFree'
+  | 'OwnExercisesPerTrainee';
 
 /** A Whish number in the one form the server keeps (CLI-023): each run of spaces one, none after the +. */
 function whishForm(value: string | null): string | null {
@@ -583,9 +584,18 @@ function allSettings(): SettingView[] {
       changedByUserId: null,
       changedByName: null,
     },
-    // The trainee fix plan's T10a: Free's routines, last, never set, so routines are switched off.
+    // The trainee fix plan's T10a: Free's routines, never set, so routines are switched off.
     {
       setting: 'RoutinesOnFree',
+      value: null,
+      version: 0,
+      changedAtUtc: null,
+      changedByUserId: null,
+      changedByName: null,
+    },
+    // The trainee fix plan's T11a: exercises of one's own, last, never set, so they are switched off.
+    {
+      setting: 'OwnExercisesPerTrainee',
       value: null,
       version: 0,
       changedAtUtc: null,
@@ -777,14 +787,19 @@ for (const [width, dark] of [
     });
     const max = settingRow(page, 'MaxPlaces');
     const value = max.locator('[data-value]');
-    // Just before Free's routines (T10a), as the server lists it, and never named for this week's sign-up places.
-    await expect(page.locator('[data-settings] li[data-setting]').nth(-2)).toHaveAttribute(
+    // Just before Free's routines (T10a) and exercises of one's own (T11a), as the server lists it, and never
+    // named for this week's sign-up places.
+    await expect(page.locator('[data-settings] li[data-setting]').nth(-3)).toHaveAttribute(
       'data-setting',
       'MaxPlaces',
     );
-    await expect(page.locator('[data-settings] li[data-setting]').last()).toHaveAttribute(
+    await expect(page.locator('[data-settings] li[data-setting]').nth(-2)).toHaveAttribute(
       'data-setting',
       'RoutinesOnFree',
+    );
+    await expect(page.locator('[data-settings] li[data-setting]').last()).toHaveAttribute(
+      'data-setting',
+      'OwnExercisesPerTrainee',
     );
     await expect(max.locator('strong')).toHaveText(MAX_LABEL);
     await expect(value).toHaveText('Empty');
@@ -940,6 +955,94 @@ test('routines on Free and its sheet reflow at 200% text on a phone (T10b)', asy
   await expect(routinesSheet(page)).toContainText(ROUTINES_HELP);
   await expectNoHorizontalOverflow(page);
   await page.screenshot({ path: test.info().outputPath('t10b-house-routines-sheet-200.png') });
+});
+
+// The trainee fix plan's T11a and T11b (D4): exercises of one's own, last as the server lists them, built switched off.
+const OWN_LABEL = 'Exercises of one’s own';
+const OWN_CHANGE = 'Change the number of exercises of one’s own';
+const OWN_HELP =
+  'How many exercises of their own a trainee keeps, a whole number from 1 to 50, the same on every plan. Empty keeps them switched off for every trainee.';
+const ownSheet = (page: Page) => page.getByRole('dialog', { name: OWN_CHANGE, exact: true });
+
+for (const [width, dark] of [
+  [390, false],
+  [1440, false],
+  [390, true],
+] as const) {
+  test(`exercises of one’s own at ${width}px${dark ? ' in dark mode' : ''} is set in its sheet, and empty switches them off (T11b)`, async ({
+    page,
+  }) => {
+    const record = await openHouse(page, width, {
+      dark,
+      record: new HouseRecord({ settings: allSettings() }),
+    });
+    const own = settingRow(page, 'OwnExercisesPerTrainee');
+    const value = own.locator('[data-value]');
+    await expect(own.locator('strong')).toHaveText(OWN_LABEL);
+    await expect(value).toHaveText('Empty');
+    await expect(own.locator('[data-changed]')).toHaveText('Never set');
+    if (dark) await expectDark(page);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+
+    await own.getByRole('button', { name: OWN_CHANGE }).click();
+    const sheet = ownSheet(page);
+    const number = sheet.getByLabel(OWN_LABEL);
+    await expect(sheet).toContainText(OWN_HELP);
+    await expect(number).toHaveAttribute('min', '1');
+    await expect(number).toHaveAttribute('max', '50');
+    await number.fill('51');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(
+      sheet.getByText('Enter a whole number of exercises from 1 to 50, or leave it empty.'),
+    ).toBeVisible();
+    expect(record.puts).toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath(`t11b-house-own-sheet-${width}${dark ? '-dark' : ''}.png`),
+    });
+
+    await number.fill('7');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Exercises of one’s own is now 7.')).toBeVisible();
+    await expect(value).toHaveText('7');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`t11b-house-own-${width}${dark ? '-dark' : ''}.png`),
+      fullPage: true,
+    });
+
+    await own.getByRole('button', { name: OWN_CHANGE }).click();
+    await ownSheet(page).getByLabel(OWN_LABEL).fill('');
+    await ownSheet(page).getByRole('button', { name: 'Save' }).click();
+    await expect(
+      page.getByText('Exercises of one’s own is now empty, so no trainee can add or pick one.'),
+    ).toBeVisible();
+    await expect(value).toHaveText('Empty');
+    expect(record.puts).toEqual([
+      { setting: 'OwnExercisesPerTrainee', body: { value: '7', expectedVersion: 0 } },
+      { setting: 'OwnExercisesPerTrainee', body: { value: null, expectedVersion: 1 } },
+    ]);
+  });
+}
+
+test('exercises of one’s own and its sheet reflow at 200% text on a phone (T11b)', async ({
+  page,
+}) => {
+  await openHouse(page, 390, { record: new HouseRecord({ settings: allSettings() }) });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  const own = settingRow(page, 'OwnExercisesPerTrainee');
+  await own.scrollIntoViewIfNeeded();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({
+    path: test.info().outputPath('t11b-house-own-200.png'),
+    fullPage: true,
+  });
+  await own.getByRole('button', { name: OWN_CHANGE }).click();
+  await expect(ownSheet(page)).toContainText(OWN_HELP);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: test.info().outputPath('t11b-house-own-sheet-200.png') });
 });
 
 test('Platform billing’s House link opens the page, and its own link leads back', async ({
