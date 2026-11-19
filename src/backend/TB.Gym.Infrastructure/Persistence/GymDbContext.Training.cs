@@ -497,6 +497,15 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_WorkoutExecutions_OwnWorkoutDay",
                     "\"TrainingSessionId\" IS NOT NULL OR \"StartedOn\" = \"ScheduledDateSnapshot\"");
+                // A workout is in progress, finished, or discarded by its client (ADR 0042).
+                table.HasCheckConstraint(
+                    "CK_WorkoutExecutions_Status",
+                    "\"Status\" IN ('InProgress', 'Completed', 'Discarded')");
+                // Who took a workout out of the record, and when, are set exactly when it is out, and only on a workout
+                // of one's own: a program's workout is never removed (ADR 0042). A discarded one was never finished.
+                table.HasCheckConstraint(
+                    "CK_WorkoutExecutions_Removal",
+                    "(\"Status\" = 'Discarded') = (\"RemovedAtUtc\" IS NOT NULL) AND (\"RemovedAtUtc\" IS NULL) = (\"RemovedByUserId\" IS NULL) AND (\"RemovedAtUtc\" IS NULL OR \"TrainingSessionId\" IS NULL) AND (\"Status\" <> 'Discarded' OR \"CompletedAtUtc\" IS NULL)");
             });
             ConfigureTenantEntity(entity);
         });

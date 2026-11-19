@@ -12759,6 +12759,12 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<long>("PrescriptionVersionSnapshot")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTimeOffset?>("RemovedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RemovedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly>("ScheduledDateSnapshot")
                         .HasColumnType("date");
 
@@ -12826,6 +12832,10 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_WorkoutExecutions_OwnWorkoutDay", "\"TrainingSessionId\" IS NOT NULL OR \"StartedOn\" = \"ScheduledDateSnapshot\"");
 
                             t.HasCheckConstraint("CK_WorkoutExecutions_ProgramOrOwn", "(\"MesocycleId\" IS NOT NULL AND \"TrainingSessionId\" IS NOT NULL) OR (\"MesocycleId\" IS NULL AND \"TrainingSessionId\" IS NULL AND \"SessionCoachNotesSnapshot\" IS NULL AND \"PrescriptionVersionSnapshot\" = 0)");
+
+                            t.HasCheckConstraint("CK_WorkoutExecutions_Removal", "(\"Status\" = 'Discarded') = (\"RemovedAtUtc\" IS NOT NULL) AND (\"RemovedAtUtc\" IS NULL) = (\"RemovedByUserId\" IS NULL) AND (\"RemovedAtUtc\" IS NULL OR \"TrainingSessionId\" IS NULL) AND (\"Status\" <> 'Discarded' OR \"CompletedAtUtc\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_WorkoutExecutions_Status", "\"Status\" IN ('InProgress', 'Completed', 'Discarded')");
                         });
                 });
 

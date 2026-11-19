@@ -305,10 +305,77 @@ internal sealed partial class TrainingApplicationService
             return Conflict(OwnWorkoutConflictException.NotOwnCode, OwnWorkoutConflictException.NotOwnMessage);
         }
 
-        return execution.Status == WorkoutExecutionStatus.Completed
-            ? Conflict("workout_immutable", "Completed workout history is immutable.")
-            : null;
+        // A discarded one has already answered as missing, so only a finished one is left to refuse here.
+        return execution.Status == WorkoutExecutionStatus.InProgress
+            ? null
+            : Conflict("workout_immutable", "Completed workout history is immutable.");
     }
+
+    /// <summary>
+    /// Discards the client's unfinished workout of their own (TRN-008, ADR 0042, decision D5): it leaves their record and
+    /// frees the next start, and its rows stay with who discarded it and when. Asked again once done, it answers as done,
+    /// whatever version comes with it.
+    /// </summary>
+    public async Task<TrainingCommandResult> DiscardOwnWorkoutAsync(
+        Guid workoutExecutionId,
+        OwnWorkoutChangeRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (currentUser.UserId is not { } userId)
+        {
+            return NotFound();
+        }
+
+        var execution = await dbContext.WorkoutExecutions
+            .SingleOrDefaultAsync(item => item.Id == workoutExecutionId, cancellationToken);
+        var client = execution is null ? null : await FindSelfClientAsync(cancellationToken);
+        if (execution is null || client is null || client.Id != execution.ClientProfileId)
+        {
+            return NotFound();
+        }
+
+        if (execution.Status == WorkoutExecutionStatus.Discarded)
+        {
+            return new TrainingCommandResult(TrainingCommandStatus.Success);
+        }
+
+        if (!(await GetTrainingAccessAsync(client.Id, cancellationToken)).IsAllowed)
+        {
+            return new TrainingCommandResult(TrainingCommandStatus.Forbidden);
+        }
+
+        if (!execution.IsOwn)
+        {
+            return Conflict(OwnWorkoutConflictException.NotOwnCode, OwnWorkoutConflictException.NotOwnDiscardMessage);
+        }
+
+        if (execution.Status != WorkoutExecutionStatus.InProgress)
+        {
+            return Conflict("workout_immutable", "Completed workout history is immutable.");
+        }
+
+        try
+        {
+            dbContext.Entry(execution).Property(item => item.Version).OriginalValue = request.Version;
+            execution.Discard(userId, clock.UtcNow);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is DbUpdateConcurrencyException || IsWorkoutGuardRefusal(exception))
+        {
+            // Two discards at once both answer as done; a change or a finish that came first is a stale version.
+            return await DiscardedMeanwhileAsync(workoutExecutionId, cancellationToken)
+                ? new TrainingCommandResult(TrainingCommandStatus.Success)
+                : ConcurrencyConflict();
+        }
+
+        return new TrainingCommandResult(TrainingCommandStatus.Success);
+    }
+
+    private async Task<bool> DiscardedMeanwhileAsync(Guid workoutExecutionId, CancellationToken cancellationToken) =>
+        await dbContext.WorkoutExecutions.AsNoTracking().AnyAsync(
+            item => item.Id == workoutExecutionId && item.Status == WorkoutExecutionStatus.Discarded,
+            cancellationToken);
 
     private async Task<TrainingCommandResult> ChangeOwnWorkoutAsync(
         WorkoutExecution execution,
@@ -396,6 +463,16 @@ internal sealed partial class TrainingApplicationService
 
     private async Task<OwnWorkoutView> ReadOwnWorkoutAsync(
         WorkoutExecution execution,
+        CancellationToken cancellationToken) =>
+        (await ReadOwnWorkoutAsync(execution, notesSkip: 0, cancellationToken)).View;
+
+    /// <summary>
+    /// A workout of one's own with a page of its notes: the newest <see cref="WorkoutNote.NewestRead"/> after the
+    /// <paramref name="notesSkip"/> newest, shown oldest first, and whether older ones are left (TRN-009).
+    /// </summary>
+    private async Task<(OwnWorkoutView View, bool HasMoreNotes)> ReadOwnWorkoutAsync(
+        WorkoutExecution execution,
+        int notesSkip,
         CancellationToken cancellationToken)
     {
         var exerciseIds = execution.Exercises.Select(item => item.ActualExerciseId).Distinct().ToArray();
@@ -413,17 +490,16 @@ internal sealed partial class TrainingApplicationService
                 execution.StartedOn,
                 exerciseIds,
                 cancellationToken);
-        // The newest notes only, shown oldest first (TRN-009, T8).
-        var notes = (await dbContext.WorkoutNotes.AsNoTracking()
+        // The newest notes only, shown oldest first (TRN-009, T8); one more is read to tell whether older ones are left.
+        var newest = await dbContext.WorkoutNotes.AsNoTracking()
             .Where(item => item.WorkoutExecutionId == execution.Id)
             .OrderByDescending(item => item.CreatedAtUtc)
             .ThenByDescending(item => item.Id)
-            .Take(WorkoutNote.NewestRead)
-            .ToListAsync(cancellationToken))
-            .AsEnumerable()
-            .Reverse()
-            .ToList();
-        return new OwnWorkoutView(
+            .Skip(notesSkip)
+            .Take(WorkoutNote.NewestRead + 1)
+            .ToListAsync(cancellationToken);
+        var notes = newest.Take(WorkoutNote.NewestRead).Reverse().ToList();
+        return (new OwnWorkoutView(
             execution.Id,
             execution.SessionNameSnapshot,
             execution.StartedOn,
@@ -456,7 +532,7 @@ internal sealed partial class TrainingApplicationService
                         ],
                         instructions.GetValueOrDefault(exercise.ActualExerciseId))),
             ],
-            [.. notes.Select(ToView)]);
+            [.. notes.Select(ToView)]), newest.Count > WorkoutNote.NewestRead);
     }
 
     private void TrackOwnAsAdded(WorkoutExercisePerformance exercise)

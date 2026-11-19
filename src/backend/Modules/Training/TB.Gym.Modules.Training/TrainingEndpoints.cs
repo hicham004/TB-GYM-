@@ -858,6 +858,40 @@ public static class TrainingEndpoints
         .Produces(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // A workout of one's own started by mistake leaves the record, its rows kept (ADR 0042, the trainee fix plan's T9a).
+        client.MapPost("/workouts/{workoutExecutionId:guid}/discard", async (
+            Guid workoutExecutionId,
+            OwnWorkoutChangeRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            var result = await service.DiscardOwnWorkoutAsync(workoutExecutionId, request, cancellationToken);
+            return result.Status == TrainingCommandStatus.Success ? Results.NoContent() : ToResult(result);
+        })
+        .WithName("DiscardMyOwnWorkout")
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // One of the client's workouts, running or finished, with what they may do with it now (the trainee fix plan's T9a).
+        client.MapGet("/workouts/{workoutExecutionId:guid}", async (
+            Guid workoutExecutionId,
+            int? notesSkip,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await service.GetMyWorkoutAsync(
+                workoutExecutionId, Math.Max(0, notesSkip ?? 0), cancellationToken);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        })
+        .WithName("GetMyWorkout")
+        .Produces<ClientWorkoutDetailResult>()
+        .Produces(StatusCodes.Status404NotFound);
+
         var member = endpoints
             .MapGroup("/api/training/workouts")
             .RequireAuthorization(AuthorizationPolicies.TenantMember)

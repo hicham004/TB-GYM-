@@ -79,6 +79,11 @@ The copy lives beside the snapshot, not in it, so a library edit between an edit
 apply never changes the preview's hash. Its migration refuses a revert that would lose or rewrite a
 copy (ADR 0040: a rollback is a forward fix).
 
+Amended 19 Nov 2026 (trainee fix plan T9a, TRN-008, ADR 0042): a workout of one's own still running may
+be discarded, a third status `Discarded` with who and when, which the workout guard allows from no other
+status and on no program's workout, and after which every workout row, child row and note is frozen. A
+workout row is still never deleted.
+
 Strength max observations are append-only and distinguish tested 1RM, estimated 1RM, and
 coach working max, with date, unit, source, method key/version, and evidence reference. Every
 calculated lift receives a mesocycle working-max snapshot. Phase 3 deliberately performs no

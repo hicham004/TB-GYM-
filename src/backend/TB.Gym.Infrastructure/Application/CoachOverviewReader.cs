@@ -1085,7 +1085,8 @@ internal sealed class CoachOverviewReader(
         clientIds.Length == 0
             ? []
             : await dbContext.WorkoutExecutions.AsNoTracking()
-                .Where(item => clientIds.Contains(item.ClientProfileId))
+                // A workout the client took out of their record (ADR 0042) is no workout to the coach either.
+                .Where(item => clientIds.Contains(item.ClientProfileId) && item.RemovedAtUtc == null)
                 .GroupBy(item => item.ClientProfileId)
                 .Select(group => new { ClientProfileId = group.Key, StartedAtUtc = group.Max(item => item.StartedAtUtc) })
                 .ToDictionaryAsync(item => item.ClientProfileId, item => item.StartedAtUtc, cancellationToken);

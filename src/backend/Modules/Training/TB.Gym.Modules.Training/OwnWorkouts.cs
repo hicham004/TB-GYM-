@@ -49,5 +49,9 @@ public sealed class OwnWorkoutConflictException(string code, string message) : I
     public const string NotOwnMessage =
         "Exercises and sets are added or taken away only in a workout of your own, not in a program's workout.";
 
+    /// <summary>What a program's workout answers when it is asked to be discarded (ADR 0042): it is finished instead.</summary>
+    public const string NotOwnDiscardMessage =
+        "Only a workout of your own can be discarded. Finish a program's workout with what you logged.";
+
     public string Code { get; } = code;
 }

@@ -998,7 +998,12 @@ and later weeks start every seven days. Tenant week-start remains a display pref
 **TRN-008** Starting a workout creates one execution snapshot per assigned session/client.
 Completion records server time and becomes immutable in Phase 3. A future correction must be
 a separately authorized/audited operation; direct update or delete is prohibited. A workout of one's
-own (TRN-033) has no session: a client holds at most one unfinished at a time instead.
+own (TRN-033) has no session: a client holds at most one unfinished at a time instead. Since the trainee
+fix plan's T9a (ADR 0042, decision D5) the client may discard a workout of their own still running: its
+status becomes `Discarded` and `RemovedAtUtc` and `RemovedByUserId` say when and who, its rows and notes
+stay, it leaves every read and frees the next start, and it still counts in the day's ten and keeps the
+house's mark. Only that change reaches it (the workout guard and database checks), and nothing after it. A
+program's workout is never discarded: it is finished, even empty, so its session stays done.
 
 **TRN-009** Template/prescription coach notes are snapshotted separately from append-only
 workout notes. Workout notes carry author user, Coach/Client role, optional exercise-performance
@@ -1045,6 +1050,8 @@ later library edit never reaches an assigned program. The client's workout reads
 done, the swapped one's after a swap, on Today, Upcoming and the coach's detail; the player folds it under
 the clip as "How to do it". A workout of one's own holds no copy: it reads the pool's words as they are now,
 as it reads its demos. The migration backfilled running and coming programs; a finished or stopped one shows none.
+A discarded workout (TRN-008, T9a) is as frozen as a finished one: the exercise and set guards take a change only
+while their workout is `InProgress`, and a note on a workout out of the record is refused.
 
 **TRN-013** Planned and Active are derived from the mesocycle dates in its snapshotted time
 zone. Completed and Cancelled are explicit terminal states. Cancellation requires an audit
@@ -1066,6 +1073,15 @@ weeks and the week strip; history dates it the day it was done, TRN-035).
 Prescribed values and actual performance remain separate and visible after completion. A finished
 workout in that read carries the time it took (`durationSeconds`, its finish summary's whole seconds
 from start to finish), which the player shows instead of a clock counting on (audit A4, UIQ-1).
+Since the trainee fix plan's T9a the client opens any workout of theirs, running or finished, on
+`GET /api/training/me/workouts/{id}?notesSkip=`: the player's view of it (a program's or one of their own,
+with its version and the newest 60 notes from `notesSkip`, `nextNotesSkip` while older ones are left), the
+program's name, the day it was done and a program's planned day, the finish summary's numbers, and `actions`
+(`canLog`, `canFinish`, `canDiscard`, `canRemove`, `canCorrect`). A coach's client reads it with no action;
+in the house a running workout is logged and finished, a program's one whose plan has closed only finished
+(TRN-034), and only a running workout of one's own is discarded; remove and correct are T9b's. Another
+person's, another workspace's or a discarded workout answers 404, and with Training closed it answers 200
+with the reason and no workout.
 
 **TRN-016** Recording a non-null actual load requires an explicit kg or lb unit. When a set
 has no prescribed load/unit, the client UI presents an unselected unit choice rather than
@@ -1291,7 +1307,10 @@ answers 404. A cancelled program has never reached that page, so on and off read
 moves: a running or next program and a program shown early (TRN-023) stay, the client's own logged workouts
 keep their program's name, records and progress read as before, the workout that finishes a program
 still says so in its finish summary, and Today, the week strip and every coach screen do not change. The
-client is told nothing, as their wording never blames the coach (TRN-018). The choice opens and closes
+client's page of one workout (TRN-015, the trainee fix plan's T9a) follows the choice: off, a workout of a
+finished or stopped program sends what was done alone (no prescribed numbers or weight choice, no coach's
+notes, swaps, weight note or program's instructions), keeping its notes and its program's name as history
+does. The client is told nothing, as their wording never blames the coach (TRN-018). The choice opens and closes
 with the coach's read (TRN-023): closed, the read leaves it out and a change answers 403. A change carries
 the version that read gave, 0 before the first choice, and an older one answers 409
 `finished_programs_changed`. It belongs to the client's profile, so a returning client starts from the
@@ -1334,7 +1353,11 @@ exercise's last set; at most 40 exercises and 20 sets an exercise (TRN-024's lim
 reps nor a weight (0 counts as typed) answers 400 `set`, "Type your reps or a weight before logging this set.", with
 nothing stored (the trainee fix plan's T5a); a program's tick with nothing typed, a mobility set, stays valid. Every write asks Training
 again and the workout's version. It is finished through the finish route, even with nothing logged, and is then
-as frozen as a program's workout (TRN-012). Its name is "Workout" and its day the house's day it started
+as frozen as a program's workout (TRN-012). While it runs it may be discarded instead (TRN-008, the trainee fix
+plan's T9a): `POST /api/training/me/workouts/{id}/discard { version }` answers 204, and 204 again once it is
+discarded, whatever version comes; 409 `own_workout_only` for a program's workout, `workout_immutable` for a finished
+one and `concurrency_conflict` for a stale version; 403 while Training is closed. Every other route then answers 404
+for it, as for a workout that does not exist. Its name is "Workout" and its day the house's day it started
 (`WorkoutDay` v1, TRN-035, worked out from the one instant it is started at; a database check keeps its planned day the
 same). It counts
 in history, records (TRN-019, the coach's read and Coach Today's too), last time (TRN-029), the finish summary a

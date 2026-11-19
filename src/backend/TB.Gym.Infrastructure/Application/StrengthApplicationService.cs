@@ -147,7 +147,8 @@ internal sealed class StrengthApplicationService(
 
             if (request.SourceWorkoutExecutionId is { } executionId &&
                 !await dbContext.WorkoutExecutions.AsNoTracking().AnyAsync(
-                    item => item.Id == executionId && item.ClientProfileId == clientProfileId,
+                    // A workout the client took out of their record (ADR 0042) is no source of a max.
+                    item => item.Id == executionId && item.ClientProfileId == clientProfileId && item.RemovedAtUtc == null,
                     cancellationToken))
             {
                 return Invalid("sourceWorkoutExecutionId", "The source workout does not belong to this client.");

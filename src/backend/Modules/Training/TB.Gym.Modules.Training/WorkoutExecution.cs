@@ -97,6 +97,21 @@ public sealed class WorkoutExecution : TenantEntity
 
     public DateTimeOffset? CompletedAtUtc { get; private set; }
 
+    /// <summary>
+    /// When the client took the workout out of their record (TRN-008, ADR 0042): set once it is discarded, never
+    /// cleared, so nothing about it is erased. Null on every workout still in the record.
+    /// </summary>
+    public DateTimeOffset? RemovedAtUtc { get; private set; }
+
+    /// <summary>Who took the workout out of their record; set exactly when <see cref="RemovedAtUtc"/> is.</summary>
+    public Guid? RemovedByUserId { get; private set; }
+
+    /// <summary>
+    /// Out of the client's record (ADR 0042): every read that lists or opens workouts leaves it out, and no write
+    /// reaches it again.
+    /// </summary>
+    public bool IsRemoved => RemovedAtUtc is not null;
+
     public int MutationSequence { get; private set; }
 
     public IReadOnlyCollection<WorkoutExercisePerformance> Exercises => exercises;
@@ -203,6 +218,32 @@ public sealed class WorkoutExecution : TenantEntity
         CompletedAtUtc = now;
     }
 
+    /// <summary>
+    /// Discards a workout of one's own started by mistake, before it is finished (TRN-008, ADR 0042, decision D5):
+    /// it leaves the client's record, and its rows stay with who discarded it and when. A program's workout is never
+    /// discarded; it is finished, even empty, so its session stays done.
+    /// </summary>
+    public void Discard(Guid userId, DateTimeOffset now)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("Who discards the workout is required.", nameof(userId));
+        }
+
+        EnsureMutable();
+        if (!IsOwn)
+        {
+            throw new OwnWorkoutConflictException(
+                OwnWorkoutConflictException.NotOwnCode,
+                OwnWorkoutConflictException.NotOwnDiscardMessage);
+        }
+
+        RegisterMutation();
+        Status = WorkoutExecutionStatus.Discarded;
+        RemovedAtUtc = now;
+        RemovedByUserId = userId;
+    }
+
     public WorkoutExercisePerformance GetExercise(Guid performanceId)
     {
         EnsureMutable();
@@ -258,13 +299,22 @@ public sealed class WorkoutExecution : TenantEntity
         MutationSequence = checked(MutationSequence + 1);
     }
 
+    /// <summary>Only a workout in progress changes: a finished one is history, a discarded one is out of the record.</summary>
     private void EnsureMutable()
     {
         if (Status == WorkoutExecutionStatus.Completed)
         {
             throw new InvalidOperationException("Completed workout history is immutable.");
         }
+
+        if (Status != WorkoutExecutionStatus.InProgress)
+        {
+            throw new InvalidOperationException(RemovedRefusal);
+        }
     }
+
+    /// <summary>What a change to a workout taken out of the record answers (ADR 0042).</summary>
+    public const string RemovedRefusal = "This workout was discarded, so it can't be changed.";
 
     private void EnsureOwnInProgress()
     {
@@ -755,6 +805,9 @@ public enum WorkoutExecutionStatus
 {
     InProgress = 1,
     Completed = 2,
+
+    /// <summary>A workout of one's own the client discarded before finishing it (ADR 0042): out of their record.</summary>
+    Discarded = 3,
 }
 
 public enum WorkoutNoteAuthorRole

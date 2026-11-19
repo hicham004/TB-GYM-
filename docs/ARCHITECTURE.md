@@ -312,9 +312,10 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
   failed, never a 500's title. Messages, the player and Progress offer Try again after a failed read.
 - Inside a workspace, somebody else's row answers as a missing one (ADR 0026, audit SEC-7): media access
   (`POST /api/media/{id}/access`, authorized before its readiness is said) answers one 404 for any asset
-  the person may not open now, and another client's workout (the set, substitution, finish and note
-  routes) answers 404, as a row that does not exist does. A client's own workout while their training is
-  closed is still 403 with its reason.
+  the person may not open now, and another client's workout (the set, substitution, finish, note, discard
+  and read routes) answers 404, as a row that does not exist does; so does the client's own discarded
+  workout (ADR 0042) on every route but discard, which answers 204 again. A client's own workout while their training is closed is still 403 with its reason,
+  and its read 200 with the reason and no workout.
   Search boxes match their words literally: `LikePattern` escapes `%`, `_` and `\` for `ILIKE` (SEC-10).
 - Failed API authorization returns 401 or 403, never an HTML redirect. The SPA reads a 401 from
   any route but sign-in and the session check as a session that ended under the open app (audit
@@ -826,6 +827,15 @@ the trigger stepped aside. History, records, the coach's lift history, last time
 fork gone) and the week's `trained` read it; the planned day stays the session's for the week, Progress, Coach Today
 and the timeline. Workout notes are counted per author role under a `FOR UPDATE` lock on the workout row (30 each),
 and the client's reads take each workout's newest 60 in one correlated query.
+
+T9a (ADR 0042) adds a third workout status, `Discarded`, with `RemovedAtUtc` and `RemovedByUserId` on the row:
+`protect_workout_execution()` lets only a running workout of one's own take it and then freezes the row, the exercise
+and set guards freeze on any status but `InProgress`, `protect_workout_note()` refuses a note on a removed workout
+(the note's lock reads the row again too), and two checks keep the status's values and the removal columns. Every
+other client write reaches a removed workout through `ClientExecutionRefusalAsync` and answers 404; a discard
+asked again answers 204. The client's read of one
+workout (`GetMyWorkoutAsync`) reuses the player's reads (`ReadWorkoutDetailsAsync`, `ReadOwnWorkoutAsync`, now
+paging its notes) and the finish summary, and works out its actions from the house, the status and the program's plan.
 
 R2.5c adds one column and one endpoint: `identity."Users"."PreferredWeightUnit"` (`Kilogram` or
 `Pound`, default `Kilogram`, a database check) and `PUT /api/auth/me/weight-unit`, beside the personal

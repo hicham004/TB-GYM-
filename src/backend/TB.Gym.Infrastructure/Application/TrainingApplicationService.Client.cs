@@ -466,6 +466,11 @@ internal sealed partial class TrainingApplicationService
         {
             return ConcurrencyConflict();
         }
+        catch (Exception exception) when (IsWorkoutGuardRefusal(exception))
+        {
+            // The workout was finished or discarded by another request between the read and this write.
+            return ConcurrencyConflict();
+        }
     }
 
     public async Task<TrainingCommandResult> SubstituteExerciseAsync(
@@ -514,6 +519,11 @@ internal sealed partial class TrainingApplicationService
         }
         catch (DbUpdateConcurrencyException)
         {
+            return ConcurrencyConflict();
+        }
+        catch (Exception exception) when (IsWorkoutGuardRefusal(exception))
+        {
+            // The workout was finished by another request between the read and this write.
             return ConcurrencyConflict();
         }
     }
@@ -669,10 +679,17 @@ internal sealed partial class TrainingApplicationService
                 dbContext.ChangeTracker.Clear();
                 await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
                 // Each side's notes are counted under the workout's row lock, so two notes at once never pass the cap
-                // together (TRN-009, T8). The lock moves no version: an open player saves on as before.
-                await dbContext.Database.ExecuteSqlInterpolatedAsync(
-                    $"""SELECT 1 FROM training."WorkoutExecutions" WHERE "TenantId" = {tenantId} AND "Id" = {execution.Id} FOR UPDATE /* workout-note */""",
-                    cancellationToken);
+                // together (TRN-009, T8). The lock moves no version: an open player saves on as before. Under it the
+                // workout is read again, so a discard that won the lock first leaves no note behind it (ADR 0042).
+                var removed = await dbContext.Database.SqlQuery<bool>(
+                    $"""SELECT "RemovedAtUtc" IS NOT NULL AS "Value" FROM training."WorkoutExecutions" WHERE "TenantId" = {tenantId} AND "Id" = {execution.Id} FOR UPDATE /* workout-note */""")
+                    .ToListAsync(cancellationToken);
+                if (removed is not [false])
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return NotFound();
+                }
+
                 var written = await dbContext.WorkoutNotes.CountAsync(
                     item => item.WorkoutExecutionId == execution.Id && item.AuthorRole == noteRole,
                     cancellationToken);
@@ -898,6 +915,13 @@ internal sealed partial class TrainingApplicationService
     {
         var client = await FindSelfClientAsync(cancellationToken);
         if (client is null || client.Id != execution.ClientProfileId)
+        {
+            return NotFound();
+        }
+
+        // A workout the client took out of their record is gone from every read, so every write answers as for a
+        // missing one (ADR 0042).
+        if (execution.IsRemoved)
         {
             return NotFound();
         }

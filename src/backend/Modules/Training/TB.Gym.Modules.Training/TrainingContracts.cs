@@ -293,6 +293,24 @@ public interface ITrainingApplicationService
         OwnWorkoutChangeRequest request,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Discards the client's unfinished workout of their own (ADR 0042): out of their record, its rows kept. Success
+    /// again once it is discarded.
+    /// </summary>
+    Task<TrainingCommandResult> DiscardOwnWorkoutAsync(
+        Guid workoutExecutionId,
+        OwnWorkoutChangeRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// One of the signed-in client's workouts, running or finished (the trainee fix plan's T9a); null for another
+    /// person's, another workspace's or a discarded one.
+    /// </summary>
+    Task<ClientWorkoutDetailResult?> GetMyWorkoutAsync(
+        Guid workoutExecutionId,
+        int notesSkip,
+        CancellationToken cancellationToken);
+
     /// <summary>The house's programs for trainees, offered or withdrawn, for its staff (TRN-034); null outside the house.</summary>
     Task<IReadOnlyList<HouseProgramListingView>?> ListHouseProgramsAsync(CancellationToken cancellationToken);
 
@@ -1132,6 +1150,49 @@ public sealed record CoachWorkoutDetailResult(
     DatedWorkoutView? Detail,
     int? NextNotesSkip,
     IReadOnlyList<LiftStandingView>? LiftStandings = null);
+
+/// <summary>
+/// One of the client's own workouts, running or finished, as its page reads it (TRN-015, the trainee fix plan's T9a):
+/// a program's workout or a workout of one's own, its summary, and what the client may do with it now. While their
+/// Training is closed it carries the reason and no workout.
+/// </summary>
+/// <param name="Program">
+/// A program's workout as the player reads it, notes paged from <c>notesSkip</c>; with actuals alone (no prescribed
+/// numbers, no coach's notes, no swaps or weight note) once the coach keeps the client's finished programs back
+/// (TRN-031) and the program is finished or stopped.
+/// </param>
+/// <param name="Own">A workout of one's own (TRN-033), notes paged from <c>notesSkip</c>.</param>
+/// <param name="ProgramName">The program's name; null for a workout of one's own.</param>
+/// <param name="StartedOn">The day the workout was done (`WorkoutDay` v1, TRN-035), which history dates it by.</param>
+/// <param name="PlannedOn">A program's workout's own session day, which history shows beside it when the two differ.</param>
+/// <param name="Summary">Its time, sets, volume and records, as history and the finish screen count them.</param>
+/// <param name="NextNotesSkip">The <c>notesSkip</c> that reads the notes older than these; null when none are left.</param>
+public sealed record ClientWorkoutDetailResult(
+    bool IsAllowed,
+    string AccessReason,
+    ClientWorkoutView? Program,
+    OwnWorkoutView? Own,
+    string? ProgramName,
+    DateOnly? StartedOn,
+    DateOnly? PlannedOn,
+    WorkoutFinishSummaryView? Summary,
+    ClientWorkoutActionsView Actions,
+    int? NextNotesSkip);
+
+/// <summary>
+/// What the client may do with a workout now (ADR 0042): a coach's client reads theirs only, so every action is false
+/// for them; in the house a running workout is logged and finished, a program's whose plan has closed only finished,
+/// and only a running workout of one's own is discarded. Remove and correct come with the trainee fix plan's T9b.
+/// </summary>
+public sealed record ClientWorkoutActionsView(
+    bool CanLog,
+    bool CanFinish,
+    bool CanDiscard,
+    bool CanRemove,
+    bool CanCorrect)
+{
+    public static ClientWorkoutActionsView None { get; } = new(false, false, false, false, false);
+}
 
 /// <param name="DurationSeconds">
 /// Set once the workout is finished: its finish summary's duration, so a finished workout shows the time it took

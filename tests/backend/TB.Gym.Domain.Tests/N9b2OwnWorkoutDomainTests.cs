@@ -508,7 +508,7 @@ public sealed class N9b2OwnWorkoutDomainTests
 
     private static string Positions(IEnumerable<WorkoutSetPerformance> sets) => string.Join(' ', sets.Select(set => set.Position));
 
-    private static WorkoutExecution StartProgram()
+    internal static WorkoutExecution StartProgram()
     {
         var mesocycle = Mesocycle();
         return WorkoutExecution.Start(HouseId, ProfileId, mesocycle, mesocycle.Weeks.Single().Sessions.Single(), Now);

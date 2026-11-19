@@ -1059,6 +1059,21 @@ save; a program's workout refused by route and by crafted SQL; a removed row ref
 own and program workouts, running and finished; another trainee 404; the coach's header 404; anonymous 401;
 staff 403; the hidden-program case; the migration's revert.
 
+**As built, T9a** (19 November 2026), for T9b and T9c. Server only; ADR 0042 is written. `WorkoutExecutionStatus`
+gains `Discarded = 3`; `WorkoutExecution` gains `RemovedAtUtc`, `RemovedByUserId`, `IsRemoved` and `Discard(userId,
+now)`, and `EnsureMutable` refuses any status but `InProgress` (`WorkoutExecution.RemovedRefusal` for a discarded
+one). Migration `20261119041810_WorkoutDiscard`: the two columns, `CK_WorkoutExecutions_Status` (three values: T9b adds
+`Voided`) and `CK_WorkoutExecutions_Removal` (removal columns exactly when `Discarded`, only with no session, never
+finished: T9b widens it to `Voided`, which keeps `CompletedAtUtc`), the execution guard ("Removed workout history is
+immutable" for any status but the two; "Only an unfinished workout of one's own is discarded"), the child guards'
+`execution_status <> 'InProgress'`, and `protect_workout_note()` on `"RemovedAtUtc" IS NOT NULL`; Down refuses while a
+workout is discarded. Routes: `POST /me/workouts/{id}/discard { version }` (204, `DiscardMyOwnWorkout`) and
+`GET /me/workouts/{id}?notesSkip=` (`GetMyWorkout`, `ClientWorkoutDetailResult` with `program` a `ClientWorkoutView`,
+`own` an `OwnWorkoutView`, `programName`, `startedOn`, `plannedOn`, `summary` a `WorkoutFinishSummaryView`, `actions`,
+`nextNotesSkip` in steps of 60). `canRemove` and `canCorrect` are false until T9b sets them. Every other client write and
+the note route answer 404 for a removed workout through `ClientExecutionRefusalAsync`; the set and swap saves map a
+guard refusal to 409 `concurrency_conflict`; the coach's last workout start and a max's source skip a removed one.
+
 ### T9b · Own workouts: remove and correct, the server
 
 **Fixes** F6 (the rest). Decision D5.
@@ -2605,6 +2620,26 @@ Rows add their lines here: the row, the question, what was built, the other way,
   the coach's history of a lift and last time read the day done. A last time whose latest day holds reps alone reads
   "— × 8", as a set with no weight already did. The other way: the day done on the coach's page too. Recommendation:
   T9a, which builds a past workout's page, decides it for both sides.
+- **T9a · the past workout's day, for both sides (T8's question).** Built: the client's read carries the day the
+  workout was done (`startedOn`) and, for a program's workout, its session's day (`plannedOn`), so T9c's page can
+  read "Thu 19 Nov · planned for Fri 20 Nov" as history does; the coach's page of one workout keeps the planned day,
+  unchanged, since the row changes no coach screen. The other way: the day done on the coach's page too, with
+  "planned for" beside it. Recommendation: T9c dates the client's page by the day done; the coach's page with T24, or
+  as soon as a coach asks.
+- **T9a · what "no coach notes" leaves on a program kept back (TRN-031).** Built: a finished or stopped program's
+  workout sends the actuals alone, without the session's, lifts' and sets' coach notes, the prescribed numbers, the
+  weight choice, the swaps, the weight note and the program's copy of how to do a lift; the workout's notes, both
+  sides', stay, as history already sends them for that program. The other way: leave out the coach's workout notes
+  too, which history would then contradict. Recommendation: keep.
+- **T9a · a stopped program counts as finished for that choice.** TRN-031's finished programs leave out a cancelled
+  one, which never reached the Training page. Built: with the choice off, a cancelled program's workout is kept back
+  like a finished one's, so the page never shows more of it than the Training page did. The other way: show a
+  cancelled program's prescription whatever the choice. Recommendation: keep.
+- **T9a · the words of a discard refused.** The row gives the codes, not the words. Built: a program's workout answers
+  409 `own_workout_only` "Only a workout of your own can be discarded. Finish a program's workout with what you
+  logged."; a finished one `workout_immutable` "Completed workout history is immutable." as every other change to it;
+  a discarded workout answers 404 to every route but discard, which answers 204 again, as the row says. The other way: other words.
+  Recommendation: keep; T9c offers Discard only where it works, so a trainee should never read them.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one
