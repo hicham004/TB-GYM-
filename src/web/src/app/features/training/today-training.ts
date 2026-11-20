@@ -56,7 +56,7 @@ import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control
 import { UiSheet } from '../../ui/sheet';
 import { StatusLabel } from '../../ui/status-label';
 import { UiToast } from '../../ui/toast';
-import type { ShareFact } from '../share-cards/share-card.models';
+import { shareableRecords, type ShareFact } from '../share-cards/share-card.models';
 import { ShareTeaser } from '../share-cards/share-teaser';
 import { PoolPicker, type PickedExercise } from './pool-picker';
 import { DemoClip } from './demo-clip';
@@ -82,11 +82,17 @@ import { FinishQuestion, type FinishAnswer } from './finish-question';
 import { FinishRoutine } from './finish-routine';
 import { mapRoutines, type RoutineList } from './workout-routines.models';
 import { backToToday, playerCloseTarget } from './player-close';
-import { type FinishFormats, finishSetsFigure, playFinishMoment } from './finish-moment';
+import {
+  type FinishFormats,
+  finishRecordLines,
+  finishSetsFigure,
+  playFinishMoment,
+} from './finish-moment';
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestTimer } from './rest-timer';
-import { buzzSet, planSetMoment, playSetMoment, recordNotice } from './set-moment';
+import { buzzSet, planSetMoment, playSetMoment, recordToast, savedRecordKind } from './set-moment';
+import { recordMark, type RecordKind } from './record-marks';
 import { nullableNumeric, numeric } from './training-builder.models';
 import {
   mapUpcomingTraining,
@@ -317,7 +323,18 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly setErrors = signal<Readonly<Record<string, string>>>({});
   protected readonly editingSetIds = signal<ReadonlySet<string>>(new Set());
   protected readonly finishSummary = signal<WorkoutFinishSummaryView | null>(null);
-  /** What the finish summary offers to share (M9): the program this workout finished, then its records. */
+  /**
+   * The finish summary's records (T12b item 2): for each exercise, one line a kind, the best set of that kind in the
+   * workout, as the summary lists and counts them.
+   */
+  protected readonly summaryRecords = computed(() => {
+    const summary = this.finishSummary();
+    return summary ? finishRecordLines(summary, this.locale) : [];
+  });
+  /**
+   * What the finish summary offers to share (M9): the program this workout finished, then its records as the summary
+   * lists them, a PR or a heaviest weight each (T12b item 5).
+   */
   protected readonly shareFacts = computed<ShareFact[]>(() => {
     const summary = this.finishSummary();
     if (!summary) return [];
@@ -325,7 +342,10 @@ export class TodayTraining implements HoldsUnsavedWork {
       ...(summary.finishedProgram
         ? [{ kind: 'program' as const, program: summary.finishedProgram }]
         : []),
-      ...summary.personalRecords.map((record) => ({ kind: 'record' as const, record })),
+      ...shareableRecords(this.summaryRecords().map((line) => line.record)).map((record) => ({
+        kind: 'record' as const,
+        record,
+      })),
     ];
   });
   protected readonly finishedWorkoutName = signal('');
@@ -356,7 +376,9 @@ export class TodayTraining implements HoldsUnsavedWork {
   };
   protected readonly activeExerciseIndex = signal(0);
   protected readonly workoutUnit = signal<TrainingLoadUnit | null>(null);
-  protected readonly prSetIds = signal<ReadonlySet<string>>(new Set());
+  /** The sets this visit's saves marked, and the mark each made (T12b): a PR, a heaviest weight or most reps. */
+  protected readonly setRecords = signal<ReadonlyMap<string, RecordKind>>(new Map());
+  protected readonly recordMark = recordMark;
   protected readonly now = signal(Date.now());
   private readonly restTimer = viewChild(RestTimer);
   protected readonly unitOptions = UNIT_OPTIONS;
@@ -1043,28 +1065,21 @@ export class TodayTraining implements HoldsUnsavedWork {
             }
             const recorded = response;
             // Read before the page updates: what the answer changes is the moment (W3).
-            const moment = planSetMoment(this.day(), recorded, this.prSetIds());
+            const moment = planSetMoment(this.day(), recorded, this.setRecords());
             this.day.update((day) => (day ? applyWorkoutSetSaveToDay(day, recorded) : day));
             this.setDrafts.update((drafts) =>
               applyWorkoutSetSave(drafts, recorded, snapshot.revision),
             );
             this.followLoggedSet(workoutId);
-            this.prSetIds.update((ids) => {
-              const next = new Set(ids);
-              if (recorded.isPersonalRecord) next.add(setId);
+            const record = savedRecordKind(recorded);
+            this.setRecords.update((records) => {
+              const next = new Map(records);
+              if (record) next.set(setId, record);
               else next.delete(setId);
               return next;
             });
-            if (recorded.isPersonalRecord) {
-              this.say(
-                moment
-                  ? recordNotice(moment.exerciseName, recorded)
-                  : $localize`New personal record!`,
-              );
-            } else {
-              this.say($localize`Set saved.`);
-            }
-            buzzSet(recorded.isPersonalRecord === true, navigator);
+            this.say(record ? recordToast(recorded, record, this.locale) : $localize`Set saved.`);
+            buzzSet(record !== null, navigator);
             this.editingSetIds.update((ids) => new Set([...ids].filter((id) => id !== setId)));
             if (moment) {
               afterNextRender(() => playSetMoment(this.host.nativeElement, moment, this.motion), {
@@ -2520,7 +2535,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.workoutUnit.set(null);
     this.unitSessionId = null;
     this.chosenUnits.clear();
-    this.prSetIds.set(new Set());
+    this.setRecords.set(new Map());
     this.restTimer()?.stop();
     this.releaseScreen();
     this.activeMedia.set(null);
@@ -2667,7 +2682,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.workoutUnit.set(null);
     this.unitSessionId = null;
     this.chosenUnits.clear();
-    this.prSetIds.set(new Set());
+    this.setRecords.set(new Map());
     this.restTimer()?.stop();
     this.releaseScreen();
     this.selectedSession.set(null);

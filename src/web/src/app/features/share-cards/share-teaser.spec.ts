@@ -46,10 +46,14 @@ describe('ShareTeaser', () => {
     expect(
       [...card.querySelectorAll('.kicker, .headline, .title, .byline')].map((part) => text(part)),
     ).toEqual([
-      'New personal record',
+      'New PR',
       '62.5 kg × 6',
       'Barbell bench press',
       'Maya · coached by Atlas Performance',
+    ]);
+    // The PR's estimate, sent to Maya as a coach's client (T12b item 5).
+    expect([...card.querySelectorAll('.fact')].map((fact) => text(fact))).toEqual([
+      'About 75 kg estimated max',
     ]);
     expect(text(card.querySelector('.mark'))).toBe('AP');
     expect(text(query(host, 'button'))).toBe('Share your record');
@@ -70,7 +74,7 @@ describe('ShareTeaser', () => {
     expect(text(host.querySelector('.kicker'))).toBe('Program complete');
     expect([...host.querySelectorAll('.fact')].map((fact) => text(fact))).toEqual([
       '30 workouts',
-      '7 personal records',
+      '7 records',
     ]);
 
     press(host, 'Share your progress');

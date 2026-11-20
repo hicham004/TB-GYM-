@@ -167,6 +167,18 @@ function said(host: Node): string {
   return pieces.join(' ');
 }
 
+/** What a sighted reader takes in: `said`, without the words written for a screen reader alone. */
+function seen(host: Node): string {
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  const pieces: string[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.parentElement?.closest('.tb-visually-hidden')) continue;
+    const piece = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (piece) pieces.push(piece);
+  }
+  return pieces.join(' ');
+}
+
 function link(host: ParentNode, name: string): HTMLAnchorElement {
   const found = Array.from(host.querySelectorAll('a')).find(
     (anchor) => anchor.textContent?.trim() === name,
@@ -207,11 +219,13 @@ describe('ClientOverview', () => {
     expect(text).toContain('Weekly average · Last weighed Thu 1 Oct');
     expect(host.querySelector('app-sparkline')).not.toBeNull();
 
-    // Each record in the unit it was lifted in, newest first as the server sent them.
-    expect(Array.from(host.querySelectorAll('.record')).map((row) => said(row))).toEqual([
-      'PR Back Squat 60 kg × 5 Mon 28 Sep',
-      'PR Bench Press 40 kg × 8 Mon 21 Sep',
+    // Each exercise's records by kind (T12b), in the unit lifted, newest first as the server sent them,
+    // and under a PR the estimate staff always read.
+    expect(Array.from(host.querySelectorAll('.record')).map((row) => seen(row))).toEqual([
+      'Back Squat PR · 60 kg × 5 · Mon 28 Sep about 70 kg estimated max',
+      'Bench Press PR · 40 kg × 8 · Mon 21 Sep about 51 kg estimated max',
     ]);
+    expect(said(host.querySelector('.record-lines li')!)).toContain('Personal record,');
 
     const checkIn = said(host.querySelector('.checkin')!);
     expect(checkIn).toContain('Reviewed');
@@ -324,7 +338,7 @@ describe('ClientOverview', () => {
 
       expect(host.querySelector('.overview > [role="status"]')).toBeNull();
       expect(host.querySelector('#needs-heading')).not.toBeNull();
-      expect(said(host)).toContain('PR Back Squat 60 kg × 5 Mon 28 Sep');
+      expect(seen(host)).toContain('Back Squat PR · 60 kg × 5 · Mon 28 Sep');
     });
 
     it('stops waiting for a slow part a moment after the first has answered', async () => {
@@ -359,7 +373,7 @@ describe('ClientOverview', () => {
     await settle(fixture);
 
     expect(failing).toHaveBeenCalledTimes(2);
-    expect(said(host)).toContain('PR Back Squat 60 kg × 5 Mon 28 Sep');
+    expect(seen(host)).toContain('Back Squat PR · 60 kg × 5 · Mon 28 Sep');
     expect(api.getClientOverview).toHaveBeenCalledTimes(1);
     expect(api.getClientProgressDashboard).toHaveBeenCalledTimes(1);
   });

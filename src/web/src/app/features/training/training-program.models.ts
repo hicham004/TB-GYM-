@@ -6,6 +6,7 @@ import type {
   ClientWorkoutHistoryPage,
   TrainingLoadUnit,
 } from '../../core/api/generated';
+import { bestOfEachKind, type RecordKind } from './record-marks';
 
 /** One session as the Training page lists it; its state comes from the server (TRN-020). */
 export interface ProgramSession {
@@ -73,12 +74,15 @@ export interface TrainingProgramRead {
   readonly nextProgramStart: string | null;
 }
 
+/** One line of a history row's records: the best set of one kind on one exercise (T12b item 2). */
 export interface HistoryRecord {
   readonly id: string;
+  readonly kind: RecordKind;
   readonly exercise: string;
   readonly reps: number;
-  readonly load: number;
-  readonly unit: TrainingLoadUnit;
+  /** Null on most reps, where no weight was lifted. */
+  readonly load: number | null;
+  readonly unit: TrainingLoadUnit | null;
 }
 
 export interface HistoryWorkout {
@@ -212,11 +216,13 @@ export function mapWorkoutHistory(value: ClientWorkoutHistoryPage): WorkoutHisto
           unit: volume.unit,
           amount: Number(volume.loadTimesRepetitions),
         })),
-        records: item.personalRecords.map((record) => ({
+        // For each exercise one line a kind, its best set of that kind in the workout (T12b).
+        records: bestOfEachKind(item.personalRecords).map((record) => ({
           id: record.setPerformanceId,
+          kind: record.kind,
           exercise: record.exerciseName,
           reps: Number(record.repetitions),
-          load: Number(record.load),
+          load: record.kind === 'MostReps' || record.load == null ? null : Number(record.load),
           unit: record.unit,
         })),
         // A history read from before notes were sent has none.

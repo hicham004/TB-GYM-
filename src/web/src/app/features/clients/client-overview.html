@@ -390,15 +390,34 @@
                   }
                   @default {
                     @if (recordList().length > 0) {
+                      <!-- Each exercise once: its PR, its heaviest weight when another set, its most
+                           reps, the same lines the client reads (T12b). -->
                       <ul class="record-list" role="list">
-                        @for (record of recordList(); track record.key) {
+                        @for (exercise of recordList(); track exercise.key) {
                           <li class="record">
-                            <span class="pr" aria-hidden="true">PR</span>
-                            <span class="record-name" dir="auto">{{ record.exercise }}</span>
-                            <strong class="record-amount">{{ record.amount }}</strong>
-                            <time class="record-date" [attr.datetime]="record.isoDate">
-                              {{ record.date }}
-                            </time>
+                            <span class="record-name" dir="auto">{{ exercise.exercise }}</span>
+                            <ul class="record-lines" role="list">
+                              @for (line of exercise.lines; track line.key) {
+                                <li [attr.data-record-kind]="line.kind">
+                                  <span class="record-line"
+                                    ><span class="record-mark" aria-hidden="true">{{
+                                      line.mark
+                                    }}</span
+                                    ><span class="tb-visually-hidden">{{ line.spoken }}, </span
+                                    ><span aria-hidden="true"> · </span
+                                    ><strong class="record-amount">{{ line.figures }}</strong
+                                    ><span aria-hidden="true"> · </span
+                                    ><span class="tb-visually-hidden">, </span
+                                    ><time class="record-date" [attr.datetime]="line.isoDate">{{
+                                      line.day
+                                    }}</time></span
+                                  >
+                                  @if (line.estimate) {
+                                    &ngsp;<small class="record-estimate">{{ line.estimate }}</small>
+                                  }
+                                </li>
+                              }
+                            </ul>
                           </li>
                         }
                       </ul>
@@ -406,8 +425,7 @@
                       <p class="muted" dir="auto">{{ recordsClosed() }}</p>
                     } @else {
                       <p class="muted" dir="auto" i18n>
-                        No records yet. Each one appears here when {{ client.firstName }} lifts more
-                        than before at the same number of reps.
+                        No records yet. They appear here once {{ client.firstName }} logs a workout.
                       </p>
                     }
                   }

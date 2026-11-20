@@ -26,8 +26,14 @@
       </p>
       @if (workout.records.length > 0) {
         <ul class="records" aria-label="Records set" i18n-aria-label>
-          @for (record of workout.records; track record) {
-            <li dir="auto">{{ record }}</li>
+          @for (record of workout.records; track record.key) {
+            <li [attr.data-record-kind]="record.kind">
+              <span class="record-mark" aria-hidden="true">{{ record.mark }}</span
+              ><span class="tb-visually-hidden">{{ record.spoken }}: </span>&ngsp;<span
+                dir="auto"
+                >{{ record.text }}</span
+              >
+            </li>
           }
           @if (workout.moreRecords > 0) {
             <li class="muted" i18n>and {{ workout.moreRecords }} more</li>

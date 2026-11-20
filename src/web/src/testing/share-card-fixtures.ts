@@ -3,23 +3,45 @@ import type {
   ProgressPhotoExportView,
   WorkoutPersonalRecordView,
 } from '../app/core/api/generated';
-import type { ShareProgressPhotos } from '../app/features/share-cards/share-card.models';
+import type {
+  ShareableRecord,
+  ShareProgressPhotos,
+} from '../app/features/share-cards/share-card.models';
 
 /**
- * Share card facts (R6.1a) as the server sends them: Maya's bench press record from a finish summary,
- * and the eight-week program it finished. Plain data, so Playwright specs can use it too.
+ * Share card facts (R6.1a) as the server sends them: Maya's bench press PR from a finish summary (`StrengthRecords`
+ * v2: 62.5 kg × 6 is about 75 kg, which Maya, a coach's client, reads), and the eight-week program it finished. Plain
+ * data, so Playwright specs can use it too.
  */
-export function personalRecord(
-  overrides: Partial<WorkoutPersonalRecordView> = {},
-): WorkoutPersonalRecordView {
+export function personalRecord(overrides: Partial<ShareableRecord> = {}): ShareableRecord {
   return {
     setPerformanceId: 'set-bench',
     exerciseName: 'Barbell bench press',
+    kind: 'StrongestSet',
     repetitions: 6,
     load: 62.5,
     unit: 'Kilogram',
-    ruleKey: 'ExactRepsLoad',
-    ruleVersion: 1,
+    estimatedMax: 75,
+    ruleKey: 'StrengthRecords',
+    ruleVersion: 2,
+    ...overrides,
+  };
+}
+
+/** A set with no weight that did more reps than any before it (T12a): no load, unit or estimate. */
+export function mostRepsRecord(
+  overrides: Partial<WorkoutPersonalRecordView> = {},
+): WorkoutPersonalRecordView {
+  return {
+    setPerformanceId: 'set-push-up',
+    exerciseName: 'Push-up',
+    kind: 'MostReps',
+    repetitions: 15,
+    load: null,
+    unit: null,
+    estimatedMax: null,
+    ruleKey: 'StrengthRecords',
+    ruleVersion: 2,
     ...overrides,
   };
 }
@@ -35,8 +57,8 @@ export function programSummary(
     weekCount: 8,
     workoutCount: 30,
     personalRecordCount: 7,
-    personalRecordRuleKey: 'ExactRepsLoad',
-    personalRecordRuleVersion: 1,
+    personalRecordRuleKey: 'StrengthRecords',
+    personalRecordRuleVersion: 2,
     ...overrides,
   };
 }

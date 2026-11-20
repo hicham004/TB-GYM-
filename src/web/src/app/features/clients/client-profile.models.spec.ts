@@ -4,11 +4,9 @@ import { attentionItem, COACH_NOW, COACH_TODAY, MAYA } from '../../../testing/co
 import {
   checkInItem,
   MAYA_WEEK,
-  personalRecords,
   programBlock,
   progressDashboard,
   progressDashboardView,
-  record,
   weekDays,
 } from '../../../testing/client-profile-fixtures';
 import {
@@ -17,7 +15,6 @@ import {
   nutritionWeek,
   planStateReason,
   programLine,
-  recordRows,
   trainingClosed,
   weekStory,
   weightStory,
@@ -676,42 +673,6 @@ describe('weight', () => {
         8,
       ),
     ).toBeNull();
-  });
-});
-
-describe('strength records', () => {
-  it('phrases each record in the unit it was lifted in and flags the recent ones', () => {
-    const rows = recordRows(
-      [
-        record('Back Squat', 5, 60, '2026-09-28'),
-        record('Bench Press', 8, 132.5, '2026-09-10', 'Pound'),
-        record('Deadlift', 3, 100, '2025-12-02'),
-      ],
-      COACH_TODAY,
-      'en-US',
-    );
-
-    expect(rows.map((row) => [row.exercise, row.amount, row.date, row.recent])).toEqual([
-      ['Back Squat', '60 kg × 5', 'Mon 28 Sep', true],
-      // Pounds stay pounds: nothing is converted.
-      ['Bench Press', '132.5 lb × 8', 'Thu 10 Sep', false],
-      // A date in another year says the year.
-      ['Deadlift', '100 kg × 3', '2 Dec 2025', false],
-    ]);
-    expect(rows[0].isoDate).toBe('2026-09-28');
-  });
-
-  it('keeps two records of one exercise apart by their repetitions and unit', () => {
-    const rows = recordRows(
-      [record('Back Squat', 5, 60, '2026-09-28'), record('Back Squat', 8, 50, '2026-09-21')],
-      COACH_TODAY,
-      'en-US',
-    );
-    expect(new Set(rows.map((row) => row.key)).size).toBe(2);
-  });
-
-  it('is empty without records', () => {
-    expect(recordRows(personalRecords().items, COACH_TODAY, 'en-US')).toEqual([]);
   });
 });
 

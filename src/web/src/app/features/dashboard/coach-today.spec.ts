@@ -789,7 +789,15 @@ describe('CoachToday', () => {
       '/clients/c-rami/training',
     );
     expect(rami.querySelectorAll('.record')).toHaveLength(2);
-    expect(rami.textContent).toContain('Personal record:');
+    // Each record by its kind (T12b): the pill shows the mark, a screen reader hears it in words.
+    expect(
+      [...rami.querySelectorAll('.record .pr')].map((pill) => pill.textContent?.trim()),
+    ).toEqual(['PR', 'Heaviest weight']);
+    expect(rami.querySelector('.record .pr')?.getAttribute('aria-hidden')).toBe('true');
+    expect(rami.querySelector('.record')?.textContent).toContain('Personal record:');
+    expect(rami.querySelectorAll('.record')[1].textContent).toContain(
+      'Romanian deadlift 107.5 kg × 8',
+    );
     expect(rami.textContent).toContain('and 1 more record');
     expect(rami.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-01T11:25:00Z');
   });

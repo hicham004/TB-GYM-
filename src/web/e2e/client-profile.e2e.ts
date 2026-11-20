@@ -339,6 +339,7 @@ function privateReads(): Handlers {
         200,
         personalRecords([
           record('Back Squat', 5, 60, '2026-09-28'),
+          record('Back Squat', 1, 70, '2026-09-30', 'Kilogram', 'HeaviestWeight'),
           record('Dumbbell Bench Press', 12, 16, '2026-10-01'),
           record('Romanian Deadlift', 8, 62.5, '2026-09-29'),
           record('Overhead Press', 6, 20, '2026-09-30'),
@@ -432,7 +433,15 @@ for (const [width, height] of [
     await expect(page.locator('.week .week-count')).toContainText('2 of 5');
     await expect(page.locator('.strip .day')).toHaveCount(7);
     await expect(page.locator('.weight .figure')).toContainText('71.4');
+    // Four exercises, each with its lines by kind (T12b): Back squat's PR, then its heaviest weight.
     await expect(page.locator('.record')).toHaveCount(4);
+    await expect(page.locator('.record').first().locator('.record-mark')).toHaveText([
+      'PR',
+      'Heaviest weight',
+    ]);
+    await expect(page.locator('.record').first().locator('.record-estimate')).toHaveText(
+      'about 70 kg estimated max',
+    );
     await expect(page.locator('.checkin')).toContainText('Next one due Thu 8 Oct');
     await expect(page.locator('.notes')).toContainText('Wedding in mid-December.');
 
@@ -560,7 +569,10 @@ for (const [width, height] of [
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 2, name: 'Weight trend' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Strength records' })).toBeVisible();
-    await expect(page.locator('.record-list li')).toHaveCount(4);
+    await expect(page.locator('.record-list > li')).toHaveCount(4);
+    // The coach reads the same marks and the same number as the client (T12b), with no ⓘ.
+    await expect(page.locator('.record-list .record-mark')).toHaveCount(5);
+    await expect(page.locator('.records-about-toggle')).toHaveCount(0);
     await expect(page.locator('app-trend-chart')).toBeVisible();
     // The client's own wording and self-service links are not here.
     await expect(page.getByText('Your weight trend')).toHaveCount(0);

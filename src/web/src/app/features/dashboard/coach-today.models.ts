@@ -16,6 +16,14 @@ import type {
 import { dayInZone, houseDay } from '../../core/i18n/house-dates';
 import { initialsOf } from '../../shell/initials';
 import { money, sessionsLeft } from '../clients/client-service.models';
+import {
+  bestOfEachKind,
+  lineKey,
+  recordFigures,
+  recordMark,
+  spokenMark,
+  type RecordKind,
+} from '../training/record-marks';
 
 /**
  * Coach Today (C1) in coach words: the server's queue, This month, the plans ending soon or ended
@@ -80,8 +88,11 @@ export interface ActivityRow {
   name: string;
   initials: string;
   sentence: string;
-  /** The first records of a workout, phrased ("Back squat 130 kg × 6"), and how many more it set. */
-  records: string[];
+  /**
+   * The first records of a workout, each by its kind ("PR", "Back squat 130 kg × 6"), one line a kind an exercise as
+   * the client's finish summary lists them (T12b), and how many more.
+   */
+  records: ActivityRecord[];
   moreRecords: number;
   occurredAt: string;
   ago: string;
@@ -187,6 +198,16 @@ export interface CoachTodayContext {
   now: Date;
   /** The signed-in coach: an item about their own client does not name its coach. */
   userId: string | null;
+}
+
+/** One record of a finished workout as the feed shows it: its mark, then the lift and the set. */
+export interface ActivityRecord {
+  key: string;
+  kind: RecordKind;
+  mark: string;
+  spoken: string;
+  /** "Back squat 130 kg × 6", or "Push-up 15" for most reps. */
+  text: string;
 }
 
 const MAX_RECORDS = 2;
@@ -824,6 +845,7 @@ export function activityRow(item: CoachActivityItemView, context: CoachTodayCont
   };
   if (item.kind === 'WorkoutCompleted') {
     const title = item.title ?? '';
+    const records = bestOfEachKind(item.personalRecords);
     const minutes = Math.round(Number(item.durationSeconds ?? 0) / 60);
     return {
       ...base,
@@ -831,14 +853,23 @@ export function activityRow(item: CoachActivityItemView, context: CoachTodayCont
         minutes > 0
           ? $localize`${name}:name: finished ${title}:session: in ${minutes}:minutes: min`
           : $localize`${name}:name: finished ${title}:session:`,
-      records: item.personalRecords.slice(0, MAX_RECORDS).map((record) => {
-        const load = formatNumber(Number(record.load), context.locale, '1.0-2');
-        const reps = Number(record.repetitions);
-        return record.unit === 'Pound'
-          ? $localize`${record.exerciseName}:exercise: ${load}:load: lb × ${reps}:reps:`
-          : $localize`${record.exerciseName}:exercise: ${load}:load: kg × ${reps}:reps:`;
+      records: records.slice(0, MAX_RECORDS).map((record) => {
+        const set = recordFigures(
+          record.kind,
+          record.repetitions,
+          record.load,
+          record.unit,
+          context.locale,
+        );
+        return {
+          key: lineKey(record),
+          kind: record.kind,
+          mark: recordMark(record.kind),
+          spoken: spokenMark(record.kind),
+          text: $localize`${record.exerciseName}:exercise: ${set}:set:`,
+        };
       }),
-      moreRecords: Math.max(0, item.personalRecords.length - MAX_RECORDS),
+      moreRecords: Math.max(0, records.length - MAX_RECORDS),
       link: `${clientPage}/training`,
     };
   }

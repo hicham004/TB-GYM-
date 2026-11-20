@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mostRepsRecord,
   personalRecord,
   programSummary,
   progressPhotos,
@@ -11,6 +12,7 @@ import {
   photosCard,
   programCard,
   recordCard,
+  shareableRecords,
   shareCards,
   timeBetween,
   type ShareIdentity,
@@ -19,20 +21,52 @@ import {
 const maya: ShareIdentity = { firstName: 'Maya', spaceName: 'Atlas Performance', voice: 'client' };
 
 describe('share card words', () => {
-  it('tells a record as lifted: the load in its own unit, the reps, the lift and who lifted it', () => {
+  it('tells a PR as lifted: the load in its own unit, the reps, the lift, its estimate and who lifted it', () => {
     expect(recordCard(personalRecord(), maya, 'en-LB')).toEqual({
       id: 'record-set-bench',
       kind: 'record',
       choice: 'Barbell bench press',
-      kicker: 'New personal record',
+      kicker: 'New PR',
       headline: '62.5 kg × 6',
       title: 'Barbell bench press',
-      facts: [],
+      // Maya is a coach's client: the server sends her the estimate (T12a).
+      facts: ['About 75 kg estimated max'],
       byline: 'Maya · coached by Atlas Performance',
       description:
-        'New personal record. Barbell bench press, 62.5 kg × 6. Maya · coached by Atlas Performance',
+        'New PR. Barbell bench press, 62.5 kg × 6. About 75 kg estimated max. Maya · coached by Atlas Performance',
       fileName: 'barbell-bench-press-personal-record.png',
     });
+  });
+
+  it('shows the estimate only where the server sent it, and never on a heaviest weight (T12b)', () => {
+    // A trainee on Free: the mark, and no number.
+    const free = recordCard(personalRecord({ estimatedMax: null }), maya, 'en-LB');
+    expect([free.kicker, free.facts]).toEqual(['New PR', []]);
+    expect(free.description).not.toContain('estimated');
+    const heaviest = recordCard(
+      // An estimate on another kind is never shown: a card says it under a PR alone.
+      personalRecord({ kind: 'HeaviestWeight', load: 120, repetitions: 5, estimatedMax: 140 }),
+      maya,
+      'en-LB',
+    );
+    expect(heaviest).toMatchObject({
+      kicker: 'Heaviest weight',
+      headline: '120 kg × 5',
+      facts: [],
+      fileName: 'barbell-bench-press-heaviest-weight.png',
+    });
+    expect(heaviest.description).toBe(
+      'Heaviest weight. Barbell bench press, 120 kg × 5. Maya · coached by Atlas Performance',
+    );
+  });
+
+  it('makes a card of a PR or a heaviest weight, and none of most reps', () => {
+    const records = shareableRecords([
+      personalRecord(),
+      mostRepsRecord(),
+      personalRecord({ setPerformanceId: 'set-heavy', kind: 'HeaviestWeight' }),
+    ]);
+    expect(records.map((record) => record.setPerformanceId)).toEqual(['set-bench', 'set-heavy']);
   });
 
   it('never converts a unit, and reads numbers the server sent as text', () => {
@@ -56,11 +90,11 @@ describe('share card words', () => {
       kicker: 'Program complete',
       headline: '8 weeks',
       title: 'Strength Foundations',
-      facts: ['30 workouts', '7 personal records'],
+      facts: ['30 workouts', '7 records'],
       fileName: 'strength-foundations-complete.png',
     });
     expect(card.description).toBe(
-      'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 personal records. ' +
+      'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 records. ' +
         'Maya · coached by Atlas Performance',
     );
   });
@@ -70,7 +104,7 @@ describe('share card words', () => {
       programSummary({ weekCount: 1, workoutCount: 1, personalRecordCount: 1 }),
       maya,
     );
-    expect([one.headline, ...one.facts]).toEqual(['1 week', '1 workout', '1 personal record']);
+    expect([one.headline, ...one.facts]).toEqual(['1 week', '1 workout', '1 record']);
     expect(programCard(programSummary({ personalRecordCount: 0 }), maya).facts).toEqual([
       '30 workouts',
     ]);
@@ -92,7 +126,7 @@ describe('share card words', () => {
     // A coach's client keeps their space's name.
     expect(bylineOf(maya)).toBe('Maya · coached by Atlas Performance');
     expect(recordCard(personalRecord(), { ...house, voice: 'trainee' }, 'en-LB').description).toBe(
-      'New personal record. Barbell bench press, 62.5 kg × 6. Maya · trains with TB Gym',
+      'New PR. Barbell bench press, 62.5 kg × 6. About 75 kg estimated max. Maya · trains with TB Gym',
     );
   });
 
@@ -104,13 +138,19 @@ describe('share card words', () => {
   });
 
   it('keeps the order given, and tells two records on one lift apart by their numbers', () => {
+    // A lift's PR and its heaviest weight (T12b), as the finish summary lists them.
     const cards = shareCards(
       [
         { kind: 'program', program: programSummary() },
         { kind: 'record', record: personalRecord() },
         {
           kind: 'record',
-          record: personalRecord({ setPerformanceId: 'set-bench-8', load: 55, repetitions: 8 }),
+          record: personalRecord({
+            setPerformanceId: 'set-bench-heavy',
+            kind: 'HeaviestWeight',
+            load: 70,
+            repetitions: 2,
+          }),
         },
         {
           kind: 'record',
@@ -123,7 +163,7 @@ describe('share card words', () => {
     expect(cards.map((card) => card.choice)).toEqual([
       'Your program',
       'Barbell bench press, 62.5 kg × 6',
-      'Barbell bench press, 55 kg × 8',
+      'Barbell bench press, 70 kg × 2',
       'Barbell row',
     ]);
   });

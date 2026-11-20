@@ -1,7 +1,6 @@
 import { formatDate, formatNumber } from '@angular/common';
 import type {
   CheckInAssignmentListItem,
-  ClientPersonalRecordView,
   ClientPlanState,
   CoachAttentionItemView,
   CoachAttentionKind,
@@ -558,42 +557,7 @@ export function weightStory(
 // Strength records
 // ------------------------------------------------------------------------------------------------
 
-export interface RecordRow {
-  key: string;
-  exercise: string;
-  /** "85 kg × 5", in the unit it was lifted in: kilograms and pounds are never converted. */
-  amount: string;
-  date: string;
-  isoDate: string;
-  /** Set within the last seven days. */
-  recent: boolean;
-}
-
-export function recordRows(
-  items: readonly ClientPersonalRecordView[],
-  today: string,
-  locale: string,
-): RecordRow[] {
-  return items.map((item) => {
-    const load = formatNumber(Number(item.load), locale, '1.0-2');
-    const reps = Number(item.repetitions);
-    return {
-      key: `${item.exerciseId}:${reps}:${item.unit}`,
-      exercise: item.exerciseName,
-      amount:
-        item.unit === 'Pound'
-          ? $localize`${load}:load: lb × ${reps}:reps:`
-          : $localize`${load}:load: kg × ${reps}:reps:`,
-      date: formatDate(
-        item.date,
-        item.date.slice(0, 4) === today.slice(0, 4) ? 'EEE d MMM' : 'd MMM y',
-        locale,
-      ),
-      isoDate: item.date,
-      recent: daysBetween(item.date, today) < 7,
-    };
-  });
-}
+// The records list is `recordListExercises` (training/record-marks.ts), shared with Progress (T12b).
 
 // ------------------------------------------------------------------------------------------------
 // Latest check-in

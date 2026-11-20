@@ -66,7 +66,16 @@ export function profileOverview(
       subjectId: 'workout-1',
       title: 'Lower A',
       durationSeconds: 3120,
-      personalRecords: [{ exerciseName: 'Back squat', repetitions: 5, load: 85, unit: 'Kilogram' }],
+      personalRecords: [
+        {
+          exerciseName: 'Back squat',
+          kind: 'StrongestSet',
+          repetitions: 5,
+          load: 85,
+          unit: 'Kilogram',
+          estimatedMax: '99.167',
+        },
+      ],
     },
     week: MAYA_WEEK,
     attentionRuleKey: 'CoachAttention',
@@ -84,22 +93,33 @@ export function personalRecords(
   return { isAllowed: true, accessReason: 'Granted', items, ...overrides };
 }
 
+/**
+ * One line of a records list (`StrengthRecords` v2): a PR by default, with the estimate staff read (`SetStrength` v1:
+ * the load for a single, else load × (1 + reps ÷ 30), reps above 30 as 30, to three decimals); a heaviest weight
+ * carries none, and most reps no load or unit either.
+ */
 export function record(
   exerciseName: string,
   repetitions: number,
-  load: number,
+  load: number | null,
   date: string,
   unit: 'Kilogram' | 'Pound' = 'Kilogram',
+  kind: 'StrongestSet' | 'HeaviestWeight' | 'MostReps' = 'StrongestSet',
 ): ClientPersonalRecordsResult['items'][number] {
+  const strength =
+    load === null ? null : repetitions === 1 ? load : load * (1 + Math.min(repetitions, 30) / 30);
   return {
     exerciseId: `exercise-${exerciseName.toLowerCase().replace(/\W+/g, '-')}`,
     exerciseName,
+    kind,
     date,
     repetitions,
-    load,
-    unit,
-    ruleKey: 'ExactRepsLoad',
-    ruleVersion: 1,
+    load: kind === 'MostReps' ? null : load,
+    unit: kind === 'MostReps' ? null : unit,
+    estimatedMax:
+      kind === 'StrongestSet' && strength !== null ? Math.round(strength * 1000) / 1000 : null,
+    ruleKey: 'StrengthRecords',
+    ruleVersion: 2,
   };
 }
 

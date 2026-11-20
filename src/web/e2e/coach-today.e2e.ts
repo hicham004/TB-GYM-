@@ -109,6 +109,14 @@ for (const [width, height] of [
       'Rami Tabet finished Lower A in 58 min',
     );
     await expect(page.locator('li.event').first()).toContainText('35 minutes ago');
+    // Each record by its kind (T12b): Rami's PR, then a heaviest weight, and one more.
+    await expect(page.locator('li.event').first().locator('.record .pr')).toHaveText([
+      'PR',
+      'Heaviest weight',
+    ]);
+    await expect(page.locator('li.event').first().locator('.record').nth(1)).toContainText(
+      'Romanian deadlift 107.5 kg × 8',
+    );
     await expectNoHorizontalOverflow(page);
     await axe(page);
     await page.screenshot({ path: `test-results/r32-coach-today-${width}.png`, fullPage: true });

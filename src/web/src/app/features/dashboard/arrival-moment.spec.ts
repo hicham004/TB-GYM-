@@ -10,7 +10,12 @@ import {
   openStrip,
   pulseRing,
 } from './arrival-moment';
-import type { ActivityRow } from './coach-today.models';
+import type { ActivityRecord, ActivityRow } from './coach-today.models';
+
+/** A record as the feed shows it (T12b): a PR on the lift named. */
+function pr(text: string): ActivityRecord {
+  return { key: text, kind: 'StrongestSet', mark: 'PR', spoken: 'Personal record', text };
+}
 
 const NOW = Date.parse('2026-11-02T13:00:00Z');
 
@@ -21,7 +26,7 @@ function row(key: string, overrides: Partial<ActivityRow> = {}): ActivityRow {
     name: 'Maya Fakhoury',
     initials: 'MF',
     sentence: 'Maya Fakhoury finished Lower A in 42 min',
-    records: ['Back Squat 52.5 kg × 5'],
+    records: [pr('Back Squat 52.5 kg × 5')],
     moreRecords: 0,
     occurredAt: new Date(NOW - 20_000).toISOString(),
     ago: 'just now',
@@ -56,7 +61,9 @@ describe('newArrivals', () => {
       records: '1 record',
       link: '/clients/c-maya/training',
     });
-    expect(arrivalOf(row('k', { records: ['a', 'b'], moreRecords: 1 })).records).toBe('3 records');
+    expect(arrivalOf(row('k', { records: [pr('a'), pr('b')], moreRecords: 1 })).records).toBe(
+      '3 records',
+    );
     expect(arrivalOf(row('k', { records: [] })).records).toBe('');
   });
 });

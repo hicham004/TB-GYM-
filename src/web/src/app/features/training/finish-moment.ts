@@ -1,5 +1,13 @@
-import type { WorkoutFinishSummaryView } from '../../core/api/generated';
+import type { WorkoutFinishSummaryView, WorkoutPersonalRecordView } from '../../core/api/generated';
 import { EASE, type Motion } from '../../core/motion/motion';
+import {
+  bestOfEachKind,
+  lineKey,
+  recordFigures,
+  recordMark,
+  spokenMark,
+  type RecordKind,
+} from './record-marks';
 
 /**
  * The finish (docs/MOTION-PLAN-2026-11.md, W4). The finish summary replaces the workout in one
@@ -43,6 +51,37 @@ export function finishSetsFigure(logged: number, total: number, own: boolean): s
   return own ? String(logged) : `${logged} / ${total}`;
 }
 
+/** One line of the summary's records: "PR  Back squat  110 kg × 15". */
+export interface FinishRecordLine {
+  readonly key: string;
+  readonly kind: RecordKind;
+  readonly mark: string;
+  readonly spoken: string;
+  readonly exercise: string;
+  readonly figures: string;
+  /** The server's record, for the share card made from this line. */
+  readonly record: WorkoutPersonalRecordView;
+}
+
+/**
+ * The summary's records (trainee fix plan T12b item 2): for each exercise, one line a kind, the best set of that kind
+ * in the workout. The summary's number counts these lines.
+ */
+export function finishRecordLines(
+  summary: WorkoutFinishSummaryView,
+  locale: string,
+): FinishRecordLine[] {
+  return bestOfEachKind(summary.personalRecords).map((record) => ({
+    key: lineKey(record),
+    kind: record.kind,
+    mark: recordMark(record.kind),
+    spoken: spokenMark(record.kind),
+    exercise: record.exerciseName,
+    figures: recordFigures(record.kind, record.repetitions, record.load, record.unit, locale),
+    record,
+  }));
+}
+
 /** What each number counts to, from the summary's fields (a number or a string on the wire). */
 export function planFinishCounts(
   summary: WorkoutFinishSummaryView,
@@ -66,7 +105,8 @@ export function planFinishCounts(
     },
     {
       stat: 'records',
-      to: summary.personalRecords.length,
+      // The lines the summary lists, one a kind an exercise (T12b), as its number shows.
+      to: bestOfEachKind(summary.personalRecords).length,
       duration: 900,
       format: (value) => String(Math.round(value)),
     },

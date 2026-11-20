@@ -126,11 +126,13 @@ export function historyItem(
       {
         setPerformanceId: 'set-9',
         exerciseName: 'Bench press',
+        kind: 'StrongestSet',
         repetitions: 6,
         load: 62.5,
         unit: 'Kilogram',
-        ruleKey: 'ExactRepsLoad',
-        ruleVersion: 1,
+        estimatedMax: 75,
+        ruleKey: 'StrengthRecords',
+        ruleVersion: 2,
       },
     ],
     notes: [],
@@ -158,7 +160,7 @@ export function historyPage(
     accessReason: 'Granted',
     items,
     nextSkip,
-    personalRecordRuleKey: 'ExactRepsLoad',
-    personalRecordRuleVersion: 1,
+    personalRecordRuleKey: 'StrengthRecords',
+    personalRecordRuleVersion: 2,
   };
 }

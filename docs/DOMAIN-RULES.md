@@ -1147,7 +1147,14 @@ weight when its load is above the PR's, and with no weight the most reps, for th
 record is newest. A record is dated the day its workout was done
 (`WorkoutDay` v1, TRN-035, the trainee fix plan's T8). The list reads its exercises newest first by the day of each one's
 newest record, and an exercise's records together: kilograms, then pounds, then no weight, each as PR, then Heaviest
-weight, then Most reps (T12a). A coach reads a client's records
+weight, then Most reps (T12a). On screen (T12b) a set shows one mark, "PR", "Heaviest weight" or "Most reps"; the
+finish summary, a history row, Coach Today and the chat's last workout list for each exercise one line a kind, the best
+set of that kind in the workout (the last PR and the last most reps the rule marked; as the heaviest weight, the
+heaviest of its marks, once a heaviest-weight mark proves the workout beat the earlier heaviest, and not when the PR is
+as heavy), and count those lines. A lift is known there by its name, the workout's records carrying no exercise id.
+Most reps is a count, never a weight. The estimate shows under a PR, in whole units
+("about 165 kg estimated max"), only where the server sent it; the records lists and share cards show it, the player
+never. A coach reads a client's records
 (R3.3b, `GET /api/training/clients/{clientProfileId}/personal-records`) as the same list by the
 same rule, for their own clients only (CLI-013) and while the client's plan includes training
 (TRN-023): a lapsed or paused plan, a block or a former client closes it for the coach too, answering

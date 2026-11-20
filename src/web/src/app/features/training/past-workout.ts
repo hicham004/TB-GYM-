@@ -45,6 +45,7 @@ import {
   type PastSet,
   type PastWorkoutView,
 } from './past-workout.models';
+import { recordMark, type RecordKind } from './record-marks';
 import { mapTrainingProgram } from './training-program.models';
 import { trainingReadAccessLabel } from './training-read.models';
 import { RoutineNameSheet } from './routine-name-sheet';
@@ -113,6 +114,7 @@ export class PastWorkoutPage extends GuardedSheets {
   );
 
   protected readonly loadingLabel = $localize`Loading the workout…`;
+  protected readonly recordMark = recordMark;
   protected readonly state = signal<PageState>('loading');
   protected readonly workout = signal<PastWorkoutView | null>(null);
   private readonly closedReason = signal('');
@@ -353,6 +355,18 @@ export class PastWorkoutPage extends GuardedSheets {
 
   protected setName(set: PastSet): string {
     return $localize`Set ${set.number}:number:`;
+  }
+
+  /** What a screen reader hears after the set: ", personal record", ", heaviest weight", ", most reps" (T12b). */
+  protected spokenRecord(kind: RecordKind): string {
+    switch (kind) {
+      case 'HeaviestWeight':
+        return $localize`heaviest weight`;
+      case 'MostReps':
+        return $localize`most reps`;
+      default:
+        return $localize`personal record`;
+    }
   }
 
   /** History's start (TRN-033): the exercises still in the pool, in their order, with empty sets. */

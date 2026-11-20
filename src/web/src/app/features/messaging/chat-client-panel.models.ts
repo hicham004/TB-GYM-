@@ -8,7 +8,7 @@ import {
   type NeedRow,
 } from '../clients/client-profile.models';
 import { activityLabel, planLabel, statusPill } from '../clients/clients.models';
-import { activityRow } from '../dashboard/coach-today.models';
+import { activityRow, type ActivityRecord } from '../dashboard/coach-today.models';
 
 /**
  * The client beside a coach's chat (C6, R3.5b), in coach words, from the read their page uses
@@ -26,8 +26,8 @@ export interface ClientPanelWorkout {
   /** "52 min · yesterday". */
   detail: string;
   at: string;
-  /** The first records it set, phrased ("Back squat 130 kg × 6"), and how many more. */
-  records: string[];
+  /** The first records it set, each by its kind as Coach Today shows them (T12b), and how many more. */
+  records: ActivityRecord[];
   moreRecords: number;
   link: string;
 }

@@ -44,12 +44,12 @@ import {
   nutritionWeek,
   planStateReason,
   programLine,
-  recordRows,
   trainingClosed,
   weekStory,
   weightStory,
   type ProfileContext,
 } from './client-profile.models';
+import { recordListExercises } from '../training/record-marks';
 import { ClientWorkspaceContext } from './client-workspace.context';
 import { activityLabel } from './clients.models';
 
@@ -252,7 +252,7 @@ export class ClientOverview {
     const result = this.records().value;
     const today = this.today();
     return result?.isAllowed && today
-      ? recordRows(result.items.slice(0, RECORDS_SHOWN), today, this.locale)
+      ? recordListExercises(result.items, today, this.locale, RECORDS_SHOWN)
       : [];
   });
 

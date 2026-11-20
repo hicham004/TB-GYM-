@@ -1533,3 +1533,152 @@ describe('Free’s reach and workouts of one’s own (notes plan N9b5)', () => {
     expect(host.querySelector('[data-own-workouts]')).toBeNull();
   });
 });
+
+describe('ProgressDashboardView, records by strength (T12b)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const training = {
+    feature: 'Training',
+    availability: 'Available',
+    reason: 'Granted',
+    context: {
+      recentFrom: '2026-08-16',
+      recentToExclusive: '2026-08-23',
+      recentDayCount: '7',
+      recentScheduledSessionCount: '1',
+      recentCompletedWorkoutCount: '1',
+      windowScheduledSessionCount: '1',
+      windowCompletedWorkoutCount: '1',
+      windowInProgressWorkoutCount: '0',
+      lastCompletedDate: '2026-08-15',
+    },
+  };
+  /** The owner example after 100 kg × 10: 110 × 15 is the PR, 120 × 5 the heaviest weight; push-ups most reps. */
+  const items = (estimatedMax: string | null) => [
+    {
+      exerciseId: 'squat',
+      exerciseName: 'Back squat',
+      kind: 'StrongestSet',
+      date: '2026-08-15',
+      repetitions: 15,
+      load: '110.000',
+      unit: 'Kilogram',
+      estimatedMax,
+      ruleKey: 'StrengthRecords',
+      ruleVersion: 2,
+    },
+    {
+      exerciseId: 'squat',
+      exerciseName: 'Back squat',
+      kind: 'HeaviestWeight',
+      date: '2026-08-16',
+      repetitions: 5,
+      load: '120.000',
+      unit: 'Kilogram',
+      estimatedMax: null,
+      ruleKey: 'StrengthRecords',
+      ruleVersion: 2,
+    },
+    {
+      exerciseId: 'push-up',
+      exerciseName: 'Push-up',
+      kind: 'MostReps',
+      date: '2026-08-17',
+      repetitions: 15,
+      load: null,
+      unit: null,
+      estimatedMax: null,
+      ruleKey: 'StrengthRecords',
+      ruleVersion: 2,
+    },
+  ];
+  const records = (estimatedMax: string | null) =>
+    of({ isAllowed: true, accessReason: 'Granted', items: items(estimatedMax) } as never);
+  /** What a sighted reader takes in, without the words written for a screen reader alone. */
+  const seen = (element: Element | null) => {
+    if (!element) return '';
+    const copy = element.cloneNode(true) as Element;
+    copy.querySelectorAll('.tb-visually-hidden').forEach((node) => node.remove());
+    return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+  };
+
+  it('lists each exercise once, by kind, and the estimate under a PR when the server sends it', async () => {
+    const host = await render(of(contract({ training })), {
+      getMyTrainingPersonalRecords: vi.fn(() => records('165.000')) as never,
+    });
+
+    const exercises = [...host.querySelectorAll('.record-list > li')];
+    expect(exercises.map((exercise) => seen(exercise.querySelector('.record-lift')))).toEqual([
+      'Back squat',
+      'Push-up',
+    ]);
+    expect([...exercises[0].querySelectorAll('.record-lines > li')].map(seen)).toEqual([
+      'PR · 110 kg × 15 · Sat 15 Aug about 165 kg estimated max',
+      'Heaviest weight · 120 kg × 5 · Sun 16 Aug',
+    ]);
+    // No weight was lifted: a count, never "0 kg".
+    expect(seen(exercises[1].querySelector('.record-lines > li'))).toBe(
+      'Most reps · 15 · Mon 17 Aug',
+    );
+    expect(exercises[0].querySelector('.record-line')?.textContent).toContain('Personal record');
+  });
+
+  it('shows the marks and no number to a trainee the server sends none (Free)', async () => {
+    const host = await render(of(contract({ training })), {
+      getMyTrainingPersonalRecords: vi.fn(() => records(null)) as never,
+    });
+
+    expect(seen(host.querySelector('.record-lines > li'))).toBe('PR · 110 kg × 15 · Sat 15 Aug');
+    expect(host.querySelector('.record-estimate')).toBeNull();
+  });
+
+  it('opens what a record is from the ⓘ beside Personal records, by keyboard, and closes it', async () => {
+    const { fixture, host } = await renderWith(of(contract({ training })), {
+      getMyTrainingPersonalRecords: vi.fn(() => records(null)) as never,
+    });
+
+    const heading = query<HTMLElement>(host, '#records-heading');
+    expect(seen(heading)).toBe('Personal records');
+    const toggle = query<HTMLButtonElement>(host, 'button.records-about-toggle');
+    // Beside the heading, never inside it, so the heading keeps its name.
+    expect(heading.contains(toggle)).toBe(false);
+    expect(toggle.tagName).toBe('BUTTON');
+    expect(toggle.getAttribute('aria-label')).toBe('What a personal record is');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('#records-about')).toBeNull();
+
+    toggle.click();
+    await settle(fixture);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe('records-about');
+    expect(seen(host.querySelector('#records-about'))).toBe(
+      'PR is your strongest set so far on an exercise. Sets are compared by an estimate of the most ' +
+        'you could lift once: weight × (1 + reps ÷ 30). So 110 kg × 15 beats 120 kg × 5. Heaviest ' +
+        'weight is the most weight you have lifted for at least one rep. Your first workout with an ' +
+        'exercise sets your starting line.',
+    );
+
+    toggle.click();
+    await settle(fixture);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('#records-about')).toBeNull();
+  });
+
+  it('shows a coach the same marks and number, under Strength records, with no ⓘ', async () => {
+    const { host } = await renderWith(
+      of(contract({ training })),
+      {
+        getClientProgressDashboard: vi.fn(() => of(contract({ training }))) as never,
+        getClientProgress: vi.fn(() => of({ days: [], weeks: [], trend: TREND } as never)) as never,
+        getClientTrainingPersonalRecords: vi.fn(() => records('165.000')) as never,
+      },
+      { clientId: 'client-9' },
+    );
+
+    expect(seen(query(host, '#records-heading'))).toBe('Strength records');
+    expect(host.querySelector('button.records-about-toggle')).toBeNull();
+    expect(seen(host.querySelector('.record-lines > li'))).toBe(
+      'PR · 110 kg × 15 · Sat 15 Aug about 165 kg estimated max',
+    );
+  });
+});

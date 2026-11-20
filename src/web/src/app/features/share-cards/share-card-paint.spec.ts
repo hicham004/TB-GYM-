@@ -137,9 +137,10 @@ describe('paintShareCard', () => {
 
     expect(texts.map((drawn) => drawn.text)).toEqual([
       'AP',
-      'NEW PERSONAL RECORD',
+      'NEW PR',
       '62.5 kg × 6',
       'Barbell bench press',
+      'About 75 kg estimated max',
       'Maya · coached by Atlas Performance',
     ]);
     // The brand fills the story from top to foot, darkening to the night tone.
@@ -166,7 +167,7 @@ describe('paintShareCard', () => {
       '8 weeks',
       'Strength Foundations',
       '30 workouts',
-      '7 personal records',
+      '7 records',
       'Maya · coached by Atlas Performance',
     ]);
   });

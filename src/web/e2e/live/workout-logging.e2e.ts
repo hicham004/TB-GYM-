@@ -56,7 +56,39 @@ interface HistoryItem {
   completedSetCount: number;
   totalSetCount: number;
   volume: { unit: string; loadTimesRepetitions: number }[];
-  personalRecords: { exerciseName: string; load: number; repetitions: number }[];
+  personalRecords: {
+    exerciseName: string;
+    kind: 'StrongestSet' | 'HeaviestWeight' | 'MostReps';
+    load: number | null;
+    unit: string | null;
+    repetitions: number;
+  }[];
+}
+
+/**
+ * The finish summary's lines (T12b), as `bestOfEachKind` lists them: on each lift and unit (or with no weight) the
+ * last PR and the last most reps, and a heaviest weight, the heaviest of all its marks, only when a heaviest-weight
+ * mark proves the workout beat the earlier heaviest and the PR is lighter.
+ */
+function summaryLineCount(records: HistoryItem['personalRecords']): number {
+  const lineOf = (record: HistoryItem['personalRecords'][number]) =>
+    `${record.exerciseName}|${record.kind === 'MostReps' ? '' : (record.unit ?? '')}`;
+  const last = new Map<string, HistoryItem['personalRecords'][number]>();
+  const top = new Map<string, number>();
+  const heavy = new Set<string>();
+  for (const record of records) {
+    const line = lineOf(record);
+    if (record.kind !== 'HeaviestWeight') last.set(`${line}|${record.kind}`, record);
+    else heavy.add(line);
+    if (record.kind !== 'MostReps' && record.load !== null) {
+      top.set(line, Math.max(top.get(line) ?? Number.NEGATIVE_INFINITY, Number(record.load)));
+    }
+  }
+  const prs = (line: string) => last.get(`${line}|StrongestSet`);
+  return (
+    last.size +
+    [...heavy].filter((line) => !(prs(line) && Number(prs(line)!.load) >= top.get(line)!)).length
+  );
 }
 
 type LivePage = Parameters<typeof signIn>[0];
@@ -172,7 +204,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
 
   await test.step('One tap logs the set as prescribed and starts the rest', async () => {
     await setCard(firstIndex).getByRole('button', { name: 'Log set' }).click();
-    await expect(notice).toHaveText(/Set saved\.|New personal record/);
+    await expect(notice).toHaveText(/Set saved\.|New PR: |Heaviest weight yet: |Most reps yet: /);
     const logged = setCard(firstIndex).locator('.logged-set');
     if (firstSet.prescribedLoad !== null)
       await expect(logged).toContainText(`${firstSet.prescribedLoad}`);
@@ -194,7 +226,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     await card.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill(String(edited));
     await card.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('3');
     await card.getByRole('button', { name: 'Log set' }).click();
-    await expect(notice).toHaveText(/Set saved\.|New personal record/);
+    await expect(notice).toHaveText(/Set saved\.|New PR: |Heaviest weight yet: |Most reps yet: /);
     await expect(card.locator('.logged-set')).toContainText(`${edited}`);
     await expect(card.locator('.logged-set')).toContainText('× 3');
     await page
@@ -251,7 +283,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     const lb = page.getByRole('radio', { name: 'lb' });
     if (!(await kg.isChecked()) && !(await lb.isChecked())) await kg.click();
     await card.getByRole('button', { name: 'Log set' }).click();
-    await expect(notice).toHaveText(/Set saved\.|New personal record/);
+    await expect(notice).toHaveText(/Set saved\.|New PR: |Heaviest weight yet: |Most reps yet: /);
     await page
       .getByRole('timer')
       .getByRole('button', { name: 'Skip' })
@@ -315,7 +347,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     await card.getByRole('spinbutton', { name: 'Actual reps left' }).fill('1.5');
     await expect(rpe).toHaveValue('');
     await card.getByRole('button', { name: 'Log set' }).click();
-    await expect(notice).toHaveText(/Set saved\.|New personal record/);
+    await expect(notice).toHaveText(/Set saved\.|New PR: |Heaviest weight yet: |Most reps yet: /);
     page.off('request', watchSaves);
     expect(saves).toHaveLength(1);
     await page
@@ -430,7 +462,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     }
     const sets = current.exercises[here.index].sets;
     await setCard(sets.indexOf(here.set)).getByRole('button', { name: 'Log set' }).click();
-    await expect(notice).toHaveText(/Set saved\.|New personal record/);
+    await expect(notice).toHaveText(/Set saved\.|New PR: |Heaviest weight yet: |Most reps yet: /);
     await expect(page.locator('#training-error-summary')).toHaveText('');
     if (elsewhere.index === here.index) {
       await expect(setCard(sets.indexOf(elsewhere.set)).locator('.logged-set')).toBeVisible();
@@ -530,7 +562,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     const item = history.body.items.find((entry) => entry.name === workout.name)!;
     expect(item.completedSetCount).toBe(loggedCount);
     if (volume > 0) expect(item.volume[0].loadTimesRepetitions).toBe(volume);
-    expect(item.personalRecords.length).toBe(summaryRecords.length);
+    expect(summaryLineCount(item.personalRecords)).toBe(summaryRecords.length);
     await page.goto('/training/program');
     await expect(page.getByRole('heading', { name: 'Finished workouts' })).toBeVisible();
     await expect(page.getByText(workout.name).first()).toBeVisible();

@@ -55,7 +55,7 @@ describe('ShareSheet', () => {
     const picture = query<HTMLImageElement>(host, '.preview img');
     expect(picture.getAttribute('src')).toBe('data:image/png;base64,eA==#program-block-1');
     expect(picture.alt).toBe(
-      'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 personal records. ' +
+      'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 records. ' +
         'Maya · coached by Atlas Performance',
     );
     // Only the card on show is made; nothing is sent anywhere by showing it.

@@ -300,15 +300,45 @@ textarea:focus-visible {
 .pr-list {
   padding: 0;
   list-style: none;
+  container-type: inline-size;
 }
+// One line a kind an exercise (T12b): the mark, the lift, the set; on a narrow phone the mark goes
+// under the set, never beside it.
 .pr-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+  display: grid;
+  grid-template: 'mark lift set' / auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.4rem 0.75rem;
   padding: 0.8rem;
   margin-block: 0.5rem;
   border-radius: 0.7rem;
   background: #ffffff12;
+}
+.pr-mark {
+  grid-area: mark;
+  justify-self: start;
+  padding: 0.1rem 0.55rem;
+  border-radius: 0.5rem;
+  background: var(--tb-accent, #d9ed94);
+  color: var(--tb-on-accent, #11201b);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.pr-exercise {
+  grid-area: lift;
+  overflow-wrap: anywhere;
+}
+.pr-figures {
+  grid-area: set;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (max-width: 20rem) {
+  .pr-list li {
+    grid-template: 'lift set' 'mark mark' / minmax(0, 1fr) auto;
+  }
 }
 .finish-home {
   display: inline-block;

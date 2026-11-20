@@ -44,11 +44,13 @@ import {
   programAction,
   unitLabel,
   weekFill,
+  type HistoryRecord,
   type HistoryWorkout,
   type ProgramSession,
   type ProgramWeek,
   type TrainingProgramRead,
 } from './training-program.models';
+import { recordFigures, recordMark, spokenMark } from './record-marks';
 import {
   mapRoutines,
   ROUTINES_FRAGMENT,
@@ -149,6 +151,8 @@ export class TrainingProgram extends GuardedSheets {
 
   protected readonly unitLabel = unitLabel;
   protected readonly weekFill = weekFill;
+  protected readonly recordMark = recordMark;
+  protected readonly spokenMark = spokenMark;
   protected readonly canMessage = computed(
     () => this.access.decision('Messaging')?.isAllowed ?? false,
   );
@@ -645,6 +649,11 @@ export class TrainingProgram extends GuardedSheets {
         if (owner.current) this.routinesSettled.set(true);
       }
     });
+  }
+
+  /** A history row's record: "110 kg × 15", or "15" for most reps (T12b). */
+  protected recordSet(record: HistoryRecord): string {
+    return recordFigures(record.kind, record.reps, record.load, record.unit, this.locale);
   }
 
   protected routineExercises(routine: RoutineCard): string {

@@ -172,6 +172,7 @@
 .pr-badge {
   grid-column: 1 / -1;
   color: var(--tb-accent-bright);
+  white-space: nowrap;
 }
 .logged-set {
   grid-column: 3;

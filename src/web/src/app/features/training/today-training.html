@@ -86,8 +86,8 @@
           ><span i18n>sets logged</span>
         </div>
         <div data-stat="records">
-          <strong>{{ summary.personalRecords.length }}</strong
-          ><span i18n>personal records</span>
+          <strong>{{ summaryRecords().length }}</strong
+          ><span i18n>records</span>
         </div>
         @for (volume of summary.volume; track volume.unit) {
           <div data-stat="volume">
@@ -96,16 +96,18 @@
           </div>
         }
       </div>
-      @if (summary.personalRecords.length) {
-        <h3 i18n>New personal records</h3>
+      @if (summaryRecords().length) {
+        <h3 i18n>New records</h3>
+        <!-- For each exercise one line a kind, its best set of that kind (T12b): the mark goes under
+             the set on a narrow phone, never beside it. -->
         <ul class="pr-list">
-          @for (record of summary.personalRecords; track record.setPerformanceId) {
-            <li>
-              <span dir="auto">{{ record.exerciseName }}</span
-              ><strong
-                >{{ record.load }} {{ record.unit === 'Kilogram' ? 'kg' : 'lb' }} ×
-                {{ record.repetitions }}</strong
-              >
+          @for (line of summaryRecords(); track line.key) {
+            <li [attr.data-record-kind]="line.kind">
+              <span class="pr-mark" aria-hidden="true">{{ line.mark }}</span>
+              <span class="tb-visually-hidden">{{ line.spoken }}: </span>
+              <span class="pr-exercise" dir="auto">{{ line.exercise }}</span
+              >&ngsp;
+              <strong class="pr-figures">{{ line.figures }}</strong>
             </li>
           }
         </ul>
@@ -419,8 +421,13 @@
                           @if (set.isCompleted) {
                             <span class="done-tick" aria-label="Logged" i18n-aria-label>✓</span>
                           }
-                          @if (set.performanceId && prSetIds().has(set.performanceId)) {
-                            <strong class="pr-badge" i18n>PR</strong>
+                          @if (
+                            set.performanceId && setRecords().get(set.performanceId);
+                            as record
+                          ) {
+                            <strong class="pr-badge" [attr.data-record-kind]="record">{{
+                              recordMark(record)
+                            }}</strong>
                           }
                         } @else {
                           <!-- Big targets on the one screen a client uses mid-set (plan §2 rule 6, CLIENT-6). -->

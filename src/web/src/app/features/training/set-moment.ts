@@ -1,11 +1,12 @@
 import type { ClientTrainingDayResult, WorkoutSetSaveView } from '../../core/api/generated';
 import { backOut, EASE, linearEasing, type Motion } from '../../core/motion/motion';
+import { recordFigures, type RecordKind } from './record-marks';
 
 /**
  * The set tick and the record burst (docs/MOTION-PLAN-2026-11.md, W3). A set is done when the
  * server says so, so the moment runs on the answer, never on the tap: the row springs into its done
- * form, its tick draws, the exercise's segment fills, and on a personal record the PR chip pops and
- * dots burst from it, the full burst for the workout's first record and a smaller one for every
+ * form, its tick draws, the exercise's segment fills, and on a record (a PR, a heaviest weight or most
+ * reps, T12b) its chip pops and dots burst from it, the full burst for the workout's first record and a smaller one for every
  * later one. Everything runs on the Web Animations API through `Motion` (no GSAP), nothing is
  * inserted into the sets, and with reduced motion or the switch on the final state is what the
  * template already drew: the tick and the chip appear at once, with no dots.
@@ -37,7 +38,7 @@ export const BURST_DOTS = { first: 16, again: 8 } as const;
 export function planSetMoment(
   day: ClientTrainingDayResult | null,
   recorded: WorkoutSetSaveView,
-  recordsBefore: ReadonlySet<string>,
+  recordsBefore: Pick<ReadonlySet<string>, 'has' | 'size'>,
 ): SetMoment | null {
   const workout = day?.workouts.find(
     (item) => item.workoutExecutionId === recorded.workoutExecutionId,
@@ -65,20 +66,39 @@ export function planSetMoment(
   };
 }
 
-/** The pinned pill's sentence on a record: "New personal record · Back squat 52.5 kg × 5". */
-export function recordNotice(exerciseName: string, recorded: WorkoutSetSaveView): string {
-  const unit =
-    recorded.actualLoadUnit === 'Kilogram' ? 'kg' : recorded.actualLoadUnit === 'Pound' ? 'lb' : '';
-  const load =
-    recorded.actualLoad === null || recorded.actualLoad === undefined
-      ? ''
-      : `${recorded.actualLoad} ${unit}`.trim();
-  const reps =
-    recorded.actualRepetitions === null || recorded.actualRepetitions === undefined
-      ? ''
-      : `× ${recorded.actualRepetitions}`;
-  const detail = [exerciseName, load, reps].filter((part) => part !== '').join(' ');
-  return $localize`New personal record · ${detail}:detail:`;
+/**
+ * The record a saved set made, by the server's rule (`StrengthRecords` v2): its kind, or null when none. A save from
+ * before T12a says only that it was a record, which was a PR.
+ */
+export function savedRecordKind(recorded: WorkoutSetSaveView): RecordKind | null {
+  if (recorded.recordKind) return recorded.recordKind;
+  return recorded.isPersonalRecord === true ? 'StrongestSet' : null;
+}
+
+/**
+ * The pinned pill's sentence on a record (T12b): "New PR: 110 kg × 15", "Heaviest weight yet: 120 kg × 5", "Most reps
+ * yet: 15". The set's chip shows which exercise it was; the estimate is never said here.
+ */
+export function recordToast(
+  recorded: WorkoutSetSaveView,
+  kind: RecordKind,
+  locale: string,
+): string {
+  const set = recordFigures(
+    kind,
+    recorded.actualRepetitions,
+    recorded.actualLoad,
+    recorded.actualLoadUnit,
+    locale,
+  );
+  switch (kind) {
+    case 'HeaviestWeight':
+      return $localize`Heaviest weight yet: ${set}:set:`;
+    case 'MostReps':
+      return $localize`Most reps yet: ${set}:reps:`;
+    default:
+      return $localize`New PR: ${set}:set:`;
+  }
 }
 
 /** The buzz where the phone gives one: 25 ms for a tick, the app's own pattern for a record. */

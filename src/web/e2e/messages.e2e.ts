@@ -276,7 +276,14 @@ async function openMessages(
               title: 'Lower A',
               durationSeconds: 3120,
               personalRecords: [
-                { exerciseName: 'Back squat', repetitions: 5, load: 85, unit: 'Kilogram' },
+                {
+                  exerciseName: 'Back squat',
+                  kind: 'StrongestSet',
+                  repetitions: 5,
+                  load: 85,
+                  unit: 'Kilogram',
+                  estimatedMax: 99.167,
+                },
               ],
             },
           }),
@@ -491,6 +498,8 @@ test('a coach at 1440px finds who is waiting and sees the client beside the thre
   await expect(panel).toContainText('Online coaching');
   await expect(panel).toContainText('Lower A');
   await expect(panel).toContainText('Back squat 85 kg × 5');
+  // The record named by its kind, as Coach Today names it (T12b).
+  await expect(panel.locator('.records .record-mark')).toHaveText(['PR']);
   await expect(panel.getByRole('link', { name: 'Open profile' })).toHaveAttribute(
     'href',
     `/clients/profile-${THREAD}`,

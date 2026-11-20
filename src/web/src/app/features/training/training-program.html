@@ -595,14 +595,14 @@
                 @if (item.records.length > 0) {
                   <ul class="records">
                     @for (record of item.records; track record.id) {
-                      <li>
-                        <span class="pr-badge" aria-hidden="true" i18n>PR</span>
-                        <span class="tb-visually-hidden" i18n>Personal record: </span>
-                        <span dir="auto">{{ record.exercise }}</span>
-                        <b>
-                          {{ record.load | number: '1.0-2' }} {{ unitLabel(record.unit) }} ×
-                          {{ record.reps }}
-                        </b>
+                      <li [attr.data-record-kind]="record.kind">
+                        <span class="pr-badge" aria-hidden="true">{{
+                          recordMark(record.kind)
+                        }}</span>
+                        <span class="tb-visually-hidden">{{ spokenMark(record.kind) }}: </span>
+                        <span class="record-lift" dir="auto">{{ record.exercise }}</span
+                        >&ngsp;
+                        <b>{{ recordSet(record) }}</b>
                       </li>
                     }
                   </ul>

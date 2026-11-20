@@ -3,6 +3,7 @@ import type { WorkoutFinishSummaryView } from '../../core/api/generated';
 import type { Motion } from '../../core/motion/motion';
 import {
   FINISH_MOMENT,
+  finishRecordLines,
   finishSetsFigure,
   planFinishCounts,
   playFinishMoment,
@@ -21,12 +22,53 @@ function summary(overrides: Partial<WorkoutFinishSummaryView> = {}): WorkoutFini
     totalSetCount: '12',
     volume: [{ unit: 'Kilogram', loadTimesRepetitions: '2187.5' }],
     personalRecords: [
-      { setPerformanceId: 's1', exerciseName: 'Back squat', load: 52.5, repetitions: 5 },
-      { setPerformanceId: 's3', exerciseName: 'Back squat', load: 55, repetitions: 5 },
+      {
+        setPerformanceId: 's1',
+        exerciseName: 'Back squat',
+        kind: 'StrongestSet',
+        load: 52.5,
+        unit: 'Kilogram',
+        repetitions: 5,
+      },
+      {
+        setPerformanceId: 's3',
+        exerciseName: 'Pull-up',
+        kind: 'MostReps',
+        load: null,
+        unit: null,
+        repetitions: 12,
+      },
     ],
     ...overrides,
   } as unknown as WorkoutFinishSummaryView;
 }
+
+describe('finishRecordLines (T12b item 2)', () => {
+  it('lists one line a kind an exercise, the best set of it, and counts those lines', () => {
+    const records = summary({
+      personalRecords: [
+        // The owner example after 100 kg × 10: 110 × 15 is a PR, then 120 × 5 the heaviest weight.
+        { setPerformanceId: 'a', kind: 'StrongestSet', load: 100, repetitions: 11 },
+        { setPerformanceId: 'b', kind: 'StrongestSet', load: 110, repetitions: 15 },
+        { setPerformanceId: 'c', kind: 'HeaviestWeight', load: 120, repetitions: 5 },
+      ].map((record) => ({ ...record, exerciseName: 'Back squat', unit: 'Kilogram' })),
+    } as unknown as Partial<WorkoutFinishSummaryView>);
+    const lines = finishRecordLines(records, 'en-US');
+    expect(lines.map((line) => [line.mark, line.spoken, line.exercise, line.figures])).toEqual([
+      ['PR', 'Personal record', 'Back squat', '110 kg × 15'],
+      ['Heaviest weight', 'Heaviest weight', 'Back squat', '120 kg × 5'],
+    ]);
+    expect(lines.map((line) => line.record.setPerformanceId)).toEqual(['b', 'c']);
+    expect(planFinishCounts(records, formats).find((count) => count.stat === 'records')?.to).toBe(
+      2,
+    );
+  });
+
+  it('says most reps as a count, never as a weight', () => {
+    const [line] = finishRecordLines(summary(), 'en-US').slice(1);
+    expect([line.mark, line.figures]).toEqual(['Most reps', '12']);
+  });
+});
 
 describe('planFinishCounts', () => {
   it('reads the four numbers from the summary, number or string, and draws the way to each', () => {
@@ -99,11 +141,11 @@ describe('playFinishMoment', () => {
         <div class="summary-stats">
           <div data-stat="time"><strong>50:00</strong><span>time</span></div>
           <div data-stat="sets"><strong>${own ? '11' : '11 / 12'}</strong><span>sets logged</span></div>
-          <div data-stat="records"><strong>2</strong><span>personal records</span></div>
+          <div data-stat="records"><strong>2</strong><span>records</span></div>
           <div data-stat="volume"><strong>2,187.5</strong><span>kg lifted</span></div>
         </div>
-        <h3>New personal records</h3>
-        <ul class="pr-list"><li>Back squat</li><li>Back squat</li></ul>
+        <h3>New records</h3>
+        <ul class="pr-list"><li>Back squat</li><li>Pull-up</li></ul>
         <app-share-teaser><div class="card"></div><button>Share your record</button></app-share-teaser>
         <a class="finish-home">Back to Today</a>
       </section>`;

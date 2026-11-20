@@ -25,7 +25,16 @@ describe('clientPanel', () => {
       title: 'Lower A',
       detail: '52 min · 2 hours ago',
       at: '2026-10-01T10:00:00Z',
-      records: ['Back squat 85 kg × 5'],
+      // Each record by its kind, as Coach Today shows them (T12b).
+      records: [
+        {
+          key: 'Back squat\u0000StrongestSet\u0000Kilogram',
+          kind: 'StrongestSet',
+          mark: 'PR',
+          spoken: 'Personal record',
+          text: 'Back squat 85 kg × 5',
+        },
+      ],
       moreRecords: 0,
       link: '/clients/c-maya/training',
     });

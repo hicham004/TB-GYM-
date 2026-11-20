@@ -199,24 +199,41 @@ button.week-row:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 .records {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-4);
   margin-block-start: var(--space-4);
 }
+// One line a kind an exercise (T12b): the mark, the lift, the set; on a narrow phone the mark goes
+// under the set, never beside it.
 .records li {
   align-items: center;
   background: color-mix(in srgb, var(--tb-accent) 22%, transparent);
   border-radius: 12px;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   font-size: 0.875rem;
   gap: var(--space-4) var(--space-8);
+  grid-template: 'mark lift set' / auto minmax(0, 1fr) auto;
   padding: var(--space-8) var(--space-12);
+}
+.record-lift {
+  grid-area: lift;
+  overflow-wrap: anywhere;
 }
 .records b {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  margin-inline-start: auto;
+  grid-area: set;
+  white-space: nowrap;
+}
+.records .pr-badge {
+  grid-area: mark;
+  justify-self: start;
+}
+@container (max-width: 20rem) {
+  .records li {
+    grid-template: 'lift set' 'mark mark' / minmax(0, 1fr) auto;
+  }
 }
 .pr-badge {
   background: var(--tb-accent);
@@ -226,6 +243,7 @@ button.week-row:focus-visible {
   font-weight: 600;
   letter-spacing: 0.05em;
   padding: 2px 6px;
+  white-space: nowrap;
 }
 .history-more {
   justify-self: start;

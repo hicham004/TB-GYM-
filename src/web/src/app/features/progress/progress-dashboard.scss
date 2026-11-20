@@ -246,19 +246,56 @@ app-trend-chart {
   grid-column: 1 / -1;
   color: var(--tb-muted, #4f6057);
 }
-.record-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+.record-list > li {
+  display: grid;
+  gap: 0.25rem;
   padding: 0.75rem 0;
   border-block-end: 1px solid var(--tb-line, #d9dfd1);
 }
-.record-list li span {
-  display: grid;
+.record-lift {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-.record-list li small {
+// "PR · 110 kg × 15 · Sun 15 Nov", and the estimate under a PR when the server sends it (T12b).
+.record-lines {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.record-line {
   color: var(--tb-muted, #4f6057);
-  font-weight: 400;
+}
+.record-mark {
+  color: var(--tb-accent-ink, #153d33);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.record-line strong {
+  color: var(--tb-ink);
+  white-space: nowrap;
+}
+.record-line time {
+  white-space: nowrap;
+}
+.record-estimate {
+  color: var(--tb-muted, #4f6057);
+  display: block;
+  font-size: 0.8rem;
+}
+.records-title {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+}
+.records-about-toggle[aria-expanded='true'] {
+  background-color: var(--tb-surface-2);
+  color: var(--tb-accent-ink);
+}
+.records-about {
+  margin: 0.5rem 0 0;
+  max-inline-size: 60ch;
 }
 .before-after {
   display: flex;

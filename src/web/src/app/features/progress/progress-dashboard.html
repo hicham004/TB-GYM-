@@ -294,37 +294,71 @@
         <div class="section-top">
           <div>
             <p class="eyebrow" i18n>STRONGER</p>
-            <h2 id="records-heading">
-              @if (coachMode()) {
-                <ng-container i18n>Strength records</ng-container>
-              } @else {
-                <ng-container i18n>Personal records</ng-container>
+            <div class="records-title">
+              <h2 id="records-heading">
+                @if (coachMode()) {
+                  <ng-container i18n>Strength records</ng-container>
+                } @else {
+                  <ng-container i18n>Personal records</ng-container>
+                }
+              </h2>
+              <!-- What a record is (T12b): beside the heading, never inside it, so its name stays. -->
+              @if (!coachMode()) {
+                <button
+                  appIconButton
+                  type="button"
+                  size="touch"
+                  class="records-about-toggle"
+                  [label]="aboutRecordsLabel"
+                  [attr.aria-expanded]="aboutRecords()"
+                  [attr.aria-controls]="aboutRecords() ? 'records-about' : null"
+                  (click)="aboutRecords.set(!aboutRecords())"
+                >
+                  <app-icon name="info" />
+                </button>
               }
-            </h2>
+            </div>
           </div>
         </div>
+        @if (aboutRecords() && !coachMode()) {
+          <p class="records-about" id="records-about" i18n>
+            PR is your strongest set so far on an exercise. Sets are compared by an estimate of the
+            most you could lift once: weight × (1 + reps ÷ 30). So 110 kg × 15 beats 120 kg × 5.
+            Heaviest weight is the most weight you have lifted for at least one rep. Your first
+            workout with an exercise sets your starting line.
+          </p>
+        }
         @if (!view.training.available) {
           <p class="empty">{{ unavailableReason(view.training.reason) }}</p>
-        } @else if (personalRecords()?.isAllowed && personalRecords()!.items.length) {
+        } @else if (personalRecords()?.isAllowed && recordExercises().length) {
+          <!-- Each exercise once: its PR, its heaviest weight when another set, its most reps (T12b). -->
           <ul class="record-list">
-            @for (
-              record of personalRecords()!.items;
-              track record.exerciseId + '-' + record.repetitions + '-' + record.unit
-            ) {
+            @for (exercise of recordExercises(); track exercise.key) {
               <li>
-                <span dir="auto"
-                  >{{ record.exerciseName }}<small>{{ record.date | date: 'd MMM y' }}</small></span
-                ><strong
-                  >{{ record.load }} {{ record.unit === 'Kilogram' ? 'kg' : 'lb' }} ×
-                  {{ record.repetitions }}</strong
-                >
+                <span class="record-lift" dir="auto">{{ exercise.exercise }}</span>
+                <ul class="record-lines">
+                  @for (line of exercise.lines; track line.key) {
+                    <li [attr.data-record-kind]="line.kind">
+                      <span class="record-line"
+                        ><span class="record-mark" aria-hidden="true">{{ line.mark }}</span
+                        ><span class="tb-visually-hidden">{{ line.spoken }}, </span
+                        ><span aria-hidden="true"> · </span><strong>{{ line.figures }}</strong
+                        ><span aria-hidden="true"> · </span
+                        ><span class="tb-visually-hidden">, </span
+                        ><time [attr.datetime]="line.isoDate">{{ line.day }}</time></span
+                      >
+                      @if (line.estimate) {
+                        &ngsp;<small class="record-estimate">{{ line.estimate }}</small>
+                      }
+                    </li>
+                  }
+                </ul>
               </li>
             }
           </ul>
         } @else if (coachMode()) {
           <p class="empty" dir="auto" i18n>
-            No records yet. Each one appears when {{ who() }} lifts more than before at the same
-            number of reps.
+            No records yet. They appear here once {{ who() }} logs a workout.
           </p>
         } @else {
           <p class="empty" i18n>Your best completed lifts will appear here.</p>

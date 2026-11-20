@@ -10,7 +10,8 @@ import {
   buzzSet,
   planSetMoment,
   playSetMoment,
-  recordNotice,
+  recordToast,
+  savedRecordKind,
   SET_MOMENT,
 } from './set-moment';
 
@@ -129,17 +130,48 @@ describe('planSetMoment', () => {
   });
 });
 
-describe('recordNotice', () => {
-  it('names the lift, the load with its unit and the reps', () => {
-    expect(recordNotice('Back squat', answer())).toBe(
-      'New personal record · Back squat 52.5 kg × 5',
+describe('the record a save made (T12b)', () => {
+  it('reads its kind, and a save from before StrengthRecords v2 as a PR', () => {
+    expect(savedRecordKind(answer({ isPersonalRecord: true, recordKind: 'HeaviestWeight' }))).toBe(
+      'HeaviestWeight',
     );
-    expect(recordNotice('Pull-up', answer({ actualLoad: null, actualLoadUnit: null }))).toBe(
-      'New personal record · Pull-up × 5',
+    expect(savedRecordKind(answer({ isPersonalRecord: true }))).toBe('StrongestSet');
+    expect(savedRecordKind(answer({ isPersonalRecord: false, recordKind: null }))).toBeNull();
+    expect(savedRecordKind(answer())).toBeNull();
+  });
+
+  it('puts a record of each kind in the pill in its own words, with the set', () => {
+    // The owner example: 110 kg × 15 is the PR, then 120 kg × 5 the heaviest weight.
+    expect(
+      recordToast(
+        answer({ actualLoad: '110.000', actualRepetitions: 15 }),
+        'StrongestSet',
+        'en-US',
+      ),
+    ).toBe('New PR: 110 kg × 15');
+    expect(recordToast(answer({ actualLoad: 120 }), 'HeaviestWeight', 'en-US')).toBe(
+      'Heaviest weight yet: 120 kg × 5',
     );
-    expect(recordNotice('Bench', answer({ actualLoad: 100, actualLoadUnit: 'Pound' }))).toBe(
-      'New personal record · Bench 100 lb × 5',
-    );
+    expect(
+      recordToast(answer({ actualLoad: 100, actualLoadUnit: 'Pound' }), 'StrongestSet', 'en-US'),
+    ).toBe('New PR: 100 lb × 5');
+  });
+
+  it('says most reps as a count, with no weight even where the set was logged at 0', () => {
+    const reps = answer({ actualLoad: null, actualLoadUnit: null, actualRepetitions: 15 });
+    expect(recordToast(reps, 'MostReps', 'en-US')).toBe('Most reps yet: 15');
+    expect(
+      recordToast({ ...reps, actualLoad: 0, actualLoadUnit: 'Kilogram' }, 'MostReps', 'en-US'),
+    ).toBe('Most reps yet: 15');
+  });
+
+  it('counts a set already marked of any kind, so no set bursts twice', () => {
+    const marked = new Map([['s2', 'MostReps' as const]]);
+    expect(planSetMoment(day(), answer({ isPersonalRecord: true }), marked)?.record).toBe('none');
+    expect(
+      planSetMoment(day(), answer({ isPersonalRecord: true }), new Map([['s1', 'StrongestSet']]))
+        ?.record,
+    ).toBe('again');
   });
 });
 

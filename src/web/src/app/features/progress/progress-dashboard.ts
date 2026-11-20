@@ -44,13 +44,15 @@ import {
   weightChangeWords,
 } from './progress-dashboard.models';
 import { mapProgress, type ProgressViewModel } from './progress.models';
-import { Button } from '../../ui/button';
+import { Button, IconButton } from '../../ui/button';
+import { Icon } from '../../ui/icon';
 import { addDays, deviceToday } from '../../ui/calendar';
 import { TrendChart } from '../../ui/trend-chart';
 import { BarChart } from '../../ui/bar-chart';
 import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
 import { PhotoCompare } from '../../ui/photo-compare';
 import { BeforeAfterButton } from '../share-cards/before-after-button';
+import { recordListExercises } from '../training/record-marks';
 import { EntrySheets } from './entry-sheets';
 import { weighInRows, type Audience } from './progress-entries.models';
 
@@ -59,6 +61,8 @@ import { weighInRows, type Audience } from './progress-entries.models';
   imports: [
     BeforeAfterButton,
     Button,
+    IconButton,
+    Icon,
     DatePipe,
     DecimalPipe,
     EntrySheets,
@@ -97,6 +101,14 @@ export class ProgressDashboardView {
   protected readonly dashboard = signal<ProgressDashboard | null>(null);
   protected readonly progress = signal<ProgressViewModel | null>(null);
   protected readonly personalRecords = signal<ClientPersonalRecordsResult | null>(null);
+  /** The records list as drawn (T12b): each exercise once, with its PR, heaviest weight and most reps. */
+  protected readonly recordExercises = computed(() => {
+    const result = this.personalRecords();
+    return result?.isAllowed ? recordListExercises(result.items, this.today(), this.locale) : [];
+  });
+  /** The ⓘ beside "Personal records" is open: what a record is (T12b). */
+  protected readonly aboutRecords = signal(false);
+  protected readonly aboutRecordsLabel = $localize`What a personal record is`;
   protected readonly range = signal<ChartRange>('12w');
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);

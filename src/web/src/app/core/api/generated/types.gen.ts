@@ -953,10 +953,12 @@ export type ClientPersonalRecordsResult = {
 export type ClientPersonalRecordView = {
   exerciseId: string;
   exerciseName: string;
+  kind: WorkoutRecordKind;
   date: string;
   repetitions: number | string;
-  load: number | string;
-  unit: TrainingLoadUnit;
+  load: null | number | string;
+  unit: null | TrainingLoadUnit;
+  estimatedMax: null | number | string;
   ruleKey: string;
   ruleVersion: number | string;
 };
@@ -1318,11 +1320,15 @@ export type CoachActivityKind = 'WorkoutCompleted' | 'CheckInSubmitted' | 'Weigh
 
 export type CoachActivityLoadUnit = 'Kilogram' | 'Pound';
 
+export type CoachActivityRecordKind = 'StrongestSet' | 'HeaviestWeight' | 'MostReps';
+
 export type CoachActivityRecordView = {
   exerciseName: string;
+  kind: CoachActivityRecordKind;
   repetitions: number | string;
-  load: number | string;
-  unit: CoachActivityLoadUnit;
+  load: null | number | string;
+  unit: null | CoachActivityLoadUnit;
+  estimatedMax: null | number | string;
 };
 
 export type CoachAttentionItemView = {
@@ -5366,12 +5372,16 @@ export type WorkoutNoteView = {
 export type WorkoutPersonalRecordView = {
   setPerformanceId: string;
   exerciseName: string;
+  kind: WorkoutRecordKind;
   repetitions: number | string;
-  load: number | string;
-  unit: TrainingLoadUnit;
+  load: null | number | string;
+  unit: null | TrainingLoadUnit;
+  estimatedMax: null | number | string;
   ruleKey: string;
   ruleVersion: number | string;
 };
+
+export type WorkoutRecordKind = 'StrongestSet' | 'HeaviestWeight' | 'MostReps';
 
 export type WorkoutRoutineExerciseView = {
   exerciseId: string;
@@ -5410,6 +5420,8 @@ export type WorkoutSetSaveView = {
   isPersonalRecord?: boolean;
   personalRecordRuleKey?: string;
   personalRecordRuleVersion?: number | string;
+  recordKind?: null | WorkoutRecordKind;
+  estimatedMax?: null | number | string;
 };
 
 export type WorkoutVolumeView = {

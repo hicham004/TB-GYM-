@@ -77,6 +77,54 @@ describe('a past workout’s page, as it reads the server (trainee fix plan T9c)
     expect(set.unit).toBeNull();
   });
 
+  it('marks every set the server marked with its own kind, one mark a set (T12b)', () => {
+    const records = [
+      ['own-set-1', 'StrongestSet'],
+      ['own-set-2', 'HeaviestWeight'],
+      ['own-set-3', 'MostReps'],
+    ] as const;
+    const read = mapPastWorkout(
+      detail({
+        own: ownWorkoutView({
+          status: 'Completed',
+          exercises: [
+            ownExerciseView({
+              sets: records
+                .map(([id]) => loggedOwnSetView({ performanceId: id }))
+                .concat(loggedOwnSetView({ performanceId: 'own-set-4' })),
+            }),
+          ],
+        }),
+        summary: {
+          durationSeconds: 900,
+          completedSetCount: 4,
+          totalSetCount: 4,
+          volume: [],
+          personalRecords: records.map(([id, kind]) => ({
+            setPerformanceId: id,
+            exerciseName: 'Goblet squat',
+            kind,
+            repetitions: 10,
+            load: kind === 'MostReps' ? null : 24,
+            unit: kind === 'MostReps' ? null : 'Kilogram',
+            estimatedMax: null,
+            ruleKey: 'StrengthRecords',
+            ruleVersion: 2,
+          })),
+          finishedProgram: null,
+        },
+      }),
+      'en-GB',
+    );
+    if (!read?.allowed) throw new Error('A workout was expected.');
+    expect(read.workout.exercises[0].sets.map((set) => set.record)).toEqual([
+      'StrongestSet',
+      'HeaviestWeight',
+      'MostReps',
+      null,
+    ]);
+  });
+
   it('reads a version sent as a string, and no minutes under one', () => {
     const read = mapPastWorkout(detail(), 'en-GB');
     if (!read?.allowed) throw new Error('A workout was expected.');

@@ -8,14 +8,36 @@ import type {
 import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { toDate } from '../../ui/calendar';
 import { poseName } from '../progress/progress-entries.models';
+import { estimateLine } from '../training/record-marks';
 
 /**
- * What a share card is made from (M9): a personal record by the server's rule (TRN-019), as the finish
- * summary told it, or a finished program's facts (TRN-030), from R6.1a; or, from R6.1b, two of the
- * client's own progress photos whose export the server has recorded (PRG-013). Nothing else reaches a card.
+ * A record a card can show (T12b item 5): a PR or a heaviest weight, each a weight lifted. Most reps, lifted with no
+ * weight, makes no card.
+ */
+export type ShareableRecord = WorkoutPersonalRecordView & {
+  readonly kind: 'StrongestSet' | 'HeaviestWeight';
+  readonly load: number | string;
+  readonly unit: TrainingLoadUnit;
+};
+
+/** The records of these that a card can show, in their order. */
+export function shareableRecords(records: readonly WorkoutPersonalRecordView[]): ShareableRecord[] {
+  return records.filter(
+    (record): record is ShareableRecord =>
+      record.kind !== 'MostReps' &&
+      record.load !== null &&
+      record.load !== '' &&
+      record.unit !== null,
+  );
+}
+
+/**
+ * What a share card is made from (M9): a record by the server's rule (TRN-019, `StrengthRecords` v2), a PR or a
+ * heaviest weight as the finish summary told it, or a finished program's facts (TRN-030), from R6.1a; or, from R6.1b,
+ * two of the client's own progress photos whose export the server has recorded (PRG-013). Nothing else reaches a card.
  */
 export type ShareFact =
-  | { readonly kind: 'record'; readonly record: WorkoutPersonalRecordView }
+  | { readonly kind: 'record'; readonly record: ShareableRecord }
   | { readonly kind: 'program'; readonly program: ClientProgramSummaryView }
   | { readonly kind: 'photos'; readonly photos: ShareProgressPhotos };
 
@@ -56,7 +78,10 @@ export interface ShareCard {
   readonly kicker: string;
   readonly headline: string;
   readonly title: string;
-  /** A program's numbers, each said whole ("30 workouts"); a record has none. */
+  /**
+   * A program's numbers, each said whole ("30 workouts"); a PR's estimate when the server sent it ("About 165 kg
+   * estimated max"), else none.
+   */
   readonly facts: readonly string[];
   readonly byline: string;
   /** What the image shows, for its alternative text. */
@@ -67,7 +92,7 @@ export interface ShareCard {
 }
 
 /**
- * The cards for these facts, in their order. Two records on one lift (at two rep counts) are told
+ * The cards for these facts, in their order. Two records on one lift (its PR and its heaviest weight) are told
  * apart in the chooser by their numbers.
  */
 export function shareCards(
@@ -89,15 +114,21 @@ export function shareCards(
   );
 }
 
-/** A new personal record: the load and reps as lifted, in the unit lifted, never converted. */
+/**
+ * A new PR or a heaviest weight (T12b): the load and reps as lifted, in the unit lifted, never converted, and under a
+ * PR its estimate only where the server sent it (never to a trainee on Free).
+ */
 export function recordCard(
-  record: WorkoutPersonalRecordView,
+  record: ShareableRecord,
   identity: ShareIdentity,
   locale: string,
 ): ShareCard {
   const load = formatNumber(Number(record.load), locale, '1.0-2');
   const headline = `${load} ${unitLabel(record.unit)} × ${Number(record.repetitions)}`;
-  const kicker = $localize`New personal record`;
+  const pr = record.kind === 'StrongestSet';
+  const kicker = pr ? $localize`New PR` : $localize`Heaviest weight`;
+  const estimate = pr ? estimateLine(record.estimatedMax, record.unit, locale) : null;
+  const facts = estimate ? [estimate] : [];
   const byline = bylineOf(identity);
   return {
     id: `record-${record.setPerformanceId}`,
@@ -106,14 +137,14 @@ export function recordCard(
     kicker,
     headline,
     title: record.exerciseName,
-    facts: [],
+    facts,
     byline,
-    description: [kicker, `${record.exerciseName}, ${headline}`, byline].join('. '),
-    fileName: `${slug(record.exerciseName, 'record')}-personal-record.png`,
+    description: [kicker, `${record.exerciseName}, ${headline}`, ...facts, byline].join('. '),
+    fileName: `${slug(record.exerciseName, 'record')}-${pr ? 'personal-record' : 'heaviest-weight'}.png`,
   };
 }
 
-/** A finished program: its weeks, the workouts done in it, and the records they set. */
+/** A finished program: its weeks, the workouts done in it, and the records they set (every mark, T12a). */
 export function programCard(program: ClientProgramSummaryView, identity: ShareIdentity): ShareCard {
   const weeks = Number(program.weekCount);
   const workouts = Number(program.workoutCount);
@@ -123,11 +154,7 @@ export function programCard(program: ClientProgramSummaryView, identity: ShareId
     workouts === 1 ? $localize`1 workout` : $localize`${workouts}:count: workouts`,
     ...(records === 0
       ? []
-      : [
-          records === 1
-            ? $localize`1 personal record`
-            : $localize`${records}:count: personal records`,
-        ]),
+      : [records === 1 ? $localize`1 record` : $localize`${records}:count: records`]),
   ];
   const kicker = $localize`Program complete`;
   const byline = bylineOf(identity);

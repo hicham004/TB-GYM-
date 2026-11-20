@@ -118,9 +118,30 @@ export function coachTodayView(overrides: Partial<CoachTodayView> = {}): CoachTo
       title: 'Lower A',
       durationSeconds: 3480,
       personalRecords: [
-        { exerciseName: 'Back squat', repetitions: 3, load: '140.000', unit: 'Kilogram' },
-        { exerciseName: 'Romanian deadlift', repetitions: 8, load: '107.500', unit: 'Kilogram' },
-        { exerciseName: 'Leg press', repetitions: 12, load: '215.000', unit: 'Kilogram' },
+        {
+          exerciseName: 'Back squat',
+          kind: 'StrongestSet',
+          repetitions: 3,
+          load: '140.000',
+          unit: 'Kilogram',
+          estimatedMax: '154.000',
+        },
+        {
+          exerciseName: 'Romanian deadlift',
+          kind: 'HeaviestWeight',
+          repetitions: 8,
+          load: '107.500',
+          unit: 'Kilogram',
+          estimatedMax: null,
+        },
+        {
+          exerciseName: 'Leg press',
+          kind: 'StrongestSet',
+          repetitions: 12,
+          load: '215.000',
+          unit: 'Kilogram',
+          estimatedMax: '301.000',
+        },
       ],
     },
     {

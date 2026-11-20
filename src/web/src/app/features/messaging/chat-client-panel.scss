@@ -72,9 +72,10 @@ a {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.records li:not(.muted)::before {
+.record-mark {
   color: var(--tb-accent-ink);
-  content: '★ ';
+  font-weight: 700;
+  white-space: nowrap;
 }
 .needs li {
   display: grid;

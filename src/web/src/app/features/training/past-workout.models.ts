@@ -5,6 +5,7 @@ import type {
   TrainingLoadUnit,
   WorkoutNoteView,
 } from '../../core/api/generated';
+import type { RecordKind } from './record-marks';
 import { amount, weight } from './standing-words';
 import { setClientTargetText } from './training-read.models';
 
@@ -27,8 +28,8 @@ export interface PastSet {
   /** What a program's set asked for; null on one's own workout or a program kept back (TRN-031). */
   readonly target: string | null;
   readonly note: string | null;
-  /** A personal record set by this set, as the workout's summary counts them. */
-  readonly isRecord: boolean;
+  /** The record this set made, as the server marks it (T12b): a PR, a heaviest weight, most reps, or none. */
+  readonly record: RecordKind | null;
   /** Corrected after the workout was finished (T9b): the old numbers stay on the server. */
   readonly isCorrected: boolean;
   readonly reps: number | null;
@@ -125,7 +126,7 @@ function loggedLine(
 function pastSet(
   set: ClientSetView | OwnWorkoutSetView,
   index: number,
-  records: ReadonlySet<string>,
+  records: ReadonlyMap<string, RecordKind>,
   target: string | null,
   locale: string,
 ): PastSet {
@@ -142,7 +143,7 @@ function pastSet(
     line: set.isCompleted ? loggedLine(reps, load, unit, rpe, rir, locale) : null,
     target,
     note: set.clientNote?.trim() || null,
-    isRecord: id !== null && records.has(id),
+    record: (id === null ? undefined : records.get(id)) ?? null,
     isCorrected: 'isCorrected' in set && set.isCorrected === true,
     reps,
     load,
@@ -168,8 +169,9 @@ export function mapPastWorkout(
   locale: string,
 ): PastWorkoutRead | null {
   if (!result.isAllowed) return { allowed: false, reason: result.accessReason };
-  const records = new Set(
-    (result.summary?.personalRecords ?? []).map((record) => record.setPerformanceId),
+  // One mark a set: every set the server marked, of its kind.
+  const records = new Map(
+    (result.summary?.personalRecords ?? []).map((record) => [record.setPerformanceId, record.kind]),
   );
   const seconds = numberOrNull(result.summary?.durationSeconds);
   const actions: PastWorkoutActions = {

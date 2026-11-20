@@ -245,7 +245,14 @@ describe('mapWorkoutHistory', () => {
     const [item] = history.items;
     expect(item.minutes).toBe(52);
     expect(item.records).toEqual([
-      { id: 'set-9', exercise: 'Bench press', reps: 6, load: 62.5, unit: 'Kilogram' },
+      {
+        id: 'set-9',
+        kind: 'StrongestSet',
+        exercise: 'Bench press',
+        reps: 6,
+        load: 62.5,
+        unit: 'Kilogram',
+      },
     ]);
     expect(item.volume).toEqual([{ unit: 'Kilogram', amount: 4250 }]);
     expect(history.nextSkip).toBe(10);

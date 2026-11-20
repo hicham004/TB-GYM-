@@ -534,11 +534,13 @@
               <a class="event-link" [routerLink]="row.link">{{ row.sentence }}</a>
               @if (row.records.length > 0) {
                 <span class="records">
-                  @for (record of row.records; track $index) {
-                    <span class="record"
-                      ><span class="pr" i18n>PR</span
-                      ><span class="tb-visually-hidden" i18n>Personal record:</span>
-                      {{ record }}</span
+                  @for (record of row.records; track record.key) {
+                    <span class="record" [attr.data-record-kind]="record.kind"
+                      ><span class="pr" aria-hidden="true">{{ record.mark }}</span
+                      ><span class="tb-visually-hidden">{{ record.spoken }}:</span>&ngsp;<span
+                        dir="auto"
+                        >{{ record.text }}</span
+                      ></span
                     >
                   }
                   @if (row.moreRecords > 0) {

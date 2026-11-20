@@ -240,12 +240,26 @@ for (const width of [390, 1440]) {
             {
               exerciseId: 'squat',
               exerciseName: 'Back squat',
+              kind: 'StrongestSet',
               date: '2026-09-27',
               load: 105,
               unit: 'Kilogram',
               repetitions: 5,
-              ruleKey: 'ExactRepsLoad',
-              ruleVersion: 1,
+              estimatedMax: 122.5,
+              ruleKey: 'StrengthRecords',
+              ruleVersion: 2,
+            },
+            {
+              exerciseId: 'squat',
+              exerciseName: 'Back squat',
+              kind: 'HeaviestWeight',
+              date: '2026-09-28',
+              load: 112.5,
+              unit: 'Kilogram',
+              repetitions: 1,
+              estimatedMax: null,
+              ruleKey: 'StrengthRecords',
+              ruleVersion: 2,
             },
           ],
         }),
@@ -253,6 +267,20 @@ for (const width of [390, 1440]) {
     await page.goto('/progress/dashboard');
     await expect(page.getByRole('heading', { name: 'Your weight trend' })).toBeVisible();
     await expect(page.getByText('Back squat')).toBeVisible();
+    // Records by strength (T12b): each lift once, its PR with the estimate the server sent, then its
+    // heaviest weight; the ⓘ beside the heading says what a record is.
+    const records = page.locator('.record-list');
+    await expect(records.locator('.record-mark')).toHaveText(['PR', 'Heaviest weight']);
+    await expect(records.locator('.record-line strong')).toHaveText(['105 kg × 5', '112.5 kg × 1']);
+    await expect(records.locator('.record-line time')).toHaveText(['Sun 27 Sep', 'Mon 28 Sep']);
+    await expect(records.locator('.record-estimate')).toHaveText(['about 123 kg estimated max']);
+    const about = page.getByRole('button', { name: 'What a personal record is' });
+    await about.focus();
+    await page.keyboard.press('Enter');
+    await expect(about).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#records-about')).toContainText('So 110 kg × 15 beats 120 kg × 5.');
+    await page.keyboard.press('Space');
+    await expect(page.locator('#records-about')).toHaveCount(0);
     await page.getByRole('button', { name: '4 w' }).click();
     await expect(page.getByRole('button', { name: '4 w' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'All', exact: true }).click();
@@ -643,8 +671,10 @@ test.describe('Workout player', () => {
             isCompleted: true,
             clientNote: null,
             isPersonalRecord: true,
-            personalRecordRuleKey: 'ExactRepsLoad',
-            personalRecordRuleVersion: 1,
+            personalRecordRuleKey: 'StrengthRecords',
+            personalRecordRuleVersion: 2,
+            recordKind: 'StrongestSet',
+            estimatedMax: 122.5,
           }),
         'POST /api/training/me/workouts/workout-1/complete': (route) =>
           json(route, 200, {
@@ -660,9 +690,13 @@ test.describe('Workout player', () => {
                 {
                   setPerformanceId: 'set-squat',
                   exerciseName: 'Back squat',
+                  kind: 'StrongestSet',
                   load: 105,
                   unit: 'Kilogram',
                   repetitions: 5,
+                  estimatedMax: 122.5,
+                  ruleKey: 'StrengthRecords',
+                  ruleVersion: 2,
                 },
               ],
             },
@@ -718,6 +752,8 @@ test.describe('Workout player', () => {
       await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill('105');
       await page.getByRole('button', { name: 'Log set' }).click();
       await expect(page.getByText('PR', { exact: true })).toBeVisible();
+      // The pill names the record's kind and the set (T12b); the estimate is never said in the player.
+      await expect(page.locator('.save-status')).toContainText('New PR: 105 kg × 5');
       await expect(page.getByRole('timer')).toBeVisible();
       await page.clock.fastForward(61_000);
       await expect(page.getByText('Rest is over', { exact: true })).toBeVisible();
@@ -744,6 +780,10 @@ test.describe('Workout player', () => {
         'Full Body Strength',
       ]);
       await expect(summary.locator('[data-stat="sets"] strong')).toHaveText('1 / 2');
+      // One line a kind a lift (T12b), counted as the number shows.
+      await expect(summary.locator('[data-stat="records"] strong')).toHaveText('1');
+      await expect(summary.locator('.pr-list .pr-mark')).toHaveText(['PR']);
+      await expect(summary.locator('.pr-list .pr-figures')).toHaveText(['105 kg × 5']);
       await waitForFonts(page);
       await accessible(page);
       await docsPicture(page, `r22-workout-finish-${width}.png`, { fullPage: true });
@@ -784,6 +824,8 @@ test.describe('Workout player', () => {
           isPersonalRecord: false,
           personalRecordRuleKey: null,
           personalRecordRuleVersion: null,
+          recordKind: null,
+          estimatedMax: null,
         }),
     });
     await page.clock.install({ time: new Date('2026-09-30T08:20:00Z') });

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { finishedProfile } from '../src/testing/intake-fixtures';
-import { personalRecord, programSummary } from '../src/testing/share-card-fixtures';
+import { mostRepsRecord, personalRecord, programSummary } from '../src/testing/share-card-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import {
   expect,
@@ -104,15 +104,21 @@ function phoneShareSheet() {
   });
 }
 
-async function finishWorkout(page: Page, width: number, height: number) {
+async function finishWorkout(
+  page: Page,
+  width: number,
+  height: number,
+  options: { records?: unknown[]; trainee?: boolean; program?: boolean } = {},
+) {
   await page.setViewportSize({ width, height });
   await mockSession(page, {
-    memberships: [membership],
+    memberships: [options.trainee ? house : membership],
     user: maya,
     extra: {
       'GET /api/client-access/me': (route: Route) => json(route, 200, decisions),
-      // The card asks who it is from (T3): a coach's client.
-      'GET /api/client-profile/me': (route: Route) => json(route, 200, finishedProfile()),
+      // The card asks who it is from (T3): a coach's client unless a trainee.
+      'GET /api/client-profile/me': (route: Route) =>
+        json(route, 200, finishedProfile({ selfDirected: options.trainee === true })),
       'GET /api/training/me/today': (route: Route) =>
         json(route, 200, {
           isAllowed: true,
@@ -146,8 +152,8 @@ async function finishWorkout(page: Page, width: number, height: number) {
             completedSetCount: 1,
             totalSetCount: 1,
             volume: [{ unit: 'Kilogram', loadTimesRepetitions: 375 }],
-            personalRecords: [personalRecord()],
-            finishedProgram: programSummary(),
+            personalRecords: options.records ?? [personalRecord()],
+            finishedProgram: options.program === false ? null : programSummary(),
           },
         }),
     },
@@ -231,7 +237,7 @@ test('a phone shares the finished program’s picture through its own share shee
   expect(await pictureSize(page)).toEqual({ width: 1080, height: 1920 });
   await expect(sheet.locator('.preview img')).toHaveAttribute(
     'alt',
-    'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 personal records. Maya · coached by Atlas Performance',
+    'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 records. Maya · coached by Atlas Performance',
   );
   await axe(page);
   await page.waitForTimeout(400);
@@ -246,13 +252,69 @@ test('a phone shares the finished program’s picture through its own share shee
   expect((shared as { size: number }[])[0].size).toBeGreaterThan(20_000);
 
   await sheet.getByRole('radio', { name: 'Barbell bench press' }).check();
+  // A coach's client is sent the PR's estimate, and the card says it (T12b).
   await expect(sheet.locator('.preview img')).toHaveAttribute(
     'alt',
-    /Barbell bench press, 62.5 kg × 6/,
+    /^New PR\. Barbell bench press, 62.5 kg × 6\. About 75 kg estimated max\. Maya/,
   );
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(share).toBeFocused();
+});
+
+test('a trainee on Free shares a PR without its number, and the heaviest weight as its own card (T12b)', async ({
+  page,
+}) => {
+  // The owner example after 100 kg × 10: 110 × 15 is the PR, then 120 × 5 the heaviest weight; push-ups most reps.
+  await finishWorkout(page, 390, 844, {
+    trainee: true,
+    program: false,
+    records: [
+      personalRecord({
+        setPerformanceId: 'set-pr',
+        load: 110,
+        repetitions: 15,
+        estimatedMax: null,
+      }),
+      personalRecord({
+        setPerformanceId: 'set-heavy',
+        kind: 'HeaviestWeight',
+        load: 120,
+        repetitions: 5,
+        estimatedMax: null,
+      }),
+      mostRepsRecord(),
+    ],
+  });
+
+  const summary = page.getByRole('region', { name: 'Workout summary' });
+  await expect(summary.locator('.pr-mark')).toHaveText(['PR', 'Heaviest weight', 'Most reps']);
+  await expect(summary.locator('.pr-figures')).toHaveText(['110 kg × 15', '120 kg × 5', '15']);
+  await expect(summary.locator('[data-stat="records"] strong')).toHaveText('3');
+  await expect(summary.locator('[data-stat="records"] span')).toHaveText('records');
+  const teaser = page.locator('app-share-teaser');
+  await expect(teaser.locator('.kicker')).toHaveText('New PR');
+  await expect(teaser.locator('.headline')).toHaveText('110 kg × 15');
+  // On Free the mark shows and the number does not: the server sent none.
+  await expect(teaser.locator('.fact')).toHaveCount(0);
+  await page.waitForTimeout(1400);
+  await axe(page);
+
+  await page.getByRole('button', { name: 'Share a record' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share a record' });
+  // Most reps, lifted with no weight, makes no card.
+  await expect(sheet.getByRole('radio')).toHaveCount(2);
+  await expect(sheet.locator('.preview img')).toHaveAttribute(
+    'alt',
+    'New PR. Barbell bench press, 110 kg × 15. Maya · trains with TB Gym',
+  );
+  await sheet.getByRole('radio', { name: 'Barbell bench press, 120 kg × 5' }).check();
+  await expect(sheet.locator('.preview img')).toHaveAttribute(
+    'alt',
+    'Heaviest weight. Barbell bench press, 120 kg × 5. Maya · trains with TB Gym',
+  );
+  await axe(page);
+  await page.screenshot({ path: 'test-results/t12b-share-free-390.png' });
 });
 
 test('a wide screen saves the record’s picture under its own name', async ({ page }) => {
@@ -316,7 +378,7 @@ test('a trainee’s finished program’s card says they train with TB Gym, and t
   expect(await pictureSize(page)).toEqual({ width: 1080, height: 1920 });
   await expect(sheet.locator('.preview img')).toHaveAttribute(
     'alt',
-    'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 personal records. Maya · trains with TB Gym',
+    'Program complete. Strength Foundations, 8 weeks. 30 workouts, 7 records. Maya · trains with TB Gym',
   );
   await expect(sheet.locator('.note')).toHaveText(
     'Only you can share this. TB Gym never posts for you. ' +

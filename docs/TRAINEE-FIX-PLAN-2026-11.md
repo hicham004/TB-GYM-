@@ -2973,6 +2973,47 @@ Rows add their lines here: the row, the question, what was built, the other way,
 - **T12a · a removal can take a later record away.** Records are worked out on read, so removing a lift's first workout
   (T9b) makes the next one the starting line, and its marks go. Built that way; nothing is stored. The other way: keep a
   mark once given, which needs records stored and rewritten. Recommendation: keep.
+- **T12b · the ⓘ opens under the heading, not over the page.** The row says "the kit's popover"; the kit has none (the UI
+  plan's Tooltip is not built). Built: an ⓘ button beside "Personal records", outside the heading so its name stays, that
+  opens the row's words under the heading and closes them again, by keyboard, as the picker's ⓘ opens an exercise's
+  instructions (T7). Coaches' "Strength records" has none. The other way: a new kit popover over the page, built on the
+  menu's overlay, with a UI-lab entry. Recommendation: keep.
+- **T12b · the estimate in whole units, on the lists and the share card only.** Built: "about 165 kg estimated max" in
+  whole kilograms or pounds (133.333 reads "about 133 kg"), under the PR's line of the records lists, and "About 165 kg
+  estimated max" on a PR's share card, only where the server sent it. The player, the finish summary, history, Coach
+  Today and the chat's last workout show no number. The other way: one decimal, or the number on the finish summary
+  too. Recommendation: keep; it is an estimate, never a weight to load.
+- **T12b · one line a kind in a workout's lists, counted as listed.** Built: the finish summary, a history row, Coach
+  Today and the chat's last workout keep, for each lift and unit, the last PR and the last most reps the rule marked
+  (the best of each), and as the heaviest weight the heaviest of all the lift's marks, once a heaviest-weight mark proves
+  the workout beat the earlier heaviest and unless the PR is as heavy (as the records lists leave it out); a PR that a
+  later, stronger PR passed can so be listed as the workout's heaviest weight. They count those lines:
+  the summary's number and Coach Today's "and 1 more record". The summary's heading reads "New records" over the number
+  "records", and a finished program's share card "7 records" (T12a's line left T12b to word it). The past workout's
+  page and the player mark every set the server marked. The other way: count every mark. Recommendation: keep.
+- **T12b · no share card for most reps.** The row names "New PR" and "Heaviest weight". Built: most reps makes no card,
+  so a workout whose only mark is most reps offers none. The other way: a "Most reps" card with the count.
+  Recommendation: keep.
+- **T12b · most reps is a count.** Built: "Most reps · 15" on the lists and "Most reps yet: 15" in the pill (the row's
+  words), and "Push-up 15" beside its mark in a history row, the summary, Coach Today and the chat. The other way: "15
+  reps" there. Recommendation: keep; the mark already says reps.
+- **T12b · the coaches' empty sentences.** v1's "Each one appears when Maya lifts more than before at the same number of
+  reps" is untrue under v2, and a lift logged once already lists its PR (T12a). Built: "No records yet. They appear here
+  once Maya logs a workout." on the client page and the coach's list; the trainee's "Your best completed lifts will appear
+  here." stays. The other way: explain the starting line there. Recommendation: keep.
+- **T12b · four exercises on the client page.** Built: the client page's card shows its first four exercises with all
+  their lines, so a PR never shows without its heaviest weight; "All records" opens the rest, as before. The other way:
+  four lines. Recommendation: keep.
+- **T12b · a lift is known by its name in a workout's lists.** The server's records lines are by exercise, but a
+  workout's records (`WorkoutPersonalRecordView`, Coach Today's `CoachActivityRecordView`) carry the exercise's name and
+  no id, so the finish summary, history, Coach Today and the chat merge the lines of two lifts of one name in one
+  workout: a trainee's own exercise named as one of TB Gym's (LIB-008 allows it). Built: by name, with the limit said in
+  the code and in TRN-019. The other way, outside this screens-only row: the server adds `exerciseId` to both views and
+  the screens key on it. Recommendation: add it with the next server row that touches records; it is rare.
+- **T12b · every kind of mark goes under the set on a narrow phone.** The row names "Heaviest weight". Built: where a
+  mark sits beside a set (the finish summary, a history row, the past workout's page) it goes on a line of its own under
+  the set while the list is narrower than 20rem (a 320 px phone, and every phone at 200% text), whatever its kind, so the
+  marks line up; the player already put it under. The other way: only "Heaviest weight" moves. Recommendation: keep.
 - **T1a · what "Send the link again" says on a server with email off.** Built: "Email is off on this server, so no
   confirmation link can be sent.", the way "Forgot password" words it on such a server; the sentence with email on
   is the row's ("If that account is still waiting to be confirmed, a new link is on its way. It works for one

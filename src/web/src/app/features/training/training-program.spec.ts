@@ -454,6 +454,62 @@ describe('TrainingProgram', () => {
     expect(more()).toBeNull();
   });
 
+  it('lists a workout’s records one line a kind a lift, the best set of each (T12b)', async () => {
+    const mark = (
+      setPerformanceId: string,
+      exerciseName: string,
+      kind: 'StrongestSet' | 'HeaviestWeight' | 'MostReps',
+      load: number | null,
+      repetitions: number,
+    ) => ({
+      setPerformanceId,
+      exerciseName,
+      kind,
+      load,
+      repetitions,
+      unit: load === null ? null : ('Kilogram' as const),
+      estimatedMax: null,
+      ruleKey: 'StrengthRecords',
+      ruleVersion: 2,
+    });
+    const { host, textOf, spoken } = await render({
+      getMyWorkoutHistory: vi.fn(() =>
+        of(
+          historyPage([
+            historyItem({
+              // The owner example after 100 kg × 10: two PRs on the lift, then the heaviest weight.
+              personalRecords: [
+                mark('s1', 'Back squat', 'StrongestSet', 100, 11),
+                mark('s2', 'Back squat', 'StrongestSet', 110, 15),
+                mark('s3', 'Back squat', 'HeaviestWeight', 120, 5),
+                mark('s4', 'Push-up', 'MostReps', null, 15),
+              ],
+            }),
+          ]),
+        ),
+      ),
+    });
+
+    const lines = [...host.querySelectorAll('.history-item .records li')];
+    /** What a sighted reader takes in: the words for a screen reader alone are left out. */
+    // Each line's three cells, as they are seen: the mark, the lift, the set.
+    const seen = (line: Element) =>
+      ['.pr-badge', '.record-lift', 'b'].map((cell) => textOf(line.querySelector(cell))).join(' ');
+    expect(lines.map(seen)).toEqual([
+      'PR Back squat 110 kg × 15',
+      'Heaviest weight Back squat 120 kg × 5',
+      // No weight was lifted: a count, never "0 kg".
+      'Most reps Push-up 15',
+    ]);
+    expect(lines.map((line) => line.getAttribute('data-record-kind'))).toEqual([
+      'StrongestSet',
+      'HeaviestWeight',
+      'MostReps',
+    ]);
+    expect(spoken(lines[0])).toBe('Personal record: Back squat 110 kg × 15');
+    expect(spoken(lines[1])).toBe('Heaviest weight: Back squat 120 kg × 5');
+  });
+
   it('shows the notes on a finished workout, the coach’s named as theirs', async () => {
     const note = (id: string, authorRole: 'Coach' | 'Client', text: string) => ({
       id,
@@ -644,7 +700,7 @@ describe('TrainingProgram', () => {
     // Training follows the person's own light or dark, and so does its sheet.
     expect(pane.dataset['mode']).toBeUndefined();
     expect(pane.querySelector('.preview img')?.getAttribute('alt')).toContain(
-      'Strength Foundations, 8 weeks. 30 workouts, 7 personal records.',
+      'Strength Foundations, 8 weeks. 30 workouts, 7 records.',
     );
     document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
   });

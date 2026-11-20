@@ -969,7 +969,11 @@ describe('Coach Today view model', () => {
     const [rami, nour, rita] = mapCoachToday(coachTodayView(), context).activity;
 
     expect(rami.sentence).toBe('Rami Tabet finished Lower A in 58 min');
-    expect(rami.records).toEqual(['Back squat 140 kg × 3', 'Romanian deadlift 107.5 kg × 8']);
+    // Each record by its kind (T12b): a PR, a heaviest weight, and one more.
+    expect(rami.records.map((record) => [record.mark, record.spoken, record.text])).toEqual([
+      ['PR', 'Personal record', 'Back squat 140 kg × 3'],
+      ['Heaviest weight', 'Heaviest weight', 'Romanian deadlift 107.5 kg × 8'],
+    ]);
     expect(rami.moreRecords).toBe(1);
     expect([rami.ago, rami.link]).toEqual(['35 minutes ago', '/clients/c-rami/training']);
     expect(nour.sentence).toBe('Nour Hamdan sent a check-in: Weekly check-in');
@@ -987,14 +991,79 @@ describe('Coach Today view model', () => {
         title: 'Upper B',
         durationSeconds: 20,
         personalRecords: [
-          { exerciseName: 'Bench press', repetitions: 5, load: '225.000', unit: 'Pound' },
+          {
+            exerciseName: 'Bench press',
+            kind: 'StrongestSet',
+            repetitions: 5,
+            load: '225.000',
+            unit: 'Pound',
+            estimatedMax: '262.500',
+          },
         ],
       },
       context,
     );
 
     expect(row.sentence).toBe('Rami Tabet finished Upper B');
-    expect(row.records).toEqual(['Bench press 225 lb × 5']);
+    expect(row.records.map((record) => record.text)).toEqual(['Bench press 225 lb × 5']);
+  });
+
+  it('names each record by its kind, one line a kind a lift as the client reads them (T12b)', () => {
+    const row = activityRow(
+      {
+        kind: 'WorkoutCompleted',
+        client: RAMI,
+        occurredAtUtc: COACH_NOW,
+        subjectId: 'w-1',
+        title: 'Upper B',
+        durationSeconds: 20,
+        personalRecords: [
+          // The owner example: two PRs on one lift in a workout, then the heaviest weight.
+          {
+            exerciseName: 'Back squat',
+            kind: 'StrongestSet',
+            repetitions: 11,
+            load: '100.000',
+            unit: 'Kilogram',
+            estimatedMax: '136.667',
+          },
+          {
+            exerciseName: 'Back squat',
+            kind: 'StrongestSet',
+            repetitions: 15,
+            load: '110.000',
+            unit: 'Kilogram',
+            estimatedMax: '165.000',
+          },
+          {
+            exerciseName: 'Back squat',
+            kind: 'HeaviestWeight',
+            repetitions: 5,
+            load: '120.000',
+            unit: 'Kilogram',
+            estimatedMax: null,
+          },
+          // A set with no weight: no load, unit or estimate, and never "0 kg".
+          {
+            exerciseName: 'Push-up',
+            kind: 'MostReps',
+            repetitions: 15,
+            load: null,
+            unit: null,
+            estimatedMax: null,
+          },
+        ],
+      },
+      context,
+    );
+
+    expect(row.records.map((record) => [record.kind, record.mark, record.text])).toEqual([
+      ['StrongestSet', 'PR', 'Back squat 110 kg × 15'],
+      ['HeaviestWeight', 'Heaviest weight', 'Back squat 120 kg × 5'],
+    ]);
+    // What is left after the collapse, not every mark the server sent.
+    expect(row.moreRecords).toBe(1);
+    expect(new Set(row.records.map((record) => record.key)).size).toBe(2);
   });
 
   it('measures elapsed time on the device clock and dates on the workspace calendar', () => {

@@ -154,9 +154,15 @@
                         } @else {
                           <span class="muted" i18n>Not logged</span>
                         }
-                        @if (set.isRecord) {
-                          <span class="pr-badge" aria-hidden="true" i18n>PR</span>
-                          <span class="tb-visually-hidden" i18n>, personal record</span>
+                        @if (set.record; as record) {
+                          <!-- On a narrow phone the mark goes under the set, never beside it (T12b). -->
+                          <span
+                            class="pr-badge"
+                            aria-hidden="true"
+                            [attr.data-record-kind]="record"
+                            >{{ recordMark(record) }}</span
+                          >
+                          <span class="tb-visually-hidden">, {{ spokenRecord(record) }}</span>
                         }
                         @if (set.isCorrected) {
                           <span class="corrected" data-corrected i18n>Corrected</span>

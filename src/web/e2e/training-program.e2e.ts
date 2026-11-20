@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import type { OwnWorkoutView } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
@@ -262,11 +262,13 @@ const ownFinished = historyItem({
     {
       setPerformanceId: 'own-set-3',
       exerciseName: 'Goblet squat',
+      kind: 'StrongestSet',
       repetitions: 10,
       load: 24,
       unit: 'Kilogram',
-      ruleKey: 'ExactRepsLoad',
-      ruleVersion: 1,
+      estimatedMax: 32,
+      ruleKey: 'StrengthRecords',
+      ruleVersion: 2,
     },
   ],
 });
@@ -941,7 +943,13 @@ test.describe('a start the server refuses', () => {
 // the person's mode, under the tab bar with Training the tab in use.
 
 /** T9a's read of the trainee's finished workout of their own: Goblet squat with a record, then a set left. */
-function ownPast(overrides: { corrected?: number; version?: number } = {}) {
+function ownPast(
+  overrides: {
+    corrected?: number;
+    version?: number;
+    kind?: 'StrongestSet' | 'HeaviestWeight' | 'MostReps';
+  } = {},
+) {
   const logged = (
     id: string,
     position: number,
@@ -1038,11 +1046,17 @@ function ownPast(overrides: { corrected?: number; version?: number } = {}) {
         {
           setPerformanceId: 'own-set-3',
           exerciseName: 'Goblet squat',
+          kind: overrides.kind ?? 'StrongestSet',
           repetitions: 10,
           load: overrides.corrected ?? 24,
           unit: 'Kilogram',
-          ruleKey: 'ExactRepsLoad',
-          ruleVersion: 1,
+          // SetStrength v1: load × (1 + 10 ÷ 30), on a PR alone.
+          estimatedMax:
+            (overrides.kind ?? 'StrongestSet') === 'StrongestSet'
+              ? Math.round(((overrides.corrected ?? 24) * 4000) / 3) / 1000
+              : null,
+          ruleKey: 'StrengthRecords',
+          ruleVersion: 2,
         },
       ],
       finishedProgram: null,
@@ -1133,6 +1147,39 @@ test('at 390px in dark mode and at 200% text a past workout’s page keeps its w
   await axe(page);
   await page.screenshot({
     path: test.info().outputPath('t9c-past-workout-390-200.png'),
+    fullPage: true,
+  });
+});
+
+// The trainee fix plan's T12b: one mark a set, by its kind; on a narrow phone "Heaviest weight" wraps under the
+// set, never beside it, on the past workout's page and in Training's history.
+test('at 320px a set’s mark goes under the set, never beside it (T12b)', async ({ page }) => {
+  await openTraineeTraining(page, 320, 720, {
+    [PAST_ROUTE]: (route: Route) => json(route, 200, ownPast({ kind: 'HeaviestWeight' })),
+  });
+  const history = page.locator('.history-item').first().locator('.records li');
+  await expect(history.locator('.pr-badge')).toHaveText('PR');
+  await expect(history).toHaveAttribute('data-record-kind', 'StrongestSet');
+  const under = async (line: Locator, mark: Locator, set: Locator) => {
+    const [markBox, setBox] = [await mark.boundingBox(), await set.boundingBox()];
+    expect(markBox && setBox).toBeTruthy();
+    // The mark starts below the set's line, at the line's start.
+    expect(markBox!.y).toBeGreaterThanOrEqual(setBox!.y + setBox!.height - 1);
+    const lineBox = await line.boundingBox();
+    expect(markBox!.x).toBeLessThanOrEqual(lineBox!.x + 16);
+  };
+  await under(history, history.locator('.pr-badge'), history.locator('b'));
+
+  await openPastWorkout(page);
+  const marked = page.locator('.set').filter({ has: page.locator('.pr-badge') });
+  await expect(marked).toHaveCount(1);
+  await expect(marked.locator('.pr-badge')).toHaveText('Heaviest weight');
+  await expect(marked.locator('.set-line')).toContainText(', heaviest weight');
+  await under(marked.locator('.set-line'), marked.locator('.pr-badge'), marked.locator('.figures'));
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('t12b-past-workout-320.png'),
     fullPage: true,
   });
 });
