@@ -61,6 +61,9 @@ hours of every row, and review agents half of every row's tokens). A run that en
 its rows are built, or at -MaxSteps, then runs the full backend suite and Vitest itself, with
 no chat waiting on them: what fails is rerun alone once to tell a flake, what fails again goes
 to one fix chat, and the check runs once more after it. -FinalCheck runs only that check.
+The integration tests run in parts of 100 methods, each a new test process with its own test
+PostgreSQL, and the methods a cut or crashed part left run once more (2026-11-20: in one process
+the suite slowed as it ran and missed its 4 hours; in parts it took 2 hours, Vitest 7 minutes more).
 
 .EXAMPLE
 .\scripts\plan-runner.ps1 -DryRun       # what would run next; starts nothing
@@ -479,10 +482,17 @@ if ($Plan -in 'notes', 'trainee') {
 # The run's final check (the owner, 2026-11-10): rows run focused tests only, and when the run ends
 # the runner itself runs the full backend suite and Vitest once, so no chat waits hours on them.
 $finalCheckHours = 4
+# One test process slows as it runs (2026-11-20: a test took about 18 s early and 84 s late, and the
+# integration project missed the 4 hours), so it runs in parts of this many methods, each a new
+# process and test PostgreSQL. A part took 2 to 11 minutes; one that hangs is ended at the part limit.
+$finalCheckPartSize = 100
+$finalCheckPartHours = 1
+# The integration project's namespace: every test under it runs in the parts.
+$integrationTests = 'TB.Gym.Api.IntegrationTests'
 # The backend tests as check.ps1 runs them, in a child PowerShell. Written out as a file; ASCII only.
 $backendTestsScript = @'
 # Written by scripts/plan-runner.ps1 for its final check: the backend tests, as check.ps1 runs them.
-param([string]$Root, [string]$Log, [string]$Results, [string]$Container, [string]$Filter = '', [switch]$NoBuild)
+param([string]$Root, [string]$Log, [string]$Results, [string]$Container, [string]$Filter = '', [switch]$NoBuild, [string]$ListTo = '')
 $ErrorActionPreference = 'Continue'
 Set-Location $Root
 function Write-Log([string]$Text) { $Text | Out-File -FilePath $Log -Append -Encoding utf8 }
@@ -503,6 +513,20 @@ if (-not $NoBuild) {
     $built = $LASTEXITCODE
     Write-Log ('BUILD exit=' + $built)
     if ($built -ne 0) { Write-Log ('END exit=' + $built); exit $built }
+}
+# The integration project's tests by full name, one a line, for the runner to run in parts.
+if ($ListTo) {
+    $listed = 1
+    try {
+        $sdk = (@(& dotnet --version) | Select-Object -Last 1).Trim()
+        $vstest = Join-Path (Split-Path -Parent (Get-Command dotnet).Source) ('sdk\{0}\vstest.console.dll' -f $sdk)
+        $dll = Get-ChildItem -Path 'tests\backend\TB.Gym.Api.IntegrationTests\bin\Release' -Recurse -Filter 'TB.Gym.Api.IntegrationTests.dll' -File |
+            Where-Object { $_.Directory.Name -notin @('ref', 'refint', 'publish') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        & dotnet $vstest $dll.FullName /ListFullyQualifiedTests ('/ListTestsTargetPath:' + $ListTo) *>&1 | Out-File -FilePath $Log -Append -Encoding utf8
+        $listed = $LASTEXITCODE
+    }
+    catch { Write-Log ('LIST-ERROR ' + $_.Exception.Message) }
+    Write-Log ('LIST exit=' + $listed)
 }
 $testArgs = @('test', 'TB.Gym.slnx', '--configuration', 'Release', '--no-build', '--logger', 'console;verbosity=normal',
     '--logger', 'trx', '--results-directory', $Results, '--blame-hang-timeout', '30m', '--blame-hang-dump-type', 'none')
@@ -1237,15 +1261,19 @@ function Invoke-ChildScript([string]$Path, [string]$Arguments, [double]$Hours) {
     return $process.ExitCode
 }
 
-# Every test a TRX file under $Directory reports as not passed (Class.Method, skipped tests aside), and
-# the counts per test project. Read as a stream: the integration TRX holds every test's output (50 MB).
+# Every test a TRX file under $Directory reports as not passed (Class.Method, skipped tests aside), the
+# counts per test project, and every method with a result. Read as a stream: a TRX holds every test's output.
 function Read-TrxResults([string]$Directory) {
     $failed = New-Object System.Collections.Generic.List[string]
     $counts = New-Object System.Collections.Generic.List[string]
-    if (-not (Test-Path $Directory)) { return [pscustomobject]@{ Failed = @(); Counts = @() } }
+    $ran = New-Object 'System.Collections.Generic.HashSet[string]'
+    $passed = 0
+    $total = 0
+    if (-not (Test-Path $Directory)) { return [pscustomobject]@{ Failed = @(); Counts = @(); Ran = $ran; Passed = 0; Total = 0 } }
     foreach ($file in @(Get-ChildItem -Path $Directory -Filter '*.trx' -File)) {
         $methods = @{}
         $failedIds = New-Object System.Collections.Generic.List[object]
+        $resultIds = New-Object System.Collections.Generic.List[string]
         $unitTestId = $null
         $reader = [Xml.XmlReader]::Create($file.FullName)
         try {
@@ -1253,6 +1281,7 @@ function Read-TrxResults([string]$Directory) {
                 if ($reader.NodeType -ne [Xml.XmlNodeType]::Element) { continue }
                 $element = $reader.LocalName
                 if ($element -eq 'UnitTestResult') {
+                    $resultIds.Add($reader.GetAttribute('testId'))
                     if (@('Failed', 'Error', 'Timeout', 'Aborted') -contains $reader.GetAttribute('outcome')) {
                         $failedIds.Add(@($reader.GetAttribute('testId'), $reader.GetAttribute('testName')))
                     }
@@ -1262,23 +1291,30 @@ function Read-TrxResults([string]$Directory) {
                     $methods[$unitTestId] = '{0}.{1}' -f $reader.GetAttribute('className'), $reader.GetAttribute('name')
                 }
                 elseif ($element -eq 'Counters') {
-                    $counts.Add(('{0} of {1} passed' -f $reader.GetAttribute('passed'), $reader.GetAttribute('total')))
+                    # A test project the filter left empty reports 0 of 0: no count to show.
+                    if ([int]$reader.GetAttribute('total') -gt 0) {
+                        $counts.Add(('{0} of {1} passed' -f $reader.GetAttribute('passed'), $reader.GetAttribute('total')))
+                    }
+                    $passed += [int]$reader.GetAttribute('passed')
+                    $total += [int]$reader.GetAttribute('total')
                 }
             }
         }
         catch { $counts.Add(('{0} could not be read: {1}' -f $file.Name, $_.Exception.Message)) }
         finally { $reader.Dispose() }
+        foreach ($id in $resultIds) { if ($id -and $methods.ContainsKey($id)) { [void]$ran.Add($methods[$id]) } }
         foreach ($pair in $failedIds) {
             $testName = $methods[$pair[0]]
             if (-not $testName) { $testName = $pair[1] }
             if (-not $failed.Contains($testName)) { $failed.Add($testName) }
         }
     }
-    return [pscustomobject]@{ Failed = $failed.ToArray(); Counts = $counts.ToArray() }
+    return [pscustomobject]@{ Failed = $failed.ToArray(); Counts = $counts.ToArray(); Ran = $ran; Passed = $passed; Total = $total }
 }
 
-# The backend tests in a child PowerShell: the whole suite, or only -Filter on the last build.
-function Invoke-BackendTests([string]$Base, [string]$Filter = '', [switch]$NoBuild) {
+# The backend tests in a child PowerShell: the whole suite, or only -Filter on the last build. -ListTo
+# also writes the integration project's tests by full name to that file, after the build.
+function Invoke-BackendTests([string]$Base, [string]$Filter = '', [switch]$NoBuild, [double]$Hours = $finalCheckHours, [string]$ListTo = '') {
     $path = $Base + '.ps1'
     $log = $Base + '.log'
     $results = $Base + '-trx'
@@ -1286,14 +1322,124 @@ function Invoke-BackendTests([string]$Base, [string]$Filter = '', [switch]$NoBui
     $arguments = '-Root "{0}" -Log "{1}" -Results "{2}" -Container tbgym-test-postgres-runner' -f $repositoryRoot, $log, $results
     if ($Filter) { $arguments += ' -Filter "{0}"' -f $Filter }
     if ($NoBuild) { $arguments += ' -NoBuild' }
-    $exit = Invoke-ChildScript $path $arguments $finalCheckHours
+    if ($ListTo) { $arguments += ' -ListTo "{0}"' -f $ListTo }
+    $exit = Invoke-ChildScript $path $arguments $Hours
     $text = ''
     if (Test-Path $log) { $text = ([IO.File]::ReadAllText($log)).Replace([string][char]0, '') }
     $trx = Read-TrxResults $results
     $buildFailed = $text -match '(?m)^BUILD exit=[1-9]'
     # A run that never got to its tests (Docker, the container, a kill) is not the code's failure.
     $ran = ($null -ne $exit) -and ($buildFailed -or @($trx.Counts).Count -gt 0) -and $text -notmatch '(?m)^RUNNER-ERROR '
-    return [pscustomobject]@{ Exit = $exit; Ran = $ran; BuildFailed = $buildFailed; Failed = @($trx.Failed); Counts = @($trx.Counts); Log = $log }
+    return [pscustomobject]@{ Exit = $exit; Ran = $ran; BuildFailed = $buildFailed; Failed = @($trx.Failed); Counts = @($trx.Counts); Log = $log; Methods = $trx.Ran; Passed = $trx.Passed; Total = $trx.Total }
+}
+
+# Lists of at most $Size test names whose filter stays under $MaxChars characters (a command line holds 32,767).
+function Split-TestParts([string[]]$Names, [int]$Size = $finalCheckPartSize, [int]$MaxChars = 16000) {
+    $parts = New-Object System.Collections.Generic.List[object]
+    $part = New-Object System.Collections.Generic.List[string]
+    $chars = 0
+    foreach ($name in $Names) {
+        $length = ('FullyQualifiedName~' + $name).Length + 1
+        if ($part.Count -gt 0 -and ($part.Count -ge $Size -or $chars + $length -gt $MaxChars)) {
+            $parts.Add($part.ToArray())
+            $part = New-Object System.Collections.Generic.List[string]
+            $chars = 0
+        }
+        $part.Add($name)
+        $chars += $length
+    }
+    if ($part.Count -gt 0) { $parts.Add($part.ToArray()) }
+    return , $parts.ToArray()
+}
+
+# The integration methods $Names in parts, each a new test process and test PostgreSQL; the methods a
+# cut or crashed part left run once more. Stops at the STOP file, at $Until or when Docker is gone.
+function Invoke-IntegrationParts([string]$Directory, [string[]]$Names, [datetime]$Until) {
+    [IO.Directory]::CreateDirectory($Directory) | Out-Null
+    $failed = New-Object System.Collections.Generic.List[string]
+    $logs = New-Object System.Collections.Generic.List[string]
+    $ranAll = New-Object 'System.Collections.Generic.HashSet[string]'
+    $passed = 0
+    $total = 0
+    $number = 0
+    $oddExit = $null
+    $stopped = ''
+    $left = @($Names)
+    for ($round = 1; $round -le 2 -and $left.Count -gt 0 -and -not $stopped; $round++) {
+        $parts = Split-TestParts $left
+        $index = 0
+        foreach ($part in $parts) {
+            $index++
+            if (Test-Path $stopFile) { $stopped = 'the STOP file'; break }
+            if ((Get-Date) -gt $Until) { $stopped = ('the {0}-hour limit' -f $finalCheckHours); break }
+            if (-not (Confirm-Docker)) { $stopped = 'Docker stopped answering'; break }
+            $number++
+            $started = Get-Date
+            $hours = [Math]::Min($finalCheckPartHours, ($Until - $started).TotalHours)
+            $filter = ($part | ForEach-Object { 'FullyQualifiedName~' + $_ }) -join '|'
+            $run = Invoke-BackendTests (Join-Path $Directory ('part-{0:00}' -f $number)) -Filter $filter -NoBuild -Hours $hours
+            foreach ($name in $run.Methods) { [void]$ranAll.Add($name) }
+            $passed += $run.Passed
+            $total += $run.Total
+            foreach ($test in $run.Failed) { if (-not $failed.Contains($test)) { $failed.Add($test) } }
+            $missing = @($part | Where-Object { -not $ranAll.Contains($_) }).Count
+            if (@($run.Failed).Count -gt 0 -or $missing -gt 0) { $logs.Add($run.Log) }
+            # A part that exits non-zero with every test run and none failed is the old "no failed test" case.
+            if ($run.Ran -and $null -ne $run.Exit -and $run.Exit -ne 0 -and @($run.Failed).Count -eq 0 -and $missing -eq 0 -and $null -eq $oddExit) {
+                $oddExit = $run.Exit
+                $logs.Add($run.Log)
+            }
+            $what = 'part {0} of {1}' -f $index, $parts.Count
+            if ($round -gt 1) { $what = 'rerun {0} of {1}, the methods earlier parts left' -f $index, $parts.Count }
+            $more = ''
+            if (@($run.Failed).Count -gt 0) { $more += '; failed: ' + (@($run.Failed) -join ', ') }
+            if ($missing -gt 0) { $more += ('; {0} of its {1} methods have no result ({2})' -f $missing, $part.Count, $(if ($null -eq $run.Exit) { 'cut short' } else { 'exit ' + $run.Exit })) }
+            Write-Note ('Final check, integration {0}: {1} of {2} passed in {3:0} min{4}.' -f $what, $run.Passed, $run.Total, ((Get-Date) - $started).TotalMinutes, $more)
+        }
+        $left = @($Names | Where-Object { -not $ranAll.Contains($_) })
+    }
+    return [pscustomobject]@{ Failed = $failed.ToArray(); Logs = $logs.ToArray(); Passed = $passed; Total = $total; Parts = $number; Left = $left; Stopped = $stopped; OddExit = $oddExit }
+}
+
+# The whole backend suite (2026-11-20): the build and every test outside the integration project in one
+# process (they take seconds), then the integration project in parts (Invoke-IntegrationParts). In one
+# process the integration project slowed as it ran (a test took 18 s early and 84 s late) and missed the
+# $finalCheckHours limit, which now covers the whole of it.
+function Invoke-BackendSuite([string]$Base) {
+    $until = (Get-Date).AddHours($finalCheckHours)
+    $listFile = $Base + '-tests.txt'
+    $first = Invoke-BackendTests $Base -Filter ('FullyQualifiedName!~' + $integrationTests + '.') -ListTo $listFile -Hours $finalCheckPartHours
+    $suite = [pscustomobject]@{ Exit = $first.Exit; Ran = $first.Ran; BuildFailed = $first.BuildFailed; Failed = @($first.Failed); Counts = @($first.Counts); Log = $first.Log; Logs = @($first.Log); Notes = @() }
+    if (-not $first.Ran -or $first.BuildFailed) { return $suite }
+    $names = @()
+    if (Test-Path $listFile) {
+        $names = @([IO.File]::ReadAllLines($listFile) | ForEach-Object { $_.Trim() } | Where-Object { $_.StartsWith($integrationTests + '.') } | Select-Object -Unique)
+    }
+    if ($names.Count -eq 0) {
+        $suite.Ran = $false
+        $suite.Notes = @('The integration tests could not be listed (vstest.console /ListFullyQualifiedTests); read ' + $first.Log)
+        return $suite
+    }
+    Write-Note ('Final check: built; outside the integration project {0}; its {1} methods follow in parts of {2}.' -f ($first.Counts -join ', '), $names.Count, $finalCheckPartSize)
+    $parts = Invoke-IntegrationParts ($Base + '-parts') $names $until
+    $failed = @(@($first.Failed) + @($parts.Failed) | Select-Object -Unique)
+    $suite.Failed = $failed
+    $suite.Counts = @($first.Counts)
+    if ($parts.Parts -gt 0) { $suite.Counts += ('{0} of {1} passed in {2} parts' -f $parts.Passed, $parts.Total, $parts.Parts) }
+    $suite.Logs = @($first.Log) + @($parts.Logs)
+    if ($failed.Count -gt 0) { $suite.Exit = 1 }
+    elseif ($first.Exit -ne 0) { $suite.Exit = $first.Exit }
+    elseif ($null -ne $parts.OddExit) { $suite.Exit = $parts.OddExit }
+    else { $suite.Exit = 0 }
+    if (@($parts.Left).Count -gt 0) {
+        $why = $parts.Stopped
+        if (-not $why) { $why = 'two tries' }
+        $suite.Ran = $false
+        $suite.Exit = $null
+        $suite.Notes = @(('{0} of the {1} integration methods have no result ({2}); ran before that: {3}' -f @($parts.Left).Count, $names.Count, $why, ($suite.Counts -join ', ')))
+        if ($failed.Count -gt 0) { $suite.Notes += ('Failed by then: ' + ($failed -join ', ')) }
+    }
+    return $suite
 }
 
 function Invoke-Vitest([string]$Base) {
@@ -1303,7 +1449,9 @@ function Invoke-Vitest([string]$Base) {
     $exit = Invoke-ChildScript $path ('-Root "{0}" -Log "{1}"' -f $repositoryRoot, $log) 1
     $counts = ''
     if (Test-Path $log) {
-        $counts = (@([IO.File]::ReadAllText($log) -split "`r?`n" | Where-Object { $_ -match '^\s*(Test Files|Tests)\s' } | ForEach-Object { $_.Trim() }) -join '; ')
+        # Vitest colours its totals even into a file, so the colour codes go before the match.
+        $plain = [IO.File]::ReadAllText($log) -replace '\x1b\[[0-9;]*[A-Za-z]', ''
+        $counts = (@($plain -split "`r?`n" | Where-Object { $_ -match '^\s*(Test Files|Tests)\s' } | ForEach-Object { ($_.Trim() -replace '\s+', ' ') }) -join '; ')
     }
     return [pscustomobject]@{ Exit = $exit; Counts = $counts; Log = $log }
 }
@@ -1334,10 +1482,11 @@ function Invoke-FinalPass([string]$Base) {
     $lines = New-Object System.Collections.Generic.List[string]
     $failures = New-Object System.Collections.Generic.List[string]
     $logs = New-Object System.Collections.Generic.List[string]
-    $suite = Invoke-BackendTests ($Base + '-backend')
-    $logs.Add($suite.Log)
+    $suite = Invoke-BackendSuite ($Base + '-backend')
+    foreach ($suiteLog in $suite.Logs) { $logs.Add($suiteLog) }
     if (-not $suite.Ran) {
-        $lines.Add(('- Backend suite: did not run to the end (exit {0}); read {1}' -f $suite.Exit, $suite.Log))
+        $lines.Add(('- Backend suite: did not run to the end ({0}); read {1}' -f $(if ($null -eq $suite.Exit) { 'cut short' } else { 'exit ' + $suite.Exit }), $suite.Log))
+        foreach ($note in $suite.Notes) { $lines.Add('- ' + $note) }
         return [pscustomobject]@{ Failures = @(); Lines = $lines.ToArray(); Logs = $logs.ToArray(); Broken = $true }
     }
     if ($suite.BuildFailed) {
@@ -1391,7 +1540,7 @@ function Invoke-FinalCheck([string]$RunStart) {
     if (-not $outcome) {
         $started = Get-Date
         $base = Join-Path $logDir ('{0:yyyyMMdd-HHmm}-final-check' -f $started)
-        Write-Note ('Final check on {0}: the full backend suite, then Vitest (about 2 hours). Logs: {1}-*' -f $head, $base)
+        Write-Note ('Final check on {0}: the full backend suite, its integration tests in parts, then Vitest (about 2 hours). Logs: {1}-*' -f $head, $base)
         $pass = Invoke-FinalPass $base
         $lines.Add(('- {0:yyyy-MM-dd HH:mm} to {1:HH:mm} on {2}' -f $started, (Get-Date), $head))
         foreach ($line in $pass.Lines) { $lines.Add($line) }
