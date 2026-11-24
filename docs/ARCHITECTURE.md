@@ -772,7 +772,19 @@ queries (at most eight open blocks, then the published week numbers of the ones 
 feed the pure `TodayCoveragePolicy`, only when a client has an open block. The client shell has no
 top bar: bottom tabs after `<main>`, hidden per feature only for `NoEntitlement` from
 `GET /api/client-access/me` (`ClientAccessStore`, presentation only), and workspace switching and
-sign-out on `/me` through the same `SessionActions` the coach shell uses. Today reads training,
+sign-out on `/me` through the same `SessionActions` the coach shell uses. Since UI plan R7.1b the tabs are
+a floating dock: the host stays the sticky last row of the page's column, see-through and taking no taps,
+the night dock inset inside it; its places wait for the plan's answer (all five after 1.5 s or a failure),
+and unread is a dot whose count is in words. Since R7.1c its Messages place shows the coach (initials over
+the first name) where Messaging is open and `GET /api/client-profile/me/coach` names one; that read is one
+shared `ClientCoachStore` (core/client-self) for the dock and the six pages that name the coach, kept per
+space and session, read again after a minute away or on Try again, and never asked by the dock for a trainee
+who trains on their own. Since R7.2a the client's day is kept in one place, `ClientDayStore`
+(core/client-day, with the card's own decision `trainingCard` moved beside it), per space and session and
+never on the device: on Today the page hands it what its card draws and it reads nothing; elsewhere, once
+the dock asks, it reads the day and upcoming reads itself, again after the player, a write that changes the
+day (the player, a start or removal elsewhere, a program started) or by Today's quiet rules, and its
+"today" is always the server's `localDate`. Today reads training,
 nutrition, check-ins and the latest conversation independently, each with its own retry and tenant
 scope. No schema, write contract or invariant changed.
 
@@ -1231,6 +1243,10 @@ its form, submits before the app is live or names a field.
 
 Audit A13a (WEB-5, UIQ-7, WEB-4, WEB-14, WEB-15, WEB-13, UIQ-23) keeps the first download under the
 `initial` budget of 520 kB, which is now a build error (510 kB warns; 501.5 kB after A13a, from 579.2).
+The client's bottom bar is a file of its own since UI plan R7.1a (513.89 kB after it, from 518.79): App
+draws `<app-client-tabs>` in a deferred block whose stand-in is the bar's empty frame, and nothing that
+starts with the app may name `ClientTabs` outside that block's `imports`, nor import
+`shell/client-navigation` or `core/access/client-access.store`.
 `ApiClient` imports nothing from a feature at run time: a read only a feature shows returns the server's
 own type, and the feature maps it with its own models (in the page, or in a feature API service such as
 `ProgressEntriesApi`), so those models and their `$localize` words load with their lazy chunk; the core
@@ -1271,7 +1287,7 @@ kept while a name or a date is read (Today's date and coach, Me's coach card, th
 client's Messages starts as their one thread. `LaunchShellHint` (`shell/launch-shell.ts`) remembers on the
 device which shell was last drawn, `coach` or `client`: never a credential, it grants nothing and is
 forgotten once nobody is signed in. The launch screen draws that shell's empty frame (the sidebar and top
-bar, or the client's tabs) while the session is checked, and the app asks for the serif the signed-in pages
+bar, or the client's dock as its empty night ground, the same box the dock takes) while the session is checked, and the app asks for the serif the signed-in pages
 greet with as soon as the shell is known, so their words do not reflow when it lands.
 
 Audit A13c (WEA-14): the program builder, Edit weeks and the meal-plan builder never read their library
@@ -2104,8 +2120,11 @@ offline (NCM-14). The read cursor moves when a thread is loaded and shown, and w
 live in the open thread of a shown tab while the reader is at its newest message; otherwise it waits
 until they scroll to it or come back to the tab, and the badge, the row and the thread's status say
 the same (NCM-4, MSG-009). A live list refresh never clears a refused send's sentence (VER3A-NEW-1),
-and a stale-version 409 re-reads the message and retries once only while it is unchanged (NCM-12). `ClientTabs` publishes its
-height as `--tb-client-tabs-block-size` so the composer can pin above the tab bar. `CoachShell`
+and a stale-version 409 re-reads the message and retries once only while it is unchanged (NCM-12). The client's dock publishes its
+host's height (the dock, the gap under it and the safe area) as `--tb-client-tabs-block-size`
+(`shell/client-tabs-block-size.ts`, carried by the dock and by its empty frame), so the composer can pin
+above it; while pinned the composer, like the check-in review's bar, draws the page's tone from its foot to
+the window's foot, so nothing of the page shows under the dock. `CoachShell`
 publishes its top bar the same way (`--tb-topbar-block-size`), so on a phone the thread header
 sticks below it; the client's check-in review pins its send bar above the tab bar the same way.
 

@@ -1,112 +1,236 @@
-// Client bottom navigation (339:2142). Sticky at the bottom of the viewport rather than fixed: it
-// keeps its own place at the end of the page, so enlarged or translated labels can make it taller
-// without the last row of any page ending up underneath it.
+// The client's bar (UI plan R7.1b, §5 M0 "The dock"; the drawing docs/design/r7-dock.html). The host
+// stays the sticky last row of the page's column, as wide as the window: it keeps its own place at
+// the end of the page, so enlarged or translated labels can make it taller without the last row of
+// any page ending up underneath it, and the height it publishes (the dock, the gap under it and the
+// safe area) keeps serving the pinned parts above it. It is see-through and takes no taps; it holds
+// the margins, and the dock inside it takes the taps. Never position: fixed.
 :host {
-  display: block;
+  display: flow-root;
   inset-block-end: 0;
+  padding-block-end: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding-inline: 12px;
+  pointer-events: none;
   position: sticky;
   z-index: 20;
 }
 
+// The dock: the coaching space's own tones, which do not follow the person's light or dark mode, so
+// no mode alias (--color-*, --tb-ink, --tb-muted, --tb-surface, --tb-line, --tb-focus,
+// --tb-accent-ink) is read in here. In dark mode the ground is about as dark as the page, and the
+// hairline is what shows its edge.
 .client-tabs {
-  background-color: var(--color-surface);
-  border-block-start: 1px solid var(--color-border-subtle);
-  padding-block: var(--space-8) calc(var(--space-8) + env(safe-area-inset-bottom));
-  padding-inline: var(--space-16);
+  align-items: center;
+  background-color: var(--tb-night);
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand-muted) 28%, transparent);
+  border-radius: 24px;
+  box-sizing: border-box;
+  color: var(--tb-on-brand-muted);
+  display: flex;
+  margin-inline: auto;
+  // A laptop shows a phone-wide dock at the window's foot.
+  max-inline-size: 26rem;
+  // Grows with its labels.
+  min-block-size: 66px;
+  padding-inline: 6px;
+  pointer-events: auto;
 }
 
-// Equal tabs while they fit; with enlarged or long labels a tab never shrinks below its label, so
-// the row wraps instead of breaking a word ("Toda/y") or scrolling sideways.
+// Equal places while they fit; with enlarged or long labels a place never shrinks below its label, so
+// the row wraps instead of cutting a word or scrolling sideways.
 ul {
+  align-items: center;
   display: flex;
+  flex: 1 1 0;
   flex-wrap: wrap;
   list-style: none;
-  margin: 0 auto;
-  max-inline-size: var(--content-width-720);
+  margin: 0;
+  min-inline-size: 0;
   padding: 0;
 }
 
 li {
+  display: flex;
   flex: 1 1 0;
   min-inline-size: max-content;
 }
 
+// A place: a 24 px drawing over its label, then the room of the current place's bar.
 .tab {
   align-items: center;
+  border-radius: 16px;
   box-sizing: border-box;
-  color: var(--color-text-secondary);
+  color: inherit;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-4);
   justify-content: center;
-  min-block-size: 56px;
-  padding: var(--space-4) 2px var(--space-8);
+  min-block-size: 52px;
+  min-inline-size: 48px;
+  padding: 2px;
   position: relative;
   text-align: center;
   text-decoration: none;
 }
 
 .tab:hover {
-  color: var(--color-text-primary);
+  color: var(--tb-on-brand-soft);
 }
 
-// Selection is the bar, the weight and the colour together, never the colour alone.
+// Every place keeps the bar's room, so nothing shifts when the current place changes.
+.tab::after {
+  block-size: 3px;
+  border-radius: 2px;
+  content: '';
+  flex: none;
+  inline-size: 16px;
+}
+
+// The current place is the label, its weight and the bar together, never the colour alone.
 .tab.selected {
-  color: var(--color-accent);
+  color: var(--tb-on-brand);
   font-weight: var(--font-weight-strong);
 }
 
-.tab.selected::before {
-  background-color: currentColor;
-  block-size: 2px;
-  content: '';
-  inset-block-start: 0;
-  inset-inline: 0;
-  position: absolute;
+.tab.selected::after {
+  background-color: var(--tb-accent);
 }
 
-// Tabs touch each other and the screen edge, so the ring is drawn inside the tab.
+// Places touch each other, so the ring is drawn inside the place, in the dock's own light tone.
 .tab:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-accent);
-  outline-offset: calc(-1 * var(--focus-ring-width));
+  outline: 3px solid var(--tb-on-brand);
+  outline-offset: -3px;
+}
+
+.glyph,
+.drawing {
+  block-size: 24px;
+  display: block;
+  flex: none;
+  inline-size: 24px;
 }
 
 .glyph {
-  display: inline-flex;
   position: relative;
 }
 
+// A mark on the night ground: the accent holds 3.8:1 there for any colour a coach can pick, enough
+// for a mark and never used for text.
+.acc-fill {
+  fill: var(--tb-accent);
+}
+
+.acc-line {
+  stroke: var(--tb-accent);
+}
+
 .label {
+  align-items: center;
+  display: inline-flex;
+  flex-direction: column;
   font-size: var(--text-metadata-size);
   line-height: var(--text-metadata-line-height);
   white-space: nowrap;
 }
 
-// The unread count, pinned to the icon's inline-end top corner. The number is announced in words.
-.count {
-  background-color: var(--color-accent);
-  border: 1px solid var(--color-surface);
-  border-radius: var(--radius-full);
-  box-sizing: border-box;
-  color: var(--color-on-accent);
-  font-size: var(--text-metadata-size);
-  font-variant-numeric: tabular-nums;
+// The label keeps the width of its heavier, current self. Hidden, it is in neither the picture nor
+// the name a screen reader hears.
+.label::after {
+  block-size: 0;
+  content: attr(data-text);
   font-weight: var(--font-weight-strong);
-  inset-block-start: -8px;
-  inset-inline-end: -10px;
-  line-height: var(--text-metadata-line-height);
-  min-inline-size: 18px;
-  padding-inline: var(--space-4);
+  overflow: hidden;
+  visibility: hidden;
+}
+
+// Unread: a 10 px dot with a 2 px night edge on the Messages drawing. The number is in the words a
+// screen reader hears.
+.dot {
+  background-color: var(--tb-accent);
+  block-size: 10px;
+  border: 2px solid var(--tb-night);
+  border-radius: 50%;
+  box-sizing: content-box;
+  inline-size: 10px;
+  inset-block-start: -3px;
+  inset-inline-end: -4px;
   position: absolute;
-  text-align: center;
+}
+
+// The coach's place (UI plan R7.1c): a 24 px disc with the initials, a mark rather than a label, over
+// the first word of the name, on one line, in its own direction, cut at the place's width and never
+// widening it.
+.disc {
+  align-items: center;
+  background-color: var(--tb-on-brand-soft);
+  block-size: 24px;
+  border-radius: 50%;
+  color: var(--tb-brand);
+  display: flex;
+  font-size: 9.5px;
+  font-weight: var(--font-weight-strong);
+  inline-size: 24px;
+  justify-content: center;
+  line-height: 1;
+}
+
+li:has(.name) {
+  min-inline-size: 48px;
+}
+
+.name {
+  display: block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name::after {
+  content: none;
+}
+
+// While the coach is read the place keeps its shape: a disc and a line.
+.disc.wait,
+.line {
+  background-color: color-mix(in srgb, var(--tb-on-brand-muted) 28%, transparent);
+}
+
+.line {
+  block-size: 6px;
+  border-radius: 3px;
+  inline-size: 28px;
+  margin-block: calc(var(--text-metadata-line-height) / 2 - 3px);
 }
 
 @media (forced-colors: active) {
-  .tab.selected::before {
-    background-color: Highlight;
+  .client-tabs {
+    border-color: CanvasText;
   }
 
-  .count {
-    border-color: CanvasText;
+  // Its fill is gone: the edge keeps the disc.
+  .disc {
+    border: 1px solid;
+  }
+
+  .tab.selected::after,
+  .dot {
+    background-color: Highlight;
+    border-color: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .acc-fill {
+    fill: currentColor;
+  }
+
+  .acc-line {
+    stroke: currentColor;
+  }
+}
+
+// The dock is not printed.
+@media print {
+  :host {
+    display: none;
   }
 }

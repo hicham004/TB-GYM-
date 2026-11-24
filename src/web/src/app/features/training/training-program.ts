@@ -18,6 +18,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientCoachStore } from '../../core/client-self/client-coach.store';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
@@ -106,6 +108,10 @@ const HISTORY_PREVIEW = 4;
 export class TrainingProgram extends GuardedSheets {
   private readonly api = inject(ApiClient);
   private readonly self = inject(ClientSelfStore);
+  /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
+  private readonly days = inject(ClientDayStore);
+  /** The coach, read once for every client page that names them and the dock (UI plan R7.1c). */
+  private readonly coaches = inject(ClientCoachStore);
   private readonly ownApi = inject(OwnWorkoutApi);
   private readonly access = inject(ClientAccessStore);
   private readonly tenants = inject(TenantStore);
@@ -457,6 +463,7 @@ export class TrainingProgram extends GuardedSheets {
       try {
         await owner.wait(this.csrf.refresh());
         await owner.wait(firstValueFrom(this.api.startMyWorkout(session.sessionId)));
+        this.days.changed();
         await this.router.navigate(['/training/today'], {
           queryParams: { sessionId: session.sessionId },
         });
@@ -562,7 +569,7 @@ export class TrainingProgram extends GuardedSheets {
       return { profile: voice === 'client' ? 'coached' : voice, waiting: false };
     }
     try {
-      await firstValueFrom(this.api.getOwnCoach());
+      await this.coaches.read();
       return { profile: 'max', waiting: false };
     } catch (error) {
       return {
@@ -617,6 +624,7 @@ export class TrainingProgram extends GuardedSheets {
       try {
         await owner.wait(this.csrf.refresh());
         const view = await owner.wait(firstValueFrom(start()));
+        this.days.changed();
         await this.router.navigate(['/training/today'], {
           queryParams: { sessionId: view.workoutExecutionId },
         });

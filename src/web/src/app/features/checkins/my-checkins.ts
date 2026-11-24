@@ -13,6 +13,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
+import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, featureAccessReason } from '../../core/api/api-error';
 import type { CheckInAssignmentListItem, CheckInResponseDetail } from '../../core/api/generated';
@@ -55,6 +56,8 @@ const SENT_PREVIEW = 3;
 })
 export class MyCheckIns {
   private readonly api = inject(ApiClient);
+  /** The coach, read once for every client page that names them and the dock (UI plan R7.1c). */
+  private readonly coaches = inject(ClientCoachStore);
   private readonly tenants = inject(TenantStore);
   private readonly access = inject(ClientAccessStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
@@ -209,7 +212,7 @@ export class MyCheckIns {
       const [detail, coach] = await owner.wait(
         Promise.allSettled([
           firstValueFrom(this.api.getOwnCheckInResponse(next.assignment.id)),
-          firstValueFrom(this.api.getOwnCoach()),
+          this.coaches.read(),
         ]),
       );
       this.nextDetail.set(detail.status === 'fulfilled' ? detail.value : null);

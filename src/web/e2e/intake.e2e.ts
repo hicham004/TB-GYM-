@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import type { CoachClientDetails, ClientSelfProfile } from '../src/app/core/api/api.models';
+import { personFacing } from './axe-target-size';
 import {
   COACH_USER_ID,
   coachView,
@@ -165,12 +166,16 @@ async function openMyProfile(
 const pageLede = (page: Page) => page.locator('app-client-profile-page header .lede');
 const stepLede = (page: Page) => page.locator('app-intake-steps .lede');
 
+/**
+ * Axe on the whole page. A target the client's dock covers at the first scroll is judged where a
+ * person reaches it, scrolled into view (`personFacing`, audit CLIENT-7), as the other client pages are.
+ */
 async function axe(page: Page) {
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
   expect(
-    result.violations.map(
+    (await personFacing(page, result.violations)).map(
       (violation) =>
         `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
     ),

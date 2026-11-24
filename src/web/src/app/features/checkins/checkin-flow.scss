@@ -125,10 +125,24 @@ p {
   position: sticky;
   z-index: 4;
 }
+// While pinned, the page's tone runs from the actions' foot to the window's foot, so nothing of the
+// answers shows beside or under the client's dock (UI plan R7.1b); never the card's white.
+.step-actions.pinned::after {
+  background: var(--tb-bg);
+  block-size: var(--tb-client-tabs-block-size, 0px);
+  content: '';
+  inset-block-start: 100%;
+  inset-inline: 0;
+  pointer-events: none;
+  position: absolute;
+}
 // A short window (a phone on its side) cannot spare the room, so the actions scroll with the answers.
 @media (max-height: 32rem) {
   .step-actions.pinned {
     position: static;
+  }
+  .step-actions.pinned::after {
+    content: none;
   }
 }
 .send-meta {

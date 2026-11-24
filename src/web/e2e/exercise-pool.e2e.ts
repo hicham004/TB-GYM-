@@ -41,6 +41,7 @@ import {
 import {
   expect,
   expectNoHorizontalOverflow,
+  pastTheEdge,
   json,
   mockSession,
   SIGNED_IN_USER,
@@ -472,27 +473,6 @@ function askedFor(media: readonly MediaRequest[], assetId: string): MediaRequest
   return media.filter(
     (request) => request.assetIds?.includes(assetId) || request.path.includes(`/${assetId}/`),
   );
-}
-
-/**
- * What `selector` finds that runs past the screen's sides or past its own box. At 200% text a
- * control wraps or grows; it never pushes anything off the screen (WCAG 1.4.10).
- */
-function pastTheEdge(page: Page, selector: string): Promise<string[]> {
-  return page.evaluate((selector) => {
-    const width = document.documentElement.clientWidth;
-    return [...document.querySelectorAll<HTMLElement>(selector)]
-      .filter((element) => {
-        const box = element.getBoundingClientRect();
-        return (
-          box.left < -1 || box.right > width + 1 || element.scrollWidth > element.clientWidth + 1
-        );
-      })
-      .map(
-        (element) =>
-          `${element.tagName.toLowerCase()}.${element.className} "${element.textContent?.trim().slice(0, 40)}"`,
-      );
-  }, selector);
 }
 
 /** How light an element's own background is, 0 for black to 1 for white, read through a canvas. */

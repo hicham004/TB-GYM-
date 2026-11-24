@@ -1,4 +1,5 @@
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
+import { ClientDayStore, type PlayerWord } from '../../core/client-day/client-day.store';
 import { DatePipe, DecimalPipe, formatDate, formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -305,6 +306,10 @@ export class TodayTraining implements HoldsUnsavedWork {
   private readonly maxOwnNoteHint = $localize`Your coach isn’t told about notes on your own workouts.`;
 
   protected readonly day = signal<ClientTrainingDayResult | null>(null);
+  /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
+  private readonly days = inject(ClientDayStore);
+  /** What the player last told the day's store of each workout, by address. */
+  private readonly toldDays = new Map<string, PlayerWord>();
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -500,6 +505,53 @@ export class TodayTraining implements HoldsUnsavedWork {
   });
 
   constructor() {
+    // The player tells the day's store what it knows as it happens (UI plan R7.2a): a start and sets
+    // logged at once; a finish or a discard, after which the day is read again. Only a change is told: a
+    // workout already finished when the player opened is in the day's reads, and a set logged in one
+    // workout tells nothing of the others.
+    effect(() => {
+      const day = this.day();
+      // No day: the page is reading it, or its space or session ended. Nothing there was discarded.
+      if (day === null) {
+        this.toldDays.clear();
+        return;
+      }
+      const seen = new Set<string>();
+      for (const workout of day.workouts) {
+        const own = this.isOwn(workout);
+        const address = own ? workout.workoutExecutionId : workout.sessionId;
+        if (!address || workout.status === null) continue;
+        seen.add(address);
+        const sets = workout.exercises.flatMap((exercise) => exercise.sets);
+        const word: PlayerWord = {
+          localDate: day.localDate,
+          sessionId: address,
+          own,
+          status:
+            workout.status === 'InProgress' || workout.status === 'Completed'
+              ? workout.status
+              : 'Discarded',
+          setsLogged: sets.filter((set) => set.isCompleted).length,
+          sets: sets.length,
+        };
+        const told = this.toldDays.get(address);
+        this.toldDays.set(address, word);
+        const nothingNew =
+          told === undefined
+            ? word.status !== 'InProgress'
+            : told.status === word.status &&
+              told.setsLogged === word.setsLogged &&
+              told.sets === word.sets;
+        if (!nothingNew) this.days.fromPlayer(word);
+      }
+      // A workout the player told of as started and no longer holds was discarded.
+      for (const [address, told] of [...this.toldDays]) {
+        if (seen.has(address)) continue;
+        this.toldDays.delete(address);
+        if (told.status === 'InProgress')
+          this.days.fromPlayer({ ...told, status: 'Discarded', setsLogged: 0, sets: 0 });
+      }
+    });
     const unregister = inject(UnsavedWork).register(this);
     this.destroyRef.onDestroy(unregister);
     this.timerHandle = setInterval(() => this.now.set(Date.now()), 1000);

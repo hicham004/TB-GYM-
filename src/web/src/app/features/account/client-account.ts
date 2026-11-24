@@ -13,9 +13,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import type { BodyweightUnit } from '../../core/api/api.models';
@@ -76,6 +76,8 @@ interface Behind<T> {
 export class ClientAccount {
   private readonly api = inject(ApiClient);
   private readonly self = inject(ClientSelfStore);
+  /** The coach, read once for every client page that names them and the dock (UI plan R7.1c). */
+  private readonly coaches = inject(ClientCoachStore);
   /** The open space's logo and mark, as Today shows them (V3). */
   protected readonly brand = inject(WorkspaceBrandStore);
   private readonly access = inject(ClientAccessStore);
@@ -256,14 +258,12 @@ export class ClientAccount {
           if (owner.current) this.selfDirected.set(true);
           return;
         }
-        const coach = await owner
-          .wait(firstValueFrom(this.api.getOwnCoach()))
-          .catch((error: unknown) => {
-            if (owner.current && error instanceof HttpErrorResponse && error.status === 404) {
-              this.waitingForCoach.set(true);
-            }
-            throw error;
-          });
+        const coach = await owner.wait(this.coaches.read()).catch((error: unknown) => {
+          if (owner.current && error instanceof HttpErrorResponse && error.status === 404) {
+            this.waitingForCoach.set(true);
+          }
+          throw error;
+        });
         if (owner.current) {
           this.coachName.set(coach.name);
           this.coachFounding.set(coach.foundingCoach === true);

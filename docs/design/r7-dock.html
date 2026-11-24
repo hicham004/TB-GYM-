@@ -1,0 +1,1537 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-mode="light">
+<head>
+<meta charset="utf-8">
+<!--
+  docs/design/r7-dock.html: the drawing for docs/UI-REDESIGN-PLAN.md rows R7.1a to R7.3
+  (2026-11-24). The client's floating dock and the plate, one example for each look that plan
+  section 5 "M0" names, drawn with the app's own faces and TB Gym's own token values. It
+  opens by itself: no network request, no build step, no script needed to read it. A build
+  chat cannot open the private design canvas the owner approved; for the client's bar this file
+  is what plan section 2 compares a build with. It is a design sheet, not the app: the dock's
+  CSS (between the two banners in the style block) is the mechanism to copy, everything else
+  is the sheet's own. Where it differs from M0, M0 wins.
+  The faces are read from ../../src/web/public/fonts, so the file belongs in docs/design/.
+  Its stills are docs/design/r7-*.png; four of them are embedded in the page.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>R7: the client’s dock and the plate (the drawing)</title>
+<style>
+/* The app's faces, read from the repository (src/web/public/fonts), as src/web/src/styles.scss
+   declares them. Nothing is embedded and nothing comes from the network. */
+@font-face {
+  font-family: 'Notebook Plex';
+  src: url('../../src/web/public/fonts/ibm-plex/IBMPlexSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Notebook Plex';
+  src: url('../../src/web/public/fonts/ibm-plex/IBMPlexSans-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Notebook Plex Arabic';
+  src: url('../../src/web/public/fonts/ibm-plex/IBMPlexSansArabic-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range:
+    U+0000-036F, U+0600-06FF, U+0750-077F, U+0870-08FF, U+2000-203B, U+203D-2048, U+204A-20CF,
+    U+2100-2138, U+213A-21FF, U+2200-22FF, U+25CA, U+25CC, U+FB00-FB06, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: 'Notebook Plex Arabic';
+  src: url('../../src/web/public/fonts/ibm-plex/IBMPlexSansArabic-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+  unicode-range:
+    U+0000-036F, U+0600-06FF, U+0750-077F, U+0870-08FF, U+2000-203B, U+203D-2048, U+204A-20CF,
+    U+2100-2138, U+213A-21FF, U+2200-22FF, U+25CA, U+25CC, U+FB00-FB06, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: 'TB Home Serif';
+  src: url('../../src/web/public/fonts/instrument-serif/InstrumentSerif-Italic-latin.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* TB Gym's own values from src/web/src/styles/_tokens.scss, under the app's token names, so a
+   reader sees which token paints what. The build uses the tokens, never these hexes: a
+   coach's brand replaces the first block. */
+:root {
+  --tb-brand: #153d33;
+  --tb-brand-strong: #112d26;
+  --tb-on-brand: #ffffff;
+  --tb-on-brand-soft: #dae0de;
+  --tb-on-brand-muted: #abb9b6;
+  --tb-accent: #d9ed94;
+  --tb-on-accent: #11201b;
+  --tb-night: #0c1e19;
+  --font-sans: 'Notebook Plex', 'Notebook Plex Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --tb-font-serif: 'TB Home Serif', Georgia, 'Times New Roman', serif;
+}
+/* The page's tones. Light is the default; any element with data-mode starts its own scope. */
+:root,
+[data-mode='light'] {
+  color-scheme: light;
+  --tb-bg: #fbfaf5;
+  --tb-surface: #ffffff;
+  --tb-surface-2: #f3f1e7;
+  --tb-ink: #182d27;
+  --tb-muted: #4f6057;
+  --tb-line: #d9dfd1;
+  --tb-line-strong: #7b8a81;
+  --sheet: #e9e8e1; /* the sheet's own ground and ink, not the app's */
+  --sheet-ink: #182d27;
+  --sheet-soft: #4f6057;
+  --sheet-line: #c9cec5;
+}
+[data-mode='dark'] {
+  color-scheme: dark;
+  --tb-bg: #0f1513;
+  --tb-surface: #161e1b;
+  --tb-surface-2: #1d2724;
+  --tb-ink: #e8eee9;
+  --tb-muted: #a5b2ab;
+  --tb-line: #28322e;
+  --tb-line-strong: #687871;
+}
+html[data-mode='dark'] {
+  --sheet: #060908;
+  --sheet-ink: #e8eee9;
+  --sheet-soft: #a5b2ab;
+  --sheet-line: #28322e;
+}
+
+/* The app's base (styles.scss). */
+* {
+  box-sizing: border-box;
+}
+html {
+  font-family: var(--font-sans);
+  font-synthesis: style;
+  line-height: 1.5;
+}
+body {
+  background: var(--sheet);
+  color: var(--sheet-ink);
+  margin: 0;
+}
+
+/* ==========================================================================================
+   THE DOCK AND THE PLATE: the model. Everything from here to the next banner is meant to be
+   read as the mechanism plan section 5 M0 describes. Sizes in px stay put when the text
+   grows; sizes in rem grow with it.
+   ========================================================================================== */
+
+/* THE HOST (the app-client-tabs element). The sticky last row of the page's column, as wide
+   as the window. See-through, takes no taps, holds the margins. Never position: fixed.
+   It is also what the round-or-flat rule measures: a container query cannot style its own
+   container, and the dock's top margin (the plate's rise) has to follow the same rule, so the
+   query asks the host. The host's inside is the dock's outside. */
+.host {
+  --plate: 5.5rem; /* the round plate */
+  --slot: 6rem; /* its column in the dock */
+  --lift: 0.5rem; /* its foot above the dock's inner foot */
+  --rise: calc(var(--plate) + var(--lift) - 4rem - 1px); /* its top above the dock's top: 31 px */
+  container: dock / inline-size;
+  display: flow-root; /* the dock's top margin stays inside the host's box */
+  inset-block-end: 0;
+  padding-block-end: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding-inline: 12px;
+  pointer-events: none; /* a tap in the margins reaches the page under it */
+  position: sticky;
+  z-index: 20;
+}
+
+/* THE DOCK (nav.client-tabs, "Client navigation"). The night ground; it takes the taps. Its
+   colours are the coaching space's own tones and do not follow light or dark mode: no mode
+   alias in here (--color-*, --tb-ink, --tb-muted, --tb-surface, --tb-line, --tb-focus,
+   --tb-accent-ink). This first form is R7.1b's dock and, from R7.2b, the plate's flat form:
+   one wrapping row. */
+.dock {
+  align-items: center;
+  background: var(--tb-night);
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand-muted) 28%, transparent); /* the hairline */
+  border-radius: 24px;
+  color: var(--tb-on-brand-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  margin-inline: auto;
+  max-inline-size: 26rem; /* a laptop shows a phone-wide dock */
+  min-block-size: 66px; /* grows with its labels */
+  padding-inline: 6px;
+  pointer-events: auto;
+}
+.dock ul {
+  align-items: center;
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap; /* today's wrap: a label is never cut or dropped */
+  list-style: none;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+.dock li {
+  display: flex;
+  flex: 1 1 0; /* equal shares while they fit */
+  min-inline-size: max-content; /* never narrower than its label */
+}
+
+/* A PLACE: a 24 px drawing over its label, then the room of the current place's bar. */
+.place {
+  align-items: center;
+  border-radius: 16px;
+  color: inherit;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  min-block-size: 52px;
+  min-inline-size: 48px;
+  padding: 2px;
+  text-decoration: none;
+}
+.place:hover {
+  color: var(--tb-on-brand-soft);
+}
+.place::after,
+.plate .flat::after {
+  block-size: 3px; /* the bar's room, kept by every place, so nothing shifts */
+  border-radius: 2px;
+  content: '';
+  flex: none;
+  inline-size: 16px;
+}
+.place[aria-current] {
+  color: var(--tb-on-brand);
+  font-weight: 600;
+}
+.place[aria-current]::after {
+  background: var(--tb-accent);
+}
+.place:focus-visible,
+.plate:focus-visible,
+.fail button:focus-visible {
+  outline: 3px solid var(--tb-on-brand); /* inside the place */
+  outline-offset: -3px;
+}
+.drawing,
+.pic {
+  block-size: 24px;
+  display: block;
+  flex: none;
+  inline-size: 24px;
+  position: relative;
+}
+.acc-fill {
+  fill: var(--tb-accent); /* a mark on the night ground: 3.8:1 at worst, never text */
+}
+.acc-line {
+  stroke: var(--tb-accent);
+}
+.label {
+  align-items: center;
+  display: inline-flex;
+  flex-direction: column;
+  font-size: 0.75rem; /* the kit's metadata size, --text-metadata-size */
+  line-height: 1rem;
+  white-space: nowrap;
+}
+.label::after {
+  block-size: 0; /* the label keeps the width of its heavier, current self */
+  content: attr(data-text);
+  font-weight: 600;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* UNREAD: a 10 px dot with a 2 px night edge, on the Messages drawing or the coach's disc.
+   The number stays in the words a screen reader hears (.vh: the kit's .tb-visually-hidden). */
+.vh {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+.dot {
+  background: var(--tb-accent);
+  block-size: 10px;
+  border: 2px solid var(--tb-night);
+  border-radius: 50%;
+  inline-size: 10px;
+  inset-block-start: -3px;
+  inset-inline-end: -4px;
+  position: absolute;
+}
+
+/* THE COACH'S PLACE (R7.1c): a 24 px disc with the initials, over the first word of the name,
+   on one line, in its own direction, cut at the place's width and never widening it. */
+.disc {
+  align-items: center;
+  background: var(--tb-on-brand-soft);
+  block-size: 24px;
+  border-radius: 50%;
+  color: var(--tb-brand);
+  display: flex;
+  font-size: 9.5px;
+  font-weight: 600;
+  inline-size: 24px;
+  justify-content: center;
+  line-height: 1;
+}
+.dock li:has(.name) {
+  min-inline-size: 48px;
+}
+.name {
+  display: block;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name::after {
+  content: none;
+}
+/* While the coach is read the place keeps its shape: a disc and a line. */
+.disc.wait,
+.line {
+  background: color-mix(in srgb, var(--tb-on-brand-muted) 28%, transparent);
+}
+.line {
+  block-size: 6px;
+  border-radius: 3px;
+  inline-size: 28px;
+  margin-block: calc(0.5rem - 3px); /* the label's 1rem line */
+}
+
+/* THE FAILED FRAME (R7.1a): the bar's own file could not be fetched. The empty ground, in the same
+   box at ordinary text, holding one line and Reload on one row. */
+.fail {
+  color: var(--tb-on-brand);
+  flex-wrap: nowrap;
+  font-size: 0.875rem;
+  gap: 12px;
+  line-height: 1.25rem;
+  padding-inline: 16px 8px; /* Reload's corners sit inside the dock's */
+}
+.fail p {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.fail button {
+  background: none;
+  border: 1px solid; /* the line's colour */
+  border-radius: 16px;
+  color: inherit;
+  flex: none;
+  font: inherit;
+  font-weight: 600;
+  min-block-size: 48px;
+  padding: 0 16px;
+}
+
+/* THE PLATE (R7.2b), DRAWN FLAT. One link between the list before it and the list after it.
+   This is the form wherever the round one below does not apply: a place in the dock's one
+   wrapping row, with a small plate as its drawing and its word as a label. */
+.dock:has(> .plate) > ul {
+  display: contents; /* both lists' places and the plate share the dock's row */
+}
+.plate {
+  border-radius: 16px;
+  color: inherit;
+  display: flex;
+  flex: 1 1 0;
+  isolation: isolate; /* the flat fill stays inside the link and under its focus ring */
+  min-inline-size: max-content;
+  text-decoration: none;
+}
+.plate .round {
+  display: none;
+}
+.plate .flat {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  min-block-size: 52px;
+  min-inline-size: 48px;
+  padding: 2px 8px;
+  position: relative;
+}
+/* Filled with the accent where the round plate is (START, TODAY, CONTINUE): its drawing, label and
+   focus ring in the accent's ink. On the dock's ground where it is not (Done, and the quiet and the
+   bare Today): an ordinary place, and on Today the current place. */
+.plate.accent .flat {
+  color: var(--tb-on-accent);
+  font-weight: 600;
+}
+.plate.accent .flat::before {
+  background: var(--tb-accent);
+  border-radius: 16px;
+  content: '';
+  inset: 2px;
+  position: absolute;
+  z-index: -1;
+}
+.plate.accent:focus-visible {
+  outline-color: var(--tb-on-accent);
+  outline-offset: -7px; /* on the fill (2 px in), 2 px inside its edge: at its edge it would merge with the ground */
+}
+.plate[aria-current] .flat {
+  color: var(--tb-on-brand);
+  font-weight: 600;
+}
+.plate[aria-current] .flat::after {
+  background: var(--tb-accent);
+}
+
+/* THE PLATE, ROUND: where the dock is at least 20rem wide inside (the 14 px are the dock's own
+   hairline and padding) and the window is taller than 32rem. A screen of 358 px or more at
+   ordinary text, 391 px at 110 %. In rem, so the rule follows the text size. Written as 'not
+   narrower than': at an exact tie (20rem at 110 % is 352 px) Chromium calls the box both
+   narrower and at least as wide, and this wording keeps it on M0's 391 px. WebKit and Firefox
+   draw the plate round at that tie, 390 px, whichever way it is written. */
+@container dock not (inline-size < calc(20rem + 14px)) {
+  @media not (max-height: 32rem) {
+    /* [data-plate='flat'] is only for the other answer in section E of this sheet. */
+    .host:not([data-plate='flat']) > .dock:has(> .plate) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--slot) minmax(0, 1fr); /* places, plate, places */
+      margin-block-start: var(--rise); /* the host carries the plate's rise */
+      min-block-size: calc(4rem + 2px);
+
+      > ul {
+        display: flex; /* each side a list of its own, on one line */
+        flex-wrap: nowrap;
+      }
+      > .plate ~ ul {
+        grid-column: 3; /* one place only: it sits after the plate */
+      }
+      li {
+        flex: 1 0 auto; /* a side shares its room by need: a label stays whole */
+        min-inline-size: 48px;
+      }
+      li:has(.name) {
+        flex-shrink: 1; /* only the coach's first name gives way */
+      }
+      .place {
+        min-inline-size: 0;
+      }
+      > .plate {
+        align-self: end;
+        block-size: var(--plate);
+        border-radius: 50%;
+        display: block;
+        filter: drop-shadow(0 8px 14px rgb(0 0 0 / 40%)); /* the shadow is on the link */
+        grid-column: 2;
+        inline-size: var(--plate);
+        justify-self: center; /* centred by the layout: no transform on the link */
+        margin-block: calc(0px - var(--rise) - 1px) var(--lift); /* stands above the dock, which stays 4rem inside */
+        min-inline-size: 0;
+      }
+      > .plate:focus-visible {
+        box-shadow: 0 0 0 8px var(--tb-night); /* two tones: half the plate lies on the page */
+        outline-color: var(--tb-on-brand);
+        outline-offset: 2px;
+      }
+      .round {
+        display: block;
+      }
+      .flat {
+        display: none;
+      }
+    }
+  }
+}
+
+/* The plate's picture: ONE svg on an 88-unit grid, word and marks included. */
+.round svg {
+  block-size: 100%;
+  display: block;
+  inline-size: 100%;
+}
+.turn {
+  transform-origin: 44px 44px; /* the turn (R7.2c) is this inner group's, about the centre */
+}
+.p-disc {
+  fill: var(--tb-accent);
+}
+.p-fine {
+  fill: none;
+  stroke: var(--tb-on-accent);
+  stroke-opacity: 0.28;
+}
+.p-hub {
+  fill: var(--tb-night);
+}
+.p-word {
+  fill: var(--tb-on-accent);
+  font: 600 10.5px var(--font-sans); /* in the grid's own units, never rem */
+  letter-spacing: 3px;
+  text-transform: uppercase; /* capitals from the stylesheet */
+}
+.p-word tspan {
+  letter-spacing: 0; /* the last letter: no tracking after it, so every engine centres the letters */
+}
+.p-mute {
+  fill: var(--tb-on-brand-muted); /* the quiet plate's TODAY, on another page */
+}
+.p-track,
+.p-arc {
+  fill: none;
+  stroke: var(--tb-on-accent);
+  stroke-width: 3.5;
+}
+.p-track {
+  stroke-opacity: 0.16;
+}
+.p-arc {
+  stroke-linecap: round;
+}
+/* The rest on the plate (R7.3, optional): the frame's ring and time left, in --tb-on-accent. */
+.p-rest {
+  stroke-width: 6;
+}
+.p-time {
+  fill: var(--tb-on-accent);
+  font: 600 20px var(--font-sans);
+}
+.p-done {
+  fill: var(--tb-night); /* the night tone, never --tb-brand: a coach's accent can fall to 1.9:1 on it */
+  stroke: var(--tb-accent);
+  stroke-width: 5;
+}
+.p-tick {
+  fill: none;
+  stroke: var(--tb-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 6;
+}
+.p-quiet {
+  fill: var(--tb-night);
+  stroke: var(--tb-on-brand-muted);
+  stroke-dasharray: 3 4;
+  stroke-width: 1.6;
+}
+.p-ring {
+  fill: none;
+  stroke: var(--tb-on-brand-muted);
+  stroke-width: 1.6;
+}
+.p-bare {
+  fill: var(--tb-night);
+  stroke: var(--tb-on-brand-muted); /* a 1 px rim at full strength, not the dock's 28 % hairline */
+}
+
+/* The press (R7.2c): 0.97 over 120 ms on the inner element; the link itself never moves. */
+@media (prefers-reduced-motion: no-preference) {
+  .plate .round {
+    transition: transform 120ms;
+  }
+  .plate:active .round {
+    transform: scale(0.97);
+  }
+}
+
+/* A PAGE THAT PINS A BAR OF ITS OWN above the dock (the chat's composer, the check-in review's
+   actions): the bar stays where the published height puts it and, only while it is sticky, draws
+   the page's own tone under itself, never its own white: from its foot to the window's foot, as
+   wide as the bar. The one mode alias of this block: it is the page's ground, not the dock's. */
+.composer::after,
+.actions::after {
+  background: var(--tb-bg);
+  block-size: var(--tb-client-tabs-block-size, 0px);
+  content: '';
+  inset-block-start: 100%;
+  inset-inline: 0;
+  position: absolute;
+}
+
+@media (forced-colors: active) {
+  .dock {
+    border-color: CanvasText;
+  }
+  .place[aria-current]::after,
+  .plate[aria-current] .flat::after,
+  .dot {
+    background: Highlight;
+    border-color: Canvas;
+    forced-color-adjust: none;
+  }
+  .disc {
+    border: 1px solid; /* its fill is gone: the edge keeps the disc */
+  }
+  .acc-fill {
+    fill: currentColor;
+  }
+  .acc-line {
+    stroke: currentColor;
+  }
+  /* The plate, redrawn in system colours (M0 names no mapping: this one is the sheet's). */
+  .dock .plate {
+    filter: none;
+  }
+  .plate.accent .flat {
+    color: inherit;
+  }
+  .plate.accent .flat::before {
+    background: none;
+    border: 2px solid Highlight;
+  }
+  .p-disc,
+  .p-done,
+  .p-quiet,
+  .p-bare {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .p-disc {
+    stroke-width: 2;
+  }
+  .p-word,
+  .p-time,
+  .p-hub {
+    fill: CanvasText;
+  }
+  .p-fine,
+  .p-track,
+  .p-ring {
+    stroke: GrayText;
+    stroke-opacity: 1;
+  }
+  .p-arc,
+  .p-tick {
+    stroke: Highlight;
+  }
+}
+
+@media print {
+  .host {
+    display: none; /* the dock is not printed */
+  }
+}
+
+/* ==========================================================================================
+   THE SHEET'S OWN: its layout, the boxes that stand for windows, the close-ups, and stand-ins
+   for the app's pages. None of this is the dock; a build takes nothing from below this line.
+   ========================================================================================== */
+.defs {
+  block-size: 0;
+  inline-size: 0;
+  position: absolute;
+}
+.sheet {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 auto;
+  max-inline-size: 1288px;
+  padding: 32px 24px 96px;
+}
+.sheet > header h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin: 0 0 12px;
+}
+.sheet > section > h2 {
+  border-block-start: 1px solid var(--sheet-line);
+  font-size: 20px;
+  font-weight: 600;
+  margin: 56px 0 6px;
+  padding-block-start: 20px;
+}
+.sheet > header + section > h2 {
+  border: 0;
+  margin-block-start: 8px;
+  padding: 0;
+}
+.sheet > section h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 28px 0 10px;
+}
+.sheet > section > ol,
+.sheet > section > p {
+  margin: 0 0 8px;
+  max-inline-size: 86ch;
+}
+.sheet > section > ol {
+  padding-inline-start: 20px;
+}
+.soft,
+figcaption,
+.look dd {
+  color: var(--sheet-soft);
+}
+code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.92em;
+}
+.set {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.set.col {
+  flex-direction: column;
+  inline-size: 390px;
+}
+.set.gap {
+  margin-block-start: 24px;
+}
+figure {
+  inline-size: min-content;
+  margin: 0;
+}
+figcaption {
+  font-size: 13px;
+  line-height: 1.45;
+  margin-block-start: 8px;
+  min-inline-size: 100%;
+}
+figure img {
+  display: block;
+  outline: 1px solid var(--sheet-line);
+}
+
+/* A box that stands for a window: it scrolls its page, and the host sticks to its foot as it
+   does to a window's. .foot is a crop of a window's foot. */
+.phone {
+  background: var(--tb-bg);
+  block-size: 844px;
+  color: var(--tb-ink);
+  inline-size: 390px;
+  outline: 1px solid var(--sheet-line);
+  overflow: hidden;
+}
+.foot {
+  block-size: 150px;
+}
+.foot.tall {
+  block-size: 184px;
+}
+.mid {
+  block-size: 440px;
+}
+.w320 {
+  inline-size: 320px;
+}
+.w360 {
+  inline-size: 360px;
+}
+/* A 1440 x 900 window at half its size (the layout is still 1440 px wide). */
+.wide {
+  block-size: 450px;
+  inline-size: 720px;
+}
+.wide > .phone {
+  block-size: 900px;
+  inline-size: 1440px;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+}
+[dir='rtl'] .wide > .phone {
+  transform-origin: 100% 0;
+}
+/* The height the host publishes. In the app a directive measures the host's box and writes
+   --tb-client-tabs-block-size on the document; here it is written by hand. */
+[data-bar='dock'] {
+  --tb-client-tabs-block-size: 80px; /* the dock, 66, and the gap under it, 14 */
+}
+[data-bar='plate'] {
+  --tb-client-tabs-block-size: calc(6rem + 15px); /* and the plate's rise: 111 px */
+}
+
+/* Close-ups at twice the size: a real dock, scaled, seen through a window. */
+.spec {
+  background: var(--tb-bg);
+  block-size: 236px;
+  inline-size: 192px;
+  outline: 1px solid var(--sheet-line);
+  overflow: hidden;
+  position: relative;
+}
+.spec > div {
+  inline-size: 390px;
+  inset-block-end: 0;
+  inset-inline-start: calc(50% - 195px);
+  position: absolute;
+  transform: scale(2);
+  transform-origin: 50% 100%;
+}
+.spec.small > div {
+  inline-size: 110px; /* the flat plate alone on a short piece of dock */
+  inset-inline-start: calc(50% - 55px);
+}
+.spec.one {
+  block-size: 176px;
+  inline-size: 186px;
+}
+.spec.one > div {
+  inline-size: 108.4px; /* one place as wide as its share of a 390 px dock: 70.4 px */
+  inset-inline-start: calc(50% - 54.2px);
+}
+.looks {
+  display: grid;
+  gap: 32px 24px;
+  grid-template-columns: repeat(auto-fill, 396px);
+}
+.look {
+  align-content: start;
+  display: grid;
+  gap: 10px 12px;
+  grid-template-columns: 192px 192px;
+}
+.look dl {
+  font-size: 12px;
+  grid-column: 1 / -1;
+  line-height: 1.45;
+  margin: 0;
+}
+.look dt {
+  font-weight: 600;
+}
+.look dd {
+  margin: 0 0 6px;
+}
+.numbers {
+  border-collapse: collapse;
+  font-size: 13px;
+  inline-size: 100%;
+  max-inline-size: 1080px;
+}
+.numbers th,
+.numbers td {
+  border-block-end: 1px solid var(--sheet-line);
+  padding: 5px 16px 5px 0;
+  text-align: start;
+  vertical-align: top;
+}
+.numbers th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ?only=<id>: one example alone, as large as the window (for stills and for other settings). */
+html.only {
+  overflow: hidden;
+}
+html.only body :not(.path, .shown, .shown *, .defs, .defs *) {
+  display: none;
+}
+html.only .path {
+  block-size: auto;
+  display: block;
+  inline-size: auto;
+  margin: 0;
+  max-inline-size: none;
+  padding: 0;
+  transform: none;
+}
+html.only .shown {
+  block-size: 100vh;
+  inline-size: 100vw;
+  outline: 0;
+  transform: none;
+}
+
+/* Stand-ins for the app's pages: the client shell's column, then just enough of Today, a
+   list, the chat and the check-in's review to stand behind the dock. */
+.app {
+  background: var(--tb-bg);
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+.client-main {
+  flex: 1 0 auto;
+  inline-size: 100%;
+  padding: 24px 16px;
+}
+.wide .client-main {
+  padding: 32px;
+}
+.wide .client-main > * {
+  margin-inline: auto;
+  max-inline-size: 720px;
+}
+.foot .client-main {
+  margin-block-start: -34px; /* a crop: the page as if scrolled */
+}
+.client-main p,
+.client-main h1,
+.client-main h2 {
+  margin: 0;
+}
+.rows {
+  display: grid;
+  gap: 12px;
+}
+.rows div {
+  align-items: center;
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: 12px;
+  display: flex;
+  min-block-size: 56px;
+  padding: 0 16px;
+}
+.t-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.t-date {
+  color: var(--tb-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.t-head h1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 2.25rem;
+}
+.t-head em {
+  font-family: var(--tb-font-serif);
+  font-size: 2rem;
+  font-weight: 400;
+}
+.t-chips {
+  display: flex;
+  gap: 12px;
+}
+.t-chips span {
+  align-items: center;
+  background: var(--tb-surface-2);
+  block-size: 48px;
+  border-radius: 12px;
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  inline-size: 48px;
+  justify-content: center;
+}
+.t-week {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 20px;
+}
+.t-week > div:first-child {
+  align-items: baseline;
+  display: flex;
+  justify-content: space-between;
+}
+.t-week strong {
+  font-size: 0.9375rem;
+}
+.t-week span {
+  color: var(--tb-muted);
+  font-size: 0.8125rem;
+}
+.t-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.t-days div {
+  align-items: center;
+  border-radius: 12px;
+  color: var(--tb-muted);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  gap: 8px;
+  letter-spacing: 0.04em;
+  padding: 10px 0;
+}
+.t-days i {
+  block-size: 30px;
+  border: 2px dashed var(--tb-line-strong);
+  border-radius: 50%;
+  inline-size: 30px;
+}
+.t-days .done i {
+  background: var(--tb-accent);
+  border: 0;
+}
+.t-days .now {
+  background: var(--tb-surface-2);
+  color: var(--tb-ink);
+}
+.t-days .now i {
+  border: 3px solid var(--tb-line);
+}
+.t-card {
+  background: linear-gradient(135deg, var(--tb-brand), var(--tb-brand-strong));
+  border-radius: 16px;
+  box-shadow: 0 16px 32px -20px rgb(0 0 0 / 55%);
+  color: var(--tb-on-brand);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  justify-content: center;
+  margin-block-start: 16px;
+  min-block-size: 17rem;
+  overflow: hidden;
+  padding: 20px;
+  position: relative;
+}
+.t-card::before {
+  block-size: 15rem;
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand) 18%, transparent);
+  border-radius: 50%;
+  content: '';
+  inline-size: 15rem;
+  inset-block-start: -6rem;
+  inset-inline-end: -5rem;
+  position: absolute;
+}
+.t-card p {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.t-card .kick {
+  font-weight: 600;
+}
+.t-card h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+}
+.t-card h2 + p {
+  margin-block-start: -12px;
+  opacity: 0.85;
+}
+.t-card .note {
+  border-inline-start: 3px solid var(--tb-accent);
+  padding-inline-start: 12px;
+}
+.t-card .hint {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  margin-block-start: -8px;
+}
+/* The card until R7.2c: its filled link. A trainee's start card keeps its filled button. */
+.t-card .go {
+  background: var(--tb-accent);
+  border: 0;
+  border-radius: 6px;
+  color: var(--tb-on-accent);
+  display: grid;
+  font: inherit;
+  font-weight: 700;
+  min-block-size: 48px;
+  place-items: center;
+  position: relative;
+  text-decoration: none;
+}
+.t-link {
+  align-self: flex-start;
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+/* The card from R7.2c: the workout's name is the link the button was, stretched over the card. */
+.t-card h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.t-card h2 a::after {
+  content: '';
+  inset: 0;
+  position: absolute;
+}
+.client-main .t-also {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-block: 20px 12px;
+}
+.t-list {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: 8px;
+}
+.t-list > div {
+  align-items: center;
+  color: var(--tb-muted);
+  display: flex;
+  font-size: 0.875rem;
+  gap: 12px;
+  min-block-size: 72px;
+  padding: 12px 16px;
+}
+.t-list > div + div {
+  border-block-start: 1px solid var(--tb-line);
+}
+.t-list b {
+  color: var(--tb-ink);
+  display: block;
+}
+.t-list i {
+  block-size: 20px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  flex: none;
+  inline-size: 20px;
+}
+.c-head {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  padding-block: 8px;
+}
+.c-head span {
+  align-items: center;
+  background: var(--tb-surface-2);
+  block-size: 40px;
+  border-radius: 50%;
+  display: flex;
+  font-size: 0.75rem;
+  font-weight: 600;
+  inline-size: 40px;
+  justify-content: center;
+}
+.c-head h2 {
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.c-head small,
+.actions small {
+  color: var(--tb-muted);
+  font-size: 0.8125rem;
+}
+.c-thread {
+  display: grid;
+  gap: 8px;
+  padding-block: 12px;
+}
+.c-thread p {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: 18px;
+  border-end-start-radius: 6px;
+  justify-self: start;
+  max-inline-size: 82%;
+  padding: 0.45rem 0.8rem;
+}
+.c-thread .mine {
+  background: var(--tb-brand);
+  border-color: var(--tb-brand);
+  border-end-end-radius: 6px;
+  border-end-start-radius: 18px;
+  color: var(--tb-on-brand);
+  justify-self: end;
+}
+/* The chat's composer and the check-in review's actions, as chat-composer.scss and
+   checkin-flow.scss pin them: sticky, above the height the host publishes. */
+.composer {
+  align-items: flex-end;
+  background: var(--tb-bg);
+  display: flex;
+  gap: 8px;
+  inset-block-end: var(--tb-client-tabs-block-size, 0px);
+  padding-block: 8px;
+  position: sticky;
+  z-index: 5;
+}
+.composer span {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line-strong);
+  border-radius: 22px;
+  color: var(--tb-muted);
+  flex: 1;
+  line-height: 1.4;
+  min-block-size: 2.75rem;
+  padding: 0.6rem 1rem;
+}
+.composer i {
+  background: var(--tb-brand);
+  block-size: 2.75rem;
+  border-radius: 50%;
+  flex: none;
+  inline-size: 2.75rem;
+}
+.k-step {
+  --step-pad: 1.25rem;
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: 16px;
+  display: grid;
+  gap: 16px;
+  padding: var(--step-pad);
+}
+.k-step h1 {
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.k-step ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.k-step li {
+  border-block-start: 1px solid var(--tb-line);
+  display: flex;
+  justify-content: space-between;
+  padding-block: 16px;
+}
+.k-step li span {
+  color: var(--tb-muted);
+}
+.actions {
+  align-items: center;
+  background: var(--tb-surface);
+  border-block-start: 1px solid var(--tb-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  inset-block-end: var(--tb-client-tabs-block-size, 0px);
+  margin-block: 8px calc(-1 * var(--step-pad));
+  margin-inline: calc(-1 * var(--step-pad));
+  padding: 12px var(--step-pad);
+  position: sticky;
+  z-index: 4;
+}
+@media (max-height: 32rem) {
+  .actions {
+    position: static;
+  }
+  .actions::after {
+    content: none; /* not sticky: no ground under it */
+  }
+}
+.actions b {
+  border: 1px solid var(--tb-line-strong);
+  border-radius: 10px;
+  min-block-size: 48px;
+  padding: 11px 16px;
+}
+.actions b + b {
+  background: var(--tb-brand);
+  border-color: var(--tb-brand);
+  color: var(--tb-on-brand);
+  flex: 1 1 12rem;
+  text-align: center;
+}
+.actions small {
+  flex: 1 0 100%;
+}
+</style>
+</head>
+<body>
+<!--
+  THE MARKUP, in short. Every dock below is this, written on one line:
+
+  <div class="host">                                   the app-client-tabs element
+    <nav class="dock" aria-label="Client navigation">   nav.client-tabs
+      <ul>                                           the places before the plate (R7.1b: the one list)
+        <li><a class="place" href aria-current="page">
+          <svg class="drawing" aria-hidden="true">…</svg>
+          <span class="label" data-text="Training">Training</span>
+        </a></li>
+      </ul>
+      <a class="plate accent" href aria-label="Start workout: Upper A">     from R7.2b; .accent while it reads START, TODAY or CONTINUE
+        <span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn">…</g></svg></span>
+        <span class="flat"><svg class="drawing" aria-hidden="true">…</svg><span class="label">Start</span></span>
+      </a>
+      <ul>…</ul>                                     the places after it
+    </nav>
+  </div>
+
+  A place with a dot or a disc wraps its picture: <span class="pic">…<i class="dot"></i></span>.
+  The coach's place: <span class="disc">LK</span> and <span class="label name" dir="auto">Lea</span>.
+  The failed frame: <div class="dock fail"><p>The menu couldn’t be loaded.</p><button type="button">Reload</button></div>.
+-->
+<svg class="defs" aria-hidden="true">
+  <!-- THE FIVE DRAWINGS: the dock's own, on a 24 px grid. Plain parts take currentColor; the
+       accent part reads --tb-accent through a class. They are defined once here to keep this
+       file small; in the app each is inline SVG in the dock's own template. -->
+  <symbol id="d-today" viewBox="0 0 24 24"><!-- the day's ring -->
+    <circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="2.3"/>
+  </symbol>
+  <symbol id="d-training" viewBox="0 0 24 24"><!-- a rising block of weeks -->
+    <rect x="2.5" y="13" width="4" height="8" rx="1" fill="currentColor"/>
+    <rect x="7.75" y="9.5" width="4" height="11.5" rx="1" fill="currentColor"/>
+    <rect class="acc-fill" x="13" y="6" width="4" height="15" rx="1"/>
+    <rect x="18.9" y="12.2" width="2.9" height="8.1" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+  </symbol>
+  <symbol id="d-nutrition" viewBox="0 0 24 24"><!-- a fork beside a plate -->
+    <path d="M2.4 3.6v4.4a2 2 0 0 0 4 0V3.6M4.4 3.6v16.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="none" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 16 12)">
+      <circle class="acc-line" cx="16" cy="12" r="6" stroke-dasharray="10.05 27.65" stroke-dashoffset="-1.89"/>
+      <circle cx="16" cy="12" r="6" stroke="currentColor" stroke-dasharray="11.1 26.6" stroke-dashoffset="-15.71"/>
+      <circle cx="16" cy="12" r="6" stroke="currentColor" stroke-opacity="0.45" stroke-dasharray="5.86 31.84" stroke-dashoffset="-30.58"/>
+    </g>
+    <circle cx="16" cy="12" r="2.3" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.2"/>
+  </symbol>
+  <symbol id="d-progress" viewBox="0 0 24 24"><!-- a line ending in a dot -->
+    <polyline points="3,17.5 8,13.5 12.5,15.5 17.2,9" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle class="acc-fill" cx="19.5" cy="6.4" r="3"/>
+  </symbol>
+  <symbol id="d-messages" viewBox="0 0 24 24"><!-- a speech bubble: new on this sheet, in the hand of the other four -->
+    <path d="M6.6 4.4h10.8a3.4 3.4 0 0 1 3.4 3.4v5.4a3.4 3.4 0 0 1-3.4 3.4h-6.1l-4.5 3.6v-3.6h-.2a3.4 3.4 0 0 1-3.4-3.4V7.8a3.4 3.4 0 0 1 3.4-3.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+    <path class="acc-line" d="M8.2 10.5h5.6" fill="none" stroke-width="2.3" stroke-linecap="round"/>
+  </symbol>
+  <!-- THE FLAT PLATE'S SMALL DRAWINGS: a small plate, and its finished, quiet and bare selves. -->
+  <symbol id="p-plate" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="2.3"/>
+    <circle cx="12" cy="12" r="3" fill="currentColor"/>
+  </symbol>
+  <symbol id="p-done" viewBox="0 0 24 24">
+    <circle class="acc-line" cx="12" cy="12" r="10.4" fill="none" stroke-width="2"/>
+    <path class="acc-line" d="M7.4 12.5l3.1 3.1 6.1-6.4" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="p-quiet" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.2 2.47"/>
+    <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+  </symbol>
+  <symbol id="p-bare" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor"/>
+  </symbol>
+</svg>
+<div class="sheet">
+<header>
+<h1>The client’s dock and the plate</h1>
+</header>
+
+<section>
+<h2>Read me</h2>
+<ol>
+<li>This is the drawing for plan rows R7.1a to R7.3 (<code>docs/UI-REDESIGN-PLAN.md</code>, 2026-11-24): every look of the dock and the plate that section 5, M0, names.</li>
+<li>Where this sheet and M0 differ, M0 wins.</li>
+<li>It is drawn in TB Gym’s own colours. The build uses the tokens named in this file’s CSS, never its hexes. The rules to copy are the block of that CSS headed “The dock and the plate: the model”.</li>
+<li>Names are the demo’s: Maya, her coach Lea Khoury, the session Upper A.</li>
+<li>Other settings: add <code>?mode=dark</code>, <code>?dir=rtl</code>, <code>?text=150</code> or <code>?text=200</code> to the address. <code>?only=dock-390</code> shows one example alone, as large as the window; the ids are in the markup.</li>
+<li>Larger text and a short window cannot be drawn by CSS inside one page, so those four examples are stills, each marked. In a window 32rem tall or less every plate here is flat: that is the rule at work.</li>
+</ol>
+</section>
+
+<section>
+<h2>The dock (R7.1b)</h2>
+<p class="soft">Today is still an ordinary place here, and Messages still says Messages. The card keeps its button until R7.2c.</p>
+<div class="set">
+<figure><div class="phone" id="dock-390"><div class="app"><main class="client-main">
+<header class="t-head"><div><p class="t-date">Thursday 1 October</p><h1>Today, <em>Maya.</em></h1></div><div class="t-chips"><span>LK</span><span>MF</span></div></header>
+<section class="t-week"><div><strong>This week</strong><span>1 of 4 sessions done</span></div><div class="t-days"><div>MON<i></i></div><div class="done">TUE<i></i></div><div>WED<i></i></div><div class="now">THU<i></i></div><div>FRI<i></i></div><div>SAT<i></i></div><div>SUN<i></i></div></div></section>
+<section class="t-card"><p class="kick">Week 4 of 6 · Today</p><h2>Upper A</h2><p>5 exercises · 14 sets</p><p class="note">Coach’s note: Two warm-up sets, then the working sets. Leave one rep in the tank.</p><a class="go" href="#/training/today?sessionId=…">Open workout</a><p class="hint">Nothing is recorded until you start the workout.</p></section>
+<h2 class="t-also">Also today</h2>
+<section class="t-list"><div><i></i><span><b>Nutrition</b>608 of 2,156 kcal · 1 of 4 meals logged</span></div><div><i></i><span><b>Weekly check-in</b>Due today</span></div><div><i></i><span><b>Message from Lea</b>Lower A tomorrow. Add 2.5 kg if the squats felt easy.</span></div><div><i></i><span><b>1-on-1 sessions</b>3 of 8 sessions left</span></div></section>
+</main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages"><span class="pic"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><i class="dot"></i></span><span class="label" data-text="Messages">Messages</span><span class="vh">, 1 unread message</span></a></li></ul></nav></div></div></div><figcaption>The dock on a 390 px phone, light mode. Five places, Today current: its label in <code>--tb-on-brand</code> at weight 600 over a 16 × 3 px bar in <code>--tb-accent</code>. Ground <code>--tb-night</code>, hairline <code>--tb-on-brand-muted</code> at 28 %. Messages has one unread.</figcaption></figure>
+<figure><div class="phone" id="dock-390-dark" data-mode="dark"><div class="app"><main class="client-main">
+<header class="t-head"><div><p class="t-date">Thursday 1 October</p><h1>Today, <em>Maya.</em></h1></div><div class="t-chips"><span>LK</span><span>MF</span></div></header>
+<section class="t-week"><div><strong>This week</strong><span>1 of 4 sessions done</span></div><div class="t-days"><div>MON<i></i></div><div class="done">TUE<i></i></div><div>WED<i></i></div><div class="now">THU<i></i></div><div>FRI<i></i></div><div>SAT<i></i></div><div>SUN<i></i></div></div></section>
+<section class="t-card"><p class="kick">Week 4 of 6 · Today</p><h2>Upper A</h2><p>5 exercises · 14 sets</p><p class="note">Coach’s note: Two warm-up sets, then the working sets. Leave one rep in the tank.</p><a class="go" href="#/training/today?sessionId=…">Open workout</a><p class="hint">Nothing is recorded until you start the workout.</p></section>
+<h2 class="t-also">Also today</h2>
+<section class="t-list"><div><i></i><span><b>Nutrition</b>608 of 2,156 kcal · 1 of 4 meals logged</span></div><div><i></i><span><b>Weekly check-in</b>Due today</span></div><div><i></i><span><b>Message from Lea</b>Lower A tomorrow. Add 2.5 kg if the squats felt easy.</span></div><div><i></i><span><b>1-on-1 sessions</b>3 of 8 sessions left</span></div></section>
+</main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages"><span class="pic"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><i class="dot"></i></span><span class="label" data-text="Messages">Messages</span><span class="vh">, 1 unread message</span></a></li></ul></nav></div></div></div><figcaption>The same in dark mode. The dock keeps the coaching space’s own tones. Its ground is about as dark as the page, so the hairline is what shows its edge.</figcaption></figure>
+<div class="set col">
+<figure><div class="phone foot" id="dock-launch"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host" aria-hidden="true"><div class="dock"></div></div></div></div><figcaption>The launch frame and the stand-in: the dock’s empty ground at its final size and place, in the stylesheet’s own night tone, nothing in the accent.</figcaption></figure>
+<figure><div class="phone foot" id="dock-reload"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><div class="dock fail"><p>The menu couldn’t be loaded.</p><button type="button">Reload</button></div></div></div></div><figcaption>The failed frame (R7.1a, R7.1b), when the bar’s own file could not be fetched: the same ground, the same box at ordinary text, one line and Reload on one row in <code>--tb-on-brand</code>. Reload takes the dock’s focus ring.</figcaption></figure>
+<figure><div class="phone foot w320" id="dock-320"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><span class="label" data-text="Messages">Messages</span></a></li></ul></nav></div></div></div><figcaption>320 px: five places on one row, none under 48 px wide, no label cut. Training is the current place.</figcaption></figure>
+<figure><img src="r7-dock-200.png" width="390" height="240" alt="The dock at 390 px with 200 % text: two rows of places"><figcaption>Still: 390 px at 200 % text. The row wraps as today’s bar does and the dock grows; no label is cut or dropped. (<code>?only=dock-390&amp;text=200</code>)</figcaption></figure>
+<figure><div class="phone foot" id="dock-rtl" dir="rtl"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages"><span class="pic"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><i class="dot"></i></span><span class="label" data-text="Messages">Messages</span><span class="vh">, 1 unread message</span></a></li></ul></nav></div></div></div><figcaption>Right to left: the places run from the right.</figcaption></figure>
+</div>
+</div>
+<div class="set gap">
+<figure><div class="wide"><div class="phone" id="dock-1440"><div class="app"><main class="client-main">
+<header class="t-head"><div><p class="t-date">Thursday 1 October</p><h1>Today, <em>Maya.</em></h1></div><div class="t-chips"><span>LK</span><span>MF</span></div></header>
+<section class="t-week"><div><strong>This week</strong><span>1 of 4 sessions done</span></div><div class="t-days"><div>MON<i></i></div><div class="done">TUE<i></i></div><div>WED<i></i></div><div class="now">THU<i></i></div><div>FRI<i></i></div><div>SAT<i></i></div><div>SUN<i></i></div></div></section>
+<section class="t-card"><p class="kick">Week 4 of 6 · Today</p><h2>Upper A</h2><p>5 exercises · 14 sets</p><p class="note">Coach’s note: Two warm-up sets, then the working sets. Leave one rep in the tank.</p><a class="go" href="#/training/today?sessionId=…">Open workout</a><p class="hint">Nothing is recorded until you start the workout.</p></section>
+<h2 class="t-also">Also today</h2>
+<section class="t-list"><div><i></i><span><b>Nutrition</b>608 of 2,156 kcal · 1 of 4 meals logged</span></div><div><i></i><span><b>Weekly check-in</b>Due today</span></div><div><i></i><span><b>Message from Lea</b>Lower A tomorrow. Add 2.5 kg if the squats felt easy.</span></div><div><i></i><span><b>1-on-1 sessions</b>3 of 8 sessions left</span></div></section>
+</main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages"><span class="pic"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><i class="dot"></i></span><span class="label" data-text="Messages">Messages</span><span class="vh">, 1 unread message</span></a></li></ul></nav></div></div></div></div><figcaption>A 1440 × 900 window at half its size. The dock is at most 26rem wide and centred: a laptop shows a phone-wide dock at the window’s foot. (<code>?only=dock-1440</code> draws it full size.)</figcaption></figure>
+</div>
+<div id="places">
+<h3>Fewer places, and the drawings</h3>
+<div class="set">
+<figure><div class="phone foot" id="dock-4"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><span class="label" data-text="Messages">Messages</span></a></li></ul></nav></div></div></div><figcaption>Four places: a plan without Nutrition. Messages with nothing unread.</figcaption></figure>
+<figure><div class="phone foot" id="dock-3"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/progress/dashboard" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li></ul></nav></div></div></div><figcaption>Three places: Today, Training, Progress.</figcaption></figure>
+<figure><div class="phone foot" id="dock-2"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li></ul></nav></div></div></div><figcaption>Two places: Today and Progress always show.</figcaption></figure>
+</div>
+<div class="set gap">
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li></ul></nav></div></div></div><figcaption>Today, the day’s ring. Here the current place. Twice its size.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li></ul></nav></div></div></div><figcaption>Training: a rising block of weeks, one in the accent.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul></nav></div></div></div><figcaption>Nutrition: a fork beside a plate.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li></ul></nav></div></div></div><figcaption>Progress: a line ending in a dot.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/messages"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><span class="label" data-text="Messages">Messages</span></a></li></ul></nav></div></div></div><figcaption>Messages: a speech bubble, plain.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/messages"><span class="pic"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><i class="dot"></i></span><span class="label" data-text="Messages">Messages</span><span class="vh">, 1 unread message</span></a></li></ul></nav></div></div></div><figcaption>Messages with the unread dot: 10 px, <code>--tb-accent</code>, a 2 px night edge. The count stays in words: “Messages, 1 unread message”.</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section id="coach">
+<h2>The coach’s place (R7.1c)</h2>
+<p class="soft">Only while the client has a coach to write to. In every other case the place is the Messages drawing and word.</p>
+<div class="set">
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/messages" aria-label="Messages"><span class="disc wait"></span><span class="line"></span></a></li></ul></nav></div></div></div><figcaption>While the coach is read: the place keeps its shape, a disc and a line.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury, 1 unread message"><span class="pic"><span class="disc">LK</span><i class="dot"></i></span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>The coach: initials in <code>--tb-brand</code> on a 24 px disc in <code>--tb-on-brand-soft</code>, over the first word of the name, with the unread dot. “Messages with Lea Khoury, 1 unread message”.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/messages" aria-label="Messages with Oluwafunmilayo Adeyemi"><span class="disc">OA</span><span class="label name" dir="auto">Oluwafunmilayo</span></a></li></ul></nav></div></div></div><figcaption>A long first name: cut with an ellipsis at the place’s width, never widening it. The whole name stays in what a screen reader hears.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/messages" aria-label="Messages with عبدالرحمن الخطيب"><span class="disc">عا</span><span class="label name" dir="auto">عبدالرحمن</span></a></li></ul></nav></div></div></div><figcaption>A name in Arabic, in its own direction.</figcaption></figure>
+</div>
+<div class="set gap">
+<figure><div class="phone foot" id="coach-390"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury, 1 unread message"><span class="pic"><span class="disc">LK</span><i class="dot"></i></span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>In the dock at 390 px.</figcaption></figure>
+<figure><div class="phone foot w320" id="coach-long-320"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Oluwafunmilayo Adeyemi" aria-current="page"><span class="disc">OA</span><span class="label name" dir="auto">Oluwafunmilayo</span></a></li></ul></nav></div></div></div><figcaption>The long name at 320 px, as the current place: the other four labels stay whole.</figcaption></figure>
+<figure><div class="phone foot" id="coach-wait-390"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages"><span class="disc wait"></span><span class="line"></span></a></li></ul></nav></div></div></div><figcaption>In the dock while the coach is read.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>The plate (R7.2b)</h2>
+<p class="soft">Today leaves the row and becomes the plate: one link in the dock’s middle, between the places before it and the places after it.</p>
+<div class="set">
+<figure><div class="phone" id="plate-390"><div class="app"><main class="client-main">
+<header class="t-head"><div><p class="t-date">Thursday 1 October</p><h1>Today, <em>Maya.</em></h1></div><div class="t-chips"><span>LK</span><span>MF</span></div></header>
+<section class="t-week"><div><strong>This week</strong><span>1 of 4 sessions done</span></div><div class="t-days"><div>MON<i></i></div><div class="done">TUE<i></i></div><div>WED<i></i></div><div class="now">THU<i></i></div><div>FRI<i></i></div><div>SAT<i></i></div><div>SUN<i></i></div></div></section>
+<section class="t-card"><p class="kick">Week 4 of 6 · Today</p><h2><a href="#/training/today?sessionId=…">Upper A</a></h2><p>5 exercises · 14 sets</p><p class="note">Coach’s note: Two warm-up sets, then the working sets. Leave one rep in the tank.</p><p class="hint">Nothing is recorded until you start the workout.</p></section>
+<h2 class="t-also">Also today</h2>
+<section class="t-list"><div><i></i><span><b>Nutrition</b>608 of 2,156 kcal · 1 of 4 meals logged</span></div><div><i></i><span><b>Weekly check-in</b>Due today</span></div><div><i></i><span><b>Message from Lea</b>Lower A tomorrow. Add 2.5 kg if the squats felt easy.</span></div><div><i></i><span><b>1-on-1 sessions</b>3 of 8 sessions left</span></div></section>
+</main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Start workout: Upper A"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-1" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-1" startOffset="50%">Star<tspan>t</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Start</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury, 1 unread message"><span class="pic"><span class="disc">LK</span><i class="dot"></i></span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>The plate on a 390 px phone, light mode: START on Today. Round, 5.5rem in a 6rem slot, its top about 31 px above the dock’s. The card is as R7.2c leaves it: no filled button; the workout’s name is the link, stretched over the card.</figcaption></figure>
+<figure><div class="phone" id="plate-390-dark" data-mode="dark"><div class="app"><main class="client-main">
+<header class="t-head"><div><p class="t-date">Thursday 1 October</p><h1>Today, <em>Maya.</em></h1></div><div class="t-chips"><span>LK</span><span>MF</span></div></header>
+<section class="t-week"><div><strong>This week</strong><span>1 of 4 sessions done</span></div><div class="t-days"><div>MON<i></i></div><div class="done">TUE<i></i></div><div>WED<i></i></div><div class="now">THU<i></i></div><div>FRI<i></i></div><div>SAT<i></i></div><div>SUN<i></i></div></div></section>
+<section class="t-card"><p class="kick">Week 4 of 6 · Today</p><h2><a href="#/training/today?sessionId=…">Upper A</a></h2><p>5 exercises · 14 sets</p><p class="note">Coach’s note: Two warm-up sets, then the working sets. Leave one rep in the tank.</p><p class="hint">Nothing is recorded until you start the workout.</p></section>
+<h2 class="t-also">Also today</h2>
+<section class="t-list"><div><i></i><span><b>Nutrition</b>608 of 2,156 kcal · 1 of 4 meals logged</span></div><div><i></i><span><b>Weekly check-in</b>Due today</span></div><div><i></i><span><b>Message from Lea</b>Lower A tomorrow. Add 2.5 kg if the squats felt easy.</span></div><div><i></i><span><b>1-on-1 sessions</b>3 of 8 sessions left</span></div></section>
+</main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Start workout: Upper A"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-2" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-2" startOffset="50%">Star<tspan>t</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Start</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury, 1 unread message"><span class="pic"><span class="disc">LK</span><i class="dot"></i></span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>The same in dark mode.</figcaption></figure>
+<div class="set col">
+<figure><div class="phone foot tall" id="plate-4"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/" aria-label="Today: Upper A is due"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-3" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-3" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a><ul><li><a class="place" href="#/progress/dashboard" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury"><span class="disc">LK</span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>Four places are two and two. On Progress, with a session due: TODAY.</figcaption></figure>
+<figure><div class="phone foot tall" id="plate-3"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li></ul><a class="plate accent" href="#/" aria-label="Today: Upper A, in progress"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-4" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-track" cx="44" cy="44" r="40.5"/><circle class="p-arc" cx="44" cy="44" r="40.5" stroke-dasharray="109.1 254.5" transform="rotate(-90 44 44)"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-4" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury"><span class="disc">LK</span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>Three places are one and two. On Training, with a workout begun: TODAY and its arc.</figcaption></figure>
+<figure><div class="phone foot tall" id="plate-2"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li></ul><a class="plate" href="#/" aria-label="Today: workout done" aria-current="page"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-done" cx="44" cy="44" r="41"/><path class="p-tick" d="M29 45.5l10.5 10.5L60 34"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-done"/></svg><span class="label">Done</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li></ul></nav></div></div></div><figcaption>Two places are one and one.</figcaption></figure>
+<figure><div class="phone foot tall" id="plate-1"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today" aria-current="page"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li></ul></nav></div></div></div><figcaption>One place sits after the plate.</figcaption></figure>
+</div>
+</div>
+<div class="set gap">
+<figure><div class="phone" id="plate-trainee"><div class="app"><main class="client-main">
+<header class="t-head"><div><p class="t-date">Thursday 1 October</p><h1>Today, <em>Maya.</em></h1></div><div class="t-chips"><span>TB</span><span>MF</span></div></header>
+<section class="t-week"><div><strong>This week</strong><span>No workouts yet</span></div><div class="t-days"><div>MON<i></i></div><div>TUE<i></i></div><div>WED<i></i></div><div class="now">THU<i></i></div><div>FRI<i></i></div><div>SAT<i></i></div><div>SUN<i></i></div></div></section>
+<section class="t-card"><h2>Your workout</h2><p>Pick exercises from TB Gym’s exercise library and log each set as you go.</p><button class="go" type="button">Start a workout</button><a class="t-link" href="#/training/pool">Browse exercises</a></section>
+</main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li></ul><a class="plate" href="#/" aria-label="Today" aria-current="page"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li></ul></nav></div></div></div><figcaption>A trainee of the house who trains on their own, on Today: the start card keeps its filled Start a workout, and the plate is the quiet one, with no word on Today. Two places, one and one; no coach.</figcaption></figure>
+<div class="set col">
+<figure><div class="phone foot tall" id="plate-rtl" dir="rtl"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Start workout: Upper A"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-5" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-5" startOffset="50%">Star<tspan>t</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Start</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury, 1 unread message"><span class="pic"><span class="disc">LK</span><i class="dot"></i></span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>Right to left: “before” is the right. The rim’s word still reads left to right.</figcaption></figure>
+<figure><div class="phone foot tall" id="plate-launch"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host" aria-hidden="true"><div class="dock"><span class="plate"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-bare" cx="44" cy="44" r="42"/></g></svg></span></span></div></div></div></div><figcaption>The launch frame and the stand-in from R7.2b: the ground and the bare plate.</figcaption></figure>
+</div>
+</div>
+
+<h3 id="looks-title">Every look, round and flat, at twice its size</h3>
+<div class="looks" id="looks">
+<div class="look"><div class="spec" id="look-start"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Start workout: Upper A"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-6" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-6" startOffset="50%">Star<tspan>t</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Start</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Start workout: Upper A"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-7" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-7" startOffset="50%">Star<tspan>t</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Start</span></span></a></nav></div></div></div><dl><dt>START: a session due, on Today</dt><dd>Disc <code>--tb-accent</code>; word and fine rings <code>--tb-on-accent</code>; hub <code>--tb-night</code>. Flat: “Start” on the accent.</dd><dd>A tap opens the workout. On any other page this day reads TODAY.</dd><dd>Screen reader: “Start workout: Upper A”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-today"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/" aria-label="Today: Upper A is due"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-8" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-8" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/" aria-label="Today: Upper A is due"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-9" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-9" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>TODAY: a session due, on another page</dt><dd>The same plate with the word TODAY. Flat: “Today” on the accent.</dd><dd>A tap goes to Today.</dd><dd>Screen reader: “Today: Upper A is due”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-continue"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Continue workout: Upper A, 6 of 14 sets logged"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-10" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-track" cx="44" cy="44" r="40.5"/><circle class="p-arc" cx="44" cy="44" r="40.5" stroke-dasharray="109.1 254.5" transform="rotate(-90 44 44)"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-10" startOffset="50%">Continu<tspan>e</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Continue</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Continue workout: Upper A, 6 of 14 sets logged"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-11" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-track" cx="44" cy="44" r="40.5"/><circle class="p-arc" cx="44" cy="44" r="40.5" stroke-dasharray="109.1 254.5" transform="rotate(-90 44 44)"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-11" startOffset="50%">Continu<tspan>e</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Continue</span></span></a></nav></div></div></div><dl><dt>CONTINUE: a workout begun, on Today</dt><dd>Today’s or an earlier day’s. The sets logged of its sets, here 6 of 14, as an arc from the top, where the rim’s hairline was, on a 16 % track. Flat: “Continue”.</dd><dd>A tap opens the workout. On any other page it reads TODAY and keeps its arc.</dd><dd>Screen reader: “Continue workout: Upper A, 6 of 14 sets logged”; for one set, “1 of 1 set logged”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-today-arc"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/" aria-label="Today: Upper A, in progress"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-12" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-track" cx="44" cy="44" r="40.5"/><circle class="p-arc" cx="44" cy="44" r="40.5" stroke-dasharray="109.1 254.5" transform="rotate(-90 44 44)"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-12" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/" aria-label="Today: Upper A, in progress"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-13" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-track" cx="44" cy="44" r="40.5"/><circle class="p-arc" cx="44" cy="44" r="40.5" stroke-dasharray="109.1 254.5" transform="rotate(-90 44 44)"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-13" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>TODAY with the arc: a workout begun, on another page</dt><dd>The same workout seen from any page but Today: the word TODAY, the arc of sets logged kept. Flat: “Today” on the accent.</dd><dd>A tap goes to Today.</dd><dd>Screen reader: “Today: Upper A, in progress”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-own"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Continue your workout"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-14" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-14" startOffset="50%">Continu<tspan>e</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Continue</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Continue your workout"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-15" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-15" startOffset="50%">Continu<tspan>e</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Continue</span></span></a></nav></div></div></div><dl><dt>CONTINUE: a workout of one’s own, on Today</dt><dd>No arc for a workout of one’s own, or before the first set: the rim keeps its hairline. Flat: “Continue”.</dd><dd>A tap opens the workout. On any other page it reads TODAY, with no arc, and a tap goes to Today.</dd><dd>Screen reader: “Continue your workout” while it is still named “Workout”; any other with no arc, “Continue workout: {name}”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-done"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today: workout done"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-done" cx="44" cy="44" r="41"/><path class="p-tick" d="M29 45.5l10.5 10.5L60 34"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-done"/></svg><span class="label">Done</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today: workout done"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-done" cx="44" cy="44" r="41"/><path class="p-tick" d="M29 45.5l10.5 10.5L60 34"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-done"/></svg><span class="label">Done</span></span></a></nav></div></div></div><dl><dt>Finished</dt><dd>Every session of today done or, with no session today, a workout of one’s own finished today. A night disc with a ring and a tick in the accent. Flat: “Done” on the ground, the tick as its drawing.</dd><dd>On Today it is the page, so a tap does nothing, as a tap on the current place does today. Elsewhere it goes to Today.</dd><dd>Screen reader: “Today: workout done”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-quiet"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today" aria-current="page"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today" aria-current="page"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>The quiet plate on Today: anything else</dt><dd>A rest day, a week not shared, between programs, nothing assigned, a trainee’s start card, Training closed or outside the plan, an ended plan, a kind a later row adds. A night disc with a dashed rim and a hub ring in <code>--tb-on-brand-muted</code>; on Today no word. Flat on Today: the current place’s look, “Today” in <code>--tb-on-brand</code> at 600 over the bar.</dd><dd>It is the page, so a tap does nothing.</dd><dd>Screen reader: “Today”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-quiet-away"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-16" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/><text class="p-word p-mute" text-anchor="middle"><textPath href="#rim-16" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-17" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-quiet" cx="44" cy="44" r="42"/><circle class="p-ring" cx="44" cy="44" r="9"/><text class="p-word p-mute" text-anchor="middle"><textPath href="#rim-17" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-quiet"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>The quiet plate on another page</dt><dd>The same plate with TODAY on its rim in <code>--tb-on-brand-muted</code>. Flat: “Today” on the ground, an ordinary place.</dd><dd>A tap goes to Today.</dd><dd>Screen reader: “Today”.</dd></dl></div>
+<div class="look"><div class="spec" id="look-bare"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-bare" cx="44" cy="44" r="42"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-bare"/></svg><span class="label">Today</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate" href="#/" aria-label="Today"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-bare" cx="44" cy="44" r="42"/></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-bare"/></svg><span class="label">Today</span></span></a></nav></div></div></div><dl><dt>The bare plate: not known yet</dt><dd>Also when the day cannot be read, and in the launch frame. The night disc with a 1 px rim in <code>--tb-on-brand-muted</code> at full strength: no dashes, no word, nothing in the accent. Flat: “Today” on the ground.</dd><dd>On Today it is the page, so a tap does nothing. Elsewhere it goes to Today.</dd><dd>Screen reader: “Today”.</dd></dl></div>
+</div>
+
+<h3>The rest on the plate (R7.3, optional)</h3>
+<div class="looks">
+<div class="look"><div class="spec" id="look-rest"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Resting, 45 seconds left, set 6 of 14"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-track p-rest" cx="44" cy="44" r="36"/><circle class="p-arc p-rest" cx="44" cy="44" r="36" stroke-dasharray="96.9 226.2" transform="rotate(-90 44 44)"/><text class="p-time" x="44" y="51" text-anchor="middle">0:45</text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">0:45</span></span></a></nav></div></div></div><div class="spec small"><div><div class="host"><nav class="dock" aria-label="Client navigation"><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Resting, 45 seconds left, set 6 of 14"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-track p-rest" cx="44" cy="44" r="36"/><circle class="p-arc p-rest" cx="44" cy="44" r="36" stroke-dasharray="96.9 226.2" transform="rotate(-90 44 44)"/><text class="p-time" x="44" y="51" text-anchor="middle">0:45</text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">0:45</span></span></a></nav></div></div></div><dl><dt>Resting (R7.3, optional)</dt><dd>Only if the owner asks for R7.3. On every page but the player the plate shows the time left: the frame’s Resting look, its ring and time in <code>--tb-on-accent</code>. Flat: the time is the label.</dd><dd>A tap opens the player on the exercise it was left on. M0 gives no words for a screen reader; these are the frame’s.</dd><dd>Screen reader: “Resting, 45 seconds left, set 6 of 14”.</dd></dl></div>
+</div>
+
+<div id="narrow">
+<h3>Narrow phones, larger text, a phone on its side</h3>
+<div class="set">
+<figure><div class="phone foot tall w360" id="plate-360"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Start workout: Upper A"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-18" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-18" startOffset="50%">Star<tspan>t</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Start</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages"><span class="pic"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><i class="dot"></i></span><span class="label" data-text="Messages">Messages</span><span class="vh">, 1 unread message</span></a></li></ul></nav></div></div></div><figcaption>360 px: round. The plate is round from a 358 px screen at ordinary text. Here the last place is Messages: both labels of a side stay whole.</figcaption></figure>
+<figure><div class="phone foot tall w320" id="plate-320"><div class="app"><main class="client-main"><div class="rows"><div>Fri 2 Oct · Lower B</div><div>Sat 3 Oct · Rest</div><div>Sun 4 Oct · Upper B</div><div>Past workouts</div></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Start workout: Upper A"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-19" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-19" startOffset="50%">Star<tspan>t</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Start</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages"><span class="pic"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><i class="dot"></i></span><span class="label" data-text="Messages">Messages</span><span class="vh">, 1 unread message</span></a></li></ul></nav></div></div></div><figcaption>320 px: the same link drawn flat, a place in the dock’s row, filled with the accent.</figcaption></figure>
+</div>
+<div class="set gap">
+<figure><img src="r7-plate-150.png" width="390" height="170" alt="The plate dock at 390 px with 150 % text: flat, on one row"><figcaption>Still: 390 px at 150 % text. Flat, on one row with a short name; with the word Messages the row wraps, as at 200 %. (<code>?only=plate-390&amp;text=150</code>)</figcaption></figure>
+<figure><img src="r7-plate-200.png" width="390" height="240" alt="The plate dock at 390 px with 200 % text: flat, on two rows"><figcaption>Still: 390 px at 200 % text. Flat, and the row wraps. (<code>?only=plate-390&amp;text=200</code>)</figcaption></figure>
+</div>
+<div class="set gap">
+<figure><img src="r7-plate-side.png" width="844" height="200" alt="The plate dock on a phone on its side, 844 by 390: flat"><figcaption>Still: the foot of a phone on its side, 844 × 390. A window 32rem tall or less cannot spare the rise: flat. (<code>?only=plate-390</code> in a window that size.)</figcaption></figure>
+</div>
+</div>
+<div class="set gap">
+<figure><div class="wide"><div class="phone" id="plate-1440"><div class="app"><main class="client-main">
+<header class="t-head"><div><p class="t-date">Thursday 1 October</p><h1>Today, <em>Maya.</em></h1></div><div class="t-chips"><span>LK</span><span>MF</span></div></header>
+<section class="t-week"><div><strong>This week</strong><span>1 of 4 sessions done</span></div><div class="t-days"><div>MON<i></i></div><div class="done">TUE<i></i></div><div>WED<i></i></div><div class="now">THU<i></i></div><div>FRI<i></i></div><div>SAT<i></i></div><div>SUN<i></i></div></div></section>
+<section class="t-card"><p class="kick">Week 4 of 6 · Today</p><h2><a href="#/training/today?sessionId=…">Upper A</a></h2><p>5 exercises · 14 sets</p><p class="note">Coach’s note: Two warm-up sets, then the working sets. Leave one rep in the tank.</p><p class="hint">Nothing is recorded until you start the workout.</p></section>
+<h2 class="t-also">Also today</h2>
+<section class="t-list"><div><i></i><span><b>Nutrition</b>608 of 2,156 kcal · 1 of 4 meals logged</span></div><div><i></i><span><b>Weekly check-in</b>Due today</span></div><div><i></i><span><b>Message from Lea</b>Lower A tomorrow. Add 2.5 kg if the squats felt easy.</span></div><div><i></i><span><b>1-on-1 sessions</b>3 of 8 sessions left</span></div></section>
+</main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/training/today?sessionId=…" aria-label="Start workout: Upper A"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-20" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-20" startOffset="50%">Star<tspan>t</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Start</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury, 1 unread message"><span class="pic"><span class="disc">LK</span><i class="dot"></i></span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div></div><figcaption>A 1440 × 900 window at half its size. (<code>?only=plate-1440</code> draws it full size.)</figcaption></figure>
+</div>
+</section>
+
+<section id="pinned">
+<h2>Pinned bars</h2>
+<p class="soft">A page that pins a bar of its own above the dock. Left of each pair is the plan’s call: the bar ends above the plate’s top, and from its foot to the window’s foot it draws the page’s own tone (<code>--tb-bg</code>), never white. Right is the other answer the owner may prefer: on that page the plate is drawn flat.</p>
+<div class="set">
+<figure><div class="phone mid" id="pin-chat" data-bar="plate"><div class="app"><main class="client-main"><div class="c-head"><span>LK</span><div><h2>Lea Khoury</h2><small>Your coach</small></div></div><div class="c-thread"><p>Hi Maya! Upper A today. Two warm-up sets, then the working sets.</p><p class="mine">Got it. Shoulder felt fine on Tuesday.</p><p>Good. Leave one rep in the tank on the press.</p><p class="mine">Will do. Is 20 kg right for the first set?</p><p>Yes, 20 kg × 5. Add 2.5 kg next week if all three sets move well.</p><p class="mine">Okay!</p><p>And send me a clip of the last set if you can.</p><p class="mine">Sure, I’ll film it from the side.</p></div><div class="composer"><span>Message Lea</span><i></i></div></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/" aria-label="Today: Upper A is due"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-21" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-21" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury" aria-current="page"><span class="disc">LK</span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>The chat. The composer sits above the plate’s top; the page’s tone runs on to the foot, so no message shows beside or under the dock.</figcaption></figure>
+<figure><div class="phone mid" id="pin-chat-flat" data-bar="dock"><div class="app"><main class="client-main"><div class="c-head"><span>LK</span><div><h2>Lea Khoury</h2><small>Your coach</small></div></div><div class="c-thread"><p>Hi Maya! Upper A today. Two warm-up sets, then the working sets.</p><p class="mine">Got it. Shoulder felt fine on Tuesday.</p><p>Good. Leave one rep in the tank on the press.</p><p class="mine">Will do. Is 20 kg right for the first set?</p><p>Yes, 20 kg × 5. Add 2.5 kg next week if all three sets move well.</p><p class="mine">Okay!</p><p>And send me a clip of the last set if you can.</p><p class="mine">Sure, I’ll film it from the side.</p></div><div class="composer"><span>Message Lea</span><i></i></div></main><div class="host" data-plate="flat"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/" aria-label="Today: Upper A is due"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-22" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-22" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury" aria-current="page"><span class="disc">LK</span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>The other answer: the plate flat on this page, the composer on the dock.</figcaption></figure>
+</div>
+<div class="set gap">
+<figure><div class="phone mid" id="pin-checkin" data-bar="plate"><div class="app"><main class="client-main"><section class="k-step"><h1>Check your answers</h1><ul><li><b>Body weight</b><span>71.2 kg</span></li><li><b>Sleep</b><span>7 h</span></li><li><b>Energy</b><span>4 of 5</span></li><li><b>Hunger</b><span>2 of 5</span></li><li><b>Stress</b><span>3 of 5</span></li><li><b>Steps a day</b><span>8,400</span></li><li><b>Soreness</b><span>Legs</span></li><li><b>Water</b><span>2.5 L</span></li></ul><div class="actions"><b>Back</b><b>Send check-in</b><small>Lea sees it as soon as you send it.</small></div></section></main><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/" aria-label="Today: Upper A is due"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-23" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-23" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury, 1 unread message"><span class="pic"><span class="disc">LK</span><i class="dot"></i></span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>The check-in’s review. Back and Send, and the line under them, end above the plate’s top; under them the page’s tone, not the card’s white.</figcaption></figure>
+<figure><div class="phone mid" id="pin-checkin-flat" data-bar="dock"><div class="app"><main class="client-main"><section class="k-step"><h1>Check your answers</h1><ul><li><b>Body weight</b><span>71.2 kg</span></li><li><b>Sleep</b><span>7 h</span></li><li><b>Energy</b><span>4 of 5</span></li><li><b>Hunger</b><span>2 of 5</span></li><li><b>Stress</b><span>3 of 5</span></li><li><b>Steps a day</b><span>8,400</span></li><li><b>Soreness</b><span>Legs</span></li><li><b>Water</b><span>2.5 L</span></li></ul><div class="actions"><b>Back</b><b>Send check-in</b><small>Lea sees it as soon as you send it.</small></div></section></main><div class="host" data-plate="flat"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul><a class="plate accent" href="#/" aria-label="Today: Upper A is due"><span class="round"><svg viewBox="0 0 88 88" aria-hidden="true"><defs><path id="rim-24" d="M 14 44 A 30 30 0 0 1 74 44"/></defs><g class="turn"><circle class="p-disc" cx="44" cy="44" r="44"/><circle class="p-fine" cx="44" cy="44" r="39.5"/><circle class="p-fine" cx="44" cy="44" r="13"/><circle class="p-hub" cx="44" cy="44" r="9"/><text class="p-word" text-anchor="middle"><textPath href="#rim-24" startOffset="50%">Toda<tspan>y</tspan></textPath></text></g></svg></span><span class="flat"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-plate"/></svg><span class="label">Today</span></span></a><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li><li><a class="place" href="#/messages" aria-label="Messages with Lea Khoury, 1 unread message"><span class="pic"><span class="disc">LK</span><i class="dot"></i></span><span class="label name" dir="auto">Lea</span></a></li></ul></nav></div></div></div><figcaption>The other answer: the plate flat on this page.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>Numbers</h2>
+<p class="soft">Every size and token the dock’s CSS above uses. Sizes in px stay put when the text grows; sizes in rem grow with it.</p>
+<table class="numbers">
+<tr><th>The host</th><td>12 px each side; 14 px plus the phone’s safe area below; sticky at the foot, see-through, no taps</td><td><code>pointer-events: none</code>, never <code>position: fixed</code></td></tr>
+<tr><th>The dock</th><td>at least 66 px tall (4rem + 2 px with the round plate); 24 px corners; 6 px inside each end; at most 26rem wide, centred</td><td>ground <code>--tb-night</code>; hairline 1 px, <code>--tb-on-brand-muted</code> at 28 %</td></tr>
+<tr><th>A place</th><td>at least 48 px wide and 52 px tall, never narrower than its label; 2 px inside; 4 px between drawing, label and bar; 16 px corners for the focus ring</td><td>idle <code>--tb-on-brand-muted</code>; under the pointer <code>--tb-on-brand-soft</code></td></tr>
+<tr><th>A drawing</th><td>24 px, on a 24-unit grid</td><td>plain parts <code>currentColor</code>; accent part <code>--tb-accent</code></td></tr>
+<tr><th>A label</th><td>0.75rem on a 1rem line (the kit’s metadata size); it keeps its weight-600 width</td><td>weight 400; the current one 600 in <code>--tb-on-brand</code></td></tr>
+<tr><th>The current place’s bar</th><td>16 × 3 px, 2 px corners; every place keeps its room</td><td><code>--tb-accent</code></td></tr>
+<tr><th>The focus ring</th><td>3 px, inside the place; on the round plate 2 px out, with an 8 px ring outside it; on the flat plate’s fill, 2 px inside the fill’s edge</td><td><code>--tb-on-brand</code>; the outer ring <code>--tb-night</code>; on the fill <code>--tb-on-accent</code></td></tr>
+<tr><th>The unread dot</th><td>10 px with its 2 px edge (6 px of accent); 3 px above and 4 px past the drawing’s corner</td><td><code>--tb-accent</code>; edge <code>--tb-night</code></td></tr>
+<tr><th>The coach’s disc</th><td>24 px; initials 9.5 px at weight 600; the name on one line, cut at the place’s width</td><td>disc <code>--tb-on-brand-soft</code>; initials <code>--tb-brand</code></td></tr>
+<tr><th>While the coach is read</th><td>a 24 px disc and a 28 × 6 px line</td><td>the hairline’s tone</td></tr>
+<tr><th>The failed frame</th><td>the empty ground’s box; one line at 0.875rem and Reload on one row, 16 px in from the start; Reload at least 48 px tall, 16 px corners, a 1 px edge, 8 px from the end</td><td>line, Reload and its edge <code>--tb-on-brand</code>; the focus ring as a place’s</td></tr>
+<tr><th>The plate</th><td>5.5rem round in a 6rem slot; its foot 0.5rem above the dock’s inner foot; its top 2rem − 1 px (31 px) above the dock’s top, carried by the host</td><td>disc <code>--tb-accent</code>; fine rings (radius 39.5 and 13) <code>--tb-on-accent</code> at 28 %; hub (radius 9) <code>--tb-night</code></td></tr>
+<tr><th>Its shadow</th><td><code>drop-shadow(0 8px 14px rgb(0 0 0 / 40%))</code>, on the link</td><td></td></tr>
+<tr><th>The rim’s path</th><td><code>M 14 44 A 30 30 0 0 1 74 44</code> on the 88-unit grid: the top half-circle at radius 30, 94.2 units long</td><td></td></tr>
+<tr><th>The word</th><td>10.5 units at weight 600, 3 of tracking (none after the last letter), capitals from the stylesheet; <code>text-anchor="middle"</code>, <code>startOffset="50%"</code></td><td><code>--tb-on-accent</code>; the quiet plate’s TODAY <code>--tb-on-brand-muted</code></td></tr>
+<tr><th>The fit rule</th><td>a word fits when its capitals’ advances plus 3 a letter come to 88.6 units or less: START 47.6, TODAY 49.5, CONTINUE 77.4</td><td>a longer word draws the plate flat</td></tr>
+<tr><th>The sets arc</th><td>radius 40.5, 3.5 wide, round ends, from the top; its dash is 254.5 × sets logged ÷ sets; CONTINUE on Today, TODAY elsewhere</td><td>arc <code>--tb-on-accent</code>; track the same at 16 %</td></tr>
+<tr><th>Resting (R7.3, optional)</th><td>ring radius 36, 6 wide, round ends, from the top; the time left at 20 units, weight 600, its baseline at 51</td><td>ring and time <code>--tb-on-accent</code>; track the same at 16 %</td></tr>
+<tr><th>Finished</th><td>disc radius 41 with a 5-unit ring; tick 6 wide, <code>M29 45.5l10.5 10.5L60 34</code></td><td>disc <code>--tb-night</code>; ring and tick <code>--tb-accent</code></td></tr>
+<tr><th>The quiet plate</th><td>disc radius 42; rim 1.6 wide, dashes 3 on 4 off; hub ring radius 9, 1.6 wide; on another page TODAY on the rim, as the word above</td><td>disc <code>--tb-night</code>; rim, ring and word <code>--tb-on-brand-muted</code></td></tr>
+<tr><th>The bare plate</th><td>disc radius 42; rim 1 wide</td><td>disc <code>--tb-night</code>; rim <code>--tb-on-brand-muted</code> at full strength</td></tr>
+<tr><th>The flat plate</th><td>a place: at least 48 × 52 px, 2 px 8 px inside; the fill 2 px in, 16 px corners; small drawing 24 px; on Today, off the accent, the current place’s bar</td><td>fill <code>--tb-accent</code>, its drawing, label (600) and focus ring <code>--tb-on-accent</code>; on the ground <code>--tb-on-brand-muted</code>, on Today <code>--tb-on-brand</code> at 600</td></tr>
+<tr><th>Round or flat</th><td>round where the dock is at least 20rem wide inside (the host 20rem + 14 px) and the window is taller than 32rem: a 358 px screen at ordinary text, 391 px at 110 %</td><td><code>@container dock not (inline-size &lt; calc(20rem + 14px))</code>, with <code>@media not (max-height: 32rem)</code> inside it</td></tr>
+<tr><th>The height published</th><td>80 px for the dock (66 + 14); 6rem + 15 px (111 px) with the round plate</td><td><code>--tb-client-tabs-block-size</code></td></tr>
+<tr><th>Motion (R7.2c)</th><td>the press 0.97 over 120 ms, on the inner element; a change of look, opacity over 200 ms; the sets arc sweeps over 600 ms; the tick draws over 320 ms, its dash longer than the tick; the turn, one full turn of the inner group about <code>44px 44px</code> over 600 ms, once</td><td>only the press is in this file; with reduced motion every look is there at once</td></tr>
+</table>
+</section>
+</div>
+<script>
+// Optional: other settings from the address. The sheet needs no script to be read.
+(() => {
+  const query = new URLSearchParams(location.search);
+  const root = document.documentElement;
+  const text = Number(query.get('text'));
+  if (text >= 50 && text <= 300) root.style.fontSize = text + '%';
+  if (query.get('dir') === 'rtl') root.dir = 'rtl';
+  if (query.get('mode') === 'dark') root.dataset.mode = 'dark';
+  const shown = query.get('only') && document.getElementById(query.get('only'));
+  if (!shown) return;
+  root.classList.add('only');
+  shown.classList.add('shown');
+  for (let up = shown.parentElement; up; up = up.parentElement) up.classList.add('path');
+})();
+</script>
+</body>
+</html>

@@ -23,17 +23,22 @@ import {
 import { filter, map } from 'rxjs';
 import { AuthStore } from './core/auth/auth.store';
 import { SessionActions } from './core/auth/session-actions';
+import { LOAD_PAGE } from './core/routing/navigation-failure';
 import { TenantStore } from './core/tenancy/tenant.store';
 import {
   isRedesigned,
   isWebsitePage,
+  startsFullScreen,
   startsOnWebsitePage,
   wantsFullScreen,
   wantsHouseBrand,
 } from './core/theme/redesigned-route';
 import { WorkspaceBrandStore } from './core/theme/workspace-brand.store';
 import { BillingBanner } from './features/billing/billing-banner';
+// Drawn only inside a deferred block, so the compiler makes this import the block's own: the tabs
+// stay out of the first download as long as nothing else here names ClientTabs (plan R7.1a).
 import { ClientTabs } from './shell/client-tabs';
+import { ClientTabsBlockSize } from './shell/client-tabs-block-size';
 import { CoachShell } from './shell/coach-shell';
 import { LaunchShellHint } from './shell/launch-shell';
 import { Button } from './ui/button';
@@ -58,6 +63,7 @@ export type ShellKind = 'coach' | 'client' | 'member' | 'public' | 'pending';
     BillingBanner,
     Button,
     ClientTabs,
+    ClientTabsBlockSize,
     CoachShell,
     RouterLink,
     RouterLinkActive,
@@ -80,6 +86,8 @@ export class App implements OnInit {
   protected readonly tenants = inject(TenantStore);
   private readonly brand = inject(WorkspaceBrandStore);
   private readonly launchHint = inject(LaunchShellHint);
+  private readonly location = inject(Location);
+  private readonly loadPage = inject(LOAD_PAGE);
   protected readonly menuOpen = signal(false);
 
   protected readonly shell = computed<ShellKind>(() => {
@@ -120,7 +128,7 @@ export class App implements OnInit {
       ),
       map(() => isWebsitePage(this.router.routerState.snapshot.root)),
     ),
-    { initialValue: startsOnWebsitePage(this.router, inject(Location).path()) },
+    { initialValue: startsOnWebsitePage(this.router, this.location.path()) },
   );
 
   /** What is drawn around the page: the shell of whoever is signed in; none on the website's page. */
@@ -159,13 +167,23 @@ export class App implements OnInit {
     { initialValue: false },
   );
 
-  /** The workout player fills the screen: the client's tabs and the page margin step aside. */
+  /**
+   * The workout player fills the screen: the client's tabs and the page margin step aside. An app
+   * that starts there knows from its address at once, so a reload of the player draws neither the
+   * tabs nor their frame (plan R7.1a). After that the page the router has settled on says so, when
+   * a navigation ends, is refused or fails: the tabs come back if the player cannot be opened.
+   */
   protected readonly fullScreen = toSignal(
     this.router.events.pipe(
-      filter((event) => event instanceof NavigationEnd),
+      filter(
+        (event) =>
+          event instanceof NavigationEnd ||
+          event instanceof NavigationCancel ||
+          event instanceof NavigationError,
+      ),
       map(() => wantsFullScreen(this.router.routerState.snapshot.root)),
     ),
-    { initialValue: false },
+    { initialValue: startsFullScreen(this.location.path()) },
   );
 
   /**
@@ -198,6 +216,21 @@ export class App implements OnInit {
       }
     });
     effect(() => this.brand.useHouseBrand(this.houseBrand()));
+    // A device that last drew the client's shell asks for the tabs' file as the app starts, beside
+    // the session's requests, so the tabs are there when the session answers (plan R7.1a). A failure
+    // here is the deferred block's to show.
+    if (this.launchHint.remembered === 'client') {
+      void import('./shell/client-tabs').catch(() => undefined);
+    }
+  }
+
+  /**
+   * The tabs' file could not be fetched, and Angular never asks for it again: loading the address in
+   * full is the one way. Offline that would swap the app for the browser's offline page, so it waits.
+   */
+  protected reload(): void {
+    if (this.document.defaultView?.navigator.onLine === false) return;
+    this.loadPage(this.location.prepareExternalUrl(this.router.url));
   }
 
   ngOnInit(): void {

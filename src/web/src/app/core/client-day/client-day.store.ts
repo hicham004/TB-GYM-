@@ -1,0 +1,297 @@
+import { DOCUMENT } from '@angular/common';
+import { DestroyRef, inject, Injectable, signal, untracked } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ApiClient } from '../api/api-client';
+import { TenantAsyncScope } from '../tenancy/tenant-async-scope';
+import { TenantContext } from '../tenancy/tenant-context';
+import { TenantStore } from '../tenancy/tenant.store';
+import { mapUpcomingTraining, trainingCard, type TrainingCard } from './client-day.models';
+
+/**
+ * What the client's day shows (UI plan R7.2a, §5 M0 "The day's store"): the kind of Today's card on
+ * the workspace's date, the workout's address and name, the sets logged of its sets, and whether today
+ * is marked done (by the week's read on Today, or by a workout of one's own the player saw finished).
+ */
+export interface KeptDay {
+  readonly localDate: string;
+  readonly kind: TrainingCard['kind'];
+  /** The player's address for the day's workout: a session's id, or the workout's own id for one's own. */
+  readonly sessionId: string | null;
+  readonly name: string | null;
+  readonly setsLogged: number;
+  readonly sets: number;
+  readonly markedDone: boolean;
+}
+
+/** `failed`: the day could not be read and nothing is kept; the plate is then bare (§5 M0, "Its looks"). */
+export type ClientDayStatus = 'idle' | 'loading' | 'known' | 'failed';
+
+/** What the workout player knows of a workout as it happens (R7.2a). */
+export interface PlayerWord {
+  /** The workspace's date of the player's day, as the server answered it. */
+  readonly localDate: string;
+  readonly sessionId: string;
+  readonly own: boolean;
+  readonly status: 'InProgress' | 'Completed' | 'Discarded';
+  readonly setsLogged: number;
+  readonly sets: number;
+}
+
+/** Shown again more than a minute after the last read, as Today counts it (trainee fix plan T6, X5). */
+export const DAY_REREAD_AFTER_MS = 60_000;
+/** And on the fifteenth minute in view. */
+export const DAY_REREAD_EVERY_MS = 15 * 60_000;
+
+/** The day a card draws, as the store keeps it. */
+export function keptDayOf(card: TrainingCard, localDate: string, markedDone: boolean): KeptDay {
+  const base = { localDate, kind: card.kind, markedDone };
+  switch (card.kind) {
+    case 'scheduled':
+    case 'in-progress':
+    case 'completed':
+      return {
+        ...base,
+        sessionId: card.workout.sessionId,
+        name: card.workout.name,
+        setsLogged: card.summary.setsLogged,
+        sets: card.summary.sets,
+      };
+    case 'own-in-progress':
+      return {
+        ...base,
+        sessionId: card.workout.workoutExecutionId ?? null,
+        name: card.workout.name,
+        setsLogged: card.summary.setsLogged,
+        sets: card.summary.sets,
+      };
+    default:
+      return { ...base, sessionId: null, name: null, setsLogged: 0, sets: 0 };
+  }
+}
+
+/**
+ * The client's day in one place (UI plan R7.2a), per coaching space and session: forgotten in the turn
+ * either changes, a late reply from the space left dropped, nothing kept on the device. On Today the
+ * page reads as it does and hands the store what its card draws; the store never reads while Today is
+ * the page. On any other page the dock asks (`visit`), and the store reads `GET /api/training/me/today`
+ * and `/upcoming` itself, deciding with the card's own function, whenever no known day is kept; then
+ * again when the dock comes back after the player, after a write elsewhere that changes the day, and by
+ * Today's quiet rules, never on a move between places while a day is kept. The day is always the
+ * answers' `localDate`, never the browser's date. Imported only from lazy files.
+ */
+@Injectable({ providedIn: 'root' })
+export class ClientDayStore {
+  private readonly api = inject(ApiClient);
+  private readonly tenants = inject(TenantStore);
+  private readonly context = inject(TenantContext);
+  private readonly document = inject(DOCUMENT);
+  private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
+  private readonly dayState = signal<KeptDay | null>(null);
+  private readonly statusState = signal<ClientDayStatus>('idle');
+  private key: string | null = null;
+  private request = 0;
+  private readAt = 0;
+  private onToday = false;
+  /** The dock has asked for the day: until then the store makes no request of its own (R7.2a). */
+  private asked = false;
+  /** The date a workout of one's own was seen finished: the two reads never say it. */
+  private ownFinishedOn: string | null = null;
+  private everyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly day = this.dayState.asReadonly();
+  readonly status = this.statusState.asReadonly();
+
+  constructor() {
+    this.scope.onReset(() => this.clear());
+    const view = this.document.defaultView;
+    const shown = () => {
+      if (this.document.visibilityState !== 'visible') return;
+      if (Date.now() - this.readAt >= DAY_REREAD_AFTER_MS) this.quietRead();
+    };
+    const restored = (event: Event) => {
+      if ((event as PageTransitionEvent).persisted) shown();
+    };
+    this.document.addEventListener('visibilitychange', shown);
+    view?.addEventListener('pageshow', restored);
+    inject(DestroyRef).onDestroy(() => {
+      this.document.removeEventListener('visibilitychange', shown);
+      view?.removeEventListener('pageshow', restored);
+      this.stopEvery();
+    });
+  }
+
+  /**
+   * The dock tells the store which page is open, once the navigation has ended. On Today the store never
+   * reads; elsewhere it reads whenever no known day is kept for this space.
+   */
+  visit(todayIsThePage: boolean): void {
+    untracked(() => {
+      this.follow();
+      this.onToday = todayIsThePage;
+      this.asked = true;
+      if (todayIsThePage || this.key === null) return;
+      if (this.statusState() !== 'known' && this.statusState() !== 'loading') void this.read();
+    });
+  }
+
+  /** The dock is back after the workout player: the day is read again off Today. */
+  backFromPlayer(): void {
+    untracked(() => {
+      this.follow();
+      if (this.asked && !this.onToday && this.key !== null) void this.read();
+    });
+  }
+
+  /**
+   * Today hands over what its card draws, in the frame it is drawn: from then on the plate and the card
+   * cannot differ. A read of the store's own still out is dropped.
+   */
+  fromToday(card: TrainingCard, localDate: string, weekMarksDone: boolean): void {
+    untracked(() => {
+      this.follow();
+      if (this.key === null) return;
+      ++this.request;
+      if (this.ownFinishedOn !== null && this.ownFinishedOn !== localDate)
+        this.ownFinishedOn = null;
+      this.keep(keptDayOf(card, localDate, weekMarksDone || this.ownFinishedOn === localDate));
+    });
+  }
+
+  /** Today could not read the day: nothing is known, and the plate is bare. */
+  todayCouldNotRead(): void {
+    untracked(() => {
+      this.follow();
+      if (this.key === null) return;
+      ++this.request;
+      this.dayState.set(null);
+      this.statusState.set('failed');
+    });
+  }
+
+  /**
+   * The workout player tells what it knows as it happens. Started and sets logged change what is kept
+   * at once, when it is the same workout. Finished and discarded cannot say what the day shows next, so
+   * they clear what is kept and the day is read again; a workout of one's own finished is kept as the
+   * mark of the player's date, since the two reads never say it. A read of the store's own still out may
+   * have been answered before the word, so any word drops it.
+   */
+  fromPlayer(word: PlayerWord): void {
+    untracked(() => {
+      this.follow();
+      if (this.key === null) return;
+      ++this.request;
+      const kept = this.dayState();
+      if (word.status === 'InProgress') {
+        // Nothing kept to change, and the read dropped: not known, so the next asker reads again.
+        if (kept === null) {
+          if (this.statusState() === 'loading') this.statusState.set('idle');
+          return;
+        }
+        if (kept.sessionId !== word.sessionId) return;
+        this.dayState.set({
+          ...kept,
+          kind: word.own ? 'own-in-progress' : 'in-progress',
+          setsLogged: word.setsLogged,
+          sets: word.sets,
+        });
+        return;
+      }
+      if (word.status === 'Completed' && word.own) this.ownFinishedOn = word.localDate;
+      this.forget();
+    });
+  }
+
+  /** A write elsewhere changed the day (a start from Training, a removal, a program started). */
+  changed(): void {
+    untracked(() => {
+      this.follow();
+      if (this.key !== null) this.forget();
+    });
+  }
+
+  private keep(day: KeptDay): void {
+    this.readAt = Date.now();
+    this.dayState.set(day);
+    this.statusState.set('known');
+    this.startEvery();
+  }
+
+  /** Clears what is kept so the next asker reads again; the read happens at once off Today. */
+  private forget(): void {
+    ++this.request;
+    this.dayState.set(null);
+    this.statusState.set('idle');
+    if (this.asked && !this.onToday) void this.read();
+  }
+
+  private quietRead(): void {
+    if (!this.asked || this.onToday || this.key === null || this.statusState() === 'loading')
+      return;
+    if (this.statusState() !== 'known') return;
+    void this.read();
+  }
+
+  private async read(): Promise<void> {
+    const request = ++this.request;
+    if (this.statusState() !== 'known') this.statusState.set('loading');
+    try {
+      const [day, upcoming] = await Promise.all([
+        firstValueFrom(this.api.getMyTrainingToday()),
+        firstValueFrom(this.api.getMyUpcomingTraining()),
+      ]);
+      if (this.request !== request) return;
+      const localDate = day.localDate;
+      const kept = this.dayState();
+      if (kept !== null && kept.localDate !== localDate) this.ownFinishedOn = null;
+      if (this.ownFinishedOn !== null && this.ownFinishedOn !== localDate)
+        this.ownFinishedOn = null;
+      // Off Today the quiet plate stands for both a hidden card and nothing assigned.
+      const card = trainingCard(day, mapUpcomingTraining(upcoming), false);
+      const sameDayMark = kept !== null && kept.localDate === localDate && kept.markedDone;
+      this.keep(keptDayOf(card, localDate, sameDayMark || this.ownFinishedOn === localDate));
+    } catch {
+      if (this.request !== request) return;
+      // A failed quiet read keeps what is shown.
+      if (this.dayState() === null) this.statusState.set('failed');
+    }
+  }
+
+  private startEvery(): void {
+    this.stopEvery();
+    const view = this.document.defaultView;
+    if (!view) return;
+    this.everyTimer = view.setTimeout(() => {
+      this.everyTimer = null;
+      if (this.document.visibilityState === 'visible') this.quietRead();
+    }, DAY_REREAD_EVERY_MS);
+  }
+
+  private stopEvery(): void {
+    if (this.everyTimer !== null) {
+      this.document.defaultView?.clearTimeout(this.everyTimer);
+      this.everyTimer = null;
+    }
+  }
+
+  /** Forgets a day kept for another space or session, whichever reset ran first. */
+  private follow(): void {
+    const tenant = this.tenants.selectedTenantId();
+    const key = tenant === null ? null : `${tenant}|${this.context.epoch()}`;
+    if (key !== this.key) {
+      this.clear();
+      this.key = key;
+    }
+  }
+
+  private clear(): void {
+    ++this.request;
+    this.key = null;
+    this.onToday = false;
+    this.asked = false;
+    this.ownFinishedOn = null;
+    this.readAt = 0;
+    this.stopEvery();
+    this.dayState.set(null);
+    this.statusState.set('idle');
+  }
+}

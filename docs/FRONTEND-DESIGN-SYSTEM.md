@@ -15,7 +15,7 @@ of truth (plan §8); its token names remain as aliases until R5.3.
 | `src/web/src/styles/_ui.scss` | Opt-in `.tb-*` classes: typography, buttons, native controls, field, checkbox, table, dialog |
 | `src/web/src/styles.scss` | Global styles; legacy colour names now resolve through `_tokens.scss` |
 | `src/web/src/app/ui/` | Component kit v2: surfaces, metrics, people/status, charts, selection controls and overlays, alongside the existing form primitives |
-| `src/web/src/app/shell/` | The coach shell and the client tab bar |
+| `src/web/src/app/shell/` | The coach shell and the client's dock (a deferred file of its own, UI plan R7.1a and R7.1b) |
 | `src/web/src/app/dev/` | Development-only routes: component kit (`/dev/ui-lab`) and the three prototype hero screens (`/dev/ui-lab/hero`) |
 | `src/web/public/hero-lab.css` | Prototype-scoped hero preview styles; loaded only by the development hero route |
 | `src/web/e2e/` | Playwright + axe browser checks and their screenshot baselines; `e2e/built/` runs against a real build (the pre-rendered homepage and changelog, R6.2a, R6.2f) |

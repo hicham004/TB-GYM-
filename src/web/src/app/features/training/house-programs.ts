@@ -17,6 +17,8 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientCoachStore } from '../../core/client-self/client-coach.store';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -101,6 +103,10 @@ export class HousePrograms extends GuardedSheets {
   private readonly api = inject(HouseProgramsApi);
   private readonly housePlans = inject(HousePlansApi);
   private readonly self = inject(ClientSelfStore);
+  /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
+  private readonly days = inject(ClientDayStore);
+  /** The coach, read once for every client page that names them and the dock (UI plan R7.1c). */
+  private readonly coaches = inject(ClientCoachStore);
   private readonly profiles = inject(ApiClient);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
@@ -326,6 +332,7 @@ export class HousePrograms extends GuardedSheets {
           ),
         );
         this.intent.complete();
+        this.days.changed();
         this.toast.show(
           $localize`${started.name || program.name}:program: started. Its sessions are on Today and Training.`,
           { tone: 'success' },
@@ -419,7 +426,7 @@ export class HousePrograms extends GuardedSheets {
   /** No coach for now answers 404 (N9d1b); a 403 or any other failure keeps "your coach". */
   private async readWaiting(owner: TenantOperation): Promise<boolean> {
     try {
-      await owner.wait(firstValueFrom(this.profiles.getOwnCoach()));
+      await owner.wait(this.coaches.read());
       return false;
     } catch (error) {
       owner.check();

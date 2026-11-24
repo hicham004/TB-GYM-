@@ -7,6 +7,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import type {
   ClientExerciseView,
   ClientSetView,
@@ -3463,5 +3464,65 @@ describe('TodayTraining, how to do each lift (trainee fix plan T7, TRN-012)', ()
 
     await toggleFold(fixture, host, 'How to do it');
     expect(query(host, '.workout-exercise .how-text').textContent).toBe(SQUAT_WORDS);
+  });
+});
+
+describe('TodayTraining tells the day’s store what happens (UI plan R7.2a)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  it('tells a started workout once, then each set logged and the finish', async () => {
+    const told = vi.spyOn(ClientDayStore.prototype, 'fromPlayer');
+    const { fixture, host } = await render();
+    expect(told.mock.calls.map(([word]) => word)).toEqual([
+      {
+        localDate: '2026-08-25',
+        sessionId: 'session-1',
+        own: false,
+        status: 'InProgress',
+        setsLogged: 0,
+        sets: 1,
+      },
+    ]);
+
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    // A draft typed tells nothing: only what the server has.
+    expect(told).toHaveBeenCalledTimes(1);
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(told).toHaveBeenCalledTimes(2);
+    expect(told.mock.calls[1][0]).toMatchObject({
+      sessionId: 'session-1',
+      status: 'InProgress',
+      setsLogged: 1,
+      sets: 1,
+    });
+
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    expect(told.mock.calls[2][0]).toMatchObject({ sessionId: 'session-1', status: 'Completed' });
+  });
+
+  it('tells nothing of a workout already finished when the player opened', async () => {
+    const told = vi.spyOn(ClientDayStore.prototype, 'fromPlayer');
+    await render(
+      {},
+      day({
+        workouts: [
+          workout({
+            status: 'Completed',
+            exercises: [exercise({ sets: [set({ isCompleted: true })] })],
+          }),
+        ],
+      }),
+    );
+
+    expect(told).not.toHaveBeenCalled();
   });
 });

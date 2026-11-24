@@ -18,6 +18,7 @@ import { firstValueFrom, map } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { ClientWorkoutDetailResult } from '../../core/api/generated';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import {
   ClientSelfStore,
   type ClientVoice,
@@ -97,6 +98,8 @@ export class PastWorkoutPage extends GuardedSheets {
   private readonly ownApi = inject(OwnWorkoutApi);
   private readonly api = inject(ApiClient);
   private readonly self = inject(ClientSelfStore);
+  /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
+  private readonly days = inject(ClientDayStore);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -379,6 +382,7 @@ export class PastWorkoutPage extends GuardedSheets {
       try {
         await owner.wait(this.csrf.refresh());
         const view = await owner.wait(firstValueFrom(this.ownApi.start(workout.id)));
+        this.days.changed();
         await this.router.navigate(['/training/today'], {
           queryParams: { sessionId: view.workoutExecutionId },
         });
@@ -417,6 +421,7 @@ export class PastWorkoutPage extends GuardedSheets {
       try {
         await owner.wait(this.csrf.refresh());
         await owner.wait(firstValueFrom(this.ownApi.remove(workout.id, workout.version)));
+        this.days.changed();
         await this.router.navigate(['/training/program']);
         this.toast.show($localize`Workout removed.`, { tone: 'success' });
       } catch (error) {

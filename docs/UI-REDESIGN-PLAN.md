@@ -19,7 +19,8 @@ The owner starts every build chat with:
 
 What the chat does:
 
-1. **Find the next step.** It is the first row below whose status is not **Done**. If that row is
+1. **Find the next step.** It is the first row below whose status is not **Done**, passing over a row
+   marked **Open, not blocking** or **Optional**: those wait for the owner. If that row is
    **Built, not committed**, ask the owner whether to commit it first.
 2. **Stop at gates.** A 🚦 row needs the owner (and, where it says so, the partner). Ask, and don't
    skip ahead.
@@ -37,12 +38,14 @@ What the chat does:
 6. **Too big for one session?** Split the row (for example R2.2a and R2.2b), finish the first part,
    and leave the rest as the next step.
 
-**Unattended runs.** `scripts/plan-runner.ps1` starts one fresh chat per Open row at max effort (Opus;
-R6.2 on Fable, the owner's choice on 2026-10-11; after a weekly limit the chat carries on with Opus
-5.5, the owner's choice on 2026-10-12). `scripts/start-plan-runner.ps1` starts it as a scheduled task
-that outlives VS Code. Such a chat commits its step once every check is green and never pushes. The
-runner stops at gates, Optional rows and any step that doesn't end Done, and writes its logs and
-`summary.md` to `artifacts/plan-runner/`.
+**Unattended runs.** `scripts/plan-runner.ps1 -Plan ui` (the runner's default is the trainee plan) starts
+one fresh chat per Open row on Opus 5.5 at extra-high effort (the R6.2 rows ran on Fable).
+`scripts/start-plan-runner.ps1` starts it as a scheduled task that outlives VS Code. Such a chat commits
+its step once every check is green and never pushes; the runner pushes each row that ends Done unless
+started with `-NoPush`. The runner stops at gates, at the first Optional row (so an Open row never stands
+below one) and at any step that doesn't end Done; when its rows are built it runs the full backend suite
+and Vitest once, about two hours, web-only rows included. R7.1a to R7.2a were built in an interactive chat
+(2026-11-24); a run now builds R7.2b and R8.1 and stops at the gate R7.2g. It writes its logs and `summary.md` to `artifacts/plan-runner/`.
 
 The clickable prototype that R1 and R2 match is committed at
 [`docs/design/prototype/tb-gym-prototype.html`](design/prototype/tb-gym-prototype.html) (open it in a
@@ -123,7 +126,16 @@ browser). The live copy is at https://claude.ai/artifact/RHKaDiQAVU8FBJBBTQMyn4.
 | R6.2i | **Homepage repairs from the owner's review** (website; the owner, 2026-10-13): the phones no longer show their screen's square corners past Apple's round frame (the picture script keeps only the screen inside the frame's outline, and the nine phones are recomposed from the R6.2d captures, nothing else in them changed), and no picture runs past the page's edge: a row with the phone at the left shows the narrow crop of the coach's screen beside it (the owner's pick), a row's window shrinks to its column, and where a phone covers a window (the hero, the rows, Thursday's panel) no sliver of the window shows past the phone's edge | §2, plus the picture script's test and Playwright at 1280 and 1440 px (no picture past the page's edge or beside a phone's edge, every phone clear past the frame's corners) | Done · 2026-10-13 · 3817f5b |
 | R6.2j | **Homepage, who it's for and Talk to us** (website; the owner, 2026-10-13: "built for one coach ready for a whole floor is ugly" and Talk to us "ugly … and not interactive"; he took 3A and 4 from the before/after preview, https://claude.ai/artifact/DWRV8HHrmiBruHwBnscTsg): who it's for becomes a dark band in two halves split by a hairline (coaches 46 %, gyms 54 %), each with its words, its own button and its real screen whole, at 1:1 from about 1440 px (the private build lifts the Team screen onto the gym-floor stand-in); hovering or tabbing into a half lifts its screen and steps the other back. Talk to us becomes the start of the dark ending: no card, fields drawn as lines whose labels rest inside them and float up in use, a lime line under the field in use, warm-orange reasons, and Send running a line while it sends and folding into a check before the thanks takes the form's place (at the form's height on a wide screen); its lead says only "Leave your details and we'll get back to you." (the owner's yes). The finale's closing line at the hero's size under the hero's green light, and a frosted night fill on the header over the dark ending. The form's guards, its fields' words and how it posts are unchanged; no motion yet (R6.2k) | §2, plus Vitest for the band and for the form's lines, notes and check, and Playwright at 390 and 1440 px (1280 for the screens' fit) with axe, the header's tone over the ending, and Send's check with the finale staying put | Done · 2026-10-13 · e6bdd6d |
 | R6.2k | **Homepage motion below the week** (website; the owner's pick from the same preview, 2026-10-13: 5a, 5b, 5d, 5e, 5f and 5g; 5c not taken): the feature rows' screens arrive from both sides with their words following (5a) and the phone drifts a little slower than the screen as the row scrolls past (5b); the facts come in one after another, each dot popping on (5d); who it's for's two screens rise in (5e); the finale's closing line rises word by word, the green light follows the pointer and the lime pill leans toward it (5f); a line under the header's links marks the section in view and turns lime over the dark parts (5g). Wide screens without a request for less motion only, inside the chunk `HomeMotion` already loads; no ScrollSmoother | §2, plus Vitest for each piece's set-up and clean-up, Playwright at 1440 px with and without reduced motion, and Lighthouse on a phone no worse than before | Done · 2026-10-13 · bfdc9ac |
-| R6.2l | **Homepage polish** (website; the owner, 2026-10-13: "do the fixes"): the week panel's caption sits on its own dark strip along the panel's foot, so on a short window (the owner's laptop, 1536 × 730) no screen crosses it, as Sunday's maxes did; and who it's for's two screens get narrow crops for phones and tablets (`builder-week-narrow`, `team-window-narrow`, 380 px), drawn at their own size or the column's | §2, plus Playwright for the caption's strip at 1536 × 730 and the narrow crops at 390 px, and Vitest for the crops' sources | Built, not committed |
+| R6.2l | **Homepage polish** (website; the owner, 2026-10-13: "do the fixes"): the week panel's caption sits on its own dark strip along the panel's foot, so on a short window (the owner's laptop, 1536 × 730) no screen crosses it, as Sunday's maxes did; and who it's for's two screens get narrow crops for phones and tablets (`builder-week-narrow`, `team-window-narrow`, 380 px), drawn at their own size or the column's | §2, plus Playwright for the caption's strip at 1536 × 730 and the narrow crops at 390 px, and Vitest for the crops' sources | Done · 2026-10-13 · d83fd7c |
+| R7.1a | **The client's bar leaves the first download** (client; §5 M0, "What stays"; nothing changes to the eye). The first download is 518.79 kB against the 520 kB at which the production build fails, and the whole bar is in it, so nothing R7 adds fits until the bar moves. `app.html` draws `<app-client-tabs />` inside `@defer (on immediate)`; its `@placeholder` is the launch frame (`.frame-tabs`), and its `@error` the same frame, not hidden from screen readers, holding one line, "The menu couldn’t be loaded." (`role="alert"`), and a Reload button, because Angular never asks again for a file it failed to fetch. Reload loads the address in full through `LOAD_PAGE` (`core/routing/navigation-failure.ts`). The failed frame keeps the stand-in's box at 390 px and ordinary text, the line and Reload on its one row (where the line cannot share the row it is for screen readers only). `App` asks for the bar's file as the app starts when this device remembers a client's shell (`launchShell()`), with a failure swallowed, so a returning client's bar is there when the session answers. `--tb-client-tabs-block-size` and its publisher move from `shell/client-tabs.ts` to a directive in `shell/client-tabs-block-size.ts` that the bar carries as a host directive and its stand-in and the failed frame as an attribute, so the chat's composer and the check-in's pinned actions never read zero while the bar is on its way. An app that starts on the player's address draws neither the bar nor its frame: `fullScreen` takes its first value from `startsFullScreen(address)` in `core/theme/redesigned-route.ts`, which compares the path with a list of its own (`training/today`, the one `FULL_SCREEN` route, whatever its query). The route's own data cannot be read as `startsOnWebsitePage` reads /about: it sits in the lazy `trainingRoutes`, which the router does not hold when the app starts. Like `websitePage`, `fullScreen` is read again when a navigation ends, is refused or fails, so the bar comes back if the player cannot be opened, and the launch frame's branch asks `!fullScreen()` too. From here the build's first download holds none of `shell/client-tabs`, `shell/client-navigation` or `core/access/client-access.store`: `app.ts` keeps its import of `ClientTabs` and its place in `imports`, which the compiler turns into the block's own import, and names `ClientTabs` nowhere else. Built once on a scratch copy of 73719f9: 513.04 kB, with the bar's file (6.0 kB) and the access store's (1.4 kB) among the lazy ones; the player's address and the failed frame's line came after that number | The build's "Initial total" at 515 kB or less with the bar's file among the lazy ones (`npx ng build --verbose` lists it), the limits in `angular.json` unchanged, and the total before and after in the report. Vitest for the stand-in (drawn after `<main>`, publishing its height), the hand-over and the failed frame (its line, its Reload, on one row), drawn through the test bed (`DeferBlockBehavior.Manual`, `render(DeferBlockState.Error)`) and never by failing the import, which would stay failed for every later test of the run; `client-tabs.spec.ts` takes the constant from the new file; `app.spec.ts` gains the player's address beside its /about cases, with the route declared as the app has it (a `training` route whose children load lazily), and `redesigned-route.spec.ts` pins the list to the routes of `trainingRoutes` that carry `FULL_SCREEN`. One Playwright check in `e2e/built/` (a development build served as nginx serves it), the only place where the bar is a file of its own. It opens `/me` under a mocked client session (at `/` that server answers the homepage to a request without the sign-in cookie), finds the bar's file as the one `chunk-*.js` in `.e2e-dist/browser` that holds `app-client-tabs`, and allows the browser's console line for the lost file. Held back: the stand-in and a published height; lost: the line and Reload, and Reload brings the bar. The mocked specs that open a client session pass unchanged, and the baselines `client-today-390` and `client-today-1440` come out unchanged. One line in ARCHITECTURE.md's A13a paragraph (the client's bar is a file of its own, and what must not import it) and the new number in the trainee fix plan's "What every row keeps" | Built, not committed · 2026-11-24: first download 518.79 to 513.89 kB; Vitest 5,820 of 5,820; mocked Playwright 472 of 472 in the 17 client specs, baselines unchanged; the built check 2 of 2; lint and format clean |
+| R7.1b | **The dock** (client; §5 M0: "The dock", "The places", "Unread", "How it arrives"; the drawing `docs/design/r7-dock.html` and its `r7-dock-*.png` stills). The white strip at the page's end becomes a dark rounded dock that floats over the page's foot in the coaching space's own tones, the same in light and dark mode. The host stays the sticky last row of the page's column and turns see-through with the margins inside it, so every page still ends above the dock at any text size and the height it publishes keeps serving its five readers; it is never `position: fixed`. The five drawings (Today, Training, Nutrition, Progress, Messages) are the dock's own inline SVG; `ui/icon.ts` loses only `progress`, which no other screen uses, and the coach's sidebar keeps its glyphs. Today stays an ordinary place until R7.2b and Messages stays "Messages" until R7.1c. The unread number becomes a dot, with the count kept in the words a screen reader hears; it pops only on a later change from none to some (M0, "Unread"). The launch frame, the stand-in and the failed frame become the dock's empty ground in the stylesheet's own night tone, the failed frame's line and its Reload in `--tb-on-brand` with the dock's focus ring (the kit's button reads mode colours and is dark on the night in light mode); the places are drawn together once the plan has answered (trainee fix plan T21 later reads the plan again: whichever row is built second keeps the other's cases in the dock's spec). The chat's composer and the check-in review's actions draw the page's tone from their foot to the window's foot (M0, "The dock"). The dock is not printed and has its forced-colours block | §2, judged beside the drawing and its stills instead of the prototype. A new mocked spec on the real client shell, `e2e/client-dock.e2e.ts` (no dev lab page), opened on `/me` under the three answers `e2e/theme.e2e.ts` gives it and on a page of a place where a current place is needed, with axe and the target-size check at 390 and 1440 px, and from bounding boxes at 320, 360, 390 and 1440 px, at 100 %, 150 % and 200 % text, left to right and right to left, for five, four, three and two places: no label cut, none touching, no place under 48 px, nothing past the dock or the screen (`pastTheEdge` lifted from `e2e/exercise-pool.e2e.ts` into `e2e/support.ts`, since the sideways-scroll check cannot see a floating dock). In the same spec: with the session held for a second the ground's box is the same within 1 px before and after (at 390 px and ordinary text) and nothing accent-coloured shows before the session answers; the places are held, then drawn in one frame; a tap in the host's see-through margin reaches the page under it; forced colours; print preview without the dock; axe clean on the failed frame. In `e2e/messages.e2e.ts` and `e2e/checkin.e2e.ts`, beside those pages' own fixtures (a test file cannot import another): at 390 × 600 the composer's and the check-in actions' bottom edges are at or above the dock's top and no page shows beside or under it. Colours measured, since axe judges no marks: labels, the failed frame's line and Reload's word 4.5:1, and the current place's bar, the dot, the drawings' accent parts and the focus rings 3:1 on the ground, for the four brands and two own-colour brands (`#425f55` with `#f90398`, `#000000` with `#ffffff`), in light and dark; the pairs in `brand-theme.spec.ts`; the drawn colours in `e2e/theme.e2e.ts`, on a page of a place (not `/me`, where none is current) with `unreadMessages: 1`: the four brands through `?brand=`, the two own-colour brands through the membership's `brandColor` and `accentColor`, which `mockSession`'s `memberships` gains. Vitest: the places from two to five and before the plan is known (none while it is read, all in one frame when it answers, all five after the wait or a failure, unchanged during a later read), the dot with its count in words (still when drawn with the dock or by the count's first answer, a pop on a later change from none to some, none under W8's switch), and local and session storage untouched. Rewritten: the checks that read the bar's box (`client-today.e2e.ts`, `me.e2e.ts`, `intake.e2e.ts`) and `client-tabs.spec.ts`'s count cases. Redrawn and looked at: `client-today-390` and `client-today-1440` only; the card and Me crops come out unchanged and `TB_GYM_DOCS_PICTURES` stays unset. The first download at 515 kB or less, R7.1a's number and this row's both named: the rules of the launch frame, the stand-in and the failed frame in `app.scss`, which starts with the app and cannot be lazy, are its only growth, and everything else the row adds is in the bar's file. No component stylesheet reaches the 8 kB at which the build fails (`app.scss` may pass the 5 kB warning; `messages.scss` stands at 7.8 kB, so what the chat needs goes in `chat-composer.scss`; `checkin-flow.scss` stands at 4.97 kB). A live pass on a demo built that day in a database of the chat's own (never `tbgym` or `tbgym_demo`): as Maya, Today, Training, Nutrition, Progress and Messages at 390 and 1440 px in light and dark; stills in `artifacts/r7/R7.1b/`. A few lines in ARCHITECTURE.md (the client shell, the launch frame, the published height), §3's W8 sentence, §4's kit list, §5 M5 to M7 here, FRONTEND-DESIGN-SYSTEM.md's `shell/` row and W8's line in the motion plan. The report shows the dock at 390 px in light and dark, at 320 px, at 1440 px and at 390 px with 200 % text | Built, not committed · 2026-11-24: first download 514.81 kB (513.89 after R7.1a); Vitest 5,828 of 5,828; mocked Playwright 531 of 531 (the 17 client specs, the new client-dock spec, coach-shell), the built check 2 of 2; baselines client-today-390 and -1440 redrawn and looked at; a live pass as Maya on a demo of its own (tbgym_r71b, dropped), 20 stills in artifacts/r7/R7.1b/live, no console error; lint and format clean. Built differently: the dock's drawn colours are measured in e2e/client-dock.e2e.ts (six brands by two modes) rather than in theme.e2e.ts; the checks that read the bar's box passed unchanged; the intake spec's own axe helper now judges targets with personFacing, since the host grew from 73 to 80 px |
+| R7.1c | **The coach's place** (client; §5 M0: "The coach's place", "How it arrives"; the coach's half of `r7-dock-places.png`). Where the client has a coach to write to, the Messages place becomes the coach: a small disc with their initials over their first name, with the unread dot. One store in `core/`, beside `ClientSelfStore`, keeps the whole answer of `GET /api/client-profile/me/coach` (the name, the founding mark, the certificate lines Me shows) or how it failed (a 404, which Today and Me read as "Waiting for a coach", a 403, anything else) for the open coaching space. Whoever asks gets the kept answer or the read in flight. It reads again only after a space change, when the app returns to view after a minute away, or when a page's Try again asks. The six callers of `getOwnCoach` (Today, Me, the check-in list, a check-in's page, Training and TB Gym's programs) read through it and ask as they do today, whatever the plan says about Messaging, so a paused client's Today and Me still name the coach and a page still makes one coach read. The place asks last, and only when two things are known: the plan says Messaging is open, and `ClientSelfStore.read()` (the kept answer or the read in flight, never `refresh()`) says the profile is not a trainee who trains on their own. The name comes only from this read. While the coach is read the place keeps its shape (a disc and a line) and is already the link to /messages, named "Messages"; it becomes the coach, or the Messages drawing and word on any other answer (404, 403, a failure, or 1.5 s gone), in one change. It never reads a 404 as "waiting" and has no words for it (trainee fix plan T22 carries that). The tab opens /messages as built. If the session runs short, split by rule 6: first the store and the six pages, with nothing changing on screen and the mocked counts unchanged; then the place, the `mockSession` defaults and the live pass | §2, plus Vitest for the store (one read shared by two askers; an asker that arrives after the answer gets the kept one with no second request; cleared in the turn the space changes or the person signs out; a reply from the space just left dropped; read again when the app returns to view after a minute away; nothing written to storage) and for the place (its shape while the coach is read; the initials and first name; Messages on 404, on a failure and after the wait; one change for a late answer; the place never asks for a trainee who trains on their own or while Messaging is closed, and a page that asks then still gets the coach; with Messaging closed the place reads neither the coach nor the profile, so `notifications.e2e.ts` keeps its one profile read; a 14-letter first name cut, with the whole name in the accessible name; an Arabic and a one-word name). `app.spec.ts` and `client-tabs.spec.ts` give their `render` a fake of the new store, since they draw the real bar with no API behind it; their tests stay as they are. `mockSession` in `e2e/support.ts` answers the own profile and the coach by default for a client session, each spec overriding them, so no client spec logs a 404; the mocked checks that count the coach's read keep their numbers (none for a trainee who trains on their own, one a page otherwise). In `e2e/client-dock.e2e.ts`: the coach's place at 320, 360 and 390 px with a long, an Arabic and a one-word name, the disc's pairs measured for the brands of R7.1b (initials 4.5:1), and the tab's name ("Messages with {name}" plus the unread words; never "Your coach" or "Message your coach", which other tests find page-wide). A live pass on a demo built that day in a database of the chat's own (never `tbgym` or `tbgym_demo`): Maya (Lea's place, one unread), Rami, Karl (a paused plan: Messages), Lynn; then, last, as Karim, Maya is given to Omar and the dock names the new coach once Maya's page is loaded again. `client-today-390` and `client-today-1440` redrawn and looked at. The first download unchanged, both numbers named. One line each in ARCHITECTURE.md's client shell paragraph and in §5 M7 | Built, not committed · 2026-11-24: core/client-self/client-coach.store.ts (ClientCoachStore) read by the six pages and the dock; first download 514.81 kB, unchanged; Vitest 5,841 of 5,841; mocked Playwright 533 of 535 then the two page baselines redrawn and looked at (the coach in the dock), the client-dock spec 28 of 28 (a long, an Arabic and a one-word name at 320, 360 and 390 px, a trainee who trains on their own never asked); mockSession answers the own profile and the coach (Nadia Saleh) for any client session; a live pass on a demo of its own (tbgym_r71c, dropped): Maya LK Lea with one unread, Rami and Lynn KH Karim, Karl (paused) plain Messages, then Karim gave Maya to Omar and her reloaded page named ON Omar; no console error; lint and format clean |
+| R7.2a | **The day in one place** (client; §5 M0: "The day's store"; nothing changes on screen). `ClientDayStore` in `core/` keeps, for the open coaching space and session, the workspace's date (`localDate`) and what the day's card shows on it: its kind, the workout's address and name, the sets logged of its sets, and whether today is marked done: by the week's read on Today, or by a workout of one's own the player saw finished. A read of the store's own keeps that mark while the date is the same; a read that brings another date drops everything kept. Today reads as it does now and hands the store what its card draws, in the frame the card is drawn; while the card is loading or held the store keeps the day it already has for this space and date ("not known" when it has none, when Today could not read the day, or after the player reported a finish or a discard). The store can also read `GET /api/training/me/today` and `/upcoming` itself and decide the kind with the card's own function: `trainingCard`, `workoutSummary` and their types move from `features/dashboard/today.models.ts` to a small `core/` file, and with them what `trainingCard` takes: `UpcomingTraining`, `TodayCoverage`, `DatedWorkout` and `mapUpcomingTraining` from `features/training/training-read.models.ts`. Both feature files export them again, so no other import changes; the closed-access words stay where they are, and the `core/` file imports nothing under `features/`: a core store maps what it reads. Off Today the store passes `hideWhenNotInPlan` as false; both answers draw the quiet plate. The store keys on `TenantStore.selectedTenantId()` and `TenantContext`, as `ClientSelfStore` does, so Today's 128 tests need no new fake. The player tells the store what it knows as it happens. Started and sets logged change what is kept at once, when it is the same workout. Finished and discarded cannot say what the day shows next (a second session due, an earlier workout still open), so they clear what is kept and the day is read again: by Today when the player closes onto it, by the store once the dock is back on another page. One thing is kept from the player's word alone: a workout of one's own finished, for the day's `localDate`, since the two reads never say it. The other screens that change the day tell it too (a start from Training or an exercise page); a removal and a program started clear what is kept the same way. The three other pages that read one of the pair (Training for a trainee, the exercise page, a past workout) keep their own read in this row; on a cold start there that endpoint is read twice, and R7.2b's report says so (the other way: they ask through the store). No endpoint is added and no request is made yet: the plate, R7.2b, is the first to ask | Vitest: `client-today.spec.ts` (128 tests) and `today.models.spec.ts` pass with at most their imports changed; a store spec for Today's hand-over (in the frame the card is drawn; the kept day while the card is loading or held; "not known" when nothing is kept, when Today could not read the day, or after a finish or a discard; what Today handed is still there after Today is destroyed), the read off Today (never while the dock says Today is the page, also before Today's own code has loaded; two askers, one pair of requests; a failure remembered until someone asks again; one pair of reads after a move from Today before its card drew, and on the next move after a failed read; none on a move with a known day kept; a read still out dropped when Today hands over or the player tells it something), what the player and the other writers tell it (the day kept after each thing the player tells), the mark kept across the store's own read and dropped on a new date, the tick for a workout of one's own outliving a quiet read off Today and going when the workspace's date moves on, the quiet rules (shown again more than a minute after the last read, back from the back-forward cache, the 15th minute in view; never on a move between places while a day is kept; the day always the answers' `localDate`, never the browser's date), a space switch and a sign-out clearing it in the same turn, a late reply from the space left dropped, and storage untouched. The far-zone project still passes (the day is the workspace's, never the device's). The first download unchanged, both numbers named. No baseline moves. One line in ARCHITECTURE.md's client shell paragraph (the day's store) | Built, not committed · 2026-11-24: core/client-day (the card's decision moved there, ClientDayStore beside it); first download 514.81 kB, unchanged; Vitest 5,862 of 5,862 (the store spec 14; Today's 128 unchanged plus 5 on the hand-over, tested through the page in a describe of their own; the player's 2 on what it tells); mocked Playwright 683 of 686 in the chromium and far-zone projects (client-today, workout-progress, training-program, house-programs, exercise-pool, client-dock, me, train), the 3 failures caused by edits made during the run (a stale chunk, the dev server's error overlay), then 136 of 136 on a rerun of them and the player's specs; no baseline moved; lint, format and git diff --check clean; no live pass, since nothing on screen changes and no request is added. Built differently: the player tells only what changed (a workout already finished when it opened is not told; Discarded and Voided read as a discard), and its word carries its day's date, so a workout of one's own finished marks that date even with nothing kept; any word from the player drops a read of the store's own still out |
+| R7.2b | **The plate** (client; §5 M0: "The plate", "The plate drawn flat", "Its looks", "Rule 5 with the plate", "How it arrives"; the drawing's `r7-plate-*.png` stills). Today leaves the row of places and becomes the plate in the dock's middle, with the other places in a list before it and a list after it. It is `shell/today-plate.ts` (`app-today-plate`), a picture with inputs and no reads of its own, with its own stylesheet, in the bar's lazy file; the dock gives it its look from `ClientDayStore`, which now reads off Today, and tells the store whether Today is the page. Every look of M0's table is built, the round plate where the dock has room and the flat one elsewhere, each with its name for a screen reader. In this row every tap is a plain link: on Today START and CONTINUE open the workout's address; every other look, and every look on another page, leads to Today. The card keeps its buttons until R7.2c, so until then Today shows both the plate and the card's button, and the plate opens the workout with a plain cut while the card's button still grows into it (rule 5 of §2 is met at R7.2c, and the report says so). While the plate is round the host's box includes its rise, so the published height reaches the plate's top and nothing pinned sits under it; drawn flat there is no rise. The launch frame and the stand-in draw the bare plate. The four places' notes in `client-navigation.ts` change from "about 10 characters" to "about 8" | §2, judged beside the drawing. Vitest: one table over every kind of the day's card, and one kind it does not know, giving the look, the word, the name, the address and where `aria-current` goes, on Today and off it; the split for one to four places, right to left included; the rim's fit rule from the table (START, TODAY and CONTINUE fit; a longer word, or one with a character outside A to Z, does not) and the switch (round with the build's words; flat for every look when one of them does not fit); the look, the name and the address kept while pressed or focused; the arrival cases (bare until the day is known; with Today on the page and nothing kept, never before the card; with a day kept, the kept look until the card is drawn; one pair of reads with Today and the dock on a page; a look that arrives is drawn still); storage untouched. `app.spec.ts` and `client-tabs.spec.ts` give their `render` a fake of the day's store; their tests stay as they are. `mockSession` answers today and upcoming by default (a rest day), so no client spec logs a 404, and the Today fixtures move from `client-today.e2e.ts` to a module the dock's spec shares. In `e2e/client-dock.e2e.ts`: every look at 390 px in light and dark; 320 px (flat), 360 px, 1440 px, 390 px at 150 % and 200 % text, and 844 × 390; one to four places; right to left; forced colours; every letter of START, TODAY and CONTINUE has a place on the rim (`getExtentOfChar`) on a left-to-right and a right-to-left page, and at 1440 px with 200 % text, where the plate is round at twice its size; the plate at the dock's centre with nothing under it; the published height is the dock's plus the rise at 390 px, and the dock's alone at 320 px, at 390 px with 200 % text and on 844 × 390; a page's last row ends at or above the plate's top; the keyboard order (places, plate, places); with a workout begun, a tap on the plate on Training lands on Today; the quiet plate on Training reads TODAY, 4.5:1 on its disc; from Progress to Today with a session due the plate is never bare (TODAY, then START); a cold start on Today asks `/api/training/me/today` and `/upcoming` once each; a cold start on Training as a coach's client asks each once, for the dock; leaving Today before its card is drawn gives the plate its look on the next page; axe and the target-size check. In `e2e/messages.e2e.ts` and `e2e/checkin.e2e.ts`: at 390 × 600 the composer and the check-in's actions end at or above the plate's top. The plate's pairs measured for the brands of R7.1b, in light and dark: the word 4.5:1; the hub, the arc on its track, the tick, the dashes and the bare plate's rim 3:1; the focus ring's two tones against the page in light and in dark and against the ground, one of them 3:1 on each; the flat place's label 4.5:1 and its focus ring 3:1 on the fill. Rewritten: the checks that pin Today as the first place (`client-tabs.spec.ts`, `client-today.e2e.ts`, `me.e2e.ts`) and `training-program.e2e.ts`'s "never asks about a plan behind the program", which now counts one request for `/upcoming`, the dock's, and none from Training's page (`training-program.spec.ts` keeps the rule for the page itself); the whole mocked suite is run once, since `mockSession` changes under every spec. Redrawn and looked at: `client-today-390`, `client-today-1440`, and four new baselines of the dock at 390 px (START, CONTINUE, the tick, the quiet plate). A live pass on a demo built that day in a database of the chat's own (never `tbgym` or `tbgym_demo`): as Maya, Today, Training, Nutrition, Progress and Messages at 390 and 1440 px in light and dark, with the plate's look on each; stills in `artifacts/r7/R7.2b/`. The report names the requests a cold start off Today adds (two) and a move between places adds (none), and shows every look, round and flat. The first download at 516 kB or less, both numbers named: the bare plate of the launch frame and the stand-in, drawn by `app.scss`, is its only growth; the plate's own file and stylesheet are not in it. One line each in ARCHITECTURE.md's client shell paragraph and in §5 M6 and M7 (pinned bars end above the plate's top); M0's five drawings become four, Today's ring going with its place | Open |
+| R8.1 | **Demo videos play inside TB Gym** (clients, trainees and coaches; the owner, 2026-11-24: "the yt mini player"; the second half of C18 in `docs/CONCERNS-BRIEF.md`; MED-016; ADR 0007). A YouTube or Vimeo demo plays in a small player inside the app after one press, instead of only opening the provider's page. Where: the client's "Watch demo" in the workout player (`today-training`), the exercise page of the trainee's pool (`pool-exercise`) and the coach's demo sheet (`exercise-demo.ts`). First our own tile is drawn: a play mark, the demo's name and "Plays from YouTube" or "Plays from Vimeo". The provider's frame is added only after the press, because the frame contacts Google the moment it is on a page, and it is removed when the person closes the sheet, changes exercise or leaves, so the sound stops. "Watch on YouTube" stays beside it as the fallback. The player's address is the one the server already builds from the id it parsed (`MediaApplicationService.BuildExternalEmbedUrl`: `https://www.youtube-nocookie.com/embed/{id}` and `https://player.vimeo.com/video/{id}`), never a person's text; `features/training/external-video.ts` learns to accept exactly those two shapes. If one of the three screens does not receive that address yet, the chat says so before building, since a contract change makes this a server row too. The security policy gains `frame-src https://www.youtube-nocookie.com https://player.vimeo.com` and nothing else, in `src/web/nginx.conf` and in its copy in `src/web/scripts/serve-built.mjs`. `Referrer-Policy: no-referrer` stays everywhere (a reset or invitation token in an address must never reach a third party); the player's frame alone carries `referrerpolicy="strict-origin-when-cross-origin"`, without which YouTube shows "Error 153". The frame is at least 200 by 200 px (YouTube's rule), wide for an ordinary video and upright for a Short, with a title for screen readers, and nothing of ours covers or restyles it. Proven on 2026-11-24 outside the app, with nginx.conf's exact headers (`artifacts/exercise-review/youtube-player-proof/`): blocked under today's policy, "Error 153" with the policy opened alone, playing once the frame carries its own referrer rule; a Short and an ordinary video started after one press, no cookie was set, and a secret in the page's address did not travel. Left out: a player in list cards, autoplay and looping, any change to uploaded clips (MED-018), and the privacy notice's wording, which is the owner's or the lawyer's | §2, plus Vitest (no frame before the press; after it the frame's address, its `referrerpolicy`, title and size; the frame gone when the sheet closes, the exercise changes or the page is left; a link with no player address stays a link; `external-video.ts` refuses any other host), a mocked Playwright check on each of the three screens with the two player hosts answered by a local page (no request to either host before the press), one check in the `built` project under the real headers (the frame is let in, any other host is still refused, the page's own `Referrer-Policy` is unchanged), and a live pass in a browser at 390 px and 1440 px on a demo in a database of the chat's own, with a YouTube video, a Short and a Vimeo video a coach adds: each plays after the press, full screen works, and the sound stops on leaving. An iPhone is the owner's, at the gate R7.2g (the Follow-ups item "The owner's phone"). The first download unchanged, both numbers named. MED-016 reworded (a link plays in the app after a press; the provider's page stays the fallback), C18's status closed, and a line where ARCHITECTURE.md describes the security headers. Not tested before this row: an iPhone, Vimeo's player, the real app | Open |
+| R7.2g | 🚦 **The owner looks at the dock and the plate, and a demo video playing in the app (R8.1), on his phone** (`.\scripts\demo-day.ps1`, its QR code, signed in as Maya; the list is the Follow-ups item "The owner's phone"). The card still has its button beside the plate. He says whether the calls made for him (Follow-ups, the first item) stand, above all (1), (3), (4), (8) and (10) | The owner says go; where he turns a call over, R7.2c's row and §5 M0 are changed before R7.2c is built | Open |
+| R7.2c | **The plate opens the workout, and moves** (client; §5 M0: "Opening the workout", "The card", "Motion"; §3 Motion, W7). On Today a tap on START or CONTINUE now opens the workout through the card's own reveal, which stays Today's: its two listeners move from Today's element to the document and also take a plain left click, and a press, on the plate; the dock holds no reveal code. The card loses its filled link in three kinds only (Open workout, Continue workout, Carry on), and the workout's name becomes the link the button was, covering the card, so the page itself still opens the workout for a tap on the card, a keyboard and a screen reader. Everything else on the card stays, a trainee's Start a workout and routines included. The plate gets its moves: the press, a change of look, and, after the player closes, the sets arc's sweep, the tick's draw and one turn, in its own stylesheet behind the switch `R7.2`; `ClientDayStore` gains, in memory only, the last count the plate drew with its date, and the player's word that this workout finished | §2, plus the tests that name the card's button rewritten: `client-today.spec.ts` (8 with Open or Continue workout, 8 with Carry on), `open-moment.spec.ts` (its two selector tests), `e2e/client-today.e2e.ts` (the scheduled and in-progress states, a plan's last days at both widths, the keyboard order, Carry on's six) and the opening step of `e2e/live/workout-logging.e2e.ts`, which no routine check runs, so it is run once against the live pass's copy. Vitest for both ways the plate opens the workout (the reveal; the plain link where the browser has no view transitions, motion is reduced or `tb-motion-off` names W7), a modifier click left to the browser, the press preloading the player, the rectangle and radius handed to the reveal for a card in view, half in view and out of view, the moves' class left off when `tb-motion-off` names R7.2, and the turn played once: on Today in the frame the card is drawn, off Today when the store's read lands; after the player reported this workout finished in this app load, a trainee who started from the card included; never after the first of two sessions, on a reload or on a day found finished; the arc's sweep and the tick's draw only in that frame. Playwright at 390 px: with motion one view transition from a tap on the plate, after which `<html>` loses `tb-player-reveal`, the plate stays centred while pressed and while it turns, and nothing shows before the tick draws; with reduced motion no transition and every look at once; W7's Start a workout test stays green; the keyboard reaches the workout from the card, and the name's focus ring reads 3:1 on the card in light and dark. Redrawn and looked at: `client-today-390`, `client-today-1440`, `client-today-card-scheduled` and `client-today-card-in-progress`. A live pass on a demo built that day, after 02:15 in Beirut (before it Rami has no workout that day), in a database of the chat's own, stills and clips in `artifacts/r7/R7.2c/`: as Maya from START, through CONTINUE with no set and with one, to the tick and its turn, reading TODAY on Training, Nutrition, Progress and Messages before she starts and again while the workout is left open; Rami's tick on arrival; a rest day; Nour's week not shared; Lynn with nothing assigned; Karl's paused plan; and a trainee on Free signed up the way `e2e/live/train-sign-up.e2e.ts` does (the quiet plate beside the start card, CONTINUE in a workout of their own, the tick after it). The first download unchanged, both numbers named. A few lines in §5 M1 here ("one big button"), §3's Motion paragraph (the switch `R7.2`), the headers of `open-moment.ts` and of the reveal's rules in `_ui.scss`, ARCHITECTURE.md's client shell paragraph and the trainee fix plan's section 1 (a row that changes a state of Today's card names the plate's look) | Open |
+| R7.3 | **The plate during a rest** (client; a program's workout only, since a workout of one's own has no rest; §5 M0: "The rest on the plate"). Today a rest ends silently when the client leaves the player. The rest's clock leaves the player's card for a service that is provided in root and loads with the player's chunk, so the first download does not grow: the end time and the total, the tick and the look when the app is shown again, the end itself (the buzz, the two beeps on the sound the ✓ tap prepared, "Rest is over" for six seconds), +15 s, Skip, a wake lock of its own while a rest runs off the player (the player keeps `keepScreenAwake` for the workout in progress), and which workout and exercise it belongs to. `RestTimer` keeps the card, its moves and the page's scroll padding; it draws from the service and picks a running rest up when the player opens. Leaving the player no longer ends the rest (today the player's reset runs when it is destroyed and stops it): only Finish, Discard, Skip, a space switch, a sign-out and an ended session do, the last three silently and from the service itself. On every page but the player, which has no dock and keeps its card, the plate shows the time left, and a tap opens the player on the exercise it was left on, by a plain link (a running rest is the one time the plate opens the workout away from Today). The service writes the end time, the workout and the exercise into `ClientDayStore`; the dock counts down from that end time on a tick of its own, so neither the dock nor the store imports the service. The resting look is not held while the plate is pressed or focused, as the other looks are. At zero the plate shows the begun workout's look again; off the player nothing else is shown. "Rest is over" is said once: by the card in the player, by a hidden line in the dock's own file elsewhere, never both. The end time lives in memory only: after a reload the plate shows the workout as begun and no rest | §2, plus Vitest for the service (the timer's cases moved to it; it outlives the player; a space switch, a sign-out and an ended session stop it with no buzz, tone or word; Finish and Discard stop it; one announcement in the player, off it, and when the client crosses between the two inside the six seconds), for the card picking a running rest up, for the player opening on the exercise it was left on, and for the plate's name holding no digits and not changing while the rest counts; Playwright at 390 px on a pinned clock for the time left on Training, Nutrition, Progress and Messages, the way back to the player, and the flat plate's label; the existing rest tests pass; the first download unchanged, both numbers named; and a live pass in the chat's own browser with a real rest of 20 s or more, left untouched on another page | Optional · a session of its own · the owner decides after R7.2c |
 | R6.2c | **Homepage hero video and the shoot swap**: the owner makes the loop in Jitter (MP4 and WebM, with a poster frame) and commissions the shoot (`docs/design/homepage-shoot-brief.md`); then a chat puts the photographs in the hero, the week stages and the audience split, and the loop in the hero, loaded late, with the poster for reduced motion, measured on a phone against the still before it stays | §2, plus Lighthouse on a phone with and without the loop | Optional · for later (owner, 2026-10-12): waits for the owner's video and photographs |
 
 **Design approval:** the owner approved the prototype direction on 2026-09-28. The partner saw
@@ -134,6 +146,76 @@ of the implemented R1.3 screens before production rollout.
 
 *(Sessions add items here instead of building them.)*
 
+- **The client's dock and plate: calls made for the owner (R7; Claude, 2026-11-24).** The owner approved
+  the frame and asked for the bar only. These are the calls made for him (§5 M0 has the reasons). Most
+  are where the frame was silent; (3) and (4) go another way than the frame he pressed or the words he was
+  given in chat. (2), (3), (4), (8) and (9) were put to him with pictures on 2026-11-24; until he answers,
+  each is built as written here, and his answer is written after it. All of them are his to turn over at
+  the gate R7.2g. (0) Six sessions, not the two he was told, and one optional: the app's first download is
+  1.2 kB under the size at which its build fails, so the bar is first moved out of it (R7.1a), and the day
+  is put in one place before the plate reads it (R7.2a); neither changes what he sees. He sees the dock
+  after the second session, the coach's place after the third, the plate after the fifth (then the gate,
+  on his phone) and its motion after the sixth. (1) The card loses its filled button where the plate does
+  the same job, and the workout's name becomes the card's link. (2) Away from Today the plate always reads
+  TODAY and leads to Today, a workout begun included, since Today alone holds the way to Notifications and
+  Me: in lime when a session is due or a workout is begun, in the quiet tone when nothing is planned, and
+  a finished day shows the tick alone (the other way: CONTINUE opening the workout from any page saves one
+  tap for someone who stepped out of the player, but leaves the dock no way to Today while a workout stays
+  open; a session left unfinished stays open until its program ends, and from Training the player's ×
+  leads back to Training). (3) START opens the workout and the player's own Start workout starts it, as
+  "Open workout" did: two taps where the frame showed one (the other way, one tap that starts it, means a
+  session started by a slip cannot be taken back). (4) A trainee of the house who trains on their own
+  never sees START or TODAY in lime: nothing is planned for them, so their plate is the quiet outline
+  every day until they start a workout from the card's Start a workout, then CONTINUE if they leave it
+  open, then the tick (the other way, an estimate of half a session to a row of its own: on Today the
+  plate reads START and presses the card's own start, a write with its busy state and its refusals on the
+  card, the card's filled button goes, and away from Today the plate reads TODAY in lime). (5) The unread
+  number becomes a dot. (6) The frame's small second rim line is not built. (7) The player keeps the
+  whole screen, so the plate is not on it; the rest clock the frame put on the plate waits for his go as
+  R7.3, and the lift's name on the rim is not built. (8) The chat's composer and the check-in's actions
+  sit above the plate's top, about 30 px higher than today (the other way: the plate drawn flat on those
+  two pages). (9) A laptop shows a phone-wide dock (the other way: one as long as today's bar, at most
+  45rem). (10) A 320 px phone, and a phone set to larger text, show the plate flat, and the card's big
+  button is gone there too, so Start is one place in the dock (the other way: where the plate is flat the
+  card keeps its filled button; about two hours more in R7.2c, an estimate). (11) Where the client has no
+  coach to write to, the Messages place is a speech bubble drawn for the dock in the weight of the other
+  four; it was not on the frame, which draws the coach there (the other way: today's outline bubble).
+  (12) The five drawings are fixed pictures: the lit week in Training's, the filled part of Nutrition's
+  plate and the dot on Progress's line do not follow her day, though the sketch page said each icon is a
+  small picture of her own day (the other way: a row of its own, with a read for each). (13) The finished
+  plate's disc is the dark night tone, not the frame's forest green, so a coach's own colours keep their
+  contrast. (14) The plate stands on every client page beside that page's own main button; Today's card
+  alone gives its button up, and Training keeps Start workout and Continue workout (the other way:
+  Training's hero loses them too).
+- **The owner's phone, at R7.2g and after R7.2c.** No build chat can see these. Run
+  `.\scripts\demo-day.ps1`, scan its QR code and sign in as Maya. At the gate R7.2g, in Safari and as the
+  installed app: the gap under the dock over the home indicator; the dock while Safari's own bar hides and
+  returns; a page scrolled by a finger that starts on the dock, and a tap on a row showing through its
+  margin; Messages with the keyboard up (the composer on the keyboard, the dock not over the field, and
+  how much of the thread is left: the composer now stands about 111 px above the window's foot plus the
+  safe area; it was 73 px); the phone on its side; the three words on the rim; a tap on the plate's top
+  edge, above the dock. From R8.1, a YouTube video, a Short and a Vimeo video in the workout player's "Watch
+  demo" and on a pool exercise: each plays after the press (an iPhone may ask for a second tap), full
+  screen works, and the sound stops on leaving. After R7.2c: the workout growing out of the card (iOS 18 or later; a plain cut
+  before); a finished workout: nothing before the tick draws, one turn, the shadow still under it; a press
+  and hold: the plate dips in place. After R7.3: a rest left on another page (the buzz on Android, none
+  on an iPhone; the tone; a phone that locks hears nothing, as now).
+- **Pictures that still show the old bar (from R7.2c).** The homepage's and the README's phone pictures
+  (`src/web/public/images/home/client-*`) show the white bar and the Open workout button: retake them with
+  `scripts/home-pictures.ps1` (Apple's bezel, the sample cast, a morning). Settings > Brand's phone
+  preview draws no dock: it should show the dock and the plate in the colours being chosen. The hero lab
+  and the saved prototype keep their bar; they are the September record.
+- **A second browser engine (from R7).** Every check of the dock runs in Chromium. A `webkit` project in
+  `playwright.config.ts` for the client shell's specs, without pixels (`ignoreSnapshots: true`, as
+  far-zone), after `npx playwright install webkit`, would catch a missing API or a drawing the engines
+  disagree on. It is the engine's Windows port, not Safari: it never shows the home indicator, the
+  keyboard or Safari's bars. It would not show whether Safari keeps the dock's two lists as lists while
+  they are `display: contents`; that needs VoiceOver on an iPhone at 320 px or with the phone on its side.
+- **Smaller things seen while planning R7.** The rest card's ring is `--tb-accent` on `--tb-brand-strong`,
+  2.8:1 at worst for a coach's own colours: draw it in `--tb-accent-bright`. The coach's place can open a
+  former coach's read-only thread when the new coach has not written yet; opening the live thread needs
+  its id. A finished workout of one's own is not in the day's two reads, so after a cold start off Today
+  the plate stays quiet until Today is opened: a lighter read for the dock would be a backend row.
 - **Sheets whose buttons end their content (from critique B2a).** These keep their buttons in the
   body, where they scroll with it; none covers a line: the share card and before-and-after sheets,
   saved replies, a food's details, a workout opened from a client's program (`program-session`),
@@ -158,7 +240,8 @@ of the implemented R1.3 screens before production rollout.
   own database, `tbgym_demo` in the Docker PostgreSQL, because the development database `tbgym` holds
   the owner's own accounts: never drop `tbgym`. Set `$env:POSTGRES_DB = 'tbgym_demo'` in the terminal
   before `.\scripts\demo-workspace.ps1` and `.\scripts\run-api.ps1`; to rebuild, first run
-  `docker compose exec postgres dropdb -U tbgym --force --if-exists tbgym_demo`.
+  `docker compose exec postgres dropdb -U tbgym --force --if-exists tbgym_demo`. A build chat never does this: it
+  builds its demo in a database of its own.
 - **The production web build failed at HEAD from R6.3 to R6.2d (seen 2026-10-12).** `npm run build`
   stopped on `src/app/features/training/program-week.scss` at 8.77 kB against the 8 kB `anyComponentStyle`
   error budget. Closed in R6.2f: the sessions' rules moved to `program-week-session.scss`, which the
@@ -1282,6 +1365,7 @@ of TB Gym today is an empty admin panel.
 4. **Numbers always carry context:** compared with last week, compared with the target, and in
    which direction. A bare "71.5 kg" is not allowed; "71.5 kg ↓ 0.3 this week" is.
 5. **One primary action per screen.** Secondary actions go into menus, sheets or drawers.
+   The client's plate (§5 M0) is navigation: off Today it does not count.
 6. **Clients use phones.** Big targets, thumb reach, and at most one tap to log something done as
    prescribed.
 7. **Show, don't list.** Trends are charts. History is collapsed by default. Never render a row per
@@ -1379,7 +1463,8 @@ Semantic success, warning, danger and info colours are re-tuned to sit on cream 
     Messages that move (W8): a bubble that lands live (sent from here, or a socket frame after the thread's
     first page) rises or slides in 12 px over 200 ms, the inbox row whose last line changed rises with it,
     Today's coach card rises 8 px with its Unread dot pulsing when a quiet read brings the coach's newer
-    message, and the shells' unread pills tick through one rule in `_ui.scss`; the realtime sink is told
+    message, and the shells' unread marks tick through one rule in `_ui.scss` (the coach's pill on each
+    change, the client dock's dot only when unread goes from none to some, R7.1b); the realtime sink is told
     which events are live, and a catch-up page moves nothing.
     Rings that sweep (W9): every progress ring (the kit's `app-progress-ring`, the meal plan's day rings,
     Today's week) binds its value to a custom property and the stylesheet transitions it (600 ms, `--tb-ease`,
@@ -1490,7 +1575,7 @@ Tokens are theme-ready from R1, so this costs little later.
   `d3-scale` / `d3-shape` modules only. Every chart has a text or table equivalent for screen
   readers.
 - **Component kit v2**, built once in `src/app/ui`, used everywhere, and shown in the lab:
-  - Shell and navigation: `AppShell` (coach sidebar / client tab bar), `PageHeader`, `Tabs`,
+  - Shell and navigation: `AppShell` (coach sidebar / client dock, R7.1b), `PageHeader`, `Tabs`,
     `SegmentedControl`.
   - Surfaces: `Card`, `StatTile` (value + delta + sparkline), `Sheet` (mobile bottom sheet),
     `Dialog`, `Drawer`, `Menu`, `Tooltip`, `Toast`, `Disclosure` (every fold, critique B2b).
@@ -2304,6 +2389,302 @@ limited to the coach's assigned clients.
 
 ### Client (phone first)
 
+**M0. The client's bar: the dock and the plate (R7)**
+
+The owner, 2026-11-24, on the canvas "TB Gym screens" (https://claude.ai/artifact/AeZBifCtxWZqg7zRexgU5t;
+the frame "Today, live marks" for the five places, "Today, the plate" for the plate): "loved the plate,
+let's only implement the navbar". Only the client's bar is taken. Nothing else on those frames or on the
+sketch page (https://claude.ai/artifact/MfjiQ8F2DKkhvsSkMfRAsM) is: not the block's bars, the week's marks,
+the logbook line, the coach's side or Coach Today as a sheet. Rows R7.1a to R7.2c (§0) build it, with the
+owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names the paragraphs it needs.
+
+- **The drawing.** `docs/design/r7-dock.html` and its stills (`docs/design/r7-*.png`) are committed with
+  these rows; a build chat that does not find them stops and says so. The page opens by itself (a build
+  chat cannot open the canvas) and draws every look named here; for the client's bar it replaces the
+  prototype as what §2 compares with. Each row is judged beside its own stills: R7.1a and R7.1b
+  `r7-dock-390.png`, `r7-dock-dark-390.png`, the dock's half of `r7-dock-places.png`, `r7-dock-1440.png`,
+  `r7-dock-200.png` and `r7-dock-reload.png`; R7.1c the coach's half of `r7-dock-places.png`; R7.2b and
+  R7.2c `r7-plate-390.png`, `r7-plate-dark-390.png`, `r7-plate-looks.png`, `r7-plate-narrow.png`,
+  `r7-plate-150.png`, `r7-plate-200.png`, `r7-plate-side.png`, `r7-plate-pinned.png`, `r7-plate-1440.png`
+  and `r7-plate-trainee-390.png`. It is drawn in TB Gym's own colours: the build uses the tokens named
+  below, never its hexes, and where the drawing and this section differ, this section wins.
+  The plate on its 88-unit grid: the disc of radius 44; two fine rings of radius 39.5 and 13, one unit
+  wide, in `--tb-on-accent` at 28 %; the hub of radius 9; the sets arc of radius 40.5, 3.5 wide with round
+  ends, from the top (`rotate(-90 44 44)`), its dash 254.47 × logged ÷ sets, on a track of the same tone
+  at 16 %; finished, a disc of radius 41 with a ring 5 wide and the tick `M29 45.5l10.5 10.5L60 34`, 6
+  wide with round caps and joins; quiet, a rim of radius 42, 1.6 wide, dashed `3 4`, with a ring of
+  radius 9, 1.6 wide; bare, a rim of radius 42, 1 wide. The flat plate's drawings, on a 24 grid: the
+  plate a ring of radius 10.4, 2.3 wide, and a dot of radius 3; done a ring of radius 10.4, 2 wide, and
+  the tick `M7.4 12.5l3.1 3.1 6.1-6.4`, 2.3 wide; quiet a ring of radius 10.4, 1.6 wide, dashed
+  `2.2 2.47`, and a ring of radius 2.6, 1.6 wide; bare a ring of radius 10.4, 1 wide.
+- **Where the build differs from the frame the owner pressed.** (1) The frame's second rim line (the
+  workout's name and sets, at 6.6 px) is not built: nobody can read it, and a person's words are never set
+  on a curve. (2) On the frame the dock stays over the player and counts the rest. In the app the player
+  keeps the whole screen with no dock (R5.4a), so the plate leaves as the workout opens; R7.3 is the rest
+  on the plate. (3) CONTINUE, TODAY, the bare plate, the flat plate, dark mode and a wide window were not
+  on the frame; they are on the drawing. (4) The finished plate's disc is the night tone, not the brand's,
+  so a coach's own colours keep their contrast. (5) Labels keep the kit's smallest size (12 px), not the
+  frame's 11 px. (6) On the frame one press on START put the workout on screen already running, and the
+  owner was told the plate says START only when a tap really starts it. In the app START opens the workout
+  as Open workout does, and the player's own Start workout starts it: two taps. A program's session, once
+  started, cannot be taken back, and the card says nothing is recorded until then. (7) The frame's five
+  places are called live marks and the sketch page said each follows her day; the build draws them as
+  fixed pictures.
+- **What stays.** The element is still `app-client-tabs` after `<main>`, its nav is still named "Client
+  navigation" with the class `.client-tabs`, and it still publishes `--tb-client-tabs-block-size`: dock is
+  the look, not a rename. It is a part of the shell, not of the kit: no dev lab page, `ui/avatar.ts`
+  untouched, and every look is drawn on the real client shell under mocks. Since R7.1a the bar loads in a
+  file of its own: nothing outside the deferred block names the bar, `app.ts` names `ClientTabs` nowhere
+  but in its `imports` (Angular loads a deferred part with the app once the file refers to it anywhere
+  else), and nothing that starts with the app imports `shell/client-navigation`,
+  `core/access/client-access.store` or the stores later rows add for the bar. The bar's own files import
+  nothing under `features/` and never `core/motion/motion.ts`; what the bar shares with a page lives in
+  `core/`. Nothing new is kept on the device: not the places, the coach's name, the plate's look, the
+  workout's name or its counts.
+- **The dock.** The host is the sticky last row of the page's column, as wide as the window, see-through,
+  and takes no taps (`pointer-events: none`); it holds the margins: 12 px each side, 14 px plus the
+  phone's safe area below. The dock inside it takes the taps. So every page still ends above the dock at
+  any text size, and the height the host publishes (the dock, the gap under it and the safe area; from
+  R7.2b also the plate's rise while the plate is round) keeps serving its five readers, which read it as
+  they do now: the page's scroll padding, the chat's composer, the wide chat's height, the check-in
+  review's pinned actions and the intake summary. The rest card and sheets are not readers: the rest card
+  lives only in the player, and a sheet covers the dock. Never `position: fixed`. The dock is at least
+  66 px tall and grows with its labels, with 24 px corners and 6 px inside each end; at most 26rem wide
+  and centred, so a laptop shows a phone-wide dock at the window's foot. Its colours are the coaching
+  space's own tones and do not follow the person's light or dark mode: ground `--tb-night`, solid;
+  hairline `--tb-on-brand-muted` at 28 %; no mode alias (`--color-*`, `--tb-ink`, `--tb-muted`,
+  `--tb-surface`, `--tb-line`, `--tb-focus`, `--tb-accent-ink`) inside it. In dark mode the ground is about
+  as dark as the page, so the hairline is what shows its edge. The focus ring is `--tb-on-brand`, inside
+  the place. Under forced colours it keeps a `CanvasText` border, the current place's bar and the unread
+  dot are `Highlight`, and the drawings take `currentColor`. It is not printed. Where a page pins a bar of
+  its own above it (the chat's composer under 60rem, the check-in review's actions on a window taller
+  than 32rem) the bar keeps its sticky offset as built (`inset-block-end:
+  var(--tb-client-tabs-block-size)`) and draws the page's tone under itself: a pseudo-element from its
+  foot (`inset-block-start: 100%`), the published height tall, as wide as the bar, in `--tb-bg`, and only
+  while the bar is sticky. So nothing of the page shows under the dock. Not `inset-block-end: 0` with
+  padding: a sticky bar cannot leave `<main>`, which ends at the host's top, so at the page's end the bar
+  would stand the dock's height too high. Not the bar's own colour: the check-in's bar is white and would
+  hang a white block under its card at the page's end. The dock's host stays see-through on every page.
+- **The places.** A place is a 24 px drawing over its label, at least 48 px wide, at least 52 px tall and
+  never narrower than its label. Labels are the kit's metadata size in `--tb-on-brand-muted`. The current
+  place has its label in `--tb-on-brand` at weight 600 with a 16 × 3 px bar in `--tb-accent` under it, and
+  `aria-current` as today; every place keeps the bar's room and the width of its weight-600 label, so
+  nothing shifts. The row keeps today's wrap: no label is cut or dropped from 320 px up, at any text size
+  to 200 %. The five drawings (Today the day's ring, Training a rising block of weeks, Nutrition a fork
+  beside a plate, Progress a line ending in a dot, Messages a speech bubble drawn for the dock in the
+  weight of the other four, since the frame drew the coach in that place) are the dock's own inline SVG on
+  a 24 px grid, hidden from screen readers: plain parts in `currentColor`, the accent part through a class
+  that reads `--tb-accent`. They are pictures, not live data. `ui/icon.ts` keeps its glyphs for the
+  coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
+  3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
+- **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
+  disc. The number leaves the screen and stays in the words a screen reader hears ("3 unread messages").
+  It pops, with W8's keyframes and switch, only when the count goes from none to some after its first
+  answer and while the dock is on screen; drawn with the dock it is still (W8's rule as written also runs
+  on a mark's first showing). The coach's sidebar keeps its number.
+- **The coach's place (R7.1c).** The Messages place shows the coach only while the client has one to write
+  to: Messaging is open to the client and `GET /api/client-profile/me/coach` names one. Then it is a 24 px
+  disc in `--tb-on-brand-soft` holding the coach's initials (`initialsOf`, in `--tb-brand`, at 9.5 px and weight 600, as on the frame: a mark, not a label;
+  never the space's logo) over the first word of their name, on one line, in its own direction, cut with
+  an ellipsis at the place's width and never widening it. A screen reader hears "Messages with {whole
+  name}" and then the unread words; the name never holds "Your coach". In every other case it is the
+  Messages drawing and word: a client waiting for a coach, a trainee nobody coaches, a paused, ended,
+  unpaid or blocked plan, a read that failed. While the coach is read the place is already the link to
+  /messages, named "Messages"; only its picture waits. The name never comes from the conversation list,
+  whose newest thread can be a former coach's. One store in `core/` keeps the coach's answer for the open
+  coaching space and session; the six pages that read the coach read through it, whatever the plan says
+  about Messaging (one coach read a page, as audit A13b asks), and it is read again when the app returns
+  to view after a minute away. The dock's place asks last and never for a trainee who trains on their
+  own. The tab opens /messages as built.
+- **The plate (R7.2b).** Today leaves the row and becomes the plate: one link in the dock's middle, in
+  reading order between the places before it and the places after it. Round, 5.5rem wide in a 6rem slot,
+  its foot 0.5rem above the dock's, so it stands about 31 px above the dock's top; always at the dock's
+  centre, centred by the layout, with no transform on the link (a press or a turn would throw it
+  sideways). Its picture is one hidden SVG on an 88-unit grid, word and marks included, never an HTML
+  layer over an SVG one. The shadow is on the link. Four places are two and two, three are one and two,
+  two are one and one, and one place sits after the plate; right to left, "before" is the right. Each
+  side is a list of its own and shares its room by need: an ordinary label stays whole and only the
+  coach's first name gives way. While the plate is round the host's box includes its rise, so the
+  published height reaches the plate's top (111 px at 390 px wide) and a page's last row, the composer
+  and the check-in's actions all end above it; drawn flat there is no rise and the height is the dock's
+  again (80 px). The rim's word is live SVG text: one `<text text-anchor="middle">` holding
+  `<textPath startOffset="50%">` on the top half-circle at radius 30 (`M 14 44 A 30 30 0 0 1 74 44`), at
+  10.5 units with 3 of tracking, capitals from the stylesheet. The last letter sits in a `<tspan>` with `letter-spacing: 0`, so no tracking trails the word and every engine centres it. This form draws every letter in
+  Chromium, Firefox and WebKit, left to right and right to left; the frame's own arc cuts CONTINUE. A word
+  fits when the advances of its capitals at 10.5 units, plus 3 a letter, come to 88.6 units or less
+  (START 47.6, TODAY 49.5, CONTINUE 77.4). The advances are a constant in `shell/today-plate.ts`, never
+  measured at run time (the unit tests' DOM has no text layout, the engines' measuring calls disagree,
+  and the face may not have loaded): in thousandths of the size, for the weight-600 face, A 672, B 663,
+  C 642, D 689, E 600, F 577, G 712, H 719, I 423, J 545, K 678, L 521, M 816, N 719, O 712, P 641, Q 712,
+  R 664, S 611, T 580, U 690, V 638, W 949, X 655, Y 632, Z 599. A word holding any other character (an
+  accent, a space, a script without capitals: Safari cannot join Arabic on a path) does not fit. The rule
+  is applied to the build's three words together: if one does not fit, the plate is drawn flat for every
+  look, never for one look, so the dock's height never changes with the day. Each rim word is a
+  translation unit of its own, in sentence case, with its limit in the note
+  (`$localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Start``). Colours: the
+  disc `--tb-accent`; the word, the fine rings and the sets arc `--tb-on-accent`; the arc's track
+  `--tb-on-accent` at 16 % (3.4:1 under the arc at worst; past 22 % it falls under 3:1); the hub
+  `--tb-night`; on the night disc the ring and the tick `--tb-accent`, the quiet plate's dashes, its small
+  centre ring and its word `--tb-on-brand-muted`. Nothing on the plate is `--tb-brand`: a coach's accent
+  can fall to 1.9:1 against it. The focus ring has two tones (`--tb-on-brand` with a `--tb-night` ring
+  outside it), since half the plate lies on the page. Under forced colours the plate is redrawn in
+  system colours.
+- **The plate drawn flat.** The round plate is drawn where the dock is at least 20rem wide inside and the
+  window is taller than 32rem: a screen of 358 px or more at ordinary text, 391 px at 110 %. The query container is the host (`container: dock /
+  inline-size`), not the dock: a container query cannot restyle its own container or anything above it,
+  and the rise must come and go with the round plate. So the rule is written on the host's width,
+  `calc(20rem + 14px)` (the dock's 20rem and its padding and hairline), inside `@media (height > 32rem)`,
+  and `.client-tabs` in the host takes the rise as top padding under the same rule. The launch frame and
+  the stand-in do the same in `app.scss`: `.frame-tabs` is the container and its `::before` ground takes
+  the rise as top margin. The media query's rem is the browser's own text size and does not move with the
+  suite's `html { font-size: 200% }`, so the short-window case is tested by height (844 × 390). Everywhere
+  else (a 320 px phone, larger text on a phone, a phone on its side, a language whose words do not fit
+  the rim) the same link is drawn flat: a place in the dock's wrapping row, at the plate's position in the
+  order, with a small plate as its drawing and a label like any place's: "Start", "Today" (a session due
+  or a workout begun, on another page), "Continue", "Done", and "Today" for the quiet and the bare plate.
+  Where the round plate is the accent disc (START, TODAY, CONTINUE) the place is filled with
+  `--tb-accent`, and its drawing, its label (weight 600) and its focus ring are `--tb-on-accent`: the
+  dock's own label and ring colours fall to 1.0:1 on the accent. Where it is not (Done, quiet, bare) it is
+  an ordinary place on the dock's ground, and on Today it takes the current place's look (the label in
+  `--tb-on-brand` at 600, the bar). The label is hidden from screen readers; the link's name is the round
+  plate's. Flat, each side's `ul` is `display: contents`, so its places and the plate share one wrapping
+  row; no `li` and no link is ever `display: contents`, and a side with no place draws no list. A screen
+  reader hears two short lists with the plate between them, in every look. Nothing is cut and nothing
+  lies under it.
+- **Its looks.** The plate shows what Today's card and week show, in the card's own order of precedence
+  (a workout of one's own in progress, then an earlier session left open, then today's first open
+  session):
+
+  | The day | The plate | A tap on Today | A tap on another page |
+  | --- | --- | --- | --- |
+  | A session due (the card's `scheduled`) | START on Today, TODAY elsewhere | opens the workout | goes to Today |
+  | A workout begun (`in-progress`, an earlier day's included, or one's own) | CONTINUE on Today, TODAY elsewhere; on both, the sets logged of its sets as an arc from the top, where the rim's hairline was; no arc for a workout of one's own or before the first set | opens the workout | goes to Today |
+  | Finished: every session of today done, or, with no session today, a workout of one's own finished today | a night disc with a ring and a tick in the accent | Today's own tab: it is the page, so the tap does nothing, as a tap on the current place does today | goes to Today |
+  | Anything else: a rest day, a week not shared, between programs, nothing assigned, a trainee's start card, Training closed or outside the plan, an ended plan, a kind a later row adds | the quiet plate: a night disc with a dashed rim; no word on Today, and on another page TODAY on its rim in `--tb-on-brand-muted` | Today's own tab | goes to Today |
+  | Not known yet, or the day cannot be read | the bare plate: the night disc with a 1 px rim in `--tb-on-brand-muted` (7.6:1 at worst; the dock's 28 % hairline would be under 2.1:1 on the disc, and this look lasts while the day cannot be read), no dashes, no word, nothing in the accent | Today's own tab | goes to Today |
+
+  Away from Today the plate always leads to Today. It is the only link to Today on those pages, and a
+  player opened from Training closes back to Training (trainee fix plan T5b), so a plate that opened the
+  workout there would leave no way to Today, where Notifications and Me are, while a workout stays open.
+  A workout is carried on from Today's plate or from Training's own link. On a day with two sessions the
+  plate reads START again after the first and ticks only after the last. The plate never starts, creates
+  or finishes a workout: START opens the workout as "Open workout" does, and the player's own Start
+  workout starts it, so the card's hint stays true. A screen reader hears a name that begins with the
+  rim's word, set as the link's `aria-label` (the picture and the flat label are hidden from it): "Start
+  workout: {name}"; "Today: {name} is due"; "Continue workout: {name}, {n} of {m} sets logged" with the
+  card's own plural ("1 of 1 set logged"), or "Continue workout: {name}" where no arc is drawn (a workout
+  of one's own, or no set logged yet), and "Continue your workout" for a workout of one's own still named
+  "Workout"; "Today: {name}, in progress" (a workout begun, on another page); "Today: workout done"; and
+  "Today" for the quiet and the bare plate. The look, the name and the address change together, so all
+  three are held while the plate is pressed or holds focus. The name is never a live region: a change of
+  look is not announced. Where the plate leads to Today and Today is the page, it carries
+  `aria-current="page"`; where it opens the workout, no place is marked. A finished workout of one's own
+  is known from the player in the same visit and from the week's read on Today; after a cold start on
+  another page the plate stays quiet until Today is opened (the two reads cannot say it).
+- **Rule 5 with the plate.** The plate is navigation and the dock's one accent. On a page other than Today
+  it does not count as that page's primary action (rule 5 of §2), and every page keeps its own main
+  button: Training's hero keeps Start workout and Continue workout, which open the same workout as the
+  plate does on Today. On Today the plate is the day's one button, so only Today's card gives its filled
+  link up (R7.2c). Between R7.2b and R7.2c Today shows the card's filled link and START together.
+- **The card (R7.2c).** The card loses its filled link in three kinds only: Open workout, Continue workout
+  and Carry on. The workout's name becomes the link the button was (the same address, stretched over the
+  card, the card's other links above it), so a tap on the card, a keyboard and a screen reader still open
+  the workout from the page, at every width. Its focus ring is `--tb-on-brand` round the name, as the
+  card's other links have it (`today-card.scss`): the app's own ring is the brand in light mode, 1.0:1 on
+  the hero card. The hint, the coach's note, "N more sessions today", "Also scheduled today" and a
+  refusal's line stay. View workout stays on a finished day. Where the plate is drawn flat the card's
+  filled link goes too: Start is then one place in the dock. A trainee's start card keeps Start a workout,
+  its routines and Browse exercises: they write and say their own refusals, and the plate beside them is
+  the quiet one.
+- **Opening the workout (R7.2c).** The reveal (W7) stays Today's. The plate is a real link to the card's
+  address (`/training/today?sessionId=…`: the session's id, or the workout's own id for a workout of one's
+  own). While Today is on screen its two listeners, moved from its own element to the document, also take
+  a plain left click and a press on the plate, and the page grows from the visible part of the day's own
+  card (found by a mark of its own; the renewal card and the waiting shape share `.today-card`), or from
+  the plate's box when no part of the card is in the window (today's sums clamp such a box to an empty
+  strip), its radius given in px (half the plate's width): `revealInto` reads the element's computed
+  radius, and a plate's `50%` is taken of the whole window inside `inset(... round ...)`, which opens as a
+  barrel. The dock holds no reveal code. A modifier click, a browser without view transitions, reduced
+  motion and `tb-motion-off = W7` get the plain link. A press on the plate preloads the player's files,
+  as a press on the card does. The player's × is unchanged.
+- **The day's store (R7.2a).** `ClientDayStore` in `core/`, per coaching space and session, cleared in the
+  turn the space changes or the person signs out, a late reply from the space left dropped. It keeps the
+  workspace's date (`localDate`) and the day on it; a read that brings another date drops everything
+  kept. The dock, which knows the address, tells the store whether Today is the page (`clientTabState`),
+  never Today's component being there: on a cold start the dock is drawn before Today's file arrives, and
+  the router's address reads `/` until the first navigation has ended, so the store is asked to read only
+  after that navigation has ended on a page that is not Today. On Today the page reads as it does now and
+  the store never reads. Today hands the store what its card shows in the frame the card is drawn, as
+  copies, from an effect: the reset Today runs as it is destroyed hands nothing, so the day it last drew
+  stays when the person moves on. Until the card is drawn the store keeps the day it already has for this
+  space and date and the plate goes on showing it, drawn as Today draws it (START, not TODAY, for a
+  session due); the card's answer replaces it in one change, and from that frame the plate and the card
+  cannot differ. On Today the day is "not known" only when the store keeps none, when the player has just
+  told it a workout was finished or discarded, and when Today could not read the day. On any other page
+  the store reads `GET /api/training/me/today` and `/upcoming` itself and decides with the same function
+  as the card (it moves to `core/` with the types and the mapper it reads; the closed-access words stay
+  in the feature). It reads whenever the dock is on such a page and no known day is kept for this space:
+  the dock's first draw, a move away from Today before its card was drawn or after its read failed, and
+  the next move after a read of its own failed. It also reads when the dock comes back after the player,
+  after a write elsewhere that changes the day, and by Today's quiet rules (trainee fix plan T6). With a
+  known day kept, a move between places reads nothing. A read of the store's own that is still out when
+  Today hands over or the player tells it something is dropped. The day is always the answers'
+  `localDate`, never the browser's date (the minute and the fifteen minutes are counted from the last
+  read, as Today counts them). The player tells it what it knows as it happens: started and sets logged
+  change the look at once; finished and discarded clear it and the day is read again. What the week or
+  the player said of a workout of one's own finished today is kept while the reads' `localDate` is the
+  same and dropped when it moves on; a read of the two never clears it. A failed quiet read keeps what is
+  shown, and the plate keeps its look, its name and its address while it is pressed or holds focus. No
+  endpoint is added: web only.
+- **How it arrives (audit A13b).** (1) At once: the dock's ground in its place, at its final size wherever
+  the places fit one row (every phone at ordinary text), and, from R7.2b, the bare plate; the launch
+  frame and the stand-in draw the same, and the failed frame draws the ground with its line and Reload
+  and no plate, in the stylesheet's own night tone, with nothing in the accent colour before the brand
+  and the day are known. (2) Then the places, together in one frame, when the plan has answered, or all
+  five when it could not be read or 1.5 s have passed (`ui/drawn-together.ts`), changing once when a late
+  answer differs. (3) Then the coach's place, in one change. (4) The unread dot when its count answers.
+  (5) The plate's look: with no day kept for this space and date, on Today in the frame the card is drawn
+  and never before it, elsewhere when the store's answer lands; a day already kept goes on showing while
+  Today's card is read and changes, if it changes, in the frame the card is drawn. After (1) nothing
+  changes the dock's size where the places fit one row; where the row wraps (larger text on a phone) the
+  ground grows once, when the places arrive. No place already drawn moves except in the one late change
+  of (2). Whatever is drawn with the dock or arrives later is drawn still: a look, its arc and its tick at
+  their final state, the unread dot without its pop. The only exceptions are after the player closes
+  (Motion).
+- **Motion (R7.2c).** The plate's moves are its own stylesheet (transform, opacity and stroke only), under
+  no-preference and `html:not([data-tb-motion=off])`, behind a class the component leaves off when
+  `tb-motion-off` names `R7.2` (`rowSwitchedOff`, as the unread mark reads W8); the dock never imports
+  `core/motion/motion.ts`. The press: 0.97 over 120 ms, on an inner element. A look that changes while the
+  dock is on screen (START to TODAY on a move between places, a quiet read): the new picture fades in over
+  200 ms. Three moves play only after the player closes, in the frame the plate's look is first known
+  again (on Today the frame the card is drawn, elsewhere when the store's read answers; the plate is bare
+  until then). When that look is the tick and the player told the store in this app load that this
+  workout finished: the tick draws over 320 ms, with a dash longer than the tick, so nothing shows before
+  it draws, while the picture's inner group makes one full turn about the plate's centre
+  (`transform-origin: 44px 44px`, never `fill-box`, never the link) over 600 ms, once. A trainee who
+  started from the card is included; the first of two sessions, after which the look is START, is not.
+  When that look is CONTINUE again for the same workout: the arc grows over 600 ms from the count the
+  plate last drew. Any other look that arrives, a reload and a day found finished are drawn still, the arc
+  and the tick simply there: the plate has no first-paint draw-in such as the week's rings have. Every
+  move eases on `--tb-ease`. The shadow does not turn. With reduced motion or either switch every look is
+  there at once.
+- **The rest on the plate (R7.3, optional).** Today a rest ends silently when the client leaves the
+  player. The row moves the whole clock out of the player's card into a service that outlives the player
+  and loads with it: the end time, the tick, the end itself (the buzz, the tone prepared in the ✓ tap,
+  "Rest is over" for six seconds), +15 s, Skip, a wake lock of its own while a rest runs off the player
+  (the player keeps `keepScreenAwake` for the workout in progress), and which workout and exercise it
+  belongs to. The service writes the end time, the workout and the exercise into `ClientDayStore`, and the
+  dock counts down from that end time on a tick of its own, so neither the dock nor the store imports the
+  service. On every page but the player the plate shows the time left (the frame's Resting look, in
+  `--tb-on-accent`; the flat plate shows it as its label), and a tap opens the player on the exercise it
+  was left on (a running rest is the one time the plate opens the workout away from Today). While a rest
+  counts the plate's name is "Continue workout: {name}, resting", with no seconds in it; the digits are
+  hidden from screen readers, tabular, and keep counting while the plate holds focus (the one exception to
+  the look held under focus). At zero the plate shows the begun workout's look again. "Rest is over" is
+  said once: by the card in the player, by a hidden line in the dock's own file elsewhere, which is in the
+  page before the rest ends. With reduced motion the ring steps, as the rest card's does. A workout of
+  one's own has no rest, so the plate never counts for it.
+
 **M1. Today**
 - A greeting with the coach's photo (the coach is present).
 - A **hero workout card** with name, duration, exercise count and the coach's note, plus one big
@@ -2413,7 +2794,8 @@ limited to the coach's assigned clients.
 - Audit A9 (2026-10-20): See changes on a moved weigh-in lists "Moved from Mon 19 Oct" with its reason and the
   corrections made before the move (PRG-011); the dashboard's span ends on its last day; Manage, View all and
   the entries link, and the entries' row menus, are 44 px targets; and the client's pages keep scroll padding
-  the height of the tab bar, so a control reached by keyboard stops above it.
+  the height of the tab bar, so a control reached by keyboard stops above it (since R7.1b the dock's host:
+  the dock and the gap under it).
 
 **M6. Check-in**
 - A step-by-step form (one question per screen, a progress bar), photo capture, and a
@@ -2423,7 +2805,8 @@ limited to the coach's assigned clients.
   resumes where it was left, holds a required question until it is answered, and ends on a review
   with Edit on every answer. The photo step is optional and saves progress photos (see follow-ups).
   The review pins Back and Send above the tab bar with a count of answers (not on a short landscape
-  window), and Edit is a touch-size button (after the R2.5a audit).
+  window), and Edit is a touch-size button (after the R2.5a audit). Since R7.1b the pinned bar draws the
+  page's tone from its foot to the window's foot, so nothing of the answers shows under the floating dock.
 
 **M7. Messages**
 - The same chat components as C6.
@@ -2433,7 +2816,9 @@ limited to the coach's assigned clients.
   began and stays for the visit. Edit and remove wait behind each message's options. Enter sends
   on a desktop keyboard (Shift+Enter is a new line); on a phone the round send button does. A working
   live channel shows nothing; only reconnecting or offline earns a line, and offline offers a check.
-  Phones show the inbox or a thread with the composer pinned above the tabs; wide screens show both.
+  Phones show the inbox or a thread with the composer pinned above the tabs (since R7.1b above the
+  floating dock, the page's tone under it to the window's foot); wide screens show both. Since R7.1c the
+  dock's Messages place is the coach (initials over the first name) where the client has one to write to.
   On a phone the thread header (back, face, name) sticks to the top, below the coach's top bar
   (`--tb-topbar-block-size`, published by `CoachShell`).
   The pieces (`ConversationList`, `ChatBubble`, `ChatComposer`, `chat-timeline.ts`) live in
@@ -2602,8 +2987,10 @@ the session-sized steps and their status are in §0.
 | **R4 Coach tools** | C4 Program builder, C5 Check-in review, C7 Nutrition builder | 4–5 | Unsaved-changes guard on every editor |
 | **R5 Finish** | C8–C10, notifications, settings, billing and admin; delete the legacy CSS; the final words pass | 2–3 | No legacy variables, no default buttons |
 | **R6 Premium** | Share cards, homepage pre-render, the GSAP scroll story and Jitter hero video | 2–3 | Optional before launch |
+| **R7 The client's dock** | The client's bar as a floating dock, with Today as the plate in its middle (§5 M0; the owner, 2026-11-24) | 6, and 1 optional | The owner judges the built dock on his phone |
+| **R8 Demo videos in the app** | A YouTube or Vimeo demo plays inside TB Gym after a press (C18; the owner, 2026-11-24) | 1 | The owner tries it on his phone |
 
-- **Total:** about 18–25 sessions.
+- **Total:** about 18–25 sessions for R0 to R6; R7 adds 6 and 1 optional, R8 adds 1.
 - **Show the top coaches after R3 (about 10–14 sessions), not after everything.** The client app
   (R2) comes before the coach tools because it is what a coach shows off to their clients, and the
   "wow" moment of a demo.

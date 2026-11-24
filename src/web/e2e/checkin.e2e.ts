@@ -248,6 +248,51 @@ for (const [width, height] of [
   });
 }
 
+/**
+ * The review's Back and Send stay pinned above the client's floating dock on a short phone (UI plan
+ * R7.1b), and the page's tone, never the card's white, runs under them to the window's foot.
+ */
+test('on a short phone the review’s actions end above the dock, with the page’s tone under them', async ({
+  page,
+}) => {
+  await openCheckIns(page, 390, 600);
+  await page.getByRole('link', { name: 'Start check-in' }).click();
+  await page.getByRole('radio', { name: '8' }).check();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('radio', { name: 'Most of it' }).check();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page
+    .getByRole('textbox', { name: 'What was your biggest win this week?' })
+    .fill('Deadlifts flew. The last set was an easy 8.');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Skip photos' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your answers' })).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  const actions = page.locator('.step-actions.pinned');
+  const box = await actions.boundingBox();
+  const dock = await page.locator('app-client-tabs nav.client-tabs').boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(dock!.y + 0.5);
+  const under = await actions.evaluate((element) => {
+    const after = getComputedStyle(element, '::after');
+    return {
+      height: after.height,
+      background: after.backgroundColor,
+      // The page's own tone, as the stylesheet resolves it here.
+      page: (() => {
+        const probe = document.createElement('div');
+        probe.style.background = 'var(--tb-bg)';
+        element.append(probe);
+        const tone = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return tone;
+      })(),
+    };
+  });
+  expect(parseFloat(under.height)).toBeGreaterThanOrEqual(dock!.height);
+  expect(under.background).toBe(under.page);
+});
+
 test('a question works from the keyboard and reflows at 200% text', async ({ page }) => {
   await openCheckIns(page, 390, 844);
   await page.getByRole('link', { name: 'Start check-in' }).click();

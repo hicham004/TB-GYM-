@@ -1,15 +1,25 @@
 import { Location } from '@angular/common';
 import { signal } from '@angular/core';
-import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  type ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { provideRouter, Router, type Routes } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { ClientAccessStore } from './core/access/client-access.store';
 import { AuthStore } from './core/auth/auth.store';
+import { ClientCoachStore } from './core/client-self/client-coach.store';
+import { ClientSelfStore } from './core/client-self/client-self.store';
 import { MessageUnreadStore } from './core/messaging/message-unread.store';
 import { NotificationStore } from './core/notifications/notification.store';
+import { LOAD_PAGE } from './core/routing/navigation-failure';
 import { TenantStore } from './core/tenancy/tenant.store';
 import { FULL_SCREEN, REDESIGNED, WEBSITE_PAGE } from './core/theme/redesigned-route';
+import { CLIENT_TABS_BLOCK_SIZE } from './shell/client-tabs-block-size';
+import { fakeClientCoach, fakeClientSelf } from '../testing/client-dock-fakes';
 import { settle } from '../testing/dom';
 import { fakeClientAccess } from '../testing/today-fixtures';
 
@@ -44,9 +54,12 @@ async function render(
     roles?: string[];
     /** The address the browser opened the app at, which the app reads as it starts (notes plan N2). */
     startAt?: string;
+    /** Manual holds every deferred block (the client's tabs) until a test renders one of its states. */
+    deferBlocks?: DeferBlockBehavior;
   } = {},
 ) {
   const clear = vi.fn();
+  const loadPage = vi.fn();
   const clearMessages = vi.fn();
   const user = signal<(Omit<typeof OWNER, 'roles'> & { roles: string[] }) | null>(
     options.signedIn ? { ...OWNER, roles: options.roles ?? [] } : null,
@@ -59,11 +72,16 @@ async function render(
     : { ...MEMBERSHIP, role: options.coach ? ('Coach' as const) : ('Client' as const) };
   await TestBed.configureTestingModule({
     imports: [App],
+    deferBlockBehavior: options.deferBlocks ?? DeferBlockBehavior.Playthrough,
     providers: [
       // A catch-all so signing out can navigate to /auth/sign-in without the router rejecting the
       // URL. The shell itself is what is under test; where it navigates to is a routing concern.
       provideRouter(options.routes ?? [{ path: '**', children: [] }]),
+      { provide: LOAD_PAGE, useValue: loadPage },
       { provide: ClientAccessStore, useValue: fakeClientAccess() },
+      // The dock's coach place reads these (UI plan R7.1c); the shell is what is under test here.
+      { provide: ClientSelfStore, useValue: fakeClientSelf() },
+      { provide: ClientCoachStore, useValue: fakeClientCoach() },
       {
         provide: NotificationStore,
         useValue: {
@@ -81,6 +99,7 @@ async function render(
         useValue: {
           unread: signal(options.unreadMessages ?? 0),
           loading: signal(false),
+          answered: signal(true),
           isAvailable: signal(Boolean(options.signedIn)),
           clear: clearMessages,
           refresh: vi.fn().mockResolvedValue(undefined),
@@ -122,6 +141,7 @@ async function render(
     clear,
     clearMessages,
     select,
+    loadPage,
     auth: { user, loading },
   };
 }
@@ -767,6 +787,164 @@ describe('App', () => {
       expect(host.querySelector('.launch')).not.toBeNull();
       expect(host.querySelector('.frame-sidebar')).toBeNull();
       expect(host.classList).not.toContain('coach-layout');
+    });
+  });
+
+  /**
+   * The client's tabs are a file of their own, outside the first download (plan R7.1a): their empty
+   * frame stands in while the file arrives, and says so, with Reload, if it could not be fetched.
+   */
+  describe('the client’s tabs, a file of their own (plan R7.1a)', () => {
+    const root = document.documentElement.style;
+
+    // jsdom has no layout: the observer reports once on observe, and every height reads as 0px.
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly report: () => void) {}
+          observe(): void {
+            this.report();
+          }
+          disconnect(): void {
+            // Nothing to release.
+          }
+        },
+      );
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      root.removeProperty(CLIENT_TABS_BLOCK_SIZE);
+    });
+
+    it('stands their empty frame in after the page while the file arrives, then hands over', async () => {
+      const { fixture, host } = await render({
+        signedIn: true,
+        client: true,
+        deferBlocks: DeferBlockBehavior.Manual,
+      });
+
+      expect(host.querySelector('app-client-tabs')).toBeNull();
+      const frame = host.querySelector('main + .frame-tabs');
+      expect(frame?.getAttribute('aria-hidden')).toBe('true');
+      expect(frame?.classList).not.toContain('frame-tabs-failed');
+      // A pinned element (the chat's composer) reads the bar's height from the frame already.
+      expect(root.getPropertyValue(CLIENT_TABS_BLOCK_SIZE)).toBe('0px');
+
+      const [tabs] = await fixture.getDeferBlocks();
+      await tabs.render(DeferBlockState.Complete);
+      await settle(fixture);
+
+      expect(host.querySelector('.frame-tabs')).toBeNull();
+      expect(host.querySelector('main + app-client-tabs')).not.toBeNull();
+      expect(root.getPropertyValue(CLIENT_TABS_BLOCK_SIZE)).toBe('0px');
+    });
+
+    it('says the menu could not be loaded, and offers Reload, when the file cannot be fetched', async () => {
+      const { fixture, host, loadPage } = await render({
+        signedIn: true,
+        client: true,
+        deferBlocks: DeferBlockBehavior.Manual,
+      });
+      await TestBed.inject(Router).navigateByUrl('/progress?range=12w');
+      await settle(fixture);
+
+      const [tabs] = await fixture.getDeferBlocks();
+      await tabs.render(DeferBlockState.Error);
+      await settle(fixture);
+
+      const frame = host.querySelector<HTMLElement>('main + .frame-tabs.frame-tabs-failed')!;
+      expect(frame).not.toBeNull();
+      // Not hidden: it is what tells the person why there are no tabs.
+      expect(frame.hasAttribute('aria-hidden')).toBe(false);
+      expect(host.querySelector('app-client-tabs')).toBeNull();
+      // One row, in the tabs' own box: the line and Reload.
+      const rows = frame.querySelectorAll('.frame-tabs-row');
+      expect(rows).toHaveLength(1);
+      const line = rows[0].querySelector('[role="alert"]');
+      expect(line?.textContent?.trim()).toBe('The menu couldn’t be loaded.');
+      const reload = rows[0].querySelector<HTMLButtonElement>('button')!;
+      expect(reload.textContent?.trim()).toBe('Reload');
+      expect(reload.type).toBe('button');
+      expect(root.getPropertyValue(CLIENT_TABS_BLOCK_SIZE)).toBe('0px');
+
+      // Offline, loading the page in full would swap the app for the browser's offline page.
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
+      try {
+        reload.click();
+        expect(loadPage).not.toHaveBeenCalled();
+      } finally {
+        delete (window.navigator as { onLine?: boolean }).onLine;
+      }
+
+      reload.click();
+      expect(loadPage).toHaveBeenCalledTimes(1);
+      expect(loadPage).toHaveBeenCalledWith(expect.stringMatching(/\/progress\?range=12w$/));
+    });
+
+    /** As the app has it: the player's mark sits in the lazy training routes. */
+    const PLAYER_ROUTES: Routes = [
+      {
+        path: 'training',
+        loadChildren: () => Promise.resolve([{ path: 'today', data: FULL_SCREEN, children: [] }]),
+      },
+      { path: '**', children: [] },
+    ];
+
+    it('draws neither the tabs nor their frame when the app starts on the workout player', async () => {
+      localStorage.setItem('tb-gym.launch-shell', 'client');
+      const { fixture, host, auth } = await render({
+        loading: true,
+        client: true,
+        startAt: '/training/today?sessionId=session-1',
+        routes: PLAYER_ROUTES,
+      });
+
+      // While the session answers: the client's layout, and no frame of the tabs over the player.
+      expect(host.classList).toContain('client-layout');
+      expect(host.querySelector('.frame-tabs')).toBeNull();
+
+      auth.user.set(OWNER);
+      auth.loading.set(false);
+      await settle(fixture);
+      // The session has answered, the first navigation has not ended: still no tabs.
+      expect(host.querySelector('app-client-tabs, .frame-tabs')).toBeNull();
+      expect(host.querySelector('main')?.classList).toContain('full-screen');
+
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/training/today?sessionId=session-1');
+      await settle(fixture);
+      expect(host.querySelector('app-client-tabs, .frame-tabs')).toBeNull();
+      expect(host.querySelector('main')?.classList).toContain('full-screen');
+
+      await router.navigateByUrl('/');
+      await settle(fixture);
+      expect(host.querySelector('main + app-client-tabs')).not.toBeNull();
+      expect(host.querySelector('main')?.classList).not.toContain('full-screen');
+    });
+
+    it('brings the tabs back when the app starts on the player and the player cannot be opened', async () => {
+      const { fixture, host } = await render({
+        signedIn: true,
+        client: true,
+        startAt: '/training/today',
+        routes: [
+          {
+            path: 'training',
+            loadChildren: () => Promise.reject(new Error('The player could not be fetched.')),
+          },
+          { path: '**', children: [] },
+        ],
+      });
+      expect(host.querySelector('app-client-tabs')).toBeNull();
+
+      await expect(TestBed.inject(Router).navigateByUrl('/training/today')).rejects.toThrow(
+        'could not be fetched',
+      );
+      await settle(fixture);
+
+      expect(host.querySelector('main + app-client-tabs')).not.toBeNull();
+      expect(host.querySelector('main')?.classList).not.toContain('full-screen');
     });
   });
 

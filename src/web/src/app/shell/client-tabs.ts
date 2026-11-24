@@ -1,34 +1,64 @@
 import { DOCUMENT, formatNumber } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
-  ElementRef,
+  effect,
   inject,
   LOCALE_ID,
+  signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ClientAccessStore } from '../core/access/client-access.store';
+import { ClientCoachStore } from '../core/client-self/client-coach.store';
+import { ClientSelfStore } from '../core/client-self/client-self.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { rowSwitchedOff } from '../core/motion/motion-switch';
-import { Icon } from '../ui/icon';
+import { DRAWN_TOGETHER_PATIENCE_MS, drawnTogether } from '../ui/drawn-together';
 import { ClientTab, clientTabState, visibleClientTabs } from './client-navigation';
-import { countDisplay } from './coach-navigation';
+import { ClientTabsBlockSize } from './client-tabs-block-size';
+import { initialsOf } from './initials';
 
 /**
- * The client's bottom navigation (339:2142): Today, Training, Nutrition, Progress and Messages. A
- * feature outside the client's plan has no tab; a paused or ended one keeps it, and its page says
- * why. Presentation only: every page keeps its guard and every API its own access decision.
+ * The Messages place (UI plan R7.1c, §5 M0 "The coach's place"): the coach where the client has one
+ * to write to, a disc and a line while that is being read, and the Messages drawing otherwise.
+ */
+export type CoachLook =
+  | {
+      readonly kind: 'coach';
+      readonly whole: string;
+      readonly first: string;
+      readonly initials: string;
+    }
+  | { readonly kind: 'holding' }
+  | { readonly kind: 'plain' };
+
+const PLAIN: CoachLook = { kind: 'plain' };
+const HOLDING: CoachLook = { kind: 'holding' };
+
+/** The coach as the place shows them: initials over the first word of the name as typed. */
+export function coachLookOf(name: string): CoachLook {
+  const whole = name.trim().replace(/\s+/g, ' ');
+  if (whole === '') return PLAIN;
+  return { kind: 'coach', whole, first: whole.split(' ')[0], initials: initialsOf(whole) };
+}
+
+/**
+ * The client's bar, a floating dock (UI plan R7.1b, §5 M0): Today, Training, Nutrition, Progress and
+ * Messages. A feature outside the client's plan has no place; a paused or ended one keeps it, and its
+ * page says why. Presentation only: every page keeps its guard and every API its own access decision.
+ * It is a file of its own, outside the first download (plan R7.1a): App draws it in a deferred block,
+ * and nothing that starts with the app may import it.
  */
 @Component({
   selector: 'app-client-tabs',
-  imports: [Icon, RouterLink],
+  imports: [RouterLink],
   templateUrl: './client-tabs.html',
   styleUrl: './client-tabs.scss',
+  hostDirectives: [ClientTabsBlockSize],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientTabs {
@@ -36,6 +66,8 @@ export class ClientTabs {
   private readonly locale = inject(LOCALE_ID);
   private readonly access = inject(ClientAccessStore);
   private readonly messages = inject(MessageUnreadStore);
+  private readonly selves = inject(ClientSelfStore);
+  private readonly coaches = inject(ClientCoachStore);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -45,47 +77,114 @@ export class ClientTabs {
     { initialValue: this.router.url },
   );
 
-  protected readonly tabs = computed(() =>
-    visibleClientTabs((feature) => this.access.notInPlan(feature)),
+  /**
+   * The places arrive together (§5 M0, "How it arrives"): once the plan has answered, or all five when
+   * it could not be read or 1.5 s have passed, so nothing is hidden on a guess. Once drawn they change
+   * only when a later answer differs, never while the plan is read again; on a change of coaching
+   * space they go with the old space, and the new space's are held the same way.
+   */
+  private readonly placesDrawn = drawnTogether(
+    () => this.access.status() !== 'idle',
+    () => this.access.status() === 'loaded' || this.access.status() === 'failed',
   );
+  protected readonly places = computed(() =>
+    this.placesDrawn() ? visibleClientTabs((feature) => this.access.notInPlan(feature)) : [],
+  );
+
   protected readonly unread = computed(() =>
     this.messages.isAvailable() ? this.messages.unread() : 0,
   );
   protected readonly unreadText = computed(() => formatNumber(this.unread(), this.locale, '1.0-0'));
-  protected readonly unreadCount = computed(() =>
-    countDisplay(this.unread(), (value) => formatNumber(value, this.locale, '1.0-0')),
-  );
+
+  /** W8's keyframes run on the dot unless this row is switched off. */
+  private readonly dotTicks = !rowSwitchedOff(inject(DOCUMENT).defaultView, 'W8');
+  /** The count as this dock last saw it, and whether its read had answered by then. */
+  private lastCount: { count: number; answered: boolean } | null = null;
   /**
-   * The pill ticks when its number changes (motion plan W8): the stylesheet's everyday layer runs
-   * the keyframes on each count the template draws afresh, unless this row is switched off.
+   * Whether the dot pops as it appears (§5 M0, "Unread"): only when the count goes from none to some
+   * after its first answer, while the dock is on screen. Drawn with the dock, or by the count's first
+   * answer, it is still.
    */
-  protected readonly pillTicks = !rowSwitchedOff(inject(DOCUMENT).defaultView, 'W8');
+  protected readonly dotPops = signal(false);
+
+  /** Messaging is open to the client: a paused, ended, unpaid or blocked plan keeps plain Messages. */
+  private readonly messagingOpen = computed(
+    () => this.access.decision('Messaging')?.isAllowed === true,
+  );
+  private readonly messagesShown = computed(() =>
+    this.places().some((tab) => tab.key === 'messages'),
+  );
+  /** 1.5 s have passed with the coach still out: the place is drawn plain, and a late answer still changes it once. */
+  private readonly coachWaited = signal(false);
+
+  /**
+   * The Messages place (§5 M0, "The coach's place"). The coach only where the client has one to write
+   * to: Messaging open and the coach's read naming one. Plain Messages for a trainee who trains on
+   * their own, a 404 (waiting for a coach) or a 403, a failed read, or after the wait; while the coach
+   * is read, a disc and a line keep the place's shape. The name is only ever this read's.
+   */
+  protected readonly coachLook = computed<CoachLook>(() => {
+    if (!this.messagingOpen()) return PLAIN;
+    const self = this.selves.status();
+    if (self === 'failed') return PLAIN;
+    const profile = this.selves.profile();
+    if (self === 'loaded' && profile?.selfDirected === true && profile.coachedByTheHouse !== true) {
+      return PLAIN;
+    }
+    const coach = this.coaches.coach();
+    const status = this.coaches.status();
+    if (status === 'named' && coach !== null) return coachLookOf(coach.name);
+    if (status === 'named' || status === 'none' || status === 'failed') return PLAIN;
+    return this.coachWaited() ? PLAIN : HOLDING;
+  });
+
+  /** The coach's place is named for where it leads and whom: "Messages with Lea Khoury", then the unread words. */
+  protected readonly coachName = computed(() => {
+    const look = this.coachLook();
+    if (look.kind !== 'coach') return null;
+    const name = $localize`:The client dock's Messages place, named after the coach:Messages with ${look.whole}:coach:`;
+    const unread = this.unread();
+    if (unread === 0) return name;
+    return unread === 1
+      ? `${name}${$localize`:Unread words after a place's name:, 1 unread message`}`
+      : `${name}${$localize`:Unread words after a place's name:, ${this.unreadText()}:count: unread messages`}`;
+  });
 
   constructor() {
-    publishBlockSize(inject(ElementRef).nativeElement, inject(DOCUMENT), inject(DestroyRef));
+    // The place asks last, and only when two things are known: Messaging is open, and the profile,
+    // the kept answer or the read in flight, is not a trainee who trains on their own (CLI-026).
+    effect((onCleanup) => {
+      if (!this.placesDrawn() || !this.messagesShown() || !this.messagingOpen()) return;
+      this.coachWaited.set(false);
+      const timer = setTimeout(() => this.coachWaited.set(true), DRAWN_TOGETHER_PATIENCE_MS);
+      onCleanup(() => clearTimeout(timer));
+      untracked(() => {
+        void this.selves
+          .read()
+          .then((self) => {
+            if (self === null) return undefined;
+            if (self.selfDirected === true && self.coachedByTheHouse !== true) return undefined;
+            return this.coaches.read();
+          })
+          .catch(() => undefined);
+      });
+    });
+    effect(() => {
+      const now = { count: this.unread(), answered: this.messages.answered() };
+      const before = this.lastCount;
+      this.lastCount = now;
+      this.dotPops.set(
+        this.dotTicks &&
+          before !== null &&
+          before.answered &&
+          now.answered &&
+          before.count === 0 &&
+          now.count > 0,
+      );
+    });
   }
 
   protected state(tab: ClientTab): 'page' | 'section' | null {
     return clientTabState(this.url(), tab);
   }
-}
-
-/** The custom property a page reads to keep a pinned element (the chat composer) above the tabs. */
-export const CLIENT_TABS_BLOCK_SIZE = '--tb-client-tabs-block-size';
-
-/**
- * Publishes the bar's height on the document, and keeps it current: enlarged or translated labels
- * wrap the tabs onto a second row. Removed again when the bar goes, so a coach shell reads zero.
- */
-function publishBlockSize(host: HTMLElement, document: Document, destroyRef: DestroyRef): void {
-  const root = document.documentElement;
-  afterNextRender(() => {
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() =>
-      root.style.setProperty(CLIENT_TABS_BLOCK_SIZE, `${host.getBoundingClientRect().height}px`),
-    );
-    observer.observe(host);
-    destroyRef.onDestroy(() => observer.disconnect());
-  });
-  destroyRef.onDestroy(() => root.style.removeProperty(CLIENT_TABS_BLOCK_SIZE));
 }

@@ -1,46 +1,20 @@
 import { formatNumber } from '@angular/common';
 import type {
   ClientSetView,
-  ClientTrainingUpcomingView,
-  ClientWorkoutView,
   CoachWorkoutDetailResult,
   LiftStandingView,
 } from '../../core/api/generated';
 import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { lastTimeStepWords } from './step-words';
+import type { DatedWorkout } from '../../core/client-day/client-day.models';
 
-export interface DatedWorkout {
-  date: string;
-  timeZoneId?: string;
-  workout: ClientWorkoutView;
-  hasMoreNotes: boolean;
-}
-
-export interface UpcomingTraining {
-  isAllowed: boolean;
-  accessReason: string;
-  localDate: string;
-  timeZoneId?: string;
-  hasAssignedProgram: boolean;
-  hasVisibleSessions: boolean;
-  searchThrough: string;
-  nextSession: { sessionId: string; date: string; name: string } | null;
-  unfinishedWorkouts: DatedWorkout[];
-  nextSkip: number | null;
-  todayCoverage: TodayCoverage | null;
-}
-
-/** Which block covers the workspace's today (null when training is not allowed). */
-export interface TodayCoverage {
-  activeBlock: {
-    id: string;
-    name: string;
-    weekNumber: number;
-    weekCount: number;
-    isCurrentWeekPublished: boolean;
-  } | null;
-  nextBlockStartDate: string | null;
-}
+// The day's read types moved to core with the card's decision (UI plan R7.2a); they are exported here as before.
+export {
+  type DatedWorkout,
+  type TodayCoverage,
+  type UpcomingTraining,
+  mapUpcomingTraining,
+} from '../../core/client-day/client-day.models';
 
 export interface CoachWorkoutDetail {
   isAllowed: boolean;
@@ -49,27 +23,6 @@ export interface CoachWorkoutDetail {
   nextNotesSkip: number | null;
   /** Where each lift done in the workout stands for its coming session (STR-019); none on a closed read. */
   liftStandings: readonly LiftStandingView[] | null;
-}
-
-export function mapUpcomingTraining(value: ClientTrainingUpcomingView): UpcomingTraining {
-  return {
-    ...value,
-    nextSession: value.nextSession ? { ...value.nextSession } : null,
-    unfinishedWorkouts: value.unfinishedWorkouts.map((item) => ({ ...item })),
-    nextSkip: value.nextSkip == null ? null : Number(value.nextSkip),
-    todayCoverage: value.todayCoverage
-      ? {
-          activeBlock: value.todayCoverage.activeBlock
-            ? {
-                ...value.todayCoverage.activeBlock,
-                weekNumber: Number(value.todayCoverage.activeBlock.weekNumber),
-                weekCount: Number(value.todayCoverage.activeBlock.weekCount),
-              }
-            : null,
-          nextBlockStartDate: value.todayCoverage.nextBlockStartDate,
-        }
-      : null,
-  };
 }
 
 export function mapCoachWorkoutDetail(value: CoachWorkoutDetailResult): CoachWorkoutDetail {

@@ -390,6 +390,49 @@ for (const [width, height] of [
   });
 }
 
+/**
+ * The composer stays pinned above the client's floating dock on a short phone (UI plan R7.1b), and the
+ * page's tone runs under it to the window's foot, so no message shows beside or under the dock.
+ */
+test('on a short phone the composer ends above the dock, with the page’s tone under it', async ({
+  page,
+}) => {
+  await openMessages(page, 'maya', 390, 600);
+  await expect(page.getByRole('heading', { name: 'Lea Haddad', level: 2 })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const composer = await page.locator('app-chat-composer').boundingBox();
+  const dock = await page.locator('app-client-tabs nav.client-tabs').boundingBox();
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(dock!.y + 0.5);
+  const under = await page.locator('app-chat-composer').evaluate((element) => {
+    const after = getComputedStyle(element, '::after');
+    return {
+      top: after.top,
+      height: after.height,
+      background: after.backgroundColor,
+      // The page's own tone, as the stylesheet resolves it here.
+      page: (() => {
+        const probe = document.createElement('div');
+        probe.style.background = 'var(--tb-bg)';
+        element.append(probe);
+        const tone = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return tone;
+      })(),
+    };
+  });
+  expect(parseFloat(under.height)).toBeGreaterThanOrEqual(dock!.height);
+  expect(under.background).toBe(under.page);
+  // A point in the dock's see-through margin finds the composer's ground, not a message.
+  const behind = await page.evaluate(
+    ({ x, y }) => {
+      const element = document.elementFromPoint(x, y);
+      return element?.closest('.feed') !== null;
+    },
+    { x: 4, y: dock!.y + dock!.height / 2 },
+  );
+  expect(behind).toBe(false);
+});
+
 test('a coach at 1440px keeps the inbox beside the thread and sends with Enter', async ({
   page,
 }) => {

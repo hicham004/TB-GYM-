@@ -40,6 +40,32 @@ describe('coach brand tokens', () => {
     }
   });
 
+  /**
+   * The client's dock draws on the night ground in the space's own tones (UI plan R7.1b, §5 M0): its
+   * labels and the failed frame's words 4.5:1, its marks (the current place's bar, the unread dot, the
+   * drawings' accent parts) 3:1, the coach's initials 4.5:1 on their disc. True by arithmetic, not by
+   * a rule in the code, so pinned here for the four looks and two own-colour brands, the worst pair
+   * there is and black with white.
+   */
+  it('keeps the client dock’s labels and marks readable on the night ground', () => {
+    const brands = [
+      ...BRAND_PRESETS.map((preset) => ({ id: preset.id, colors: preset })),
+      { id: 'own #425f55 with #f90398', colors: { brand: '#425f55', accent: '#f90398' } },
+      { id: 'own #000000 with #ffffff', colors: { brand: '#000000', accent: '#ffffff' } },
+    ];
+    for (const { id, colors } of brands) {
+      const tokens = brandTokens(colors);
+      const night = tokens['--tb-night'];
+      expect(contrast(night, tokens['--tb-on-brand']), id).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(night, tokens['--tb-on-brand-muted']), id).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(night, tokens['--tb-accent']), id).toBeGreaterThanOrEqual(3);
+      expect(
+        contrast(tokens['--tb-on-brand-soft'], tokens['--tb-brand']),
+        id,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('adjusts extreme custom colours and rejects values outside six-digit hex', () => {
     for (const colors of [
       { brand: '#ffffff', accent: '#000000' },

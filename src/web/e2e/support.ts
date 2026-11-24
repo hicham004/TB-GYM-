@@ -1,4 +1,5 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test';
+import { finishedProfile } from '../src/testing/intake-fixtures';
 
 /**
  * Test-only network doubles. The application, its interceptors and its route guards run unchanged;
@@ -132,7 +133,11 @@ export const SIGNED_IN_USER = {
 export async function mockSession(
   page: Page,
   options: {
-    memberships?: (typeof OWNER_MEMBERSHIP)[];
+    /** A membership may carry the coaching space's own colours, as the server sends them. */
+    memberships?: (typeof OWNER_MEMBERSHIP & {
+      brandColor?: string | null;
+      accentColor?: string | null;
+    })[];
     user?: typeof SIGNED_IN_USER;
     unreadNotifications?: number;
     unreadMessages?: number;
@@ -173,10 +178,22 @@ export async function mockSession(
         preferredWeightUnit: (route.request().postDataJSON() as { unit: string }).unit,
         weightUnitChosen: true,
       }),
+    // A client's dock asks who the client's coach is on every page (UI plan R7.1c): a coach's client
+    // and their coach, unless the spec answers otherwise.
+    ...((options.memberships ?? []).some((membership) => membership.role === 'Client')
+      ? {
+          'GET /api/client-profile/me': (route: Route) => json(route, 200, finishedProfile()),
+          'GET /api/client-profile/me/coach': (route: Route) =>
+            json(route, 200, DEFAULT_CLIENT_COACH),
+        }
+      : {}),
     ...hubHandlers,
     ...(options.extra ?? {}),
   });
 }
+
+/** The coach a mocked client session's dock names when a spec does not say (UI plan R7.1c). */
+export const DEFAULT_CLIENT_COACH = { name: 'Nadia Saleh', foundingCoach: false, lines: [] };
 
 /** A signed-in workspace owner. */
 export async function mockOwnerSession(
@@ -269,6 +286,27 @@ export async function useRtl(page: Page): Promise<void> {
 }
 
 /** Horizontal scrolling of the whole page is a reflow failure (WCAG 1.4.10). */
+/**
+ * What `selector` finds that runs past the screen's sides or past its own box. At 200% text a
+ * control wraps or grows; it never pushes anything off the screen (WCAG 1.4.10).
+ */
+export function pastTheEdge(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((selector) => {
+    const width = document.documentElement.clientWidth;
+    return [...document.querySelectorAll<HTMLElement>(selector)]
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        return (
+          box.left < -1 || box.right > width + 1 || element.scrollWidth > element.clientWidth + 1
+        );
+      })
+      .map(
+        (element) =>
+          `${element.tagName.toLowerCase()}.${element.className} "${element.textContent?.trim().slice(0, 40)}"`,
+      );
+  }, selector);
+}
+
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {
     const root = document.scrollingElement ?? document.documentElement;

@@ -37,12 +37,18 @@ export class MessageUnreadStore {
 
   private readonly unreadState = signal(0);
   private readonly loadingState = signal(false);
+  private readonly answeredState = signal(false);
   private generation = 0;
   private context: string | null = null;
   private handledRefreshRequests = 0;
 
   readonly unread = this.unreadState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
+  /**
+   * Whether the count has answered at least once in this context, so a mark that appears with the
+   * first answer can be told from one that appears later (the client dock's dot, UI plan §5 M0).
+   */
+  readonly answered = this.answeredState.asReadonly();
 
   /**
    * Whether messaging is reachable at all. Membership is what the API verifies, so the link and the
@@ -73,6 +79,7 @@ export class MessageUnreadStore {
       const generation = ++this.generation;
       this.unreadState.set(0);
       this.loadingState.set(false);
+      this.answeredState.set(false);
       if (key !== null) {
         void this.load(generation);
       }
@@ -110,6 +117,7 @@ export class MessageUnreadStore {
   /** Used when a screen has just read an authoritative total for the current context. */
   set(unread: number): void {
     this.unreadState.set(Math.max(0, unread));
+    this.answeredState.set(true);
   }
 
   /** Signing out clears the badge immediately rather than waiting for the next effect pass. */
@@ -118,6 +126,7 @@ export class MessageUnreadStore {
     this.context = null;
     this.unreadState.set(0);
     this.loadingState.set(false);
+    this.answeredState.set(false);
   }
 
   private async load(generation: number): Promise<void> {
@@ -140,6 +149,7 @@ export class MessageUnreadStore {
         if (owner.current) {
           if (this.generation === generation) {
             this.loadingState.set(false);
+            this.answeredState.set(true);
           }
         }
       }
@@ -149,6 +159,7 @@ export class MessageUnreadStore {
   private resetTenantState(): void {
     this.unreadState.set(0);
     this.loadingState.set(false);
+    this.answeredState.set(false);
     ++this.generation;
     this.context = null;
   }

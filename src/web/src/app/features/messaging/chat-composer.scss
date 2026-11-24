@@ -8,6 +8,18 @@
   position: sticky;
   z-index: 5;
 }
+// Under the client's dock nothing of the thread shows (UI plan R7.1b, §5 M0 "The dock"): while pinned,
+// the composer draws the page's tone from its foot to the window's foot, the dock's published height
+// tall. Not its own padding down to the foot: a sticky composer cannot leave the page's column.
+:host::after {
+  background: var(--tb-bg);
+  block-size: var(--tb-client-tabs-block-size, 0px);
+  content: '';
+  inset-block-start: 100%;
+  inset-inline: 0;
+  pointer-events: none;
+  position: absolute;
+}
 * {
   box-sizing: border-box;
   min-inline-size: 0;
@@ -109,5 +121,8 @@ textarea[aria-invalid='true'] {
     border-block-start: 1px solid var(--tb-line);
     padding: var(--space-12) var(--space-16);
     position: static;
+  }
+  :host::after {
+    content: none;
   }
 }

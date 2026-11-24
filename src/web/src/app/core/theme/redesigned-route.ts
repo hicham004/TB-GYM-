@@ -45,6 +45,24 @@ export function wantsFullScreen(root: ActivatedRouteSnapshot): boolean {
 }
 
 /**
+ * The addresses of the routes that carry `FULL_SCREEN`, from the app's root. They sit in lazy route
+ * files the router does not hold when the app starts, so they are listed here, and a test keeps the
+ * list equal to the routes that carry the mark.
+ */
+export const FULL_SCREEN_PATHS: readonly string[] = ['training/today'];
+
+/**
+ * Whether the address the app starts at fills the whole screen, asked before the router has
+ * recognised anything: a reload of the workout player must not draw the client's bar, nor its frame,
+ * for the moment before its first navigation ends (plan R7.1a). Whatever its query; from the first
+ * navigation's end on, the route decides (`wantsFullScreen`).
+ */
+export function startsFullScreen(address: string): boolean {
+  const path = address.split(/[?#]/, 1)[0].replace(/^\/+|\/+$/g, '');
+  return FULL_SCREEN_PATHS.includes(path);
+}
+
+/**
  * Route data for the website's own page opened inside the app (`/about`, notes plan N2): it fills the
  * window as a visitor sees it, in TB Gym's colours, with no sidebar, top bar or tabs around it,
  * whoever is signed in. Its own header leads back.

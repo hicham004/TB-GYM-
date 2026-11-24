@@ -13,6 +13,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import type { OwnWorkoutView, PoolExerciseView } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -63,6 +64,8 @@ export class PoolExercise {
   private readonly ownApi = inject(OwnWorkoutApi);
   private readonly api = inject(ApiClient);
   private readonly self = inject(ClientSelfStore);
+  /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
+  private readonly days = inject(ClientDayStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
@@ -201,6 +204,7 @@ export class PoolExercise {
         try {
           await owner.wait(this.csrf.refresh());
           if (!unfinished) started = await owner.wait(firstValueFrom(this.ownApi.start()));
+          this.days.changed();
           ({ workout, row } = await this.addWithSet(owner, (unfinished ?? started)!, exercise));
         } catch (error) {
           if (owner.current) await this.refused(owner, error, exercise, unfinished, started);

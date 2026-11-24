@@ -116,6 +116,37 @@ describe('MessageUnreadStore', () => {
     expect(context.store.unread()).toBe(2);
   });
 
+  /**
+   * The client's dock tells a dot that arrives with the first answer (drawn still) from one that
+   * appears later (it pops): UI plan §5 M0, "Unread".
+   */
+  it('says the count has answered once its read settles, and forgets it with the workspace', async () => {
+    const context = harness();
+    const reply = new Subject<number>();
+    context.unreadCount.mockReturnValue(reply);
+    await flush();
+    expect(context.store.answered()).toBe(false);
+
+    reply.next(2);
+    reply.complete();
+    await flush();
+    expect(context.store.answered()).toBe(true);
+
+    const next = new Subject<number>();
+    context.unreadCount.mockReturnValue(next);
+    context.membership.set(BETA_TENANT);
+    await flush();
+    expect(context.store.answered()).toBe(false);
+
+    // A failed read has answered too: it shows no dot, and a later one appears as a change.
+    next.error(new Error('offline'));
+    await flush();
+    expect(context.store.answered()).toBe(true);
+
+    context.store.clear();
+    expect(context.store.answered()).toBe(false);
+  });
+
   it('asks nothing and offers no messaging without a membership', async () => {
     const context = harness(ALPHA_USER, null);
 

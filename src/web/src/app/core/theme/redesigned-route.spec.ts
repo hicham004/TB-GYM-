@@ -6,12 +6,16 @@ import {
   type Routes,
 } from '@angular/router';
 import { describe, expect, it } from 'vitest';
+import { routes as appRoutes } from '../../app.routes';
+import { trainingRoutes } from '../../features/training/training.routes';
 import {
   FULL_SCREEN,
+  FULL_SCREEN_PATHS,
   HOUSE_BRAND,
   isRedesigned,
   isWebsitePage,
   REDESIGNED,
+  startsFullScreen,
   startsOnWebsitePage,
   wantsFullScreen,
   wantsHouseBrand,
@@ -49,6 +53,46 @@ describe('wantsFullScreen', () => {
     expect(wantsFullScreen(chain({}, FULL_SCREEN))).toBe(true);
     expect(wantsFullScreen(chain(FULL_SCREEN, {}))).toBe(true);
     expect(wantsFullScreen(chain({}, REDESIGNED))).toBe(false);
+  });
+});
+
+// Plan R7.1a: a reload of the workout player draws no client bar, nor its frame, while it starts.
+describe('startsFullScreen', () => {
+  it('knows the player from the address the app is opened at, whatever its query', () => {
+    expect(startsFullScreen('/training/today')).toBe(true);
+    expect(startsFullScreen('/training/today?sessionId=session-1')).toBe(true);
+    expect(startsFullScreen('training/today/')).toBe(true);
+    expect(startsFullScreen('/training/today#set-2')).toBe(true);
+  });
+
+  it('knows no other page as the player', () => {
+    expect(startsFullScreen('')).toBe(false);
+    expect(startsFullScreen('/')).toBe(false);
+    expect(startsFullScreen('/training')).toBe(false);
+    expect(startsFullScreen('/training/workouts/workout-1')).toBe(false);
+    expect(startsFullScreen('/today')).toBe(false);
+    expect(startsFullScreen('/training/today-plan')).toBe(false);
+  });
+
+  /**
+   * The list stands in for route data the router does not hold when the app starts (the training
+   * routes load lazily), so it must name exactly the routes that carry the mark.
+   */
+  it('lists exactly the routes that carry FULL_SCREEN', () => {
+    const marked: string[] = [];
+    const walk = (routes: Routes, prefix: string) => {
+      for (const route of routes) {
+        const path = [prefix, route.path ?? ''].filter(Boolean).join('/');
+        if (route.data?.['fullScreen'] === true) marked.push(path);
+        if (route.children) walk(route.children, path);
+      }
+    };
+    walk(
+      appRoutes.filter((route) => route.path !== 'training'),
+      '',
+    );
+    walk(trainingRoutes, 'training');
+    expect(marked.sort()).toEqual([...FULL_SCREEN_PATHS].sort());
   });
 });
 

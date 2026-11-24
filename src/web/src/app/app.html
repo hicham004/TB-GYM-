@@ -95,9 +95,23 @@
 </main>
 @if (chrome() === 'client' && !fullScreen()) {
   <!-- After <main>, so the tabs come last in reading and focus order (339:2140). The workout player
-       fills the screen and leads back with its own ×. -->
-  <app-client-tabs />
-} @else if (launching() && launchShell() === 'client') {
+       fills the screen and leads back with its own ×. The tabs are a file of their own, outside the
+       first download (plan R7.1a): their empty frame stands in while it arrives. -->
+  @defer (on immediate) {
+    <app-client-tabs />
+  } @placeholder {
+    <div class="frame-tabs" appClientTabsBlockSize aria-hidden="true"></div>
+  } @error {
+    <!-- The tabs' file could not be fetched, and Angular never asks again: the frame says so and
+         offers Reload. -->
+    <div class="frame-tabs frame-tabs-failed" appClientTabsBlockSize>
+      <div class="frame-tabs-row">
+        <p class="frame-tabs-line" role="alert" i18n>The menu couldn’t be loaded.</p>
+        <button appButton type="button" variant="text" (click)="reload()" i18n>Reload</button>
+      </div>
+    </div>
+  }
+} @else if (launching() && launchShell() === 'client' && !fullScreen()) {
   <!-- The client's tabs, empty, while the session answers (audit UIQ-5). -->
   <div class="frame-tabs" aria-hidden="true"></div>
 }

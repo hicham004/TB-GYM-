@@ -1,0 +1,48 @@
+import { signal } from '@angular/core';
+import { vi } from 'vitest';
+import type { ClientSelfProfile } from '../app/core/api/api.models';
+import type { OwnCoachView } from '../app/core/api/generated';
+import type { ClientCoachStatus } from '../app/core/client-self/client-coach.store';
+import type { ClientSelfStatus } from '../app/core/client-self/client-self.store';
+
+/**
+ * Fakes of the two stores the client's dock reads for its coach place (UI plan R7.1c), for specs that
+ * draw the real dock with no API behind it. By default a coach's client with no coach to name, so the
+ * place is the plain Messages drawing.
+ */
+export function fakeClientSelf(
+  profile: Partial<ClientSelfProfile> | null = { selfDirected: false, coachedByTheHouse: false },
+  status: ClientSelfStatus = 'loaded',
+) {
+  const profileState = signal(profile as ClientSelfProfile | null);
+  const statusState = signal<ClientSelfStatus>(status);
+  return {
+    profile: profileState,
+    status: statusState,
+    read: vi.fn(async () => (statusState() === 'loaded' ? profileState() : null)),
+    refresh: vi.fn(async () => (statusState() === 'loaded' ? profileState() : null)),
+  };
+}
+
+export function fakeClientCoach(name: string | null = null, status: ClientCoachStatus = 'none') {
+  const coach = signal<OwnCoachView | null>(
+    name === null ? null : { name, foundingCoach: false, lines: [] },
+  );
+  const statusState = signal<ClientCoachStatus>(status);
+  const answer = async () => {
+    const current = coach();
+    if (statusState() === 'named' && current !== null) return current;
+    throw new Error('No coach to name.');
+  };
+  return {
+    coach,
+    status: statusState,
+    read: vi.fn(answer),
+    refresh: vi.fn(answer),
+    /** Answers as the read would: a coach, or none. */
+    answer(next: string | null) {
+      coach.set(next === null ? null : { name: next, foundingCoach: false, lines: [] });
+      statusState.set(next === null ? 'none' : 'named');
+    },
+  };
+}

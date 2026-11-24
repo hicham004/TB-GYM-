@@ -9,6 +9,7 @@ import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile, UpdateClientIntakeRequest } from '../../core/api/api.models';
 import type { ClientTrainingDayResult, OwnWorkoutView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { MessagingRealtimeService } from '../../core/messaging/messaging-realtime.service';
 import { NotificationStore } from '../../core/notifications/notification.store';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -3028,5 +3029,121 @@ describe('ClientToday, read again quietly (trainee fix plan T6, X5)', () => {
     await Promise.resolve();
 
     expect(reads(api)).toEqual([1, 1, 1]);
+  });
+});
+
+describe('ClientToday hands its day to the day’s store (UI plan R7.2a)', () => {
+  const NOW = new Date('2026-09-20T07:00:00Z');
+  let visibility: DocumentVisibilityState = 'visible';
+
+  beforeEach(() => {
+    visibility = 'visible';
+    vi.spyOn(Document.prototype, 'visibilityState', 'get').mockImplementation(() => visibility);
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+  });
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const show = () => {
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  it('hands over what its card draws, in the frame the card is drawn', async () => {
+    const { host } = await render();
+    const days = TestBed.inject(ClientDayStore);
+
+    expect(host.querySelector('.today-card')?.textContent).toContain('Upper Body — Strength B');
+    expect(days.status()).toBe('known');
+    expect(days.day()).toEqual({
+      localDate: TODAY,
+      kind: 'scheduled',
+      sessionId: 'session-b',
+      name: 'Upper Body — Strength B',
+      setsLogged: 0,
+      sets: 10,
+      markedDone: false,
+    });
+  });
+
+  it('hands over nothing while the card is first read, then "not known" when the day could not be read', async () => {
+    const reply = new Subject<ClientTrainingDayResult>();
+    const { fixture } = await render({ api: { getMyTrainingToday: vi.fn(() => reply) } });
+    const days = TestBed.inject(ClientDayStore);
+    expect(days.day()).toBeNull();
+    expect(days.status()).toBe('idle');
+
+    reply.error(new HttpErrorResponse({ status: 500 }));
+    await settle(fixture);
+    expect(days.day()).toBeNull();
+    expect(days.status()).toBe('failed');
+  });
+
+  it('keeps the day while the card reads it again, then takes what the card draws next', async () => {
+    const later = new Subject<ClientTrainingDayResult>();
+    const { fixture } = await render({
+      api: {
+        getMyTrainingToday: vi
+          .fn()
+          .mockReturnValueOnce(of(day([workout()])))
+          .mockReturnValue(later),
+      },
+    });
+    const days = TestBed.inject(ClientDayStore);
+
+    vi.advanceTimersByTime(2 * 60_000);
+    show();
+    await settle(fixture);
+    expect(days.day()).toMatchObject({ kind: 'scheduled', setsLogged: 0 });
+
+    const set = (isCompleted: boolean) => ({ isCompleted });
+    later.next(
+      day([
+        workout({
+          workoutExecutionId: 'run-1',
+          executionVersion: 1,
+          status: 'InProgress',
+          exercises: [{ sets: [set(true), set(false)] }] as never,
+        }),
+      ]),
+    );
+    later.complete();
+    await settle(fixture);
+    expect(days.day()).toMatchObject({
+      kind: 'in-progress',
+      sessionId: 'session-b',
+      setsLogged: 1,
+      sets: 2,
+    });
+  });
+
+  it('marks the day done by the week’s read', async () => {
+    await render({
+      day: day([workout({ workoutExecutionId: 'run-1', status: 'Completed' })]),
+      api: {
+        getMyTrainingWeek: vi.fn(() =>
+          of(trainingWeek([{}, {}, {}, {}, {}, {}, { scheduled: 1, completed: 1 }])),
+        ),
+      },
+    });
+
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({
+      localDate: TODAY,
+      kind: 'completed',
+      markedDone: true,
+    });
+  });
+
+  it('leaves what it handed over in the store when the page goes', async () => {
+    const { fixture } = await render();
+    fixture.destroy();
+
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({
+      kind: 'scheduled',
+      sessionId: 'session-b',
+    });
   });
 });

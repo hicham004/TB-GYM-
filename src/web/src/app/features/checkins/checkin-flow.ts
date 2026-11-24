@@ -18,6 +18,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
+import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, featureAccessReason } from '../../core/api/api-error';
 import type {
@@ -99,6 +100,8 @@ const AUTOSAVE_DELAY_MS = 1200;
 })
 export class CheckInFlow {
   private readonly api = inject(ApiClient);
+  /** The coach, read once for every client page that names them and the dock (UI plan R7.1c). */
+  private readonly coaches = inject(ClientCoachStore);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
   private readonly tenants = inject(TenantStore);
@@ -416,7 +419,7 @@ export class CheckInFlow {
         Promise.allSettled([
           firstValueFrom(this.api.getOwnCheckInResponse(assignmentId)),
           firstValueFrom(this.api.getMyProgressPhotos()),
-          firstValueFrom(this.api.getOwnCoach()),
+          this.coaches.read(),
         ]),
       );
 

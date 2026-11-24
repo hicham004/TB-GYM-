@@ -1032,7 +1032,7 @@ unit economics are known and exercised.
 ## Frontend redesign track
 
 Replaced on 2026-09-28 by [UI-REDESIGN-PLAN.md](UI-REDESIGN-PLAN.md), the only UI/UX plan (phases
-R0-R6). History up to then: the design-system foundation and coach shell (2026-09-22), the public
+R0-R6 then, R7 since 2026-11-24). History up to then: the design-system foundation and coach shell (2026-09-22), the public
 homepage (2026-09-24), the signed-out screens and the Step 3 screens (2026-09-25). None of it
 changed an API, schema or domain rule. The Figma file is retired as a source of truth.
 
@@ -1148,6 +1148,10 @@ Work follows this order; anything outside it needs the user's approval first.
   `docs/TRAINEE-FIX-PLAN-2026-11.md` come next, in their order, one chat each. Its first group (T0 to T12b:
   safe sign-up, true words, logging, corrections, routines, records) is open; the later groups (money, Max,
   every coaching space) wait for the owner. Everything stays switched off until the owner fills its setting.
+- The client's dock and plate (the owner's ask 2026-11-24, outside this track's order): rows R7.1a to R7.3
+  in section 0 of `docs/UI-REDESIGN-PLAN.md`. The client's bottom bar becomes a floating dock and Today
+  becomes the plate in its middle; web only. The rest clock on the plate (R7.3) waits for the owner, and
+  the trainee fix plan's later groups still wait.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed

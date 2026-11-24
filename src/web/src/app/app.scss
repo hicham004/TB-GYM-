@@ -82,18 +82,87 @@ main[data-mode] {
   display: block;
 }
 
+// The client's dock, empty (UI plan R7.1b, §5 M0 "How it arrives"): drawn by the launch screen while the
+// session answers, by the deferred block while the dock's file arrives, and, with a line and Reload,
+// when that file could not be fetched. The same host and ground as the dock (shell/client-tabs.scss)
+// in the stylesheet's own night tone, with nothing in the accent colour, so the dock arrives where its
+// ground already stands. These rules start with the app; everything else of the dock is in its file.
 .frame-tabs {
-  background-color: var(--color-surface);
-  border-block-start: 1px solid var(--color-border-subtle);
+  container: frame / inline-size;
+  display: flow-root;
   inset-block-end: 0;
-  padding-block: var(--space-8) calc(var(--space-8) + env(safe-area-inset-bottom));
+  padding-block-end: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding-inline: 12px;
+  pointer-events: none;
   position: sticky;
+  z-index: 20;
+}
+
+.frame-tabs::before,
+.frame-tabs-row {
+  background-color: var(--tb-night);
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand-muted) 28%, transparent);
+  border-radius: 24px;
+  box-sizing: border-box;
+  margin-inline: auto;
+  max-inline-size: 26rem;
+  min-block-size: 66px;
 }
 
 .frame-tabs::before {
   content: '';
   display: block;
-  min-block-size: 56px;
+}
+
+// The dock's file could not be fetched (plan R7.1a): one row on the ground, saying so and offering
+// Reload, in the dock's own light tone (the kit's text button reads mode colours, dark on the night
+// in light mode). Larger text may wrap it, as it wraps the dock.
+.frame-tabs-failed::before {
+  content: none;
+}
+
+.frame-tabs-row {
+  align-items: center;
+  color: var(--tb-on-brand);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-12);
+  justify-content: space-between;
+  padding-inline: var(--space-16) var(--space-8);
+  pointer-events: auto;
+}
+
+.frame-tabs-line {
+  flex: 1 1 auto;
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  margin: 0;
+}
+
+.frame-tabs-row button {
+  background: none;
+  border: 1px solid;
+  border-radius: 16px;
+  color: inherit;
+  min-block-size: 48px;
+  padding-inline: var(--space-16);
+}
+
+.frame-tabs-row button:focus-visible {
+  outline: 3px solid var(--tb-on-brand);
+  outline-offset: 2px;
+}
+
+// Where the line cannot share the row with Reload, it is for screen readers only.
+@container frame (inline-size < 345px) {
+  .frame-tabs-line {
+    block-size: 1px;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 1023.98px) {

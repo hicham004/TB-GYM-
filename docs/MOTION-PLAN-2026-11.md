@@ -684,7 +684,9 @@ is removed, and a changed answer becomes a new row.
   rolls; built: the shells draw the count afresh for each number and it ticks (320 ms, from 60 % and 0.35 em
   below, overshooting to 112 %) through one rule in W1's global sheet, since the shells are in the first
   download and must not pull the moves in; a digit that rolls like an odometer is in the Later list. The other
-  way: the old digit out and the new one in. Recommendation: keep as built.
+  way: the old digit out and the new one in. Recommendation: keep as built. Since the UI plan's R7.1b the
+  client's dock shows unread as a dot with no number: the same keyframes pop it only when unread goes from
+  none to some after the count's first answer, never as it is first drawn; the coach's pill is unchanged.
 - **W8 · The pill's tick and the switches.** The tick is the stylesheet's, so it rests with reduced motion and
   `?motion=off` like W1's layer; `tb-motion-off = W8` rests it too through a class the shells leave off, read
   when the shell is made (a change needs a reload there, where the moves read it per call). Recommendation: keep.

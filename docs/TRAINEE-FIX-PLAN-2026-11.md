@@ -122,7 +122,8 @@ stops after its last row and runs the full backend suite and Vitest once.
   T3 builds the one place that knows who is reading; later rows use it.
 - Nothing sensitive (health answers, photos, notes) reaches logs, analytics, exceptions or notice payloads. A
   notice names no plan, price or day (NOT-006).
-- The first download is 518.53 kB against a 520 kB limit. A web row measures it before and after and names
+- The first download is 513.89 kB against a 520 kB limit, since the UI plan's R7.1a moved the client's bar out
+  of it (518.79 kB before). A web row measures it before and after and names
   both numbers. New trainee code goes in lazy files. A row that would pass 519.5 kB first moves trainee-only
   code out of the first download and says what moved.
 - Where a row changes a rule it updates DOMAIN-RULES.md, the ADR or ARCHITECTURE.md in a few lines. A business

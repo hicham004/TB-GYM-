@@ -19,6 +19,8 @@ import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile } from '../../core/api/api.models';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
+import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import {
   ClientSelfStore,
   type ClientVoice,
@@ -118,6 +120,10 @@ export const TODAY_ROUTINES = 3;
 export class ClientToday {
   private readonly api = inject(ApiClient);
   private readonly self = inject(ClientSelfStore);
+  /** The coach, read once for every client page that names them and the dock (UI plan R7.1c). */
+  private readonly coaches = inject(ClientCoachStore);
+  /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
+  private readonly days = inject(ClientDayStore);
   private readonly ownApi = inject(OwnWorkoutApi);
   private readonly csrf = inject(CsrfService);
   private readonly locale = inject(LOCALE_ID);
@@ -367,6 +373,19 @@ export class ClientToday {
 
   constructor() {
     this.scope.onReset(() => this.resetTenantState());
+    // Today hands the day's store what its card draws, in the frame it is drawn, so the dock's plate and
+    // the card cannot differ (UI plan R7.2a); while the card is loading or held, the store keeps its day.
+    effect(() => {
+      if (this.error()) {
+        this.days.todayCouldNotRead();
+        return;
+      }
+      const card = this.card();
+      const date = this.localDate();
+      if (this.trainingLoading() || card === null || date === null) return;
+      const today = this.week()?.days.find((weekDay) => weekDay.date === date);
+      this.days.fromToday(card, date, today !== undefined && weekDayDone(today));
+    });
     effect(() => {
       this.scope.epoch();
       const tenant = this.tenants.selectedTenantId();
@@ -521,7 +540,12 @@ export class ClientToday {
       try {
         await owner.wait(this.csrf.refresh());
         const view = await owner.wait(
-          firstValueFrom(routine ? this.ownApi.startFromRoutine(routine.id) : this.ownApi.start()),
+          firstValueFrom(
+            routine ? this.ownApi.startFromRoutine(routine.id) : this.ownApi.start(),
+          ).then((view) => {
+            this.days.changed();
+            return view;
+          }),
         );
         const url = this.router.serializeUrl(
           this.router.createUrlTree(['/training/today'], {
@@ -780,7 +804,7 @@ export class ClientToday {
           return;
         }
         const coach = await owner
-          .wait(firstValueFrom(this.api.getOwnCoach()))
+          .wait(fresh ? this.coaches.refresh() : this.coaches.read())
           .catch((error: unknown) => {
             // No coach for now (N9d1b); a 403 or any other failure still just names nobody.
             if (owner.current && error instanceof HttpErrorResponse && error.status === 404) {

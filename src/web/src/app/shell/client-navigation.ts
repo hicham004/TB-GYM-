@@ -1,13 +1,12 @@
 import type { CoachingFeature } from '../core/api/api.models';
-import type { IconName } from '../ui/icon';
 
 export type ClientTabKey = 'today' | 'training' | 'nutrition' | 'progress' | 'messages';
 
+/** A place of the client's dock. Its drawing is the dock's own, by key (UI plan §5 M0). */
 export interface ClientTab {
   readonly key: ClientTabKey;
   readonly label: string;
   readonly link: string;
-  readonly icon: IconName;
   /** The first path segment of every page this tab stands for ('' is Today alone). */
   readonly section: string;
   /** Hidden when this feature is not in the client's plan; Today and Progress always show. */
@@ -23,7 +22,6 @@ export const CLIENT_TABS: readonly ClientTab[] = [
     key: 'today',
     label: $localize`:Bottom tab; about 10 characters at most:Today`,
     link: '/',
-    icon: 'overview',
     section: '',
     feature: null,
   },
@@ -31,7 +29,6 @@ export const CLIENT_TABS: readonly ClientTab[] = [
     key: 'training',
     label: $localize`:Bottom tab; about 10 characters at most:Training`,
     link: '/training/program',
-    icon: 'training',
     section: 'training',
     feature: 'Training',
   },
@@ -39,7 +36,6 @@ export const CLIENT_TABS: readonly ClientTab[] = [
     key: 'nutrition',
     label: $localize`:Bottom tab; about 10 characters at most:Nutrition`,
     link: '/nutrition/today',
-    icon: 'nutrition',
     section: 'nutrition',
     feature: 'Nutrition',
   },
@@ -47,7 +43,6 @@ export const CLIENT_TABS: readonly ClientTab[] = [
     key: 'progress',
     label: $localize`:Bottom tab; about 10 characters at most:Progress`,
     link: '/progress/dashboard',
-    icon: 'progress',
     section: 'progress',
     feature: null,
   },
@@ -55,7 +50,6 @@ export const CLIENT_TABS: readonly ClientTab[] = [
     key: 'messages',
     label: $localize`:Bottom tab; about 10 characters at most:Messages`,
     link: '/messages',
-    icon: 'messages',
     section: 'messages',
     feature: 'Messaging',
   },

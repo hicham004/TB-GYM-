@@ -1,0 +1,380 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { of, Subject, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { scheduledDay, restDay, upcomingView } from '../../../testing/client-day-fixtures';
+import { ApiClient } from '../api/api-client';
+import { TenantContext } from '../tenancy/tenant-context';
+import { TenantStore } from '../tenancy/tenant.store';
+import { mapUpcomingTraining, trainingCard } from './client-day.models';
+import { ClientDayStore, DAY_REREAD_AFTER_MS, DAY_REREAD_EVERY_MS } from './client-day.store';
+
+function setup(today: () => unknown, upcoming: () => unknown = () => of(upcomingView())) {
+  const tenant = signal<string | null>('tenant-1');
+  const getMyTrainingToday = vi.fn(today);
+  const getMyUpcomingTraining = vi.fn(upcoming);
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: ApiClient, useValue: { getMyTrainingToday, getMyUpcomingTraining } },
+      { provide: TenantStore, useValue: { selectedTenantId: tenant } },
+    ],
+  });
+  const store = TestBed.inject(ClientDayStore);
+  TestBed.tick();
+  return {
+    store,
+    tenant,
+    getMyTrainingToday,
+    getMyUpcomingTraining,
+    context: TestBed.inject(TenantContext),
+  };
+}
+
+const settle = async () => {
+  for (let turn = 0; turn < 4; turn++) await Promise.resolve();
+};
+
+/** UI plan R7.2a: the client's day in one place. */
+describe('ClientDayStore', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps what Today hands over, in the frame its card is drawn, and reads nothing on Today', async () => {
+    const { store, getMyTrainingToday } = setup(() => of(scheduledDay()));
+    store.visit(true);
+    const card = trainingCard(scheduledDay(), mapUpcomingTraining(upcomingView()), false);
+    store.fromToday(card, '2026-11-24', false);
+
+    expect(store.day()).toMatchObject({
+      localDate: '2026-11-24',
+      kind: 'scheduled',
+      sessionId: 'session-1',
+      name: 'Upper A',
+      setsLogged: 0,
+      sets: 3,
+      markedDone: false,
+    });
+    expect(store.status()).toBe('known');
+    expect(getMyTrainingToday).not.toHaveBeenCalled();
+    // Kept when Today goes: what it last drew stays for the next page.
+    store.visit(false);
+    expect(store.day()?.kind).toBe('scheduled');
+    expect(getMyTrainingToday).not.toHaveBeenCalled();
+  });
+
+  it('is not known when Today could not read the day', () => {
+    const { store } = setup(() => of(scheduledDay()));
+    store.visit(true);
+    store.todayCouldNotRead();
+    expect(store.day()).toBeNull();
+    expect(store.status()).toBe('failed');
+  });
+
+  it('reads the pair itself off Today when nothing is kept, once for two askers, and not again on a move', async () => {
+    const reply = new Subject<ReturnType<typeof scheduledDay>>();
+    const { store, getMyTrainingToday, getMyUpcomingTraining } = setup(() => reply);
+    store.visit(false);
+    store.visit(false);
+    expect(store.status()).toBe('loading');
+    reply.next(scheduledDay());
+    reply.complete();
+    await settle();
+    expect(store.day()?.kind).toBe('scheduled');
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+    expect(getMyUpcomingTraining).toHaveBeenCalledTimes(1);
+
+    store.visit(false);
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+  });
+
+  it('remembers a failed read until someone asks again, and keeps a shown day on a failed quiet read', async () => {
+    let calls = 0;
+    const { store, getMyTrainingToday } = setup(() =>
+      ++calls === 1 ? throwError(() => new Error('offline')) : of(scheduledDay()),
+    );
+    store.visit(false);
+    await settle();
+    expect(store.status()).toBe('failed');
+    expect(store.day()).toBeNull();
+
+    store.visit(false);
+    await settle();
+    expect(store.day()?.kind).toBe('scheduled');
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops its own read still out when Today hands over', async () => {
+    const reply = new Subject<ReturnType<typeof restDay>>();
+    const { store } = setup(() => reply);
+    store.visit(false);
+    const card = trainingCard(scheduledDay(), mapUpcomingTraining(upcomingView()), false);
+    store.fromToday(card, '2026-11-24', false);
+    reply.next(restDay());
+    reply.complete();
+    await settle();
+    expect(store.day()?.kind).toBe('scheduled');
+  });
+
+  it('takes the player’s word: a start and sets logged at once, a finish or a discard clears and reads again', async () => {
+    const { store, getMyTrainingToday } = setup(() => of(restDay()));
+    store.visit(true);
+    const card = trainingCard(scheduledDay(), mapUpcomingTraining(upcomingView()), false);
+    store.fromToday(card, '2026-11-24', false);
+
+    store.fromPlayer({
+      localDate: '2026-11-24',
+      sessionId: 'session-1',
+      own: false,
+      status: 'InProgress',
+      setsLogged: 2,
+      sets: 3,
+    });
+    expect(store.day()).toMatchObject({ kind: 'in-progress', setsLogged: 2, sets: 3 });
+    // Another workout's word changes nothing kept.
+    store.fromPlayer({
+      localDate: '2026-11-24',
+      sessionId: 'session-9',
+      own: false,
+      status: 'InProgress',
+      setsLogged: 1,
+      sets: 1,
+    });
+    expect(store.day()?.sessionId).toBe('session-1');
+
+    store.fromPlayer({
+      localDate: '2026-11-24',
+      sessionId: 'session-1',
+      own: false,
+      status: 'Completed',
+      setsLogged: 3,
+      sets: 3,
+    });
+    // On Today the page reads it again itself.
+    expect(store.day()).toBeNull();
+    expect(getMyTrainingToday).not.toHaveBeenCalled();
+
+    store.visit(false);
+    await settle();
+    expect(store.day()?.kind).toBe('rest-day');
+  });
+
+  it('keeps a workout of one’s own finished as the day’s mark across its own read, and drops it on a new date', async () => {
+    let date = '2026-11-24';
+    const { store } = setup(() => of(restDay(date)));
+    store.visit(false);
+    await settle();
+    store.fromPlayer({
+      localDate: '2026-11-24',
+      sessionId: 'own-1',
+      own: true,
+      status: 'InProgress',
+      setsLogged: 1,
+      sets: 1,
+    });
+    store.fromToday(
+      {
+        kind: 'own-in-progress',
+        workout: { workoutExecutionId: 'own-1', name: 'Workout' },
+        summary: { exercises: 1, sets: 1, setsLogged: 1 },
+        startedOn: date,
+      } as never,
+      date,
+      false,
+    );
+    store.fromPlayer({
+      localDate: '2026-11-24',
+      sessionId: 'own-1',
+      own: true,
+      status: 'Completed',
+      setsLogged: 1,
+      sets: 1,
+    });
+    await settle();
+    expect(store.day()).toMatchObject({ kind: 'rest-day', markedDone: true });
+
+    date = '2026-11-25';
+    store.changed();
+    await settle();
+    expect(store.day()).toMatchObject({ localDate: '2026-11-25', markedDone: false });
+  });
+
+  it('reads again by Today’s quiet rules off Today, never on Today, and never from the browser’s clock alone', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date('2026-11-24T10:00:00Z'));
+    const { store, getMyTrainingToday } = setup(() => of(scheduledDay()));
+    store.visit(false);
+    await settle();
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+
+    const visible = () => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    try {
+      vi.setSystemTime(new Date(Date.now() + DAY_REREAD_AFTER_MS - 1000));
+      visible();
+      expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(new Date(Date.now() + 2000));
+      visible();
+      await settle();
+      expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+
+      vi.advanceTimersByTime(DAY_REREAD_EVERY_MS);
+      await settle();
+      expect(getMyTrainingToday).toHaveBeenCalledTimes(3);
+
+      // On Today the page reads; the store does not.
+      store.visit(true);
+      vi.advanceTimersByTime(DAY_REREAD_EVERY_MS);
+      vi.setSystemTime(new Date(Date.now() + DAY_REREAD_AFTER_MS * 2));
+      visible();
+      await settle();
+      expect(getMyTrainingToday).toHaveBeenCalledTimes(3);
+    } finally {
+      delete (document as { visibilityState?: string }).visibilityState;
+    }
+  });
+
+  it('forgets the day in the turn the space changes or the session ends, and drops a late reply', async () => {
+    const reply = new Subject<ReturnType<typeof scheduledDay>>();
+    const { store, tenant, context } = setup(() => reply);
+    store.visit(false);
+    tenant.set('tenant-2');
+    TestBed.tick();
+    reply.next(scheduledDay());
+    reply.complete();
+    await settle();
+    expect(store.day()).toBeNull();
+    expect(store.status()).toBe('idle');
+
+    const card = trainingCard(scheduledDay(), mapUpcomingTraining(upcomingView()), false);
+    store.fromToday(card, '2026-11-24', false);
+    expect(store.day()).not.toBeNull();
+    context.invalidate();
+    TestBed.tick();
+    expect(store.day()).toBeNull();
+  });
+
+  it('reads the pair once after a move from Today before its card drew', async () => {
+    const { store, getMyTrainingToday } = setup(() => of(scheduledDay()));
+    store.visit(true);
+    expect(getMyTrainingToday).not.toHaveBeenCalled();
+
+    store.visit(false);
+    await settle();
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+    expect(store.day()?.kind).toBe('scheduled');
+  });
+
+  it('is not known after a discard, and reads the day again off Today', async () => {
+    let calls = 0;
+    const { store, getMyTrainingToday } = setup(() =>
+      of(++calls === 1 ? scheduledDay() : restDay()),
+    );
+    store.visit(false);
+    await settle();
+    store.fromPlayer({
+      localDate: '2026-11-24',
+      sessionId: 'session-1',
+      own: false,
+      status: 'InProgress',
+      setsLogged: 1,
+      sets: 3,
+    });
+    expect(store.day()).toMatchObject({ kind: 'in-progress', setsLogged: 1 });
+
+    store.fromPlayer({
+      localDate: '2026-11-24',
+      sessionId: 'session-1',
+      own: false,
+      status: 'Discarded',
+      setsLogged: 0,
+      sets: 0,
+    });
+    expect(store.day()).toBeNull();
+    expect(store.status()).toBe('loading');
+    await settle();
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(store.day()).toMatchObject({ kind: 'rest-day', markedDone: false });
+  });
+
+  it('drops its own read still out when the player tells it something, and reads again on the next ask', async () => {
+    const reply = new Subject<ReturnType<typeof scheduledDay>>();
+    let calls = 0;
+    const { store, getMyTrainingToday } = setup(() => (++calls === 1 ? reply : of(scheduledDay())));
+    store.visit(false);
+    expect(store.status()).toBe('loading');
+    store.fromPlayer({
+      localDate: '2026-11-24',
+      sessionId: 'session-1',
+      own: false,
+      status: 'InProgress',
+      setsLogged: 1,
+      sets: 3,
+    });
+    // The answer may have been given before the start: it is not kept.
+    reply.next(scheduledDay());
+    reply.complete();
+    await settle();
+    expect(store.day()).toBeNull();
+    expect(store.status()).toBe('idle');
+
+    store.visit(false);
+    await settle();
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(store.day()?.kind).toBe('scheduled');
+  });
+
+  it('keeps the tick of a workout of one’s own across a quiet read off Today, and drops it when the date moves on', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date('2026-11-24T10:00:00Z'));
+    let date = '2026-11-24';
+    const { store, getMyTrainingToday } = setup(() => of(restDay(date)));
+    store.visit(false);
+    await settle();
+    // Known with nothing kept for it: the mark is the player's date.
+    store.fromPlayer({
+      localDate: date,
+      sessionId: 'own-1',
+      own: true,
+      status: 'Completed',
+      setsLogged: 1,
+      sets: 1,
+    });
+    await settle();
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(store.day()).toMatchObject({ kind: 'rest-day', markedDone: true });
+
+    const visible = () => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    try {
+      vi.setSystemTime(new Date(Date.now() + DAY_REREAD_AFTER_MS + 1000));
+      visible();
+      await settle();
+      expect(getMyTrainingToday).toHaveBeenCalledTimes(3);
+      expect(store.day()).toMatchObject({ localDate: '2026-11-24', markedDone: true });
+
+      date = '2026-11-25';
+      vi.advanceTimersByTime(DAY_REREAD_EVERY_MS);
+      await settle();
+      expect(getMyTrainingToday).toHaveBeenCalledTimes(4);
+      expect(store.day()).toMatchObject({ localDate: '2026-11-25', markedDone: false });
+    } finally {
+      delete (document as { visibilityState?: string }).visibilityState;
+    }
+  });
+
+  it('keeps nothing on the device', async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    const { store } = setup(() => of(scheduledDay()));
+    store.visit(false);
+    await settle();
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+});
