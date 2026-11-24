@@ -64,6 +64,33 @@ describe('ClientDayStore', () => {
     expect(getMyTrainingToday).not.toHaveBeenCalled();
   });
 
+  it('reads once more when the dock is back after the player off Today, never on Today, and not over its own read', async () => {
+    const { store, getMyTrainingToday } = setup(() => of(scheduledDay()));
+    store.visit(false);
+    await settle();
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+
+    // A day is kept: an ordinary move reads nothing, the way back from the player reads again (R7.2b).
+    store.visit(false);
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+    store.visit(false, true);
+    await settle();
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+
+    // On Today the page reads for itself.
+    store.visit(true, true);
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not read twice when its own read is already out as the dock comes back', () => {
+    const reply = new Subject<ReturnType<typeof scheduledDay>>();
+    const { store, getMyTrainingToday } = setup(() => reply);
+    store.visit(false);
+    expect(store.status()).toBe('loading');
+    store.visit(false, true);
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+  });
+
   it('is not known when Today could not read the day', () => {
     const { store } = setup(() => of(scheduledDay()));
     store.visit(true);

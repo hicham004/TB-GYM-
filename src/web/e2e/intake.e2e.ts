@@ -183,7 +183,7 @@ async function axe(page: Page) {
 }
 
 async function typeBirthDate(page: Page, day: string, month: string, year: string) {
-  await page.getByLabel('Day').fill(day);
+  await page.getByLabel('Day', { exact: true }).fill(day);
   await page.getByLabel('Month').fill(month);
   await page.getByLabel('Year').fill(year);
 }
@@ -292,7 +292,7 @@ test('a step with something missing says what, in words, and puts focus on the f
   await expect(page.getByText('Enter a date of birth: day, month and year.')).toBeVisible();
   await expect(page.getByText('Enter a height.')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveText(FIELD_WARNING);
-  await expect(page.getByLabel('Day')).toBeFocused();
+  await expect(page.getByLabel('Day', { exact: true })).toBeFocused();
   await expectNoHorizontalOverflow(page);
   await axe(page);
   await page.screenshot({ path: 'test-results/r53b-step-errors-390.png', fullPage: true });

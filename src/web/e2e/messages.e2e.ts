@@ -403,6 +403,10 @@ test('on a short phone the composer ends above the dock, with the page’s tone 
   const composer = await page.locator('app-chat-composer').boundingBox();
   const dock = await page.locator('app-client-tabs nav.client-tabs').boundingBox();
   expect(composer!.y + composer!.height).toBeLessThanOrEqual(dock!.y + 0.5);
+  // And at or above the plate's top, which stands above the dock while it is round (UI plan R7.2b).
+  const plate = await page.locator('app-client-tabs a.plate').boundingBox();
+  expect(plate!.y).toBeLessThan(dock!.y - 20);
+  expect(composer!.y + composer!.height).toBeLessThanOrEqual(plate!.y + 0.5);
   const under = await page.locator('app-chat-composer').evaluate((element) => {
     const after = getComputedStyle(element, '::after');
     return {

@@ -1,5 +1,6 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test';
 import { finishedProfile } from '../src/testing/intake-fixtures';
+import { STATES } from './client-day-fixtures';
 
 /**
  * Test-only network doubles. The application, its interceptors and its route guards run unchanged;
@@ -179,12 +180,16 @@ export async function mockSession(
         weightUnitChosen: true,
       }),
     // A client's dock asks who the client's coach is on every page (UI plan R7.1c): a coach's client
-    // and their coach, unless the spec answers otherwise.
+    // and their coach, unless the spec answers otherwise. Off Today its plate reads the day (R7.2b): a
+    // rest day, unless the spec answers otherwise.
     ...((options.memberships ?? []).some((membership) => membership.role === 'Client')
       ? {
           'GET /api/client-profile/me': (route: Route) => json(route, 200, finishedProfile()),
           'GET /api/client-profile/me/coach': (route: Route) =>
             json(route, 200, DEFAULT_CLIENT_COACH),
+          'GET /api/training/me/today': (route: Route) => json(route, 200, STATES['rest day'].day),
+          'GET /api/training/me/upcoming': (route: Route) =>
+            json(route, 200, STATES['rest day'].upcoming),
         }
       : {}),
     ...hubHandlers,

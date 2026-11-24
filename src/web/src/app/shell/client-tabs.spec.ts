@@ -3,14 +3,20 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../core/access/client-access.store';
+import { ClientDayStore } from '../core/client-day/client-day.store';
 import { ClientCoachStore } from '../core/client-self/client-coach.store';
 import { ClientSelfStore } from '../core/client-self/client-self.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
-import { fakeClientCoach, fakeClientSelf } from '../../testing/client-dock-fakes';
+import {
+  fakeClientCoach,
+  fakeClientDay,
+  fakeClientSelf,
+  keptDay,
+} from '../../testing/client-dock-fakes';
 import { settle } from '../../testing/dom';
 import { fakeClientAccess } from '../../testing/today-fixtures';
 import { CLIENT_TABS, clientTabState } from './client-navigation';
-import { ClientTabs } from './client-tabs';
+import { ClientTabs, dockSides } from './client-tabs';
 import { CLIENT_TABS_BLOCK_SIZE } from './client-tabs-block-size';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../ui/drawn-together';
 
@@ -26,11 +32,13 @@ async function render(
   people: {
     self?: ReturnType<typeof fakeClientSelf>;
     coach?: ReturnType<typeof fakeClientCoach>;
+    day?: ReturnType<typeof fakeClientDay>;
   } = {},
 ) {
   const messages = typeof unread === 'number' ? fakeUnread(unread) : unread;
   const self = people.self ?? fakeClientSelf();
   const coach = people.coach ?? fakeClientCoach();
+  const day = people.day ?? fakeClientDay();
   await TestBed.configureTestingModule({
     imports: [ClientTabs],
     providers: [
@@ -39,36 +47,49 @@ async function render(
       { provide: MessageUnreadStore, useValue: messages },
       { provide: ClientSelfStore, useValue: self },
       { provide: ClientCoachStore, useValue: coach },
+      { provide: ClientDayStore, useValue: day },
     ],
   }).compileComponents();
   await TestBed.inject(Router).navigateByUrl(url);
   const fixture = TestBed.createComponent(ClientTabs);
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
-  const tabs = () => [...host.querySelectorAll<HTMLAnchorElement>('nav a')];
-  return { fixture, host, tabs, access, messages, self, coach };
+  /** The four places, in the dock's order: the plate is not one of them. */
+  const places = () => [...host.querySelectorAll<HTMLAnchorElement>('nav a.tab')];
+  const plate = () => host.querySelector<HTMLAnchorElement>('nav app-today-plate a.plate');
+  /** Today, the plate, then the places, as CLIENT_TABS lists them. */
+  const tabs = () => [plate(), ...places()].filter((link) => link !== null);
+  return { fixture, host, tabs, places, plate, access, messages, self, coach, day };
 }
 
 describe('ClientTabs', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('offers Today, Training, Nutrition, Progress and Messages in a labelled navigation', async () => {
-    const { host, tabs } = await render();
+  it('offers Training and Nutrition before Today’s plate, and Progress and Messages after it, in a labelled navigation', async () => {
+    const { host } = await render();
 
-    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Client navigation');
-    expect(tabs().map((tab) => tab.querySelector('.label')?.textContent?.trim())).toEqual([
-      'Today',
-      'Training',
-      'Nutrition',
-      'Progress',
-      'Messages',
+    const nav = host.querySelector('nav')!;
+    expect(nav.getAttribute('aria-label')).toBe('Client navigation');
+    // Two short lists with the plate between them (UI plan R7.2b, §5 M0 "The plate").
+    expect([...nav.children].map((child) => child.tagName.toLowerCase())).toEqual([
+      'ul',
+      'app-today-plate',
+      'ul',
     ]);
-    expect(tabs().map((tab) => tab.getAttribute('href'))).toEqual([
-      '/',
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/training/program',
       '/nutrition/today',
+      '/',
       '/progress/dashboard',
       '/messages',
+    ]);
+    expect(links.map((link) => link.querySelector('.label')?.textContent?.trim())).toEqual([
+      'Training',
+      'Nutrition',
+      'Today',
+      'Progress',
+      'Messages',
     ]);
   });
 
@@ -101,14 +122,15 @@ describe('ClientTabs', () => {
   });
 
   it('marks the open page, and its section from another page of it', async () => {
+    // On Today the plate leads to Today and is the page; no place is marked.
     const today = await render();
-    expect(today.tabs()[0].getAttribute('aria-current')).toBe('page');
-    expect(today.tabs()[0].classList).toContain('selected');
+    expect(today.plate()?.getAttribute('aria-current')).toBe('page');
     expect(
       today
-        .tabs()
-        .slice(1)
-        .every((tab) => tab.getAttribute('aria-current') === null),
+        .places()
+        .every(
+          (tab) => tab.getAttribute('aria-current') === null && !tab.classList.contains('selected'),
+        ),
     ).toBe(true);
     TestBed.resetTestingModule();
 
@@ -142,8 +164,9 @@ describe('ClientTabs', () => {
   });
 
   it('draws each place as a picture of its own, hidden from screen readers, over its label', async () => {
-    const { tabs } = await render();
-    for (const tab of tabs()) {
+    const { places } = await render();
+    expect(places()).toHaveLength(4);
+    for (const tab of places()) {
       const drawing = tab.querySelector('svg.drawing');
       expect(drawing?.getAttribute('aria-hidden')).toBe('true');
       expect(drawing?.getAttribute('viewBox')).toBe('0 0 24 24');
@@ -153,17 +176,19 @@ describe('ClientTabs', () => {
       expect(label.getAttribute('data-text')).toBe(label.textContent?.trim());
     }
     // The accent part of a drawing reads the accent through a class, never a colour of its own.
-    expect(tabs()[1].querySelector('.acc-fill')).not.toBeNull();
-    expect(tabs()[1].innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+    expect(places()[0].querySelector('.acc-fill')).not.toBeNull();
+    expect(places()[0].innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });
 
   /** UI plan §5 M0, "How it arrives": no place appears and then goes. */
   it('holds the places while the plan is read, then draws them together in one frame', async () => {
     const access = fakeClientAccess({}, 'loading');
-    const { fixture, host, tabs } = await render(access);
-    // The dock's ground, with no place on it.
+    const { fixture, host, tabs, places, plate } = await render(access);
+    // The dock's ground and the bare plate, with no place on it.
     expect(host.querySelector('nav.client-tabs')).not.toBeNull();
-    expect(tabs()).toHaveLength(0);
+    expect(places()).toHaveLength(0);
+    expect(host.querySelectorAll('nav ul')).toHaveLength(0);
+    expect(plate()?.getAttribute('data-look')).toBe('bare');
 
     access.set({ Nutrition: 'NoEntitlement' });
     await settle(fixture);
@@ -187,12 +212,14 @@ describe('ClientTabs', () => {
           { provide: MessageUnreadStore, useValue: fakeUnread() },
           { provide: ClientSelfStore, useValue: fakeClientSelf() },
           { provide: ClientCoachStore, useValue: fakeClientCoach() },
+          { provide: ClientDayStore, useValue: fakeClientDay() },
         ],
       }).compileComponents();
       const fixture = TestBed.createComponent(ClientTabs);
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelectorAll('nav a')).toHaveLength(0);
+      // The bare plate alone (R7.2b).
+      expect(host.querySelectorAll('nav a')).toHaveLength(1);
 
       vi.advanceTimersByTime(DRAWN_TOGETHER_PATIENCE_MS);
       fixture.detectChanges();
@@ -440,5 +467,223 @@ describe('the unread dot pops (motion plan W8, UI plan §5 M0)', () => {
     await settle(fixture);
     expect(host.querySelector('.dot')).not.toBeNull();
     expect(host.querySelector('.dot')?.classList.contains('tb-pill-tick')).toBe(false);
+  });
+});
+
+/** UI plan R7.2b: Today as the plate in the dock's middle (§5 M0, "The plate", "Its looks"). */
+describe('the plate in the dock', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    document.documentElement.removeAttribute('dir');
+  });
+
+  const sideKeys = (sides: ReturnType<typeof dockSides>) =>
+    sides.map((side) => side.map((tab) => tab.key));
+
+  /** The dock drawn before any navigation has ended, as on a cold start. */
+  async function renderUnrouted(day: ReturnType<typeof fakeClientDay>) {
+    await TestBed.configureTestingModule({
+      imports: [ClientTabs],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: ClientAccessStore, useValue: fakeClientAccess() },
+        { provide: MessageUnreadStore, useValue: fakeUnread() },
+        { provide: ClientSelfStore, useValue: fakeClientSelf() },
+        { provide: ClientCoachStore, useValue: fakeClientCoach() },
+        { provide: ClientDayStore, useValue: day },
+      ],
+    }).compileComponents();
+  }
+
+  it('splits the places either side of it: two and two, one and two, one and one, or one after it', () => {
+    const four = CLIENT_TABS.filter((tab) => tab.key !== 'today');
+    expect(sideKeys(dockSides(four))).toEqual([
+      ['training', 'nutrition'],
+      ['progress', 'messages'],
+    ]);
+    expect(sideKeys(dockSides(four.slice(1)))).toEqual([['nutrition'], ['progress', 'messages']]);
+    expect(sideKeys(dockSides(four.slice(2)))).toEqual([['progress'], ['messages']]);
+    expect(sideKeys(dockSides(four.slice(3)))).toEqual([[], ['messages']]);
+  });
+
+  const SPLITS: { left: Record<string, string>; lists: string[][] }[] = [
+    {
+      left: {},
+      lists: [
+        ['/training/program', '/nutrition/today'],
+        ['/progress/dashboard', '/messages'],
+      ],
+    },
+    {
+      left: { Nutrition: 'NoEntitlement' },
+      lists: [['/training/program'], ['/progress/dashboard', '/messages']],
+    },
+    {
+      left: { Nutrition: 'NoEntitlement', Messaging: 'NoEntitlement' },
+      lists: [['/training/program'], ['/progress/dashboard']],
+    },
+    {
+      left: { Training: 'NoEntitlement', Nutrition: 'NoEntitlement', Messaging: 'NoEntitlement' },
+      lists: [['/progress/dashboard']],
+    },
+  ];
+  for (const { left, lists } of SPLITS) {
+    it(`draws ${lists.flat().length} places as a list before the plate and a list after it, and no empty list`, async () => {
+      const { host } = await render(fakeClientAccess(left as never));
+      const nav = host.querySelector('nav')!;
+      const children = [...nav.children].map((child) => child.tagName.toLowerCase());
+      expect(children).toEqual(
+        lists.length === 1 ? ['app-today-plate', 'ul'] : ['ul', 'app-today-plate', 'ul'],
+      );
+      expect(
+        [...nav.querySelectorAll('ul')].map((list) =>
+          [...list.querySelectorAll('a')].map((link) => link.getAttribute('href')),
+        ),
+      ).toEqual(lists);
+    });
+  }
+
+  it('keeps the same order right to left: the layout puts the first list on the right', async () => {
+    document.documentElement.setAttribute('dir', 'rtl');
+    const { host } = await render();
+    expect([...host.querySelectorAll('nav a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/training/program',
+      '/nutrition/today',
+      '/',
+      '/progress/dashboard',
+      '/messages',
+    ]);
+  });
+
+  it('takes its look from the day’s store: START opening the workout on Today, TODAY leading to Today elsewhere', async () => {
+    const onToday = await render(fakeClientAccess(), 0, '/', { day: fakeClientDay(keptDay()) });
+    const start = onToday.plate()!;
+    expect(start.getAttribute('data-look')).toBe('start');
+    expect(start.getAttribute('aria-label')).toBe('Start workout: Upper A');
+    expect(start.getAttribute('href')).toBe('/training/today?sessionId=session-b');
+    // It opens the workout: no place is marked.
+    expect(onToday.host.querySelector('[aria-current]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const elsewhere = await render(fakeClientAccess(), 0, '/progress/dashboard', {
+      day: fakeClientDay(keptDay()),
+    });
+    const today = elsewhere.plate()!;
+    expect(today.getAttribute('data-look')).toBe('today');
+    expect(today.getAttribute('aria-label')).toBe('Today: Upper A is due');
+    expect(today.getAttribute('href')).toBe('/');
+    expect(today.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('is bare until the day is known, then draws the look the store keeps', async () => {
+    const day = fakeClientDay();
+    const { fixture, plate } = await render(fakeClientAccess(), 0, '/messages', { day });
+    expect(plate()?.getAttribute('data-look')).toBe('bare');
+    expect(plate()?.getAttribute('aria-label')).toBe('Today');
+
+    day.know(keptDay({ kind: 'completed' }));
+    await settle(fixture);
+    expect(plate()?.getAttribute('data-look')).toBe('done');
+    expect(plate()?.getAttribute('aria-label')).toBe('Today: workout done');
+
+    day.know(null);
+    await settle(fixture);
+    expect(plate()?.getAttribute('data-look')).toBe('bare');
+  });
+
+  it('tells the store whether Today is the page, each time a navigation ends', async () => {
+    const day = fakeClientDay();
+    const { fixture } = await render(fakeClientAccess(), 0, '/progress/dashboard', { day });
+    expect(day.visit).toHaveBeenLastCalledWith(false, false);
+
+    await TestBed.inject(Router).navigateByUrl('/');
+    await settle(fixture);
+    expect(day.visit).toHaveBeenLastCalledWith(true, false);
+
+    await TestBed.inject(Router).navigateByUrl('/nutrition/today');
+    await settle(fixture);
+    expect(day.visit).toHaveBeenLastCalledWith(false, false);
+    expect(day.visit).toHaveBeenCalledTimes(3);
+  });
+
+  it('tells it nothing before the first navigation has ended, where the address still reads “/”', async () => {
+    const day = fakeClientDay();
+    await renderUnrouted(day);
+    const fixture = TestBed.createComponent(ClientTabs);
+    await settle(fixture);
+    expect(day.visit).not.toHaveBeenCalled();
+    // Nor does the plate mark Today as the page while the address is not known.
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a.plate');
+    expect(link?.getAttribute('aria-current')).toBeNull();
+
+    await TestBed.inject(Router).navigateByUrl('/training/program');
+    await settle(fixture);
+    expect(day.visit).toHaveBeenCalledExactlyOnceWith(false, false);
+    expect(link?.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('drawn while a navigation is under way, as after a sign-in, tells it nothing until that navigation ends', async () => {
+    const day = fakeClientDay();
+    let pass!: (value: boolean) => void;
+    const held = new Promise<boolean>((resolve) => (pass = resolve));
+    await TestBed.configureTestingModule({
+      imports: [ClientTabs],
+      providers: [
+        provideRouter([
+          { path: '', pathMatch: 'full', canActivate: [() => held], children: [] },
+          { path: '**', children: [] },
+        ]),
+        { provide: ClientAccessStore, useValue: fakeClientAccess() },
+        { provide: MessageUnreadStore, useValue: fakeUnread() },
+        { provide: ClientSelfStore, useValue: fakeClientSelf() },
+        { provide: ClientCoachStore, useValue: fakeClientCoach() },
+        { provide: ClientDayStore, useValue: day },
+      ],
+    }).compileComponents();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/auth/sign-in');
+    const toToday = router.navigateByUrl('/');
+    await Promise.resolve();
+    expect(router.currentNavigation()).not.toBeNull();
+    const fixture = TestBed.createComponent(ClientTabs);
+    fixture.detectChanges();
+    // Not the sign-in page's address: nothing yet.
+    expect(day.visit).not.toHaveBeenCalled();
+
+    pass(true);
+    await toToday;
+    await settle(fixture);
+    expect(day.visit).toHaveBeenCalledExactlyOnceWith(true, false);
+  });
+
+  it('tells it the dock is back after the workout player, once', async () => {
+    const day = fakeClientDay();
+    await renderUnrouted(day);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/training/today?sessionId=session-b');
+    await router.navigateByUrl('/training/program');
+    const fixture = TestBed.createComponent(ClientTabs);
+    await settle(fixture);
+    expect(day.visit).toHaveBeenCalledExactlyOnceWith(false, true);
+
+    await router.navigateByUrl('/progress/dashboard');
+    await settle(fixture);
+    expect(day.visit).toHaveBeenLastCalledWith(false, false);
+  });
+
+  it('is round with the build’s words: the dock is not switched to the flat plate', async () => {
+    const { fixture, host } = await render();
+    expect((fixture.nativeElement as HTMLElement).classList).not.toContain('plate-flat');
+    expect(host.querySelector('app-today-plate')?.classList).not.toContain('flat-only');
+  });
+
+  it('keeps nothing on the device: not the plate’s look, the workout’s name or its counts', async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await render(fakeClientAccess(), 0, '/progress/dashboard', {
+      day: fakeClientDay(keptDay({ kind: 'in-progress', setsLogged: 3 })),
+    });
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
   });
 });

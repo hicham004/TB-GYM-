@@ -374,7 +374,8 @@ export class ClientToday {
   constructor() {
     this.scope.onReset(() => this.resetTenantState());
     // Today hands the day's store what its card draws, in the frame it is drawn, so the dock's plate and
-    // the card cannot differ (UI plan R7.2a); while the card is loading or held, the store keeps its day.
+    // the card cannot differ (UI plan R7.2a); while the card is loading or held, the store keeps its day,
+    // so a plate with nothing kept is never drawn before the card (R7.2b).
     effect(() => {
       if (this.error()) {
         this.days.todayCouldNotRead();
@@ -382,7 +383,7 @@ export class ClientToday {
       }
       const card = this.card();
       const date = this.localDate();
-      if (this.trainingLoading() || card === null || date === null) return;
+      if (!this.coreDrawn() || this.trainingLoading() || card === null || date === null) return;
       const today = this.week()?.days.find((weekDay) => weekDay.date === date);
       this.days.fromToday(card, date, today !== undefined && weekDayDone(today));
     });

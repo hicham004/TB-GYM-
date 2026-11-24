@@ -153,6 +153,36 @@ main[data-mode] {
   outline-offset: 2px;
 }
 
+// The bare plate (R7.2b, §5 M0 "How it arrives"): where the dock draws the plate round, the frame draws it
+// too, the night disc with a 1 px rim and no word, its foot 0.5rem above the ground's inner foot, and the
+// ground takes the plate's rise as its top margin, so the dock arrives where its plate already stands.
+// The failed frame draws no plate. The same rule as shell/client-tabs.scss, asked of the frame.
+@container frame not (inline-size < calc(20rem + 14px)) {
+  @media not (max-height: 32rem) {
+    .frame-tabs:not(.frame-tabs-failed)::before {
+      margin-block-start: calc(2rem - 1px);
+      min-block-size: calc(4rem + 2px);
+    }
+
+    // The plate's 88-unit picture at 5.5rem: a rim one unit wide at radius 42, night inside it.
+    .frame-tabs:not(.frame-tabs-failed)::after {
+      background: var(--tb-night) padding-box;
+      block-size: 5.5rem;
+      border: calc(5.5rem * 1.5 / 88) solid transparent;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 calc(5.5rem / 88) var(--tb-on-brand-muted);
+      box-sizing: border-box;
+      content: '';
+      filter: drop-shadow(0 8px 14px rgb(0 0 0 / 40%));
+      inline-size: 5.5rem;
+      inset-block-end: calc(14px + env(safe-area-inset-bottom, 0px) + 1px + 0.5rem);
+      inset-inline: 0;
+      margin-inline: auto;
+      position: absolute;
+    }
+  }
+}
+
 // Where the line cannot share the row with Reload, it is for screen readers only.
 @container frame (inline-size < 345px) {
   .frame-tabs-line {

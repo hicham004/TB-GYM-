@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import type { ClientSelfProfile } from '../app/core/api/api.models';
 import type { OwnCoachView } from '../app/core/api/generated';
+import type { ClientDayStatus, KeptDay } from '../app/core/client-day/client-day.store';
 import type { ClientCoachStatus } from '../app/core/client-self/client-coach.store';
 import type { ClientSelfStatus } from '../app/core/client-self/client-self.store';
 
@@ -44,5 +45,37 @@ export function fakeClientCoach(name: string | null = null, status: ClientCoachS
       coach.set(next === null ? null : { name: next, foundingCoach: false, lines: [] });
       statusState.set(next === null ? 'none' : 'named');
     },
+  };
+}
+
+/**
+ * A fake of the day's store the dock's plate reads (UI plan R7.2b): nothing known by default, so the
+ * plate is bare. `know` gives it a day, as Today's hand-over or the store's own read would.
+ */
+export function fakeClientDay(day: KeptDay | null = null) {
+  const dayState = signal<KeptDay | null>(day);
+  const statusState = signal<ClientDayStatus>(day === null ? 'idle' : 'known');
+  return {
+    day: dayState,
+    status: statusState,
+    visit: vi.fn(),
+    know(next: KeptDay | null) {
+      dayState.set(next);
+      statusState.set(next === null ? 'failed' : 'known');
+    },
+  };
+}
+
+/** A day as the store keeps it, a session due by default. */
+export function keptDay(overrides: Partial<KeptDay> = {}): KeptDay {
+  return {
+    localDate: '2026-09-20',
+    kind: 'scheduled',
+    sessionId: 'session-b',
+    name: 'Upper A',
+    setsLogged: 0,
+    sets: 14,
+    markedDone: false,
+    ...overrides,
   };
 }

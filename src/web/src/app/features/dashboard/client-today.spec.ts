@@ -3147,3 +3147,56 @@ describe('ClientToday hands its day to the day’s store (UI plan R7.2a)', () =>
     });
   });
 });
+
+/** UI plan R7.2b, §5 M0 "How it arrives": the plate's look on Today comes with the card, never before. */
+describe('ClientToday and the plate’s arrival (UI plan R7.2b)', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  it('with nothing kept, hands the store nothing until the card is drawn, then the card’s day in that frame', async () => {
+    const week = new Subject<ReturnType<typeof trainingWeek>>();
+    const { fixture, host } = await render({ api: { getMyTrainingWeek: vi.fn(() => week) } });
+    const days = TestBed.inject(ClientDayStore);
+    // The day and the upcoming read have answered; the week has not, so the card is not drawn.
+    expect(host.querySelector('.today-card h2')).toBeNull();
+    expect(days.day()).toBeNull();
+    expect(days.status()).toBe('idle');
+
+    week.next(trainingWeek([{}, {}, {}, {}, {}, {}, {}]));
+    week.complete();
+    await settle(fixture);
+    expect(host.querySelector('.today-card')?.textContent).toContain('Upper Body — Strength B');
+    expect(days.day()).toMatchObject({ kind: 'scheduled', sessionId: 'session-b' });
+  });
+
+  it('with a day kept, the store keeps it until the card is drawn, and the card’s day replaces it', async () => {
+    const week = new Subject<ReturnType<typeof trainingWeek>>();
+    const { fixture, host } = await render({
+      api: { getMyTrainingWeek: vi.fn(() => week) },
+    });
+    const days = TestBed.inject(ClientDayStore);
+    // As a move from another page leaves it: a day the store read itself, a rest day.
+    days.fromToday({ kind: 'rest-day', next: null }, TODAY, false);
+    await settle(fixture);
+    expect(host.querySelector('.today-card h2')).toBeNull();
+    expect(days.day()).toMatchObject({ kind: 'rest-day' });
+
+    week.next(trainingWeek([{}, {}, {}, {}, {}, {}, {}]));
+    week.complete();
+    await settle(fixture);
+    expect(days.day()).toMatchObject({ kind: 'scheduled', sessionId: 'session-b' });
+  });
+
+  it('asks for the day and the upcoming week once each with the dock’s store on the page', async () => {
+    const getMyTrainingToday = vi.fn(() => of(day([workout()])));
+    const getMyUpcomingTraining = vi.fn(() => of(upcoming()));
+    const { fixture } = await render({ api: { getMyTrainingToday, getMyUpcomingTraining } });
+    // The dock tells the store Today is the page: the store reads nothing of its own.
+    TestBed.inject(ClientDayStore).visit(true);
+    await settle(fixture);
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+    expect(getMyUpcomingTraining).toHaveBeenCalledTimes(1);
+  });
+});

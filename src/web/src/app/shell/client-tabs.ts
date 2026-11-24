@@ -13,14 +13,17 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ClientAccessStore } from '../core/access/client-access.store';
+import { ClientDayStore } from '../core/client-day/client-day.store';
 import { ClientCoachStore } from '../core/client-self/client-coach.store';
 import { ClientSelfStore } from '../core/client-self/client-self.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { rowSwitchedOff } from '../core/motion/motion-switch';
+import { startsFullScreen } from '../core/theme/redesigned-route';
 import { DRAWN_TOGETHER_PATIENCE_MS, drawnTogether } from '../ui/drawn-together';
-import { ClientTab, clientTabState, visibleClientTabs } from './client-navigation';
+import { CLIENT_TABS, ClientTab, clientTabState, visibleClientTabs } from './client-navigation';
 import { ClientTabsBlockSize } from './client-tabs-block-size';
 import { initialsOf } from './initials';
+import { plateForm, plateOf, RIM_WORDS, TodayPlate } from './today-plate';
 
 /**
  * The Messages place (UI plan R7.1c, §5 M0 "The coach's place"): the coach where the client has one
@@ -46,19 +49,36 @@ export function coachLookOf(name: string): CoachLook {
   return { kind: 'coach', whole, first: whole.split(' ')[0], initials: initialsOf(whole) };
 }
 
+/** Today's place, which the dock draws as the plate in its middle (UI plan R7.2b). */
+const TODAY_TAB = CLIENT_TABS.find((tab) => tab.key === 'today')!;
+
 /**
- * The client's bar, a floating dock (UI plan R7.1b, §5 M0): Today, Training, Nutrition, Progress and
- * Messages. A feature outside the client's plan has no place; a paused or ended one keeps it, and its
- * page says why. Presentation only: every page keeps its guard and every API its own access decision.
- * It is a file of its own, outside the first download (plan R7.1a): App draws it in a deferred block,
- * and nothing that starts with the app may import it.
+ * The places before the plate and after it (§5 M0, "The plate"): four are two and two, three are one
+ * and two, two are one and one, and one place sits after the plate. Right to left, "before" is the
+ * right: the layout follows the page's direction.
+ */
+export function dockSides(places: readonly ClientTab[]): [ClientTab[], ClientTab[]] {
+  const before = Math.floor(places.length / 2);
+  return [places.slice(0, before), places.slice(before)];
+}
+
+/** The build's three rim words fit the plate's rim, or it is drawn flat for every look (§5 M0). */
+const RIM_WORDS_FIT = plateForm([RIM_WORDS.start, RIM_WORDS.today, RIM_WORDS.continue]) === 'round';
+
+/**
+ * The client's bar, a floating dock (UI plan R7.1b, §5 M0): Training, Nutrition, Progress and Messages
+ * either side of Today, which is the plate in its middle (R7.2b). A feature outside the client's plan has
+ * no place; a paused or ended one keeps it, and its page says why. Presentation only: every page keeps
+ * its guard and every API its own access decision. It is a file of its own, outside the first download
+ * (plan R7.1a): App draws it in a deferred block, and nothing that starts with the app may import it.
  */
 @Component({
   selector: 'app-client-tabs',
-  imports: [RouterLink],
+  imports: [RouterLink, TodayPlate],
   templateUrl: './client-tabs.html',
   styleUrl: './client-tabs.scss',
   hostDirectives: [ClientTabsBlockSize],
+  host: { '[class.plate-flat]': 'plateFlat' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientTabs {
@@ -68,6 +88,7 @@ export class ClientTabs {
   private readonly messages = inject(MessageUnreadStore);
   private readonly selves = inject(ClientSelfStore);
   private readonly coaches = inject(ClientCoachStore);
+  private readonly days = inject(ClientDayStore);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -76,12 +97,44 @@ export class ClientTabs {
     ),
     { initialValue: this.router.url },
   );
+  /**
+   * The address once a navigation has ended. On a cold start the router reads `/` until the first one
+   * has, and after a sign-in the dock is drawn while the address is still the sign-in page's, so while a
+   * navigation is under way the day's store is told nothing until it ends (§5 M0, "The day's store").
+   */
+  private readonly settled = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map((): string | null => this.router.url),
+    ),
+    {
+      initialValue:
+        this.router.navigated && untracked(this.router.currentNavigation) === null
+          ? this.router.url
+          : null,
+    },
+  );
+  /** This dock is drawn as the workout player closes: the day is read once more off Today. */
+  private afterPlayer = this.cameBackFromPlayer();
+
+  /** One of the build's rim words does not fit: the plate is drawn flat for every look. */
+  protected readonly plateFlat = !RIM_WORDS_FIT;
+  /** Known only once a navigation has ended: before it the plate marks no page. */
+  private readonly todayIsThePage = computed(() => {
+    const url = this.settled();
+    return url !== null && clientTabState(url, TODAY_TAB) === 'page';
+  });
+  /** The plate's look, name and address, from the day's store, on Today or off it (§5 M0, "Its looks"). */
+  protected readonly plate = computed(() =>
+    plateOf(this.days.status() === 'known' ? this.days.day() : null, this.todayIsThePage()),
+  );
 
   /**
    * The places arrive together (§5 M0, "How it arrives"): once the plan has answered, or all five when
    * it could not be read or 1.5 s have passed, so nothing is hidden on a guess. Once drawn they change
    * only when a later answer differs, never while the plan is read again; on a change of coaching
-   * space they go with the old space, and the new space's are held the same way.
+   * space they go with the old space, and the new space's are held the same way. The plate is drawn
+   * from the start, bare until the day is known.
    */
   private readonly placesDrawn = drawnTogether(
     () => this.access.status() !== 'idle',
@@ -89,6 +142,10 @@ export class ClientTabs {
   );
   protected readonly places = computed(() =>
     this.placesDrawn() ? visibleClientTabs((feature) => this.access.notInPlan(feature)) : [],
+  );
+  /** The places either side of the plate, each a list of its own: Today is the plate. */
+  protected readonly sides = computed(() =>
+    dockSides(this.places().filter((tab) => tab.key !== 'today')),
   );
 
   protected readonly unread = computed(() =>
@@ -151,6 +208,17 @@ export class ClientTabs {
   });
 
   constructor() {
+    // The dock tells the day's store whether Today is the page, once a navigation has ended: on Today
+    // the page hands its day over, and elsewhere the store reads it when none is kept (R7.2b).
+    effect(() => {
+      const url = this.settled();
+      if (url === null) return;
+      const today = clientTabState(url, TODAY_TAB) === 'page';
+      untracked(() => {
+        this.days.visit(today, this.afterPlayer);
+        this.afterPlayer = false;
+      });
+    });
     // The place asks last, and only when two things are known: Messaging is open, and the profile,
     // the kept answer or the read in flight, is not a trainee who trains on their own (CLI-026).
     effect((onCleanup) => {
@@ -186,5 +254,12 @@ export class ClientTabs {
 
   protected state(tab: ClientTab): 'page' | 'section' | null {
     return clientTabState(this.url(), tab);
+  }
+
+  /** The navigation that drew this dock came from the workout player, which draws no dock. */
+  private cameBackFromPlayer(): boolean {
+    const previous = untracked(this.router.lastSuccessfulNavigation)?.previousNavigation;
+    if (!previous) return false;
+    return startsFullScreen(this.router.serializeUrl(previous.finalUrl ?? previous.extractedUrl));
   }
 }

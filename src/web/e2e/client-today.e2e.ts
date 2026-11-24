@@ -9,6 +9,7 @@ import {
   routineView,
 } from '../src/testing/own-workout-fixtures';
 import { personFacing } from './axe-target-size';
+import { day, STATES, TODAY, trainingWeek, upcoming } from './client-day-fixtures';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -42,18 +43,6 @@ const MAYA = {
   email: 'maya@example.test',
   displayName: 'Maya Rahman',
 };
-const TODAY = '2026-09-20';
-const trainingWeek = {
-  isAllowed: true,
-  accessReason: 'Granted',
-  localDate: TODAY,
-  weekStart: '2026-09-14',
-  days: ['14', '15', '16', '17', '18', '19', '20'].map((date, index) => ({
-    date: `2026-09-${date}`,
-    scheduled: index === 0 || index === 2 || index === 6 ? 1 : 0,
-    completed: index === 0 || index === 2 ? 1 : 0,
-  })),
-};
 const FEATURES = ['Training', 'Nutrition', 'CheckIns', 'Messaging', 'ResourceLibrary', 'Sessions'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 /** Each day's line as a screen reader hears it, Monday first: the whole name, then what it holds (T6, V4). */
@@ -73,102 +62,6 @@ const PERSONAL_TRAINING = {
   features: ['Sessions'],
   sessions: { count: 10, left: 7, used: 3, lapsed: 0, lapsedOn: null, sessions: [] },
 };
-
-const sets = (count: number, done = 0) =>
-  Array.from({ length: count }, (_, index) => ({ isCompleted: index < done }));
-const strengthB = (overrides: Record<string, unknown> = {}) => ({
-  sessionId: '00000000-0000-4000-8000-00000000b001',
-  mesocycleId: '00000000-0000-4000-8000-00000000a001',
-  workoutExecutionId: null,
-  name: 'Upper Body — Strength B',
-  coachNotes: 'Top set first. Stop the back-off sets if bar speed drops.',
-  status: null,
-  exercises: [{ sets: sets(4) }, { sets: sets(3) }, { sets: sets(3) }],
-  notes: [],
-  executionVersion: null,
-  ...overrides,
-});
-const coverage = (published = true) => ({
-  activeBlock: {
-    id: 'block',
-    name: 'Upper-Body Strength v3',
-    weekNumber: 4,
-    weekCount: 8,
-    isCurrentWeekPublished: published,
-  },
-  nextBlockStartDate: null,
-});
-const day = (workouts: unknown[] = [], isAllowed = true, accessReason = 'Granted') => ({
-  isAllowed,
-  accessReason,
-  localDate: TODAY,
-  workouts,
-});
-const upcoming = (overrides: Record<string, unknown> = {}) => ({
-  isAllowed: true,
-  accessReason: 'Granted',
-  localDate: TODAY,
-  timeZoneId: 'Asia/Beirut',
-  hasAssignedProgram: true,
-  hasVisibleSessions: true,
-  searchThrough: '2026-12-19',
-  nextSession: null,
-  unfinishedWorkouts: [],
-  nextSkip: null,
-  todayCoverage: coverage(),
-  ...overrides,
-});
-
-/** Each state and the heading it must show. */
-const STATES = {
-  scheduled: { day: day([strengthB()]), upcoming: upcoming(), heading: 'Upper Body — Strength B' },
-  'in progress': {
-    day: day([
-      strengthB({
-        status: 'InProgress',
-        workoutExecutionId: 'x',
-        exercises: [{ sets: sets(4, 4) }, { sets: sets(3) }, { sets: sets(3) }],
-      }),
-    ]),
-    upcoming: upcoming(),
-    heading: 'Upper Body — Strength B',
-  },
-  completed: {
-    day: day([strengthB({ status: 'Completed', workoutExecutionId: 'x' })]),
-    upcoming: upcoming(),
-    heading: 'Upper Body — Strength B',
-  },
-  'rest day': {
-    day: day(),
-    upcoming: upcoming({
-      nextSession: { sessionId: 'next', date: '2026-09-22', name: 'Lower Body — Strength A' },
-    }),
-    heading: 'Rest day',
-  },
-  'week not shared': {
-    day: day(),
-    upcoming: upcoming({ todayCoverage: coverage(false) }),
-    heading: 'This week’s plan is on its way.',
-  },
-  'between programs': {
-    day: day(),
-    upcoming: upcoming({ todayCoverage: { activeBlock: null, nextBlockStartDate: '2026-10-05' } }),
-    heading: 'Your next program starts Mon 5 Oct',
-  },
-  'nothing assigned': {
-    day: day(),
-    upcoming: upcoming({
-      hasAssignedProgram: false,
-      todayCoverage: { activeBlock: null, nextBlockStartDate: null },
-    }),
-    heading: 'Nothing assigned yet',
-  },
-  'access closed': {
-    day: day([], false, 'Paused'),
-    upcoming: upcoming(),
-    heading: 'Training is not available',
-  },
-} as const;
 
 const planRunning = {
   planEnded: false,
@@ -477,7 +370,9 @@ for (const [width, height] of [
   });
 }
 
-test('keyboard order runs from the skip link through Today to the tabs', async ({ page }) => {
+test('keyboard order runs from the skip link through Today to the dock: places, the plate, places', async ({
+  page,
+}) => {
   await openToday(page);
 
   // Today's heading takes focus on arrival; the skip link is the one stop before it.
@@ -497,9 +392,10 @@ test('keyboard order runs from the skip link through Today to the tabs', async (
     '/nutrition/today',
     '/checkins/me',
     '/messages',
-    '/',
+    // The dock (UI plan R7.2b): two places, the plate opening the day's workout, two places.
     '/training/program',
     '/nutrition/today',
+    '/training/today?sessionId=00000000-0000-4000-8000-00000000b001',
     '/progress/dashboard',
     '/messages',
   ]);
@@ -529,7 +425,9 @@ test('200% text scrolls down, never sideways, and the tabs never cover the last 
   const last = await page.locator('app-today-coach-message').boundingBox();
   const tabs = await page.locator('app-client-tabs').boundingBox();
   expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual((tabs?.y ?? 0) + 1);
-  await expect(page.locator('app-client-tabs .label').first()).toHaveText('Today');
+  // At 200% text the plate is drawn flat, a place in the dock's row with its word as a label (R7.2b).
+  await expect(page.locator('app-client-tabs app-today-plate .flat .label')).toBeVisible();
+  await expect(page.locator('app-client-tabs app-today-plate .flat .label')).toHaveText('Start');
 });
 
 test('the week names each day in one letter at 200% text, and no two names or rings touch (T6, V4)', async ({

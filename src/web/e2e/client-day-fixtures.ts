@@ -1,0 +1,114 @@
+/**
+ * The client's day as `GET /api/training/me/today` and `/upcoming` answer it under mocks: a session of
+ * Upper Body — Strength B and every state of Today's card. Today's checks (client-today.e2e.ts) and the
+ * dock's (client-dock.e2e.ts, the plate of UI plan R7.2b) share them, and `mockSession` answers a rest
+ * day with them for any client, so no client page logs a 404 for the plate's reads.
+ */
+export const TODAY = '2026-09-20';
+export const trainingWeek = {
+  isAllowed: true,
+  accessReason: 'Granted',
+  localDate: TODAY,
+  weekStart: '2026-09-14',
+  days: ['14', '15', '16', '17', '18', '19', '20'].map((date, index) => ({
+    date: `2026-09-${date}`,
+    scheduled: index === 0 || index === 2 || index === 6 ? 1 : 0,
+    completed: index === 0 || index === 2 ? 1 : 0,
+  })),
+};
+
+export const sets = (count: number, done = 0) =>
+  Array.from({ length: count }, (_, index) => ({ isCompleted: index < done }));
+export const strengthB = (overrides: Record<string, unknown> = {}) => ({
+  sessionId: '00000000-0000-4000-8000-00000000b001',
+  mesocycleId: '00000000-0000-4000-8000-00000000a001',
+  workoutExecutionId: null,
+  name: 'Upper Body — Strength B',
+  coachNotes: 'Top set first. Stop the back-off sets if bar speed drops.',
+  status: null,
+  exercises: [{ sets: sets(4) }, { sets: sets(3) }, { sets: sets(3) }],
+  notes: [],
+  executionVersion: null,
+  ...overrides,
+});
+export const coverage = (published = true) => ({
+  activeBlock: {
+    id: 'block',
+    name: 'Upper-Body Strength v3',
+    weekNumber: 4,
+    weekCount: 8,
+    isCurrentWeekPublished: published,
+  },
+  nextBlockStartDate: null,
+});
+export const day = (workouts: unknown[] = [], isAllowed = true, accessReason = 'Granted') => ({
+  isAllowed,
+  accessReason,
+  localDate: TODAY,
+  workouts,
+});
+export const upcoming = (overrides: Record<string, unknown> = {}) => ({
+  isAllowed: true,
+  accessReason: 'Granted',
+  localDate: TODAY,
+  timeZoneId: 'Asia/Beirut',
+  hasAssignedProgram: true,
+  hasVisibleSessions: true,
+  searchThrough: '2026-12-19',
+  nextSession: null,
+  unfinishedWorkouts: [],
+  nextSkip: null,
+  todayCoverage: coverage(),
+  ...overrides,
+});
+
+/** Each state and the heading it must show. */
+export const STATES = {
+  scheduled: { day: day([strengthB()]), upcoming: upcoming(), heading: 'Upper Body — Strength B' },
+  'in progress': {
+    day: day([
+      strengthB({
+        status: 'InProgress',
+        workoutExecutionId: 'x',
+        exercises: [{ sets: sets(4, 4) }, { sets: sets(3) }, { sets: sets(3) }],
+      }),
+    ]),
+    upcoming: upcoming(),
+    heading: 'Upper Body — Strength B',
+  },
+  completed: {
+    day: day([strengthB({ status: 'Completed', workoutExecutionId: 'x' })]),
+    upcoming: upcoming(),
+    heading: 'Upper Body — Strength B',
+  },
+  'rest day': {
+    day: day(),
+    upcoming: upcoming({
+      nextSession: { sessionId: 'next', date: '2026-09-22', name: 'Lower Body — Strength A' },
+    }),
+    heading: 'Rest day',
+  },
+  'week not shared': {
+    day: day(),
+    upcoming: upcoming({ todayCoverage: coverage(false) }),
+    heading: 'This week’s plan is on its way.',
+  },
+  'between programs': {
+    day: day(),
+    upcoming: upcoming({ todayCoverage: { activeBlock: null, nextBlockStartDate: '2026-10-05' } }),
+    heading: 'Your next program starts Mon 5 Oct',
+  },
+  'nothing assigned': {
+    day: day(),
+    upcoming: upcoming({
+      hasAssignedProgram: false,
+      todayCoverage: { activeBlock: null, nextBlockStartDate: null },
+    }),
+    heading: 'Nothing assigned yet',
+  },
+  'access closed': {
+    day: day([], false, 'Paused'),
+    upcoming: upcoming(),
+    heading: 'Training is not available',
+  },
+} as const;

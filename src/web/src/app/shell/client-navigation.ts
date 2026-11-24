@@ -14,8 +14,10 @@ export interface ClientTab {
 }
 
 /**
- * The client's five destinations (Today 339:2140, bottom navigation 339:2142). Labels have a budget
- * of about ten characters (64px at 12px in a 72px tab); French uses "Séances" for Training.
+ * The client's five destinations (Today 339:2140, bottom navigation 339:2142). Today is the plate in
+ * the dock's middle (UI plan R7.2b), with its own words; the four places either side share what the
+ * plate leaves, so their labels have a budget of about eight characters. French uses "Séances" for
+ * Training.
  */
 export const CLIENT_TABS: readonly ClientTab[] = [
   {
@@ -27,28 +29,28 @@ export const CLIENT_TABS: readonly ClientTab[] = [
   },
   {
     key: 'training',
-    label: $localize`:Bottom tab; about 10 characters at most:Training`,
+    label: $localize`:Bottom tab; about 8 characters at most:Training`,
     link: '/training/program',
     section: 'training',
     feature: 'Training',
   },
   {
     key: 'nutrition',
-    label: $localize`:Bottom tab; about 10 characters at most:Nutrition`,
+    label: $localize`:Bottom tab; about 8 characters at most:Nutrition`,
     link: '/nutrition/today',
     section: 'nutrition',
     feature: 'Nutrition',
   },
   {
     key: 'progress',
-    label: $localize`:Bottom tab; about 10 characters at most:Progress`,
+    label: $localize`:Bottom tab; about 8 characters at most:Progress`,
     link: '/progress/dashboard',
     section: 'progress',
     feature: null,
   },
   {
     key: 'messages',
-    label: $localize`:Bottom tab; about 10 characters at most:Messages`,
+    label: $localize`:Bottom tab; about 8 characters at most:Messages`,
     link: '/messages',
     section: 'messages',
     feature: 'Messaging',

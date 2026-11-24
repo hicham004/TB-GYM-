@@ -122,23 +122,19 @@ export class ClientDayStore {
 
   /**
    * The dock tells the store which page is open, once the navigation has ended. On Today the store never
-   * reads; elsewhere it reads whenever no known day is kept for this space.
+   * reads; elsewhere it reads whenever no known day is kept for this space, and, when the dock is back
+   * after the workout player (`afterPlayer`), once more unless a read of its own is already out: the
+   * player may have told it a start or sets logged, never what the day shows next.
    */
-  visit(todayIsThePage: boolean): void {
+  visit(todayIsThePage: boolean, afterPlayer = false): void {
     untracked(() => {
       this.follow();
       this.onToday = todayIsThePage;
       this.asked = true;
       if (todayIsThePage || this.key === null) return;
-      if (this.statusState() !== 'known' && this.statusState() !== 'loading') void this.read();
-    });
-  }
-
-  /** The dock is back after the workout player: the day is read again off Today. */
-  backFromPlayer(): void {
-    untracked(() => {
-      this.follow();
-      if (this.asked && !this.onToday && this.key !== null) void this.read();
+      const status = this.statusState();
+      if (status === 'loading') return;
+      if (afterPlayer || status !== 'known') void this.read();
     });
   }
 

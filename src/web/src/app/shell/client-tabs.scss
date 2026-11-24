@@ -5,6 +5,15 @@
 // safe area) keeps serving the pinned parts above it. It is see-through and takes no taps; it holds
 // the margins, and the dock inside it takes the taps. Never position: fixed.
 :host {
+  // The round plate (R7.2b, §5 M0 "The plate"): 5.5rem wide in a 6rem slot, its foot 0.5rem above the
+  // dock's inner foot, so it stands about 31 px above the dock's top.
+  --plate: 5.5rem;
+  --slot: 6rem;
+  --lift: 0.5rem;
+  --rise: calc(var(--plate) + var(--lift) - 4rem - 1px);
+  // The round-or-flat rule asks the host: a container query cannot restyle its own container, and the
+  // plate's rise, the dock's top margin, must come and go with the round plate.
+  container: dock / inline-size;
   display: flow-root;
   inset-block-end: 0;
   padding-block-end: calc(14px + env(safe-area-inset-bottom, 0px));
@@ -17,7 +26,8 @@
 // The dock: the coaching space's own tones, which do not follow the person's light or dark mode, so
 // no mode alias (--color-*, --tb-ink, --tb-muted, --tb-surface, --tb-line, --tb-focus,
 // --tb-accent-ink) is read in here. In dark mode the ground is about as dark as the page, and the
-// hairline is what shows its edge.
+// hairline is what shows its edge. Drawn flat (R7.2b), both sides' places and the plate share its one
+// wrapping row.
 .client-tabs {
   align-items: center;
   background-color: var(--tb-night);
@@ -26,6 +36,7 @@
   box-sizing: border-box;
   color: var(--tb-on-brand-muted);
   display: flex;
+  flex-wrap: wrap;
   margin-inline: auto;
   // A laptop shows a phone-wide dock at the window's foot.
   max-inline-size: 26rem;
@@ -36,22 +47,80 @@
 }
 
 // Equal places while they fit; with enlarged or long labels a place never shrinks below its label, so
-// the row wraps instead of cutting a word or scrolling sideways.
+// the row wraps instead of cutting a word or scrolling sideways. Each side is a list of its own, so a
+// screen reader hears two short lists with the plate between them; flat, the lists step aside and their
+// places share the dock's row with the plate. No li and no link is ever display: contents.
 ul {
   align-items: center;
-  display: flex;
-  flex: 1 1 0;
-  flex-wrap: wrap;
+  display: contents;
   list-style: none;
   margin: 0;
   min-inline-size: 0;
   padding: 0;
 }
 
-li {
+li,
+app-today-plate {
   display: flex;
   flex: 1 1 0;
   min-inline-size: max-content;
+}
+
+// Round where the dock is at least 20rem wide inside (the 14 px are its hairline and padding) and the
+// window is taller than 32rem: a screen of 358 px or more at ordinary text, 391 px at 110 %. In rem, so
+// the rule follows the text size; written as "not narrower than" for Chromium's tie at 110 % (the
+// drawing explains it). The plate's own stylesheet asks the same of the same host.
+@container dock not (inline-size < calc(20rem + 14px)) {
+  @media not (max-height: 32rem) {
+    :host(:not(.plate-flat)) {
+      // Places, plate, places; the host's box takes the plate's rise, so the published height reaches
+      // the plate's top and nothing pinned sits under it.
+      .client-tabs {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--slot) minmax(0, 1fr);
+        margin-block-start: var(--rise);
+        min-block-size: calc(4rem + 2px);
+      }
+
+      // Each side a list of its own, on one line.
+      ul {
+        display: flex;
+        flex-wrap: nowrap;
+      }
+
+      // One place only: it sits after the plate.
+      app-today-plate ~ ul {
+        grid-column: 3;
+      }
+
+      // A side shares its room by need: a label stays whole, and only the coach's first name gives way.
+      li {
+        flex: 1 0 auto;
+        min-inline-size: 48px;
+      }
+
+      li:has(.name) {
+        flex-shrink: 1;
+      }
+
+      .tab {
+        min-inline-size: 0;
+      }
+
+      // Centred by the layout, with no transform on the link: it stands above the dock, which stays
+      // 4rem tall inside.
+      app-today-plate {
+        align-self: end;
+        block-size: var(--plate);
+        display: block;
+        grid-column: 2;
+        inline-size: var(--plate);
+        justify-self: center;
+        margin-block: calc(0px - var(--rise) - 1px) var(--lift);
+        min-inline-size: 0;
+      }
+    }
+  }
 }
 
 // A place: a 24 px drawing over its label, then the room of the current place's bar.

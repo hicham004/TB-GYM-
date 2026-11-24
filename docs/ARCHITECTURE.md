@@ -784,7 +784,13 @@ who trains on their own. Since R7.2a the client's day is kept in one place, `Cli
 never on the device: on Today the page hands it what its card draws and it reads nothing; elsewhere, once
 the dock asks, it reads the day and upcoming reads itself, again after the player, a write that changes the
 day (the player, a start or removal elsewhere, a program started) or by Today's quiet rules, and its
-"today" is always the server's `localDate`. Today reads training,
+"today" is always the server's `localDate`. Since R7.2b Today is the plate in the dock's middle
+(`shell/today-plate.ts`, in the dock's lazy file, a picture with inputs and no reads), drawn from that
+store: on Today START or CONTINUE opens the workout's address, every other look and every page leads to
+Today; it is round with its rise in the host's published height where the dock is 20rem wide inside and the
+window taller than 32rem, flat in the dock's row elsewhere. The dock tells the store whether Today is the
+page once a navigation has ended, so a cold start off Today adds the day's two reads and a move between
+places adds none. Today hands its day over only in the frame its card is drawn. Today reads training,
 nutrition, check-ins and the latest conversation independently, each with its own retry and tenant
 scope. No schema, write contract or invariant changed.
 

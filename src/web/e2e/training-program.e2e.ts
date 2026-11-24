@@ -856,7 +856,11 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
     await expect(page.locator('.hero').getByRole('link', { name: 'Start workout' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveCount(0);
     expect(calls).toContain('/api/client-profile/me');
-    expect(calls).not.toContain('/api/training/me/upcoming');
+    // One read of the upcoming week, the dock's for its plate (UI plan R7.2b): none from Training's
+    // page, which training-program.spec.ts pins for the page itself.
+    await expect(page.locator('app-client-tabs a.plate')).toHaveAttribute('data-look', 'quiet');
+    await page.waitForLoadState('networkidle');
+    expect(calls.filter((path) => path === '/api/training/me/upcoming')).toHaveLength(1);
   });
 });
 

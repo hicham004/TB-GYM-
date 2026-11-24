@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { ClientAccessStore } from './core/access/client-access.store';
 import { AuthStore } from './core/auth/auth.store';
+import { ClientDayStore } from './core/client-day/client-day.store';
 import { ClientCoachStore } from './core/client-self/client-coach.store';
 import { ClientSelfStore } from './core/client-self/client-self.store';
 import { MessageUnreadStore } from './core/messaging/message-unread.store';
@@ -19,7 +20,7 @@ import { LOAD_PAGE } from './core/routing/navigation-failure';
 import { TenantStore } from './core/tenancy/tenant.store';
 import { FULL_SCREEN, REDESIGNED, WEBSITE_PAGE } from './core/theme/redesigned-route';
 import { CLIENT_TABS_BLOCK_SIZE } from './shell/client-tabs-block-size';
-import { fakeClientCoach, fakeClientSelf } from '../testing/client-dock-fakes';
+import { fakeClientCoach, fakeClientDay, fakeClientSelf } from '../testing/client-dock-fakes';
 import { settle } from '../testing/dom';
 import { fakeClientAccess } from '../testing/today-fixtures';
 
@@ -79,9 +80,11 @@ async function render(
       provideRouter(options.routes ?? [{ path: '**', children: [] }]),
       { provide: LOAD_PAGE, useValue: loadPage },
       { provide: ClientAccessStore, useValue: fakeClientAccess() },
-      // The dock's coach place reads these (UI plan R7.1c); the shell is what is under test here.
+      // The dock's coach place and its plate read these (UI plan R7.1c, R7.2b); the shell is what is
+      // under test here.
       { provide: ClientSelfStore, useValue: fakeClientSelf() },
       { provide: ClientCoachStore, useValue: fakeClientCoach() },
+      { provide: ClientDayStore, useValue: fakeClientDay() },
       {
         provide: NotificationStore,
         useValue: {

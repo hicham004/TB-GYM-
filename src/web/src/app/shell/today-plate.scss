@@ -1,0 +1,286 @@
+// Today as the plate in the client's dock (UI plan R7.2b, §5 M0 "The plate", "The plate drawn flat"; the
+// drawing docs/design/r7-dock.html). The dock places the host: a place in its wrapping row, or the
+// round plate in its middle column. Its colours are the coaching space's own tones, like the dock's,
+// and nothing on it is --tb-brand: a coach's accent can fall to 1.9:1 against it.
+
+// Drawn flat: a place in the dock's row, with a small plate as its drawing and a label.
+.plate {
+  border-radius: 16px;
+  color: inherit;
+  display: flex;
+  flex: 1 1 auto;
+  // The flat fill stays inside the link and under its focus ring.
+  isolation: isolate;
+  text-decoration: none;
+}
+
+.plate:not(.accent):hover {
+  color: var(--tb-on-brand-soft);
+}
+
+.round {
+  display: none;
+}
+
+.flat {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  justify-content: center;
+  min-block-size: 52px;
+  min-inline-size: 48px;
+  padding: 2px 8px;
+  position: relative;
+}
+
+// Every place keeps the current place's bar room, so nothing shifts.
+.flat::after {
+  block-size: 3px;
+  border-radius: 2px;
+  content: '';
+  flex: none;
+  inline-size: 16px;
+}
+
+.drawing {
+  block-size: 24px;
+  display: block;
+  flex: none;
+  inline-size: 24px;
+}
+
+.acc-line {
+  stroke: var(--tb-accent);
+}
+
+.label {
+  font-size: var(--text-metadata-size);
+  line-height: var(--text-metadata-line-height);
+  white-space: nowrap;
+}
+
+// Filled with the accent where the round plate is the accent disc (START, TODAY, CONTINUE): its drawing,
+// label and focus ring in the accent's ink, since the dock's own label and ring fall to 1.0:1 there.
+.plate.accent .flat {
+  color: var(--tb-on-accent);
+  font-weight: var(--font-weight-strong);
+}
+
+.plate.accent .flat::before {
+  background-color: var(--tb-accent);
+  border-radius: 16px;
+  content: '';
+  inset: 2px;
+  position: absolute;
+  z-index: -1;
+}
+
+// On Today, where the plate leads to Today, it takes the current place's look.
+.plate[aria-current] .flat {
+  color: var(--tb-on-brand);
+  font-weight: var(--font-weight-strong);
+}
+
+.plate[aria-current] .flat::after {
+  background-color: var(--tb-accent);
+}
+
+// Places touch each other, so the ring is drawn inside, as a place's is.
+.plate:focus-visible {
+  outline: 3px solid var(--tb-on-brand);
+  outline-offset: -3px;
+}
+
+// On the fill (2 px in), 2 px inside its edge: at its edge it would merge with the ground.
+.plate.accent:focus-visible {
+  outline-color: var(--tb-on-accent);
+  outline-offset: -7px;
+}
+
+// Round where the dock is at least 20rem wide inside and the window is taller than 32rem: a screen of
+// 358 px or more at ordinary text. The query asks the dock's host (shell/client-tabs.scss), which
+// places this host in its middle column; the same rule there gives the host the plate's rise. Written
+// as "not narrower than", as the drawing explains for the tie at 110 % text.
+@container dock not (inline-size < calc(20rem + 14px)) {
+  @media not (max-height: 32rem) {
+    :host(:not(.flat-only)) {
+      .plate {
+        block-size: 100%;
+        border-radius: 50%;
+        display: block;
+        // The shadow is on the link; nothing on the link moves.
+        filter: drop-shadow(0 8px 14px rgb(0 0 0 / 40%));
+        inline-size: 100%;
+      }
+
+      // Two tones, since half the plate lies on the page.
+      .plate:focus-visible {
+        box-shadow: 0 0 0 8px var(--tb-night);
+        outline-color: var(--tb-on-brand);
+        outline-offset: 2px;
+      }
+
+      .round {
+        block-size: 100%;
+        display: block;
+      }
+
+      .flat {
+        display: none;
+      }
+    }
+  }
+}
+
+// The plate's picture: one SVG on an 88-unit grid, word and marks included.
+.round svg {
+  block-size: 100%;
+  display: block;
+  inline-size: 100%;
+}
+
+// The turn (R7.2c) is this inner group's, about the centre.
+.turn {
+  transform-origin: 44px 44px;
+}
+
+.p-disc {
+  fill: var(--tb-accent);
+}
+
+.p-fine {
+  fill: none;
+  stroke: var(--tb-on-accent);
+  stroke-opacity: 0.28;
+}
+
+.p-hub {
+  fill: var(--tb-night);
+}
+
+// In the grid's own units, never rem; capitals from the stylesheet.
+.p-word {
+  fill: var(--tb-on-accent);
+  font: var(--font-weight-strong) 10.5px var(--font-sans);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+// The last letter: no tracking after it, so every engine centres the word.
+.p-word tspan {
+  letter-spacing: 0;
+}
+
+// The quiet plate's TODAY, on another page.
+.p-word.p-mute {
+  fill: var(--tb-on-brand-muted);
+}
+
+.p-track,
+.p-arc {
+  fill: none;
+  stroke: var(--tb-on-accent);
+  stroke-width: 3.5;
+}
+
+// 3.4:1 under the arc at worst; past 22 % it falls under 3:1.
+.p-track {
+  stroke-opacity: 0.16;
+}
+
+.p-arc {
+  stroke-linecap: round;
+}
+
+// The finished plate: the night tone, never the brand's.
+.p-done {
+  fill: var(--tb-night);
+  stroke: var(--tb-accent);
+  stroke-width: 5;
+}
+
+.p-tick {
+  fill: none;
+  stroke: var(--tb-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 6;
+}
+
+.p-quiet {
+  fill: var(--tb-night);
+  stroke: var(--tb-on-brand-muted);
+  stroke-dasharray: 3 4;
+  stroke-width: 1.6;
+}
+
+.p-ring {
+  fill: none;
+  stroke: var(--tb-on-brand-muted);
+  stroke-width: 1.6;
+}
+
+// A 1 px rim at full strength (7.6:1 at worst), not the dock's 28 % hairline.
+.p-bare {
+  fill: var(--tb-night);
+  stroke: var(--tb-on-brand-muted);
+}
+
+// Redrawn in system colours.
+@media (forced-colors: active) {
+  .plate,
+  :host(:not(.flat-only)) .plate {
+    filter: none;
+  }
+
+  .plate.accent .flat {
+    color: inherit;
+  }
+
+  .plate.accent .flat::before {
+    background: none;
+    border: 2px solid Highlight;
+  }
+
+  .plate[aria-current] .flat::after {
+    background-color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .acc-line {
+    stroke: currentColor;
+  }
+
+  .p-disc,
+  .p-done,
+  .p-quiet,
+  .p-bare {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .p-disc {
+    stroke-width: 2;
+  }
+
+  .p-word,
+  .p-word.p-mute,
+  .p-hub {
+    fill: CanvasText;
+  }
+
+  .p-fine,
+  .p-track,
+  .p-ring {
+    stroke: GrayText;
+    stroke-opacity: 1;
+  }
+
+  .p-arc,
+  .p-tick {
+    stroke: Highlight;
+  }
+}

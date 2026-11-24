@@ -273,6 +273,10 @@ test('on a short phone the reviewâ€™s actions end above the dock, with the pageâ
   const box = await actions.boundingBox();
   const dock = await page.locator('app-client-tabs nav.client-tabs').boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(dock!.y + 0.5);
+  // And at or above the plate's top, which stands above the dock while it is round (UI plan R7.2b).
+  const plate = await page.locator('app-client-tabs a.plate').boundingBox();
+  expect(plate!.y).toBeLessThan(dock!.y - 20);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(plate!.y + 0.5);
   const under = await actions.evaluate((element) => {
     const after = getComputedStyle(element, '::after');
     return {

@@ -1,0 +1,104 @@
+@let view = shown();
+<!-- One link, named in full; the picture and the flat label are hidden from screen readers. Its look,
+     name and address change together, and are held while it is pressed or holds focus. -->
+<a
+  class="plate"
+  [class.accent]="accent()"
+  [attr.data-look]="view.look"
+  [routerLink]="view.link"
+  [queryParams]="view.sessionId === null ? null : { sessionId: view.sessionId }"
+  [attr.aria-label]="view.name"
+  [attr.aria-current]="view.current ? 'page' : null"
+  (pointerdown)="press()"
+  (focus)="focus()"
+  (blur)="blur()"
+>
+  <!-- Round: one picture on an 88-unit grid, word and marks included (§5 M0, "The plate"). -->
+  <span class="round">
+    <svg viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+      @if (rim() !== null) {
+        <defs><path [attr.id]="rimId" d="M 14 44 A 30 30 0 0 1 74 44" /></defs>
+      }
+      <g class="turn">
+        @switch (view.look) {
+          @case ('done') {
+            <circle class="p-done" cx="44" cy="44" r="41" />
+            <path class="p-tick" d="M29 45.5l10.5 10.5L60 34" />
+          }
+          @case ('quiet') {
+            <circle class="p-quiet" cx="44" cy="44" r="42" />
+            <circle class="p-ring" cx="44" cy="44" r="9" />
+          }
+          @case ('bare') {
+            <circle class="p-bare" cx="44" cy="44" r="42" />
+          }
+          @default {
+            <circle class="p-disc" cx="44" cy="44" r="44" />
+            @if (view.arc; as arc) {
+              <!-- The sets logged of its sets, from the top, where the rim's hairline was. -->
+              <circle class="p-track" cx="44" cy="44" r="40.5" />
+              <circle
+                class="p-arc"
+                cx="44"
+                cy="44"
+                r="40.5"
+                transform="rotate(-90 44 44)"
+                [attr.stroke-dasharray]="(arcLength * arc.logged) / arc.sets + ' ' + arcLength"
+              />
+            } @else {
+              <circle class="p-fine" cx="44" cy="44" r="39.5" />
+            }
+            <circle class="p-fine" cx="44" cy="44" r="13" />
+            <circle class="p-hub" cx="44" cy="44" r="9" />
+          }
+        }
+        @if (rim(); as word) {
+          <!-- Live text on the top half-circle; the last letter carries no tracking after it, so
+               every engine centres the word. Capitals come from the stylesheet. -->
+          <text class="p-word" [class.p-mute]="view.look === 'quiet'" text-anchor="middle">
+            <!-- prettier-ignore -->
+            <textPath [attr.href]="'#' + rimId" startOffset="50%">{{ word.head }}<tspan>{{ word.last }}</tspan></textPath>
+          </text>
+        }
+      </g>
+    </svg>
+  </span>
+  <!-- Flat: a place in the dock's row, with a small plate as its drawing and a label. -->
+  <span class="flat">
+    <svg class="drawing" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      @switch (view.look) {
+        @case ('done') {
+          <circle class="acc-line" cx="12" cy="12" r="10.4" fill="none" stroke-width="2" />
+          <path
+            class="acc-line"
+            d="M7.4 12.5l3.1 3.1 6.1-6.4"
+            fill="none"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        }
+        @case ('quiet') {
+          <circle
+            cx="12"
+            cy="12"
+            r="10.4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-dasharray="2.2 2.47"
+          />
+          <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+        }
+        @case ('bare') {
+          <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" />
+        }
+        @default {
+          <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="2.3" />
+          <circle cx="12" cy="12" r="3" fill="currentColor" />
+        }
+      }
+    </svg>
+    <span class="label" aria-hidden="true">{{ labels[view.look] }}</span>
+  </span>
+</a>
