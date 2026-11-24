@@ -75,9 +75,10 @@ public sealed partial class WebsiteBoundaryTests
             Assert.Contains("proxy_hide_header Set-Cookie;", block, StringComparison.Ordinal, $"The proxy for {name} lets plausible.io set a cookie on this origin.");
         }
         // The policy that keeps every script and connection on this origin: as R6.2g left it, with the
-        // socket held to this host too since audit A13a (WEB-14), which 'self' covers.
+        // socket held to this host too since audit A13a (WEB-14), which 'self' covers, and the two video
+        // players a demo plays in after a press as the only frames since UI plan R8.1 (MED-016).
         Assert.Contains(
-            "add_header Content-Security-Policy \"default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'\" always;",
+            "add_header Content-Security-Policy \"default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com\" always;",
             nginx,
             StringComparison.Ordinal,
             "The CSP changed; analytics must fit inside the same-origin policy, not loosen it.");

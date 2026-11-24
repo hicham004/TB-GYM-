@@ -466,7 +466,7 @@ describe('DemoClip', () => {
     expect(host.querySelector('video, button')).toBeNull();
   });
 
-  it('opens a link on its own site in a new tab, loading nothing from it', async () => {
+  it('plays a link in our player after a press, its site the fallback, and loads nothing before (R8.1)', async () => {
     stubVideo();
     const { fixture, batch, single, refresh, clipAt } = await render([
       { demos: [{ id: 'link-1', kind: 'VideoLink' }], name: SQUAT },
@@ -478,9 +478,11 @@ describe('DemoClip', () => {
     expect(single).toHaveBeenCalledWith('link-1');
     expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(single.mock.invocationCallOrder[0]);
     expect(batch).not.toHaveBeenCalled();
-    expect(clip.textContent).toContain(
-      'This demo is a video on YouTube. It opens there, in a new tab.',
-    );
+    // Our own tile, named for the exercise (this video has no title of its own); no frame yet.
+    const tile = query<HTMLButtonElement>(clip, 'button[data-player-press]');
+    expect(tile.getAttribute('aria-label')).toBe('Play Goblet squat, plays from YouTube');
+    expect(clip.querySelector('video, iframe, img')).toBeNull();
+    expect(clip.classList.contains('is-link')).toBe(true);
     const watch = query<HTMLAnchorElement>(clip, 'a[data-watch-external]');
     expect(watch.getAttribute('href')).toBe(WATCH);
     expect(watch.getAttribute('target')).toBe('_blank');
@@ -488,8 +490,20 @@ describe('DemoClip', () => {
     expect(watch.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Watch on YouTube (opens in a new tab)',
     );
-    expect(clip.querySelector('video, iframe, img')).toBeNull();
-    expect(clip.classList.contains('is-link')).toBe(true);
+
+    tile.click();
+    await quiet(fixture);
+    const frame = query<HTMLIFrameElement>(clip, 'iframe[data-player-frame]');
+    expect(frame.getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0',
+    );
+    expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+
+    // Another exercise on the same page: the playing frame goes with the one it showed.
+    fixture.componentInstance.clips.set([{ demos: [video('clip-9')], name: 'Plank' }]);
+    await quiet(fixture);
+    expect(frame.isConnected).toBe(false);
+    expect(clip.querySelector('iframe')).toBeNull();
   });
 
   it('is a list’s quiet thumbnail when decorative: hidden from readers, no button, and a link a tile that asks nothing', async () => {
@@ -598,11 +612,11 @@ describe('DemoClip', () => {
     await quiet(fixture);
     expect(document.activeElement).toBe(toggleOf(clip));
 
-    // A link: its watch link takes it.
+    // A link: its player's tile takes it (R8.1).
     query<HTMLButtonElement>(linked, 'button[data-clip-press]').focus();
     query<HTMLButtonElement>(linked, 'button[data-clip-press]').click();
     await quiet(fixture);
-    expect(document.activeElement).toBe(query(linked, 'a[data-watch-external]'));
+    expect(document.activeElement).toBe(query(linked, 'button[data-player-press]'));
 
     // A picture: the picture itself, which its alt names (focusable by script alone).
     query<HTMLButtonElement>(pictured, 'button[data-clip-press]').focus();

@@ -1,23 +1,23 @@
-// A YouTube or Vimeo demo in the player's overlay (C18, audit WEA-2): a sentence and one link to the
-// video's own page, on the overlay's night colour. Nothing from either site loads here.
+// A YouTube or Vimeo demo in the player's overlay (R8.1, MED-016): our tile, then the provider's
+// player after the press, with Watch on the provider's site under it, on the overlay's night colour.
 
-// With no picture or video to fill the overlay, its title bar sits just above the link rather than
-// half a screen away from it.
+// With no picture or video of ours to fill the overlay, its title bar sits just above the player
+// rather than half a screen away from it.
 .media-overlay:has(.media-external) {
   align-content: center;
-  gap: 2rem;
+  gap: 1rem;
 }
 
+// As wide as the title bar, and short enough that the bar and the link stay on a phone on its side.
 .media-external {
-  align-items: center;
   color: var(--tb-ink);
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  max-inline-size: min(100%, 28rem);
-  text-align: center;
+  inline-size: min(100%, 60rem, calc((100dvh - 10rem) * 16 / 9));
+  min-inline-size: min(100%, 200px);
 
   p {
     margin: 0;
+    text-align: center;
   }
 }

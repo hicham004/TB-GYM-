@@ -30,6 +30,12 @@ function expectSecurityHeaders(response: APIResponse, what: string): void {
     .map((part) => part.trim())
     .find((part) => part.startsWith('connect-src'));
   expect(connect, what).toBe("connect-src 'self'");
+  // The two players a demo plays in after a press (UI plan R8.1), and no other frame.
+  const frames = policy
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith('frame-src'));
+  expect(frames, what).toBe('frame-src https://www.youtube-nocookie.com https://player.vimeo.com');
 }
 
 /**

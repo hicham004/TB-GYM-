@@ -16,6 +16,40 @@ const EXPIRES = '2099-01-01T00:00:00Z';
 /** The YouTube page a link demo opens, as the server builds it. */
 export const YOUTUBE_WATCH = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
+/** The player a YouTube link plays in after a press (UI plan R8.1), as the server builds it. */
+export const YOUTUBE_PLAYER = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ';
+
+/** The frame's address for `YOUTUBE_PLAYER`, with the settings TB Gym adds. */
+export const YOUTUBE_FRAME = `${YOUTUBE_PLAYER}?autoplay=1&playsinline=1&rel=0`;
+
+/** The two hosts a demo's player comes from (R8.1), and no other. */
+const PLAYER_HOSTS = /^https:\/\/(www\.youtube-nocookie\.com|player\.vimeo\.com)\//;
+
+/** One request for a player, as the browser sent it. */
+export interface PlayerRequest {
+  readonly url: string;
+  /** The Referer the frame sent: the page's origin alone, by the frame's own rule. */
+  readonly referer: string | null;
+}
+
+/**
+ * Answers both players' hosts with a page of our own, so a mocked check never reaches YouTube or
+ * Vimeo, and records each request: none may come before the person's press.
+ */
+export async function answerPlayers(page: Page): Promise<PlayerRequest[]> {
+  const requests: PlayerRequest[] = [];
+  await page.route(PLAYER_HOSTS, async (route) => {
+    const headers = await route.request().allHeaders();
+    requests.push({ url: route.request().url(), referer: headers['referer'] ?? null });
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><html lang="en"><title>Player</title><p>A stand-in player</p></html>',
+    });
+  });
+  return requests;
+}
+
 /** A 4 by 3 PNG, standing in for an uploaded picture demo. */
 export const PICTURE = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGM4siAPjhhwcgCuMhXZQnoZuwAAAABJRU5ErkJggg==',
@@ -86,7 +120,10 @@ export function pictureGrant(
   return clipGrant(assetId, { kind: 'Image', contentType: 'image/png', ...overrides });
 }
 
-/** The grant of a YouTube link: it opens on YouTube, and is asked on its own (never in a batch). */
+/**
+ * The grant of a YouTube link, asked on its own (never in a batch): its `url` is the player's address
+ * as the server builds it (R8.1), its `watchUrl` the video's page on YouTube.
+ */
 export function linkGrant(
   assetId: string,
   watchUrl = YOUTUBE_WATCH,
@@ -95,7 +132,7 @@ export function linkGrant(
   return clipGrant(assetId, {
     source: 'ExternalEmbed',
     contentType: null,
-    url: watchUrl,
+    url: YOUTUBE_PLAYER,
     externalProvider: 'YouTube',
     watchUrl,
     externalTitle: null,

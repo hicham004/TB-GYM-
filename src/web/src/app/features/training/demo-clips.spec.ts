@@ -43,7 +43,7 @@ function photo(id: string): MediaAccessView {
   return access({ assetId: id, url: `/api/media/${id}/content`, downloadAllowed: false });
 }
 
-/** A YouTube link's grant: its `url` is the embed address, which is never shown; the watch page is. */
+/** A YouTube link's grant: its `url` is the player's address, which a frame plays after a press (R8.1). */
 function youtube(id: string): MediaAccessView {
   return access({
     assetId: id,
@@ -91,7 +91,15 @@ const idAlone = (id: string): ClipDemo => ({ id, kind: null });
 
 const shownVideo = (id: string) => ({ kind: 'video', id, url: `/api/media/${id}/content` });
 const shownPicture = (id: string) => ({ kind: 'picture', id, url: `/api/media/${id}/content` });
-const shownLink = (id: string) => ({ kind: 'link', id, provider: 'YouTube', url: WATCH });
+const PLAYER = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0';
+const shownLink = (id: string) => ({
+  kind: 'link',
+  id,
+  provider: 'YouTube',
+  url: WATCH,
+  player: PLAYER,
+  title: null,
+});
 
 function setup(
   options: {
@@ -171,17 +179,31 @@ describe('chosenDemo', () => {
 });
 
 describe('clipMedia', () => {
-  it('shows an upload by its kind and a link by its watch page, never its embed address', () => {
+  it('shows an upload by its kind and a link by its watch page and its player (R8.1)', () => {
     expect(clipMedia(clip('clip-1'))).toEqual(shownVideo('clip-1'));
     expect(clipMedia(photo('photo-1'))).toEqual(shownPicture('photo-1'));
     expect(clipMedia(youtube('link-1'))).toEqual(shownLink('link-1'));
     expect(
       clipMedia({
         ...youtube('link-2'),
+        url: 'https://player.vimeo.com/video/76979871',
         externalProvider: 'Vimeo',
         watchUrl: 'https://vimeo.com/76979871',
+        externalTitle: 'The New Vimeo Player',
       }),
-    ).toEqual({ kind: 'link', id: 'link-2', provider: 'Vimeo', url: 'https://vimeo.com/76979871' });
+    ).toEqual({
+      kind: 'link',
+      id: 'link-2',
+      provider: 'Vimeo',
+      url: 'https://vimeo.com/76979871',
+      player: 'https://player.vimeo.com/video/76979871?autoplay=1&dnt=1',
+      title: 'The New Vimeo Player',
+    });
+    // A grant whose address is not the provider's player: the link to its page alone.
+    expect(clipMedia({ ...youtube('link-3'), url: 'https://example.test/embed/x' })).toEqual({
+      ...shownLink('link-3'),
+      player: null,
+    });
   });
 
   it('shows nothing for a link whose address is not a YouTube or Vimeo watch page', () => {

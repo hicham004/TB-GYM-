@@ -8,7 +8,7 @@ import { Motion } from '../../core/motion/motion';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantContext } from '../../core/tenancy/tenant-context';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { externalVideo } from './external-video';
+import { type DemoVideo, externalVideo } from './external-video';
 
 /** The row `tb-motion-off` names to stop the clips alone (notes plan N9b4). */
 export const CLIP_MOMENT = 'N9b4';
@@ -22,15 +22,13 @@ export interface ClipDemo {
   readonly kind: ClipKind | null;
 }
 
-/** What a clip shows once its demo is granted. */
+/**
+ * What a clip shows once its demo is granted: a link carries its page, its player (R8.1) and its
+ * video's own title.
+ */
 export type ClipMedia =
   | { readonly kind: 'video' | 'picture'; readonly id: string; readonly url: string }
-  | {
-      readonly kind: 'link';
-      readonly id: string;
-      readonly provider: 'YouTube' | 'Vimeo';
-      readonly url: string;
-    };
+  | ({ readonly kind: 'link'; readonly id: string } & DemoVideo);
 
 /**
  * A clip's answer: the media to show, `none` when there is nothing it can show, or `press` when it
@@ -72,8 +70,8 @@ export function chosenDemo(demos: readonly ClipDemo[]): ClipDemo | null {
 /** A grant as a clip shows it; null for a link that is not a YouTube or Vimeo page. */
 export function clipMedia(view: MediaAccessView): ClipMedia | null {
   if (view.source === 'ExternalEmbed') {
-    const page = externalVideo(view);
-    return page ? { kind: 'link', id: view.assetId, provider: page.provider, url: page.url } : null;
+    const video = externalVideo(view);
+    return video ? { kind: 'link', id: view.assetId, ...video } : null;
   }
   return { kind: view.kind === 'Image' ? 'picture' : 'video', id: view.assetId, url: view.url };
 }

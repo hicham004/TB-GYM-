@@ -24,6 +24,7 @@ import {
 } from '../src/testing/own-workout-fixtures';
 import { personFacing } from './axe-target-size';
 import {
+  answerPlayers,
   batchesOf,
   clipGrant,
   demoHandlers,
@@ -36,6 +37,7 @@ import {
   pictureGrant,
   recordClip,
   watchMedia,
+  YOUTUBE_FRAME,
   YOUTUBE_WATCH,
 } from './demo-clip-support';
 import {
@@ -715,6 +717,7 @@ test('for a person who asked for reduced motion each clip is a still, until Play
 test('a picture stays a picture, a link is a play tile that asks for nothing, and an exercise with no demo shows none', async ({
   page,
 }) => {
+  const players = await answerPlayers(page);
   const scene = await openPool(page, 1440, 900);
   const cards = page.locator('li.exercise');
   await cards.last().locator('app-demo-clip').scrollIntoViewIfNeeded();
@@ -762,13 +765,14 @@ test('a picture stays a picture, a link is a play tile that asks for nothing, an
   ]);
   expect(askedFor(scene.media, 'm-rdl-link')).toEqual([]);
 
-  // On its own page, the link opens on YouTube, in a new tab, after a grant of its own.
+  // On its own page, after a grant of its own, the link waits in our own tile: nothing of YouTube's
+  // is on the page or asked for before the press (UI plan R8.1).
   await card(page, 'Romanian deadlift').getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Romanian deadlift' })).toBeVisible();
   const demo = page.locator('.demo-area app-demo-clip');
-  await expect(demo).toContainText(
-    'This demo is a video on YouTube. It opens there, in a new tab.',
-  );
+  const press = demo.locator('button[data-player-press]');
+  await expect(press).toHaveAccessibleName('Play Romanian deadlift, plays from YouTube');
+  await expect(press).toContainText('Plays from YouTube');
   const watch = demo.locator('a[data-watch-external]');
   await expect(watch).toHaveAttribute('href', YOUTUBE_WATCH);
   await expect(watch).toHaveAttribute('target', '_blank');
@@ -779,9 +783,31 @@ test('a picture stays a picture, a link is a play tile that asks for nothing, an
     'POST /api/media/m-rdl-link/access',
   ]);
   await expectNoAxeViolations(page);
+  expect(players).toEqual([]);
+
+  // The press: YouTube's player takes the tile's place, wide and at least 200 by 200 px, and its
+  // request carries this page's origin alone as the referrer, never its address.
+  await press.click();
+  const frame = demo.locator('iframe[data-player-frame]');
+  await expect(frame).toHaveAttribute('src', YOUTUBE_FRAME);
+  await expect(frame).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  await expect(frame).toHaveAccessibleName('Romanian deadlift on YouTube');
+  await expect(frame.contentFrame().getByText('A stand-in player')).toBeVisible();
+  expect(players).toEqual([{ url: YOUTUBE_FRAME, referer: `${new URL(page.url()).origin}/` }]);
+  const size = await frame.boundingBox();
+  expect(size?.width ?? 0).toBeGreaterThanOrEqual(200);
+  expect(size?.height ?? 0).toBeGreaterThanOrEqual(200);
+  expect(Math.abs((size?.width ?? 0) / (size?.height ?? 1) - 16 / 9)).toBeLessThan(0.02);
+  await expect(demo.locator('a[data-watch-external]')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('r81-pool-player-1440.png') });
+
+  // Leaving the page takes the player with it, so the sound stops.
+  await page.getByRole('link', { name: 'Exercises', exact: true }).click();
+  await expect(page.locator('iframe')).toHaveCount(0);
 
   // An exercise with no demo has no demo area at all.
-  await page.getByRole('link', { name: 'Exercises', exact: true }).click();
   await card(page, 'Bench press').getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bench press' })).toBeVisible();
   await expect(page.locator('[data-fact="equipment"] dd')).toHaveText('Barbell');
@@ -792,6 +818,7 @@ test('with motion allowed, an exercise’s page plays its clip with a pause of i
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const players = await answerPlayers(page);
   const scene = await openExercise(page, 390, 844, POOL_WALKING_LUNGE);
 
   const clip = page.locator('.demo-area app-demo-clip');
@@ -864,6 +891,14 @@ test('with motion allowed, an exercise’s page plays its clip with a pause of i
   expect(await height(watch), 'Watch on YouTube').toBeGreaterThanOrEqual(44);
   await expect(sheet.locator('video, img, iframe')).toHaveCount(0);
   await expectNoAxeViolations(page);
+  // The link plays in the sheet after a press (R8.1); Demo 1 takes the player away again.
+  expect(players).toEqual([]);
+  await sheet.locator('button[data-player-press]').click();
+  await expect(sheet.locator('iframe[data-player-frame]')).toHaveAttribute('src', YOUTUBE_FRAME);
+  await expect.poll(() => players.length).toBe(1);
+  await page.screenshot({ path: test.info().outputPath('r81-pool-sheet-390.png') });
+  await sheet.getByRole('button', { name: 'Demo 1' }).click();
+  await expect(sheet.locator('iframe')).toHaveCount(0);
 });
 
 test('for a person who asked for reduced motion an exercise’s clip is a still, and Play the demo plays it', async ({

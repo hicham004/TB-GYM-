@@ -17,7 +17,9 @@ import {
   routineView,
 } from '../src/testing/own-workout-fixtures';
 import {
+  answerPlayers,
   type BatchAsks,
+  type PlayerRequest,
   clipGrant,
   clipState,
   demoHandlers,
@@ -29,6 +31,8 @@ import {
   pictureGrant,
   recordClip,
   watchMedia,
+  YOUTUBE_FRAME,
+  YOUTUBE_WATCH,
 } from './demo-clip-support';
 import { expect, json, mockSession, SIGNED_IN_USER, test, waitForFonts } from './support';
 import { docsPicture } from './docs-pictures';
@@ -1210,6 +1214,47 @@ function poolGrants(pool: readonly PoolExerciseView[]): MediaAccessView[] {
  * link; `grantAsks` records each batch's ids. `pool` replaces TB Gym's two exercises, and `clip` is the
  * recorded WebM an uploaded video's bytes are (a pool with no video needs none).
  */
+/**
+ * Watch demo 1 on a YouTube link in the player's overlay (UI plan R8.1): our own tile, then the
+ * player after a press, wide and at least 200 by 200 px, sending this page's origin alone; the
+ * overlay's close takes the frame away, so the sound stops, and gives the focus back.
+ */
+async function expectLinkPlaysInOverlay(
+  page: Page,
+  players: readonly PlayerRequest[],
+  picture: string,
+): Promise<void> {
+  const watchDemo = page.getByRole('button', { name: 'Watch demo 1' });
+  await watchDemo.click();
+  const overlay = page.getByRole('dialog', { name: 'Exercise demo' });
+  const press = overlay.locator('button[data-player-press]');
+  await expect(press).toHaveAccessibleName('Play Goblet squat, plays from YouTube');
+  await expect(overlay.locator('iframe')).toHaveCount(0);
+  await expect(overlay.locator('a[data-watch-external]')).toHaveAttribute('href', YOUTUBE_WATCH);
+  await accessible(page);
+  expect(players).toEqual([]);
+
+  await press.click();
+  const frame = overlay.locator('iframe[data-player-frame]');
+  await expect(frame).toHaveAttribute('src', YOUTUBE_FRAME);
+  await expect(frame).toHaveAccessibleName('Goblet squat on YouTube');
+  await expect(frame.contentFrame().getByText('A stand-in player')).toBeVisible();
+  expect(players).toEqual([{ url: YOUTUBE_FRAME, referer: `${new URL(page.url()).origin}/` }]);
+  const size = await frame.boundingBox();
+  expect(size?.width ?? 0).toBeGreaterThanOrEqual(200);
+  expect(size?.height ?? 0).toBeGreaterThanOrEqual(200);
+  // The whole player is on the screen, with the close above it and the fallback under it.
+  const viewport = page.viewportSize()!;
+  expect((size?.y ?? 0) + (size?.height ?? 0)).toBeLessThanOrEqual(viewport.height);
+  await expect(overlay.locator('a[data-watch-external]')).toBeInViewport();
+  await accessible(page);
+  await page.screenshot({ path: test.info().outputPath(picture) });
+
+  await overlay.getByRole('button', { name: 'Close media' }).click();
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(watchDemo).toBeFocused();
+}
+
 function ownServer(
   start: OwnWorkoutView | null = null,
   options: {
@@ -2533,6 +2578,7 @@ test.describe('Demo clips in a workout of one’s own (N9b4)', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const players = await answerPlayers(page);
     const server = ownServer(
       ownWorkout(
         [
@@ -2571,6 +2617,27 @@ test.describe('Demo clips in a workout of one’s own (N9b4)', () => {
     expect(server.grantAsks).toEqual([[LUNGE_CLIP], ['media-goblet']]);
     await expect(page.getByRole('button', { name: 'Watch demo 1' })).toBeVisible();
     await accessible(page);
+
+    // Watch demo 1 plays it in the overlay after a press (UI plan R8.1): our tile first, nothing of
+    // YouTube's asked for before the press, the video's page kept as the fallback.
+    await expectLinkPlaysInOverlay(page, players, 'r81-player-overlay-1440.png');
+  });
+
+  test('on a phone, Watch demo plays a link in the overlay after a press, and closing it stops it (R8.1)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const players = await answerPlayers(page);
+    const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 4), {
+      pool: CLIP_POOL,
+      clip,
+    });
+    await traineeSession(page, server.handlers);
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+
+    await expectLinkPlaysInOverlay(page, players, 'r81-player-overlay-390.png');
   });
 
   test('in the picker a clip loops as a square thumbnail once seen, a picture shows, a link keeps its button, and one button pauses them', async ({

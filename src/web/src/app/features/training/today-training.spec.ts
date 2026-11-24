@@ -18,7 +18,7 @@ import { DemoClips } from './demo-clips';
 import { TodayTraining } from './today-training';
 
 interface TodayTrainingMediaHarness {
-  showMedia(assetId: string, event: Event): Promise<void>;
+  showMedia(assetId: string, event: Event, exerciseName?: string): Promise<void>;
 }
 
 /** Today with Lower A started: Back squat, its demos the ids given. */
@@ -198,7 +198,7 @@ describe('TodayTraining media dialog', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('opens a YouTube demo on YouTube in a new tab, from the same dialog, and plays nothing here', async () => {
+  it('plays a YouTube demo in the same dialog after a press, and stops it when the dialog closes (R8.1)', async () => {
     const access: MediaAccessView = {
       assetId: 'asset-yt',
       kind: 'Video',
@@ -237,22 +237,40 @@ describe('TodayTraining media dialog', () => {
     await (fixture.componentInstance as unknown as TodayTrainingMediaHarness).showMedia(
       access.assetId,
       { currentTarget: trigger } as unknown as Event,
+      'Back squat',
     );
     fixture.detectChanges();
     await fixture.whenStable();
 
-    // C18 (audit WEA-2): the old 'not enabled for this beta' refusal is gone; the video's page opens.
+    // C18's refusal is long gone; our own tile waits for a press, and nothing of YouTube's is here.
     const host = fixture.nativeElement as HTMLElement;
     const dialog = host.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain(
-      'This demo is a video on YouTube. It opens there, in a new tab.',
-    );
+    const tile = dialog.querySelector<HTMLButtonElement>('button[data-player-press]')!;
+    expect(tile.getAttribute('aria-label')).toBe('Play Back squat, plays from YouTube');
+    expect(dialog.querySelector('video, iframe, img')).toBeNull();
     const link = dialog.querySelector<HTMLAnchorElement>('[data-watch-external]')!;
     expect(link.getAttribute('href')).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(dialog.querySelector('video, iframe, img')).toBeNull();
     expect(host.textContent).not.toContain('not enabled for this beta');
+
+    tile.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const frame = dialog.querySelector<HTMLIFrameElement>('iframe[data-player-frame]')!;
+    expect(frame.getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0',
+    );
+    expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+    expect(frame.title).toBe('Back squat on YouTube');
+
+    // The overlay's close: the frame leaves the page with it, so the sound stops.
+    host.querySelector<HTMLButtonElement>('button[aria-label="Close media"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(frame.isConnected).toBe(false);
+    expect(host.querySelector('iframe')).toBeNull();
+    trigger.remove();
   });
 
   it('plays an uploaded video like a GIF while the clips play: muted, looping, inline, its controls kept (notes plan N9b4)', async () => {

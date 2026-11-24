@@ -28,14 +28,18 @@ import {
   weekView,
 } from '../src/testing/mesocycle-fixtures';
 import {
+  answerPlayers,
   clipGrant,
   clipState,
   demoHandlers,
   expectClipProperties,
   expectLoops,
   expectPlaying,
+  linkGrant,
   recordClip,
   watchMedia,
+  YOUTUBE_FRAME,
+  YOUTUBE_WATCH,
 } from './demo-clip-support';
 import { chooseDay, chooseOption } from './kit-controls';
 import {
@@ -1264,6 +1268,59 @@ test.describe('an uploaded video demo over the session sheet (N9b4)', () => {
     });
   }
 });
+
+// UI plan R8.1: a YouTube or Vimeo demo plays in the coach's demo sheet after a press. Before it,
+// our own tile; nothing of the provider's is on the page or asked for. Closing the sheet takes the
+// player away, which stops the sound.
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test(`a YouTube demo plays in the coach’s demo sheet after a press, and closing it stops it (${width} px)`, async ({
+    page,
+  }) => {
+    const players = await answerPlayers(page);
+    await openTraining(page, width, height, {
+      extra: demoHandlers(Buffer.alloc(0), [
+        linkGrant('squat-demo', YOUTUBE_WATCH, { externalTitle: 'How to Back Squat' }),
+      ]),
+    });
+
+    await page.locator('.week.current button.session').nth(2).click();
+    const sheet = page.getByRole('dialog', { name: 'Lower B' });
+    await sheet.getByRole('button', { name: 'Watch demo' }).click();
+    const demo = page.getByRole('dialog', { name: 'Back Squat' });
+    const press = demo.locator('button[data-player-press]');
+    // The video's own title names it; YouTube's page stays as the fallback.
+    await expect(press).toHaveAccessibleName('Play How to Back Squat, plays from YouTube');
+    await expect(press).toContainText('How to Back Squat');
+    await expect(demo.locator('a[data-watch-external]')).toHaveAttribute('href', YOUTUBE_WATCH);
+    await expect(demo.locator('iframe')).toHaveCount(0);
+    await axe(page);
+    expect(players).toEqual([]);
+
+    await press.click();
+    const frame = demo.locator('iframe[data-player-frame]');
+    await expect(frame).toHaveAttribute('src', YOUTUBE_FRAME);
+    await expect(frame).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    await expect(frame).toHaveAccessibleName('How to Back Squat on YouTube');
+    await expect(frame.contentFrame().getByText('A stand-in player')).toBeVisible();
+    expect(players).toEqual([{ url: YOUTUBE_FRAME, referer: `${new URL(page.url()).origin}/` }]);
+    const size = await frame.boundingBox();
+    expect(size?.width ?? 0).toBeGreaterThanOrEqual(200);
+    expect(size?.height ?? 0).toBeGreaterThanOrEqual(200);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: test.info().outputPath(`r81-coach-sheet-${width}.png`) });
+
+    // The focus went into the player with the press; the sheet's own close still closes it.
+    await demo.getByRole('button', { name: 'Close' }).click();
+    await expect(demo).toHaveCount(0);
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+  });
+}
 
 test('Assign program opens from the address, asks for a training max, and sends what was chosen', async ({
   page,

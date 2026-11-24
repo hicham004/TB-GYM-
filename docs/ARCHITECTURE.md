@@ -557,8 +557,10 @@ public oEmbed endpoint once, on the server, while the link is added (a 4-second 
 only `title` kept and cleaned by `ExternalVideoTitle`), never while a page reads; any failure adds the link
 without one, and adding the same link again fills a missing one (MED-015). The operator's one-time
 `video-titles` command (`VideoTitlesCommand`, critique B17) goes through the same port for every link with no
-title, one at a time, each saved on its own inside its workspace. Nothing from the provider loads in a browser,
-so the CSP is unchanged.
+title, one at a time, each saved on its own inside its workspace. A link's grant also names its player
+(`https://www.youtube-nocookie.com/embed/{id}`, `https://player.vimeo.com/video/{id}`), which the web's
+`external-video.ts` accepts in exactly those shapes and `video-player.ts` loads in a frame only after the
+person's press (UI plan R8.1a, MED-016); nothing from the provider loads before it.
 
 The operator's `house-library` command (`HouseLibraryCommand`, notes plan N9b6, LIB-007) loads a bought library of
 clips into the house's exercise library alone: the house is named by its slug or id and checked by its mark, a sheet in
@@ -1270,7 +1272,11 @@ stylesheet a year `immutable`, anything else nginx's default (`serve-built.mjs` 
 `map`, on `$request_uri` because `$uri` names the shell by then, sends `X-Robots-Tag: noindex` on `/about`
 alone, from the server block so no location drops the security headers (notes plan N2;
 `serve-built.mjs` repeats it and `e2e/edge/` reads it); `connect-src`
-is `'self'` alone, which covers the same-origin chat socket. `hero-lab.css` sits in the dev lab's folder
+is `'self'` alone, which covers the same-origin chat socket, and `frame-src` names YouTube's privacy-enhanced
+player and Vimeo's alone, for a demo played after a press (UI plan R8.1a, MED-016; `e2e/built/video-frames`
+reads it). `Referrer-Policy: no-referrer` stays on every page; the player's frame alone carries
+`referrerpolicy="strict-origin-when-cross-origin"`, so it sends the page's origin, which YouTube's player
+needs, and never an address that may hold a token. `hero-lab.css` sits in the dev lab's folder
 and only the development build copies it. `scripts/edge-proof.ps1` runs `e2e/edge/`
 (`playwright.edge.config.ts`) against a real nginx started from `nginx.conf` and the production output,
 or against a deployment given with `-Url` such as the test copy, reading each kind of answer's headers.

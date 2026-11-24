@@ -644,7 +644,11 @@ the Render test copy).
 (2026-10-19): a link opens the video on YouTube or Vimeo in a new tab now, embedding later. The first half is
 built in the audit's fix batch A1 (`docs/FULL-AUDIT-2026-10.md`, section 0; MED-016): "Watch on YouTube" in the
 client's player and the coach's demo sheet, and the exercise sheet no longer says clients see it in their
-workout. Embedding is still open.
+workout. **Closed** (2026-11-24, UI plan R8.1a, the owner's "the yt mini player"): a link now plays inside TB
+Gym after a press, in YouTube's privacy-enhanced player or Vimeo's with do-not-track, in the client's workout
+player, a pool exercise's page and the demo sheets; "Watch on YouTube" stays beside it (MED-016). A Short's
+upright frame is row R8.1b; the privacy notice's words on what a client's viewing tells Google or Vimeo are the
+owner's or the lawyer's.
 
 ## C19 The app needs an internet connection; it does not work offline
 

@@ -3155,12 +3155,20 @@ open the watch page MED-016 builds (`rel="noopener noreferrer"`); the coach's me
 An uploaded video's tile, and its card's menu, read "Watch demo" and open the demo the builder's Watch demo
 opens, on a grant of its own (critique B16).
 
-**MED-016** A YouTube or Vimeo link opens on the provider's own video page, in a new tab, from the
-client's workout player and the coach's demo sheet (C18, decided 2026-10-19, audit A1). Its grant names
-the provider and that page (`watchUrl`, built from the stored id on the provider's fixed host, never
-from the link the coach pasted); nothing from the provider loads inside TB Gym and the CSP stays as it
-is. Only an upload plays inside the app. Playing a link here, through the privacy-oriented players
-ADR 0007 names, is a later step.
+**MED-016** A YouTube or Vimeo link plays inside TB Gym after a press (UI plan R8.1a, 2026-11-24; until
+then it opened on the provider's page, C18, audit A1): in the client's workout player, a pool exercise's
+page and every demo sheet. Its grant names the provider, the player (`url`) and the video's page
+(`watchUrl`), both built from the stored id on the provider's fixed host, never from the link the coach
+pasted; the web accepts exactly `https://www.youtube-nocookie.com/embed/{id}` and
+`https://player.vimeo.com/video/{id}` and adds fixed settings of its own (it starts on the press, inline on a
+phone, YouTube's suggestions from the same channel, Vimeo's do-not-track). TB Gym's own tile comes first and
+the provider's frame is added only on the press, since a frame on a page contacts the provider at once; it
+goes when the sheet closes, another demo or exercise is shown or the page is left, which stops the sound. The
+page's policy lets in those two players as frames and no other, and the page keeps `Referrer-Policy:
+no-referrer`: the frame alone sends the page's origin, without which YouTube's player refuses to play. The
+video's page, in a new tab, stays beside the player as the fallback, and is all a link whose grant names no
+such player shows. A list's card keeps its play tile (MED-015). Every frame is wide for now; a Short's upright
+frame waits for the server to know a video's shape (R8.1b).
 
 **MED-017** A demo of the house's pool (notes plan N9b1, LIB-006). A current client of the house with Training
 access opens an exercise's media that is ready and linked to one of the house's exercises in use, with no program
@@ -3173,7 +3181,7 @@ exercises' pool demos, which open by this grant while the exercise is in use.
 **MED-018** An exercise demo plays like a GIF (notes plan N9b4, C20's fourth slice). An uploaded MP4 or WebM plays
 muted, looping and inline with no controls in the house's pool, an exercise's page there, the trainee's picker and
 every client's workout player, and muted and looping with the browser's controls in the coach's demo sheet and the
-player's bigger view; a picture stays a picture and a link opens on its site (MED-016). A clip asks for its grant
+player's bigger view; a picture stays a picture and a link plays in its provider's player after a press (MED-016). A clip asks for its grant
 only once it is near the screen, through the grant every demo uses (MED-004, MED-005: the batch route, six a request,
 never a public address; no poster or rendition is made, PRG-008), keeps at most 96 live in a visit, each a cookie,
 before it waits for a press, and stops off the screen. One pause holds for every clip, and a person who asked for

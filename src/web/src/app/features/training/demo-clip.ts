@@ -16,8 +16,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { ButtonLink } from '../../ui/button';
 import { chosenDemo, type ClipDemo, type ClipMedia, DemoClips } from './demo-clips';
+import { VideoPlayer } from './video-player';
 
 type ClipState = 'waiting' | 'loading' | 'ready' | 'press' | 'tile' | 'none' | 'empty';
 
@@ -25,18 +25,19 @@ type ClipState = 'waiting' | 'loading' | 'ready' | 'press' | 'tile' | 'none' | '
 const AHEAD = '200px 0px';
 
 /**
- * What takes a press's place, one at a time: the clip's own button, a link's Watch on, the picture,
- * the press again, or the words saying the demo can't be opened.
+ * What takes a press's place, one at a time: the clip's own button, a link's player tile (or its
+ * Watch on, where it has no player), the picture, the press again, or the words saying the demo
+ * can't be opened.
  */
 const AFTER_PRESS =
-  '[data-clip-toggle], [data-watch-external], img, [data-clip-press], [data-clip-empty]';
+  '[data-clip-toggle], [data-player-press], [data-watch-external], img, [data-clip-press], [data-clip-empty]';
 
 /**
  * An exercise's demo that plays like a GIF (notes plan N9b4, C20's fourth slice): an uploaded MP4 or
  * WebM plays muted, looping and inline, with no controls of the browser's, a picture stays a
- * picture, and a YouTube or Vimeo link opens on its own site (C18, MED-016). Nothing is asked for
- * until the clip is close to the screen, a clip off the screen stops, and every clip that plays by
- * itself can be paused (WCAG 2.2.2): with its own button, or, for a `decorative` clip in a list,
+ * picture, and a YouTube or Vimeo link plays in our own player after a press, its site the fallback
+ * (R8.1, MED-016). Nothing is asked for until the clip is close to the screen, a clip off the screen
+ * stops, and every clip that plays by itself can be paused (WCAG 2.2.2): with its own button, or, for a `decorative` clip in a list,
  * with the one button the page offers for all of them (`DemoClips.paused`). A person who asked for
  * reduced motion or less data gets the clip's first frame as a still, and a press plays it.
  *
@@ -49,7 +50,7 @@ const AFTER_PRESS =
  */
 @Component({
   selector: 'app-demo-clip',
-  imports: [ButtonLink, NgTemplateOutlet],
+  imports: [NgTemplateOutlet, VideoPlayer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.decorative]': 'decorative()',
@@ -112,22 +113,7 @@ const AFTER_PRESS =
           @if (decorative()) {
             <ng-container [ngTemplateOutlet]="tileGlyph" />
           } @else {
-            <div class="external">
-              <p i18n>
-                This demo is a video on {{ shown.provider }}. It opens there, in a new tab.
-              </p>
-              <a
-                appButton
-                variant="outlined"
-                size="touch"
-                [href]="shown.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                data-watch-external
-                ><ng-container i18n>Watch on {{ shown.provider }}</ng-container
-                ><span class="tb-visually-hidden" i18n> (opens in a new tab)</span></a
-              >
-            </div>
+            <app-video-player [video]="shown" [exerciseName]="exerciseName()" />
           }
         }
       }
@@ -278,18 +264,6 @@ const AFTER_PRESS =
       color: var(--tb-muted);
       display: flex;
       justify-content: center;
-    }
-
-    .external {
-      align-items: flex-start;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-
-      p {
-        color: var(--tb-ink);
-        margin: 0;
-      }
     }
   `,
 })

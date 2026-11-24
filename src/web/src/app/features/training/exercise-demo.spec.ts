@@ -218,7 +218,7 @@ describe('ExerciseDemo', () => {
     expect(sheet().querySelectorAll('[role="dialog"]')).toHaveLength(0);
   });
 
-  it('opens a YouTube or Vimeo demo on its own site, in a new tab, and loads nothing from it', async () => {
+  it('plays a YouTube or Vimeo demo in the sheet after a press, its site the fallback (R8.1)', async () => {
     const grant = vi.fn((id: string) =>
       of(
         access(id, {
@@ -235,7 +235,10 @@ describe('ExerciseDemo', () => {
     host.querySelector('button')!.click();
     await settle(fixture);
 
-    // C18 (audit WEA-2): a link to the video's page, not a player and not an error.
+    // Our own tile first: nothing of Vimeo's on the page before the press.
+    const tile = query<HTMLButtonElement>(sheet(), 'button[data-player-press]');
+    expect(tile.getAttribute('aria-label')).toBe('Play Back squat, plays from Vimeo');
+    expect(sheet().querySelector('video, iframe, img')).toBeNull();
     const link = sheet().querySelector<HTMLAnchorElement>('[data-watch-external]')!;
     expect(link.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Watch on Vimeo (opens in a new tab)',
@@ -243,11 +246,66 @@ describe('ExerciseDemo', () => {
     expect(link.getAttribute('href')).toBe('https://vimeo.com/76979871');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(sheet().textContent).toContain(
-      'This demo is a video on Vimeo. It opens there, in a new tab.',
+
+    tile.click();
+    await settle(fixture);
+    const frame = query<HTMLIFrameElement>(sheet(), 'iframe[data-player-frame]');
+    expect(frame.getAttribute('src')).toBe(
+      'https://player.vimeo.com/video/76979871?autoplay=1&dnt=1',
     );
-    expect(sheet().querySelector('video, iframe, img')).toBeNull();
+    expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+    expect(frame.title).toBe('Back squat on Vimeo');
     expect(sheet().querySelector('[role="alert"]')).toBeNull();
+
+    // Closing the sheet takes the frame away, which stops the sound.
+    query<HTMLButtonElement>(sheet(), 'button[aria-label="Close"]').click();
+    await settle(fixture);
+    expect(frame.isConnected).toBe(false);
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('takes a playing frame away when another demo is picked or its page goes', async () => {
+    const grant = vi.fn((id: string) =>
+      of(
+        id === 'squat-link'
+          ? access(id, {
+              source: 'ExternalEmbed',
+              contentType: null,
+              url: 'https://www.youtube-nocookie.com/embed/aclHkVaku9U',
+              externalProvider: 'YouTube',
+              watchUrl: 'https://www.youtube.com/watch?v=aclHkVaku9U',
+              externalTitle: 'How to Squat',
+            })
+          : access(id),
+      ),
+    );
+    const { fixture, host } = await render(['squat-link', 'squat-video'], false, grant);
+    host.querySelector<HTMLButtonElement>('button.demo')!.click();
+    await settle(fixture);
+    query<HTMLButtonElement>(sheet(), 'button[data-player-press]').click();
+    await settle(fixture);
+    let frame = query<HTMLIFrameElement>(sheet(), 'iframe');
+    expect(frame.title).toBe('How to Squat on YouTube');
+
+    // Demo 2: the frame goes with the demo it played.
+    sheet().querySelectorAll<HTMLButtonElement>('.pick-one')[1].click();
+    await settle(fixture);
+    expect(frame.isConnected).toBe(false);
+    expect(sheet().querySelector('video')).not.toBeNull();
+
+    // Back to Demo 1: it waits for a press again.
+    sheet().querySelectorAll<HTMLButtonElement>('.pick-one')[0].click();
+    await settle(fixture);
+    expect(sheet().querySelector('iframe')).toBeNull();
+    query<HTMLButtonElement>(sheet(), 'button[data-player-press]').click();
+    await settle(fixture);
+    frame = query<HTMLIFrameElement>(sheet(), 'iframe');
+
+    // The page that drew the button goes (a session ending, another workspace): its sheet goes too.
+    fixture.destroy();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(frame.isConnected).toBe(false);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('opens nothing when a demo link is not a YouTube or Vimeo page', async () => {

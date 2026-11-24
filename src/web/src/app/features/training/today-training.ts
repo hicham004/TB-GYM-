@@ -46,7 +46,7 @@ import { workoutStatusLabel } from '../../core/i18n/display-labels';
 import { Motion } from '../../core/motion/motion';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { Button, ButtonLink } from '../../ui/button';
+import { Button } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
 import { UiDialog } from '../../ui/dialog';
 import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
@@ -63,6 +63,7 @@ import { PoolPicker, type PickedExercise } from './pool-picker';
 import { DemoClip } from './demo-clip';
 import { type ClipDemo, DemoClips } from './demo-clips';
 import { externalVideo } from './external-video';
+import { VideoPlayer } from './video-player';
 import { OwnWorkoutApi } from './own-workout-api';
 import {
   changeRefusalWords,
@@ -173,7 +174,6 @@ function sameDemos(a: readonly ClipDemo[], b: readonly ClipDemo[]): boolean {
   selector: 'app-today-training',
   imports: [
     Button,
-    ButtonLink,
     DemoClip,
     FinishQuestion,
     FinishRoutine,
@@ -192,6 +192,7 @@ function sameDemos(a: readonly ClipDemo[], b: readonly ClipDemo[]): boolean {
     UiDisclosureContent,
     UiMenu,
     PlatesSheet,
+    VideoPlayer,
   ],
   templateUrl: './today-training.html',
   // The set rows, the demo overlay's link panel, the shown exercise's clip and a workout of one's own
@@ -439,6 +440,8 @@ export class TodayTraining implements HoldsUnsavedWork {
     }));
   });
   protected readonly activeMedia = signal<MediaAccessView | null>(null);
+  /** The exercise whose demo the overlay shows: a link's player names it where its video has no title. */
+  protected readonly activeMediaName = signal('');
   protected readonly setDrafts = signal<WorkoutSetDrafts>({});
   protected readonly savingSetIds = signal<ReadonlySet<string>>(new Set());
   protected readonly savingWorkoutIds = signal<ReadonlySet<string>>(new Set());
@@ -2256,7 +2259,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
   }
 
-  protected async showMedia(assetId: string, event: Event): Promise<void> {
+  protected async showMedia(assetId: string, event: Event, exerciseName = ''): Promise<void> {
     return this.scope.run('showMedia', async (owner) => {
       const trigger = event.currentTarget as HTMLElement | null;
       const generation = this.contextGeneration;
@@ -2271,8 +2274,9 @@ export class TodayTraining implements HoldsUnsavedWork {
         if (!this.ownsContext(generation)) {
           return;
         }
-        // A YouTube or Vimeo demo opens in the same overlay, as a link to the video's own page.
+        // A YouTube or Vimeo demo opens in the same overlay, in a player that waits for a press (R8.1).
         this.mediaTrigger = trigger;
+        this.activeMediaName.set(exerciseName);
         this.activeMedia.set(access);
       } catch (error) {
         if (!owner.current) return;

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   signal,
@@ -14,11 +15,13 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { MediaAccessView } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
-import { ButtonLink } from '../../ui/button';
 import { Icon } from '../../ui/icon';
+import type { DialogRef } from '@angular/cdk/dialog';
+import type { ModalSurface } from '../../ui/modal-surface';
 import { UiSheet } from '../../ui/sheet';
 import { DemoClips } from './demo-clips';
 import { externalVideo } from './external-video';
+import { VideoPlayer } from './video-player';
 
 /**
  * "Watch demo" for an exercise on a coach's screen (P4): the builder's grid, a client's session sheet
@@ -26,12 +29,13 @@ import { externalVideo } from './external-video';
  * short-lived grant (MED-003, MED-004), so the coach sees the media only while the server still allows
  * it. An uploaded video plays like a GIF there (notes plan N9b4): muted, looping and inline, by itself
  * unless the demo clips are paused (reduced motion, less data, or the person's own pause), with the
- * browser's controls kept so a coach can turn the sound on. A YouTube or Vimeo demo opens on its own
- * site, in a new tab, as in the client's workout player (C18).
+ * browser's controls kept so a coach can turn the sound on. A YouTube or Vimeo demo plays in the sheet
+ * after a press, as in the client's workout player (R8.1); its site, in a new tab, stays the fallback.
+ * The sheet closes with the button that opened it, so a video never plays on past its screen.
  */
 @Component({
   selector: 'app-exercise-demo',
-  imports: [ButtonLink, Icon],
+  imports: [Icon, VideoPlayer],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (assetIds().length > 0) {
@@ -76,27 +80,16 @@ import { externalVideo } from './external-video';
           <p class="failure" role="alert">{{ message }}</p>
         } @else if (media(); as current) {
           @if (current.source === 'ExternalEmbed') {
-            <!-- C18: nothing from YouTube or Vimeo loads inside TB Gym; the demo opens on its site. -->
-            <div class="external">
-              @if (externalVideo(current); as video) {
-                <p i18n>
-                  This demo is a video on {{ video.provider }}. It opens there, in a new tab.
-                </p>
-                <a
-                  appButton
-                  variant="outlined"
-                  [size]="touch() ? 'touch' : 'pointer'"
-                  [href]="video.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-watch-external
-                  ><ng-container i18n>Watch on {{ video.provider }}</ng-container
-                  ><span class="tb-visually-hidden" i18n> (opens in a new tab)</span></a
-                >
-              } @else {
-                <p class="failure" role="alert" i18n>This demo can’t be opened.</p>
-              }
-            </div>
+            <!-- R8.1: a YouTube or Vimeo demo plays here after a press; its site stays the fallback. -->
+            @if (externalVideo(current); as video) {
+              <app-video-player
+                [video]="video"
+                [exerciseName]="exerciseName()"
+                [size]="touch() ? 'touch' : 'pointer'"
+              />
+            } @else {
+              <p class="failure" role="alert" i18n>This demo can’t be opened.</p>
+            }
           } @else if (current.kind === 'Image') {
             <img class="media" [src]="current.url" [alt]="altText()" />
           } @else {
@@ -234,18 +227,6 @@ import { externalVideo } from './external-video';
       margin: 0;
     }
 
-    .external {
-      align-items: flex-start;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-
-      p {
-        color: var(--tb-ink);
-        margin: 0;
-      }
-    }
-
     .failure {
       background: var(--tb-danger-soft);
       border-radius: var(--tb-radius-card-small);
@@ -260,7 +241,8 @@ export class ExerciseDemo {
   /** The one pause every demo clip follows: the sheet's video starts by itself only while they play. */
   protected readonly clips = inject(DemoClips);
   private readonly demoSheet = viewChild.required<TemplateRef<unknown>>('demoSheet');
-  private sheetOpen = false;
+  /** The sheet while it is open: closed with this button, as when its page is left. */
+  private sheet: DialogRef<unknown, ModalSurface> | null = null;
 
   /** The exercise's media, in the order its demos are shown. */
   readonly assetIds = input<readonly string[]>([]);
@@ -290,6 +272,12 @@ export class ExerciseDemo {
     () => $localize`Demos of ${this.exerciseName()}:exercise:`,
   );
 
+  constructor() {
+    // A page left with its demo open (a session ending, another workspace) takes the sheet along,
+    // and with it any video playing there.
+    inject(DestroyRef).onDestroy(() => this.sheet?.close());
+  }
+
   async open(index = 0): Promise<void> {
     const id = this.assetIds()[index];
     if (!id || this.opening()) return;
@@ -297,14 +285,14 @@ export class ExerciseDemo {
     this.media.set(null);
     this.failure.set(null);
     this.opening.set(true);
-    if (!this.sheetOpen) {
-      this.sheetOpen = true;
+    if (!this.sheet) {
       const sheet = this.sheets.open(this.demoSheet(), {
         title: this.exerciseName(),
         closeLabel: $localize`Close`,
       });
+      this.sheet = sheet;
       sheet.closed.subscribe(() => {
-        this.sheetOpen = false;
+        if (this.sheet === sheet) this.sheet = null;
         this.media.set(null);
       });
     }

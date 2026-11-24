@@ -728,7 +728,7 @@
                       <button
                         type="button"
                         [disabled]="busy()"
-                        (click)="showMedia(assetId, $event)"
+                        (click)="showMedia(assetId, $event, exercise.prescribedExerciseName)"
                         i18n
                       >
                         Watch demo {{ mediaIndex + 1 }}
@@ -961,20 +961,10 @@
       </button>
     </div>
     @if (media.source === 'ExternalEmbed') {
-      <!-- C18: nothing from YouTube or Vimeo loads inside TB Gym; the demo opens on its site. -->
+      <!-- R8.1: a YouTube or Vimeo demo plays here after a press; its site stays the fallback. -->
       <div class="media-external">
         @if (externalVideo(media); as video) {
-          <p i18n>This demo is a video on {{ video.provider }}. It opens there, in a new tab.</p>
-          <a
-            appButton
-            size="touch"
-            [href]="video.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-watch-external
-            ><ng-container i18n>Watch on {{ video.provider }}</ng-container
-            ><span class="tb-visually-hidden" i18n> (opens in a new tab)</span></a
-          >
+          <app-video-player [video]="video" [exerciseName]="activeMediaName()" />
         } @else {
           <p i18n>This demo can’t be opened.</p>
         }
