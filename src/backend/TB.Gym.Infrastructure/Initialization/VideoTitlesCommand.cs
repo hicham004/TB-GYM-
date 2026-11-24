@@ -7,17 +7,19 @@ using TB.Gym.SharedKernel;
 namespace TB.Gym.Infrastructure.Initialization;
 
 /// <summary>
-/// Asks YouTube or Vimeo once for the title of every video link that has none, in every workspace, as adding a link
-/// does (critique B17, MED-015): the links from before B9, and those whose provider did not answer then. It is run
-/// once, by whoever operates the deployment, against the deployment's own database.
+/// Asks YouTube or Vimeo once for the title and shape of every video link missing either, in every workspace, as
+/// adding a link does (critique B17, MED-015; UI plan R8.1b): the links from before B9 or R8.1b, and those whose
+/// provider did not answer then. It is run once, by whoever operates the deployment, against the deployment's own
+/// database.
 /// </summary>
 /// <remarks>
 /// <code>
 /// dotnet TB.Gym.Api.dll video-titles
 /// </code>
 /// A video that is gone or private, or a provider that cannot say just now, leaves the link exactly as it is, so its
-/// tile does not change. A link with a title is never asked about, so a second run changes nothing. Each link is
-/// asked and saved on its own, so a run that stops loses nothing it has done, and it prints only how many.
+/// tile does not change. A link with both is never asked about, and a title or shape a link has is never changed, so
+/// a second run changes nothing. Each link is asked and saved on its own, so a run that stops loses nothing it has
+/// done, and it prints only how many.
 /// </remarks>
 public static class VideoTitlesCommand
 {
@@ -41,19 +43,19 @@ public static class VideoTitlesCommand
             return 2;
         }
 
-        var links = await FindLinksWithNoTitleAsync(services, cancellationToken);
-        var titled = 0;
+        var links = await FindLinksMissingAnAnswerAsync(services, cancellationToken);
+        var filled = 0;
         foreach (var link in links)
         {
-            if (await TakeTitleAsync(services, link, cancellationToken))
+            if (await TakeAnswerAsync(services, link, cancellationToken))
             {
-                titled++;
+                filled++;
             }
         }
 
-        var left = links.Count - titled;
-        await output.WriteLineAsync($"Video links with no title: {links.Count}");
-        await output.WriteLineAsync($"Given their title: {titled}");
+        var left = links.Count - filled;
+        await output.WriteLineAsync($"Video links missing a title or shape: {links.Count}");
+        await output.WriteLineAsync($"Given what they lacked: {filled}");
         await output.WriteLineAsync($"Left as they are: {left}");
         if (left > 0)
         {
@@ -65,7 +67,7 @@ public static class VideoTitlesCommand
         return 0;
     }
 
-    private static async Task<IReadOnlyList<LinkWithNoTitle>> FindLinksWithNoTitleAsync(
+    private static async Task<IReadOnlyList<LinkMissingAnAnswer>> FindLinksMissingAnAnswerAsync(
         IServiceProvider services,
         CancellationToken cancellationToken)
     {
@@ -73,10 +75,10 @@ public static class VideoTitlesCommand
         return await scope.ServiceProvider.GetRequiredService<GymDbContext>().MediaAssets
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(item => item.ExternalProvider != null && item.ExternalTitle == null)
+            .Where(item => item.ExternalProvider != null && (item.ExternalTitle == null || item.ExternalShape == null))
             .OrderBy(item => item.TenantId)
             .ThenBy(item => item.Id)
-            .Select(item => new LinkWithNoTitle(
+            .Select(item => new LinkMissingAnAnswer(
                 item.TenantId,
                 item.Id,
                 item.ExternalProvider!.Value,
@@ -86,20 +88,20 @@ public static class VideoTitlesCommand
 
     /// <summary>
     /// One link, asked with nothing open in the database and read again inside its workspace only once the provider
-    /// has answered: a coach who added the same video meanwhile keeps the title that gave it.
+    /// has answered: a coach who added the same video meanwhile keeps the title and shape that gave it.
     /// </summary>
-    private static async Task<bool> TakeTitleAsync(
+    private static async Task<bool> TakeAnswerAsync(
         IServiceProvider services,
-        LinkWithNoTitle link,
+        LinkMissingAnAnswer link,
         CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
-        var title = await provider.GetRequiredService<IExternalVideoTitles>().FindAsync(
+        var answer = await provider.GetRequiredService<IExternalVideoTitles>().FindAsync(
             link.Provider,
             link.ExternalMediaId,
             cancellationToken);
-        if (title is null)
+        if (answer.Title is null && answer.Shape is null)
         {
             return false;
         }
@@ -107,7 +109,7 @@ public static class VideoTitlesCommand
         provider.GetRequiredService<IMutableTenantContext>().SetTenant(link.TenantId);
         var context = provider.GetRequiredService<GymDbContext>();
         var asset = await context.MediaAssets.SingleOrDefaultAsync(item => item.Id == link.Id, cancellationToken);
-        if (asset is null || !asset.TakeExternalTitle(title))
+        if (asset is null || !asset.TakeProviderAnswer(answer))
         {
             return false;
         }
@@ -124,7 +126,7 @@ public static class VideoTitlesCommand
         }
     }
 
-    private sealed record LinkWithNoTitle(
+    private sealed record LinkMissingAnAnswer(
         Guid TenantId,
         Guid Id,
         ExternalMediaProvider Provider,

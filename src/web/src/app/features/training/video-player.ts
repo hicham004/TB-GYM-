@@ -22,14 +22,20 @@ import { type DemoVideo, isPlayerAddress } from './external-video';
  * "Error 153"); the page itself keeps `no-referrer`. It is at least 200 by 200 px, as YouTube asks,
  * and nothing of ours covers it. "Watch on YouTube" stays beside it, and a link whose grant names no
  * player stays that link alone, as before R8.1.
+ *
+ * A video its provider called upright, as a YouTube Short (R8.1b, MED-016), is drawn 9:16, the tile
+ * as the frame, so nothing moves on the press: as tall as its room allows and centred, its room the
+ * height `--video-player-room` gives (60% of the screen, as a sheet's own clips; the workout
+ * player's overlay gives what its title bar and link leave). Any other is wide, 16:9.
  */
 @Component({
   selector: 'app-video-player',
   imports: [ButtonLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.upright]': 'video().upright && !!source()' },
   template: `
     @if (source()) {
-      <div class="box">
+      <div class="box" data-player-box [attr.data-shape]="video().upright ? 'upright' : 'wide'">
         @if (pressed()) {
           <iframe
             #frame
@@ -96,6 +102,11 @@ import { type DemoVideo, isPlayerAddress } from './external-video';
       inline-size: 100%;
     }
 
+    // An upright video's tile and frame, and the link under them, stand in the middle.
+    :host(.upright) {
+      align-items: center;
+    }
+
     // Wide, at least YouTube's 200 by 200 px: a phone of 320 px gives it its whole width and 200 px.
     .box {
       aspect-ratio: 16 / 9;
@@ -103,6 +114,15 @@ import { type DemoVideo, isPlayerAddress } from './external-video';
       min-block-size: 200px;
       min-inline-size: 200px;
       position: relative;
+    }
+
+    // Upright, 9:16: as wide as its room's height allows, so the whole frame shows at once, and never
+    // narrower or shorter than 200 px. Where the room is shorter than a 200 px wide frame (a phone on
+    // its side) it is 200 px wide and as tall as the room, and the provider's player fits the video in.
+    .box[data-shape='upright'] {
+      aspect-ratio: 9 / 16;
+      inline-size: min(100%, calc(var(--video-player-room, 60dvh) * 9 / 16));
+      max-block-size: max(200px, var(--video-player-room, 60dvh));
     }
 
     // The provider's own player, square and whole: nothing of ours is drawn over it or round it.

@@ -175,14 +175,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         await RegisterCoachAsync(coach, "b9-video-coach@example.test", "B9 Coach", "B9 Video");
 
         // The provider's title, made one clean line, beside the name the coach's screen gave; the address it
-        // was asked at is the provider's own oEmbed page for the video's own page.
+        // was asked at is the provider's own oEmbed page for the video's own page, YouTube's Shorts address (R8.1b).
         var squat = await R51bAddLinkOkAsync(coach, "dQw4w9WgXcQ", "Back Squat");
         Assert.AreEqual(
             ("Back Squat", "How to Back Squat | Starting Strength", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
             (squat.Title, squat.ExternalTitle, squat.WatchUrl));
         CollectionAssert.Contains(
             fake.Asked.ToArray(),
-            "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ");
+            "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fshorts%2FdQw4w9WgXcQ");
         await RefreshCsrfAsync(coach);
         var vimeoResponse = await coach.PostAsJsonAsync("/api/media/external", new { title = "Hinge", provider = "Vimeo", externalMediaId = "76979871" });
         await AssertStatusAsync(vimeoResponse, HttpStatusCode.OK);
@@ -336,7 +336,9 @@ public sealed partial class Phase3TrainingWorkflowTests
 /// <summary>
 /// YouTube's and Vimeo's oEmbed answers for the tests (critique B9): a title per video id, which a test may
 /// change, and each failure a provider can give. It records every address asked; every client the factory makes
-/// shares it, and it holds nothing a disposal would end.
+/// shares it, and it holds nothing a disposal would end. Each answer gives a size as the real ones do (R8.1b):
+/// YouTube's 200 by 113, and 113 by 200 for a Short only when asked with its Shorts address; Vimeo's the video's
+/// own, 426 by 240 unless a test names another.
 /// </summary>
 internal sealed class OEmbedFake : HttpMessageHandler
 {
@@ -347,9 +349,21 @@ internal sealed class OEmbedFake : HttpMessageHandler
     public const string NoTitleId = "NoTitle0001";
     public const string TooLongId = "TooLong0001";
 
+    /// <summary>A title and no size, as a provider might answer (R8.1b).</summary>
+    public const string NoSizeId = "NoSize00001";
+
+    /// <summary>A size given as words, not numbers, which is no size.</summary>
+    public const string WordSizeId = "WordSize001";
+
     public ConcurrentDictionary<string, string> Titles { get; } = new(StringComparer.Ordinal);
 
     public ConcurrentQueue<string> Asked { get; } = new();
+
+    /// <summary>YouTube ids that are Shorts: upright when asked with their Shorts address, wide otherwise.</summary>
+    public ConcurrentDictionary<string, bool> Shorts { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>A Vimeo video's own size, where a test names one.</summary>
+    public ConcurrentDictionary<string, (int Width, int Height)> VimeoSizes { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Runs while the provider is answering, with the video's id: what happens meanwhile (critique B17).</summary>
     public Func<string, Task>? WhileAsking { get; set; }
@@ -362,6 +376,9 @@ internal sealed class OEmbedFake : HttpMessageHandler
         var id = page.Contains("youtube.com/watch?v=", StringComparison.Ordinal)
             ? page[(page.IndexOf("watch?v=", StringComparison.Ordinal) + "watch?v=".Length)..]
             : page[(page.LastIndexOf('/') + 1)..];
+        var (width, height) = page.Contains("vimeo.com/", StringComparison.Ordinal)
+            ? VimeoSizes.TryGetValue(id, out var size) ? size : (426, 240)
+            : Shorts.ContainsKey(id) && page.Contains("youtube.com/shorts/", StringComparison.Ordinal) ? (113, 200) : (200, 113);
         if (WhileAsking is { } meanwhile)
         {
             await meanwhile(id);
@@ -379,10 +396,14 @@ internal sealed class OEmbedFake : HttpMessageHandler
                 return Answer("{\"type\":\"video\",\"title\":42}");
             case TooLongId:
                 return Answer("{\"title\":\"" + new string('x', 70_000) + "\"}");
+            case NoSizeId:
+                return Answer("{\"type\":\"video\",\"title\":\"Sizeless\"}");
+            case WordSizeId:
+                return Answer("{\"type\":\"video\",\"title\":\"Worded\",\"width\":\"113\",\"height\":\"200\"}");
         }
 
         return Titles.TryGetValue(id, out var title)
-            ? Answer(JsonSerializer.Serialize(new { type = "video", title, provider_name = "Test" }))
+            ? Answer(JsonSerializer.Serialize(new { type = "video", title, provider_name = "Test", width, height }))
             : new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request };
     }
 

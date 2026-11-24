@@ -551,16 +551,19 @@ a fresh grant once and loads again, so the lifetime stays as it is.
 
 A YouTube or Vimeo link holds no bytes and needs no grant to be shown: since critique B9 the coach's media
 list (`GET /api/media`) carries its `watchUrl`, built from the stored id on the provider's own host as the
-grant's is (MED-016), and its `externalTitle`. That title is the one outside call Media makes: Infrastructure's
-`OEmbedVideoTitles`, a typed `HttpClient` behind the module's `IExternalVideoTitles` port, asks the provider's
-public oEmbed endpoint once, on the server, while the link is added (a 4-second timeout, at most 64 KB read,
-only `title` kept and cleaned by `ExternalVideoTitle`), never while a page reads; any failure adds the link
-without one, and adding the same link again fills a missing one (MED-015). The operator's one-time
-`video-titles` command (`VideoTitlesCommand`, critique B17) goes through the same port for every link with no
-title, one at a time, each saved on its own inside its workspace. A link's grant also names its player
+grant's is (MED-016), its `externalTitle` and its `externalShape`. Title and shape are the one outside call
+Media makes: Infrastructure's `OEmbedVideoTitles`, a typed `HttpClient` behind the module's `IExternalVideoTitles`
+port, asks the provider's public oEmbed endpoint once, on the server, while the link is added (a 4-second timeout,
+at most 64 KB read, only `title`, cleaned by `ExternalVideoTitle`, and `width`/`height`, read as upright or wide,
+kept; YouTube's asked with the `/shorts/{id}` address, the only one that gives a Short's upright size, UI plan
+R8.1b), never while a page reads; any failure adds the link without them, and adding the same link again fills
+what is missing, never what it has (MED-015). The operator's one-time `video-titles` command
+(`VideoTitlesCommand`, critique B17) goes through the same port for every link missing a title or a shape, one at
+a time, each saved on its own inside its workspace. A link's grant also names its player
 (`https://www.youtube-nocookie.com/embed/{id}`, `https://player.vimeo.com/video/{id}`), which the web's
 `external-video.ts` accepts in exactly those shapes and `video-player.ts` loads in a frame only after the
-person's press (UI plan R8.1a, MED-016); nothing from the provider loads before it.
+person's press (UI plan R8.1a, MED-016), drawn 9:16 when the grant's `externalShape` says upright (R8.1b);
+nothing from the provider loads before it.
 
 The operator's `house-library` command (`HouseLibraryCommand`, notes plan N9b6, LIB-007) loads a bought library of
 clips into the house's exercise library alone: the house is named by its slug or id and checked by its mark, a sheet in

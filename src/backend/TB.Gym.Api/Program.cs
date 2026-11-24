@@ -72,7 +72,7 @@ if (SendTestEmailCommand.IsInvocation(args))
     return await SendTestEmailCommand.RunAsync(app.Services, args, Console.Out);
 }
 
-// `video-titles` asks YouTube or Vimeo once for every video link with no title yet, then exits (critique B17).
+// `video-titles` asks YouTube or Vimeo once for every video link missing its title or shape, then exits (B17, R8.1b).
 if (VideoTitlesCommand.IsInvocation(args))
 {
     return await VideoTitlesCommand.RunAsync(app.Services, args, Console.Out);

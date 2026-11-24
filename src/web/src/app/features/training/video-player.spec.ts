@@ -10,6 +10,16 @@ const YOUTUBE: DemoVideo = {
   url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   player: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0',
   title: 'How to Bench Press | Starting Strength',
+  upright: false,
+};
+
+/** A YouTube Short, which its provider called upright (R8.1b). */
+const SHORT: DemoVideo = {
+  provider: 'YouTube',
+  url: 'https://www.youtube.com/watch?v=lkqw5Ysf3zA',
+  player: 'https://www.youtube-nocookie.com/embed/lkqw5Ysf3zA?autoplay=1&playsinline=1&rel=0',
+  title: 'How to Do a Pull-Up | Proper Form | SEQD',
+  upright: true,
 };
 
 const VIMEO: DemoVideo = {
@@ -17,6 +27,7 @@ const VIMEO: DemoVideo = {
   url: 'https://vimeo.com/76979871',
   player: 'https://player.vimeo.com/video/76979871?autoplay=1&dnt=1',
   title: null,
+  upright: false,
 };
 
 /** A page that shows the player while `shown`, as a sheet, a clip or an overlay does. */
@@ -39,6 +50,11 @@ async function render(video: DemoVideo, size?: 'touch' | 'pointer') {
   if (size) fixture.componentRef.setInput('size', size);
   await settle(fixture);
   return { fixture, host: fixture.nativeElement as HTMLElement };
+}
+
+/** A style's value as written, whatever spaces the compiled stylesheet kept. */
+function written(value: string): string {
+  return value.replace(/\s+/g, '');
 }
 
 function words(element: Element | null): string {
@@ -115,6 +131,54 @@ describe('VideoPlayer', () => {
     expect(getComputedStyle(frame).borderRadius).toBe('');
     expect(frame.parentElement).toBe(box);
     expect(box.children).toHaveLength(1);
+  });
+
+  it('draws a wide video 16:9 across its place', async () => {
+    const { host } = await render(YOUTUBE);
+    const box = query<HTMLElement>(host, '[data-player-box]');
+
+    expect(box.dataset['shape']).toBe('wide');
+    expect(written(getComputedStyle(box).aspectRatio)).toBe('16/9');
+    expect(getComputedStyle(box).inlineSize).toBe('100%');
+    expect(host.classList).not.toContain('upright');
+  });
+
+  it('draws an upright video’s tile and frame 9:16 in the middle, no taller than its room and at least 200 by 200 px', async () => {
+    const { fixture, host } = await render(SHORT);
+    const box = query<HTMLElement>(host, '[data-player-box]');
+
+    expect(box.dataset['shape']).toBe('upright');
+    expect(host.classList).toContain('upright');
+    const style = getComputedStyle(box);
+    expect(written(style.aspectRatio)).toBe('9/16');
+    // As wide as the room's height allows and its place gives, never taller than the room, which
+    // the place sets (60% of the screen unless it says otherwise).
+    expect(written(style.inlineSize)).toBe('min(100%,var(--video-player-room,60dvh)*9/16)');
+    expect(written(style.maxBlockSize)).toBe('max(200px,var(--video-player-room,60dvh))');
+    expect(style.minBlockSize).toBe('200px');
+    expect(style.minInlineSize).toBe('200px');
+    expect(getComputedStyle(host).alignItems).toBe('center');
+
+    // The frame takes the tile's place in the same upright box, so nothing moves on the press.
+    query<HTMLButtonElement>(host, 'button[data-player-press]').click();
+    await settle(fixture);
+    const frame = query<HTMLIFrameElement>(host, 'iframe');
+    expect(frame.parentElement).toBe(box);
+    expect(frame.getAttribute('src')).toBe(SHORT.player);
+
+    // Another video, a wide one, is drawn wide again.
+    fixture.componentRef.setInput('video', VIMEO);
+    await settle(fixture);
+    expect(query<HTMLElement>(host, '[data-player-box]').dataset['shape']).toBe('wide');
+    expect(host.classList).not.toContain('upright');
+  });
+
+  it('keeps an upright link with no player a plain link, as wide as before', async () => {
+    const { host } = await render({ ...SHORT, player: null });
+
+    expect(host.querySelector('[data-player-box]')).toBeNull();
+    expect(host.classList).not.toContain('upright');
+    expect(query(host, 'a[data-watch-external]').getAttribute('href')).toBe(SHORT.url);
   });
 
   it('waits again for another video, and takes the frame away with it', async () => {

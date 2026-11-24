@@ -203,6 +203,8 @@ interface Options {
   readonly path?: string;
   /** The trainee's own exercises (T11b); the house keeps them off (every route a 404) unless given. */
   readonly own?: OwnExercisesView;
+  /** The demos' grants, `GRANTS` unless a check gives its own (R8.1b: a link its provider called upright). */
+  readonly grants?: readonly MediaAccessView[];
 }
 
 interface Scene {
@@ -290,7 +292,7 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
         items: found.slice(skip, skip + Number(asked.get('take') ?? 50)),
       });
     },
-    ...demoHandlers(clip, GRANTS),
+    ...demoHandlers(clip, options.grants ?? GRANTS),
     'GET /api/training/me/today': (route) =>
       json(route, 200, {
         isAllowed: true,
@@ -813,6 +815,69 @@ test('a picture stays a picture, a link is a play tile that asks for nothing, an
   await expect(page.locator('[data-fact="equipment"] dd')).toHaveText('Barbell');
   await expect(page.locator('.demo-area, app-demo-clip, app-exercise-demo')).toHaveCount(0);
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+  [844, 390],
+] as const) {
+  test(`at ${width} by ${height} px a Short is drawn upright, 9:16 in the middle and no taller than its room, and plays in the same place (R8.1b)`, async ({
+    page,
+  }) => {
+    const players = await answerPlayers(page);
+    // The Romanian deadlift's link is a Short: its grant says its provider called it upright.
+    const grants = GRANTS.map((grant) =>
+      grant.assetId === 'm-rdl-link'
+        ? linkGrant('m-rdl-link', YOUTUBE_WATCH, { externalShape: 'Upright' })
+        : grant,
+    );
+    await openExercise(page, width, height, POOL_ROMANIAN_DEADLIFT, { grants });
+
+    const demo = page.locator('.demo-area app-demo-clip');
+    const box = demo.locator('[data-player-box]');
+    await expect(box).toHaveAttribute('data-shape', 'upright');
+    await expect(demo.locator('button[data-player-press]')).toContainText('Plays from YouTube');
+    const tile = await box.boundingBox();
+    const place = await demo.boundingBox();
+    if (!tile || !place) throw new Error('The player is not drawn.');
+    // At least YouTube's 200 by 200 px, never taller than its room (60% of the screen's height, or
+    // 200 px where that is less), and 9:16 wherever that leaves it 200 px wide or more.
+    expect(tile.width).toBeGreaterThanOrEqual(199.5);
+    expect(tile.height).toBeGreaterThanOrEqual(199.5);
+    expect(tile.height).toBeLessThanOrEqual(Math.max(200, height * 0.6) + 0.5);
+    if (height * 0.6 * (9 / 16) >= 200) {
+      expect(Math.abs(tile.width / tile.height - 9 / 16)).toBeLessThan(0.01);
+    } else {
+      expect(Math.round(tile.width)).toBe(200);
+    }
+    // In the middle of its place, with Watch on YouTube under it.
+    expect(Math.abs(tile.x + tile.width / 2 - (place.x + place.width / 2))).toBeLessThan(1);
+    const watch = demo.locator('a[data-watch-external]');
+    await expect(watch).toBeVisible();
+    expect((await watch.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(tile.y + tile.height);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    expect(players).toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath(`r81b-pool-upright-${width}x${height}.png`),
+    });
+
+    // The press: YouTube's player takes the tile's place, the same size, so nothing moves.
+    await demo.locator('button[data-player-press]').click();
+    const frame = demo.locator('iframe[data-player-frame]');
+    await expect(frame).toHaveAttribute('src', YOUTUBE_FRAME);
+    await expect(frame.contentFrame().getByText('A stand-in player')).toBeVisible();
+    const played = await frame.boundingBox();
+    expect(Math.abs((played?.width ?? 0) - tile.width)).toBeLessThan(1);
+    expect(Math.abs((played?.height ?? 0) - tile.height)).toBeLessThan(1);
+    expect(Math.abs((played?.x ?? 0) - tile.x)).toBeLessThan(1);
+    await expect.poll(() => players.length).toBe(1);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: test.info().outputPath(`r81b-pool-upright-playing-${width}x${height}.png`),
+    });
+  });
+}
 
 test('with motion allowed, an exercise’s page plays its clip with a pause of its own, lists what it works and how it is done, and shows every demo', async ({
   page,

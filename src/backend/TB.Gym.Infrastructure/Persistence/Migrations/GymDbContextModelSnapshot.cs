@@ -2683,6 +2683,10 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
 
+                    b.Property<string>("ExternalShape")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("ExternalTitle")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -2843,6 +2847,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Assets", "media", t =>
                         {
+                            t.HasCheckConstraint("CK_MediaAssets_ExternalShape", "\"ExternalShape\" IS NULL OR (\"Source\" = 'ExternalEmbed' AND \"ExternalShape\" IN ('Wide', 'Upright'))");
+
                             t.HasCheckConstraint("CK_MediaAssets_ExternalTitle", "\"ExternalTitle\" IS NULL OR (\"Source\" = 'ExternalEmbed' AND \"ExternalTitle\" <> '')");
 
                             t.HasCheckConstraint("CK_MediaAssets_Hash", "\"Sha256\" IS NULL OR \"Sha256\" ~ '^[0-9a-f]{64}$'");

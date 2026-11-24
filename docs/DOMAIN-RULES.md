@@ -3149,7 +3149,11 @@ the link without one, and adding the same link again fills in a missing one, nev
 For the links from before B9, the one-time `video-titles` command asks the same page once for every link
 with no title, in every workspace, removed ones too (critique B17): a video that is gone, or a provider that
 cannot say just now, leaves the link exactly as it is, so a second run changes nothing and may fill in what a
-provider could not say the first time.
+provider could not say the first time. Amended by UI plan R8.1b: the same answer gives the link's shape
+(`ExternalShape`), upright when the provider's width and height are taller than wide and wide otherwise, kept
+once like the title and null when the provider gave no whole-number size; YouTube's page is asked with the
+video's Shorts address, the only one that gives a Short's upright size (measured 2026-11-24). The command fills a
+missing title or shape and never changes one a link has.
 The library's tile, and its card's menu, read "Watch on YouTube · opens in a new tab" under that title and
 open the watch page MED-016 builds (`rel="noopener noreferrer"`); the coach's media list carries that page.
 An uploaded video's tile, and its card's menu, read "Watch demo" and open the demo the builder's Watch demo
@@ -3167,8 +3171,10 @@ goes when the sheet closes, another demo or exercise is shown or the page is lef
 page's policy lets in those two players as frames and no other, and the page keeps `Referrer-Policy:
 no-referrer`: the frame alone sends the page's origin, without which YouTube's player refuses to play. The
 video's page, in a new tab, stays beside the player as the fallback, and is all a link whose grant names no
-such player shows. A list's card keeps its play tile (MED-015). Every frame is wide for now; a Short's upright
-frame waits for the server to know a video's shape (R8.1b).
+such player shows. A list's card keeps its play tile (MED-015). The grant also names the link's shape (MED-015):
+an upright video, as a Short, is drawn 9:16, tile and frame alike, at least 200 by 200 px and no taller than its
+place leaves room for (60% of the screen in a sheet or a pool exercise's page, what the title bar and link leave
+in the workout player's overlay), in the middle; any other, an unknown shape included, is drawn wide (R8.1b).
 
 **MED-017** A demo of the house's pool (notes plan N9b1, LIB-006). A current client of the house with Training
 access opens an exercise's media that is ready and linked to one of the house's exercises in use, with no program

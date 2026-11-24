@@ -132,6 +132,13 @@ public sealed class MediaAsset : TenantEntity
     /// </summary>
     public string? ExternalTitle { get; private set; }
 
+    /// <summary>
+    /// A link's shape, upright or wide, as its provider gave it with the title (UI plan R8.1b, MED-016); null when
+    /// the provider did not say, as for every link added before R8.1b until the <c>video-titles</c> command asks.
+    /// The player draws a null one wide.
+    /// </summary>
+    public ExternalVideoShape? ExternalShape { get; private set; }
+
     public string? ScannerKey { get; private set; }
 
     public string? ScannerVersion { get; private set; }
@@ -334,6 +341,41 @@ public sealed class MediaAsset : TenantEntity
         ExternalTitle = title;
         return true;
     }
+
+    /// <summary>
+    /// Keeps the video's shape, as its provider gave it, once (R8.1b): a link that has one keeps it, even when the
+    /// provider later says otherwise. True when the shape was taken.
+    /// </summary>
+    public bool TakeExternalShape(ExternalVideoShape? shape)
+    {
+        if (Source != MediaSource.ExternalEmbed)
+        {
+            throw new InvalidOperationException("Only a video link has a shape from its provider.");
+        }
+
+        if (ExternalShape is not null || shape is not { } given || !Enum.IsDefined(given))
+        {
+            return false;
+        }
+
+        ExternalShape = given;
+        return true;
+    }
+
+    /// <summary>
+    /// Keeps what a link is missing of its provider's answer, its title and its shape, never replacing either it
+    /// has (MED-015, R8.1b). True when anything was taken.
+    /// </summary>
+    public bool TakeProviderAnswer(ExternalVideoAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        var titled = TakeExternalTitle(answer.Title);
+        var shaped = TakeExternalShape(answer.Shape);
+        return titled || shaped;
+    }
+
+    /// <summary>Whether the provider still has something to tell this link: its title or its shape.</summary>
+    public bool LacksProviderAnswer() => ExternalTitle is null || ExternalShape is null;
 
     /// <summary>
     /// Whether the bytes may be physically deleted at <paramref name="now"/>. An asset that is not

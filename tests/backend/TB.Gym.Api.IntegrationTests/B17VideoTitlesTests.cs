@@ -64,8 +64,8 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.AreEqual(
                 string.Join(
                     Environment.NewLine,
-                    "Video links with no title: 7",
-                    "Given their title: 4",
+                    "Video links missing a title or shape: 7",
+                    "Given what they lacked: 4",
                     "Left as they are: 3",
                     "A video that is gone or private stays as it is. Running this again asks about these once more, " +
                     "which fills in any whose provider could not say just now.",
@@ -78,7 +78,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var addresses = fake.Asked.Skip(asked).ToArray();
         Assert.AreEqual(
             2,
-            addresses.Count(address => address == "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DOlderLink01"),
+            addresses.Count(address => address == "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fshorts%2FOlderLink01"),
             "A video in two workspaces is two links.");
         CollectionAssert.Contains(addresses, "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F76979871");
         Assert.IsFalse(addresses.Any(address => address.Contains("HasTitle001", StringComparison.Ordinal)));
@@ -110,8 +110,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         using (var second = new StringWriter())
         {
             Assert.AreEqual(0, await VideoTitlesCommand.RunAsync(RequiredFactory.Services, [VideoTitlesCommand.Name], second));
-            StringAssert.Contains(second.ToString(), "Video links with no title: 3");
-            StringAssert.Contains(second.ToString(), "Given their title: 0");
+            StringAssert.Contains(second.ToString(), "Video links missing a title or shape: 3");
+            StringAssert.Contains(second.ToString(), "Given what they lacked: 0");
         }
 
         Assert.AreEqual(3, fake.Asked.Count - asked);
@@ -123,16 +123,16 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(("Back online", "Gone demo"), await B17TitlesAsync(coach, gone.Id));
 
         // With every link answered there is nothing left to ask.
-        await B9ExecuteAsync("UPDATE media.\"Assets\" SET \"ExternalTitle\" = 'Filled' WHERE \"Id\" = @id", down.Id);
-        await B9ExecuteAsync("UPDATE media.\"Assets\" SET \"ExternalTitle\" = 'Filled' WHERE \"Id\" = @id", notJson.Id);
+        await B9ExecuteAsync("UPDATE media.\"Assets\" SET \"ExternalTitle\" = 'Filled', \"ExternalShape\" = 'Wide' WHERE \"Id\" = @id", down.Id);
+        await B9ExecuteAsync("UPDATE media.\"Assets\" SET \"ExternalTitle\" = 'Filled', \"ExternalShape\" = 'Wide' WHERE \"Id\" = @id", notJson.Id);
         asked = fake.Asked.Count;
         using var last = new StringWriter();
         Assert.AreEqual(0, await VideoTitlesCommand.RunAsync(RequiredFactory.Services, [VideoTitlesCommand.Name], last));
         Assert.AreEqual(
             string.Join(
                 Environment.NewLine,
-                "Video links with no title: 0",
-                "Given their title: 0",
+                "Video links missing a title or shape: 0",
+                "Given what they lacked: 0",
                 "Left as they are: 0",
                 string.Empty),
             last.ToString());
@@ -148,18 +148,20 @@ public sealed partial class Phase3TrainingWorkflowTests
         var link = await R51bAddLinkOkAsync(coach, "Meanwhile01", "Back Squat");
         fake.Titles["Meanwhile01"] = "From the job";
 
-        // A coach adds the same video while the provider is answering the job, and adding it fills the title first.
+        // A coach adds the same video while the provider is answering the job, and adding it fills the title and
+        // shape first (R8.1b): the job's answer, another title and another shape, changes neither.
         fake.WhileAsking = async _ =>
         {
             fake.WhileAsking = null;
-            await B9ExecuteAsync("UPDATE media.\"Assets\" SET \"ExternalTitle\" = 'From the coach' WHERE \"Id\" = @id", link.Id);
+            await B9ExecuteAsync("UPDATE media.\"Assets\" SET \"ExternalTitle\" = 'From the coach', \"ExternalShape\" = 'Upright' WHERE \"Id\" = @id", link.Id);
         };
         using var output = new StringWriter();
 
         Assert.AreEqual(0, await VideoTitlesCommand.RunAsync(RequiredFactory.Services, [VideoTitlesCommand.Name], output));
 
-        StringAssert.Contains(output.ToString(), "Given their title: 0");
+        StringAssert.Contains(output.ToString(), "Given what they lacked: 0");
         Assert.AreEqual(("From the coach", "Back Squat"), await B17TitlesAsync(coach, link.Id));
+        Assert.AreEqual("Upright", (await R81bListedAsync(coach, link.Id)).Shape);
     }
 
     [TestMethod]
@@ -197,7 +199,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "SELECT \"Id\", concat_ws(' | ', \"Title\", \"ExternalTitle\", \"Status\", \"UpdatedAtUtc\"::text, xmin::text) FROM media.\"Assets\"";
+            "SELECT \"Id\", concat_ws(' | ', \"Title\", \"ExternalTitle\", \"ExternalShape\", \"Status\", \"UpdatedAtUtc\"::text, xmin::text) FROM media.\"Assets\"";
         await using var reader = await command.ExecuteReaderAsync();
         var rows = new Dictionary<Guid, string>();
         while (await reader.ReadAsync())

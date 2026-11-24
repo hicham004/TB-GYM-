@@ -99,6 +99,7 @@ const shownLink = (id: string) => ({
   url: WATCH,
   player: PLAYER,
   title: null,
+  upright: false,
 });
 
 function setup(
@@ -198,6 +199,12 @@ describe('clipMedia', () => {
       url: 'https://vimeo.com/76979871',
       player: 'https://player.vimeo.com/video/76979871?autoplay=1&dnt=1',
       title: 'The New Vimeo Player',
+      upright: false,
+    });
+    // A Short its provider called upright is drawn upright (R8.1b).
+    expect(clipMedia({ ...youtube('link-4'), externalShape: 'Upright' })).toEqual({
+      ...shownLink('link-4'),
+      upright: true,
     });
     // A grant whose address is not the provider's player: the link to its page alone.
     expect(clipMedia({ ...youtube('link-3'), url: 'https://example.test/embed/x' })).toEqual({

@@ -2465,6 +2465,8 @@ export type ExportProgressPhotosRequest = {
 
 export type ExternalMediaProvider = 'YouTube' | 'Vimeo';
 
+export type ExternalVideoShape = 'Wide' | 'Upright';
+
 export type FeatureAccessDecision = {
   feature: CoachingFeature;
   isAllowed: boolean;
@@ -3263,6 +3265,7 @@ export type MediaAccessView = {
   externalProvider?: null | ExternalMediaProvider;
   watchUrl?: null | string;
   externalTitle?: null | string;
+  externalShape?: null | ExternalVideoShape;
 };
 
 export type MediaAssetPage = {
@@ -3289,6 +3292,7 @@ export type MediaAssetView = {
   version: number | string;
   externalTitle?: null | string;
   watchUrl?: null | string;
+  externalShape?: null | ExternalVideoShape;
 };
 
 export type MediaKind = 'Image' | 'Video';

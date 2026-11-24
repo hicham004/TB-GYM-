@@ -12,6 +12,11 @@ export interface DemoVideo extends ExternalVideo {
   readonly player: string | null;
   /** The video's own title, as its provider gave it when the link was added (MED-015). */
   readonly title: string | null;
+  /**
+   * Whether its provider said it is taller than wide, as a YouTube Short (R8.1b): its frame is drawn
+   * upright. False for a wide video and for one whose shape the provider never gave, drawn wide.
+   */
+  readonly upright: boolean;
 }
 
 /** The only places a demo link may open: the providers' own video pages, as the server builds them. */
@@ -51,6 +56,7 @@ export function externalVideo(media: MediaAccessView): DemoVideo | null {
     ...page,
     player: playerAddress(page.provider, media.url),
     title: media.externalTitle?.trim() || null,
+    upright: media.externalShape === 'Upright',
   };
 }
 

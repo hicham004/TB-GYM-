@@ -74,7 +74,7 @@ Without progress photos a 4 GB server is enough (about half the price; see `.env
    The row counts it prints should match your data. Then
    `tb exec postgres dropdb -U tbgym tbgym_drill && shred -u /root/key.txt`. Repeat monthly.
 7. **Video titles**, once: `tb exec api dotnet TB.Gym.Api.dll video-titles`. It asks YouTube or Vimeo for
-   the title of every video link that has none and prints how many it filled. A new server has no links
+   the title and shape (upright or wide) of every video link missing either and prints how many it filled. A new server has no links
    yet, so this matters if data came across from the test copy. A video that is gone keeps its tile,
    and running it again changes nothing.
 

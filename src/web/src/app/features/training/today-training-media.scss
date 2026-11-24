@@ -9,7 +9,10 @@
 }
 
 // As wide as the title bar, and short enough that the bar and the link stay on a phone on its side.
+// An upright video (R8.1b) is as tall as the same room, so a Short fills the screen's height.
 .media-external {
+  --video-player-room: calc(100dvh - 10rem);
+
   color: var(--tb-ink);
   display: flex;
   flex-direction: column;

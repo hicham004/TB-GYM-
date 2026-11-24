@@ -719,6 +719,7 @@ export type {
   ExportOwnProgressPhotosResponses,
   ExportProgressPhotosRequest,
   ExternalMediaProvider,
+  ExternalVideoShape,
   FeatureAccessDecision,
   FeatureAccessReason,
   FinishedProgramsVisibilityView,

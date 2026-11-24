@@ -385,9 +385,9 @@ internal sealed class MediaApplicationService(
                 return await ReuseVideoLinkAsync(existing, cancellationToken);
             }
 
-            // The video's own title, asked of its provider this once (critique B9); a link is added without it
-            // when the provider cannot say.
-            asset.TakeExternalTitle(await videoTitles.FindAsync(
+            // The video's own title and shape, asked of its provider this once (critique B9, R8.1b); a link is
+            // added without either when the provider cannot say.
+            asset.TakeProviderAnswer(await videoTitles.FindAsync(
                 request.Provider,
                 asset.ExternalMediaId!,
                 cancellationToken));
@@ -422,8 +422,9 @@ internal sealed class MediaApplicationService(
 
     private async Task<MediaCommandResult> ReuseVideoLinkAsync(MediaAsset existing, CancellationToken cancellationToken)
     {
-        // A link from before B9, or one whose provider did not answer then, takes its own title now.
-        var titled = existing.ExternalTitle is null && existing.TakeExternalTitle(await videoTitles.FindAsync(
+        // A link from before B9 or R8.1b, or one whose provider did not answer then, takes what it lacks of its
+        // title and shape now; what it has stays.
+        var answered = existing.LacksProviderAnswer() && existing.TakeProviderAnswer(await videoTitles.FindAsync(
             existing.ExternalProvider!.Value,
             existing.ExternalMediaId!,
             cancellationToken));
@@ -433,7 +434,7 @@ internal sealed class MediaApplicationService(
             existing.RestoreExternalEmbed();
         }
 
-        if (!titled && !restored)
+        if (!answered && !restored)
         {
             return Success(existing);
         }
@@ -449,7 +450,7 @@ internal sealed class MediaApplicationService(
                 return new MediaCommandResult(MediaCommandStatus.Conflict);
             }
 
-            // Someone changed the link meanwhile: it is answered as they left it, and its title waits for the
+            // Someone changed the link meanwhile: it is answered as they left it, and what it lacks waits for the
             // next time it is added.
             dbContext.Entry(existing).State = EntityState.Detached;
             return await FindVideoLinkAsync(existing, cancellationToken) is { } current
@@ -545,7 +546,8 @@ internal sealed class MediaApplicationService(
                 thumbnailUrl,
                 isUpload ? null : asset.ExternalProvider,
                 isUpload ? null : BuildExternalWatchUrl(asset),
-                isUpload ? null : asset.ExternalTitle),
+                isUpload ? null : asset.ExternalTitle,
+                isUpload ? null : asset.ExternalShape),
             grant,
             accessLifetime);
     }
@@ -1644,7 +1646,8 @@ internal sealed class MediaApplicationService(
             item.CreatedAtUtc,
             item.Version,
             item.ExternalTitle,
-            item.Source == MediaSource.ExternalEmbed ? BuildExternalWatchUrl(item) : null);
+            item.Source == MediaSource.ExternalEmbed ? BuildExternalWatchUrl(item) : null,
+            item.ExternalShape);
 
     private static MediaCommandResult Success(MediaAsset item) =>
         new(MediaCommandStatus.Success, ToView(item));

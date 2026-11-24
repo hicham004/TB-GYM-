@@ -61,6 +61,7 @@ public sealed partial class GymDbContext
             entity.Property(item => item.ExternalProvider).HasConversion<string>().HasMaxLength(24);
             entity.Property(item => item.ExternalMediaId).HasMaxLength(100);
             entity.Property(item => item.ExternalTitle).HasMaxLength(ExternalVideoTitle.MaximumLength);
+            entity.Property(item => item.ExternalShape).HasConversion<string>().HasMaxLength(16);
             ConfigureScanEvidence(entity);
             entity.Property(item => item.TombstonedAtUtc);
             entity.Property(item => item.PurgeFailureCode).HasMaxLength(100);
@@ -95,6 +96,10 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_MediaAssets_ExternalTitle",
                     "\"ExternalTitle\" IS NULL OR (\"Source\" = 'ExternalEmbed' AND \"ExternalTitle\" <> '')");
+                // So is its shape, one of the two the player draws (R8.1b, MED-016).
+                table.HasCheckConstraint(
+                    "CK_MediaAssets_ExternalShape",
+                    "\"ExternalShape\" IS NULL OR (\"Source\" = 'ExternalEmbed' AND \"ExternalShape\" IN ('Wide', 'Upright'))");
                 table.HasCheckConstraint(
                     "CK_MediaAssets_Purged",
                     "(\"Status\" = 'Purged') = (\"PurgedAtUtc\" IS NOT NULL)");

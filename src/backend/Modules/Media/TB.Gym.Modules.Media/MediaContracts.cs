@@ -69,6 +69,7 @@ public sealed record RegisterExternalMediaRequest(
 public sealed record DeleteMediaRequest(uint Version);
 
 /// <param name="ExternalTitle">A link's own title, as its provider gave it when it was added; null otherwise (MED-015).</param>
+/// <param name="ExternalShape">A link's shape, upright or wide, as its provider gave it; null when it did not say (R8.1b).</param>
 /// <param name="WatchUrl">
 /// A link's page on YouTube or Vimeo, built from the stored id on the provider's own host like the grant's, so the
 /// library's tile opens it without a grant (critique B9); null for an upload.
@@ -87,7 +88,8 @@ public sealed record MediaAssetView(
     DateTimeOffset CreatedAtUtc,
     uint Version,
     string? ExternalTitle = null,
-    string? WatchUrl = null);
+    string? WatchUrl = null,
+    ExternalVideoShape? ExternalShape = null);
 
 public sealed record MediaAssetPage(
     int Total,
@@ -112,7 +114,10 @@ public sealed record MediaAccessView(
     ExternalMediaProvider? ExternalProvider = null,
     string? WatchUrl = null,
     // A link's own title, when its provider gave one as it was added (critique B9, MED-015).
-    string? ExternalTitle = null);
+    string? ExternalTitle = null,
+    // A link's shape, so the player draws a Short upright (R8.1b, MED-016); null, drawn wide, when its provider
+    // did not say, and for an upload.
+    ExternalVideoShape? ExternalShape = null);
 
 public sealed record MediaContentResult(
     MediaContentStatus Status,

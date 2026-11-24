@@ -32,6 +32,7 @@ describe('externalVideo', () => {
       url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       player: `${YOUTUBE_PLAYER}?autoplay=1&playsinline=1&rel=0`,
       title: 'How to Bench Press',
+      upright: false,
     });
     expect(
       externalVideo(grant({ url: VIMEO_PLAYER, watchUrl: 'https://vimeo.com/76979871' })),
@@ -40,7 +41,27 @@ describe('externalVideo', () => {
       url: 'https://vimeo.com/76979871',
       player: `${VIMEO_PLAYER}?autoplay=1&dnt=1`,
       title: null,
+      upright: false,
     });
+  });
+
+  it('draws upright only the video its provider called upright, as a Short (R8.1b)', () => {
+    const page = 'https://www.youtube.com/watch?v=lkqw5Ysf3zA';
+    expect(externalVideo(grant({ watchUrl: page, externalShape: 'Upright' }))?.upright).toBe(true);
+    expect(externalVideo(grant({ watchUrl: page, externalShape: 'Wide' }))?.upright).toBe(false);
+    // A provider that never said is drawn wide.
+    expect(externalVideo(grant({ watchUrl: page, externalShape: null }))?.upright).toBe(false);
+    expect(externalVideo(grant({ watchUrl: page }))?.upright).toBe(false);
+    // Vimeo's video filmed held up too.
+    expect(
+      externalVideo(
+        grant({
+          url: VIMEO_PLAYER,
+          watchUrl: 'https://vimeo.com/76979871',
+          externalShape: 'Upright',
+        }),
+      )?.upright,
+    ).toBe(true);
   });
 
   it('opens nothing for an upload, a missing page or any other address', () => {
@@ -66,6 +87,7 @@ describe('externalVideo', () => {
       url: page,
       player: null,
       title: null,
+      upright: false,
     });
   });
 });
