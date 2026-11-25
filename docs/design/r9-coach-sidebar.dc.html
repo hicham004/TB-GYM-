@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coach sidebar, alive and folding</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 100%; height: 900px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #fbfaf5; color: #182d27; font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow: hidden">
+
+<div style="flex: none; width: {{colW}}; height: 900px; box-sizing: border-box; padding: {{colPad}}; transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1), padding 320ms cubic-bezier(0.2, 0.8, 0.2, 1); position: relative; z-index: 2">
+<nav aria-label="Coach navigation" style="position: relative; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 18px 0 16px; background: {{dockBg}}; border-radius: {{dockRadius}}; box-shadow: {{dockShadow}}; color: #dae0de; transition: border-radius 320ms ease, background-color 320ms ease">
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 18px; min-height: 36px">
+<span aria-hidden="true" style="flex: none; width: 36px; height: 36px; border-radius: 8px; background: {{accent}}; color: #11201b; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">AP</span>
+<span style="display: flex; flex-direction: column; min-width: 0; max-width: {{textMax}}; opacity: {{textOpacity}}; overflow: hidden; white-space: nowrap; transition: max-width 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600; color: #ffffff">Atlas Performance</span>
+<span style="font-size: 11px; line-height: 16px; letter-spacing: 0.6px; text-transform: uppercase; color: #abb9b6">on TB Gym</span>
+</span>
+</div>
+
+<button type="button" onClick="{{pressPlate}}" aria-label="{{plateLabel}}" style="display: flex; align-items: center; justify-content: {{plateJustify}}; gap: 14px; margin: 0 8px; padding: 6px; border: 0; border-radius: 18px; background: rgba(255, 255, 255, 0.04); color: inherit; cursor: pointer; text-align: left; font: inherit">
+<span style="flex: none; position: relative; width: {{plateSize}}; height: {{plateSize}}; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35)); transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1), height 320ms cubic-bezier(0.2, 0.8, 0.2, 1)">
+<sc-if value="{{hasNeed}}" hint-placeholder-val="{{true}}">
+<svg viewBox="0 0 60 60" width="100%" height="100%" aria-hidden="true" style="display: block">
+<circle cx="30" cy="30" r="30" fill="{{accent}}"></circle>
+<circle cx="30" cy="30" r="25.5" fill="none" stroke="#11201b" stroke-opacity="0.28" stroke-width="1"></circle>
+<text x="30" y="38.5" text-anchor="middle" font-family="'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="600" fill="#11201b">{{need}}</text>
+</svg>
+</sc-if>
+<sc-if value="{{allClear}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 60 60" width="100%" height="100%" aria-hidden="true" style="display: block">
+<circle cx="30" cy="30" r="27.5" fill="#153d33" stroke="{{accent}}" stroke-width="4"></circle>
+<path d="M19 31l7.5 7.5L42 23" fill="none" stroke="{{accent}}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</sc-if>
+</span>
+<span style="display: flex; flex-direction: column; min-width: 0; max-width: {{textMax}}; opacity: {{textOpacity}}; overflow: hidden; white-space: nowrap; transition: max-width 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600; color: #ffffff">{{plateTitle}}</span>
+<span style="font-size: 12.5px; line-height: 17px; color: #abb9b6">{{plateNext}}</span>
+</span>
+</button>
+
+<div style="position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px; padding: 0 8px">
+<span aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 3px; height: 22px; border-radius: 0 3px 3px 0; background: {{accent}}; transform: {{barTransform}}; transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1)"></span>
+<sc-for list="{{groups}}" as="group" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="position: relative; height: 20px">
+<span style="position: absolute; left: 16px; top: 2px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: #abb9b6; white-space: nowrap; opacity: {{textOpacity}}; transition: opacity 180ms ease">{{group.label}}</span>
+<span aria-hidden="true" style="position: absolute; left: 18px; top: 10px; width: 20px; height: 1px; background: rgba(171, 185, 182, 0.4); opacity: {{ruleOpacity}}; transition: opacity 180ms ease"></span>
+</div>
+<sc-for list="{{group.places}}" as="place" hint-placeholder-count="3">
+<button type="button" onClick="{{place.pick}}" onMouseEnter="{{place.enter}}" onMouseLeave="{{leave}}" aria-current="{{place.ariaCurrent}}" style="position: relative; display: flex; align-items: center; gap: 14px; height: 38px; padding: 0 12px 0 16px; border: 0; border-radius: 10px; background: {{place.bg}}; color: {{place.color}}; cursor: pointer; font: inherit; text-align: left">
+<span style="flex: none; position: relative; width: 24px; height: 24px">
+<sc-if value="{{place.isClients}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display: block">
+<circle cx="9" cy="7.6" r="3.4" fill="none" stroke="currentColor" stroke-width="2"></circle>
+<path d="M2.8 19.6c.6-3.6 3.1-5.7 6.2-5.7s5.6 2.1 6.2 5.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+<circle cx="17.3" cy="8.8" r="2.6" fill="{{accent}}"></circle>
+<path d="M17 13.9c2.4.3 3.9 2 4.4 4.7" fill="none" stroke="{{accent}}" stroke-width="2" stroke-linecap="round"></path>
+</svg>
+</sc-if>
+<sc-if value="{{place.isTraining}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display: block">
+<rect x="2.5" y="13" width="4" height="8" rx="1" fill="currentColor"></rect>
+<rect x="7.75" y="9.5" width="4" height="11.5" rx="1" fill="currentColor"></rect>
+<rect x="13" y="6" width="4" height="15" rx="1" fill="{{accent}}"></rect>
+<rect x="18.9" y="12.2" width="2.9" height="8.1" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.4"></rect>
+</svg>
+</sc-if>
+<sc-if value="{{place.isNutrition}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display: block">
+<path d="M2.4 3.6v4.4a2 2 0 0 0 4 0V3.6M4.4 3.6v16.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+<g fill="none" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90 16 12)">
+<circle cx="16" cy="12" r="6" stroke="{{accent}}" stroke-dasharray="10.05 27.65" stroke-dashoffset="-1.89"></circle>
+<circle cx="16" cy="12" r="6" stroke="currentColor" stroke-dasharray="11.1 26.6" stroke-dashoffset="-15.71"></circle>
+<circle cx="16" cy="12" r="6" stroke="currentColor" stroke-opacity="0.45" stroke-dasharray="5.86 31.84" stroke-dashoffset="-30.58"></circle>
+</g>
+<circle cx="16" cy="12" r="2.3" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.2"></circle>
+</svg>
+</sc-if>
+<sc-if value="{{place.isCheckins}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display: block">
+<rect x="4.5" y="4.2" width="15" height="16.8" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"></rect>
+<rect x="8.6" y="2.4" width="6.8" height="3.8" rx="1.3" fill="currentColor"></rect>
+<path d="M8.6 13.3l2.4 2.4 4.6-5.1" fill="none" stroke="{{accent}}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</sc-if>
+<sc-if value="{{place.isMessages}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display: block">
+<path d="M6.6 4.4h10.8a3.4 3.4 0 0 1 3.4 3.4v5.4a3.4 3.4 0 0 1-3.4 3.4h-6.1l-4.5 3.6v-3.6h-.2a3.4 3.4 0 0 1-3.4-3.4V7.8a3.4 3.4 0 0 1 3.4-3.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"></path>
+<path d="M8.2 10.5h5.6" fill="none" stroke="{{accent}}" stroke-width="2.3" stroke-linecap="round"></path>
+</svg>
+</sc-if>
+<sc-if value="{{place.isProducts}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display: block">
+<path d="M3.5 12.2V4.6a1.1 1.1 0 0 1 1.1-1.1h7.6l8.2 8.2a1.5 1.5 0 0 1 0 2.1l-6.6 6.6a1.5 1.5 0 0 1-2.1 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path>
+<circle cx="8.3" cy="8.3" r="2" fill="{{accent}}"></circle>
+</svg>
+</sc-if>
+<sc-if value="{{place.isTeam}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display: block">
+<circle cx="5.6" cy="9.4" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+<circle cx="18.4" cy="9.4" r="2.3" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+<circle cx="12" cy="7.2" r="2.8" fill="{{accent}}"></circle>
+<path d="M7.6 19.8c.6-3.1 2.3-4.8 4.4-4.8s3.8 1.7 4.4 4.8M2.4 18c.4-2.2 1.6-3.5 3.2-3.5M21.6 18c-.4-2.2-1.6-3.5-3.2-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+</svg>
+</sc-if>
+<sc-if value="{{place.isSettings}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="display: block">
+<path d="M3.5 7h9M17.5 7h3M3.5 17h3M11.5 17h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+<circle cx="15" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="2"></circle>
+<circle cx="9" cy="17" r="2.7" fill="{{accent}}"></circle>
+</svg>
+</sc-if>
+<sc-if value="{{place.dotFolded}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="position: absolute; top: -3px; right: -4px; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; background: {{accent}}; border: 2px solid {{dockBg}}"></span>
+</sc-if>
+</span>
+<span style="flex: 1 1 auto; min-width: 0; max-width: {{textMax}}; opacity: {{textOpacity}}; overflow: hidden; white-space: nowrap; font-size: 14px; line-height: 20px; font-weight: 600; transition: max-width 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease">{{place.name}}</span>
+<sc-if value="{{place.chipOpen}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="flex: none; min-width: 20px; box-sizing: border-box; padding: 2px 6px; border-radius: 999px; background: {{accent}}; color: #11201b; font-size: 11px; line-height: 16px; font-weight: 600; text-align: center">{{place.count}}</span>
+</sc-if>
+<sc-if value="{{place.showTag}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="position: absolute; left: calc(100% + 16px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 9px; background: #0c1e19; color: #ffffff; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; box-shadow: 0 8px 20px rgba(12, 30, 25, 0.28); z-index: 5">{{place.name}}<sc-if value="{{place.hasCount}}" hint-placeholder-val="{{false}}"><span style="min-width: 18px; padding: 1px 6px; border-radius: 999px; background: {{accent}}; color: #11201b; font-size: 11px; line-height: 16px; text-align: center">{{place.count}}</span></sc-if></span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; margin: 0 {{idMargin}}; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.12); transition: margin 320ms cubic-bezier(0.2, 0.8, 0.2, 1)">
+<span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #dae0de; color: #11201b; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">KH</span>
+<span style="display: flex; flex-direction: column; min-width: 0; max-width: {{textMax}}; opacity: {{textOpacity}}; overflow: hidden; white-space: nowrap; transition: max-width 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease">
+<span style="font-size: 13.5px; line-height: 19px; font-weight: 600; color: #ffffff">Karim Haddad</span>
+<span style="font-size: 11.5px; line-height: 16px; color: #abb9b6">Owner · fold with [</span>
+</span>
+</div>
+
+<button type="button" onClick="{{toggle}}" aria-label="{{foldLabel}}" aria-expanded="{{openWord}}" style="position: absolute; top: 50%; right: -22px; transform: translateY(-50%); width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center">
+<span style="width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(171, 185, 182, 0.4); background: {{dockBg}}; color: #ffffff; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(12, 30, 25, 0.3)">
+<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style="display: block; transform: {{chevronTurn}}; transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1)">
+<path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</span>
+</button>
+</nav>
+</div>
+
+<main style="flex: 999 1 560px; min-width: 0; height: 900px; box-sizing: border-box; padding: 28px 48px 40px 40px; display: flex; flex-direction: column; gap: 28px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+<span style="font-size: 13px; line-height: 18px; color: #4f6057">Atlas Performance · Coaching space</span>
+<span style="display: flex; align-items: center; gap: 14px">
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="display: block">
+<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z M10 20.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="#182d27" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path>
+</svg>
+<span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 50%; background: #153d33; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">KH</span>
+</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; line-height: 18px; color: #4f6057">Wednesday 25 November</span>
+<h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; font-size: 44px; line-height: 46px; color: #182d27">Good morning, Karim.</h1>
+</div>
+
+<section aria-label="Who needs you" style="display: flex; flex-direction: column; gap: 12px; max-width: 760px">
+<h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">{{listTitle}}</h2>
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 14px; background: #ffffff; border: 1px solid #e6e3d8">
+<span aria-hidden="true" style="flex: none; width: 40px; height: 40px; border-radius: 50%; background: #153d33; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">{{row.initials}}</span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 21px; font-weight: 600">{{row.name}} · {{row.heading}}</span>
+<span style="font-size: 13.5px; line-height: 19px; color: #4f6057">{{row.detail}}</span>
+</span>
+<a href="#" style="flex: none; padding: 8px 16px; border-radius: 999px; border: 1.5px solid #153d33; color: #153d33; font-size: 13px; line-height: 18px; font-weight: 600">{{row.action}}</a>
+</div>
+</sc-for>
+<sc-if value="{{allClear}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; padding: 22px 18px; border-radius: 14px; background: #ffffff; border: 1px dashed #c9c6b9; font-size: 15px; line-height: 21px; color: #4f6057">Nobody is waiting on you. Press the plate to bring the morning back.</p>
+</sc-if>
+</section>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sidebar":{"editor":"enum","options":["Open","Folded"],"default":"Open","section":"Sidebar"},"look":{"editor":"enum","options":["Floating dock","Edge to edge"],"default":"Floating dock","section":"Sidebar"},"needYou":{"editor":"range","min":0,"max":4,"step":1,"default":4,"section":"Live marks"},"unread":{"editor":"int","default":3,"section":"Live marks"},"accent":{"editor":"color","default":"#d9ed94","options":["#d9ed94","#f2b994","#fbfaf5"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+var self = this;
+var s = this.state || {};
+var accent = this.props.accent != null ? this.props.accent : '#d9ed94';
+var sidebar = this.props.sidebar != null ? this.props.sidebar : 'Open';
+var open = s.openFor === sidebar && s.open != null ? s.open : sidebar === 'Open';
+var floating = (this.props.look != null ? this.props.look : 'Floating dock') === 'Floating dock';
+var needTweak = this.props.needYou != null ? this.props.needYou : 4;
+var need = s.needFor === needTweak && s.need != null ? s.need : needTweak;
+var unread = this.props.unread != null ? this.props.unread : 3;
+var current = s.current || 'clients';
+var hover = s.hover || null;
+var dockW = open ? 232 : 72;
+var pad = floating ? 12 : 0;
+var dockBg = floating ? '#0c1e19' : '#153d33';
+var queue = [
+{ initials: 'MF', name: 'Maya Fakhoury', heading: 'Check-in to review', detail: 'Sent this morning · week 4 of 6', action: 'Review', next: 'Maya’s check-in' },
+{ initials: 'RT', name: 'Rami Tabet', heading: 'Wrote to you', detail: '“Can I move Friday’s session to Saturday?” · 2 h ago', action: 'Reply', next: 'Rami’s message' },
+{ initials: 'LB', name: 'Lynn Boukhalil', heading: 'Plan ends in 3 days', detail: 'Lean & Strong · ends Saturday 28 November', action: 'Renew', next: 'Lynn’s renewal' },
+{ initials: 'KM', name: 'Karl Matar', heading: 'Missed 2 workouts', detail: 'Last trained Friday 20 November', action: 'Message', next: 'Karl’s missed workouts' }
+];
+var rows = queue.slice(queue.length - need);
+var names = { clients: 'Clients', training: 'Training', nutrition: 'Nutrition', 'check-ins': 'Check-ins', messages: 'Messages', products: 'Products', team: 'Team', settings: 'Settings' };
+var counts = { 'check-ins': need > 0 ? 2 : 0, messages: unread };
+var plan = [
+{ label: 'Coaching', places: ['clients', 'training', 'nutrition'] },
+{ label: 'Operations', places: ['check-ins', 'messages'] },
+{ label: 'Business', places: ['products', 'team', 'settings'] }
+];
+var y = 0;
+var barY = 0;
+var groups = plan.map(function (group, gi) {
+if (gi > 0) y += 16;
+y += 22;
+var places = group.places.map(function (key, pi) {
+if (pi > 0) y += 2;
+if (key === current) barY = y + 8;
+y += 38;
+var count = counts[key] || 0;
+var isCurrent = key === current;
+return {
+name: names[key],
+count: count,
+hasCount: count > 0,
+chipOpen: open && count > 0,
+dotFolded: !open && count > 0,
+showTag: !open && hover === key,
+isClients: key === 'clients',
+isTraining: key === 'training',
+isNutrition: key === 'nutrition',
+isCheckins: key === 'check-ins',
+isMessages: key === 'messages',
+isProducts: key === 'products',
+isTeam: key === 'team',
+isSettings: key === 'settings',
+ariaCurrent: isCurrent ? 'page' : 'false',
+bg: isCurrent ? 'rgba(217, 237, 148, 0.12)' : 'transparent',
+color: isCurrent ? '#ffffff' : '#dae0de',
+pick: function () { self.setState({ current: key }); },
+enter: function () { self.setState({ hover: key }); }
+};
+});
+return { label: group.label, places: places };
+});
+return {
+accent: accent,
+colW: (dockW + pad * 2) + 'px',
+colPad: pad + 'px',
+dockBg: dockBg,
+dockRadius: floating ? '24px' : '0px',
+dockShadow: floating ? '0 18px 40px rgba(12, 30, 25, 0.22)' : 'none',
+textMax: open ? '170px' : '0px',
+textOpacity: open ? '1' : '0',
+ruleOpacity: open ? '0' : '1',
+plateJustify: open ? 'flex-start' : 'center',
+plateSize: open ? '60px' : '44px',
+idMargin: open ? '16px' : '20px',
+hasNeed: need > 0,
+allClear: need === 0,
+need: need,
+plateTitle: need === 0 ? 'All clear' : need === 1 ? '1 client needs you' : need + ' clients need you',
+plateNext: need === 0 ? 'Nobody is waiting on you' : 'Next: ' + rows[0].next,
+plateLabel: need === 0 ? 'Today: all clear' : 'Today: ' + need + (need === 1 ? ' client needs you' : ' clients need you'),
+listTitle: need === 0 ? 'All clear' : need === 1 ? '1 client needs you today' : need + ' clients need you today',
+rows: rows,
+groups: groups,
+barTransform: 'translateY(' + barY + 'px)',
+chevronTurn: open ? 'rotate(0deg)' : 'rotate(180deg)',
+foldLabel: open ? 'Fold the sidebar' : 'Open the sidebar',
+openWord: open ? 'true' : 'false',
+pressPlate: function () {
+self.setState({ needFor: needTweak, need: need > 0 ? need - 1 : needTweak });
+},
+toggle: function () {
+self.setState({ openFor: sidebar, open: !open, hover: null });
+},
+leave: function () {
+self.setState({ hover: null });
+}
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1032,7 +1032,7 @@ unit economics are known and exercised.
 ## Frontend redesign track
 
 Replaced on 2026-09-28 by [UI-REDESIGN-PLAN.md](UI-REDESIGN-PLAN.md), the only UI/UX plan (phases
-R0-R6 then, R7 since 2026-11-24). History up to then: the design-system foundation and coach shell (2026-09-22), the public
+R0-R6 then, R7 since 2026-11-24, R9, the coach's dock, since 2026-11-25). History up to then: the design-system foundation and coach shell (2026-09-22), the public
 homepage (2026-09-24), the signed-out screens and the Step 3 screens (2026-09-25). None of it
 changed an API, schema or domain rule. The Figma file is retired as a source of truth.
 
