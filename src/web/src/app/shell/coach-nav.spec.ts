@@ -259,6 +259,163 @@ describe('coach navigation', () => {
   });
 });
 
+/**
+ * The places drawn and the current mark (UI plan R9.1b, §5 C0 "The places, drawn", "The current
+ * mark"). jsdom lays nothing out, so the rows' boxes are given: the list's top at 100 px and each row
+ * 38 px tall, 40 px apart.
+ */
+describe('coach navigation on the dock', () => {
+  const LIST_TOP = 100;
+  const ROW_STEP = 40;
+  const ROW_HEIGHT = 38;
+  let rowHeight = ROW_HEIGHT;
+
+  beforeEach(() => {
+    rowHeight = ROW_HEIGHT;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const rows = Array.from(this.closest('nav')?.querySelectorAll<HTMLElement>('a.item') ?? []);
+      const index = rows.indexOf(this);
+      const top = this.matches('nav.coach-nav')
+        ? LIST_TOP
+        : index >= 0
+          ? LIST_TOP + index * ROW_STEP
+          : 0;
+      const height = index >= 0 ? rowHeight : 0;
+      return DOMRect.fromRect({ x: 0, y: top, width: 200, height });
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  const mark = (host: HTMLElement) => host.querySelector<HTMLElement>('.mark');
+  /** Where the mark stands beside the row of `key`: centred on it. */
+  const beside = (host: HTMLElement, key: string) => {
+    const rows = Array.from(host.querySelectorAll('a.item'));
+    const index = rows.findIndex((row) => row.getAttribute('data-destination') === key);
+    expect(index).toBeGreaterThanOrEqual(0);
+    return `translateY(${index * ROW_STEP + (ROW_HEIGHT - 22) / 2}px)`;
+  };
+
+  it('draws every place in its own drawing, with an accent part, and no icon', async () => {
+    const { host, links } = await render({ owner: true });
+
+    expect(host.querySelector('app-icon')).toBeNull();
+    const drawings = links().map((link) => link.querySelector('svg.drawing'));
+    expect(drawings.map((drawing) => drawing?.getAttribute('data-drawing'))).toEqual(
+      links().map((link) => link.getAttribute('data-destination')),
+    );
+    for (const drawing of drawings) {
+      expect(drawing?.getAttribute('aria-hidden')).toBe('true');
+      expect(drawing?.getAttribute('viewBox')).toBe('0 0 24 24');
+      expect(drawing?.querySelector('.acc-fill, .acc-line')).not.toBeNull();
+    }
+    // Nine places, nine pictures: none borrows another's.
+    expect(new Set(drawings.map((drawing) => drawing?.innerHTML)).size).toBe(9);
+  });
+
+  it('draws Today as a ring with an accent arc until it becomes the plate', async () => {
+    const { host } = await render({ owner: true });
+
+    const today = host.querySelector('a[data-destination="overview"] svg.drawing');
+    expect(today?.querySelector('circle[r="8.6"]')).not.toBeNull();
+    expect(today?.querySelector('path.acc-line')).not.toBeNull();
+  });
+
+  it('draws a coach’s eight places, Settings among them and no Team', async () => {
+    const { host } = await render({ owner: false });
+
+    const keys = Array.from(host.querySelectorAll('svg.drawing')).map((drawing) =>
+      drawing.getAttribute('data-drawing'),
+    );
+    expect(keys).toEqual([
+      'overview',
+      'clients',
+      'training',
+      'nutrition',
+      'check-ins',
+      'messages',
+      'products',
+      'settings',
+    ]);
+  });
+
+  it('stands the mark beside the current page’s row', async () => {
+    const { host, go } = await render({ owner: true });
+    await go('/clients');
+
+    expect(mark(host)?.getAttribute('aria-hidden')).toBe('true');
+    expect(mark(host)?.style.transform).toBe(beside(host, 'clients'));
+  });
+
+  it('stands the mark beside a section’s row on another page of it', async () => {
+    const { host, go } = await render({ owner: true });
+    await go('/training/exercises');
+
+    expect(mark(host)?.style.transform).toBe(beside(host, 'training'));
+  });
+
+  it('moves the same mark when a navigation ends, so it slides rather than reappears', async () => {
+    const { host, go } = await render({ owner: true });
+    await go('/clients');
+    const first = mark(host);
+
+    await go('/messages');
+
+    expect(mark(host)).toBe(first);
+    expect(first?.style.transform).toBe(beside(host, 'messages'));
+  });
+
+  it('draws no mark where no row is current, and draws it in place on coming back', async () => {
+    const { host, go } = await render({ owner: true });
+    await go('/clients');
+    const before = mark(host);
+
+    await go('/notifications');
+    expect(mark(host)).toBeNull();
+
+    await go('/products');
+    expect(mark(host)).not.toBe(before);
+    expect(mark(host)?.style.transform).toBe(beside(host, 'products'));
+  });
+
+  it('stands the mark beside the owner’s Team on the Team page, and beside Settings on Billing', async () => {
+    const { host, go } = await render({ owner: true });
+
+    await go('/team');
+    expect(mark(host)?.style.transform).toBe(beside(host, 'team'));
+
+    await go('/billing');
+    expect(mark(host)?.style.transform).toBe(beside(host, 'settings'));
+  });
+
+  it('stands the mark beside a coach’s Settings on the Team page they read from it', async () => {
+    const { host, go } = await render({ owner: false });
+
+    await go('/team');
+    expect(mark(host)?.style.transform).toBe(beside(host, 'settings'));
+  });
+
+  it('beside Today on the root page', async () => {
+    const { host, go } = await render({ owner: true });
+    await go('/');
+
+    expect(mark(host)?.style.transform).toBe(beside(host, 'overview'));
+  });
+
+  it('draws no mark while the rows are not laid out, as on a phone where the dock is hidden', async () => {
+    rowHeight = 0;
+    const { host, go } = await render({ owner: true });
+    await go('/clients');
+
+    expect(mark(host)).toBeNull();
+  });
+});
+
 describe('destination state', () => {
   const training = COACH_NAVIGATION[0].destinations[2];
   const overview = COACH_NAVIGATION[0].destinations[0];

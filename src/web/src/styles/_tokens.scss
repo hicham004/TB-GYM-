@@ -70,6 +70,9 @@ $light-line: #d9dfd1;
   --tb-warm-soft: #fbe6d4;
   --tb-shadow-card: 0 1px 2px rgb(24 45 39 / 6%), 0 1px 1px rgb(24 45 39 / 4%);
   --tb-shadow-overlay: 0 12px 32px -12px rgb(24 45 39 / 24%), 0 2px 6px rgb(24 45 39 / 6%);
+  // The coach's floating dock (UI plan §5 C0): a soft shadow on the light page, no hairline.
+  --tb-coach-dock-edge: transparent;
+  --tb-coach-dock-shadow: 0 18px 40px rgb(12 30 25 / 22%);
   --tb-check-mark: #{check-mark('fff')};
   --tb-check-mark-disabled: #{check-mark('7b8a81')};
   --tb-select-chevron: #{chevron('182d27')};
@@ -106,6 +109,10 @@ $light-line: #d9dfd1;
   --tb-warm-soft: #3a261a;
   --tb-shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
   --tb-shadow-overlay: 0 16px 40px -12px rgb(0 0 0 / 70%), 0 2px 6px rgb(0 0 0 / 40%);
+  // On the dark page the night ground is about as dark as the page: the client dock's hairline shows
+  // its edge, and a shadow would not show.
+  --tb-coach-dock-edge: color-mix(in srgb, var(--tb-on-brand-muted) 28%, transparent);
+  --tb-coach-dock-shadow: none;
   --tb-check-mark: #{check-mark('11201b')};
   --tb-check-mark-disabled: #{check-mark('687871')};
   --tb-select-chevron: #{chevron('e8eee9')};

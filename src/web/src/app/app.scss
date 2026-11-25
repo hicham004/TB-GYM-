@@ -53,15 +53,21 @@ main[data-mode] {
 
 // The frame of the shell this device last drew (shell/launch-shell.ts), empty, while the session is
 // checked: the coach's sidebar and top bar, or the client's tabs, in the shell's own places and
-// colours, so the shell and the page arrive where the frame was (audit UIQ-5).
+// colours, so the shell and the page arrive where the frame was (audit UIQ-5). The sidebar's frame is
+// the coach's floating dock's ground (UI plan R9.1b; shell/coach-shell.scss): 12 px in, night, radius 24.
 .frame-sidebar {
   align-self: start;
-  background-color: var(--tb-brand);
-  block-size: 100dvh;
+  background-color: var(--tb-night);
+  block-size: calc(100dvh - 24px);
+  border: 1px solid var(--tb-coach-dock-edge);
+  border-radius: 24px;
+  box-shadow: var(--tb-coach-dock-shadow);
+  box-sizing: border-box;
   grid-column: 1;
   grid-row: 1 / span 2;
   inline-size: max(232px, 14.5rem);
-  inset-block-start: 0;
+  inset-block-start: 12px;
+  margin: 12px;
   position: sticky;
 }
 
@@ -219,6 +225,19 @@ main[data-mode] {
     overflow: hidden;
     position: absolute;
     white-space: nowrap;
+  }
+}
+
+// As the dock: its edge where fills are dropped, and nothing on paper.
+@media (forced-colors: active) {
+  .frame-sidebar {
+    border-color: CanvasText;
+  }
+}
+
+@media print {
+  .frame-sidebar {
+    display: none;
   }
 }
 

@@ -77,12 +77,25 @@ test('stands the sidebar’s and top bar’s empty frame in while the file arriv
   await expect(sidebar).toHaveAttribute('aria-hidden', 'true');
   await expect(bar).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('app-coach-shell')).toHaveCount(0);
-  // In the shell's places: the sidebar's column at the window's inline start, the bar beside it.
+  // In the shell's places: the dock's ground 12 px in from the window's inline start, top and foot
+  // (UI plan R9.1b), the bar 12 px beside it.
   const sidebarBox = (await sidebar.boundingBox())!;
   const barBox = (await bar.boundingBox())!;
-  expect(sidebarBox.x).toBe(0);
-  expect(sidebarBox.height).toBe(900);
-  expect(barBox.x).toBeCloseTo(sidebarBox.width, 0);
+  expect(sidebarBox.x).toBe(12);
+  expect(sidebarBox.y).toBe(12);
+  expect(sidebarBox.height).toBe(900 - 24);
+  expect(barBox.x).toBeCloseTo(sidebarBox.x + sidebarBox.width + 12, 0);
+  expect(
+    await sidebar.evaluate((frame) => {
+      const style = getComputedStyle(frame);
+      const night = getComputedStyle(document.documentElement).getPropertyValue('--tb-night');
+      const probe = document.createElement('canvas').getContext('2d')!;
+      probe.fillStyle = night.trim();
+      const want = probe.fillStyle;
+      probe.fillStyle = style.backgroundColor;
+      return { radius: style.borderTopLeftRadius, night: probe.fillStyle === want };
+    }),
+  ).toEqual({ radius: '24px', night: true });
   expect(barBox.height).toBeGreaterThanOrEqual(64);
   // A sticky part of a page (the chat thread's header) reads the bar's height from the frame already.
   await expect.poll(() => topbarHeight(page)).toBeCloseTo(barBox.height, 0);
@@ -90,6 +103,9 @@ test('stands the sidebar’s and top bar’s empty frame in while the file arriv
   release();
   await expect(page.locator('app-coach-shell .sidebar')).toBeVisible();
   await expect(page.locator('.frame-sidebar, .frame-topbar')).toHaveCount(0);
+  // The dock arrives where its ground stood.
+  const dockBox = (await page.locator('app-coach-shell .sidebar').boundingBox())!;
+  expect(dockBox).toEqual(sidebarBox);
   await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
   await expect(page.locator('app-coach-shell .topbar')).toBeVisible();
   // The shell's bar arrives where its frame stood, as tall, and publishes its height.

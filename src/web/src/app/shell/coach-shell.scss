@@ -5,24 +5,33 @@
 }
 
 // ----------------------------------------------------------------------------------------------
-// Sidebar: brand and identity fixed, only the navigation region scrolls
+// The laptop dock (UI plan §5 C0, "The laptop dock"; the frame docs/design/r9-coach-sidebar.dc.html):
+// the sidebar floats 12 px in from the window's inline-start, top and bottom edges, a night ground in
+// every coaching space and in both modes, as the client's dock is; the space's own colour stays in its
+// tile and its accent. A hairline shows its edge in dark mode, a soft shadow in light
+// (--tb-coach-dock-edge, --tb-coach-dock-shadow). Brand and identity stay put; only the places scroll.
 // ----------------------------------------------------------------------------------------------
 
 .sidebar {
   align-self: start;
-  background-color: var(--tb-brand);
-  block-size: 100dvh;
+  background-color: var(--tb-night);
+  block-size: calc(100dvh - 24px);
+  border: 1px solid var(--tb-coach-dock-edge);
+  border-radius: 24px;
+  box-shadow: var(--tb-coach-dock-shadow);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--space-24);
+  gap: 22px;
   grid-column: 1;
   grid-row: 1 / span 2;
-  inset-block-start: 0;
-  // 232px at the default text size (Figma); grows with a larger browser text setting so the
+  inset-block-start: 12px;
+  // 232px at the default text size (the frame's); grows with a larger browser text setting so the
   // one-line labels do not all truncate at 200% text.
   inline-size: max(232px, 14.5rem);
-  padding-block: var(--space-24);
+  // 12 px from the window and 12 px to the page's column.
+  margin: 12px;
+  padding-block: 17px 15px;
   position: sticky;
 }
 
@@ -31,7 +40,8 @@
   display: flex;
   flex: none;
   gap: var(--space-12);
-  padding-inline: var(--space-24);
+  // The frame's 18 px from the dock's edge, inside its 1 px hairline.
+  padding-inline: 17px;
 }
 
 .brand-mark {
@@ -91,10 +101,12 @@
   text-transform: none;
 }
 
-// Brand to first group is 32px in Figma: the sidebar's 24px gap plus 8px here. The region spans
-// the full sidebar width with 24px inline and 8px end padding, so a row's 5px focus ring (2px gap
-// + 3px ring) is never clipped by the scroll edge.
+// The region spans the dock's full width with 8 px inline padding (7 inside the hairline) and 8 px at
+// its ends, so a row's 5px focus ring (2px gap + 3px ring) is never clipped by the scroll edge. It
+// publishes that padding to the places (--coach-nav-inset), whose current mark stands on the dock's edge.
 .sidebar-nav {
+  --coach-nav-inset: 7px;
+
   // Where the rows must still scroll, a thin bar drawn for the dark green, never the browser's light
   // one (critique B2b); its gutter is kept, so the rows never narrow when it appears.
   color-scheme: dark;
@@ -103,7 +115,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding-block: var(--space-8);
-  padding-inline: var(--space-24);
+  padding-inline: var(--coach-nav-inset);
   scroll-padding-block: var(--space-8);
   scrollbar-color: var(--tb-on-brand-muted) transparent;
   scrollbar-gutter: stable;
@@ -116,7 +128,7 @@
 @media (max-height: 760px) {
   .sidebar {
     gap: var(--space-16);
-    padding-block: var(--space-16);
+    padding-block: 15px;
   }
 
   // One line, so a long name ends in an ellipsis rather than pushing the rows down.
@@ -129,12 +141,12 @@
 
 .identity {
   align-items: center;
-  border-block-start: 1px solid rgb(255 255 255 / 14%);
+  border-block-start: 1px solid rgb(255 255 255 / 12%);
   display: flex;
   flex: none;
   gap: var(--space-12);
-  margin-inline: var(--space-24);
-  padding-block-start: var(--space-16);
+  margin-inline: 15px;
+  padding-block-start: 14px;
 }
 
 .identity-copy {
@@ -236,6 +248,20 @@
 // ----------------------------------------------------------------------------------------------
 
 @media (max-width: 1023.98px) {
+  .sidebar {
+    display: none;
+  }
+}
+
+// Where fills and shadows are dropped, the dock's edge stays.
+@media (forced-colors: active) {
+  .sidebar {
+    border-color: CanvasText;
+  }
+}
+
+// The dock is not printed; the page's column takes the paper's width.
+@media print {
   .sidebar {
     display: none;
   }

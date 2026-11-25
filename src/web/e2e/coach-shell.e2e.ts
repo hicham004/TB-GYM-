@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
+import { contrast } from '../src/app/core/theme/color';
 import { COACH_NOW, emptyCoachTodayView } from '../src/testing/coach-today-fixtures';
 import {
   COACH_MEMBERSHIP,
@@ -10,6 +11,7 @@ import {
   mockSession,
   NO_WEBSITE_SETTINGS,
   OWNER_MEMBERSHIP,
+  pastTheEdge,
   SIGNED_IN_USER,
   test,
   useRtl,
@@ -613,4 +615,380 @@ for (const [width, height] of SIZES) {
     expect(starts[0]).toBeGreaterThan((await menu.boundingBox())!.x + 128);
     await page.screenshot({ path: testInfo.outputPath(`n2-account-menu-rtl-${width}.png`) });
   });
+}
+
+// ---- The laptop dock (UI plan R9.1b, §5 C0 "The laptop dock", "The places, drawn", "The current mark") ----
+
+/** The dock's box, its look and the page's column beside it, as the browser lays them out. */
+async function dockGeometry(page: Page) {
+  return page.evaluate(() => {
+    const dock = document.querySelector<HTMLElement>('app-coach-shell .sidebar')!;
+    const box = dock.getBoundingClientRect();
+    const style = getComputedStyle(dock);
+    const bar = document.querySelector('header.topbar')!.getBoundingClientRect();
+    const main = document.querySelector('main')!.getBoundingClientRect();
+    const root = getComputedStyle(document.documentElement);
+    const toHex = (value: string) => {
+      const canvas = document.createElement('canvas').getContext('2d')!;
+      canvas.fillStyle = value;
+      return canvas.fillStyle;
+    };
+    return {
+      left: box.left,
+      right: box.right,
+      top: box.top,
+      bottom: box.bottom,
+      width: box.width,
+      radius: style.borderTopLeftRadius,
+      ground: toHex(style.backgroundColor),
+      night: toHex(root.getPropertyValue('--tb-night').trim()),
+      edgeWidth: style.borderTopWidth,
+      edge: style.borderTopColor,
+      shadow: style.boxShadow,
+      barLeft: bar.left,
+      barRight: bar.right,
+      mainLeft: main.left,
+      mainRight: main.right,
+    };
+  });
+}
+
+/** The current mark and the current row, centre to centre, and the mark's place on the dock's edge. */
+async function markAndRow(page: Page) {
+  return page.evaluate(() => {
+    const dock = document.querySelector<HTMLElement>('app-coach-shell .sidebar')!;
+    const mark = dock.querySelector<HTMLElement>('.mark');
+    const row = dock.querySelector<HTMLElement>('a.item[aria-current]');
+    if (mark === null || row === null) return null;
+    const m = mark.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    const d = dock.getBoundingClientRect();
+    return {
+      row: row.dataset['destination'],
+      markCentre: m.top + m.height / 2,
+      rowCentre: r.top + r.height / 2,
+      width: m.width,
+      height: m.height,
+      // From the dock's inline-start edge, inside its 1 px hairline.
+      fromStart:
+        document.documentElement.dir === 'rtl' ? d.right - 1 - m.right : m.left - d.left - 1,
+      transition: getComputedStyle(mark).transitionDuration,
+      moving: mark.getAnimations().length,
+    };
+  });
+}
+
+/** How far the mark's centre is from the current row's; Infinity while there is no mark. */
+async function markDistance(page: Page): Promise<number> {
+  const at = await markAndRow(page);
+  return at === null ? Infinity : Math.abs(at.markCentre - at.rowCentre);
+}
+
+for (const width of [1024, 1280, 1440]) {
+  test(`at ${width} px the sidebar is the floating night dock, 12 px in, with the page’s column beside it`, async ({
+    page,
+  }) => {
+    await openShell(page, { width, height: 800, unreadMessages: 2 });
+
+    const dock = await dockGeometry(page);
+    expect(dock.left).toBe(12);
+    expect(dock.top).toBe(12);
+    expect(dock.bottom).toBe(800 - 12);
+    expect(dock.width).toBe(232);
+    expect(dock.radius).toBe('24px');
+    // Night in every coaching space, the space's own colour kept for its tile and its accent.
+    expect(dock.ground).toBe(dock.night);
+    // Light mode: a soft shadow, no hairline.
+    expect(dock.shadow).not.toBe('none');
+    expect(dock.edge).toBe('rgba(0, 0, 0, 0)');
+    // The top bar and the page start 12 px after the dock and run to the window's end.
+    expect(dock.barLeft).toBeCloseTo(dock.right + 12, 0);
+    expect(dock.mainLeft).toBeCloseTo(dock.right + 12, 0);
+    expect(dock.barRight).toBeCloseTo(width, 0);
+    expect(dock.mainRight).toBeCloseTo(width, 0);
+    await expectNoHorizontalOverflow(page);
+
+    const scan = await new AxeBuilder({ page })
+      .include('app-coach-shell')
+      .withTags(AXE_TAGS)
+      .analyze();
+    expect(
+      scan.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
+    ).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`dock-${width}.png`) });
+
+    // The dock stays where it floats while a long page scrolls under the top bar.
+    await page.locator('main').evaluate((main) => (main.style.minBlockSize = '3000px'));
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    expect((await dockGeometry(page)).top).toBe(12);
+  });
+}
+
+test('in dark mode the dock shows its edge by a hairline, not a shadow', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openShell(page, { width: 1280, height: 800 });
+
+  const dock = await dockGeometry(page);
+  expect(dock.ground).toBe(dock.night);
+  expect(dock.shadow).toBe('none');
+  expect(dock.edgeWidth).toBe('1px');
+  expect(dock.edge).not.toBe('rgba(0, 0, 0, 0)');
+  await page.screenshot({ path: test.info().outputPath('dock-1280-dark.png') });
+});
+
+test('the dock draws every place at 24 px, with no icon of the old sidebar', async ({ page }) => {
+  await openShell(page, { width: 1280, height: 800 });
+
+  const drawings = page.locator('.sidebar a.item svg.drawing');
+  await expect(drawings).toHaveCount(9);
+  expect(
+    await drawings.evaluateAll((all) => all.map((svg) => svg.getAttribute('data-drawing'))),
+  ).toEqual([
+    'overview',
+    'clients',
+    'training',
+    'nutrition',
+    'check-ins',
+    'messages',
+    'products',
+    'team',
+    'settings',
+  ]);
+  await expect(page.locator('.sidebar app-icon')).toHaveCount(0);
+  const sizes = await drawings.evaluateAll((all) =>
+    all.map((svg) => {
+      const box = svg.getBoundingClientRect();
+      return `${box.width}x${box.height}`;
+    }),
+  );
+  expect(new Set(sizes)).toEqual(new Set(['24x24']));
+});
+
+test.describe('the current mark', () => {
+  // The pages behind the rows are not what this checks: their reads answer 404, as the mock does.
+  test.use({ allowedConsoleErrors: { patterns: [/status of 404/] } });
+
+  async function follow(page: Page, key: string) {
+    const row = page.locator(`.sidebar a.item[data-destination="${key}"]`);
+    await row.click();
+    await expect(row).toHaveAttribute('aria-current', /page|true/);
+  }
+
+  test('stands beside the current row after each navigation, and jumps under reduced motion', async ({
+    page,
+  }) => {
+    await openShell(page, { width: 1440, height: 900 });
+    await expect(page.locator('.sidebar a.item[data-destination="overview"]')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+
+    for (const key of ['clients', 'check-ins', 'messages', 'settings', 'overview']) {
+      await follow(page, key);
+      const at = await markAndRow(page);
+      expect(at?.row).toBe(key);
+      // Reduced motion: no transition, so it is beside the row as soon as the navigation ends.
+      expect(at!.transition).toBe('0s');
+      expect(at!.moving).toBe(0);
+      expect(Math.abs(at!.markCentre - at!.rowCentre)).toBeLessThanOrEqual(1);
+      expect({ width: at!.width, height: at!.height }).toEqual({ width: 3, height: 22 });
+      expect(at!.fromStart).toBeCloseTo(0, 0);
+    }
+  });
+
+  test('stands beside a section’s row on another of its pages, and goes where no row is current', async ({
+    page,
+  }) => {
+    await openShell(page, { width: 1440, height: 900 });
+    await page.goto('/training/exercises');
+    await expect(page.locator('.sidebar a.item[data-destination="training"]')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+    expect((await markAndRow(page))?.row).toBe('training');
+
+    await page.goto('/notifications');
+    await expect(page.locator('.sidebar a.item[aria-current]')).toHaveCount(0);
+    await expect(page.locator('.sidebar .mark')).toHaveCount(0);
+  });
+
+  test('with motion, the same mark slides to the new row over 300 ms', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openShell(page, { width: 1440, height: 900 });
+    const mark = page.locator('.sidebar .mark');
+    await expect(mark).toHaveCount(1);
+    expect(await mark.evaluate((element) => getComputedStyle(element).transitionDuration)).toBe(
+      '0.3s',
+    );
+    expect(
+      await mark.evaluate((element) => getComputedStyle(element).transitionTimingFunction),
+    ).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
+
+    // The mark is tagged, so its being the same element after the navigation can be seen.
+    await mark.evaluate((element) => element.setAttribute('data-seen', ''));
+    const slides = page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const element = document.querySelector('.sidebar .mark')!;
+          element.addEventListener('transitionrun', (event) =>
+            resolve((event as TransitionEvent).propertyName),
+          );
+        }),
+    );
+    await follow(page, 'messages');
+    expect(await slides).toBe('transform');
+    await expect(page.locator('.sidebar .mark[data-seen]')).toHaveCount(1);
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+  });
+
+  test('keeps its place on the edge in right to left, and beside its row at 200% text', async ({
+    page,
+  }) => {
+    await openShell(page, { width: 1440, height: 900, rtl: true });
+    await follow(page, 'clients');
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+    expect((await markAndRow(page))!.fromStart).toBeCloseTo(0, 0);
+    const dock = await dockGeometry(page);
+    expect(dock.right).toBe(1440 - 12);
+    expect(dock.barRight).toBeCloseTo(dock.left - 12, 0);
+    await page.screenshot({ path: test.info().outputPath('dock-1440-rtl.png') });
+
+    await page.evaluate(() => {
+      document.documentElement.dir = 'ltr';
+      document.documentElement.style.fontSize = '32px';
+    });
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+    expect((await markAndRow(page))!.row).toBe('clients');
+    await expectNoHorizontalOverflow(page);
+    expect(await pastTheEdge(page, 'app-coach-shell .sidebar a.item')).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath('dock-1440-200.png') });
+  });
+});
+
+test('forced colours keep the dock’s edge, the current row and the mark', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openShell(page, { width: 1280, height: 800 });
+  await expect(page.locator('.sidebar .mark')).toHaveCount(1);
+
+  const look = await page.evaluate(() => {
+    const dock = document.querySelector<HTMLElement>('app-coach-shell .sidebar')!;
+    const current = dock.querySelector<HTMLElement>('a.item[aria-current]')!;
+    return {
+      edge: getComputedStyle(dock).borderTopWidth,
+      edgeColour: getComputedStyle(dock).borderTopColor,
+      mark: getComputedStyle(dock.querySelector('.mark')!).backgroundColor,
+      current: getComputedStyle(current).backgroundColor,
+    };
+  });
+  expect(look.edge).toBe('1px');
+  expect(look.edgeColour).not.toBe('rgba(0, 0, 0, 0)');
+  expect(look.mark).not.toBe('rgba(0, 0, 0, 0)');
+  expect(look.current).not.toBe('rgba(0, 0, 0, 0)');
+  await page.screenshot({ path: test.info().outputPath('dock-forced-colours.png') });
+});
+
+test('the dock is not printed, and the page takes the paper’s width', async ({ page }) => {
+  await openShell(page, { width: 1280, height: 800 });
+  await page.emulateMedia({ media: 'print' });
+
+  await expect(page.locator('app-coach-shell .sidebar')).toBeHidden();
+  expect((await page.locator('main').boundingBox())!.x).toBe(0);
+});
+
+/**
+ * The dock's pairs, measured, since axe judges no marks: the labels 4.5:1 on the night ground and the
+ * current label on its faint accent ground, and the mark, the drawings' accent parts and the focus ring
+ * 3:1, for the four looks and two own-colour brands (the worst pair there is, and black with white), in
+ * light and dark, as client-dock.e2e.ts measures the client's.
+ */
+const DOCK_BRANDS = [
+  { name: 'forest', brandColor: '#153d33', accentColor: '#d9ed94', kept: true },
+  { name: 'navy', brandColor: '#15233f', accentColor: '#ffb48c', kept: true },
+  { name: 'charcoal', brandColor: '#221b18', accentColor: '#ff8a4c', kept: true },
+  { name: 'plum', brandColor: '#36203a', accentColor: '#f3b4d1', kept: true },
+  // Moved toward legibility by brandTokens, so its drawn colours are not the ones asked for.
+  { name: 'own #425f55 with #f90398', brandColor: '#425f55', accentColor: '#f90398', kept: false },
+  { name: 'own #000000 with #ffffff', brandColor: '#000000', accentColor: '#ffffff', kept: true },
+];
+
+for (const brand of DOCK_BRANDS) {
+  for (const mode of ['light', 'dark'] as const) {
+    test(`${brand.name} ${mode}: the dock’s labels and marks keep their contrast on its night`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: mode });
+      await openShell(page, {
+        width: 1280,
+        height: 800,
+        unreadMessages: 1,
+        memberships: [
+          { ...OWNER_MEMBERSHIP, brandColor: brand.brandColor, accentColor: brand.accentColor },
+        ],
+      });
+      await expect(page.locator('.sidebar .mark')).toHaveCount(1);
+      // The space's own colours are drawn on the page.
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            getComputedStyle(document.documentElement).getPropertyValue('--tb-accent').trim(),
+          ),
+        )
+        .toEqual(brand.kept ? brand.accentColor : expect.not.stringMatching(/^#d9ed94$/));
+      await page.locator('.sidebar a.item[data-destination="clients"]').focus();
+      const colours = await page.evaluate(() => {
+        const dock = document.querySelector<HTMLElement>('app-coach-shell .sidebar')!;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext('2d', { willReadFrequently: true })!;
+        // A colour over others, as the eye sees it: painted, then read back.
+        const over = (...layers: string[]) => {
+          for (const layer of layers) {
+            context.fillStyle = layer;
+            context.fillRect(0, 0, 1, 1);
+          }
+          const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+          return `#${[r, g, b].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+        };
+        const style = (selector: string) => getComputedStyle(dock.querySelector(selector)!);
+        const ground = over(getComputedStyle(dock).backgroundColor);
+        const current = dock.querySelector<HTMLElement>('a.item[aria-current]')!;
+        return {
+          ground,
+          label: over(style('a.item:not([aria-current]) .label').color),
+          heading: over(style('.group-label').color),
+          brandName: over(style('.brand-name').color),
+          identityRole: over(style('.identity-role').color),
+          currentGround: over(ground, getComputedStyle(current).backgroundColor),
+          currentLabel: over(getComputedStyle(current).color),
+          mark: over(style('.mark').backgroundColor),
+          accentPart: over(style('a.item:not([aria-current]) .acc-fill').fill),
+          ring: over(getComputedStyle(document.activeElement!).outlineColor),
+          chip: over(style('.count').backgroundColor),
+          chipText: over(style('.count').color),
+        };
+      });
+      expect.soft(contrast(colours.ground, colours.label), 'label').toBeGreaterThanOrEqual(4.5);
+      expect.soft(contrast(colours.ground, colours.heading), 'heading').toBeGreaterThanOrEqual(4.5);
+      expect.soft(contrast(colours.ground, colours.brandName), 'name').toBeGreaterThanOrEqual(4.5);
+      expect
+        .soft(contrast(colours.ground, colours.identityRole), 'role')
+        .toBeGreaterThanOrEqual(4.5);
+      expect
+        .soft(contrast(colours.currentGround, colours.currentLabel), 'current label')
+        .toBeGreaterThanOrEqual(4.5);
+      expect.soft(contrast(colours.chip, colours.chipText), 'chip').toBeGreaterThanOrEqual(4.5);
+      for (const [what, mark] of [
+        ['mark', colours.mark],
+        ['accent part', colours.accentPart],
+        ['focus ring', colours.ring],
+      ] as const) {
+        expect.soft(contrast(colours.ground, mark), what).toBeGreaterThanOrEqual(3);
+      }
+      expect
+        .soft(contrast(colours.currentGround, colours.accentPart), 'accent on the current ground')
+        .toBeGreaterThanOrEqual(3);
+    });
+  }
 }

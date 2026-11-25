@@ -38,7 +38,8 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
 
 /**
  * The coach and owner shell (Figma coach proof 15:2, Desktop Navigation v1 118:135): a 232px
- * sidebar with the locked navigation and the signed-in identity, and a top bar with the workspace,
+ * sidebar, floating as a night dock since UI plan R9.1b, with the locked navigation drawn place by
+ * place and the signed-in identity, and a top bar with the workspace,
  * notifications and account controls. Below 1024px the sidebar is replaced by a Menu button that
  * opens the same navigation in a modal dialog.
  *
