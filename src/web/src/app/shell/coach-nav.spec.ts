@@ -416,6 +416,283 @@ describe('coach navigation on the dock', () => {
   });
 });
 
+describe('coach navigation folded into the rail (R9.1c)', () => {
+  const ROW = { x: 20, top: 100, step: 40, width: 56, height: 38 };
+  let shift = 0;
+
+  beforeEach(() => {
+    shift = 0;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const rows = Array.from(this.closest('nav')?.querySelectorAll<HTMLElement>('a.item') ?? []);
+      const index = rows.indexOf(this);
+      if (index < 0) return DOMRect.fromRect({ x: 0, y: ROW.top + shift, width: 0, height: 0 });
+      return DOMRect.fromRect({
+        x: ROW.x,
+        y: ROW.top + shift + index * ROW.step,
+        width: ROW.width,
+        height: ROW.height,
+      });
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  async function folded(options: { owner?: boolean; unread?: number } = {}) {
+    const view = await render(options);
+    view.fixture.componentRef.setInput('folded', true);
+    await settle(view.fixture);
+    return view;
+  }
+
+  const row = (host: HTMLElement, key: string) =>
+    host.querySelector<HTMLElement>(`a.item[data-destination="${key}"]`)!;
+  const tag = (host: HTMLElement) => host.querySelector<HTMLElement>('.tag');
+  /** Where a row's tag stands: centred on the row, 16 px past its end. */
+  const placeOf = (key: string, index: number) => ({
+    key,
+    top: `${ROW.top + shift + index * ROW.step + ROW.height / 2}px`,
+    start: `${ROW.x + ROW.width + 16}px`,
+  });
+
+  function pointer(target: Element, type: 'mouseenter' | 'mouseleave', to: Element | null = null) {
+    target.dispatchEvent(new MouseEvent(type, { relatedTarget: to }));
+  }
+
+  /** The keyboard, or a press of the pointer, focusing a row (`:focus-visible` as the browser says). */
+  function focusBy(element: HTMLElement, keyboard: boolean) {
+    const matches = Element.prototype.matches;
+    const spy = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible' ? keyboard : matches.call(this, selector);
+    });
+    element.focus();
+    spy.mockRestore();
+  }
+
+  it('marks the list folded and keeps every name and heading in it for a screen reader', async () => {
+    const { host, labels } = await folded({ owner: true });
+
+    expect(host.querySelector('nav.coach-nav')?.classList).toContain('folded');
+    expect(labels()).toEqual([
+      'Today',
+      'Clients',
+      'Training',
+      'Nutrition',
+      'Check-ins',
+      'Messages',
+      'Products',
+      'Team',
+      'Settings',
+    ]);
+    // The headings stay headings; a rule is drawn for them, their words kept in a span to fade.
+    expect(
+      Array.from(host.querySelectorAll('h2.group-label > .group-name')).map((name) =>
+        name.textContent?.trim(),
+      ),
+    ).toEqual(['Coaching', 'Operations', 'Business']);
+  });
+
+  it('draws the unread count as a dot too, both hidden from a screen reader, the number in words', async () => {
+    const { host, fixture } = await render({ owner: true, unread: 3 });
+    const messages = () => row(host, 'messages');
+
+    // Drawn open and folded alike, so folding replays no tick; the stylesheet shows one of them.
+    expect(messages().querySelector('.count')?.textContent?.trim()).toBe('3');
+    expect(messages().querySelector('.dot')?.getAttribute('aria-hidden')).toBe('true');
+
+    fixture.componentRef.setInput('folded', true);
+    await settle(fixture);
+
+    expect(messages().querySelector('.dot')?.getAttribute('aria-hidden')).toBe('true');
+    expect(messages().querySelector('.count')?.getAttribute('aria-hidden')).toBe('true');
+    expect(messages().querySelector('.tb-visually-hidden')?.textContent?.trim()).toBe(
+      '3 unread messages',
+    );
+    expect(host.querySelectorAll('.dot')).toHaveLength(1);
+  });
+
+  it('draws no dot where nothing is unread', async () => {
+    const { host } = await folded({ owner: true, unread: 0 });
+
+    expect(host.querySelector('.dot')).toBeNull();
+  });
+
+  it('shows a place’s name in a tag beside its row while the pointer is on it', async () => {
+    const { host, fixture } = await folded({ owner: true });
+
+    pointer(row(host, 'clients'), 'mouseenter');
+    await settle(fixture);
+    const shown = tag(host)!;
+    expect(shown.textContent?.trim()).toBe('Clients');
+    expect(shown.getAttribute('aria-hidden')).toBe('true');
+    const at = placeOf('clients', 1);
+    expect(shown.style.top).toBe(at.top);
+    expect(shown.style.insetInlineStart).toBe(at.start);
+
+    pointer(row(host, 'clients'), 'mouseleave', document.body);
+    await settle(fixture);
+    expect(tag(host)).toBeNull();
+  });
+
+  it('keeps the tag while the pointer moves onto it, and lets it go from there', async () => {
+    const { host, fixture } = await folded({ owner: true });
+
+    pointer(row(host, 'training'), 'mouseenter');
+    await settle(fixture);
+    pointer(row(host, 'training'), 'mouseleave', tag(host));
+    await settle(fixture);
+    expect(tag(host)?.textContent?.trim()).toBe('Training');
+
+    pointer(tag(host)!, 'mouseleave', row(host, 'training'));
+    await settle(fixture);
+    expect(tag(host)).not.toBeNull();
+
+    pointer(tag(host)!, 'mouseleave', document.body);
+    await settle(fixture);
+    expect(tag(host)).toBeNull();
+  });
+
+  it('moves the tag to the next row the pointer reaches', async () => {
+    const { host, fixture } = await folded({ owner: true });
+
+    pointer(row(host, 'clients'), 'mouseenter');
+    pointer(row(host, 'clients'), 'mouseleave', row(host, 'training'));
+    pointer(row(host, 'training'), 'mouseenter');
+    await settle(fixture);
+
+    expect(host.querySelectorAll('.tag')).toHaveLength(1);
+    expect(tag(host)?.textContent?.trim()).toBe('Training');
+    expect(tag(host)?.style.top).toBe(placeOf('training', 2).top);
+  });
+
+  it('carries the unread count in Messages’ tag, as the open row’s chip', async () => {
+    const { host, fixture } = await folded({ owner: true, unread: 3 });
+
+    pointer(row(host, 'messages'), 'mouseenter');
+    await settle(fixture);
+
+    expect(tag(host)?.querySelector('.tag-count')?.textContent?.trim()).toBe('3');
+    expect(tag(host)?.firstChild?.textContent?.trim()).toBe('Messages');
+  });
+
+  it('shows the tag for the keyboard’s focus, and not for a press of the pointer', async () => {
+    const { host, fixture } = await folded({ owner: true });
+
+    focusBy(row(host, 'products'), false);
+    await settle(fixture);
+    expect(tag(host)).toBeNull();
+
+    focusBy(row(host, 'team'), true);
+    await settle(fixture);
+    expect(tag(host)?.textContent?.trim()).toBe('Team');
+    expect(tag(host)?.style.top).toBe(placeOf('team', 7).top);
+
+    row(host, 'team').blur();
+    await settle(fixture);
+    expect(tag(host)).toBeNull();
+  });
+
+  it('keeps the keyboard’s tag when the pointer passes over another row and leaves', async () => {
+    const { host, fixture } = await folded({ owner: true });
+
+    focusBy(row(host, 'settings'), true);
+    pointer(row(host, 'clients'), 'mouseenter');
+    await settle(fixture);
+    expect(tag(host)?.textContent?.trim()).toBe('Clients');
+
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? this === row(host, 'settings')
+        : matches.call(this, selector);
+    });
+    pointer(row(host, 'clients'), 'mouseleave', document.body);
+    await settle(fixture);
+
+    expect(tag(host)?.textContent?.trim()).toBe('Settings');
+  });
+
+  it('dismisses a tag on Escape where it stands, focus and pointer unmoved', async () => {
+    const { host, fixture } = await folded({ owner: true });
+    focusBy(row(host, 'nutrition'), true);
+    await settle(fixture);
+    expect(tag(host)).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(fixture);
+
+    expect(tag(host)).toBeNull();
+    expect(document.activeElement).toBe(row(host, 'nutrition'));
+  });
+
+  it('stands the tag on the row’s left in right to left', async () => {
+    const { host, fixture } = await folded({ owner: true });
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      configurable: true,
+      value: 1440,
+    });
+    row(host, 'clients').style.direction = 'rtl';
+
+    pointer(row(host, 'clients'), 'mouseenter');
+    await settle(fixture);
+
+    // From the window's right edge: past the row's left by the same 16 px.
+    expect(tag(host)?.style.insetInlineStart).toBe(`${1440 - ROW.x + 16}px`);
+    delete (document.documentElement as { clientWidth?: number }).clientWidth;
+  });
+
+  it('follows its row when the rail scrolls, and goes when the window changes size', async () => {
+    const { host, fixture } = await folded({ owner: true });
+    pointer(row(host, 'check-ins'), 'mouseenter');
+    await settle(fixture);
+    expect(tag(host)?.style.top).toBe(placeOf('check-ins', 4).top);
+
+    shift = -30;
+    host.dispatchEvent(new Event('scroll'));
+    await settle(fixture);
+    expect(tag(host)?.style.top).toBe(placeOf('check-ins', 4).top);
+
+    window.dispatchEvent(new Event('resize'));
+    await settle(fixture);
+    expect(tag(host)).toBeNull();
+  });
+
+  it('shows no tag while the dock is open', async () => {
+    const { host, fixture } = await render({ owner: true });
+
+    pointer(row(host, 'clients'), 'mouseenter');
+    focusBy(row(host, 'training'), true);
+    await settle(fixture);
+
+    expect(tag(host)).toBeNull();
+  });
+
+  it('forgets its tag when the dock opens, and shows none on folding again until asked', async () => {
+    const { host, fixture } = await folded({ owner: true });
+    pointer(row(host, 'clients'), 'mouseenter');
+    await settle(fixture);
+    expect(tag(host)).not.toBeNull();
+
+    fixture.componentRef.setInput('folded', false);
+    await settle(fixture);
+    expect(tag(host)).toBeNull();
+
+    fixture.componentRef.setInput('folded', true);
+    await settle(fixture);
+    expect(tag(host)).toBeNull();
+  });
+});
+
 describe('destination state', () => {
   const training = COACH_NAVIGATION[0].destinations[2];
   const overview = COACH_NAVIGATION[0].destinations[0];

@@ -1305,7 +1305,7 @@ and only the development build copies it. `scripts/edge-proof.ps1` runs `e2e/edg
 or against a deployment given with `-Url` such as the test copy, reading each kind of answer's headers.
 The coach shell has its own "Skip to content" link, its first tab stop: fixed, it shows over the
 sidebar's brand on a wide screen and just below the top bar on a narrow one (by the bar's published
-`--tb-topbar-block-size`), so it never covers a control. A "→" in the player, the homepage's quiet links
+`--tb-topbar-block-size`), or beside a folded dock's rail (UI plan R9.1c), so it never covers a control. A "→" in the player, the homepage's quiet links
 and Progress turns round under right-to-left text.
 
 Audit A13b (UIQ-8, UIQ-5): one read per fact per page, and pages that arrive in place. A client's record
@@ -1321,7 +1321,10 @@ Progress tab's fold, the client's Today (the week with the day's card, then the 
 kept while a name or a date is read (Today's date and coach, Me's coach card, the coach's Today), and a
 client's Messages starts as their one thread. `LaunchShellHint` (`shell/launch-shell.ts`) remembers on the
 device which shell was last drawn, `coach` or `client`: never a credential, it grants nothing and is
-forgotten once nobody is signed in. The launch screen draws that shell's empty frame (the sidebar and top
+forgotten once nobody is signed in. `CoachDockFold` (`shell/coach-dock-fold.ts`, UI plan R9.1c) keeps on the
+device whether the coach's laptop dock stands open or folded (`tb-gym.coach-dock`, read and written in
+try/catch; with nothing kept the dock follows the window, folded below 1280 px); App puts it on its host
+as `data-dock-fold`, so the sidebar's frame stands at the width the dock arrives at. The launch screen draws that shell's empty frame (the sidebar and top
 bar, or the client's dock as its empty night ground, the same box the dock takes) while the session is checked, and the app asks for the serif the signed-in pages
 greet with as soon as the shell is known, so their words do not reflow when it lands.
 

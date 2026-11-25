@@ -742,6 +742,32 @@ describe('App', () => {
       expect(host.querySelector('main')?.classList).toContain('coach-main');
     });
 
+    it('tells the coach’s frame how this device keeps the dock, so it stands at the width the dock arrives at (R9.1c)', async () => {
+      localStorage.setItem('tb-gym.launch-shell', 'coach');
+      localStorage.setItem('tb-gym.coach-dock', 'folded');
+      const folded = await render({ loading: true, owner: true });
+      expect(folded.host.getAttribute('data-dock-fold')).toBe('folded');
+      expect(folded.host.querySelector('.frame-sidebar')).not.toBeNull();
+      TestBed.resetTestingModule();
+
+      localStorage.setItem('tb-gym.coach-dock', 'open');
+      const open = await render({ loading: true, owner: true });
+      expect(open.host.getAttribute('data-dock-fold')).toBe('open');
+      TestBed.resetTestingModule();
+
+      // Nothing kept: the stylesheet folds the frame below 1280 px, as the shell folds the dock.
+      localStorage.removeItem('tb-gym.coach-dock');
+      const none = await render({ loading: true, owner: true });
+      expect(none.host.hasAttribute('data-dock-fold')).toBe(false);
+      TestBed.resetTestingModule();
+
+      // Only the coach's layout has a dock.
+      localStorage.setItem('tb-gym.launch-shell', 'client');
+      localStorage.setItem('tb-gym.coach-dock', 'folded');
+      const client = await render({ loading: true, client: true });
+      expect(client.host.hasAttribute('data-dock-fold')).toBe(false);
+    });
+
     it('draws a returning client’s tabs, empty, after the page', async () => {
       localStorage.setItem('tb-gym.launch-shell', 'client');
       const { fixture, host, auth } = await render({ loading: true, client: true });

@@ -1,7 +1,9 @@
 // The coach's places on the night dock (UI plan §5 C0, "The places, drawn", "The current mark"; the
 // frame docs/design/r9-coach-sidebar.dc.html). The current row is its white label on a faint accent
 // ground and the mark beside it, never the colour alone; the focus ring is the only outline a row
-// ever draws.
+// ever draws. Folded (R9.1c, §5 C0 "Folding"; the dock's width is coach-shell.scss's) the rows keep
+// their places and heights, so the mark stays beside its row: the words fade but are still read, a count
+// becomes a dot on its drawing, a heading a short rule, and a row's name shows in a tag beside it.
 :host {
   display: block;
 }
@@ -41,6 +43,7 @@
   gap: 2px;
 }
 
+// One line, as the rows are, so a heading never rewraps while the dock folds or opens.
 .group-label {
   color: var(--tb-on-brand-muted);
   font-size: var(--text-metadata-size);
@@ -48,11 +51,39 @@
   letter-spacing: 0.6px;
   line-height: var(--text-metadata-line-height);
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
   padding-block: 2px;
   // In line with the drawings.
   padding-inline: var(--space-16) var(--space-12);
+  position: relative;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+// The folded heading: a 20 px rule centred on the rail (26 px from the dock's edge).
+.group-label::after {
+  background-color: color-mix(in srgb, var(--tb-on-brand-muted) 40%, transparent);
+  block-size: 1px;
+  content: '';
+  inline-size: 20px;
+  inset-block-start: 50%;
+  inset-inline-start: 18px;
+  opacity: 0;
+  position: absolute;
+}
+
+.folded .group-label::after {
+  opacity: 1;
+}
+
+.folded .group-name {
+  opacity: 0;
+}
+
+// The heading draws its own ellipsis, which the faded words would leave standing.
+.folded .group-label {
+  text-overflow: clip;
 }
 
 // Arabic has no case, and tracking breaks its joined letters.
@@ -136,6 +167,85 @@
   text-align: center;
 }
 
+.folded .label,
+.folded .count {
+  opacity: 0;
+}
+
+// The count folded: a 10 px accent dot over the drawing's top end corner, ringed in the night so it
+// stands off the drawing (the frame's 3 px above it and 4 px past it).
+.dot {
+  background-color: var(--tb-accent);
+  block-size: 10px;
+  border: 2px solid var(--tb-night);
+  border-radius: 50%;
+  box-sizing: border-box;
+  inline-size: 10px;
+  inset-block-start: calc(50% - 15px);
+  inset-inline-start: calc(var(--space-16) + 18px);
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.folded .dot {
+  opacity: 1;
+}
+
+// The words fade as the dock folds and come back as it opens; under reduced motion every look is at once.
+@media (prefers-reduced-motion: no-preference) {
+  .group-label::after,
+  .group-name,
+  .label,
+  .count,
+  .dot {
+    transition: opacity 180ms ease;
+  }
+}
+
+// A night tag beside a folded row, over the page: its name, and its count as the open row's chip. A
+// strip as wide as the gap before it joins it to its row, so the pointer can move onto it.
+.tag {
+  align-items: center;
+  background-color: var(--tb-night);
+  border: 1px solid var(--tb-coach-dock-edge);
+  border-radius: 9px;
+  box-shadow: 0 8px 20px rgb(12 30 25 / 28%);
+  box-sizing: border-box;
+  color: var(--tb-on-brand);
+  display: flex;
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-strong);
+  gap: var(--space-8);
+  line-height: 1.125rem;
+  padding: 6px 10px;
+  position: fixed;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.tag::before {
+  content: '';
+  inline-size: 18px;
+  inset-block: 0;
+  inset-inline-end: 100%;
+  position: absolute;
+}
+
+.tag-count {
+  background-color: var(--tb-accent);
+  border-radius: var(--radius-full);
+  box-sizing: border-box;
+  color: var(--tb-on-accent);
+  font-size: var(--text-metadata-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-metadata-line-height);
+  min-inline-size: 18px;
+  padding: 1px 6px;
+  text-align: center;
+}
+
 // Unselected feedback: a restrained white overlay on the dark ground.
 @media (hover: hover) {
   .item:not(.selected):hover {
@@ -208,7 +318,22 @@
     stroke: currentColor;
   }
 
-  .count {
+  .count,
+  .tag-count {
     border: 1px solid CanvasText;
+  }
+
+  .dot {
+    background-color: CanvasText;
+    border-color: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .tag {
+    border-color: CanvasText;
+  }
+
+  .group-label::after {
+    background-color: CanvasText;
   }
 }

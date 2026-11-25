@@ -30,13 +30,36 @@
 
 <!-- A complementary landmark, so the brand and the signed-in identity beside the navigation are
      inside one too, rather than loose page content. -->
-<aside class="sidebar tb-theme" aria-label="Sidebar" i18n-aria-label>
+<aside class="sidebar tb-theme" [class.folded]="folded()" aria-label="Sidebar" i18n-aria-label>
   <ng-container [ngTemplateOutlet]="brand" />
   <!-- The only part that scrolls when the window is short; brand and identity stay put. -->
   <div class="sidebar-nav">
-    <app-coach-nav />
+    <app-coach-nav [folded]="folded()" />
   </div>
   <ng-container [ngTemplateOutlet]="identity" />
+  <!-- Folds the dock into its rail and opens it again (§5 C0, "Folding"); `[` does the same. On the
+       dock's edge, centred top to bottom, after the places in the reading order. -->
+  <button
+    type="button"
+    class="fold"
+    [attr.aria-label]="foldLabel()"
+    [attr.aria-expanded]="!folded()"
+    aria-keyshortcuts="["
+    (click)="toggleFold()"
+  >
+    <span class="fold-disc" aria-hidden="true">
+      <svg viewBox="0 0 16 16" focusable="false">
+        <path
+          d="M10 3.5L5.5 8l4.5 4.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </span>
+  </button>
 </aside>
 
 <!-- The bar's height is published for the sticky parts of a page (the chat thread's header), as its

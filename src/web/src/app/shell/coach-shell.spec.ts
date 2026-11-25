@@ -641,6 +641,307 @@ describe('CoachShell', () => {
     expect(host.querySelectorAll('nav[aria-label="Primary navigation"]')).toHaveLength(1);
   });
 
+  describe('R9.1c: the dock folds', () => {
+    const KEY = 'tb-gym.coach-dock';
+    let changes: Map<string, ((event: { matches: boolean }) => void)[]>;
+
+    /** The two widths the shell asks about: the dock's (1024px) and the open dock's (1280px). */
+    function windowOf(width: { dock: boolean; open: boolean }): void {
+      changes = new Map();
+      Object.defineProperty(document.defaultView, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: vi.fn((query: string) => ({
+          matches: query.includes('1280')
+            ? width.open
+            : query.includes('1024')
+              ? width.dock
+              : false,
+          addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
+            changes.set(query, [...(changes.get(query) ?? []), listener]),
+          removeEventListener: vi.fn(),
+        })),
+      });
+    }
+
+    function resize(query: '1024' | '1280', matches: boolean): void {
+      for (const [key, listeners] of changes) {
+        if (key.includes(query)) for (const listener of listeners) listener({ matches });
+      }
+    }
+
+    const dock = (host: HTMLElement) => host.querySelector<HTMLElement>('aside.sidebar')!;
+    const fold = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('aside .fold')!;
+    const isFolded = (host: HTMLElement) => dock(host).classList.contains('folded');
+
+    function press(target: EventTarget, init: KeyboardEventInit = {}): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', {
+        key: '[',
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    beforeEach(() => localStorage.removeItem(KEY));
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      delete (document.defaultView as { matchMedia?: unknown }).matchMedia;
+      localStorage.removeItem(KEY);
+      document.querySelector('.cdk-overlay-container')?.remove();
+      document
+        .querySelectorAll('[data-test-field], dialog[data-test]')
+        .forEach((element) => element.remove());
+    });
+
+    it('stands open from 1280px and folded below it when this device keeps nothing, following the window', async () => {
+      windowOf({ dock: true, open: true });
+      const { fixture, host } = await render();
+
+      expect(isFolded(host)).toBe(false);
+      expect(host.querySelector('nav.coach-nav')?.classList).not.toContain('folded');
+      expect(fold(host).getAttribute('aria-label')).toBe('Fold the sidebar');
+      expect(fold(host).getAttribute('aria-expanded')).toBe('true');
+
+      resize('1280', false);
+      await settle(fixture);
+
+      expect(isFolded(host)).toBe(true);
+      expect(host.querySelector('nav.coach-nav')?.classList).toContain('folded');
+      expect(fold(host).getAttribute('aria-label')).toBe('Open the sidebar');
+      expect(fold(host).getAttribute('aria-expanded')).toBe('false');
+
+      resize('1280', true);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(false);
+      // Following the window keeps nothing on the device.
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it('is a plain button on the dock that names the way it goes, its key given', async () => {
+      windowOf({ dock: true, open: false });
+      const { host } = await render();
+
+      expect(fold(host).tagName).toBe('BUTTON');
+      expect(fold(host).getAttribute('type')).toBe('button');
+      expect(fold(host).getAttribute('aria-keyshortcuts')).toBe('[');
+      expect(fold(host).querySelector('svg')?.closest('[aria-hidden="true"]')).not.toBeNull();
+      // After the places and the identity in the reading order.
+      expect(dock(host).lastElementChild).toBe(fold(host));
+    });
+
+    it('folds and opens by its button, and keeps the choice on this device over the width', async () => {
+      windowOf({ dock: true, open: true });
+      const first = await render();
+
+      fold(first.host).click();
+      await settle(first.fixture);
+      expect(isFolded(first.host)).toBe(true);
+      expect(localStorage.getItem(KEY)).toBe('folded');
+
+      // The window crossing 1280px no longer moves a dock the coach set.
+      resize('1280', true);
+      await settle(first.fixture);
+      expect(isFolded(first.host)).toBe(true);
+      TestBed.resetTestingModule();
+
+      // The next start keeps it, wide as the window is.
+      windowOf({ dock: true, open: true });
+      const second = await render();
+      expect(isFolded(second.host)).toBe(true);
+
+      fold(second.host).click();
+      await settle(second.fixture);
+      expect(localStorage.getItem(KEY)).toBe('open');
+      TestBed.resetTestingModule();
+
+      // Kept open stands open below 1280px too.
+      windowOf({ dock: true, open: false });
+      const third = await render();
+      expect(isFolded(third.host)).toBe(false);
+    });
+
+    it('still folds and opens where storage throws, starting by the width', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new DOMException('Blocked', 'SecurityError');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('Blocked', 'SecurityError');
+      });
+      windowOf({ dock: true, open: false });
+      const { fixture, host } = await render();
+      expect(isFolded(host)).toBe(true);
+
+      fold(host).click();
+      await settle(fixture);
+      expect(isFolded(host)).toBe(false);
+      expect(fold(host).getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('folds and opens on [ where the dock shows, and keeps the choice', async () => {
+      windowOf({ dock: true, open: true });
+      const { fixture, host } = await render();
+
+      const first = press(document.body);
+      await settle(fixture);
+      expect(first.defaultPrevented).toBe(true);
+      expect(isFolded(host)).toBe(true);
+      expect(localStorage.getItem(KEY)).toBe('folded');
+
+      // From a link on the dock too: focus there is not in a field.
+      press(host.querySelector('a.item')!);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(false);
+      expect(localStorage.getItem(KEY)).toBe('open');
+    });
+
+    it('leaves [ to a field: typed text, a list box, a writable region, a combo box', async () => {
+      windowOf({ dock: true, open: true });
+      const { fixture, host } = await render();
+      const fields = [
+        '<input data-test-field type="text">',
+        '<input data-test-field type="search">',
+        '<input data-test-field type="number">',
+        '<textarea data-test-field></textarea>',
+        '<select data-test-field><option>One</option></select>',
+        '<div data-test-field contenteditable="true"><span>text</span></div>',
+        '<div data-test-field role="combobox" tabindex="0"></div>',
+      ];
+      for (const markup of fields) {
+        document.body.insertAdjacentHTML('beforeend', markup);
+        const field = document.body.lastElementChild as HTMLElement;
+        const target = field.querySelector('span') ?? field;
+
+        const event = press(target);
+        await settle(fixture);
+        expect(event.defaultPrevented, markup).toBe(false);
+        expect(isFolded(host), markup).toBe(false);
+      }
+
+      // A checkbox takes no text: the key is the fold's there.
+      document.body.insertAdjacentHTML('beforeend', '<input data-test-field type="checkbox">');
+      press(document.body.lastElementChild!);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(true);
+    });
+
+    it('ignores [ with a modifier key, a held key, and a key another part already took', async () => {
+      windowOf({ dock: true, open: true });
+      const { fixture, host } = await render();
+
+      for (const init of [
+        { ctrlKey: true },
+        { metaKey: true },
+        { altKey: true },
+        { shiftKey: true },
+        { ctrlKey: true, altKey: true },
+        { repeat: true },
+      ]) {
+        const event = press(document.body, init);
+        await settle(fixture);
+        expect(event.defaultPrevented, JSON.stringify(init)).toBe(false);
+        expect(isFolded(host), JSON.stringify(init)).toBe(false);
+      }
+
+      const taken = new KeyboardEvent('keydown', { key: '[', bubbles: true, cancelable: true });
+      taken.preventDefault();
+      document.body.dispatchEvent(taken);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(false);
+    });
+
+    it('ignores [ while a dialog is open', async () => {
+      windowOf({ dock: true, open: true });
+      const { fixture, host } = await render();
+
+      document.body.insertAdjacentHTML('beforeend', '<dialog data-test open>A dialog</dialog>');
+      press(document.body);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(false);
+      document.querySelector('dialog[data-test]')?.remove();
+
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div data-test-field role="dialog" aria-modal="true">A sheet</div>',
+      );
+      press(document.body);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(false);
+      document.querySelector('[data-test-field]')?.remove();
+
+      press(document.body);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(true);
+    });
+
+    it('ignores [ while the palette is open, and takes it again once it closes', async () => {
+      windowOf({ dock: true, open: true });
+      const { fixture, host } = await render();
+      const loaded = async () => {
+        for (let round = 0; round < 10; round++) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          TestBed.inject(ApplicationRef).tick();
+        }
+      };
+      const palette = () =>
+        document.querySelector('[role="dialog"][aria-label="Go to a page or a client"]');
+      const ctrlK = () =>
+        document.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'k',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+
+      ctrlK();
+      await loaded();
+      expect(palette()).not.toBeNull();
+
+      // Pressed on the page behind it rather than in its field: still the palette's time.
+      press(document.body);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(false);
+
+      ctrlK();
+      await loaded();
+      expect(palette()).toBeNull();
+
+      press(document.body);
+      await settle(fixture);
+      expect(isFolded(host)).toBe(true);
+    });
+
+    it('ignores [ below the dock’s width, where the Menu dialog stands in for it', async () => {
+      windowOf({ dock: false, open: false });
+      const { fixture, host } = await render();
+      const folded = isFolded(host);
+
+      const event = press(document.body);
+      await settle(fixture);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(isFolded(host)).toBe(folded);
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it('never folds the navigation the Menu dialog holds', async () => {
+      windowOf({ dock: false, open: false });
+      const { fixture, host } = await render();
+
+      host.querySelector<HTMLButtonElement>('.menu-button')!.click();
+      await settle(fixture);
+
+      expect(host.querySelectorAll('nav.coach-nav')).toHaveLength(2);
+      expect(host.querySelector('dialog nav.coach-nav')?.classList).not.toContain('folded');
+      expect(host.querySelector('aside nav.coach-nav')?.classList).toContain('folded');
+    });
+  });
+
   describe('W14: the palette on Ctrl+K', () => {
     /** The shell reads whether the sidebar shows; jsdom has no matchMedia of its own. */
     function sidebar(shown: boolean): void {

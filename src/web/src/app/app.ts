@@ -41,6 +41,7 @@ import { BillingBanner } from './features/billing/billing-banner';
 import { ClientTabs } from './shell/client-tabs';
 import { ClientTabsBlockSize } from './shell/client-tabs-block-size';
 import { CoachShell } from './shell/coach-shell';
+import { CoachDockFold } from './shell/coach-dock-fold';
 import { CoachTopbarBlockSize } from './shell/coach-topbar-block-size';
 import { FETCH_SHELL_FILE, LaunchShellHint } from './shell/launch-shell';
 import { Button } from './ui/button';
@@ -77,6 +78,8 @@ export type ShellKind = 'coach' | 'client' | 'member' | 'public' | 'pending';
   host: {
     '[class.coach-layout]': "frame() === 'coach'",
     '[class.client-layout]': "frame() === 'client'",
+    // The coach's kept fold (R9.1c): the sidebar's frame and the skip link take the dock's width by it.
+    '[attr.data-dock-fold]': "frame() === 'coach' ? dockFold.kept() : null",
   },
 })
 export class App implements OnInit {
@@ -89,6 +92,8 @@ export class App implements OnInit {
   protected readonly tenants = inject(TenantStore);
   private readonly brand = inject(WorkspaceBrandStore);
   private readonly launchHint = inject(LaunchShellHint);
+  /** The dock's kept fold, so the sidebar's frame stands at the width the dock arrives at (R9.1c). */
+  protected readonly dockFold = inject(CoachDockFold);
   private readonly location = inject(Location);
   private readonly loadPage = inject(LOAD_PAGE);
   protected readonly menuOpen = signal(false);

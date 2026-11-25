@@ -1,4 +1,10 @@
-<nav #nav class="coach-nav" aria-label="Primary navigation" i18n-aria-label>
+<nav
+  #nav
+  class="coach-nav"
+  [class.folded]="folded()"
+  aria-label="Primary navigation"
+  i18n-aria-label
+>
   <!-- The current mark (UI plan §5 C0, "The current mark"): a short accent bar on the dock's
        inline-start edge, beside the current row, sliding to the next one when a navigation ends.
        A picture only: aria-current says which row is current. -->
@@ -8,8 +14,11 @@
   }
   @for (group of groups(); track group.label) {
     <div class="group">
-      <!-- A plain heading, never a control: groups have no route and no selected state. -->
-      <h2 class="group-label">{{ group.label }}</h2>
+      <!-- A plain heading, never a control: groups have no route and no selected state. Folded, a
+           short rule stands for it and its words are still read. -->
+      <h2 class="group-label">
+        <span class="group-name">{{ group.label }}</span>
+      </h2>
       <ul class="destinations">
         @for (destination of group.destinations; track destination.key) {
           @let current = state(destination);
@@ -23,6 +32,10 @@
               "
               [attr.data-destination]="destination.key"
               (click)="navigated.emit()"
+              (mouseenter)="pointerEntered(destination, $event)"
+              (mouseleave)="pointerLeft($event)"
+              (focus)="focused(destination, $event)"
+              (blur)="blurred($event)"
             >
               <!-- Each place drawn in the client dock's hand (§5 C0, "The places, drawn"): pictures,
                    not live data. Plain parts take the label's colour; the accent part reads
@@ -247,6 +260,9 @@
                   <span class="count" [class.tb-pill-tick]="pillTicks" aria-hidden="true">{{
                     count
                   }}</span>
+                  <!-- Folded, the count is a dot on the drawing; both are drawn, so folding
+                       replays no tick. -->
+                  <span class="dot" [class.tb-pill-tick]="pillTicks" aria-hidden="true"></span>
                 }
                 <span class="tb-visually-hidden" i18n>{unread(), plural,
                   =1 {1 unread message}
@@ -258,5 +274,23 @@
         }
       </ul>
     </div>
+  }
+  <!-- A folded place's name, and its count, beside its row while the pointer or the keyboard is on
+       it (§5 C0, "Folding"). Fixed to the window, so the rail's scrolling edge does not cut it off;
+       a picture of the row's own name, which is read from the row. -->
+  @let shown = tag();
+  @if (shown !== null) {
+    <span
+      class="tag"
+      aria-hidden="true"
+      [style.top.px]="shown.top"
+      [style.inset-inline-start.px]="shown.start"
+      (mouseleave)="pointerLeft($event)"
+    >
+      {{ shown.destination.label }}
+      @if (shown.destination.messaging && unread() > 0) {
+        <span class="tag-count">{{ unreadCount() }}</span>
+      }
+    </span>
   }
 </nav>

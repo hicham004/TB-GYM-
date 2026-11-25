@@ -23,6 +23,7 @@ import { WorkspaceBrandStore } from '../core/theme/workspace-brand.store';
 import { Avatar } from '../ui/avatar';
 import { Button, IconButton } from '../ui/button';
 import { Icon } from '../ui/icon';
+import { CoachDockFold, DOCK_OPEN_QUERY } from './coach-dock-fold';
 import { CoachNav } from './coach-nav';
 import { countDisplay } from './coach-navigation';
 import { CoachTopbarBlockSize } from './coach-topbar-block-size';
@@ -36,12 +37,38 @@ type ShellMenu = 'workspace' | 'account';
 /** The desktop sidebar is shown from this width; below it the navigation opens in a dialog. */
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
+/** Inputs a key types into; a checkbox, a radio or a button takes no text (`[` stays the fold's). */
+const KEYLESS_INPUTS = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+]);
+const TYPING_PLACES =
+  'textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="combobox"], [role="spinbutton"]';
+
+/** Whether a key pressed at this target would be typed into a field rather than meant for the page. */
+function typesText(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target instanceof HTMLInputElement) return !KEYLESS_INPUTS.has(target.type);
+  return (
+    (target as HTMLElement).isContentEditable === true || target.closest(TYPING_PLACES) !== null
+  );
+}
+
 /**
  * The coach and owner shell (Figma coach proof 15:2, Desktop Navigation v1 118:135): a 232px
  * sidebar, floating as a night dock since UI plan R9.1b, with the locked navigation drawn place by
  * place and the signed-in identity, and a top bar with the workspace,
  * notifications and account controls. Below 1024px the sidebar is replaced by a Menu button that
- * opens the same navigation in a modal dialog.
+ * opens the same navigation in a modal dialog. Since R9.1c the dock folds into a 72 px rail, by the
+ * button on its edge or by `[`, kept on the device (CoachDockFold) and folded below 1280px when nothing
+ * is kept.
  *
  * Everything here is presentation. The shell never authorises anything: it reads the membership the
  * TenantStore validated, hands workspace and sign-out requests back to the app (which owns their
@@ -85,6 +112,7 @@ export class CoachShell {
   protected readonly tenants = inject(TenantStore);
   protected readonly notifications = inject(NotificationStore);
   protected readonly spaceBrand = inject(WorkspaceBrandStore);
+  private readonly dockFold = inject(CoachDockFold);
 
   /** A different workspace was chosen. The app selects it and owns what happens next. */
   readonly workspaceSelected = output<string>();
@@ -96,6 +124,17 @@ export class CoachShell {
 
   /** Whether the sidebar is shown; the palette (motion plan W14) exists at that width alone. */
   private readonly desktop: MediaQueryList | undefined;
+  /** Whether the window is wide enough for the dock to stand open when this device keeps no choice. */
+  private readonly wide = signal(true);
+
+  /** The dock folded into its rail (§5 C0, "Folding"): the kept choice, else the window's width. */
+  protected readonly folded = computed(() => {
+    const kept = this.dockFold.kept();
+    return kept === null ? !this.wide() : kept === 'folded';
+  });
+  protected readonly foldLabel = computed(() =>
+    this.folded() ? $localize`Open the sidebar` : $localize`Fold the sidebar`,
+  );
   /** The open palette, or null; a request number lets a close cancel an opening still loading. */
   private palette: PaletteHandle | null = null;
   private paletteRequest = 0;
@@ -155,9 +194,20 @@ export class CoachShell {
       destroyRef.onDestroy(() => desktop.removeEventListener('change', onChange));
     }
 
+    const wide = this.document.defaultView?.matchMedia?.(DOCK_OPEN_QUERY);
+    if (wide) {
+      this.wide.set(wide.matches);
+      const onChange = (event: MediaQueryListEvent) => this.wide.set(event.matches);
+      wide.addEventListener('change', onChange);
+      destroyRef.onDestroy(() => wide.removeEventListener('change', onChange));
+    }
+
     // A plain listener rather than a host one, so a key pressed anywhere in the app does not run
-    // the shell's change detection; the palette's own signals do that once it is open.
-    const onKeydown = (event: KeyboardEvent) => this.togglePaletteOnShortcut(event);
+    // the shell's change detection; the palette's own signals and the fold's do that when they act.
+    const onKeydown = (event: KeyboardEvent) => {
+      this.togglePaletteOnShortcut(event);
+      this.toggleFoldOnKey(event);
+    };
     this.document.addEventListener('keydown', onKeydown);
     destroyRef.onDestroy(() => this.document.removeEventListener('keydown', onKeydown));
 
@@ -239,6 +289,27 @@ export class CoachShell {
     if (dialog?.open) dialog.close();
     this.navOpen.set(false);
     if (restoreFocus) this.menuButton()?.nativeElement.focus();
+  }
+
+  // ---------- the fold (UI plan R9.1c) ----------
+
+  /** The dock folds or opens, and this device keeps the choice. */
+  protected toggleFold(): void {
+    this.dockFold.keep(this.folded() ? 'open' : 'folded');
+  }
+
+  /**
+   * `[` folds and opens the dock where it shows, while focus is not in a field, with no modifier key,
+   * and not while a dialog or the palette is open (§5 C0, "Folding"). A held key turns it once.
+   */
+  protected toggleFoldOnKey(event: KeyboardEvent): void {
+    if (event.key !== '[' || event.repeat || event.isComposing || event.defaultPrevented) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (!this.desktop?.matches || this.palette !== null) return;
+    if (typesText(event.target)) return;
+    if (this.document.querySelector('dialog[open], [aria-modal="true"]')) return;
+    event.preventDefault();
+    this.toggleFold();
   }
 
   // ---------- the palette (motion plan W14) ----------

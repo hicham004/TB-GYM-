@@ -12,7 +12,12 @@
 // (--tb-coach-dock-edge, --tb-coach-dock-shadow). Brand and identity stay put; only the places scroll.
 // ----------------------------------------------------------------------------------------------
 
+// The dock's open width: 232px at the default text size (the frame's); grows with a larger browser text
+// setting so the one-line labels do not all truncate at 200% text. Its words keep this width while it
+// folds and opens, so they never rewrap mid-move.
 .sidebar {
+  --coach-dock-open: max(232px, 14.5rem);
+
   align-self: start;
   background-color: var(--tb-night);
   block-size: calc(100dvh - 24px);
@@ -26,13 +31,29 @@
   grid-column: 1;
   grid-row: 1 / span 2;
   inset-block-start: 12px;
-  // 232px at the default text size (the frame's); grows with a larger browser text setting so the
-  // one-line labels do not all truncate at 200% text.
-  inline-size: max(232px, 14.5rem);
+  inline-size: var(--coach-dock-open);
   // 12 px from the window and 12 px to the page's column.
   margin: 12px;
   padding-block: 17px 15px;
   position: sticky;
+  // Above the page's own layers, so a folded place's tag and the fold button's edge are drawn over it.
+  z-index: 25;
+}
+
+// ----------------------------------------------------------------------------------------------
+// Folding (§5 C0, "Folding"): a 72 px rail of drawings, the space's tile and the avatar, each centred
+// on the rail; the words fade and stay read. The width moves over 320 ms and the page's column, an
+// `auto` grid track (app.scss), follows; at once under reduced motion.
+// ----------------------------------------------------------------------------------------------
+
+.sidebar.folded {
+  inline-size: 72px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar {
+    transition: inline-size 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
 .brand {
@@ -42,6 +63,22 @@
   gap: var(--space-12);
   // The frame's 18 px from the dock's edge, inside its 1 px hairline.
   padding-inline: 17px;
+}
+
+// The name keeps the open dock's width, so it wraps the same open and folded and is clipped by the
+// row while the dock is narrower (18 px, the 36 px tile and its 12 px gap, 18 px).
+.sidebar .brand {
+  overflow: clip;
+}
+
+.sidebar .brand-copy {
+  flex: none;
+  inline-size: calc(var(--coach-dock-open) - 84px);
+}
+
+.sidebar.folded .brand-copy,
+.sidebar.folded .identity-copy {
+  opacity: 0;
 }
 
 .brand-mark {
@@ -108,7 +145,8 @@
   --coach-nav-inset: 7px;
 
   // Where the rows must still scroll, a thin bar drawn for the dark green, never the browser's light
-  // one (critique B2b); its gutter is kept, so the rows never narrow when it appears.
+  // one (critique B2b); its gutter is kept, so the rows never narrow when it appears. The rail draws no
+  // bar: its rows stay centred, and still scroll by wheel and by focus.
   color-scheme: dark;
   flex: 1 1 auto;
   min-block-size: 0;
@@ -120,6 +158,11 @@
   scrollbar-color: var(--tb-on-brand-muted) transparent;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
+}
+
+.sidebar.folded .sidebar-nav {
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
 }
 
 // A short window (critique B2b): a laptop at 1366 × 768 leaves about 633 px, at 125 % scaling about
@@ -149,11 +192,106 @@
   padding-block-start: 14px;
 }
 
+// Folded, the 36 px avatar alone, centred: 18 px from the dock's edges, 17 inside the hairline.
+.sidebar.folded .identity {
+  margin-inline: 17px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar .identity {
+    transition: margin-inline 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .sidebar .brand-copy,
+  .sidebar .identity-copy {
+    transition: opacity 180ms ease;
+  }
+}
+
 .identity-copy {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-inline-size: 0;
+}
+
+// A 28 px night disc on the dock's inline-end edge, centred top to bottom, in a 44 px target; its chevron
+// points the way the dock goes and turns when it has gone (mirrored in right to left).
+.fold {
+  align-items: center;
+  background: none;
+  block-size: 44px;
+  border: 0;
+  color: var(--tb-on-brand);
+  cursor: pointer;
+  display: flex;
+  inline-size: 44px;
+  inset-block-start: 50%;
+  // Centred on the dock's outer edge, past its 1 px hairline.
+  inset-inline-end: -23px;
+  justify-content: center;
+  margin-block-start: -22px;
+  padding: 0;
+  position: absolute;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fold:focus-visible {
+  outline: none;
+}
+
+.fold-disc {
+  align-items: center;
+  background-color: var(--tb-night);
+  block-size: 28px;
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand-muted) 40%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 3px 10px rgb(12 30 25 / 30%);
+  box-sizing: border-box;
+  display: flex;
+  inline-size: 28px;
+  justify-content: center;
+}
+
+// The ring stands half on the night and half on the page: white beside the disc, the page's focus
+// colour outside it, so one of the two always reads. The transparent outline is what forced colours
+// draw, where box shadows are dropped.
+.fold:focus-visible .fold-disc {
+  box-shadow:
+    0 0 0 2px var(--tb-on-brand),
+    0 0 0 5px var(--tb-focus);
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .fold:hover .fold-disc {
+    background-color: color-mix(in srgb, var(--tb-on-brand) 10%, var(--tb-night));
+  }
+}
+
+.fold svg {
+  block-size: 14px;
+  display: block;
+  inline-size: 14px;
+}
+
+.sidebar.folded .fold svg {
+  transform: rotate(180deg);
+}
+
+.sidebar:dir(rtl) .fold svg {
+  transform: scaleX(-1);
+}
+
+.sidebar.folded:dir(rtl) .fold svg {
+  transform: scaleX(-1) rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold svg {
+    transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
 .identity-name,
@@ -253,10 +391,18 @@
   }
 }
 
-// Where fills and shadows are dropped, the dock's edge stays.
+// Where fills and shadows are dropped, the dock's edge stays, and the fold button keeps its disc and ring.
 @media (forced-colors: active) {
   .sidebar {
     border-color: CanvasText;
+  }
+
+  .fold-disc {
+    border-color: ButtonText;
+  }
+
+  .fold:focus-visible .fold-disc {
+    outline-color: Highlight;
   }
 }
 

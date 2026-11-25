@@ -8,6 +8,8 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  input,
+  linkedSignal,
   LOCALE_ID,
   output,
   signal,
@@ -29,12 +31,27 @@ import {
 /** The current mark's height (UI plan §5 C0, "The current mark"): it is centred on its row. */
 export const MARK_BLOCK_SIZE = 22;
 
+/** The space between a folded row's end and its tag (the frame's 16 px). */
+export const TAG_GAP = 16;
+
+/** A folded place's name, shown in a tag beside its row (§5 C0, "Folding"). */
+interface PlaceTag {
+  readonly destination: CoachDestination;
+  readonly row: HTMLElement;
+  /** Shown for the pointer over the row, or for the keyboard's focus on it. */
+  readonly by: 'pointer' | 'focus';
+  /** The row's centre from the window's top, and the tag's start from the window's inline start. */
+  readonly top: number;
+  readonly start: number;
+}
+
 /**
  * The grouped coach destinations (Navigation/Sidebar item 121:165), rendered once in the desktop
  * dock and once inside the narrow-width navigation dialog. Selection follows the router: a
  * destination whose own page is open is `aria-current="page"`; one whose section is open but on a
  * different page, such as Training while Exercises is open, is `aria-current="true"`. Either way
- * the current mark stands beside its row.
+ * the current mark stands beside its row. In the folded dock (R9.1c) a row shows its name, and its
+ * count, in a tag beside it while the pointer is on it or the keyboard's focus is.
  */
 @Component({
   selector: 'app-coach-nav',
@@ -51,6 +68,8 @@ export class CoachNav {
 
   /** A destination was followed; the navigation dialog closes on it. */
   readonly navigated = output<void>();
+  /** The dock is folded into its rail: drawings only, counts as dots, names in tags. */
+  readonly folded = input(false);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -100,6 +119,14 @@ export class CoachNav {
    */
   protected readonly markAt = signal<number | null>(null);
 
+  /** The tag shown beside a folded row, or null; forgotten whenever the dock folds or opens. */
+  protected readonly tag = linkedSignal<boolean, PlaceTag | null>({
+    source: this.folded,
+    computation: () => null,
+  });
+
+  private readonly document = inject(DOCUMENT);
+
   constructor() {
     // Read after the navigation's render, so the row marked current is the one measured.
     afterRenderEffect({
@@ -119,10 +146,98 @@ export class CoachNav {
       observer.observe(this.nav().nativeElement);
       destroyRef.onDestroy(() => observer.disconnect());
     });
+
+    // A tag follows its row when the rail scrolls, goes when the window changes size, and Escape
+    // dismisses it where it stands (WCAG 1.4.13). Plain listeners, which act only while a tag shows.
+    const view = this.document.defaultView;
+    const onScroll = () => {
+      const shown = this.tag();
+      if (shown !== null) this.showTag(shown.destination, shown.row, shown.by);
+    };
+    const onResize = () => this.tag.set(null);
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && this.tag() !== null) this.tag.set(null);
+    };
+    this.document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    view?.addEventListener('resize', onResize);
+    this.document.addEventListener('keydown', onKeydown);
+    destroyRef.onDestroy(() => {
+      this.document.removeEventListener('scroll', onScroll, { capture: true });
+      view?.removeEventListener('resize', onResize);
+      this.document.removeEventListener('keydown', onKeydown);
+    });
   }
 
   protected state(destination: CoachDestination): 'page' | 'section' | null {
     return destinationState(destination, this.url());
+  }
+
+  // ---------- the folded rail's tags ----------
+
+  protected pointerEntered(destination: CoachDestination, event: MouseEvent): void {
+    this.showTag(destination, event.currentTarget as HTMLElement, 'pointer');
+  }
+
+  /**
+   * The pointer left a row or its tag. Onto the other of the two, the tag stays (the tag can be
+   * hovered); anywhere else it goes, or stands for the row the keyboard is on.
+   */
+  protected pointerLeft(event: MouseEvent): void {
+    const shown = this.tag();
+    if (shown === null || shown.by !== 'pointer') return;
+    const next = event.relatedTarget as Node | null;
+    const tag = this.nav().nativeElement.querySelector('.tag');
+    if (next !== null && (shown.row.contains(next) || tag?.contains(next))) return;
+    this.tag.set(null);
+    const focused = this.document.activeElement;
+    const row = this.rowOf(focused);
+    if (row !== null && focusVisible(row.element))
+      this.showTag(row.destination, row.element, 'focus');
+  }
+
+  /** The keyboard reached a row; a press of the pointer, which focuses it too, shows no second tag. */
+  protected focused(destination: CoachDestination, event: FocusEvent): void {
+    const row = event.currentTarget as HTMLElement;
+    if (focusVisible(row)) this.showTag(destination, row, 'focus');
+  }
+
+  protected blurred(event: FocusEvent): void {
+    const shown = this.tag();
+    if (shown !== null && shown.by === 'focus' && shown.row === event.currentTarget) {
+      this.tag.set(null);
+    }
+  }
+
+  private showTag(destination: CoachDestination, row: HTMLElement, by: PlaceTag['by']): void {
+    if (!this.folded()) return;
+    const box = row.getBoundingClientRect();
+    const rtl = getComputedStyle(row).direction === 'rtl';
+    const start = rtl
+      ? this.document.documentElement.clientWidth - box.left + TAG_GAP
+      : box.right + TAG_GAP;
+    this.tag.set({ destination, row, by, top: box.top + box.height / 2, start });
+  }
+
+  private rowOf(
+    element: Element | null,
+  ): { destination: CoachDestination; element: HTMLElement } | null {
+    const row = element?.closest<HTMLElement>('a.item[data-destination]');
+    if (!row || !this.nav().nativeElement.contains(row)) return null;
+    const key = row.dataset['destination'];
+    for (const group of this.groups()) {
+      const destination = group.destinations.find((candidate) => candidate.key === key);
+      if (destination) return { destination, element: row };
+    }
+    return null;
+  }
+}
+
+/** Whether the keyboard put focus here; where the browser cannot say, it is taken as the keyboard. */
+function focusVisible(element: Element): boolean {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return true;
   }
 }
 

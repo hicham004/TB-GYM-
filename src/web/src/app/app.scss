@@ -71,6 +71,19 @@ main[data-mode] {
   position: sticky;
 }
 
+// At the dock's folded width where it will arrive folded (R9.1c, §5 C0 "Folding"): kept folded on this
+// device, or below 1280 px with nothing kept (shell/coach-dock-fold.ts), so the page does not move when
+// the shell's file lands.
+:host([data-dock-fold='folded']) .frame-sidebar {
+  inline-size: 72px;
+}
+
+@media (max-width: 1279.98px) {
+  :host(:not([data-dock-fold])) .frame-sidebar {
+    inline-size: 72px;
+  }
+}
+
 // Each bar as the shell builds it: its padding around one row as tall as its controls. It also stands in
 // while the shell's file arrives (plan R9.1a), when the page may already be drawn, so it stays at the
 // window's top as the bar does.
@@ -450,5 +463,25 @@ nav,
 
   :host(.coach-layout) .skip-link:focus-visible {
     transform: none;
+  }
+}
+
+// The folded dock (R9.1c) is too narrow for the link over its brand, which would reach the top bar's
+// controls: focused, it shows just below the bar at the start of the page's column (12 + 72 + 12 px in),
+// as on a narrow screen. Until then it waits above the screen as on a wide one.
+@mixin skip-link-beside-the-rail {
+  inset-block-start: calc(var(--tb-topbar-block-size, 4rem) + var(--space-8));
+  inset-inline-start: calc(96px + var(--space-8));
+}
+
+@media (min-width: 1024px) {
+  :host(.coach-layout[data-dock-fold='folded']) .skip-link:focus-visible {
+    @include skip-link-beside-the-rail;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  :host(.coach-layout:not([data-dock-fold])) .skip-link:focus-visible {
+    @include skip-link-beside-the-rail;
   }
 }

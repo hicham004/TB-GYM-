@@ -136,6 +136,45 @@ test('asks for the shell’s file as the app starts when this device last drew t
   await expect(page.locator('.frame-sidebar, .frame-topbar')).toHaveCount(0);
 });
 
+// UI plan R9.1c: the frame stands at the width the dock arrives at, folded where this device keeps it
+// folded or, with nothing kept, below 1280 px, so the page does not move when the file lands.
+for (const { kept, width, folded } of [
+  { kept: 'folded', width: 1440, folded: true },
+  { kept: null, width: 1279, folded: true },
+  { kept: null, width: 1280, folded: false },
+  { kept: 'open', width: 1100, folded: false },
+] as const) {
+  test(`with ${kept ?? 'nothing'} kept at ${width} px the frame stands at the dock’s ${folded ? 'folded' : 'open'} width, and the dock arrives on it`, async ({
+    page,
+  }) => {
+    const file = shellFile();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`**/${file}`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    if (kept !== null) {
+      await page.addInitScript((value) => localStorage.setItem('tb-gym.coach-dock', value), kept);
+    }
+
+    await openAsCoach(page, width);
+    const frame = page.locator('.frame-sidebar');
+    await expect(frame).toBeVisible();
+    const frameBox = (await frame.boundingBox())!;
+    expect(frameBox.width).toBe(folded ? 72 : 232);
+    const bar = (await page.locator('.frame-topbar').boundingBox())!;
+    expect(bar.x).toBeCloseTo(frameBox.x + frameBox.width + 12, 0);
+
+    release();
+    await expect(page.locator('app-coach-shell .sidebar')).toBeVisible();
+    await expect(page.locator('.frame-sidebar')).toHaveCount(0);
+    expect((await page.locator('app-coach-shell .sidebar').boundingBox())!).toEqual(frameBox);
+    const shellBar = (await page.locator('app-coach-shell .topbar').boundingBox())!;
+    expect(shellBar.x).toBeCloseTo(bar.x, 0);
+  });
+}
+
 test.describe('when the shell’s file cannot be fetched', () => {
   // The browser's own line for the file it could not load.
   test.use({ allowedConsoleErrors: { patterns: [/Failed to load resource/] } });

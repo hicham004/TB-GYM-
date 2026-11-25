@@ -694,7 +694,8 @@ for (const width of [1024, 1280, 1440]) {
     expect(dock.left).toBe(12);
     expect(dock.top).toBe(12);
     expect(dock.bottom).toBe(800 - 12);
-    expect(dock.width).toBe(232);
+    // Below 1280 px, with nothing kept on the device, it stands folded into its rail (R9.1c).
+    expect(dock.width).toBe(width < 1280 ? 72 : 232);
     expect(dock.radius).toBe('24px');
     // Night in every coaching space, the space's own colour kept for its tile and its accent.
     expect(dock.ground).toBe(dock.night);
@@ -992,3 +993,529 @@ for (const brand of DOCK_BRANDS) {
     });
   }
 }
+
+// ---- The dock folds (UI plan R9.1c, §5 C0 "Folding") ----
+
+const FOLD_KEY = 'tb-gym.coach-dock';
+
+/** The fold button, by its name either way. */
+const foldButton = (page: Page) => page.getByRole('button', { name: /^(Fold|Open) the sidebar$/ });
+
+/** Opens the shell with the dock kept folded (or open) on this device before the app starts. */
+async function openKept(
+  page: Page,
+  kept: 'folded' | 'open',
+  options: Parameters<typeof openShell>[1] = {},
+) {
+  await page.addInitScript(
+    ([key, value]) => {
+      // Once per page load the test asks for; a reload inside the test keeps what the app wrote.
+      if (sessionStorage.getItem('kept-set') === null) {
+        localStorage.setItem(key, value);
+        sessionStorage.setItem('kept-set', '1');
+      }
+    },
+    [FOLD_KEY, kept] as const,
+  );
+  await openShell(page, options);
+}
+
+/** The rail's parts, measured from the dock's own box. */
+async function railGeometry(page: Page) {
+  return page.evaluate(() => {
+    const dock = document.querySelector<HTMLElement>('app-coach-shell .sidebar')!;
+    const box = dock.getBoundingClientRect();
+    const centre = (element: Element) => {
+      const b = element.getBoundingClientRect();
+      return {
+        x: b.left + b.width / 2 - box.left,
+        y: b.top + b.height / 2,
+        w: b.width,
+        h: b.height,
+      };
+    };
+    const opacity = (element: Element | null) =>
+      element ? getComputedStyle(element).opacity : null;
+    const rule = (heading: Element) => {
+      const style = getComputedStyle(heading, '::after');
+      return { opacity: style.opacity, width: style.width, height: style.height };
+    };
+    const messages = dock.querySelector('a.item[data-destination="messages"]');
+    const messagesDrawing = messages?.querySelector('svg.drawing')?.getBoundingClientRect();
+    const dot = messages?.querySelector('.dot')?.getBoundingClientRect();
+    return {
+      width: box.width,
+      drawings: Array.from(dock.querySelectorAll('a.item svg.drawing')).map(centre),
+      tile: centre(dock.querySelector('.brand-mark')!),
+      avatar: centre(dock.querySelector('.identity app-avatar')!),
+      fold: centre(dock.querySelector('.fold')!),
+      foldDisc: centre(dock.querySelector('.fold-disc')!),
+      labels: Array.from(dock.querySelectorAll('a.item .label')).map(opacity),
+      groupNames: Array.from(dock.querySelectorAll('.group-name')).map(opacity),
+      rules: Array.from(dock.querySelectorAll('.group-label')).map(rule),
+      brandCopy: opacity(dock.querySelector('.brand-copy')),
+      identityCopy: opacity(dock.querySelector('.identity-copy')),
+      count: opacity(messages?.querySelector('.count') ?? null),
+      dot:
+        dot && messagesDrawing
+          ? {
+              opacity: opacity(messages!.querySelector('.dot')),
+              width: dot.width,
+              height: dot.height,
+              // From the drawing's top end corner: 3 px above it and 4 px past it (left to right).
+              above: messagesDrawing.top - dot.top,
+              past: dot.right - messagesDrawing.right,
+            }
+          : null,
+      main: document.querySelector('main')!.getBoundingClientRect().left,
+      bar: document.querySelector('header.topbar')!.getBoundingClientRect().left,
+    };
+  });
+}
+
+test.describe('the dock folds', () => {
+  // The pages behind the rows are not what this checks: their reads answer 404, as the mock does.
+  test.use({ allowedConsoleErrors: { patterns: [/status of 404/] } });
+
+  test('with nothing kept it is folded at 1279 px and open at 1280 px, the page’s column beside it', async ({
+    page,
+  }) => {
+    await openShell(page, { width: 1279, height: 800 });
+    let rail = await railGeometry(page);
+    expect(rail.width).toBe(72);
+    expect(rail.main).toBe(96);
+    expect(rail.bar).toBe(96);
+    await expect(foldButton(page)).toHaveAccessibleName('Open the sidebar');
+    await expect(foldButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await expectNoHorizontalOverflow(page);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(async () => (await railGeometry(page)).width).toBe(232);
+    rail = await railGeometry(page);
+    expect(rail.main).toBe(256);
+    expect(rail.bar).toBe(256);
+    await expect(foldButton(page)).toHaveAccessibleName('Fold the sidebar');
+    await expect(foldButton(page)).toHaveAttribute('aria-expanded', 'true');
+    // Following the window keeps nothing on the device.
+    expect(await page.evaluate((key) => localStorage.getItem(key), FOLD_KEY)).toBeNull();
+  });
+
+  test('folds and opens by its button at once under reduced motion, and a reload keeps the choice', async ({
+    page,
+  }) => {
+    await openShell(page, { width: 1440, height: 900 });
+    expect((await railGeometry(page)).width).toBe(232);
+
+    await foldButton(page).click();
+    // No transition under reduced motion: the rail and the page's column are where they end at once.
+    let rail = await railGeometry(page);
+    expect(rail.width).toBe(72);
+    expect(rail.main).toBe(96);
+    expect(
+      await page
+        .locator('app-coach-shell .sidebar')
+        .evaluate((dock) => dock.getAnimations().length),
+    ).toBe(0);
+    await expect(foldButton(page)).toHaveAccessibleName('Open the sidebar');
+    await expect(foldButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(foldButton(page)).toBeFocused();
+    expect(await page.evaluate((key) => localStorage.getItem(key), FOLD_KEY)).toBe('folded');
+    await expectNoHorizontalOverflow(page);
+
+    await page.reload();
+    await expect(page.locator('app-coach-shell')).toBeVisible();
+    rail = await railGeometry(page);
+    expect(rail.width).toBe(72);
+    expect(rail.main).toBe(96);
+
+    await foldButton(page).click();
+    expect((await railGeometry(page)).width).toBe(232);
+    expect((await railGeometry(page)).main).toBe(256);
+    await page.reload();
+    await expect(page.locator('app-coach-shell')).toBeVisible();
+    expect((await railGeometry(page)).width).toBe(232);
+    expect(await page.evaluate((key) => localStorage.getItem(key), FOLD_KEY)).toBe('open');
+  });
+
+  test('a kept choice outlasts the width: open below 1280 px, folded above it', async ({
+    page,
+  }) => {
+    await openKept(page, 'open', { width: 1100, height: 800 });
+    expect((await railGeometry(page)).width).toBe(232);
+
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await foldButton(page).click();
+    await page.setViewportSize({ width: 1300, height: 800 });
+    expect((await railGeometry(page)).width).toBe(72);
+  });
+
+  test('with motion the width moves over 320 ms, the page’s column with it, and the chevron turns', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openShell(page, { width: 1440, height: 900 });
+    const dock = page.locator('app-coach-shell .sidebar');
+    expect(
+      await dock.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [style.transitionProperty, style.transitionDuration, style.transitionTimingFunction];
+      }),
+    ).toEqual(['inline-size', '0.32s', 'cubic-bezier(0.2, 0.8, 0.2, 1)']);
+
+    const moves = page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const element = document.querySelector('app-coach-shell .sidebar')!;
+          // The dock's own move, not its words' fades, which bubble up to it.
+          element.addEventListener('transitionrun', (event) => {
+            if (event.target === element) resolve((event as TransitionEvent).propertyName);
+          });
+        }),
+    );
+    const turns = page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const element = document.querySelector('app-coach-shell .fold svg')!;
+          element.addEventListener('transitionrun', (event) =>
+            resolve((event as TransitionEvent).propertyName),
+          );
+        }),
+    );
+    await foldButton(page).click();
+    // The browser names the logical property by its physical one in a horizontal writing mode.
+    expect(await moves).toBe('width');
+    expect(await turns).toBe('transform');
+    // Mid-move the page's column stays beside the dock.
+    const mid = await railGeometry(page);
+    expect(mid.main).toBeCloseTo(12 + mid.width + 12, 0);
+    await expect.poll(async () => (await railGeometry(page)).width).toBe(72);
+    expect((await railGeometry(page)).main).toBe(96);
+  });
+
+  test('[ folds and opens the dock, but not typed in a field nor while the palette is open', async ({
+    page,
+  }) => {
+    await openShell(page, { width: 1440, height: 900 });
+    await page.locator('main h1').first().click();
+
+    await page.keyboard.press('[');
+    expect((await railGeometry(page)).width).toBe(72);
+    await page.keyboard.press('[');
+    expect((await railGeometry(page)).width).toBe(232);
+
+    // With a modifier the key is not the dock's.
+    await page.keyboard.press('Control+[');
+    await page.keyboard.press('Alt+[');
+    expect((await railGeometry(page)).width).toBe(232);
+
+    // Typed into a field it is a character.
+    await page.locator('main').evaluate((main) => {
+      const field = document.createElement('input');
+      field.setAttribute('aria-label', 'A field');
+      main.prepend(field);
+    });
+    await page.getByRole('textbox', { name: 'A field' }).fill('a');
+    await page.getByRole('textbox', { name: 'A field' }).press('[');
+    await expect(page.getByRole('textbox', { name: 'A field' })).toHaveValue('a[');
+    expect((await railGeometry(page)).width).toBe(232);
+
+    // The palette's own field, and the page behind the palette.
+    await page.locator('main h1').first().click();
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Go to a page or a client' });
+    await expect(palette).toBeVisible();
+    await page.keyboard.press('[');
+    expect((await railGeometry(page)).width).toBe(232);
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+
+    await page.keyboard.press('[');
+    expect((await railGeometry(page)).width).toBe(72);
+  });
+
+  test('the rail: drawings, tile and avatar centred on it, headings as rules, Messages’ count a dot, axe both ways', async ({
+    page,
+  }) => {
+    await openKept(page, 'folded', { width: 1280, height: 800, unreadMessages: 3 });
+    const rail = await railGeometry(page);
+
+    expect(rail.width).toBe(72);
+    for (const drawing of rail.drawings) {
+      expect(drawing.x).toBeCloseTo(36, 0);
+      expect({ w: drawing.w, h: drawing.h }).toEqual({ w: 24, h: 24 });
+    }
+    expect(rail.drawings).toHaveLength(9);
+    expect(rail.tile.x).toBeCloseTo(36, 0);
+    expect(rail.avatar.x).toBeCloseTo(36, 0);
+    // The button stands on the dock's inline-end edge, centred top to bottom: a 44 px target, a 28 px disc.
+    expect(rail.fold.x).toBeCloseTo(72, 0);
+    expect({ w: rail.fold.w, h: rail.fold.h }).toEqual({ w: 44, h: 44 });
+    expect({ w: rail.foldDisc.w, h: rail.foldDisc.h }).toEqual({ w: 28, h: 28 });
+    expect(rail.fold.y).toBeCloseTo(12 + (800 - 24) / 2, 0);
+    // The words are faded, never removed: a screen reader still reads them.
+    expect(new Set(rail.labels)).toEqual(new Set(['0']));
+    expect(new Set(rail.groupNames)).toEqual(new Set(['0']));
+    expect(rail.brandCopy).toBe('0');
+    expect(rail.identityCopy).toBe('0');
+    expect(rail.count).toBe('0');
+    for (const rule of rail.rules)
+      expect(rule).toEqual({ opacity: '1', width: '20px', height: '1px' });
+    expect(rail.dot).toEqual({ opacity: '1', width: 10, height: 10, above: 3, past: 4 });
+    await expect(page.getByRole('link', { name: 'Messages 3 unread messages' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    const folded = await new AxeBuilder({ page })
+      .include('app-coach-shell')
+      .withTags(AXE_TAGS)
+      .analyze();
+    expect(
+      folded.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
+    ).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath('rail-1280.png') });
+
+    await foldButton(page).click();
+    const open = await railGeometry(page);
+    expect(new Set(open.labels)).toEqual(new Set(['1']));
+    expect(open.count).toBe('1');
+    expect(open.dot?.opacity).toBe('0');
+    for (const rule of open.rules) expect(rule.opacity).toBe('0');
+    const opened = await new AxeBuilder({ page })
+      .include('app-coach-shell')
+      .withTags(AXE_TAGS)
+      .analyze();
+    expect(
+      opened.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
+    ).toEqual([]);
+  });
+
+  test('a folded place shows its name, and its count, in a tag on hover and on keyboard focus', async ({
+    page,
+  }) => {
+    await openKept(page, 'folded', { width: 1280, height: 800, unreadMessages: 3 });
+    const tag = page.locator('app-coach-shell .tag');
+    const messages = page.locator('.sidebar a.item[data-destination="messages"]');
+
+    await messages.hover();
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveText(/^\s*Messages\s*3\s*$/);
+    await expect(tag).toHaveAttribute('aria-hidden', 'true');
+    const place = await page.evaluate(() => {
+      const row = document.querySelector('.sidebar a.item[data-destination="messages"]')!;
+      const tag = document.querySelector('app-coach-shell .tag')!;
+      const r = row.getBoundingClientRect();
+      const t = tag.getBoundingClientRect();
+      const top = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
+      return {
+        gap: t.left - r.right,
+        centres: Math.abs(t.top + t.height / 2 - (r.top + r.height / 2)),
+        // Drawn over the page, not cut off by the dock's scrolling edge.
+        onTop: tag.contains(top),
+      };
+    });
+    expect(place.gap).toBeCloseTo(16, 0);
+    expect(place.centres).toBeLessThanOrEqual(1);
+    expect(place.onTop).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('tag-hover-1280.png') });
+
+    // The pointer can move onto the tag without losing it (WCAG 1.4.13), and away from both it goes.
+    const box = (await tag.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 });
+    await expect(tag).toBeVisible();
+    await page.mouse.move(700, 600);
+    await expect(tag).toHaveCount(0);
+
+    // The keyboard: Tab from the row before.
+    await page.locator('.sidebar a.item[data-destination="check-ins"]').focus();
+    await page.keyboard.press('Tab');
+    await expect(messages).toBeFocused();
+    await expect(tag).toHaveText(/Messages/);
+    // Escape dismisses it where it stands.
+    await page.keyboard.press('Escape');
+    await expect(tag).toHaveCount(0);
+    await expect(messages).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(tag).toHaveText(/^\s*Products\s*$/);
+
+    // Open, no tag.
+    await foldButton(page).click();
+    await messages.hover();
+    await expect(tag).toHaveCount(0);
+  });
+
+  test('the mark stands beside its row in the rail, on the dock’s edge', async ({ page }) => {
+    await openKept(page, 'folded', { width: 1280, height: 800 });
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+    for (const key of ['clients', 'messages']) {
+      const row = page.locator(`.sidebar a.item[data-destination="${key}"]`);
+      await row.click();
+      await expect(row).toHaveAttribute('aria-current', /page|true/);
+      await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+      const at = await markAndRow(page);
+      expect(at!.row).toBe(key);
+      expect(at!.fromStart).toBeCloseTo(0, 0);
+    }
+  });
+
+  test('in right to left the rail stands at the inline end, its button on the inner edge, its tags to the left', async ({
+    page,
+  }) => {
+    await openKept(page, 'folded', { width: 1440, height: 900, rtl: true, unreadMessages: 2 });
+    const dock = await dockGeometry(page);
+    expect(dock.width).toBe(72);
+    expect(dock.right).toBe(1440 - 12);
+    expect(dock.barRight).toBeCloseTo(dock.left - 12, 0);
+    const fold = (await page.locator('app-coach-shell .fold').boundingBox())!;
+    expect(fold.x + fold.width / 2).toBeCloseTo(dock.left, 0);
+    // The chevron points the way the dock opens: inward, to the left, as the unturned drawing does.
+    const turn = await page
+      .locator('app-coach-shell .fold svg')
+      .evaluate((svg) => new DOMMatrix(getComputedStyle(svg).transform));
+    expect(turn.a).toBeCloseTo(1, 5);
+    expect(turn.d).toBeCloseTo(-1, 5);
+
+    const row = page.locator('.sidebar a.item[data-destination="clients"]');
+    await row.hover();
+    const tag = (await page.locator('app-coach-shell .tag').boundingBox())!;
+    const r = (await row.boundingBox())!;
+    expect(r.x - (tag.x + tag.width)).toBeCloseTo(16, 0);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: test.info().outputPath('rail-1440-rtl.png') });
+
+    const scan = await new AxeBuilder({ page })
+      .include('app-coach-shell')
+      .withTags(AXE_TAGS)
+      .analyze();
+    expect(
+      scan.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
+    ).toEqual([]);
+  });
+
+  test('at 200% text the rail keeps its width and its rows beside their marks', async ({
+    page,
+  }) => {
+    await openKept(page, 'folded', { width: 1440, height: 900 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    await expect.poll(async () => (await railGeometry(page)).width).toBe(72);
+    const rail = await railGeometry(page);
+    for (const drawing of rail.drawings) expect(drawing.x).toBeCloseTo(36, 0);
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('the skip link shows beside the rail, over none of the dock’s or the top bar’s controls', async ({
+    page,
+  }) => {
+    await openKept(page, 'folded', {
+      width: 1280,
+      height: 800,
+      memberships: [OWNER_MEMBERSHIP, COACH_MEMBERSHIP],
+    });
+    const skip = page.locator('a.skip-link');
+    await skip.focus();
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    const at = (await skip.boundingBox())!;
+    const bar = (await page.locator('header.topbar').boundingBox())!;
+    // At the page's column, just below the top bar.
+    expect(at.x).toBeCloseTo(96 + 8, 0);
+    expect(at.y).toBeCloseTo(bar.y + bar.height + 8, 0);
+    const covered = await page.evaluate(() => {
+      const link = document.querySelector('a.skip-link')!.getBoundingClientRect();
+      const meets = (b: DOMRect) =>
+        b.width > 0 &&
+        b.left < link.right &&
+        b.right > link.left &&
+        b.top < link.bottom &&
+        b.bottom > link.top;
+      return Array.from(
+        document.querySelectorAll<HTMLElement>(
+          'app-coach-shell a, app-coach-shell button, app-coach-shell .sidebar',
+        ),
+      )
+        .filter((control) => meets(control.getBoundingClientRect()))
+        .map((control) => control.className || control.tagName);
+    });
+    expect(covered).toEqual([]);
+  });
+
+  test('forced colours keep the rail’s dot and the button’s disc; print leaves both out', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await openKept(page, 'folded', { width: 1280, height: 800, unreadMessages: 1 });
+    const look = await page.evaluate(() => {
+      const dot = document.querySelector('.sidebar a.item[data-destination="messages"] .dot')!;
+      const disc = document.querySelector('app-coach-shell .fold-disc')!;
+      return {
+        dot: getComputedStyle(dot).backgroundColor,
+        disc: getComputedStyle(disc).borderTopColor,
+      };
+    });
+    expect(look.dot).not.toBe('rgba(0, 0, 0, 0)');
+    expect(look.disc).not.toBe('rgba(0, 0, 0, 0)');
+    await page.screenshot({ path: test.info().outputPath('rail-forced-colours.png') });
+
+    await page.emulateMedia({ forcedColors: 'none', media: 'print' });
+    await expect(page.locator('app-coach-shell .fold')).toBeHidden();
+    expect((await page.locator('main').boundingBox())!.x).toBe(0);
+  });
+
+  for (const mode of ['light', 'dark'] as const) {
+    test(`${mode}: the fold button and the tag read on the night and on the page`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: mode });
+      await openKept(page, 'folded', { width: 1280, height: 800, unreadMessages: 1 });
+      await page.locator('.sidebar a.item[data-destination="settings"]').focus();
+      await page.keyboard.press('Tab');
+      await expect(foldButton(page)).toBeFocused();
+      const colours = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext('2d', { willReadFrequently: true })!;
+        const over = (...layers: string[]) => {
+          for (const layer of layers) {
+            context.fillStyle = layer;
+            context.fillRect(0, 0, 1, 1);
+          }
+          const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+          return `#${[r, g, b].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+        };
+        const disc = document.querySelector<HTMLElement>('app-coach-shell .fold-disc')!;
+        const rings = getComputedStyle(disc).boxShadow.match(/rgba?\([^)]*\)/g) ?? [];
+        const page = over(getComputedStyle(document.querySelector('app-root')!).backgroundColor);
+        const night = over(getComputedStyle(disc).backgroundColor);
+        return {
+          night,
+          page,
+          chevron: over(getComputedStyle(disc).color),
+          inner: over(rings[0] ?? 'transparent'),
+          outer: over(page, rings[1] ?? 'transparent'),
+        };
+      });
+      expect.soft(contrast(colours.night, colours.chevron), 'chevron').toBeGreaterThanOrEqual(4.5);
+      // The ring: its inner white reads on the night, its outer colour on the page.
+      expect
+        .soft(contrast(colours.night, colours.inner), 'ring on the night')
+        .toBeGreaterThanOrEqual(3);
+      expect
+        .soft(contrast(colours.page, colours.outer), 'ring on the page')
+        .toBeGreaterThanOrEqual(3);
+      await page.screenshot({ path: test.info().outputPath(`fold-focus-${mode}.png`) });
+    });
+  }
+
+  test('baselines: folded and open at 1440 px', async ({ page }) => {
+    await openKept(page, 'folded', { width: 1440, height: 900, unreadMessages: 2 });
+    await expect(page).toHaveScreenshot('coach-dock-folded-1440-ltr.png');
+    await foldButton(page).click();
+    await page.mouse.move(700, 600);
+    await expect(page).toHaveScreenshot('coach-dock-open-1440-ltr.png');
+  });
+
+  test('baseline: folded at 1440 px in right to left, a tag shown', async ({ page }) => {
+    await openKept(page, 'folded', { width: 1440, height: 900, rtl: true, unreadMessages: 2 });
+    await page.locator('.sidebar a.item[data-destination="messages"]').hover();
+    await expect(page.locator('app-coach-shell .tag')).toBeVisible();
+    await expect(page).toHaveScreenshot('coach-dock-folded-1440-rtl.png');
+  });
+});
