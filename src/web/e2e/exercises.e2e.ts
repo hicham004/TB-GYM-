@@ -19,6 +19,7 @@ import {
   useRtl,
   waitForFonts,
 } from './support';
+import { personFacing } from './axe-target-size';
 
 /**
  * The exercise library (C10, R5.1b): cards or a list, filter chips kept in the address, quick add
@@ -152,8 +153,9 @@ async function axe(page: Page) {
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
+  // A control under the phone's dock is judged where a person reaches it (UI plan R9.3a, R9.3b).
   expect(
-    result.violations.map(
+    (await personFacing(page, result.violations)).map(
       (violation) =>
         `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
     ),

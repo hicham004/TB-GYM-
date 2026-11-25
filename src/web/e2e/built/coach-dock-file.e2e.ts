@@ -65,8 +65,9 @@ test('stands the dock’s empty frame in after the page while the file arrives, 
   await expect(frame).toBeVisible();
   await expect(frame).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator('app-coach-dock')).toHaveCount(0);
-  // The shell has arrived: its top bar stands, and no Menu button.
-  await expect(page.locator('app-coach-shell .topbar')).toBeVisible();
+  // The shell has arrived and draws nothing on a phone (R9.3b): no top bar, and no Menu button.
+  await expect(page.locator('app-coach-shell')).toBeAttached();
+  await expect(page.locator('app-coach-shell .topbar')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveCount(0);
   // The ground 12 px in and 14 px above the foot, and the plate's rise published already.
   const ground = await frame.evaluate((element) => {
@@ -133,8 +134,9 @@ test.describe('when the dock’s file cannot be fetched', () => {
       const reload = frame.getByRole('button', { name: 'Reload' });
       await expect(reload).toBeVisible();
       await expect(page.locator('app-coach-dock')).toHaveCount(0);
-      // The shell's top bar is still there, and the page under the frame is drawn.
-      await expect(page.locator('app-coach-shell .topbar')).toBeVisible();
+      // The shell has arrived, drawing no top bar on a phone (R9.3b), and the page under the frame is drawn.
+      await expect(page.locator('app-coach-shell')).toBeAttached();
+      await expect(page.locator('app-coach-shell .topbar')).toBeHidden();
       await expect(page.locator('main#main-content')).toBeVisible();
       const box = (await frame.boundingBox())!;
       await expect.poll(() => published(page)).toBeCloseTo(box.height, 0);

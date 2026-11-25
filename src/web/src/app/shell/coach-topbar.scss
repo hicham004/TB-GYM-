@@ -263,34 +263,12 @@
 }
 
 // ----------------------------------------------------------------------------------------------
-// Below the desktop breakpoint: a 16px page gutter (the places are the phone dock's, R9.3a)
+// Below the desktop breakpoint the bar goes: the phone dock's More holds the coaching space,
+// notifications and the account (UI plan R9.3b), and the bar's published height falls to zero.
 // ----------------------------------------------------------------------------------------------
 
 @media (max-width: 1023.98px) {
   .topbar {
-    grid-column: 1;
-    padding-inline: var(--page-padding-mobile);
-  }
-
-  .workspace {
-    flex: 1 1 auto;
-  }
-
-  // Full-width panels, positioned against the bar rather than against a control near the edge.
-  .workspace,
-  .account {
-    position: static;
-  }
-
-  .menu-panel {
-    inset-inline: var(--page-padding-mobile);
-    max-inline-size: none;
-  }
-}
-
-@media (max-width: 639.98px) {
-  .workspace-kind,
-  .workspace-context .context-dot {
     display: none;
   }
 }

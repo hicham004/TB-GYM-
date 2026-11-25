@@ -25,8 +25,9 @@
     <div class="frame-sidebar tb-theme" aria-hidden="true"></div>
     <div class="frame-topbar tb-theme" appCoachTopbarBlockSize aria-hidden="true"></div>
   } @error {
-    <!-- The shell's file could not be fetched, and Angular never asks again: the top bar's frame,
-         the part drawn at every width, says so and offers Reload. -->
+    <!-- The shell's file could not be fetched, and Angular never asks again: on a laptop the top
+         bar's frame says so and offers Reload. A phone draws neither frame (plan R9.3b): its menu is
+         the dock's file below, whose own frame says so when that file is lost. -->
     <div class="frame-sidebar tb-theme" aria-hidden="true"></div>
     <div class="frame-topbar frame-topbar-failed tb-theme" appCoachTopbarBlockSize>
       <p class="frame-topbar-line" role="alert" i18n>The menu couldn’t be loaded.</p>
@@ -127,7 +128,11 @@
        of its own, its empty frame (the client's, the same ground and plate) standing in while it
        arrives. A laptop draws neither: its sidebar is the shell's. -->
   @defer (on immediate) {
-    <app-coach-dock (moreOpen)="coachMore.set($event)" />
+    <app-coach-dock
+      (moreOpen)="coachMore.set($event)"
+      (workspaceSelected)="switchWorkspace($event)"
+      (signOut)="logout()"
+    />
   } @placeholder {
     <div class="frame-tabs frame-coach-dock" appClientTabsBlockSize aria-hidden="true"></div>
   } @error {

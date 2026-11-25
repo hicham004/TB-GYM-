@@ -182,8 +182,7 @@ test.describe('when the shell’s file cannot be fetched', () => {
   for (const { width, mode } of [
     { width: 1440, mode: 'light' },
     { width: 1440, mode: 'dark' },
-    { width: 390, mode: 'light' },
-    { width: 390, mode: 'dark' },
+    { width: 1024, mode: 'light' },
   ] as const) {
     test(`at ${width} px in ${mode} mode it says the menu could not be loaded, and Reload brings the shell`, async ({
       page,
@@ -237,6 +236,38 @@ test.describe('when the shell’s file cannot be fetched', () => {
       await reload.click();
       await expect(page.locator('app-coach-shell .topbar')).toBeVisible();
       await expect(page.locator('.frame-sidebar, .frame-topbar')).toHaveCount(0);
+    });
+  }
+
+  // A phone draws neither the sidebar nor the top bar (UI plan R9.3b): its menu is the dock's file, which
+  // says so in its own place when it is lost (coach-dock-file.e2e.ts). A lost shell file draws nothing.
+  for (const mode of ['light', 'dark'] as const) {
+    test(`at 390 px in ${mode} mode a lost shell file draws no bar's frame, and the dock still holds the menu and the account`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: mode });
+      const file = shellFile();
+      await page.route(`**/${file}`, (route) => route.abort('failed'));
+
+      await openAsCoach(page, 390);
+      await expect(page.locator('.frame-topbar-failed')).toBeAttached();
+      await expect(page.locator('.frame-topbar-failed')).toBeHidden();
+      await expect(page.locator('.frame-sidebar')).toBeHidden();
+      await expect(page.locator('app-coach-shell')).toHaveCount(0);
+      // No bar's height is published for a bar that is not drawn: none, or zero.
+      expect(['', '0px']).toContain(
+        await page.evaluate(() =>
+          document.documentElement.style.getPropertyValue('--tb-topbar-block-size'),
+        ),
+      );
+      await expect(page.locator('main#main-content')).toBeVisible();
+      // The dock, a file of its own, arrives and holds the account.
+      await expect(page.locator('app-coach-dock nav.coach-dock')).toBeVisible();
+      await page.locator('app-coach-dock button.more').click();
+      await page.locator('#coach-more [aria-controls="coach-more-account"]').click();
+      await expect(
+        page.locator('#coach-more-account').getByRole('button', { name: 'Sign out' }),
+      ).toBeVisible();
     });
   }
 });

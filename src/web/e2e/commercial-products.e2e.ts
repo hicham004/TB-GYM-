@@ -13,6 +13,7 @@ import {
   useRtl,
   waitForFonts,
 } from './support';
+import { personFacing } from './axe-target-size';
 
 test.use({ allowedConsoleErrors: { patterns: [/status of 409 .*\/api\/commercial\//] } });
 
@@ -84,8 +85,9 @@ async function axe(page: Page) {
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
+  // A control under the phone's dock is judged where a person reaches it (UI plan R9.3a, R9.3b).
   expect(
-    result.violations.map(
+    (await personFacing(page, result.violations)).map(
       (violation) =>
         `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
     ),

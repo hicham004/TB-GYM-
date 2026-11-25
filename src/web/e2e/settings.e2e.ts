@@ -462,18 +462,24 @@ for (const width of [1440, 390]) {
       },
     });
     const name = page.getByLabel('Coaching space name');
-    const account = page.locator('.account-button');
-    const menu = page.locator('#account-menu');
+    // A phone has no top bar: More's sheet holds the account (UI plan R9.3b).
+    const phone = width < 1024;
+    const account = page.locator(phone ? 'app-coach-dock button.more' : '.account-button');
+    const menu = page.locator(phone ? '#coach-more-account' : '#account-menu');
+    const openAccount = async () => {
+      await account.click();
+      if (phone) await page.locator('#coach-more [aria-controls="coach-more-account"]').click();
+    };
+    const shell = page.locator(phone ? 'app-coach-dock nav.coach-dock' : 'header.topbar');
     const ask = page.getByRole('dialog');
 
     await name.fill('Atlas Strength');
-    await account.click();
+    await openAccount();
     await menu.getByRole('link', { name: 'TB Gym website' }).click();
     await expect(ask.getByRole('heading', { name: 'Leave without saving?' })).toBeVisible();
     // Nothing has moved yet: the page and the shell around it are still there, the menu is closed.
     await expect(page).toHaveURL(/\/workspace$/);
-    await expect(page.locator('app-coach-shell')).toBeVisible();
-    await expect(page.locator('header.topbar')).toBeVisible();
+    await expect(shell).toBeVisible();
     await expect(menu).toHaveCount(0);
     await axe(page);
     await page.screenshot({ path: `test-results/n2-space-leave-for-website-${width}.png` });
@@ -487,10 +493,10 @@ for (const width of [1440, 390]) {
     await expect(menu).toHaveCount(0);
     await expect(account).toHaveAttribute('aria-expanded', 'false');
     await expect(account).toBeFocused();
-    await expect(page.locator('app-coach-shell')).toBeVisible();
+    await expect(shell).toBeVisible();
     await expect(page.locator('app-home-header')).toHaveCount(0);
 
-    await account.click();
+    await openAccount();
     await menu.getByRole('link', { name: 'TB Gym website' }).click();
     await ask.getByRole('button', { name: 'Leave without saving' }).click();
     await expect(page).toHaveURL(/\/about$/);

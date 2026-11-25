@@ -1,0 +1,220 @@
+// More's coaching space and account (UI plan R9.3b, §5 C0 "More"; the frame
+// docs/design/r9-coach-phone-dock.dc.html): under the tiles, ruled off from them, the space's row and the
+// person's, each opening its list under it. What the laptop's top bar holds, on the sheet's night ground,
+// beside coach-dock-sheet.scss so each stylesheet stays small.
+
+.who {
+  border-block-start: 1px solid rgb(255 255 255 / 10%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block-start: 8px;
+}
+
+// A row: the space's mark or the person's initials, then two lines.
+.who-row {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 14px;
+  box-sizing: border-box;
+  color: var(--tb-on-brand);
+  display: flex;
+  font: inherit;
+  gap: 12px;
+  inline-size: 100%;
+  margin: 0;
+  min-block-size: 48px;
+  padding: 4px;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.who-row {
+  cursor: pointer;
+}
+
+.space-mark,
+.who-avatar {
+  align-items: center;
+  block-size: 32px;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  font-size: var(--text-metadata-size);
+  font-weight: var(--font-weight-strong);
+  inline-size: 32px;
+  justify-content: center;
+  line-height: 1;
+}
+
+.space-mark {
+  background-color: var(--tb-accent);
+  border-radius: 8px;
+  color: var(--tb-on-accent);
+}
+
+// A logo on its own white tile, as the sidebar's brand draws it: most are dark on transparent.
+.space-mark.has-logo {
+  background-color: #fff;
+  overflow: hidden;
+  padding: 2px;
+
+  img {
+    block-size: 100%;
+    inline-size: 100%;
+    object-fit: contain;
+  }
+}
+
+.who-avatar {
+  background-color: var(--tb-on-brand-soft);
+  border-radius: 50%;
+  color: var(--tb-night);
+}
+
+.who-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.who-name,
+.who-item-name {
+  font-size: var(--text-compact-size);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--text-compact-line-height);
+  // A space's or a person's name is their own and can be long: it wraps rather than being cut short.
+  overflow-wrap: anywhere;
+}
+
+.who-meta,
+.who-email {
+  color: var(--tb-on-brand-muted);
+  font-size: var(--text-metadata-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--text-metadata-line-height);
+  overflow-wrap: anywhere;
+}
+
+.who-chevron,
+.who-tick {
+  block-size: 16px;
+  fill: none;
+  flex: none;
+  inline-size: 16px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.who-chevron {
+  stroke: var(--tb-on-brand-muted);
+}
+
+.who-row[aria-expanded='true'] .who-chevron {
+  transform: rotate(180deg);
+}
+
+.who-tick {
+  stroke: var(--tb-accent);
+}
+
+// A list opened under its row, set in from the row's mark so it reads as the row's own.
+.who-panel,
+.who-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.who-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 4px;
+}
+
+.who-email {
+  margin: 0;
+  padding-block: 2px 6px;
+  padding-inline: 48px 4px;
+}
+
+.who-item {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  box-sizing: border-box;
+  color: var(--tb-on-brand);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: var(--text-compact-size);
+  font-weight: var(--font-weight-strong);
+  gap: 12px;
+  inline-size: 100%;
+  justify-content: space-between;
+  line-height: var(--text-compact-line-height);
+  margin: 0;
+  min-block-size: 44px;
+  padding-block: 6px;
+  padding-inline: 48px 8px;
+  text-align: start;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+// A name or an address in another script keeps its own reading order (dir="auto") but stands at the
+// row's start, as the words beside it do (Chrome drops `text-align: match-parent`).
+.who:dir(ltr) [dir='auto'] {
+  text-align: left;
+}
+
+.who:dir(rtl) [dir='auto'] {
+  text-align: right;
+}
+
+// The Dark mode switch on the night: its track's edge in the dock's light tone, whatever the mode.
+.theme-item app-theme-switch-art {
+  --tb-line-strong: var(--tb-on-brand-muted);
+}
+
+// The space open now: a faint accent ground, as the current tile's, and the tick.
+.who-item[aria-current='true'] {
+  background-color: color-mix(in srgb, var(--tb-accent) 14%, transparent);
+}
+
+@media (hover: hover) {
+  button.who-row:hover,
+  .who-item:not([aria-current='true']):hover {
+    background-color: rgb(255 255 255 / 6%);
+  }
+}
+
+.who-row:focus-visible,
+.who-item:focus-visible {
+  outline: 3px solid var(--tb-on-brand);
+  outline-offset: 2px;
+}
+
+// More's dot gives way to the open sheet, whose Notifications tile carries the count.
+:host(.open) .more .dot {
+  opacity: 0;
+}
+
+@media (forced-colors: active) {
+  .who {
+    border-block-start-color: CanvasText;
+  }
+
+  .who-chevron,
+  .who-tick {
+    stroke: CanvasText;
+  }
+
+  .who-item[aria-current='true'] {
+    border: 1px solid SelectedItem;
+  }
+}

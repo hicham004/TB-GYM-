@@ -35,9 +35,10 @@ main[data-mode] {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  // No top bar above the page on a phone (plan R9.3b): its top keeps the client page's 24 px, clear of a notch.
   .coach-main {
     grid-column: 1;
-    padding-block: var(--space-16) var(--space-24);
+    padding-block: calc(var(--space-24) + env(safe-area-inset-top, 0px)) var(--space-24);
     padding-inline: var(--page-padding-mobile);
   }
 }
@@ -272,12 +273,9 @@ main[data-mode] {
     display: none;
   }
 
+  // The phone has no top bar (plan R9.3b), so no frame of one either, failed or not.
   .frame-topbar {
-    grid-column: 1;
-  }
-
-  .frame-topbar-failed {
-    padding-inline: var(--page-padding-mobile);
+    display: none;
   }
 }
 
@@ -461,22 +459,9 @@ nav,
 
 // The coach shell keeps its sidebar and top bar in view while the page scrolls, so its link is placed in
 // the viewport and shows where it covers no control (audit WEB-13): over the sidebar's brand on a wide
-// screen, and just below the top bar on a narrow one, where the bar's Menu button sits at the link's
-// place. The bar publishes its height (TOPBAR_BLOCK_SIZE), which grows with the text; until focused the
-// link waits above the screen, clear of the bar.
+// screen, and at the window's top on a phone, which has no top bar (plan R9.3b), over the page's first line.
 :host(.coach-layout) .skip-link {
   position: fixed;
-}
-
-@media (max-width: 1023.98px) {
-  :host(.coach-layout) .skip-link {
-    inset-block-start: calc(var(--tb-topbar-block-size, 4rem) + var(--space-8));
-    transform: translateY(calc(-100% - var(--tb-topbar-block-size, 4rem) - 2 * var(--space-8)));
-  }
-
-  :host(.coach-layout) .skip-link:focus-visible {
-    transform: none;
-  }
 }
 
 // The folded dock (R9.1c) is too narrow for the link over its brand, which would reach the top bar's

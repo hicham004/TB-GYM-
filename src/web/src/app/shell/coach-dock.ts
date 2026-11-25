@@ -29,12 +29,15 @@ import {
   Scroll,
 } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { AuthStore } from '../core/auth/auth.store';
 import { CoachDayStore } from '../core/coach-day/coach-day.store';
+import { tenantRoleLabel } from '../core/i18n/role-labels';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { rowSwitchedOff } from '../core/motion/motion-switch';
 import { NotificationStore } from '../core/notifications/notification.store';
 import { TenantContext } from '../core/tenancy/tenant-context';
 import { TenantStore } from '../core/tenancy/tenant.store';
+import { WorkspaceBrandStore } from '../core/theme/workspace-brand.store';
 import { ClientTabsBlockSize } from './client-tabs-block-size';
 import { CoachDockPlate } from './coach-dock-plate';
 import { CoachDrawing, type CoachDrawingKey } from './coach-drawing';
@@ -47,6 +50,8 @@ import {
   visibleCoachDestinations,
 } from './coach-navigation';
 import { coachPlateOf } from './coach-plate';
+import { initialsOf } from './initials';
+import { ThemeSwitch, ThemeSwitchArt } from './theme-switch';
 
 /** Below 1024 px the phone dock stands in for the laptop's sidebar (§5 C0, "The phone"). */
 export const PHONE_DOCK_QUERY = '(max-width: 1023.98px)';
@@ -59,6 +64,9 @@ export const SHEET_ENTRY = 'tbCoachMore';
 
 /** How the sheet came to fold: the person's own way, which gives focus back to More, or another. */
 export type SheetFold = 'more' | 'handle' | 'page' | 'escape' | 'back' | 'away';
+
+/** The sheet's two lists under its last rows (R9.3b): the person's coaching spaces, or their account. */
+export type SheetList = 'spaces' | 'account';
 
 /** The dock's own places, each side of the plate; the rest of the places are More's tiles. */
 const ROW_PLACES: readonly CoachDrawingKey[] = ['clients', 'check-ins', 'messages'];
@@ -86,7 +94,11 @@ const NOTIFICATIONS_TILE: SheetTile = {
  * page, shaped like the client's (shell/client-tabs): Clients and Check-ins, the plate, Messages and More.
  * More grows the dock into a sheet of the other places' tiles, a modal sheet: focus moves in and stays, the
  * page behind is inert (App makes it so on `moreOpen`), and it folds back by More, the page behind, the
- * handle, Escape and the phone's Back, focus returning to More.
+ * handle, Escape and the phone's Back, focus returning to More. Under the tiles (R9.3b) the sheet holds what the
+ * laptop's top bar holds, which a phone no longer draws: the coaching space, with the switch for a person in more
+ * than one, and the account (password and security, dark mode, TB Gym's own pages, the platform admin's, sign
+ * out); More carries a dot while notifications are unread. Switching and signing out go back to App, which runs
+ * them as the top bar's do, asking an open editor first.
  *
  * Presentation only: every page keeps its guard and every API its own access decision. It is a file of its
  * own, outside the first download: App draws it in a deferred block after the page, so it comes last in
@@ -94,9 +106,9 @@ const NOTIFICATIONS_TILE: SheetTile = {
  */
 @Component({
   selector: 'app-coach-dock',
-  imports: [CoachDockPlate, CoachDrawing, RouterLink],
+  imports: [CoachDockPlate, CoachDrawing, RouterLink, ThemeSwitch, ThemeSwitchArt],
   templateUrl: './coach-dock.html',
-  styleUrls: ['./coach-dock.scss', './coach-dock-sheet.scss'],
+  styleUrls: ['./coach-dock.scss', './coach-dock-sheet.scss', './coach-dock-account.scss'],
   hostDirectives: [ClientTabsBlockSize],
   host: { '[class.open]': 'open()', '[class.sheet-drawn]': 'drawn()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -108,7 +120,9 @@ export class CoachDock {
   private readonly scroller = inject(ViewportScroller);
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
-  private readonly tenants = inject(TenantStore);
+  protected readonly tenants = inject(TenantStore);
+  protected readonly auth = inject(AuthStore);
+  protected readonly spaceBrand = inject(WorkspaceBrandStore);
   private readonly messages = inject(MessageUnreadStore);
   private readonly notifications = inject(NotificationStore);
   private readonly days = inject(CoachDayStore);
@@ -117,6 +131,10 @@ export class CoachDock {
 
   /** More's sheet opened or folded: App makes the page behind it inert while it is open. */
   readonly moreOpen = output<boolean>();
+  /** Another coaching space was chosen in the sheet. App switches to it, as for the top bar's switch. */
+  readonly workspaceSelected = output<string>();
+  /** Sign out was chosen in the sheet. App signs out, as for the top bar's, asking an open editor first. */
+  readonly signOut = output<void>();
 
   /** The window is narrower than the laptop dock's: the dock is drawn, otherwise nothing is. */
   protected readonly phone = signal(true);
@@ -133,9 +151,31 @@ export class CoachDock {
    * behind a sheet never asked for, so it is put back.
    */
   private keptScroll: [number, number] | null = null;
+  /** A navigation started while the sheet was open, which folded it; one that goes nowhere gives focus back to More. */
+  private leftFromSheet = false;
 
   private readonly more = viewChild<ElementRef<HTMLButtonElement>>('more');
   private readonly sheet = viewChild<ElementRef<HTMLElement>>('sheet');
+
+  /** Which of the sheet's two lists is open under its row, if either; one at a time. */
+  protected readonly list = signal<SheetList | null>(null);
+  protected readonly roleOf = tenantRoleLabel;
+  /** The switch is offered to a person in more than one coaching space; one alone is named, not offered. */
+  protected readonly canSwitch = computed(() => this.tenants.memberships().length > 1);
+  protected readonly spaceName = computed(
+    () => this.tenants.selectedMembership()?.tenantName ?? '',
+  );
+  protected readonly displayName = computed(() => {
+    const user = this.auth.user();
+    return user?.displayName?.trim() || user?.email || '';
+  });
+  protected readonly initials = computed(() =>
+    initialsOf(this.auth.user()?.displayName ?? '', this.auth.user()?.email ?? ''),
+  );
+  /** A global role, not a workspace one (ADR 0028): presentation only, the API decides. */
+  protected readonly platformAdmin = computed(
+    () => this.auth.user()?.roles?.includes('PlatformAdmin') === true,
+  );
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -212,6 +252,11 @@ export class CoachDock {
     countDisplay(this.unreadNotifications(), (value) => this.format(value)),
   );
 
+  /** More's dot: notifications are unread (§5 C0, "The phone"), their number in More's name. */
+  protected readonly moreDot = computed(
+    () => this.notifications.isAvailable() && this.unreadNotifications() > 0,
+  );
+
   /** W8's keyframes run on a dot unless this row is switched off. */
   private readonly dotTicks = !rowSwitchedOff(this.document.defaultView, 'W8');
   /** Messages' dot pops as it appears: from none to some after the count's first answer. */
@@ -253,18 +298,26 @@ export class CoachDock {
           queueMicrotask(() => this.scroller.scrollToPosition(kept, { behavior: 'instant' }));
         }
       } else if (event instanceof NavigationStart) {
+        this.leftFromSheet = this.open();
         this.fold('away');
       } else if (event instanceof NavigationEnd) {
         this.pushed = false;
+        this.leftFromSheet = false;
       } else if (
         (event instanceof NavigationSkipped && this.onSheetEntry()) ||
         (event instanceof NavigationCancel &&
           event.code === NavigationCancellationCode.GuardRejected)
       ) {
+        const stayed = this.open() || this.leftFromSheet;
+        this.leftFromSheet = false;
         this.fold('away');
         this.dropEntry();
+        // The person stays on the page (R9.3b): focus goes back to More, as the top bar's menu gives it to
+        // its button, rather than to the folded sheet's link, which the page's question or the fold took.
+        if (stayed) this.more()?.nativeElement.focus({ preventScroll: true });
       } else if (event instanceof NavigationCancel || event instanceof NavigationError) {
         this.pushed = false;
+        this.leftFromSheet = false;
       }
     });
     destroyRef.onDestroy(() => navigation.unsubscribe());
@@ -373,19 +426,71 @@ export class CoachDock {
     if (!this.open()) return;
     this.open.set(false);
     this.moreOpen.emit(false);
-    // The tiles stay while the sheet folds back, and go at once where nothing moves.
+    // The tiles stay while the sheet folds back, and go at once where nothing moves; its lists fold with them.
     if (this.still()) {
-      this.drawn.set(false);
+      this.undraw();
     } else {
       this.undrawTimer = setTimeout(() => {
         this.undrawTimer = null;
-        this.drawn.set(false);
+        this.undraw();
       }, SHEET_MOVE_MS);
     }
     if (by === 'away') return;
     if (by !== 'back') this.dropEntry();
     // The page behind stays where it was scrolled: the dock is pinned, so More is in view.
     this.more()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  private undraw(): void {
+    this.drawn.set(false);
+    this.list.set(null);
+  }
+
+  // ---------- the coaching space and the account (R9.3b) ----------
+
+  /**
+   * One of the sheet's lists opens under its row, folding the other, or folds again. Opened, it is brought into
+   * the sheet's view with its row kept above it: the sheet scrolls, never the page behind it.
+   */
+  protected toggleList(list: SheetList): void {
+    const opening = this.list() !== list;
+    this.list.set(opening ? list : null);
+    if (!opening) return;
+    afterNextRender(
+      {
+        mixedReadWrite: () => {
+          const body = this.sheet()?.nativeElement.querySelector<HTMLElement>('.sheet-body');
+          const shown = body?.querySelector<HTMLElement>(`#coach-more-${list}`);
+          const toggle = body?.querySelector<HTMLElement>(`[aria-controls="coach-more-${list}"]`);
+          if (!body || !shown || !toggle) return;
+          const room = body.getBoundingClientRect();
+          const foot = parseFloat(getComputedStyle(body).paddingBlockEnd) || 0;
+          const below = shown.getBoundingClientRect().bottom - (room.bottom - foot);
+          const above = toggle.getBoundingClientRect().top - room.top - 8;
+          if (below > 0 && above > 0) body.scrollTop += Math.min(below, above);
+        },
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Another space is handed to App, which asks an open editor first; the tenant change then folds the sheet. */
+  protected chooseWorkspace(tenantId: string, toggle: HTMLElement): void {
+    if (tenantId !== this.tenants.selectedTenantId()) {
+      this.workspaceSelected.emit(tenantId);
+      return;
+    }
+    // The space already open: its list folds, and focus goes back to its row.
+    this.list.set(null);
+    toggle.focus({ preventScroll: true });
+  }
+
+  /**
+   * App signs out as the top bar does: an open editor is asked first, the sheet staying open behind the question,
+   * so "Stay" leaves the person where they were. The session's end folds it.
+   */
+  protected requestSignOut(): void {
+    this.signOut.emit();
   }
 
   /** The history entry More added, while it is still the current one: the same address, so the page stays. */

@@ -63,9 +63,10 @@
 </aside>
 
 <!-- The bar's height is published for the sticky parts of a page (the chat thread's header), as its
-     empty frame publishes it while this file is on its way (UI plan R9.1a). -->
+     empty frame publishes it while this file is on its way (UI plan R9.1a). A laptop's alone: below
+     1024 px the phone dock's More holds the places, the coaching space and the account (R9.3a, R9.3b),
+     and the bar is not drawn, so it publishes zero. -->
 <header class="topbar tb-theme" appCoachTopbarBlockSize>
-  <!-- Below 1024 px the places are the phone dock's (UI plan R9.3a), a file of its own after the page. -->
   <div #workspaceArea class="workspace" (focusout)="closeMenuOnFocusOut($event, 'workspace')">
     @if (canSwitch()) {
       <button

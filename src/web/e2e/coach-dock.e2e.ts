@@ -8,7 +8,9 @@ import {
   expectNoHorizontalOverflow,
   json,
   mockSession,
+  OWNER_MEMBERSHIP,
   pastTheEdge,
+  SIGNED_IN_USER,
   test,
   useRtl,
   waitForFonts,
@@ -41,18 +43,29 @@ async function openDock(
     unreadMessages?: number;
     unreadNotifications?: number;
     at?: string;
+    /** Karim in a second coaching space too, as a coach there (R9.3b: the switch). */
+    twoSpaces?: boolean;
+    /** The platform admin (R9.3b: their pages in the account). */
+    admin?: boolean;
+    extra?: NonNullable<Parameters<typeof mockSession>[1]>['extra'];
   } = {},
 ) {
   await page.clock.setFixedTime(new Date(COACH_NOW));
   await page.setViewportSize({ width: options.width ?? 390, height: options.height ?? 844 });
   await mockSession(page, {
-    memberships: options.coach ? [COACH_MEMBERSHIP] : undefined,
+    memberships: options.coach
+      ? [COACH_MEMBERSHIP]
+      : options.twoSpaces
+        ? [OWNER_MEMBERSHIP, COACH_MEMBERSHIP]
+        : undefined,
+    user: options.admin ? { ...SIGNED_IN_USER, roles: ['PlatformAdmin'] } : undefined,
     unreadMessages: options.unreadMessages,
     unreadNotifications: options.unreadNotifications,
-    extra: options.coach ? LEAS_DAY : KARIMS_DAY,
+    extra: { ...(options.coach ? LEAS_DAY : KARIMS_DAY), ...options.extra },
   });
   await page.goto(options.at ?? '/');
-  await expect(page.locator('app-coach-shell')).toBeVisible();
+  // The shell's file has arrived; on a phone it draws nothing, its dock standing in (R9.3b).
+  await expect(page.locator('app-coach-shell')).toBeAttached();
   await expect(page.locator('app-home-header')).toHaveCount(0);
   await expect(dock(page)).toBeVisible();
   // The plate counts once the day is read.
@@ -269,7 +282,7 @@ test.describe('the phone dock', () => {
     expect(onPlate).toBe(true);
   });
 
-  test('the page’s last row ends at or above the plate’s top, and the top bar stays', async ({
+  test('the page’s last row ends at or above the plate’s top, and the page starts at the window’s top with no bar', async ({
     page,
   }) => {
     await openDock(page);
@@ -283,9 +296,39 @@ test.describe('the phone dock', () => {
       return { last, top };
     });
     expect(ends.last).toBeLessThanOrEqual(ends.top + 1);
-    // Until R9.3b the phone's top bar keeps the coaching space, notifications and the account.
-    await expect(page.locator('header.topbar .workspace-name')).toBeVisible();
-    await expect(page.locator('header.topbar .account-button')).toBeVisible();
+    // R9.3b: a phone draws no top bar, nor its frame; More holds the coaching space and the account.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator('header.topbar')).toBeHidden();
+    await expect(page.locator('.frame-topbar')).toHaveCount(0);
+    const top = await page.evaluate(() => {
+      const main = document.querySelector('main')!;
+      return {
+        main: main.getBoundingClientRect().top,
+        padding: getComputedStyle(main).paddingTop,
+        heading: main.querySelector('h1')!.getBoundingClientRect().top,
+        published: document.documentElement.style.getPropertyValue('--tb-topbar-block-size'),
+      };
+    });
+    expect(top.main).toBe(0);
+    expect(top.padding).toBe('24px');
+    expect(top.heading).toBeGreaterThanOrEqual(24);
+    // Nothing sticky waits for a bar's height: none is published, or zero.
+    expect(['', '0px']).toContain(top.published);
+    await page.screenshot({ path: test.info().outputPath('page-top-390.png') });
+  });
+
+  test('the skip link shows at the window’s top, where no bar stands, and leads to the page', async ({
+    page,
+  }) => {
+    await openDock(page);
+    const skip = page.locator('a.skip-link');
+    await expect(skip).not.toBeInViewport();
+    await skip.focus();
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    const box = (await skip.boundingBox())!;
+    expect(Math.round(box.y)).toBe(8);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main')).toBeFocused();
   });
 
   test('the plate counts Today’s Needs you, Check-ins its check-ins and Messages its unread, each a dot', async ({
@@ -509,6 +552,239 @@ test.describe('the phone dock', () => {
     });
   });
 
+  test.describe('More: the coaching space and the account (R9.3b)', () => {
+    const spacesRow = (page: Page) =>
+      page.locator('#coach-more [aria-controls="coach-more-spaces"]');
+    const accountRow = (page: Page) =>
+      page.locator('#coach-more [aria-controls="coach-more-account"]');
+    const accountItems = (page: Page) => page.locator('#coach-more-account .who-item');
+    const spaceItems = (page: Page) => page.locator('#coach-more-spaces .who-item');
+
+    /**
+     * Each of `items`, brought into the sheet's view as a finger scrolls it: inside the sheet, above the
+     * plate's top, and the thing a press at its middle lands on. The problems, if any.
+     */
+    async function underTheDock(page: Page, selector: string) {
+      return page.evaluate((itemSelector) => {
+        const problems: string[] = [];
+        const body = document.querySelector<HTMLElement>('#coach-more .sheet-body')!;
+        const plateTop = document
+          .querySelector('app-coach-dock a.plate')!
+          .getBoundingClientRect().top;
+        const rowTop = document
+          .querySelector('app-coach-dock .places')!
+          .getBoundingClientRect().top;
+        const floor = Math.min(plateTop, rowTop);
+        for (const item of document.querySelectorAll<HTMLElement>(itemSelector)) {
+          const name = item.textContent?.replace(/\s+/g, ' ').trim();
+          const bodyBox = body.getBoundingClientRect();
+          let box = item.getBoundingClientRect();
+          // As a finger would: the sheet scrolled just enough to bring the row above the plate.
+          if (box.bottom > floor) body.scrollTop += box.bottom - floor + 2;
+          if (box.top < bodyBox.top) body.scrollTop -= bodyBox.top - box.top + 2;
+          box = item.getBoundingClientRect();
+          if (box.bottom > floor + 0.5) problems.push(`under the dock: ${name}`);
+          if (box.top < bodyBox.top - 0.5) problems.push(`above the sheet: ${name}`);
+          if (box.height < 43.5) problems.push(`short: ${name} ${box.height}`);
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          if (hit === null || !item.contains(hit)) problems.push(`covered: ${name}`);
+        }
+        return problems;
+      }, selector);
+    }
+
+    for (const [width, larger] of [
+      [320, false],
+      [390, false],
+      [390, true],
+    ] as const) {
+      test(`at ${width} px${larger ? ' with 200 % text' : ''} every former top-bar action is reached from More, none under the dock`, async ({
+        page,
+      }) => {
+        await openDock(page, { width, twoSpaces: true, admin: true, unreadNotifications: 2 });
+        if (larger) await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+        await expect(page.locator('header.topbar')).toBeHidden();
+        await tap(page, more(page));
+        await expect(tiles(page).first()).toBeFocused();
+
+        // The bell: the Notifications tile with its count.
+        await expect(tiles(page).last()).toHaveAccessibleName(/^Notifications\s*, 2 unread$/);
+        // The coaching space: its row, then the person's spaces with their role there.
+        await expect(spacesRow(page)).toHaveAccessibleName(
+          /Atlas Performance\s*Switch coaching space/,
+        );
+        await spacesRow(page).click();
+        await expect(spacesRow(page)).toHaveAttribute('aria-expanded', 'true');
+        await expect(spaceItems(page)).toHaveText([
+          /Atlas Performance\s*Owner\s*\(current\)/,
+          /Beirut Barbell\s*Coach/,
+        ]);
+        expect(
+          await underTheDock(page, '#coach-more .who-row, #coach-more-spaces .who-item'),
+        ).toEqual([]);
+        // The account: everything the top bar's account menu held, the platform admin's pages too.
+        await accountRow(page).click();
+        await expect(page.locator('#coach-more-spaces')).toHaveCount(0);
+        await expect(accountRow(page)).toHaveAccessibleName(
+          /Hicham Haddad\s*Account, dark mode, sign out/,
+        );
+        await expect(page.locator('#coach-more-account .who-email')).toHaveText(
+          'coach@example.test',
+        );
+        await expect(accountItems(page)).toHaveText([
+          'Password and security',
+          /Dark mode/,
+          'TB Gym website',
+          'What changed',
+          'Platform billing',
+          'Legal documents',
+          'Coaches',
+          'House',
+          'Sign out',
+        ]);
+        // Opened, the list is brought up into the sheet's view, its row kept in sight above it.
+        expect(await underTheDock(page, '#coach-more-account .who-item')).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+        expect(await pastTheEdge(page, '#coach-more .who-row, #coach-more .who-item')).toEqual([]);
+        await page.screenshot({
+          path: test.info().outputPath(`account-${width}${larger ? '-200' : ''}.png`),
+        });
+      });
+    }
+
+    test('opening the account brings its list into the sheet’s view without moving the page behind', async ({
+      page,
+    }) => {
+      await openDock(page, { admin: true, height: 700 });
+      await scrollPageTo(page, 200);
+      await tap(page, more(page));
+      await accountRow(page).click();
+      await expect(accountItems(page).last()).toHaveText('Sign out');
+      await expect
+        .poll(() =>
+          accountItems(page)
+            .last()
+            .evaluate((sign) => {
+              const plate = document
+                .querySelector('app-coach-dock a.plate')!
+                .getBoundingClientRect();
+              return sign.getBoundingClientRect().bottom <= plate.top + 0.5;
+            }),
+        )
+        .toBe(true);
+      await expect(accountRow(page)).toBeInViewport();
+      expect(await scrolled(page)).toBe(200);
+    });
+
+    test('a person in one space is named their space, with no switch', async ({ page }) => {
+      await openDock(page);
+      await tap(page, more(page));
+      await expect(spacesRow(page)).toHaveCount(0);
+      await expect(page.locator('#coach-more p.who-row')).toHaveText(
+        /Atlas Performance\s*Coaching space/,
+      );
+    });
+
+    test('Dark mode switches the mode in place, and Password and security opens its page as a tile does', async ({
+      page,
+    }) => {
+      let saved: unknown = null;
+      await openDock(page, {
+        extra: {
+          'PUT /api/auth/me/theme': (route) => {
+            saved = route.request().postDataJSON();
+            return json(route, 200, { ...SIGNED_IN_USER, preferredThemeMode: 'dark' });
+          },
+        },
+      });
+      await tap(page, more(page));
+      await accountRow(page).click();
+      const dark = page.locator('#coach-more-account').getByRole('switch', { name: 'Dark mode' });
+      await expect(dark).toHaveAttribute('aria-checked', 'false');
+      await dark.click();
+      await expect(dark).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+      await expect.poll(() => saved).not.toBeNull();
+      // The sheet stays open on its night, the switch in hand.
+      await expect(sheet(page)).toBeVisible();
+      await expect(dark).toBeFocused();
+
+      await page
+        .locator('#coach-more-account')
+        .getByRole('link', { name: 'Password and security' })
+        .click();
+      await expect(page).toHaveURL('/account/security');
+      await expect(sheet(page)).toBeHidden();
+      await expect(page.locator('main')).not.toHaveAttribute('inert', '');
+      // Followed from the sheet, the link took its entry: Back goes where More was opened.
+      await page.goBack();
+      await expect(page).toHaveURL('/');
+    });
+
+    test('Sign out from More signs out to the sign-in page', async ({ page }) => {
+      let signedOut = false;
+      await openDock(page, {
+        extra: {
+          'POST /api/auth/logout': (route) => {
+            signedOut = true;
+            return route.fulfill({ status: 204 });
+          },
+        },
+      });
+      await tap(page, more(page));
+      await accountRow(page).click();
+      await page.locator('#coach-more-account').getByRole('button', { name: 'Sign out' }).click();
+      await expect(page).toHaveURL(/\/auth\/sign-in/);
+      expect(signedOut).toBe(true);
+      await expect(host(page)).toHaveCount(0);
+      await expect(page.locator('main')).not.toHaveAttribute('inert', '');
+    });
+
+    test('a person in two spaces switches from More: the sheet folds, Today opens, and More names the other space', async ({
+      page,
+    }) => {
+      await openDock(page, { twoSpaces: true, at: '/clients' });
+      await tap(page, more(page));
+      await spacesRow(page).click();
+      await spaceItems(page).filter({ hasText: 'Beirut Barbell' }).click();
+
+      await expect(page).toHaveURL('/');
+      await expect(sheet(page)).toBeHidden();
+      await expect(page.locator('main')).not.toHaveAttribute('inert', '');
+      await tap(page, more(page));
+      await expect(spacesRow(page)).toHaveAccessibleName(/Beirut Barbell\s*Switch coaching space/);
+      await spacesRow(page).click();
+      await expect(spaceItems(page).filter({ hasText: 'Beirut Barbell' })).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      // The space already open folds its list back to its row.
+      await spaceItems(page).filter({ hasText: 'Beirut Barbell' }).click();
+      await expect(page.locator('#coach-more-spaces')).toHaveCount(0);
+      await expect(spacesRow(page)).toBeFocused();
+    });
+
+    test('More carries a dot while notifications are unread, the number in its name; open, the dot gives way', async ({
+      page,
+    }) => {
+      await openDock(page, { unreadNotifications: 3 });
+      const dot = more(page).locator('.glyph .dot');
+      await expect(dot).toBeVisible();
+      await expect(more(page)).toHaveAccessibleName(/^More\s*, 3 unread notifications$/);
+      const box = (await dot.boundingBox())!;
+      expect(Math.round(box.width)).toBe(14);
+      await tap(page, more(page));
+      await expect(dot).toHaveCSS('opacity', '0');
+      await expect(tiles(page).last().locator('.count')).toHaveText('3');
+    });
+
+    test('More carries no dot while nothing is unread', async ({ page }) => {
+      await openDock(page, { unreadNotifications: 0 });
+      await expect(more(page).locator('.dot')).toHaveCount(0);
+      await expect(more(page)).toHaveAccessibleName('More');
+    });
+  });
+
   test('at 200 % text the dock wraps without cutting a word and the sheet scrolls inside the window', async ({
     page,
   }) => {
@@ -591,12 +867,24 @@ test.describe('the phone dock', () => {
           count: over(style('#coach-more a.tile .count').backgroundColor),
           countText: over(style('#coach-more a.tile .count').color),
           ring: over(getComputedStyle(document.activeElement!).outlineColor),
+          name: over(style('#coach-more .who-name').color),
+          meta: over(style('#coach-more .who-meta').color),
+          mark: over(style('#coach-more .space-mark').backgroundColor),
+          markText: over(style('#coach-more .space-mark').color),
+          avatar: over(style('#coach-more .who-avatar').backgroundColor),
+          avatarText: over(style('#coach-more .who-avatar').color),
         };
       });
       expect.soft(contrast(colours.ground, colours.label), 'label').toBeGreaterThanOrEqual(4.5);
       expect.soft(contrast(colours.tile, colours.tileLabel), 'tile').toBeGreaterThanOrEqual(4.5);
       expect.soft(contrast(colours.count, colours.countText), 'count').toBeGreaterThanOrEqual(4.5);
       expect.soft(contrast(colours.tile, colours.ring), 'ring').toBeGreaterThanOrEqual(3);
+      expect.soft(contrast(colours.ground, colours.name), 'name').toBeGreaterThanOrEqual(4.5);
+      expect.soft(contrast(colours.ground, colours.meta), 'meta').toBeGreaterThanOrEqual(4.5);
+      expect.soft(contrast(colours.mark, colours.markText), 'mark').toBeGreaterThanOrEqual(4.5);
+      expect
+        .soft(contrast(colours.avatar, colours.avatarText), 'avatar')
+        .toBeGreaterThanOrEqual(4.5);
     });
   }
 
@@ -628,9 +916,20 @@ test.describe('the phone dock', () => {
   test('axe and the target-size check pass on the dock folded and open, at 390 px', async ({
     page,
   }) => {
-    await openDock(page, { unreadMessages: 1, unreadNotifications: 2 });
-    for (const state of ['folded', 'open'] as const) {
+    await openDock(page, {
+      unreadMessages: 1,
+      unreadNotifications: 2,
+      twoSpaces: true,
+      admin: true,
+    });
+    for (const state of ['folded', 'open', 'the spaces open', 'the account open'] as const) {
       if (state === 'open') await more(page).click();
+      if (state === 'the spaces open') {
+        await page.locator('#coach-more [aria-controls="coach-more-spaces"]').click();
+      }
+      if (state === 'the account open') {
+        await page.locator('#coach-more [aria-controls="coach-more-account"]').click();
+      }
       const scan = await new AxeBuilder({ page })
         .include('app-coach-dock')
         .withTags(AXE_TAGS)
@@ -679,6 +978,25 @@ test.describe('the phone dock', () => {
         .locator('#coach-more')
         .evaluate(() => (document.activeElement as HTMLElement).blur());
       await expect(page).toHaveScreenshot('coach-dock-more-390-rtl.png');
+    });
+
+    test('More with the coaching space and the account open at 390 px, both directions (R9.3b)', async ({
+      page,
+    }) => {
+      await openDock(page, { unreadNotifications: 2, twoSpaces: true });
+      for (const dir of ['ltr', 'rtl'] as const) {
+        if (dir === 'rtl') await useRtl(page);
+        await tap(page, more(page));
+        await page.locator('#coach-more [aria-controls="coach-more-account"]').click();
+        await page
+          .locator('#coach-more')
+          .evaluate(() => (document.activeElement as HTMLElement).blur());
+        // The pointer away from the rows, so no row is drawn hovered.
+        await page.mouse.move(1, 1);
+        await expect(page).toHaveScreenshot(`coach-dock-account-390-${dir}.png`);
+        await page.keyboard.press('Escape');
+        await expect(sheet(page)).toBeHidden();
+      }
     });
   });
 });

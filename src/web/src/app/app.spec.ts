@@ -14,6 +14,7 @@ import { AuthStore } from './core/auth/auth.store';
 import { ClientDayStore } from './core/client-day/client-day.store';
 import { ClientCoachStore } from './core/client-self/client-coach.store';
 import { ClientSelfStore } from './core/client-self/client-self.store';
+import { UnsavedWork } from './core/forms/unsaved-work';
 import { MessageUnreadStore } from './core/messaging/message-unread.store';
 import { NotificationStore } from './core/notifications/notification.store';
 import { LOAD_PAGE } from './core/routing/navigation-failure';
@@ -1179,6 +1180,56 @@ describe('App', () => {
       await settle(fixture);
       expect(host.querySelector('app-coach-dock')).not.toBeNull();
       expect(inert()).toEqual([]);
+    });
+
+    it('switches the coaching space and signs out from the dock’s More as the top bar does, an open editor asked first (R9.3b)', async () => {
+      const BEIRUT = {
+        ...MEMBERSHIP,
+        tenantId: 'tenant-2',
+        tenantName: 'Beirut Barbell',
+        tenantSlug: 'beirut',
+      };
+      const { fixture, host, select, clear, clearMessages } = await render({
+        signedIn: true,
+        owner: true,
+        memberships: [MEMBERSHIP, BEIRUT],
+      });
+      const editor = { canLeave: vi.fn(() => Promise.resolve(false)) };
+      const unregister = TestBed.inject(UnsavedWork).register(editor);
+      const logout = vi.mocked(TestBed.inject(AuthStore).logout);
+      const dock = () => host.querySelector<HTMLElement>('app-coach-dock')!;
+      const press = async (element: HTMLElement) => {
+        element.click();
+        await settle(fixture);
+        // The editor answers in a later turn.
+        await new Promise((resolve) => setTimeout(resolve));
+        await settle(fixture);
+      };
+      const named = (selector: string, words: string) =>
+        Array.from(dock().querySelectorAll<HTMLElement>(selector)).find((element) =>
+          element.textContent?.includes(words),
+        )!;
+
+      await press(dock().querySelector<HTMLElement>('button.more')!);
+      await press(dock().querySelector<HTMLElement>('[aria-controls="coach-more-spaces"]')!);
+      await press(named('#coach-more-spaces .who-item', 'Beirut Barbell'));
+      expect(editor.canLeave).toHaveBeenCalledTimes(1);
+      expect(select).not.toHaveBeenCalled();
+
+      await press(dock().querySelector<HTMLElement>('[aria-controls="coach-more-account"]')!);
+      await press(named('#coach-more-account .who-item', 'Sign out'));
+      expect(editor.canLeave).toHaveBeenCalledTimes(2);
+      expect(logout).not.toHaveBeenCalled();
+      expect(clear).not.toHaveBeenCalled();
+      // "Stay" leaves the person in the sheet, where they were.
+      expect(dock().querySelector('button.more')?.getAttribute('aria-expanded')).toBe('true');
+
+      editor.canLeave.mockImplementation(() => Promise.resolve(true));
+      await press(named('#coach-more-account .who-item', 'Sign out'));
+      expect(logout).toHaveBeenCalledTimes(1);
+      expect(clear).toHaveBeenCalled();
+      expect(clearMessages).toHaveBeenCalled();
+      unregister();
     });
 
     it('asks for the coach shell’s file as the app starts when this device last drew it', async () => {

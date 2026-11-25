@@ -1184,7 +1184,9 @@ coach's plate (`shell/coach-plate`, a picture with inputs) and Check-ins' count 
 Since R9.3a a phone has no Menu dialog: below 1024 px `CoachDock` (`shell/coach-dock`, a file of its own that App
 draws after `<main>`, as the client's bar) is the coach's night dock, and its More grows into a modal sheet of
 the other places; while it is open App makes the skip link, the shell and `<main>` inert, and the sheet's one
-history entry (same address, dropped when it folds another way) lets Back fold it.
+history entry (same address, dropped when it folds another way) lets Back fold it. Since R9.3b a phone draws no
+top bar either: More's sheet holds the coaching space and the account, its switch and Sign out handed to App's
+one path and one sequence (an open editor asked first), and More carries a dot while notifications are unread.
 
 The public homepage shares `/` with the signed-in dashboard. A session-aware route match selects the
 homepage for visitors and the existing guarded dashboard for members; protected feature routes and
@@ -1285,7 +1287,8 @@ starts with the app may name `ClientTabs` outside that block's `imports`, nor im
 `shell/client-navigation` or `core/access/client-access.store`.
 The coach's sidebar and top bar are one too since UI plan R9.1a (475.60 kB after it, from 515.45): App draws
 `<app-coach-shell>` in a deferred block whose stand-in is their launch frame, the bar's saying "The menu
-couldn’t be loaded." with Reload if the file is lost, and nothing that starts with the app may name
+couldn’t be loaded." with Reload if the file is lost (on a laptop: since R9.3b a phone draws neither frame, the
+dock's own saying so when its file is lost), and nothing that starts with the app may name
 `CoachShell` outside that block's `imports`; `FETCH_SHELL_FILE` (`shell/launch-shell.ts`) asks for the
 remembered shell's file as the app starts. The coach's phone dock (R9.3a) is a third (`CoachDock`, after the
 page, the client's empty frame its stand-in), fetched early beside the shell's.
@@ -1315,8 +1318,9 @@ and only the development build copies it. `scripts/edge-proof.ps1` runs `e2e/edg
 (`playwright.edge.config.ts`) against a real nginx started from `nginx.conf` and the production output,
 or against a deployment given with `-Url` such as the test copy, reading each kind of answer's headers.
 The coach shell has its own "Skip to content" link, its first tab stop: fixed, it shows over the
-sidebar's brand on a wide screen and just below the top bar on a narrow one (by the bar's published
-`--tb-topbar-block-size`), or beside a folded dock's rail (UI plan R9.1c), so it never covers a control. A "→" in the player, the homepage's quiet links
+sidebar's brand on a wide screen, at the window's top on a phone, which has no top bar since UI plan R9.3b,
+or beside a folded dock's rail just below the bar (by its published `--tb-topbar-block-size`, R9.1c), so it
+never covers a control. A "→" in the player, the homepage's quiet links
 and Progress turns round under right-to-left text.
 
 Audit A13b (UIQ-8, UIQ-5): one read per fact per page, and pages that arrive in place. A client's record
@@ -2175,8 +2179,8 @@ host's height (the dock, the gap under it and the safe area) as `--tb-client-tab
 above it; while pinned the composer, like the check-in review's bar, draws the page's tone from its foot to
 the window's foot, so nothing of the page shows under the dock. The coach's top bar
 publishes its height the same way (`--tb-topbar-block-size`, `shell/coach-topbar-block-size.ts`, carried by
-the bar and by its empty frame since R9.1a), so on a phone the thread header
-sticks below it; the client's check-in review pins its send bar above the tab bar the same way.
+the bar and by its empty frame since R9.1a), so the thread header sticks below it (a phone draws no bar since
+R9.3b, so nothing is published there and the header sticks at the top); the client's check-in review pins its send bar above the tab bar the same way.
 
 R3.5b gives the coach's side of that screen (C6) a search and filters (MSG-022) on the same list
 endpoint: `filter` (All, Unread; AwaitingReply went in critique B3b) and `search` (names only). A filter

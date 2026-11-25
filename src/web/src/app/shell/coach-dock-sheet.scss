@@ -54,6 +54,8 @@
   opacity: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  // A swipe past the account's end (R9.3b) stops at the sheet, never scrolling the page behind it.
+  overscroll-behavior: contain;
   // Its foot keeps the tiles clear of the plate standing over the dock's top.
   padding: 10px 16px var(--sheet-foot);
   scrollbar-color: var(--tb-on-brand-muted) transparent;

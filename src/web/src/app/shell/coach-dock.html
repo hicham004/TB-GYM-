@@ -57,6 +57,185 @@
               </li>
             }
           </ul>
+          <!-- What the laptop's top bar holds, which a phone does not draw (UI plan R9.3b, §5 C0 "More"):
+               the coaching space, a list of the person's spaces for one in more than one, and the account. -->
+          <div class="who">
+            @if (canSwitch()) {
+              <button
+                #spacesToggle
+                type="button"
+                class="who-row"
+                aria-controls="coach-more-spaces"
+                [attr.aria-expanded]="list() === 'spaces'"
+                (click)="toggleList('spaces')"
+              >
+                <span
+                  class="space-mark"
+                  [class.has-logo]="spaceBrand.logoUrl() !== null"
+                  aria-hidden="true"
+                >
+                  @if (spaceBrand.logoUrl(); as logo) {
+                    <img
+                      [src]="logo"
+                      alt=""
+                      width="32"
+                      height="32"
+                      (error)="spaceBrand.logoFailed()"
+                    />
+                  } @else {
+                    {{ spaceBrand.mark() }}
+                  }
+                </span>
+                <span class="who-copy">
+                  <span class="who-name" dir="auto">{{ spaceName() }}</span>
+                  <span class="who-meta" i18n>Switch coaching space</span>
+                </span>
+                <svg class="who-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path d="M3.5 6l4.5 4.5L12.5 6" />
+                </svg>
+              </button>
+              @if (list() === 'spaces') {
+                <ul
+                  id="coach-more-spaces"
+                  class="who-list"
+                  aria-label="Coaching spaces"
+                  i18n-aria-label
+                >
+                  @for (option of tenants.memberships(); track option.tenantId) {
+                    @let current = option.tenantId === tenants.selectedTenantId();
+                    <li>
+                      <button
+                        type="button"
+                        class="who-item"
+                        [attr.aria-current]="current ? 'true' : null"
+                        (click)="chooseWorkspace(option.tenantId, spacesToggle)"
+                      >
+                        <span class="who-copy">
+                          <span class="who-item-name" dir="auto">{{ option.tenantName }}</span>
+                          <span class="who-meta">{{ roleOf(option.role) }}</span>
+                        </span>
+                        @if (current) {
+                          <svg
+                            class="who-tick"
+                            viewBox="0 0 16 16"
+                            aria-hidden="true"
+                            focusable="false"
+                          >
+                            <path d="M3.5 8.5l3 3 6-7" />
+                          </svg>
+                          <span class="tb-visually-hidden" i18n>(current)</span>
+                        }
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            } @else {
+              <p class="who-row">
+                <span
+                  class="space-mark"
+                  [class.has-logo]="spaceBrand.logoUrl() !== null"
+                  aria-hidden="true"
+                >
+                  @if (spaceBrand.logoUrl(); as logo) {
+                    <img
+                      [src]="logo"
+                      alt=""
+                      width="32"
+                      height="32"
+                      (error)="spaceBrand.logoFailed()"
+                    />
+                  } @else {
+                    {{ spaceBrand.mark() }}
+                  }
+                </span>
+                <span class="who-copy">
+                  <span class="who-name" dir="auto">{{ spaceName() }}</span>
+                  <span class="who-meta" i18n>Coaching space</span>
+                </span>
+              </p>
+            }
+            <button
+              type="button"
+              class="who-row"
+              aria-controls="coach-more-account"
+              [attr.aria-expanded]="list() === 'account'"
+              (click)="toggleList('account')"
+            >
+              <span class="who-avatar" aria-hidden="true" dir="auto">{{ initials() }}</span>
+              <span class="who-copy">
+                <span class="who-name" dir="auto">{{ displayName() }}</span>
+                <span class="who-meta" i18n>Account, dark mode, sign out</span>
+              </span>
+              <svg class="who-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <path d="M3.5 6l4.5 4.5L12.5 6" />
+              </svg>
+            </button>
+            @if (list() === 'account') {
+              <!-- Followed from the sheet, a link replaces its history entry, as a tile does. -->
+              <div id="coach-more-account" class="who-panel">
+                <p class="who-email" dir="auto">{{ auth.user()?.email }}</p>
+                <ul class="who-list">
+                  <li>
+                    <a class="who-item" routerLink="/account/security" [replaceUrl]="true" i18n
+                      >Password and security</a
+                    >
+                  </li>
+                  <li>
+                    <!-- Light or dark in place; Settings › Appearance also offers following the device. -->
+                    <button
+                      #theme="appThemeSwitch"
+                      appThemeSwitch
+                      type="button"
+                      class="who-item theme-item"
+                    >
+                      <span i18n>Dark mode</span>
+                      <app-theme-switch-art [night]="theme.dark()" />
+                    </button>
+                  </li>
+                  <li>
+                    <!-- One span, so the row's two words do not spread to its two ends. -->
+                    <a class="who-item" routerLink="/about" [replaceUrl]="true"
+                      ><span i18n><span translate="no">TB Gym</span> website</span></a
+                    >
+                  </li>
+                  <li>
+                    <a class="who-item" routerLink="/changelog" [replaceUrl]="true" i18n
+                      >What changed</a
+                    >
+                  </li>
+                  <!-- A global role, not a workspace one (ADR 0028). Presentation only; the API decides. -->
+                  @if (platformAdmin()) {
+                    <li>
+                      <a class="who-item" routerLink="/admin/billing" [replaceUrl]="true" i18n
+                        >Platform billing</a
+                      >
+                    </li>
+                    <li>
+                      <a class="who-item" routerLink="/admin/legal" [replaceUrl]="true" i18n
+                        >Legal documents</a
+                      >
+                    </li>
+                    <li>
+                      <a class="who-item" routerLink="/admin/coaches" [replaceUrl]="true" i18n
+                        >Coaches</a
+                      >
+                    </li>
+                    <li>
+                      <a class="who-item" routerLink="/admin/house" [replaceUrl]="true" i18n
+                        >House</a
+                      >
+                    </li>
+                  }
+                  <li>
+                    <button type="button" class="who-item" (click)="requestSignOut()" i18n>
+                      Sign out
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            }
+          </div>
         }
       </div>
     </div>
@@ -167,8 +346,21 @@
                   stroke-linejoin="round"
                 />
               </svg>
+              <!-- Notifications unread (R9.3b): the top bar's bell is More's Notifications tile now. -->
+              @if (moreDot()) {
+                <span class="dot" aria-hidden="true"></span>
+              }
             </span>
             <span class="label" [attr.data-text]="moreLabel">{{ moreLabel }}</span>
+            @if (moreDot()) {
+              <span class="tb-visually-hidden" i18n
+                >,
+                {unreadNotifications(), plural,
+                  =1 {1 unread notification}
+                  other {{{ unreadNotificationsText() }} unread notifications}
+                }</span
+              >
+            }
           </button>
         </li>
       </ul>

@@ -1291,7 +1291,8 @@ test.describe('the homepage inside the app, at /about (notes plan N2)', () => {
       }
       await back.click();
       await expect(page).toHaveURL('/');
-      await expect(page.locator('app-coach-shell')).toBeVisible();
+      // The coach's shell is around Today again; on a phone it draws only its dock (R9.3b).
+      await expect(page.locator('app-coach-shell')).toBeAttached();
       await expect(page.locator('app-home-header')).toHaveCount(0);
       await expect(page).toHaveTitle('Today | TB Gym');
       // Leaving takes the tag with it: Today asks nothing of search engines.
@@ -1315,7 +1316,8 @@ test.describe('the homepage inside the app, at /about (notes plan N2)', () => {
       await expectNoHorizontalOverflow(page);
       await foot.click();
       await expect(page).toHaveURL('/');
-      await expect(page.locator('app-coach-shell')).toBeVisible();
+      // The coach's shell is around Today again; on a phone it draws only its dock (R9.3b).
+      await expect(page.locator('app-coach-shell')).toBeAttached();
       await expect(page.locator('app-home-header')).toHaveCount(0);
     });
 
@@ -1333,7 +1335,8 @@ test.describe('the homepage inside the app, at /about (notes plan N2)', () => {
       await page.screenshot({ path: testInfo.outputPath('about-owner-200.png') });
       await back.click();
       await expect(page).toHaveURL('/');
-      await expect(page.locator('app-coach-shell')).toBeVisible();
+      // The coach's shell is around Today again; on a phone it draws only its dock (R9.3b).
+      await expect(page.locator('app-coach-shell')).toBeAttached();
     });
 
     test(`/about mirrors cleanly right-to-left and keeps Back to Today in reach for an owner at ${width}px`, async ({
@@ -1351,7 +1354,8 @@ test.describe('the homepage inside the app, at /about (notes plan N2)', () => {
       await page.screenshot({ path: testInfo.outputPath('about-owner-rtl.png') });
       await back.click();
       await expect(page).toHaveURL('/');
-      await expect(page.locator('app-coach-shell')).toBeVisible();
+      // The coach's shell is around Today again; on a phone it draws only its dock (R9.3b).
+      await expect(page.locator('app-coach-shell')).toBeAttached();
     });
 
     test(`a visitor on /about at ${width}px gets Sign in and Start as on the homepage, links that stay on the page, noindex and no count`, async ({

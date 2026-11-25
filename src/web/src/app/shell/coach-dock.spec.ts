@@ -6,13 +6,16 @@ import { provideRouter, Router, type Routes } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { coachOwnTodayView } from '../../testing/coach-today-fixtures';
 import { settle } from '../../testing/dom';
+import { AuthStore } from '../core/auth/auth.store';
 import { coachDayOf, type CoachDay } from '../core/coach-day/coach-day.models';
 import { CoachDayStore, type CoachDayStatus } from '../core/coach-day/coach-day.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { NotificationStore } from '../core/notifications/notification.store';
 import { TenantContext } from '../core/tenancy/tenant-context';
 import { TenantStore } from '../core/tenancy/tenant.store';
+import { WorkspaceBrandStore } from '../core/theme/workspace-brand.store';
 import { CoachDock, PHONE_DOCK_QUERY, SHEET_ENTRY, SHEET_MOVE_MS } from './coach-dock';
+import { spaceMark } from './initials';
 
 const PAGES = [
   '',
@@ -28,7 +31,46 @@ const PAGES = [
   'workspace',
   'notifications',
   'notifications/settings',
+  // The account's pages and TB Gym's own, which More's account list links (R9.3b).
+  'account/security',
+  'about',
+  'changelog',
+  'admin/billing',
+  'admin/legal',
+  'admin/coaches',
+  'admin/house',
 ];
+
+interface Membership {
+  tenantId: string;
+  tenantName: string;
+  tenantSlug: string;
+  role: 'Owner' | 'Coach' | 'Client';
+  isHouse?: boolean;
+}
+
+const ATLAS: Membership = {
+  tenantId: 'tenant-atlas',
+  tenantName: 'Atlas Performance',
+  tenantSlug: 'atlas',
+  role: 'Owner',
+};
+
+const BEIRUT: Membership = {
+  tenantId: 'tenant-beirut',
+  tenantName: 'Beirut Barbell',
+  tenantSlug: 'beirut',
+  role: 'Coach',
+};
+
+const KARIM = {
+  id: 'user-karim',
+  email: 'karim@atlas.test',
+  displayName: 'Karim Haddad',
+  preferredCulture: 'en-LB',
+  emailConfirmed: true,
+  roles: [] as string[],
+};
 
 interface Viewport {
   /** The phone's width (below 1024 px) or a laptop's. */
@@ -76,6 +118,11 @@ async function render(
     url?: string;
     window?: Viewport;
     routes?: Routes;
+    /** The person's coaching spaces, the first open (R9.3b); Atlas alone by default. */
+    memberships?: Membership[];
+    /** The person's global roles: `PlatformAdmin` for the platform admin. */
+    roles?: string[];
+    logoUrl?: string | null;
   } = {},
 ) {
   windowOf(options.window ?? { phone: true });
@@ -92,6 +139,14 @@ async function render(
     unread: signal(options.unreadNotifications ?? 0),
     isAvailable: signal(options.notifications ?? true),
   };
+  const memberships = options.memberships ?? [
+    { ...ATLAS, role: options.owner === false ? 'Coach' : 'Owner' },
+  ];
+  const brand = {
+    mark: signal(spaceMark(memberships[0])),
+    logoUrl: signal(options.logoUrl ?? null),
+    logoFailed: vi.fn(),
+  };
   await TestBed.configureTestingModule({
     imports: [CoachDock],
     providers: [
@@ -101,9 +156,19 @@ async function render(
         provide: TenantStore,
         useValue: {
           isOwner: signal(options.owner ?? true),
-          selectedTenantId: signal('tenant-atlas'),
+          memberships: signal(memberships),
+          selectedTenantId: signal(memberships[0].tenantId),
+          selectedMembership: signal(memberships[0]),
         },
       },
+      {
+        provide: AuthStore,
+        useValue: {
+          user: signal({ ...KARIM, roles: options.roles ?? [] }),
+          loading: signal(false),
+        },
+      },
+      { provide: WorkspaceBrandStore, useValue: brand },
       { provide: MessageUnreadStore, useValue: messages },
       { provide: NotificationStore, useValue: notifications },
       { provide: CoachDayStore, useValue: days },
@@ -114,6 +179,10 @@ async function render(
   const fixture = TestBed.createComponent(CoachDock);
   const opened: boolean[] = [];
   fixture.componentInstance.moreOpen.subscribe((open) => opened.push(open));
+  const workspaceSelected = vi.fn();
+  const signOut = vi.fn();
+  fixture.componentInstance.workspaceSelected.subscribe(workspaceSelected);
+  fixture.componentInstance.signOut.subscribe(signOut);
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
   return {
@@ -126,6 +195,9 @@ async function render(
     messages,
     notifications,
     opened,
+    workspaceSelected,
+    signOut,
+    brand,
     more: () => host.querySelector<HTMLButtonElement>('button.more')!,
     sheet: () => host.querySelector<HTMLElement>('#coach-more')!,
     /** The dock's row: its places and the plate, as links and More, by what they say. */
@@ -476,6 +548,8 @@ describe('CoachDock', () => {
       expect(dock.opened).toEqual([true, false]);
       expect(back).toHaveBeenCalledTimes(1);
       expect(dock.location.path()).toBe('/products');
+      // The press went nowhere: focus back on More, where the person left the dock (R9.3b).
+      expect(document.activeElement).toBe(dock.more());
     });
 
     it('folds as a navigation starts, so a page that asks before it is left asks with the page alive', async () => {
@@ -500,6 +574,23 @@ describe('CoachDock', () => {
       expect(dock.router.url).toBe('/clients');
       expect(asked).toEqual([true, false]);
       expect(back).toHaveBeenCalledTimes(1);
+      // The person stays: focus back on More, not on the folded sheet's tile (R9.3b).
+      expect(document.activeElement).toBe(dock.more());
+    });
+
+    it('leaves focus alone when a page refuses a navigation the sheet did not start', async () => {
+      const dock = await render({
+        routes: [{ path: 'products', children: [], canActivate: [() => false] }],
+      });
+      const elsewhere = document.createElement('button');
+      document.body.append(elsewhere);
+      elsewhere.focus();
+
+      await dock.router.navigateByUrl('/products');
+      await settle(dock.fixture);
+
+      expect(document.activeElement).toBe(elsewhere);
+      elsewhere.remove();
     });
 
     it('folds when the coaching space or the session changes, leaving the entry to the navigation that follows', async () => {
@@ -527,6 +618,244 @@ describe('CoachDock', () => {
       await settle(dock.fixture);
       expect(dock.opened).toEqual([true, false, true, false]);
       expect(dock.location.path()).toBe('/clients');
+    });
+  });
+  describe('the coaching space and the account (R9.3b)', () => {
+    /** An element's words, its text pieces apart as a browser names a row of stacked lines. */
+    const words = (element: Element | null) => {
+      if (element === null) return undefined;
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const pieces: string[] = [];
+      while (walker.nextNode()) pieces.push(walker.currentNode.textContent ?? '');
+      return pieces.join(' ').replace(/\s+/g, ' ').trim();
+    };
+    /** The sheet's rows under the tiles, by what they say. */
+    const rows = (dock: Awaited<ReturnType<typeof render>>) =>
+      Array.from(dock.host.querySelectorAll<HTMLElement>('.who > .who-row')).map((row) => ({
+        tag: row.tagName.toLowerCase(),
+        text: words(row),
+        expanded: row.getAttribute('aria-expanded'),
+      }));
+    /** The account list's rows: their words, and where a link leads. */
+    const accountItems = (dock: Awaited<ReturnType<typeof render>>) =>
+      Array.from(dock.host.querySelectorAll<HTMLElement>('#coach-more-account .who-item')).map(
+        (item) => [words(item), item.getAttribute('href')],
+      );
+    const toggle = (dock: Awaited<ReturnType<typeof render>>, list: 'spaces' | 'account') =>
+      dock.host.querySelector<HTMLButtonElement>(`button[aria-controls="coach-more-${list}"]`)!;
+    const itemNamed = (dock: Awaited<ReturnType<typeof render>>, name: string) =>
+      Array.from(dock.host.querySelectorAll<HTMLElement>('.who-item')).find(
+        (item) => words(item) === name,
+      )!;
+
+    it('names a person’s one coaching space without a switch, and folds the account under its row', async () => {
+      const dock = await render();
+      expect(dock.host.querySelector('.who')).toBeNull();
+
+      await open(dock);
+
+      expect(rows(dock)).toEqual([
+        { tag: 'p', text: 'AP Atlas Performance Coaching space', expanded: null },
+        { tag: 'button', text: 'KH Karim Haddad Account, dark mode, sign out', expanded: 'false' },
+      ]);
+      expect(dock.host.querySelector('.space-mark')?.getAttribute('aria-hidden')).toBe('true');
+      expect(dock.host.querySelector('.who-avatar')?.getAttribute('aria-hidden')).toBe('true');
+      expect(dock.host.querySelector('#coach-more-account')).toBeNull();
+      expect(dock.host.querySelector('[aria-controls="coach-more-spaces"]')).toBeNull();
+    });
+
+    it('opens the account under its row: the email, then everything the top bar’s account menu held, Sign out last', async () => {
+      const dock = await render();
+      await open(dock);
+
+      toggle(dock, 'account').click();
+      await settle(dock.fixture);
+
+      expect(toggle(dock, 'account').getAttribute('aria-expanded')).toBe('true');
+      expect(words(dock.host.querySelector('#coach-more-account .who-email'))).toBe(
+        'karim@atlas.test',
+      );
+      expect(accountItems(dock)).toEqual([
+        ['Password and security', '/account/security'],
+        ['Dark mode', null],
+        ['TB Gym website', '/about'],
+        ['What changed', '/changelog'],
+        ['Sign out', null],
+      ]);
+      // Light or dark in place, as the top bar's switch: a switch, not a page.
+      const dark = itemNamed(dock, 'Dark mode');
+      expect(dark.tagName).toBe('BUTTON');
+      expect(dark.getAttribute('role')).toBe('switch');
+      expect(dark.getAttribute('aria-checked')).toBe('false');
+      expect(dock.host.querySelector('a[href="/admin/billing"]')).toBeNull();
+
+      toggle(dock, 'account').click();
+      await settle(dock.fixture);
+      expect(toggle(dock, 'account').getAttribute('aria-expanded')).toBe('false');
+      expect(dock.host.querySelector('#coach-more-account')).toBeNull();
+    });
+
+    it('gives the platform admin their four pages before Sign out, and nobody else', async () => {
+      const admin = await render({ roles: ['PlatformAdmin'] });
+      await open(admin);
+      toggle(admin, 'account').click();
+      await settle(admin.fixture);
+
+      expect(accountItems(admin)).toEqual([
+        ['Password and security', '/account/security'],
+        ['Dark mode', null],
+        ['TB Gym website', '/about'],
+        ['What changed', '/changelog'],
+        ['Platform billing', '/admin/billing'],
+        ['Legal documents', '/admin/legal'],
+        ['Coaches', '/admin/coaches'],
+        ['House', '/admin/house'],
+        ['Sign out', null],
+      ]);
+    });
+
+    it('offers a person in two spaces the switch: each space with their role there, the open one marked, one list at a time', async () => {
+      const dock = await render({ memberships: [ATLAS, BEIRUT] });
+      await open(dock);
+
+      expect(rows(dock)[0]).toEqual({
+        tag: 'button',
+        text: 'AP Atlas Performance Switch coaching space',
+        expanded: 'false',
+      });
+      toggle(dock, 'spaces').click();
+      await settle(dock.fixture);
+
+      expect(toggle(dock, 'spaces').getAttribute('aria-expanded')).toBe('true');
+      const list = dock.host.querySelector<HTMLElement>('#coach-more-spaces')!;
+      expect(list.tagName).toBe('UL');
+      expect(list.getAttribute('aria-label')).toBe('Coaching spaces');
+      expect(
+        Array.from(list.querySelectorAll('.who-item')).map((item) => [
+          words(item),
+          item.getAttribute('aria-current'),
+        ]),
+      ).toEqual([
+        ['Atlas Performance Owner (current)', 'true'],
+        ['Beirut Barbell Coach', null],
+      ]);
+
+      // Opening the account folds the spaces.
+      toggle(dock, 'account').click();
+      await settle(dock.fixture);
+      expect(dock.host.querySelector('#coach-more-spaces')).toBeNull();
+      expect(dock.host.querySelector('#coach-more-account')).not.toBeNull();
+      expect(toggle(dock, 'spaces').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('hands another space to App with the sheet still open, and folds the list to its row for the one already open', async () => {
+      const dock = await render({ memberships: [ATLAS, BEIRUT] });
+      await open(dock);
+      toggle(dock, 'spaces').click();
+      await settle(dock.fixture);
+
+      itemNamed(dock, 'Atlas Performance Owner (current)').click();
+      await settle(dock.fixture);
+      expect(dock.workspaceSelected).not.toHaveBeenCalled();
+      expect(dock.host.querySelector('#coach-more-spaces')).toBeNull();
+      expect(document.activeElement).toBe(toggle(dock, 'spaces'));
+
+      toggle(dock, 'spaces').click();
+      await settle(dock.fixture);
+      itemNamed(dock, 'Beirut Barbell Coach').click();
+      await settle(dock.fixture);
+      expect(dock.workspaceSelected).toHaveBeenCalledExactlyOnceWith('tenant-beirut');
+      // App asks an open editor first; the space's change then folds the sheet.
+      expect(dock.more().getAttribute('aria-expanded')).toBe('true');
+      dock.context.invalidate();
+      await settle(dock.fixture);
+      expect(dock.opened).toEqual([true, false]);
+    });
+
+    it('hands Sign out to App, the sheet staying open behind any question it asks', async () => {
+      const dock = await render();
+      await open(dock);
+      toggle(dock, 'account').click();
+      await settle(dock.fixture);
+
+      itemNamed(dock, 'Sign out').click();
+      await settle(dock.fixture);
+
+      expect(dock.signOut).toHaveBeenCalledTimes(1);
+      expect(dock.opened).toEqual([true]);
+      expect(dock.more().getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('folds its lists with the sheet, so it opens again with both rows folded', async () => {
+      const dock = await render({ memberships: [ATLAS, BEIRUT] });
+      await open(dock);
+      toggle(dock, 'account').click();
+      await settle(dock.fixture);
+
+      dock.more().click();
+      await settle(dock.fixture);
+      await open(dock);
+
+      expect(rows(dock).map((row) => row.expanded)).toEqual(['false', 'false']);
+      expect(dock.host.querySelector('#coach-more-account')).toBeNull();
+    });
+
+    it('follows an account link as a tile is followed: the sheet folds and Back returns where it was opened', async () => {
+      const dock = await render();
+      await open(dock);
+      toggle(dock, 'account').click();
+      await settle(dock.fixture);
+
+      itemNamed(dock, 'Password and security').click();
+      await settle(dock.fixture);
+
+      expect(dock.router.url).toBe('/account/security');
+      expect(dock.opened).toEqual([true, false]);
+      expect(dock.location.getState()).not.toEqual(
+        expect.objectContaining({ [SHEET_ENTRY]: true }),
+      );
+      dock.location.back();
+      await settle(dock.fixture);
+      expect(dock.location.path()).toBe('/clients');
+    });
+
+    it('draws the space’s logo on its white tile where it has one', async () => {
+      const dock = await render({ logoUrl: 'https://cdn.test/atlas.png' });
+      await open(dock);
+
+      const mark = dock.host.querySelector<HTMLElement>('.who .space-mark')!;
+      expect(mark.classList).toContain('has-logo');
+      expect(mark.querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/atlas.png');
+      expect(mark.querySelector('img')?.getAttribute('alt')).toBe('');
+      mark.querySelector('img')!.dispatchEvent(new Event('error'));
+      expect(dock.brand.logoFailed).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts a dot on More while notifications are unread, the number in More’s name, and none at zero', async () => {
+      const dock = await render({ unreadNotifications: 3 });
+      const hidden = () =>
+        words(dock.more().querySelector('.tb-visually-hidden'))?.replace(/\s+/g, ' ');
+
+      expect(dock.more().querySelector('.glyph .dot')?.getAttribute('aria-hidden')).toBe('true');
+      expect(hidden()).toBe(', 3 unread notifications');
+      // The place keeps its label: the number is in its name, not on the row.
+      expect(dock.places()[4]).toBe('More');
+
+      dock.notifications.unread.set(1);
+      await settle(dock.fixture);
+      expect(hidden()).toBe(', 1 unread notification');
+
+      dock.notifications.unread.set(0);
+      await settle(dock.fixture);
+      expect(dock.more().querySelector('.dot')).toBeNull();
+      expect(dock.more().querySelector('.tb-visually-hidden')).toBeNull();
+    });
+
+    it('puts no dot on More where notifications are not open to the reader', async () => {
+      const dock = await render({ unreadNotifications: 3, notifications: false });
+
+      expect(dock.more().querySelector('.dot')).toBeNull();
+      expect(dock.more().querySelector('.tb-visually-hidden')).toBeNull();
     });
   });
 });

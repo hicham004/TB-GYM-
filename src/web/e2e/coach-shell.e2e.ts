@@ -70,7 +70,15 @@ async function openShell(
     extra: { ...DASHBOARD, ...(options.extra ?? {}) },
   });
   await page.goto('/');
-  await expect(page.locator('app-coach-shell')).toBeVisible();
+  // The shell's file has arrived: a laptop draws its sidebar, a phone the dock instead (R9.3b).
+  await expect(page.locator('app-coach-shell')).toBeAttached();
+  await expect(
+    page.locator(
+      (options.width ?? 1440) >= 1024
+        ? 'app-coach-shell .sidebar'
+        : 'app-coach-dock nav.coach-dock',
+    ),
+  ).toBeVisible();
   // The shell shows over the homepage ng serve renders first. Until that leaves, its own Menu button stands
   // beside the shell's, and the navigation still to end would close a menu opened now.
   await expect(page.locator('app-home-header')).toHaveCount(0);
@@ -251,12 +259,13 @@ test('the workspace switcher and the account menu are keyboard operable', async 
   await expect(account).toBeFocused();
 });
 
+// A phone switches from More's sheet (coach-dock.e2e.ts, R9.3b); the top bar's switch is a laptop's.
 test('switching workspace closes the menu and lands on the new workspace overview', async ({
   page,
 }) => {
   await openShell(page, {
-    width: 390,
-    height: 844,
+    width: 1024,
+    height: 768,
     memberships: [OWNER_MEMBERSHIP, COACH_MEMBERSHIP],
   });
   await page.locator('.workspace-button').click();
@@ -315,6 +324,22 @@ async function openAccountMenu(page: Page) {
   return menu;
 }
 
+/**
+ * The account's rows: the top bar's account menu on a laptop, and on a phone, which has no top bar, More's
+ * account list in the dock's sheet (UI plan R9.3b). Its opener too: the account button, or More.
+ */
+async function openAccount(page: Page) {
+  if (page.viewportSize()!.width >= 1024) {
+    return { menu: await openAccountMenu(page), opener: page.locator('.account-button') };
+  }
+  const more = page.locator('app-coach-dock button.more');
+  await more.click();
+  await page.locator('#coach-more [aria-controls="coach-more-account"]').click();
+  const menu = page.locator('#coach-more-account');
+  await expect(menu).toBeVisible();
+  return { menu, opener: more };
+}
+
 /** The panel's left and right edges are inside the window. */
 async function expectPanelInsideWindow(page: Page, width: number) {
   const box = (await page.locator('#account-menu').boundingBox())!;
@@ -327,11 +352,40 @@ for (const [who, membership] of [
   ['a coach', COACH_MEMBERSHIP],
 ] as const) {
   for (const [width, height] of SIZES) {
-    test(`${who}’s account menu at ${width}px has the TB Gym group after Dark mode and before Sign out, with no axe violations`, async ({
+    test(`${who}’s account at ${width}px (the top bar’s menu, on a phone More’s) has TB Gym’s pages after Dark mode and before Sign out, with no axe violations`, async ({
       page,
     }, testInfo) => {
       await openShell(page, { width, height, memberships: [membership], extra: WEBSITE });
-      const menu = await openAccountMenu(page);
+      const { menu } = await openAccount(page);
+      if (width < 1024) {
+        // More's account list (R9.3b): the same rows in the same order, the website's two in it.
+        await expect(menu.locator('.who-item')).toHaveText([
+          'Password and security',
+          /Dark mode/,
+          'TB Gym website',
+          'What changed',
+          'Sign out',
+        ]);
+        await expect(menu.getByRole('link', { name: 'TB Gym website' })).toHaveAttribute(
+          'href',
+          '/about',
+        );
+        await expect(menu.getByRole('link', { name: 'What changed' })).toHaveAttribute(
+          'href',
+          '/changelog',
+        );
+        await expect(menu.getByRole('button', { name: 'Sign out' })).toBeInViewport({ ratio: 1 });
+        await expectNoHorizontalOverflow(page);
+        await page.screenshot({ path: testInfo.outputPath(`n2-account-menu-${width}.png`) });
+        const phoneScan = await new AxeBuilder({ page })
+          .include('app-coach-dock')
+          .withTags(AXE_TAGS)
+          .analyze();
+        expect(
+          phoneScan.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
+        ).toEqual([]);
+        return;
+      }
 
       // Every row and heading of the panel, in reading order.
       await expect(menu.locator('.menu-item, .menu-heading')).toHaveText([
@@ -369,7 +423,7 @@ for (const [who, membership] of [
       page,
     }, testInfo) => {
       await openShell(page, { width, height, memberships: [membership], extra: WEBSITE });
-      const menu = await openAccountMenu(page);
+      const { menu } = await openAccount(page);
       await menu.getByRole('link', { name: 'TB Gym website' }).click();
 
       await expect(page).toHaveURL('/about');
@@ -379,6 +433,7 @@ for (const [who, membership] of [
       await expect(page.locator('.sidebar')).toHaveCount(0);
       await expect(page.locator('.topbar')).toHaveCount(0);
       await expect(page.locator('app-client-tabs')).toHaveCount(0);
+      await expect(page.locator('app-coach-dock')).toHaveCount(0);
       await expect(page.locator('#account-menu')).toHaveCount(0);
       // One tap during a pitch never opens the sign-up form.
       await expect(page.locator('a[href="/auth/register"]')).toHaveCount(0);
@@ -401,10 +456,20 @@ for (const [who, membership] of [
       await back.click();
 
       await expect(page).toHaveURL('/');
-      await expect(page.locator('app-coach-shell')).toBeVisible();
-      await expect(page.locator('header.topbar')).toBeVisible();
       if (width === 1440) {
+        await expect(page.locator('app-coach-shell')).toBeVisible();
+        await expect(page.locator('header.topbar')).toBeVisible();
         await expect(page.locator('.sidebar a[href="/"]')).toHaveAttribute('aria-current', 'page');
+      } else {
+        // A phone: the dock, with Today's plate current and More folded (R9.3b).
+        await expect(page.locator('app-coach-dock a.plate')).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+        await expect(page.locator('app-coach-dock button.more')).toHaveAttribute(
+          'aria-expanded',
+          'false',
+        );
       }
       await expect(page.locator('app-home-header')).toHaveCount(0);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -416,17 +481,18 @@ for (const [who, membership] of [
       page,
     }) => {
       await openShell(page, { width, height, memberships: [membership], extra: WEBSITE });
-      const account = page.locator('.account-button');
-      let menu = await openAccountMenu(page);
+      let { menu, opener: account } = await openAccount(page);
       await menu.getByRole('link', { name: 'What changed' }).click();
 
       await expect(page).toHaveURL('/changelog');
       const heading = page.getByRole('heading', { level: 1, name: 'What changed' });
       await expect(heading).toBeVisible();
       await expect(page.locator('.changelog--embedded')).toBeVisible();
-      // The app's own shell stays around the page, and the website's header stays out of it.
-      await expect(page.locator('app-coach-shell')).toBeVisible();
-      await expect(page.locator('header.topbar')).toBeVisible();
+      // The app's own shell stays around the page, and the website's header stays out of it: the
+      // sidebar and top bar on a laptop, the dock on a phone (R9.3b).
+      await expect(
+        page.locator(width === 1440 ? 'header.topbar' : 'app-coach-dock nav.coach-dock'),
+      ).toBeVisible();
       await expect(page.locator('app-home-header')).toHaveCount(0);
       await expect(menu).toHaveCount(0);
       await expect(account).toHaveAttribute('aria-expanded', 'false');
@@ -434,7 +500,7 @@ for (const [who, membership] of [
       await expect(heading).toBeFocused();
 
       // On the page already open the press navigates nowhere; the menu still closes.
-      menu = await openAccountMenu(page);
+      ({ menu, opener: account } = await openAccount(page));
       await menu.getByRole('link', { name: 'What changed' }).click();
       await expect(menu).toHaveCount(0);
       await expect(account).toHaveAttribute('aria-expanded', 'false');
@@ -448,7 +514,9 @@ for (const [who, membership] of [
 /**
  * The menu grew by the TB Gym group, and its panel hangs from a bar that stays in place: on a window
  * shorter than its rows it scrolls rather than run past the window's foot. The longest menu there is
- * (the platform admin's) at 200% text, and both menus on a phone held on its side.
+ * (the platform admin's) at 200% text, and both menus on a phone held on its side. Below 1024 px the
+ * account is More's (UI plan R9.3b): the sheet scrolls inside the window above the dock, so its Sign out
+ * is reached the same way, with the sheet scrolled to its end.
  */
 const SHORT_WINDOWS = [
   { who: 'a platform admin', admin: true, width: 390, height: 844, text: 200 },
@@ -471,8 +539,9 @@ for (const { who, admin, width, height, text } of SHORT_WINDOWS) {
     if (text === 200) {
       await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
     }
-    const menu = await openAccountMenu(page);
-    await expect(menu.locator('.menu-item')).toHaveText([
+    const phone = width < 1024;
+    const { menu } = await openAccount(page);
+    await expect(menu.locator(phone ? '.who-item' : '.menu-item')).toHaveText([
       'Password and security',
       /Dark mode/,
       'TB Gym website',
@@ -491,14 +560,25 @@ for (const { who, admin, width, height, text } of SHORT_WINDOWS) {
 
     // Where Sign out is: as the menu opens, with the page scrolled to its end, and with the panel
     // scrolled to its end. Reached means its whole box is in the window and nothing lies over it.
-    const reach = await page.evaluate(() => {
-      const panel = document.querySelector<HTMLElement>('#account-menu')!;
-      const row = [...panel.querySelectorAll<HTMLElement>('button.menu-item')].at(-1)!;
+    const reach = await page.evaluate((onPhone) => {
+      // On a phone the sheet's scrolling body is the panel, and the plate's top its floor.
+      const panel = document.querySelector<HTMLElement>(
+        onPhone ? '#coach-more .sheet-body' : '#account-menu',
+      )!;
+      const row = [
+        ...panel.querySelectorAll<HTMLElement>(onPhone ? 'button.who-item' : 'button.menu-item'),
+      ].at(-1)!;
+      const floor = onPhone
+        ? Math.min(
+            document.querySelector('app-coach-dock a.plate')!.getBoundingClientRect().top,
+            document.querySelector('app-coach-dock .places')!.getBoundingClientRect().top,
+          )
+        : innerHeight;
       const scroller = document.scrollingElement!;
       const where = () => {
         const box = row.getBoundingClientRect();
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        const inside = box.top >= 0 && box.bottom <= innerHeight;
+        const inside = box.top >= 0 && box.bottom <= floor;
         return {
           top: Math.round(box.top),
           bottom: Math.round(box.bottom),
@@ -513,7 +593,8 @@ for (const { who, admin, width, height, text } of SHORT_WINDOWS) {
       const measured = {
         row: row.textContent!.trim(),
         window: innerHeight,
-        bar: edges(document.querySelector('header.topbar')!),
+        floor: Math.round(floor),
+        bar: onPhone ? null : edges(document.querySelector('header.topbar')!),
         panel: edges(panel),
         panelOverflow: getComputedStyle(panel).overflowY,
         panelScrolls: panel.scrollHeight - panel.clientHeight,
@@ -527,7 +608,7 @@ for (const { who, admin, width, height, text } of SHORT_WINDOWS) {
       const panelAtItsEnd = { scrolled: Math.round(panel.scrollTop), ...where() };
       panel.scrollTo({ top: 0, behavior: 'instant' });
       return { ...measured, pageAtItsEnd, panelAtItsEnd };
-    });
+    }, phone);
     // Kept beside the still, so the numbers can be read after a run that passes.
     const name = `n2-menu-${admin ? 'admin' : 'owner'}-${width}x${height}-${text}`;
     const measurements = testInfo.outputPath(`${name}.json`);
@@ -551,7 +632,22 @@ for (const [width, height] of SIZES) {
     page,
   }, testInfo) => {
     await openShell(page, { width, height, rtl: true, extra: WEBSITE });
-    const menu = await openAccountMenu(page);
+    const { menu } = await openAccount(page);
+    if (width < 1024) {
+      // More's account (R9.3b): its rows inside the window, the person's initials at the right.
+      await expect(menu.getByRole('link', { name: 'TB Gym website' })).toBeVisible();
+      await expect(menu.getByRole('link', { name: 'What changed' })).toBeVisible();
+      await expect(menu.getByRole('button', { name: 'Sign out' })).toBeInViewport({ ratio: 1 });
+      await expectNoHorizontalOverflow(page);
+      const sides = await page.evaluate(() => {
+        const sheet = document.querySelector('#coach-more')!.getBoundingClientRect();
+        const avatar = document.querySelector('#coach-more .who-avatar')!.getBoundingClientRect();
+        return { sheetRight: sheet.right, avatarRight: avatar.right };
+      });
+      expect(sides.sheetRight - sides.avatarRight).toBeLessThanOrEqual(24);
+      await page.screenshot({ path: testInfo.outputPath(`n2-account-menu-rtl-${width}.png`) });
+      return;
+    }
 
     await expect(menu.locator('#website-menu-heading')).toBeVisible();
     await expect(menu.getByRole('link', { name: 'TB Gym website' })).toBeVisible();

@@ -69,8 +69,9 @@ function typesText(target: EventTarget | null): boolean {
  * The coach and owner shell (Figma coach proof 15:2, Desktop Navigation v1 118:135): a 232px
  * sidebar, floating as a night dock since UI plan R9.1b, with the locked navigation drawn place by
  * place and the signed-in identity, and a top bar with the workspace,
- * notifications and account controls. Below 1024px the sidebar gives way to the coach's phone dock
- * (`CoachDock`, R9.3a), a file of its own that App draws after the page. Since R9.1c the dock folds into a 72 px rail, by the
+ * notifications and account controls. Below 1024px neither is drawn: the coach's phone dock
+ * (`CoachDock`, R9.3a), a file of its own that App draws after the page, holds the places, and its More
+ * the coaching space, notifications and the account (R9.3b). Since R9.1c the dock folds into a 72 px rail, by the
  * button on its edge or by `[`, kept on the device (CoachDockFold) and folded below 1280px when nothing
  * is kept. Since R9.2b Today is the coach's plate at the top of the places, and the shell tells the
  * coach's day (CoachDayStore) when each navigation ends whether Today is the page.
