@@ -1,10 +1,25 @@
 import { isPlatformBrowser } from '@angular/common';
-import { inject, Injectable, PLATFORM_ID } from '@angular/core';
+import { inject, Injectable, InjectionToken, PLATFORM_ID } from '@angular/core';
 
 /** A shell the launch screen can draw the frame of. */
 export type LaunchShell = 'coach' | 'client';
 
 const storageKey = 'tb-gym.launch-shell';
+
+/**
+ * Fetches a shell's own file: the client's bar (UI plan R7.1a) and the coach's shell (R9.1a) are files of
+ * their own, outside the first download, which App draws in deferred blocks. App asks for the one this
+ * device remembers as it starts, beside the session's requests, so the shell is there when the session
+ * answers. A token, so a test can see the request without fetching anything.
+ */
+export const FETCH_SHELL_FILE = new InjectionToken<(shell: LaunchShell) => Promise<unknown>>(
+  'FETCH_SHELL_FILE',
+  {
+    providedIn: 'root',
+    factory: () => (shell) =>
+      shell === 'coach' ? import('./coach-shell') : import('./client-tabs'),
+  },
+);
 
 /**
  * Which shell this device last drew for a signed-in person, so that while the session is checked

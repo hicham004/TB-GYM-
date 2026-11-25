@@ -1273,6 +1273,11 @@ The client's bottom bar is a file of its own since UI plan R7.1a (513.89 kB afte
 draws `<app-client-tabs>` in a deferred block whose stand-in is the bar's empty frame, and nothing that
 starts with the app may name `ClientTabs` outside that block's `imports`, nor import
 `shell/client-navigation` or `core/access/client-access.store`.
+The coach's sidebar and top bar are one too since UI plan R9.1a (475.60 kB after it, from 515.45): App draws
+`<app-coach-shell>` in a deferred block whose stand-in is their launch frame, the bar's saying "The menu
+couldn’t be loaded." with Reload if the file is lost, and nothing that starts with the app may name
+`CoachShell` outside that block's `imports`; `FETCH_SHELL_FILE` (`shell/launch-shell.ts`) asks for the
+remembered shell's file as the app starts.
 `ApiClient` imports nothing from a feature at run time: a read only a feature shows returns the server's
 own type, and the feature maps it with its own models (in the page, or in a feature API service such as
 `ProgressEntriesApi`), so those models and their `$localize` words load with their lazy chunk; the core
@@ -2154,8 +2159,9 @@ and a stale-version 409 re-reads the message and retries once only while it is u
 host's height (the dock, the gap under it and the safe area) as `--tb-client-tabs-block-size`
 (`shell/client-tabs-block-size.ts`, carried by the dock and by its empty frame), so the composer can pin
 above it; while pinned the composer, like the check-in review's bar, draws the page's tone from its foot to
-the window's foot, so nothing of the page shows under the dock. `CoachShell`
-publishes its top bar the same way (`--tb-topbar-block-size`), so on a phone the thread header
+the window's foot, so nothing of the page shows under the dock. The coach's top bar
+publishes its height the same way (`--tb-topbar-block-size`, `shell/coach-topbar-block-size.ts`, carried by
+the bar and by its empty frame since R9.1a), so on a phone the thread header
 sticks below it; the client's check-in review pins its send bar above the tab bar the same way.
 
 R3.5b gives the coach's side of that screen (C6) a search and filters (MSG-022) on the same list

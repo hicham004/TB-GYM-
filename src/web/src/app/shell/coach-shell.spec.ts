@@ -13,7 +13,8 @@ import { TenantStore } from '../core/tenancy/tenant.store';
 import { WorkspaceBrandStore } from '../core/theme/workspace-brand.store';
 import { button, query, settle } from '../../testing/dom';
 import { installDialogSupport } from '../../testing/dialog';
-import { CoachShell, TOPBAR_BLOCK_SIZE } from './coach-shell';
+import { CoachShell } from './coach-shell';
+import { TOPBAR_BLOCK_SIZE } from './coach-topbar-block-size';
 import { spaceMark } from './initials';
 
 const USER = {

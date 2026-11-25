@@ -39,7 +39,9 @@
   <ng-container [ngTemplateOutlet]="identity" />
 </aside>
 
-<header #topbar class="topbar tb-theme">
+<!-- The bar's height is published for the sticky parts of a page (the chat thread's header), as its
+     empty frame publishes it while this file is on its way (UI plan R9.1a). -->
+<header class="topbar tb-theme" appCoachTopbarBlockSize>
   <button
     #menuButton
     appButton

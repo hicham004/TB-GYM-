@@ -65,21 +65,48 @@ main[data-mode] {
   position: sticky;
 }
 
-// Each bar as the shell builds it: its padding around one row as tall as its controls.
+// Each bar as the shell builds it: its padding around one row as tall as its controls. It also stands in
+// while the shell's file arrives (plan R9.1a), when the page may already be drawn, so it stays at the
+// window's top as the bar does.
 .frame-topbar {
   background-color: var(--color-surface);
   border-block-end: 1px solid var(--color-border-subtle);
   box-sizing: border-box;
   grid-column: 2;
   grid-row: 1;
+  inset-block-start: 0;
   min-block-size: 64px;
   padding-block: var(--space-12);
+  position: sticky;
+  z-index: 20;
 }
 
 .frame-topbar::before {
   block-size: var(--control-height-40);
   content: '';
   display: block;
+}
+
+// The shell's file could not be fetched (plan R9.1a): the bar's one row says so and offers Reload, from
+// the bar's own page edge. Larger text may wrap it, and the bar grows with it.
+.frame-topbar-failed {
+  align-items: center;
+  column-gap: var(--space-12);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-inline: var(--page-padding-desktop);
+}
+
+.frame-topbar-failed::before {
+  content: none;
+}
+
+.frame-topbar-line {
+  color: var(--color-text-primary);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  margin: 0;
 }
 
 // The client's dock, empty (UI plan R7.1b, §5 M0 "How it arrives"): drawn by the launch screen while the
@@ -202,6 +229,10 @@ main[data-mode] {
 
   .frame-topbar {
     grid-column: 1;
+  }
+
+  .frame-topbar-failed {
+    padding-inline: var(--page-padding-mobile);
   }
 }
 

@@ -20,6 +20,8 @@ import { LOAD_PAGE } from './core/routing/navigation-failure';
 import { TenantStore } from './core/tenancy/tenant.store';
 import { FULL_SCREEN, REDESIGNED, WEBSITE_PAGE } from './core/theme/redesigned-route';
 import { CLIENT_TABS_BLOCK_SIZE } from './shell/client-tabs-block-size';
+import { TOPBAR_BLOCK_SIZE } from './shell/coach-topbar-block-size';
+import { FETCH_SHELL_FILE } from './shell/launch-shell';
 import { fakeClientCoach, fakeClientDay, fakeClientSelf } from '../testing/client-dock-fakes';
 import { settle } from '../testing/dom';
 import { fakeClientAccess } from '../testing/today-fixtures';
@@ -55,12 +57,18 @@ async function render(
     roles?: string[];
     /** The address the browser opened the app at, which the app reads as it starts (notes plan N2). */
     startAt?: string;
-    /** Manual holds every deferred block (the client's tabs) until a test renders one of its states. */
+    /**
+     * Manual holds every deferred block (the client's tabs, the coach's shell) until a test renders one
+     * of its states.
+     */
     deferBlocks?: DeferBlockBehavior;
+    /** What asking for a shell's file as the app starts answers (plan R9.1a); fetched by nothing. */
+    shellFile?: Promise<unknown>;
   } = {},
 ) {
   const clear = vi.fn();
   const loadPage = vi.fn();
+  const fetchShellFile = vi.fn(() => options.shellFile ?? Promise.resolve());
   const clearMessages = vi.fn();
   const user = signal<(Omit<typeof OWNER, 'roles'> & { roles: string[] }) | null>(
     options.signedIn ? { ...OWNER, roles: options.roles ?? [] } : null,
@@ -79,6 +87,7 @@ async function render(
       // URL. The shell itself is what is under test; where it navigates to is a routing concern.
       provideRouter(options.routes ?? [{ path: '**', children: [] }]),
       { provide: LOAD_PAGE, useValue: loadPage },
+      { provide: FETCH_SHELL_FILE, useValue: fetchShellFile },
       { provide: ClientAccessStore, useValue: fakeClientAccess() },
       // The dock's coach place and its plate read these (UI plan R7.1c, R7.2b); the shell is what is
       // under test here.
@@ -145,6 +154,7 @@ async function render(
     clearMessages,
     select,
     loadPage,
+    fetchShellFile,
     auth: { user, loading },
   };
 }
@@ -948,6 +958,148 @@ describe('App', () => {
 
       expect(host.querySelector('main + app-client-tabs')).not.toBeNull();
       expect(host.querySelector('main')?.classList).not.toContain('full-screen');
+    });
+  });
+
+  /**
+   * The coach's sidebar and top bar are a file of their own, outside the first download (plan R9.1a):
+   * their empty frame stands in while the file arrives, and says so, with Reload, if it could not be
+   * fetched.
+   */
+  describe('the coach’s shell, a file of its own (plan R9.1a)', () => {
+    const root = document.documentElement.style;
+
+    // jsdom has no layout: the observer reports once on observe, and every height reads as 0px.
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly report: () => void) {}
+          observe(): void {
+            this.report();
+          }
+          disconnect(): void {
+            // Nothing to release.
+          }
+        },
+      );
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      root.removeProperty(TOPBAR_BLOCK_SIZE);
+    });
+
+    it('stands the sidebar’s and top bar’s empty frame in while the file arrives, then hands over', async () => {
+      const { fixture, host } = await render({
+        signedIn: true,
+        owner: true,
+        deferBlocks: DeferBlockBehavior.Manual,
+      });
+
+      expect(host.querySelector('app-coach-shell')).toBeNull();
+      expect(host.classList).toContain('coach-layout');
+      expect(host.querySelector('main')?.classList).toContain('coach-main');
+      const sidebar = host.querySelector('.frame-sidebar');
+      const bar = host.querySelector('.frame-topbar');
+      expect(sidebar?.getAttribute('aria-hidden')).toBe('true');
+      expect(bar?.getAttribute('aria-hidden')).toBe('true');
+      expect(bar?.classList).not.toContain('frame-topbar-failed');
+      // The skip link still comes first, and a sticky part of a page (the chat thread's header) reads
+      // the bar's height from the frame already.
+      expect(host.firstElementChild?.classList).toContain('skip-link');
+      expect(root.getPropertyValue(TOPBAR_BLOCK_SIZE)).toBe('0px');
+
+      const [shell] = await fixture.getDeferBlocks();
+      await shell.render(DeferBlockState.Complete);
+      await settle(fixture);
+
+      expect(host.querySelector('.frame-sidebar, .frame-topbar')).toBeNull();
+      expect(host.querySelector('app-coach-shell .sidebar')).not.toBeNull();
+      expect(host.querySelector('app-coach-shell .topbar')).not.toBeNull();
+      // The shell's own bar publishes it now, and takes it away when the shell goes.
+      expect(root.getPropertyValue(TOPBAR_BLOCK_SIZE)).toBe('0px');
+      fixture.destroy();
+      expect(root.getPropertyValue(TOPBAR_BLOCK_SIZE)).toBe('');
+    });
+
+    it('says the menu could not be loaded, and offers Reload, when the file cannot be fetched', async () => {
+      const { fixture, host, loadPage } = await render({
+        signedIn: true,
+        coach: true,
+        deferBlocks: DeferBlockBehavior.Manual,
+      });
+      await TestBed.inject(Router).navigateByUrl('/clients?status=active');
+      await settle(fixture);
+
+      const [shell] = await fixture.getDeferBlocks();
+      await shell.render(DeferBlockState.Error);
+      await settle(fixture);
+
+      expect(host.querySelector('app-coach-shell')).toBeNull();
+      // The sidebar's frame stays empty and hidden; the bar's, drawn at every width, says why.
+      expect(host.querySelector('.frame-sidebar')?.getAttribute('aria-hidden')).toBe('true');
+      const bar = host.querySelector<HTMLElement>('.frame-topbar.frame-topbar-failed')!;
+      expect(bar).not.toBeNull();
+      expect(bar.hasAttribute('aria-hidden')).toBe(false);
+      const line = bar.querySelector('[role="alert"]');
+      expect(line?.textContent?.trim()).toBe('The menu couldn’t be loaded.');
+      const reload = bar.querySelector<HTMLButtonElement>('button')!;
+      expect(reload.textContent?.trim()).toBe('Reload');
+      expect(reload.type).toBe('button');
+      expect(root.getPropertyValue(TOPBAR_BLOCK_SIZE)).toBe('0px');
+      // The page is still reachable past it.
+      expect(host.querySelector('.skip-link')).not.toBeNull();
+      expect(host.querySelector('main')?.classList).toContain('coach-main');
+
+      // Offline, loading the page in full would swap the app for the browser's offline page.
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
+      try {
+        reload.click();
+        expect(loadPage).not.toHaveBeenCalled();
+      } finally {
+        delete (window.navigator as { onLine?: boolean }).onLine;
+      }
+
+      reload.click();
+      expect(loadPage).toHaveBeenCalledTimes(1);
+      expect(loadPage).toHaveBeenCalledWith(expect.stringMatching(/\/clients\?status=active$/));
+    });
+
+    it('asks for the coach shell’s file as the app starts when this device last drew it', async () => {
+      localStorage.setItem('tb-gym.launch-shell', 'coach');
+      const { fetchShellFile } = await render({ loading: true, owner: true });
+
+      expect(fetchShellFile).toHaveBeenCalledTimes(1);
+      expect(fetchShellFile).toHaveBeenCalledWith('coach');
+    });
+
+    it('asks for the client’s tabs’ file instead when this device last drew those', async () => {
+      localStorage.setItem('tb-gym.launch-shell', 'client');
+      const { fetchShellFile } = await render({ loading: true, client: true });
+
+      expect(fetchShellFile).toHaveBeenCalledTimes(1);
+      expect(fetchShellFile).toHaveBeenCalledWith('client');
+    });
+
+    it('asks for no shell’s file when this device remembers none, the block fetching its own', async () => {
+      const { fetchShellFile, host } = await render({ signedIn: true, owner: true });
+
+      expect(fetchShellFile).not.toHaveBeenCalled();
+      expect(host.querySelector('app-coach-shell')).not.toBeNull();
+    });
+
+    it('leaves a failed early request to the deferred block, which shows it', async () => {
+      localStorage.setItem('tb-gym.launch-shell', 'coach');
+      // Swallowed: a rejection left unhandled would fail this run.
+      const { fetchShellFile, host } = await render({
+        signedIn: true,
+        owner: true,
+        shellFile: Promise.reject(new Error('The shell could not be fetched.')),
+      });
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(fetchShellFile).toHaveBeenCalledWith('coach');
+      expect(host.querySelector('app-coach-shell')).not.toBeNull();
     });
   });
 

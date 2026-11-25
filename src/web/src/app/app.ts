@@ -35,12 +35,14 @@ import {
 } from './core/theme/redesigned-route';
 import { WorkspaceBrandStore } from './core/theme/workspace-brand.store';
 import { BillingBanner } from './features/billing/billing-banner';
-// Drawn only inside a deferred block, so the compiler makes this import the block's own: the tabs
-// stay out of the first download as long as nothing else here names ClientTabs (plan R7.1a).
+// Each drawn only inside a deferred block, so the compiler makes these imports the blocks' own: the
+// client's tabs and the coach's shell stay out of the first download as long as nothing else here names
+// ClientTabs or CoachShell (plan R7.1a, R9.1a).
 import { ClientTabs } from './shell/client-tabs';
 import { ClientTabsBlockSize } from './shell/client-tabs-block-size';
 import { CoachShell } from './shell/coach-shell';
-import { LaunchShellHint } from './shell/launch-shell';
+import { CoachTopbarBlockSize } from './shell/coach-topbar-block-size';
+import { FETCH_SHELL_FILE, LaunchShellHint } from './shell/launch-shell';
 import { Button } from './ui/button';
 import { RouteHeadingFocus } from './core/forms/route-heading-focus';
 
@@ -65,6 +67,7 @@ export type ShellKind = 'coach' | 'client' | 'member' | 'public' | 'pending';
     ClientTabs,
     ClientTabsBlockSize,
     CoachShell,
+    CoachTopbarBlockSize,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
@@ -216,17 +219,19 @@ export class App implements OnInit {
       }
     });
     effect(() => this.brand.useHouseBrand(this.houseBrand()));
-    // A device that last drew the client's shell asks for the tabs' file as the app starts, beside
-    // the session's requests, so the tabs are there when the session answers (plan R7.1a). A failure
-    // here is the deferred block's to show.
-    if (this.launchHint.remembered === 'client') {
-      void import('./shell/client-tabs').catch(() => undefined);
+    // A device that last drew a shell asks for that shell's file as the app starts, beside the
+    // session's requests, so the shell is there when the session answers (plan R7.1a, R9.1a). A
+    // failure here is the deferred block's to show.
+    const remembered = this.launchHint.remembered;
+    if (remembered !== null) {
+      void inject(FETCH_SHELL_FILE)(remembered).catch(() => undefined);
     }
   }
 
   /**
-   * The tabs' file could not be fetched, and Angular never asks for it again: loading the address in
-   * full is the one way. Offline that would swap the app for the browser's offline page, so it waits.
+   * A shell's file (the client's tabs, the coach's sidebar and top bar) could not be fetched, and
+   * Angular never asks for it again: loading the address in full is the one way. Offline that would
+   * swap the app for the browser's offline page, so it waits.
    */
   protected reload(): void {
     if (this.document.defaultView?.navigator.onLine === false) return;

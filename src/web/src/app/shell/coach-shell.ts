@@ -1,6 +1,5 @@
 import { DOCUMENT, formatNumber, NgTemplateOutlet } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -26,6 +25,7 @@ import { Button, IconButton } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { CoachNav } from './coach-nav';
 import { countDisplay } from './coach-navigation';
+import { CoachTopbarBlockSize } from './coach-topbar-block-size';
 // A type alone: the palette's code is loaded on the first Ctrl+K, never in the first download.
 import type { PaletteHandle } from './command-palette';
 import { initialsOf } from './initials';
@@ -35,9 +35,6 @@ type ShellMenu = 'workspace' | 'account';
 
 /** The desktop sidebar is shown from this width; below it the navigation opens in a dialog. */
 const DESKTOP_QUERY = '(min-width: 1024px)';
-
-/** The custom property a sticky page element (the chat thread header) reads to sit below the bar. */
-export const TOPBAR_BLOCK_SIZE = '--tb-topbar-block-size';
 
 /**
  * The coach and owner shell (Figma coach proof 15:2, Desktop Navigation v1 118:135): a 232px
@@ -59,6 +56,7 @@ export const TOPBAR_BLOCK_SIZE = '--tb-topbar-block-size';
     Avatar,
     Button,
     CoachNav,
+    CoachTopbarBlockSize,
     Icon,
     IconButton,
     NgTemplateOutlet,
@@ -104,7 +102,6 @@ export class CoachShell {
   // Optional queries: a context change can close everything before the view exists.
   private readonly navDialog = viewChild<ElementRef<HTMLDialogElement>>('navDialog');
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
-  private readonly topbar = viewChild<ElementRef<HTMLElement>>('topbar');
   private readonly workspaceArea = viewChild<ElementRef<HTMLElement>>('workspaceArea');
   private readonly workspaceButton = viewChild<ElementRef<HTMLButtonElement>>('workspaceButton');
   private readonly accountArea = viewChild<ElementRef<HTMLElement>>('accountArea');
@@ -164,20 +161,6 @@ export class CoachShell {
     destroyRef.onDestroy(() => this.document.removeEventListener('keydown', onKeydown));
 
     destroyRef.onDestroy(() => this.closeEverything());
-
-    // The bar grows when text is enlarged or translated, so its height is measured, not assumed.
-    // Removed again with the shell, so a client's pages read zero.
-    const root = this.document.documentElement;
-    afterNextRender(() => {
-      const bar = this.topbar()?.nativeElement;
-      if (bar === undefined || typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() =>
-        root.style.setProperty(TOPBAR_BLOCK_SIZE, `${bar.getBoundingClientRect().height}px`),
-      );
-      observer.observe(bar);
-      destroyRef.onDestroy(() => observer.disconnect());
-    });
-    destroyRef.onDestroy(() => root.style.removeProperty(TOPBAR_BLOCK_SIZE));
   }
 
   // ---------- menus (disclosure pattern: a button that shows and hides a panel) ----------
