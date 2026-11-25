@@ -18,7 +18,6 @@
     [plate]="plate()"
     [folded]="folded()"
     [current]="state(today)"
-    (click)="navigated.emit()"
     (mouseenter)="pointerEntered(today, $event)"
     (mouseleave)="pointerLeft($event)"
     (focusin)="focused(today, $event)"
@@ -43,7 +42,6 @@
                 current === 'page' ? 'page' : current === 'section' ? 'true' : null
               "
               [attr.data-destination]="destination.key"
-              (click)="navigated.emit()"
               (mouseenter)="pointerEntered(destination, $event)"
               (mouseleave)="pointerLeft($event)"
               (focus)="focused(destination, $event)"

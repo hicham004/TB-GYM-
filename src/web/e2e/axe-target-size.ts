@@ -5,10 +5,11 @@ type AxeViolation = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][num
 type AxeNode = AxeViolation['nodes'][number];
 
 /**
- * The violations a person meets. The client's tab bar sticks to the bottom, so at the first scroll it can cover the
- * edge of whatever sits there, and axe calls that target too small. Such a target is checked again where a person
- * reaches it, scrolled into view, which the app's scroll padding keeps clear of the bar (audit CLIENT-7). A target
- * still too small or too crowded there, or covered by anything else, still fails.
+ * The violations a person meets. The client's tab bar sticks to the bottom, as the coach's phone dock does below
+ * 1024 px (UI plan R9.3a), so at the first scroll it can cover the edge of whatever sits there, and axe calls that
+ * target too small. Such a target is checked again where a person reaches it, scrolled into view, which the app's
+ * scroll padding keeps clear of the dock (audit CLIENT-7). A target still too small or too crowded there, or covered
+ * by anything else, still fails.
  */
 export async function personFacing(
   page: Page,
@@ -39,7 +40,9 @@ async function stillTooSmall(page: Page, nodes: readonly AxeNode[]): Promise<Axe
       neighbours.length > 0 &&
       (await page.evaluate(
         (selectors) =>
-          selectors.every((each) => !!document.querySelector(each)?.closest('app-client-tabs')),
+          selectors.every(
+            (each) => !!document.querySelector(each)?.closest('app-client-tabs, app-coach-dock'),
+          ),
         neighbours,
       ));
     if (!onlyTheTabBar) {

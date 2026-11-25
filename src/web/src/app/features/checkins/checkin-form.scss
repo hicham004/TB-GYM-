@@ -304,7 +304,8 @@ h1 {
   display: block;
 }
 
-// Saving and publishing, in view at the foot of the screen while the form is longer than it.
+// Saving and publishing, in view at the foot of the screen while the form is longer than it, above the
+// coach's phone dock (UI plan R9.3a), which publishes its height.
 .foot {
   align-items: center;
   background: var(--tb-bg);
@@ -312,7 +313,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  inset-block-end: 0;
+  inset-block-end: var(--tb-client-tabs-block-size, 0px);
   justify-content: flex-end;
   margin-inline: -0.25rem;
   padding: 0.75rem 0.25rem;

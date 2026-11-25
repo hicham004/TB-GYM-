@@ -1,0 +1,211 @@
+// More's sheet in the coach's phone dock (UI plan R9.3a, §5 C0 "More"; the frame
+// docs/design/r9-coach-phone-dock.dc.html), beside coach-dock.scss so each stylesheet stays small: the
+// page behind it dimmed, and the sheet growing upward out of the dock's top, over the page, on the dock's
+// own ground and edge. The host's custom properties (--sheet-*) are coach-dock.scss's.
+
+// The page behind the open sheet, dimmed; a tap there folds it, and a drag there scrolls nothing.
+.scrim {
+  background-color: rgb(12 30 25 / 42%);
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: fixed;
+  touch-action: none;
+}
+
+:host(.open) .scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+// ----------------------------------------------------------------------------------------------
+// More's sheet: grows upward out of the dock's top, over the page, the dock's own ground and edge.
+// Its height follows what it holds, up to 12 px under the window's top, and it scrolls past that.
+// ----------------------------------------------------------------------------------------------
+
+.sheet {
+  background-color: var(--tb-night);
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand-muted) 28%, transparent);
+  border-block-end: 0;
+  border-start-end-radius: 24px;
+  border-start-start-radius: 24px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: 0fr;
+  inset-block-end: 100%;
+  inset-inline: 0;
+  max-block-size: calc(100dvh - var(--tb-client-tabs-block-size, 8rem) + var(--sheet-rise) - 12px);
+  overflow: hidden;
+  position: absolute;
+  visibility: hidden;
+}
+
+:host(.open) .sheet {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.sheet-body {
+  color-scheme: dark;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-block-size: 0;
+  opacity: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  // Its foot keeps the tiles clear of the plate standing over the dock's top.
+  padding: 10px 16px var(--sheet-foot);
+  scrollbar-color: var(--tb-on-brand-muted) transparent;
+  scrollbar-width: thin;
+}
+
+:host(.open) .sheet-body {
+  opacity: 1;
+}
+
+// The handle: a 40 × 4 bar in a 64 × 24 target; a press folds the sheet.
+.handle {
+  align-items: center;
+  align-self: center;
+  background: none;
+  block-size: 24px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  flex: none;
+  inline-size: 64px;
+  justify-content: center;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.handle-bar {
+  background-color: color-mix(in srgb, var(--tb-on-brand-muted) 55%, transparent);
+  block-size: 4px;
+  border-radius: 2px;
+  inline-size: 40px;
+}
+
+.handle:focus-visible {
+  outline: 3px solid var(--tb-on-brand);
+  outline-offset: 0;
+}
+
+// Three tiles a row where each has 6.5rem, fewer with larger text or a narrow phone.
+.tiles {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tile {
+  align-items: flex-start;
+  background-color: rgb(255 255 255 / 5%);
+  block-size: 100%;
+  border-radius: 14px;
+  box-sizing: border-box;
+  color: var(--tb-on-brand);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-block-size: 72px;
+  padding: 12px 10px;
+  position: relative;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tile app-coach-drawing {
+  color: var(--tb-on-brand-soft);
+}
+
+.tile-label {
+  font-size: var(--text-compact-size);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--text-compact-line-height);
+  // A long word (Notifications, a translation) breaks where the language allows, never past the tile.
+  hyphens: auto;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+}
+
+@media (hover: hover) {
+  .tile:not(.selected):hover {
+    background-color: rgb(255 255 255 / 9%);
+  }
+}
+
+// The current page's tile: a faint accent ground, as the laptop dock's current row.
+.tile.selected {
+  background-color: color-mix(in srgb, var(--tb-accent) 14%, transparent);
+}
+
+.tile:focus-visible {
+  outline: 3px solid var(--tb-on-brand);
+  outline-offset: 2px;
+}
+
+// Notifications' unread count, at the tile's top end corner.
+.count {
+  background-color: var(--tb-accent);
+  border-radius: var(--radius-full);
+  box-sizing: border-box;
+  color: var(--tb-on-accent);
+  font-size: var(--text-metadata-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-strong);
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  line-height: var(--text-metadata-line-height);
+  min-inline-size: 20px;
+  padding: 2px 6px;
+  position: absolute;
+  text-align: center;
+}
+
+// The moves: the sheet grows over 380 ms and its tiles fade in. At once under reduced motion and under
+// the app's switch (CoachDock.still asks the same).
+@media (prefers-reduced-motion: no-preference) {
+  :host-context(html:not([data-tb-motion='off'])) {
+    // Hidden once folded back; shown at once as it opens.
+    .sheet {
+      transition:
+        grid-template-rows var(--sheet-move) var(--sheet-ease),
+        visibility 0s linear var(--sheet-hide-after);
+    }
+
+    .sheet-body,
+    .scrim {
+      transition: opacity 220ms ease;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .sheet {
+    border-color: CanvasText;
+  }
+
+  .tile {
+    border: 1px solid CanvasText;
+  }
+
+  .tile.selected {
+    background-color: SelectedItem;
+    color: SelectedItemText;
+    forced-color-adjust: none;
+  }
+
+  .count {
+    border: 1px solid CanvasText;
+  }
+
+  .handle-bar {
+    background-color: CanvasText;
+  }
+}

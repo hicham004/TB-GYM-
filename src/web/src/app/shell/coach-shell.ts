@@ -25,7 +25,7 @@ import { TenantContext } from '../core/tenancy/tenant-context';
 import { TenantStore } from '../core/tenancy/tenant.store';
 import { WorkspaceBrandStore } from '../core/theme/workspace-brand.store';
 import { Avatar } from '../ui/avatar';
-import { Button, IconButton } from '../ui/button';
+import { IconButton } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { CoachDockFold, DOCK_OPEN_QUERY } from './coach-dock-fold';
 import { CoachNav, TODAY_DESTINATION } from './coach-nav';
@@ -38,7 +38,7 @@ import { ThemeSwitch, ThemeSwitchArt } from './theme-switch';
 
 type ShellMenu = 'workspace' | 'account';
 
-/** The desktop sidebar is shown from this width; below it the navigation opens in a dialog. */
+/** The desktop sidebar is shown from this width; below it the phone dock holds the places (R9.3a). */
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
 /** Inputs a key types into; a checkbox, a radio or a button takes no text (`[` stays the fold's). */
@@ -69,15 +69,15 @@ function typesText(target: EventTarget | null): boolean {
  * The coach and owner shell (Figma coach proof 15:2, Desktop Navigation v1 118:135): a 232px
  * sidebar, floating as a night dock since UI plan R9.1b, with the locked navigation drawn place by
  * place and the signed-in identity, and a top bar with the workspace,
- * notifications and account controls. Below 1024px the sidebar is replaced by a Menu button that
- * opens the same navigation in a modal dialog. Since R9.1c the dock folds into a 72 px rail, by the
+ * notifications and account controls. Below 1024px the sidebar gives way to the coach's phone dock
+ * (`CoachDock`, R9.3a), a file of its own that App draws after the page. Since R9.1c the dock folds into a 72 px rail, by the
  * button on its edge or by `[`, kept on the device (CoachDockFold) and folded below 1280px when nothing
  * is kept. Since R9.2b Today is the coach's plate at the top of the places, and the shell tells the
  * coach's day (CoachDayStore) when each navigation ends whether Today is the page.
  *
  * Everything here is presentation. The shell never authorises anything: it reads the membership the
  * TenantStore validated, hands workspace and sign-out requests back to the app (which owns their
- * sequence), and closes every menu and the dialog whenever the tenant/session epoch moves, so a
+ * sequence), and closes every menu and the palette whenever the tenant/session epoch moves, so a
  * menu opened for one workspace can never act on another.
  *
  * The host uses `display: contents`, so the sidebar and top bar are placed directly on the app's
@@ -87,7 +87,6 @@ function typesText(target: EventTarget | null): boolean {
   selector: 'app-coach-shell',
   imports: [
     Avatar,
-    Button,
     CoachNav,
     CoachTopbarBlockSize,
     Icon,
@@ -145,7 +144,6 @@ export class CoachShell {
   readonly signOut = output<void>();
 
   protected readonly openMenu = signal<ShellMenu | null>(null);
-  protected readonly navOpen = signal(false);
 
   /** Whether the sidebar is shown; the palette (motion plan W14) exists at that width alone. */
   private readonly desktop: MediaQueryList | undefined;
@@ -165,8 +163,6 @@ export class CoachShell {
   private paletteRequest = 0;
 
   // Optional queries: a context change can close everything before the view exists.
-  private readonly navDialog = viewChild<ElementRef<HTMLDialogElement>>('navDialog');
-  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   private readonly workspaceArea = viewChild<ElementRef<HTMLElement>>('workspaceArea');
   private readonly workspaceButton = viewChild<ElementRef<HTMLButtonElement>>('workspaceButton');
   private readonly accountArea = viewChild<ElementRef<HTMLElement>>('accountArea');
@@ -219,17 +215,7 @@ export class CoachShell {
       untracked(() => this.coachDay.visit(todayIsThePage));
     });
 
-    // The dialog is only the narrow-width navigation. Growing past the breakpoint closes it, since
-    // the sidebar is visible again and a modal would leave the page inert behind nothing.
-    const desktop = this.document.defaultView?.matchMedia?.(DESKTOP_QUERY);
-    this.desktop = desktop;
-    if (desktop) {
-      const onChange = (event: MediaQueryListEvent) => {
-        if (event.matches) this.closeNav(false);
-      };
-      desktop.addEventListener('change', onChange);
-      destroyRef.onDestroy(() => desktop.removeEventListener('change', onChange));
-    }
+    this.desktop = this.document.defaultView?.matchMedia?.(DESKTOP_QUERY);
 
     const wide = this.document.defaultView?.matchMedia?.(DOCK_OPEN_QUERY);
     if (wide) {
@@ -305,29 +291,6 @@ export class CoachShell {
     this.signOut.emit();
   }
 
-  // ---------- narrow-width navigation dialog ----------
-
-  protected openNav(): void {
-    this.openMenu.set(null);
-    const dialog = this.navDialog()?.nativeElement;
-    if (dialog === undefined) return;
-    if (!dialog.open) dialog.showModal();
-    this.navOpen.set(true);
-  }
-
-  /** Escape: handled here rather than by the browser, so focus return is the same on every path. */
-  protected cancelNav(event: Event): void {
-    event.preventDefault();
-    this.closeNav(true);
-  }
-
-  protected closeNav(restoreFocus: boolean): void {
-    const dialog = this.navDialog()?.nativeElement;
-    if (dialog?.open) dialog.close();
-    this.navOpen.set(false);
-    if (restoreFocus) this.menuButton()?.nativeElement.focus();
-  }
-
   // ---------- the fold (UI plan R9.1c) ----------
 
   /** The dock folds or opens, and this device keeps the choice. */
@@ -379,7 +342,6 @@ export class CoachShell {
 
   private closeEverything(): void {
     this.openMenu.set(null);
-    this.closeNav(false);
     this.paletteRequest++;
     this.palette?.close();
   }

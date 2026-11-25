@@ -65,21 +65,7 @@
 <!-- The bar's height is published for the sticky parts of a page (the chat thread's header), as its
      empty frame publishes it while this file is on its way (UI plan R9.1a). -->
 <header class="topbar tb-theme" appCoachTopbarBlockSize>
-  <button
-    #menuButton
-    appButton
-    variant="outlined"
-    type="button"
-    class="menu-button"
-    aria-haspopup="dialog"
-    aria-controls="coach-navigation-dialog"
-    [attr.aria-expanded]="navOpen()"
-    (click)="openNav()"
-    i18n
-  >
-    Menu
-  </button>
-
+  <!-- Below 1024 px the places are the phone dock's (UI plan R9.3a), a file of its own after the page. -->
   <div #workspaceArea class="workspace" (focusout)="closeMenuOnFocusOut($event, 'workspace')">
     @if (canSwitch()) {
       <button
@@ -238,35 +224,3 @@
     </div>
   </div>
 </header>
-
-<!-- Below 1024px: the same navigation in a modal dialog. The coach navigation is rendered into it
-     only while it is open, so a closed dialog holds no second navigation landmark. -->
-<dialog
-  #navDialog
-  id="coach-navigation-dialog"
-  class="nav-dialog tb-theme"
-  aria-label="Navigation"
-  i18n-aria-label
-  (cancel)="cancelNav($event)"
-  (close)="navOpen.set(false)"
->
-  <div class="nav-dialog-header">
-    <ng-container [ngTemplateOutlet]="brand" />
-    <button
-      appButton
-      variant="outlined"
-      type="button"
-      class="nav-close"
-      (click)="closeNav(true)"
-      i18n
-    >
-      Close
-    </button>
-  </div>
-  <div class="sidebar-nav">
-    @if (navOpen()) {
-      <app-coach-nav (navigated)="closeNav(false)" />
-    }
-  </div>
-  <ng-container [ngTemplateOutlet]="identity" />
-</dialog>

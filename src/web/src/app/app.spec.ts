@@ -725,6 +725,10 @@ describe('App', () => {
       expect(host.classList).toContain('coach-layout');
       expect(host.querySelector('.frame-sidebar')?.getAttribute('aria-hidden')).toBe('true');
       expect(host.querySelector('.frame-topbar')?.getAttribute('aria-hidden')).toBe('true');
+      // The phone dock's frame after the page, as the client's tabs' frame is (R9.3a).
+      expect(host.querySelector('main + .frame-coach-dock')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
       expect(host.querySelector('[role="status"]')?.textContent).toContain('Loading TB Gym');
       expect(host.querySelector('.launch')).toBeNull();
       expect(host.querySelector('main')?.classList).toContain('coach-main');
@@ -738,7 +742,9 @@ describe('App', () => {
       // The shell takes the frame's places: the page keeps its own.
       expect(host.querySelector('.frame-sidebar')).toBeNull();
       expect(host.querySelector('.frame-topbar')).toBeNull();
+      expect(host.querySelector('.frame-coach-dock')).toBeNull();
       expect(host.querySelector('app-coach-shell')).not.toBeNull();
+      expect(host.querySelector('main + app-coach-dock')).not.toBeNull();
       expect(host.querySelector('main')?.classList).toContain('coach-main');
     });
 
@@ -1013,6 +1019,7 @@ describe('App', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
       root.removeProperty(TOPBAR_BLOCK_SIZE);
+      root.removeProperty(CLIENT_TABS_BLOCK_SIZE);
     });
 
     it('stands the sidebar’s and top bar’s empty frame in while the file arrives, then hands over', async () => {
@@ -1089,6 +1096,89 @@ describe('App', () => {
       reload.click();
       expect(loadPage).toHaveBeenCalledTimes(1);
       expect(loadPage).toHaveBeenCalledWith(expect.stringMatching(/\/clients\?status=active$/));
+    });
+
+    it('stands the phone dock’s empty frame in after the page while its file arrives, then hands over (R9.3a)', async () => {
+      const { fixture, host } = await render({
+        signedIn: true,
+        owner: true,
+        deferBlocks: DeferBlockBehavior.Manual,
+      });
+
+      // The client's frame, the same ground and plate, as the coach grid's last row below 1024 px.
+      const frame = host.querySelector('main + .frame-tabs.frame-coach-dock');
+      expect(frame?.getAttribute('aria-hidden')).toBe('true');
+      expect(frame?.classList).not.toContain('frame-tabs-failed');
+      expect(root.getPropertyValue(CLIENT_TABS_BLOCK_SIZE)).toBe('0px');
+
+      const dock = (await fixture.getDeferBlocks()).at(-1)!;
+      await dock.render(DeferBlockState.Complete);
+      await settle(fixture);
+
+      expect(host.querySelector('.frame-coach-dock')).toBeNull();
+      // After the page, so it comes last in reading and focus order, as the client's tabs do.
+      expect(host.querySelector('main + app-coach-dock nav.coach-dock')).not.toBeNull();
+      expect(root.getPropertyValue(CLIENT_TABS_BLOCK_SIZE)).toBe('0px');
+      fixture.destroy();
+      expect(root.getPropertyValue(CLIENT_TABS_BLOCK_SIZE)).toBe('');
+    });
+
+    it('says the menu could not be loaded at the dock’s place, and offers Reload, when its file cannot be fetched', async () => {
+      const { fixture, host, loadPage } = await render({
+        signedIn: true,
+        coach: true,
+        deferBlocks: DeferBlockBehavior.Manual,
+      });
+
+      const dock = (await fixture.getDeferBlocks()).at(-1)!;
+      await dock.render(DeferBlockState.Error);
+      await settle(fixture);
+
+      expect(host.querySelector('app-coach-dock')).toBeNull();
+      const frame = host.querySelector<HTMLElement>(
+        'main + .frame-tabs.frame-tabs-failed.frame-coach-dock',
+      )!;
+      expect(frame.hasAttribute('aria-hidden')).toBe(false);
+      expect(frame.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'The menu couldn’t be loaded.',
+      );
+      const reload = frame.querySelector<HTMLButtonElement>('button')!;
+      expect(reload.textContent?.trim()).toBe('Reload');
+      reload.click();
+      expect(loadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('makes the page behind the dock’s open More inert, and alive again when it folds or the shell goes (R9.3a)', async () => {
+      const { fixture, host, auth } = await render({ signedIn: true, owner: true });
+      const inert = () =>
+        ['.skip-link', 'app-coach-shell', 'main'].filter((selector) =>
+          host.querySelector(selector)?.hasAttribute('inert'),
+        );
+      const more = () => host.querySelector<HTMLButtonElement>('app-coach-dock button.more')!;
+      expect(inert()).toEqual([]);
+
+      more().click();
+      await settle(fixture);
+      expect(more().getAttribute('aria-expanded')).toBe('true');
+      expect(inert()).toEqual(['.skip-link', 'app-coach-shell', 'main']);
+      // The dock itself stays alive: More folds it again.
+      expect(host.querySelector('app-coach-dock')?.closest('[inert]')).toBeNull();
+
+      more().click();
+      await settle(fixture);
+      expect(inert()).toEqual([]);
+
+      // Open when the session ends: the next coach shell starts with the page alive.
+      more().click();
+      await settle(fixture);
+      auth.user.set(null);
+      await settle(fixture);
+      expect(host.querySelector('app-coach-dock')).toBeNull();
+      expect(host.querySelector('main')?.hasAttribute('inert')).toBe(false);
+      auth.user.set({ ...OWNER, roles: [] });
+      await settle(fixture);
+      expect(host.querySelector('app-coach-dock')).not.toBeNull();
+      expect(inert()).toEqual([]);
     });
 
     it('asks for the coach shell’s file as the app starts when this device last drew it', async () => {

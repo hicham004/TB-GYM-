@@ -36,7 +36,8 @@ export const ADDING_BAR_BLOCK_SIZE = '--tb-adding-bar-block-size';
   `,
   styles: `
     // Pinned to the foot of the screen while the grid scrolls under it, inside the grid's column,
-    // so the sidebar and the library beside the grid stay clear.
+    // so the sidebar and the library beside the grid stay clear; on a phone above the coach's dock,
+    // whose published height holds the safe area (UI plan R9.3a).
     :host {
       align-items: center;
       align-self: center;
@@ -50,7 +51,9 @@ export const ADDING_BAR_BLOCK_SIZE = '--tb-adding-bar-block-size';
       flex-wrap: wrap;
       gap: 0.5rem 0.75rem;
       inline-size: min(100%, 40rem);
-      inset-block-end: calc(env(safe-area-inset-bottom) + 0.75rem);
+      inset-block-end: calc(
+        var(--tb-client-tabs-block-size, env(safe-area-inset-bottom)) + 0.75rem
+      );
       padding-block: 0.5rem;
       padding-inline: 0.75rem 0.5rem;
       position: sticky;

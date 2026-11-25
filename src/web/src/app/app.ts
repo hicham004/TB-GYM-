@@ -36,11 +36,12 @@ import {
 import { WorkspaceBrandStore } from './core/theme/workspace-brand.store';
 import { BillingBanner } from './features/billing/billing-banner';
 // Each drawn only inside a deferred block, so the compiler makes these imports the blocks' own: the
-// client's tabs and the coach's shell stay out of the first download as long as nothing else here names
-// ClientTabs or CoachShell (plan R7.1a, R9.1a).
+// client's tabs, the coach's shell and the coach's phone dock stay out of the first download as long as
+// nothing else here names ClientTabs, CoachShell or CoachDock (plan R7.1a, R9.1a, R9.3a).
 import { ClientTabs } from './shell/client-tabs';
 import { ClientTabsBlockSize } from './shell/client-tabs-block-size';
 import { CoachShell } from './shell/coach-shell';
+import { CoachDock } from './shell/coach-dock';
 import { CoachDockFold } from './shell/coach-dock-fold';
 import { CoachTopbarBlockSize } from './shell/coach-topbar-block-size';
 import { FETCH_SHELL_FILE, LaunchShellHint } from './shell/launch-shell';
@@ -67,6 +68,7 @@ export type ShellKind = 'coach' | 'client' | 'member' | 'public' | 'pending';
     Button,
     ClientTabs,
     ClientTabsBlockSize,
+    CoachDock,
     CoachShell,
     CoachTopbarBlockSize,
     RouterLink,
@@ -97,6 +99,10 @@ export class App implements OnInit {
   private readonly location = inject(Location);
   private readonly loadPage = inject(LOAD_PAGE);
   protected readonly menuOpen = signal(false);
+  /** The coach's phone dock has More's sheet open (plan R9.3a), as it last said. */
+  protected readonly coachMore = signal(false);
+  /** The page behind More's open sheet is inert: the skip link, the shell and the page. */
+  protected readonly pageInert = computed(() => this.chrome() === 'coach' && this.coachMore());
 
   protected readonly shell = computed<ShellKind>(() => {
     if (this.auth.user() === null) {
@@ -224,6 +230,11 @@ export class App implements OnInit {
       }
     });
     effect(() => this.brand.useHouseBrand(this.houseBrand()));
+    // A dock that goes with its shell (a sign-out, a client's space) says nothing more: a later coach
+    // shell starts with the sheet folded and the page alive.
+    effect(() => {
+      if (this.chrome() !== 'coach') this.coachMore.set(false);
+    });
     // A device that last drew a shell asks for that shell's file as the app starts, beside the
     // session's requests, so the shell is there when the session answers (plan R7.1a, R9.1a). A
     // failure here is the deferred block's to show.

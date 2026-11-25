@@ -425,8 +425,9 @@ li.mine article {
 // ---- Wide screens: both, as panels sized to the window ----
 @media (min-width: 60rem) {
   .chat {
-    // What the shell takes: the coach's top bar and page padding, or the client's padding and tabs.
-    --chat-chrome: 7.5rem;
+    // What the shell takes: the coach's top bar and page padding (and, from 60rem to 1024 px, the
+    // coach's phone dock, R9.3a; it publishes 0 on a laptop), or the client's padding and tabs.
+    --chat-chrome: calc(7.5rem + var(--tb-client-tabs-block-size, 0px));
     block-size: calc(100dvh - var(--chat-chrome));
     column-gap: var(--space-24);
     grid-template-areas: 'title banners' 'inbox thread';

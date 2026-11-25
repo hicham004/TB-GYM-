@@ -7,17 +7,20 @@ export type LaunchShell = 'coach' | 'client';
 const storageKey = 'tb-gym.launch-shell';
 
 /**
- * Fetches a shell's own file: the client's bar (UI plan R7.1a) and the coach's shell (R9.1a) are files of
- * their own, outside the first download, which App draws in deferred blocks. App asks for the one this
- * device remembers as it starts, beside the session's requests, so the shell is there when the session
- * answers. A token, so a test can see the request without fetching anything.
+ * Fetches a shell's own files: the client's bar (UI plan R7.1a), and the coach's shell (R9.1a) with the
+ * coach's phone dock (R9.3a), are files of their own, outside the first download, which App draws in
+ * deferred blocks. App asks for the ones this device remembers as it starts, beside the session's
+ * requests, so the shell is there when the session answers. A token, so a test can see the request
+ * without fetching anything.
  */
 export const FETCH_SHELL_FILE = new InjectionToken<(shell: LaunchShell) => Promise<unknown>>(
   'FETCH_SHELL_FILE',
   {
     providedIn: 'root',
     factory: () => (shell) =>
-      shell === 'coach' ? import('./coach-shell') : import('./client-tabs'),
+      shell === 'coach'
+        ? Promise.all([import('./coach-shell'), import('./coach-dock')])
+        : import('./client-tabs'),
   },
 );
 

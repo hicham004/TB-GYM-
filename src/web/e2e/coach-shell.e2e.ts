@@ -24,9 +24,9 @@ import {
 } from './support';
 
 /**
- * The coach shell in a real browser: the locked sidebar at desktop widths, the navigation dialog
- * below them, keyboard operation of both, and the automated accessibility scan. Every API call is
- * a per-test mock; the application's guards, interceptors and stores run unchanged.
+ * The coach shell in a real browser: the locked sidebar at desktop widths (below them the phone dock,
+ * checked in coach-dock.e2e.ts), keyboard operation, and the automated accessibility scan. Every API
+ * call is a per-test mock; the application's guards, interceptors and stores run unchanged.
  */
 const ACCENT = 'rgb(15, 118, 110)';
 
@@ -165,76 +165,16 @@ test('at 1440px in RTL the sidebar mirrors to the inline end', async ({ page }) 
   await expect(page).toHaveScreenshot('coach-shell-1440-rtl.png');
 });
 
-for (const dir of ['ltr', 'rtl'] as const) {
-  test(`at 390px ${dir} the navigation opens in a dialog without sideways scroll`, async ({
-    page,
-  }) => {
-    await openShell(page, { width: 390, height: 844, rtl: dir === 'rtl', unreadMessages: 1 });
-
-    await expect(page.locator('.sidebar')).toBeHidden();
-    await expectNoHorizontalOverflow(page);
-
-    const menu = page.getByRole('button', { name: 'Menu', exact: true });
-    await expect(menu).toHaveAttribute('aria-expanded', 'false');
-    await menu.click();
-
-    const dialog = page.locator('dialog#coach-navigation-dialog');
-    await expect(dialog).toBeVisible();
-    // Today's plate and the eight rows (R9.2b).
-    await expect(dialog.locator('a.plate')).toHaveCount(1);
-    await expect(dialog.locator('a.item')).toHaveCount(8);
-    await expectNoHorizontalOverflow(page);
-    await expect(page).toHaveScreenshot(`coach-nav-390-${dir}.png`);
-
-    const scan = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-      .analyze();
-    expect(
-      scan.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
-    ).toEqual([]);
-  });
-}
-
-test('the navigation dialog opens, traps focus, closes on Escape and gives focus back', async ({
+test('at 390px the phone dock stands in for the sidebar: no Menu button, no dialog (R9.3a)', async ({
   page,
 }) => {
   await openShell(page, { width: 390, height: 844 });
-  const menu = page.getByRole('button', { name: 'Menu', exact: true });
-  await menu.focus();
-  await page.keyboard.press('Enter');
 
-  const dialog = page.locator('dialog#coach-navigation-dialog');
-  await expect(dialog).toBeVisible();
-  // The page behind a modal is inert, so tabbing can only reach the dialog. Tabbing past its last
-  // control hands focus to the browser's own chrome, where the document reports `body` — that is
-  // the platform's behaviour, and what matters is that nothing behind the dialog is ever reached.
-  const visited: string[] = [];
-  for (let step = 0; step < 15; step++) {
-    await page.keyboard.press('Tab');
-    const where = await page.evaluate(() => {
-      const active = document.activeElement as HTMLElement | null;
-      if (active === null || active === document.body) return 'browser';
-      return active.closest('dialog') === null
-        ? `outside: ${active.tagName}.${active.className}`
-        : 'dialog';
-    });
-    visited.push(where);
-  }
-  expect(visited.filter((where) => where.startsWith('outside'))).toEqual([]);
-  expect(visited).toContain('dialog');
-
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(menu).toBeFocused();
-  await expect(menu).toHaveAttribute('aria-expanded', 'false');
-});
-
-test('following a destination in the dialog closes it', async ({ page }) => {
-  await openShell(page, { width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.locator('dialog a[href="/clients"]').click();
-
-  await expect(page.locator('dialog#coach-navigation-dialog')).toBeHidden();
+  await expect(page.locator('.sidebar')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveCount(0);
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page.locator('app-coach-dock nav.coach-dock')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });
 
 test('every sidebar row shows the 3px ring, unclipped inside the scrolling region', async ({
@@ -319,16 +259,10 @@ test('switching workspace closes the menu and lands on the new workspace overvie
     height: 844,
     memberships: [OWNER_MEMBERSHIP, COACH_MEMBERSHIP],
   });
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await expect(page.locator('dialog#coach-navigation-dialog')).toBeVisible();
-
-  // Opening the switcher closes the navigation dialog; both belong to the same shell.
-  await page.keyboard.press('Escape');
   await page.locator('.workspace-button').click();
   await page.locator('#workspace-menu .menu-item').nth(1).click();
 
   await expect(page.locator('#workspace-menu')).toBeHidden();
-  await expect(page.locator('dialog#coach-navigation-dialog')).toBeHidden();
   await expect(page).toHaveURL('/');
   await expect(page.locator('.workspace-name')).toHaveText('Beirut Barbell');
 });
@@ -352,7 +286,9 @@ test('200% text keeps the shell usable at 1440px and at 390px', async ({ page })
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  // The phone dock's More holds the places (R9.3a).
+  await page.locator('app-coach-dock button.more').click();
+  await expect(page.locator('#coach-more a.tile').first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 

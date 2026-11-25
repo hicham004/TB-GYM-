@@ -1172,8 +1172,8 @@ coach in the sidebar while `ownerGuard` and the API still refuse `/workspace` ei
 destination is marked `aria-current="page"` only on its own page and `aria-current="true"` when
 another page of its section is open, so the shell never claims a page the user is not on. Workspace
 switching runs through one path in `App` for both shells: `TenantStore.select` invalidates the tenant
-context synchronously, which resets every `TenantAsyncScope`, and the shell closes its menus and its
-responsive navigation dialog on that same signal. Sign-out keeps its existing sequence — both unread
+context synchronously, which resets every `TenantAsyncScope`, and the shell closes its menus (and the
+phone dock folds More's sheet) on that same signal. Sign-out keeps its existing sequence — both unread
 counts cleared, then the request, then the navigation. Since UI plan R9.2a the coach's day is kept in one
 place, `CoachDayStore` (core/coach-day, with the part of Coach Today's mapping it needs moved beside it), per
 space and session and never on the device: on Today the page hands it what it drew and it reads nothing;
@@ -1181,6 +1181,10 @@ elsewhere, once something asks (the plate, from R9.2b), it reads `GET /api/coach
 Today's quiet rules and after a navigation that ends more than 30 s after its last read. Since R9.2b the shell
 asks it when each navigation ends and after a space or session change, and the dock draws Today as the
 coach's plate (`shell/coach-plate`, a picture with inputs) and Check-ins' count from it, bare while not known.
+Since R9.3a a phone has no Menu dialog: below 1024 px `CoachDock` (`shell/coach-dock`, a file of its own that App
+draws after `<main>`, as the client's bar) is the coach's night dock, and its More grows into a modal sheet of
+the other places; while it is open App makes the skip link, the shell and `<main>` inert, and the sheet's one
+history entry (same address, dropped when it folds another way) lets Back fold it.
 
 The public homepage shares `/` with the signed-in dashboard. A session-aware route match selects the
 homepage for visitors and the existing guarded dashboard for members; protected feature routes and
@@ -1283,7 +1287,8 @@ The coach's sidebar and top bar are one too since UI plan R9.1a (475.60 kB after
 `<app-coach-shell>` in a deferred block whose stand-in is their launch frame, the bar's saying "The menu
 couldn’t be loaded." with Reload if the file is lost, and nothing that starts with the app may name
 `CoachShell` outside that block's `imports`; `FETCH_SHELL_FILE` (`shell/launch-shell.ts`) asks for the
-remembered shell's file as the app starts.
+remembered shell's file as the app starts. The coach's phone dock (R9.3a) is a third (`CoachDock`, after the
+page, the client's empty frame its stand-in), fetched early beside the shell's.
 `ApiClient` imports nothing from a feature at run time: a read only a feature shows returns the server's
 own type, and the feature maps it with its own models (in the page, or in a feature API service such as
 `ProgressEntriesApi`), so those models and their `$localize` words load with their lazy chunk; the core

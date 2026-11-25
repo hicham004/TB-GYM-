@@ -3,11 +3,24 @@
        grid beside the one <main> below. Workspace and sign-out requests come back here, so both
        shells share one switching path and one sign-out sequence. The skip link comes first, so a
        keyboard reaches the page without walking the sidebar and the top bar (audit WEB-13). -->
-  <a class="skip-link" href="#main-content" (click)="skipToContent($event)" i18n>Skip to content</a>
+  <!-- While the phone dock's More is open, the page behind it is inert (plan R9.3a): this link, the
+       shell and the page. -->
+  <a
+    class="skip-link"
+    href="#main-content"
+    [attr.inert]="pageInert() ? '' : null"
+    (click)="skipToContent($event)"
+    i18n
+    >Skip to content</a
+  >
   <!-- The shell is a file of its own, outside the first download (plan R9.1a): its empty frame, the
        launch screen's, stands in while it arrives. -->
   @defer (on immediate) {
-    <app-coach-shell (workspaceSelected)="switchWorkspace($event)" (signOut)="logout()" />
+    <app-coach-shell
+      [attr.inert]="pageInert() ? '' : null"
+      (workspaceSelected)="switchWorkspace($event)"
+      (signOut)="logout()"
+    />
   } @placeholder {
     <div class="frame-sidebar tb-theme" aria-hidden="true"></div>
     <div class="frame-topbar tb-theme" appCoachTopbarBlockSize aria-hidden="true"></div>
@@ -99,6 +112,7 @@
   [class.client-main]="frame() === 'client'"
   [class.full-screen]="chrome() === 'client' && fullScreen()"
   [class.coach-main]="frame() === 'coach'"
+  [attr.inert]="pageInert() ? '' : null"
 >
   @if (chrome() === 'coach') {
     <!-- Deferred: nothing about the first paint depends on it, and it keeps the shell's bundle small. -->
@@ -108,7 +122,26 @@
   }
   <router-outlet />
 </main>
-@if (chrome() === 'client' && !fullScreen()) {
+@if (chrome() === 'coach') {
+  <!-- Below 1024 px the coach's phone dock (plan R9.3a), after <main> as the client's tabs are: a file
+       of its own, its empty frame (the client's, the same ground and plate) standing in while it
+       arrives. A laptop draws neither: its sidebar is the shell's. -->
+  @defer (on immediate) {
+    <app-coach-dock (moreOpen)="coachMore.set($event)" />
+  } @placeholder {
+    <div class="frame-tabs frame-coach-dock" appClientTabsBlockSize aria-hidden="true"></div>
+  } @error {
+    <div class="frame-tabs frame-tabs-failed frame-coach-dock" appClientTabsBlockSize>
+      <div class="frame-tabs-row">
+        <p class="frame-tabs-line" role="alert" i18n>The menu couldn’t be loaded.</p>
+        <button appButton type="button" variant="text" (click)="reload()" i18n>Reload</button>
+      </div>
+    </div>
+  }
+} @else if (launching() && launchShell() === 'coach') {
+  <!-- The coach's phone dock, empty, while the session answers. -->
+  <div class="frame-tabs frame-coach-dock" aria-hidden="true"></div>
+} @else if (chrome() === 'client' && !fullScreen()) {
   <!-- After <main>, so the tabs come last in reading and focus order (339:2140). The workout player
        fills the screen and leads back with its own ×. The tabs are a file of their own, outside the
        first download (plan R7.1a): their empty frame stands in while it arrives. -->

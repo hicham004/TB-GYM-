@@ -54,6 +54,7 @@ import {
   waitForFonts,
 } from './support';
 import { docsPicture } from './docs-pictures';
+import { personFacing } from './axe-target-size';
 
 /**
  * A client's Training (R3.4a) in a real browser: Karim, owner of Atlas Performance, on Thu 1 Oct
@@ -493,7 +494,7 @@ async function axe(page: Page) {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
   expect(
-    result.violations.map(
+    (await personFacing(page, result.violations)).map(
       (violation) =>
         `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
     ),
@@ -2315,7 +2316,10 @@ test('Build next block at phone width keeps its buttons in view and passes axe',
   await expect(sheet.getByRole('button', { name: 'Add these weeks' })).toBeInViewport();
   await expectNoHorizontalOverflow(page);
   await axe(page);
-  await page.screenshot({ path: 'test-results/p3a-next-block-390.png', fullPage: true });
+  // The window, not the whole page: with the sheet holding the page still, Chromium's full-page capture
+  // briefly takes the window under the coach's phone dock's 32rem rule and back within one frame, and the
+  // dock's height observer reports that as a ResizeObserver loop (UI plan R9.3a).
+  await page.screenshot({ path: 'test-results/p3a-next-block-390.png' });
 });
 
 test('Build next block follows dark mode and reads right to left', async ({ page }) => {

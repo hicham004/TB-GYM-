@@ -24,6 +24,7 @@ import {
   useRtl,
   waitForFonts,
 } from './support';
+import { personFacing } from './axe-target-size';
 
 /**
  * The meal-plan builder (C7, R4.4a) in a real browser: a coach opens "Lean bulk" (day 1 Breakfast
@@ -116,7 +117,7 @@ async function axe(page: Page) {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
   expect(
-    result.violations.map(
+    (await personFacing(page, result.violations)).map(
       (violation) =>
         `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
     ),

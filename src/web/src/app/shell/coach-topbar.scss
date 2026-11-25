@@ -23,10 +23,6 @@
   z-index: 20;
 }
 
-.menu-button {
-  display: none;
-}
-
 .workspace {
   min-inline-size: 0;
   position: relative;
@@ -147,8 +143,17 @@
   box-shadow: var(--elevation-overlay);
   box-sizing: border-box;
   inset-block-start: calc(100% + var(--space-4));
+  // Never taller than the window between the bar and the phone dock (R9.3a; it publishes 0 on a laptop):
+  // on a short window (a phone on its side, large text) its rows scroll, so the last of them (Sign out)
+  // stays in reach and never under the dock.
+  max-block-size: calc(
+    100dvh - var(--tb-topbar-block-size, 64px) - var(--tb-client-tabs-block-size, 0px) - var(
+        --space-8
+      )
+  );
   max-inline-size: calc(100vw - 2 * var(--page-padding-mobile));
   min-inline-size: 256px;
+  overflow-y: auto;
   padding: var(--space-8);
   position: absolute;
   z-index: 30;
@@ -158,12 +163,8 @@
   inset-inline-start: calc(-1 * var(--space-8));
 }
 
-// Never taller than the window under the bar: on a short window (a phone on its side, large text) its
-// rows scroll, so Sign out, the last of them, stays in reach.
 .account-panel {
   inset-inline-end: 0;
-  max-block-size: calc(100dvh - var(--tb-topbar-block-size, 64px) - var(--space-8));
-  overflow-y: auto;
 }
 
 .menu-heading,
@@ -262,18 +263,13 @@
 }
 
 // ----------------------------------------------------------------------------------------------
-// Below the desktop breakpoint: a Menu button and a 16px page gutter
+// Below the desktop breakpoint: a 16px page gutter (the places are the phone dock's, R9.3a)
 // ----------------------------------------------------------------------------------------------
 
 @media (max-width: 1023.98px) {
   .topbar {
     grid-column: 1;
     padding-inline: var(--page-padding-mobile);
-  }
-
-  .menu-button {
-    display: inline-flex;
-    flex: none;
   }
 
   .workspace {

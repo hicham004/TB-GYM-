@@ -1,0 +1,280 @@
+// Today as the coach's plate in the phone dock (UI plan R9.3a, §5 C0 "The phone"; the frame
+// docs/design/r9-coach-phone-dock.dc.html). The dock places the host: a place in its wrapping row, or the
+// round plate in its middle column, by the client plate's rule (shell/today-plate.scss). Its colours are
+// the coaching space's own tones, like the dock's, and nothing on it is --tb-brand.
+
+// Drawn flat: a place in the dock's row, with a small disc as its drawing and a label.
+.plate {
+  border-radius: 16px;
+  color: inherit;
+  display: flex;
+  flex: 1 1 auto;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plate:hover {
+  color: var(--tb-on-brand-soft);
+}
+
+.round {
+  display: none;
+}
+
+.flat {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  justify-content: center;
+  min-block-size: 52px;
+  min-inline-size: 48px;
+  padding: 2px 8px;
+}
+
+// Every place keeps the current place's bar room, so nothing shifts.
+.flat::after {
+  block-size: 3px;
+  border-radius: 2px;
+  content: '';
+  flex: none;
+  inline-size: 16px;
+}
+
+.drawing {
+  block-size: 24px;
+  display: block;
+  flex: none;
+  inline-size: 24px;
+}
+
+.label {
+  font-size: var(--text-metadata-size);
+  line-height: var(--text-metadata-line-height);
+  white-space: nowrap;
+}
+
+// On Today and its section the flat plate takes the current place's look: white, its weight and the bar.
+.plate[aria-current] .flat {
+  color: var(--tb-on-brand);
+  font-weight: var(--font-weight-strong);
+}
+
+.plate[aria-current] .flat::after {
+  background-color: var(--tb-accent);
+}
+
+.f-disc {
+  fill: var(--tb-accent);
+}
+
+.f-figure {
+  fill: var(--tb-on-accent);
+  font: var(--font-weight-strong) 12px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.f-figure.f-long {
+  font-size: 9px;
+}
+
+.acc-line {
+  stroke: var(--tb-accent);
+}
+
+// Places touch each other, so the ring is drawn inside, as a place's is.
+.plate:focus-visible {
+  outline: 3px solid var(--tb-on-brand);
+  outline-offset: -3px;
+}
+
+// Round where the dock is at least 20rem wide inside and the window is taller than 32rem: the client
+// plate's rule, asked of the same host (shell/coach-dock.scss), which places this host in its middle
+// column and takes the plate's rise.
+@container dock not (inline-size < calc(20rem + 14px)) {
+  @media not (max-height: 32rem) {
+    .plate {
+      block-size: 100%;
+      border-radius: 50%;
+      display: block;
+      filter: drop-shadow(0 8px 14px rgb(0 0 0 / 40%));
+      inline-size: 100%;
+    }
+
+    // Two tones, since half the plate lies on the page (or on the open sheet).
+    .plate:focus-visible {
+      box-shadow: 0 0 0 8px var(--tb-night);
+      outline-color: var(--tb-on-brand);
+      outline-offset: 2px;
+    }
+
+    .round {
+      block-size: 100%;
+      display: block;
+    }
+
+    .flat {
+      display: none;
+    }
+  }
+}
+
+.round svg {
+  block-size: 100%;
+  display: block;
+  inline-size: 100%;
+}
+
+// The turn is this inner group's, about the plate's centre on its own grid.
+.turn {
+  transform-origin: 44px 44px;
+}
+
+.p-disc {
+  fill: var(--tb-accent);
+}
+
+.p-fine {
+  fill: none;
+  stroke: var(--tb-on-accent);
+  stroke-opacity: 0.28;
+}
+
+// In the grid's own units, never rem; tabular, so the figures never shift as they change.
+.p-figure {
+  fill: var(--tb-on-accent);
+  font: var(--font-weight-strong) 30px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.p-figure.p-long {
+  font-size: 24px;
+}
+
+// The rim's two lines, capitals from the stylesheet; the last letter carries no tracking after it.
+.p-word {
+  fill: var(--tb-on-accent);
+  font-family: var(--font-sans);
+  font-weight: var(--font-weight-strong);
+  text-transform: uppercase;
+}
+
+.p-over {
+  font-size: 8px;
+  letter-spacing: 2px;
+}
+
+.p-under {
+  font-size: 7px;
+  letter-spacing: 1.6px;
+}
+
+.p-word tspan {
+  letter-spacing: 0;
+}
+
+// All clear: the tick on the night, ringed in the accent (the night, never the brand's colour).
+.p-clear {
+  fill: var(--tb-night);
+  stroke: var(--tb-accent);
+  stroke-width: 5;
+}
+
+.p-tick {
+  fill: none;
+  stroke: var(--tb-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 6;
+}
+
+// Not known: a 1 px rim at full strength, and no number.
+.p-bare {
+  fill: var(--tb-night);
+  stroke: var(--tb-on-brand-muted);
+  stroke-width: 1;
+}
+
+// The laptop plate's moves (shell/coach-plate.scss): transform, opacity and stroke only, for a person who
+// has not asked for less, under the app's switch, and only where the component set its class.
+@media (prefers-reduced-motion: no-preference) {
+  :host-context(html:not([data-tb-motion='off'])) {
+    .plate.moves .m-fade {
+      animation: tb-coach-dock-plate-fade var(--tb-duration) var(--tb-ease) backwards;
+    }
+
+    .plate.moves .m-finish {
+      animation: tb-coach-dock-plate-turn 600ms var(--tb-ease);
+    }
+
+    // A dash longer than the tick (about 48 units) and its round caps, so nothing shows before it draws.
+    .plate.moves .m-finish .p-tick {
+      animation: tb-coach-dock-plate-tick var(--tb-duration-slow) var(--tb-ease) backwards;
+      stroke-dasharray: 52 60;
+    }
+  }
+
+  @keyframes tb-coach-dock-plate-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes tb-coach-dock-plate-turn {
+    from {
+      transform: rotate(-1turn);
+    }
+  }
+
+  @keyframes tb-coach-dock-plate-tick {
+    from {
+      stroke-dashoffset: 60px;
+    }
+
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+// Redrawn in system colours: the disc's edge, its figure and the tick stay.
+@media (forced-colors: active) {
+  .plate {
+    filter: none;
+  }
+
+  .plate[aria-current] .flat::after {
+    background-color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .acc-line {
+    stroke: currentColor;
+  }
+
+  .p-disc,
+  .p-clear,
+  .p-bare,
+  .f-disc {
+    fill: Canvas;
+    stroke: CanvasText;
+    stroke-width: 2;
+  }
+
+  .p-figure,
+  .p-word,
+  .f-figure {
+    fill: CanvasText;
+  }
+
+  .p-fine {
+    stroke: GrayText;
+    stroke-opacity: 1;
+  }
+
+  .p-tick {
+    stroke: Highlight;
+  }
+}

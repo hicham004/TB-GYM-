@@ -241,6 +241,19 @@ main[data-mode] {
   }
 }
 
+// The coach's phone dock (plan R9.3a) has the client's ground and plate, so its frame is theirs, as the
+// last row of the coach's grid below 1024 px; a laptop has the sidebar's frame instead.
+.frame-coach-dock {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
+
+@media (min-width: 1024px) {
+  .frame-coach-dock {
+    display: none;
+  }
+}
+
 // As the dock: its edge where fills are dropped, and nothing on paper.
 @media (forced-colors: active) {
   .frame-sidebar {

@@ -1,0 +1,177 @@
+@if (phone()) {
+  <!-- The page behind the open sheet (UI plan §5 C0, "More"): a tap there folds it. A picture to the
+       keyboard and to screen readers, which fold the sheet by Escape, its handle or More. -->
+  <div class="scrim" aria-hidden="true" (click)="fold('page')"></div>
+  <nav class="coach-dock tb-theme" aria-label="Coach navigation" i18n-aria-label>
+    <!-- More's sheet grows out of the dock's top. A modal sheet while open: the page behind is inert
+         and focus stays in the dock; folded, it is neither seen nor reached. -->
+    <div
+      #sheet
+      id="coach-more"
+      class="sheet"
+      role="dialog"
+      aria-label="More"
+      i18n-aria-label
+      [attr.inert]="open() ? null : ''"
+    >
+      <div class="sheet-body">
+        @if (drawn()) {
+          <button
+            type="button"
+            class="handle"
+            aria-label="Fold More away"
+            i18n-aria-label
+            (click)="fold('handle')"
+          >
+            <span class="handle-bar" aria-hidden="true"></span>
+          </button>
+          <ul class="tiles">
+            @for (tile of tiles(); track tile.key) {
+              @let current = tileState(tile);
+              <li>
+                <!-- Followed from the sheet, a tile replaces the sheet's history entry: Back from the
+                     page it opens goes where the sheet was opened, never to the sheet again. -->
+                <a
+                  class="tile"
+                  [routerLink]="tile.link"
+                  [replaceUrl]="true"
+                  [class.selected]="current !== null"
+                  [attr.aria-current]="
+                    current === 'page' ? 'page' : current === 'section' ? 'true' : null
+                  "
+                  [attr.data-destination]="tile.key"
+                >
+                  <app-coach-drawing [drawing]="tile.key" />
+                  <span class="tile-label">{{ tile.label }}</span>
+                  @if (tile.key === 'notifications' && unreadNotifications() > 0) {
+                    <span class="count" aria-hidden="true">{{ unreadNotificationsCount() }}</span>
+                    <span class="tb-visually-hidden" i18n
+                      >,
+                      {unreadNotifications(), plural,
+                        =1 {1 unread}
+                        other {{{ unreadNotificationsText() }} unread}
+                      }</span
+                    >
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+    <!-- The dock's row (§5 C0, "The phone"): Clients and Check-ins, the plate, Messages and More. Each
+         side is a list of its own, as the client's are, with the plate between them. -->
+    <div class="places">
+      <ul>
+        @for (place of before(); track place.key) {
+          @let current = state(place);
+          <li>
+            <a
+              class="place"
+              [routerLink]="place.link"
+              [replaceUrl]="open()"
+              [class.selected]="current !== null && !open()"
+              [attr.aria-current]="
+                current === 'page' ? 'page' : current === 'section' ? 'true' : null
+              "
+              [attr.data-destination]="place.key"
+            >
+              <span class="glyph">
+                <app-coach-drawing [drawing]="drawingOf(place)" />
+                @if (place.key === 'check-ins' && checkIns() > 0) {
+                  <span
+                    class="dot"
+                    [class.tb-pill-tick]="checkInsDotPops()"
+                    aria-hidden="true"
+                  ></span>
+                }
+              </span>
+              <span class="label" [attr.data-text]="place.label">{{ place.label }}</span>
+              @if (place.key === 'check-ins' && checkIns() > 0) {
+                <span class="tb-visually-hidden" i18n
+                  >,
+                  {checkIns(), plural,
+                    =1 {1 check-in to review}
+                    other {{{ checkInsText() }} check-ins to review}
+                  }</span
+                >
+              }
+            </a>
+          </li>
+        }
+      </ul>
+      <app-coach-dock-plate [plate]="plate()" [current]="state(today)" [replaceUrl]="open()" />
+      <ul>
+        @if (messagesPlace(); as place) {
+          @let current = state(place);
+          <li>
+            <a
+              class="place"
+              [routerLink]="place.link"
+              [replaceUrl]="open()"
+              [class.selected]="current !== null && !open()"
+              [attr.aria-current]="
+                current === 'page' ? 'page' : current === 'section' ? 'true' : null
+              "
+              data-destination="messages"
+            >
+              <span class="glyph">
+                <app-coach-drawing drawing="messages" />
+                @if (unread() > 0) {
+                  <span
+                    class="dot"
+                    [class.tb-pill-tick]="messagesDotPops()"
+                    aria-hidden="true"
+                  ></span>
+                }
+              </span>
+              <span class="label" [attr.data-text]="place.label">{{ place.label }}</span>
+              @if (unread() > 0) {
+                <span class="tb-visually-hidden" i18n
+                  >,
+                  {unread(), plural,
+                    =1 {1 unread message}
+                    other {{{ unreadText() }} unread messages}
+                  }</span
+                >
+              }
+            </a>
+          </li>
+        }
+        <li>
+          <!-- More: its three dots turn into a chevron while the sheet is open. While a page of its
+               tiles is open, it carries the current place's bar. -->
+          <button
+            #more
+            type="button"
+            class="place more"
+            aria-controls="coach-more"
+            [attr.aria-expanded]="open()"
+            [class.selected]="open() || moreHoldsThePage()"
+            (click)="toggleMore()"
+          >
+            <span class="glyph">
+              <svg class="dots" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="5.5" cy="12" r="2.1" fill="currentColor" />
+                <circle class="acc-fill" cx="12" cy="12" r="2.1" />
+                <circle cx="18.5" cy="12" r="2.1" fill="currentColor" />
+              </svg>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path
+                  class="acc-line"
+                  d="M6 9.5l6 6 6-6"
+                  fill="none"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <span class="label" [attr.data-text]="moreLabel">{{ moreLabel }}</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+}

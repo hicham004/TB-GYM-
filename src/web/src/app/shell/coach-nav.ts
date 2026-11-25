@@ -11,7 +11,6 @@ import {
   input,
   linkedSignal,
   LOCALE_ID,
-  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -28,6 +27,7 @@ import {
   CoachDestination,
   countDisplay,
   destinationState,
+  visibleCoachDestinations,
 } from './coach-navigation';
 
 /** Today, which the dock draws as the coach's plate rather than as a row (UI plan R9.2b). */
@@ -53,8 +53,8 @@ interface PlaceTag {
 }
 
 /**
- * The grouped coach destinations (Navigation/Sidebar item 121:165), rendered once in the desktop
- * dock and once inside the narrow-width navigation dialog. Selection follows the router: a
+ * The grouped coach destinations (Navigation/Sidebar item 121:165), rendered in the laptop dock (below
+ * 1024 px the phone dock, UI plan R9.3a, holds them). Selection follows the router: a
  * destination whose own page is open is `aria-current="page"`; one whose section is open but on a
  * different page, such as Training while Exercises is open, is `aria-current="true"`. Either way
  * the current mark stands beside its row. In the folded dock (R9.1c) a row shows its name, and its
@@ -77,8 +77,6 @@ export class CoachNav {
   private readonly days = inject(CoachDayStore);
   protected readonly today = TODAY_DESTINATION;
 
-  /** A destination was followed; the navigation dialog closes on it. */
-  readonly navigated = output<void>();
   /** The dock is folded into its rail: drawings only, counts as dots, names in tags. */
   readonly folded = input(false);
 
@@ -95,20 +93,12 @@ export class CoachNav {
     const messaging = this.messages.isAvailable();
     return COACH_NAVIGATION.map((group) => ({
       label: group.label,
-      destinations: group.destinations
-        // Today is the plate, above the groups.
-        .filter((destination) => destination.key !== 'overview')
-        .filter((destination) => !destination.messaging || messaging)
-        .filter((destination) => owner || !destination.ownerOnly)
-        .map((destination) =>
-          owner
-            ? destination
-            : {
-                ...destination,
-                link: destination.coachLink ?? destination.link,
-                section: destination.coachSection ?? destination.section,
-              },
-        ),
+      // Today is the plate, above the groups.
+      destinations: visibleCoachDestinations(
+        group.destinations.filter((destination) => destination.key !== 'overview'),
+        owner,
+        messaging,
+      ),
     })).filter((group) => group.destinations.length > 0);
   });
 

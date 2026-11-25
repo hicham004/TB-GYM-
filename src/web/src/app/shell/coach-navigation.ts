@@ -135,6 +135,30 @@ export const COACH_NAVIGATION: readonly CoachNavigationGroup[] = [
   },
 ];
 
+/**
+ * The destinations a person's navigation shows, in order: Messages only where messaging is open to them,
+ * the owner's Team for the owner alone, and a coach's own link and section where theirs differ. The
+ * laptop dock and the phone dock (UI plan R9.3a) show the same places.
+ */
+export function visibleCoachDestinations(
+  destinations: readonly CoachDestination[],
+  owner: boolean,
+  messaging: boolean,
+): CoachDestination[] {
+  return destinations
+    .filter((destination) => !destination.messaging || messaging)
+    .filter((destination) => owner || !destination.ownerOnly)
+    .map((destination) =>
+      owner
+        ? destination
+        : {
+            ...destination,
+            link: destination.coachLink ?? destination.link,
+            section: destination.coachSection ?? destination.section,
+          },
+    );
+}
+
 /** The path of a router URL, without query string or fragment, and without a trailing slash. */
 export function urlPath(url: string): string {
   const path = url.split(/[?#]/, 1)[0] || '/';
@@ -148,7 +172,7 @@ export function urlPath(url: string): string {
  * is not the current page while Exercises is open.
  */
 export function destinationState(
-  destination: CoachDestination,
+  destination: Pick<CoachDestination, 'link' | 'section'>,
   url: string,
 ): 'page' | 'section' | null {
   const path = urlPath(url);

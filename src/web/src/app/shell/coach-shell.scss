@@ -315,74 +315,7 @@
 }
 
 // ----------------------------------------------------------------------------------------------
-// Narrow-width navigation dialog
-// ----------------------------------------------------------------------------------------------
-
-.nav-dialog {
-  background-color: var(--tb-brand);
-  block-size: 100dvh;
-  border: 0;
-  box-sizing: border-box;
-  color: var(--tb-on-brand);
-  flex-direction: column;
-  gap: var(--space-24);
-  inline-size: min(max(288px, 18rem), 100vw);
-  inset-block: 0;
-  inset-inline: 0 auto;
-  margin: 0;
-  max-block-size: 100dvh;
-  max-inline-size: 100vw;
-  padding-block: var(--space-16) var(--space-24);
-  padding-inline: 0;
-}
-
-.nav-dialog[open] {
-  display: flex;
-}
-
-.nav-dialog::backdrop {
-  background-color: rgb(22 27 26 / 48%);
-}
-
-.nav-dialog-header {
-  align-items: center;
-  display: flex;
-  flex: none;
-  gap: var(--space-12);
-  justify-content: space-between;
-  padding-inline-end: var(--space-16);
-}
-
-.nav-dialog-header .brand {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-
-// Outlined, redrawn for the inverse surface: the light-surface colours would vanish on it.
-.nav-dialog .nav-close {
-  border-color: var(--tb-on-brand-muted);
-  color: var(--tb-on-brand);
-  // A long coaching-space name wraps beside it; the button keeps its one-line label.
-  flex: none;
-}
-
-.nav-dialog .nav-close:focus-visible {
-  outline-color: var(--tb-on-brand);
-}
-
-@media (hover: hover) {
-  .nav-dialog .nav-close:hover:not([aria-disabled='true']) {
-    background-color: rgb(255 255 255 / 8%);
-  }
-}
-
-.nav-dialog .nav-close:active:not([aria-disabled='true']) {
-  background-color: rgb(255 255 255 / 14%);
-  box-shadow: none;
-}
-
-// ----------------------------------------------------------------------------------------------
-// Below the desktop breakpoint the sidebar is replaced by the navigation dialog
+// Below the desktop breakpoint the sidebar gives way to the phone dock (coach-dock.scss)
 // ----------------------------------------------------------------------------------------------
 
 @media (max-width: 1023.98px) {

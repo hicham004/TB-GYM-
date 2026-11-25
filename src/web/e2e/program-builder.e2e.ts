@@ -31,6 +31,7 @@ import {
   test,
   waitForFonts,
 } from './support';
+import { personFacing } from './axe-target-size';
 
 /**
  * Programs asks for TB Gym's programs for trainees (notes plan N9c4); outside TB Gym's own space the
@@ -180,7 +181,7 @@ async function axe(page: Page, options: { menuOpen?: boolean } = {}) {
     options.menuOpen ? builder.disableRules(['target-size']) : builder
   ).analyze();
   expect(
-    result.violations.map(
+    (await personFacing(page, result.violations)).map(
       (violation) =>
         `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
     ),

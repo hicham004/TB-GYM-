@@ -1,0 +1,307 @@
+// The coach's phone dock (UI plan R9.3a, §5 C0 "The phone", "More"; the frame
+// docs/design/r9-coach-phone-dock.dc.html), shaped like the client's (shell/client-tabs.scss, whose
+// reasons hold here): the host is the sticky last row of the coach's grid below 1024 px, see-through and
+// taking no taps, and publishes its height (the dock, the plate's rise, the gap under it and the safe area)
+// for the pinned parts above it; the dock inside it takes the taps. More's sheet grows out of the dock's
+// top over the page, never taking a place of its own, so opening it moves nothing on the page.
+:host {
+  --plate: 5.5rem;
+  --slot: 6rem;
+  --lift: 0.5rem;
+  --rise: calc(var(--plate) + var(--lift) - 4rem - 1px);
+  --sheet-move: 380ms;
+  --sheet-ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --sheet-hide-after: var(--sheet-move);
+  container: dock / inline-size;
+  display: flow-root;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  inset-block-end: 0;
+  padding-block-end: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding-inline: 12px;
+  pointer-events: none;
+  position: sticky;
+  z-index: 20;
+}
+
+// Open, above anything a page pins of its own.
+:host(.open) {
+  --sheet-hide-after: 0s;
+
+  z-index: 40;
+}
+
+// A laptop keeps its sidebar (coach-shell.scss); the dock is not printed.
+@media (min-width: 1024px) {
+  :host {
+    display: none;
+  }
+}
+
+@media print {
+  :host {
+    display: none;
+  }
+}
+
+// The dock: the coaching space's own tones, which do not follow the person's light or dark mode. Its
+// top is where the sheet grows from.
+.coach-dock {
+  --sheet-rise: 0px;
+  --sheet-foot: 8px;
+
+  color: var(--tb-on-brand-muted);
+  margin-inline: auto;
+  // A tablet shows a phone-wide dock, as the client's does on a laptop.
+  max-inline-size: 26rem;
+  pointer-events: auto;
+  position: relative;
+}
+
+.places {
+  align-items: center;
+  background-color: var(--tb-night);
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand-muted) 28%, transparent);
+  border-radius: 24px;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  // Grows with its labels.
+  min-block-size: 66px;
+  padding-inline: 6px;
+}
+
+// While the sheet is drawn the row's top joins it: square corners and no line between them.
+:host(.sheet-drawn) .places {
+  border-block-start-color: transparent;
+  border-start-end-radius: 0;
+  border-start-start-radius: 0;
+}
+
+// The client dock's rule: equal places while they fit, wrapping rather than cutting a label; each side a
+// list of its own, stepping aside while flat. The sheet's tiles are a list of their own (coach-dock-sheet).
+.places ul {
+  align-items: center;
+  display: contents;
+  list-style: none;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.places li,
+app-coach-dock-plate {
+  display: flex;
+  flex: 1 1 0;
+  min-inline-size: max-content;
+}
+
+// Round where the dock is at least 20rem wide inside and the window is taller than 32rem, as the
+// client's: the plate in the middle column, standing above the dock, its rise in the host's height.
+@container dock not (inline-size < calc(20rem + 14px)) {
+  @media not (max-height: 32rem) {
+    .coach-dock {
+      --sheet-rise: var(--rise);
+      --sheet-foot: calc(var(--rise) + 8px);
+
+      margin-block-start: var(--rise);
+    }
+
+    .places {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--slot) minmax(0, 1fr);
+      min-block-size: calc(4rem + 2px);
+    }
+
+    .places ul {
+      display: flex;
+      flex-wrap: nowrap;
+    }
+
+    .places li {
+      flex: 1 0 auto;
+      min-inline-size: 48px;
+    }
+
+    .place {
+      min-inline-size: 0;
+    }
+
+    // Above the sheet's foot when it is open.
+    app-coach-dock-plate {
+      align-self: end;
+      block-size: var(--plate);
+      display: block;
+      grid-column: 2;
+      inline-size: var(--plate);
+      justify-self: center;
+      margin-block: calc(0px - var(--rise) - 1px) var(--lift);
+      min-inline-size: 0;
+      position: relative;
+      z-index: 1;
+    }
+  }
+}
+
+// A place: a 24 px drawing over its label, then the room of the current place's bar.
+.place {
+  align-items: center;
+  border-radius: 16px;
+  box-sizing: border-box;
+  color: inherit;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  justify-content: center;
+  min-block-size: 52px;
+  min-inline-size: 48px;
+  padding: 2px;
+  position: relative;
+  text-align: center;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.place {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  margin: 0;
+}
+
+.place:hover {
+  color: var(--tb-on-brand-soft);
+}
+
+.place::after {
+  block-size: 3px;
+  border-radius: 2px;
+  content: '';
+  flex: none;
+  inline-size: 16px;
+}
+
+// The current place is the label, its weight and the bar together, never the colour alone.
+.place.selected {
+  color: var(--tb-on-brand);
+  font-weight: var(--font-weight-strong);
+}
+
+.place.selected::after {
+  background-color: var(--tb-accent);
+}
+
+.place:focus-visible {
+  outline: 3px solid var(--tb-on-brand);
+  outline-offset: -3px;
+}
+
+.glyph {
+  block-size: 24px;
+  display: block;
+  flex: none;
+  inline-size: 24px;
+  position: relative;
+}
+
+.label {
+  align-items: center;
+  display: inline-flex;
+  flex-direction: column;
+  font-size: var(--text-metadata-size);
+  line-height: var(--text-metadata-line-height);
+  white-space: nowrap;
+}
+
+// The label keeps the width of its heavier, current self.
+.label::after {
+  block-size: 0;
+  content: attr(data-text);
+  font-weight: var(--font-weight-strong);
+  overflow: hidden;
+  visibility: hidden;
+}
+
+// A count waiting: a 10 px dot with a 2 px night edge on the drawing; the number is in the words.
+.dot {
+  background-color: var(--tb-accent);
+  block-size: 10px;
+  border: 2px solid var(--tb-night);
+  border-radius: 50%;
+  box-sizing: content-box;
+  inline-size: 10px;
+  inset-block-start: -3px;
+  inset-inline-end: -4px;
+  position: absolute;
+}
+
+// More's three dots, the middle one in the accent; open, they turn into a chevron.
+.dots,
+.chevron {
+  block-size: 24px;
+  inline-size: 24px;
+  inset: 0;
+  position: absolute;
+}
+
+.chevron {
+  opacity: 0;
+  transform: rotate(-90deg);
+}
+
+:host(.open) .dots {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.6);
+}
+
+:host(.open) .chevron {
+  opacity: 1;
+  transform: none;
+}
+
+.acc-fill {
+  fill: var(--tb-accent);
+}
+
+.acc-line {
+  stroke: var(--tb-accent);
+}
+
+// More's dots turn into the chevron as the sheet opens; at once under reduced motion and the app's switch.
+@media (prefers-reduced-motion: no-preference) {
+  :host-context(html:not([data-tb-motion='off'])) {
+    .dots,
+    .chevron {
+      transition:
+        opacity 200ms ease,
+        transform 320ms var(--sheet-ease);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .places {
+    border-color: CanvasText;
+  }
+
+  :host(.sheet-drawn) .places {
+    border-block-start-color: CanvasText;
+  }
+
+  .place.selected::after,
+  .dot {
+    background-color: Highlight;
+    border-color: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .acc-fill {
+    fill: currentColor;
+  }
+
+  .acc-line {
+    stroke: currentColor;
+  }
+}

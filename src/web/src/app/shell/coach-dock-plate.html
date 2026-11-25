@@ -1,0 +1,87 @@
+@let view = plate();
+@let here = current();
+<!-- One link to Today, named in full ("Today: 4 clients need you"); the picture and the flat label are
+     hidden from screen readers. On Today and its section it is current. -->
+<a
+  class="plate"
+  routerLink="/"
+  [replaceUrl]="replaceUrl()"
+  [class.moves]="moves"
+  [attr.data-look]="view.look"
+  [attr.aria-label]="view.name"
+  [attr.aria-current]="here === 'page' ? 'page' : here === 'section' ? 'true' : null"
+>
+  @for (picture of pictures(); track picture.serial) {
+    @let move = moveOf(picture);
+    <!-- Round: one picture on the client plate's 88-unit grid, the rim's words included. -->
+    <span class="round">
+      <svg viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+        @if (rim !== null && picture.look === 'count') {
+          <defs>
+            <path [attr.id]="overId" d="M 20 31 A 26 26 0 0 1 68 31" />
+            <path [attr.id]="underId" d="M 15 58 A 32 32 0 0 0 73 58" />
+          </defs>
+        }
+        <g
+          class="turn"
+          [class.m-fade]="move === 'fade'"
+          [class.m-finish]="move === 'finish'"
+          (animationend)="ended($event, picture.serial)"
+        >
+          @switch (picture.look) {
+            @case ('count') {
+              <circle class="p-disc" cx="44" cy="44" r="44" />
+              <circle class="p-fine" cx="44" cy="44" r="39.5" />
+              <!-- prettier-ignore -->
+              <text class="p-figure" [class.p-long]="long()" x="44" [attr.y]="long() ? 52 : 54.5" text-anchor="middle">{{ view.figure }}</text>
+              @if (rim !== null) {
+                <text class="p-word p-over" text-anchor="middle">
+                  <!-- prettier-ignore -->
+                  <textPath [attr.href]="'#' + overId" startOffset="50%">{{ rim.over.head }}<tspan>{{ rim.over.last }}</tspan></textPath>
+                </text>
+                <text class="p-word p-under" text-anchor="middle">
+                  <!-- prettier-ignore -->
+                  <textPath [attr.href]="'#' + underId" startOffset="50%">{{ rim.under.head }}<tspan>{{ rim.under.last }}</tspan></textPath>
+                </text>
+              }
+            }
+            @case ('clear') {
+              <circle class="p-clear" cx="44" cy="44" r="41" />
+              <path class="p-tick" d="M29 45.5l10.5 10.5L60 34" />
+            }
+            @default {
+              <circle class="p-bare" cx="44" cy="44" r="42" />
+            }
+          }
+        </g>
+      </svg>
+    </span>
+    <!-- Flat: a place in the dock's row, a small disc as its drawing and its label. -->
+    <span class="flat" [class.m-fade]="move === 'fade'">
+      <svg class="drawing" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        @switch (picture.look) {
+          @case ('count') {
+            <circle class="f-disc" cx="12" cy="12" r="11.5" />
+            <!-- prettier-ignore -->
+            <text class="f-figure" [class.f-long]="long()" x="12" [attr.y]="long() ? 15 : 16" text-anchor="middle">{{ view.figure }}</text>
+          }
+          @case ('clear') {
+            <circle class="acc-line" cx="12" cy="12" r="10.4" fill="none" stroke-width="2" />
+            <path
+              class="acc-line"
+              d="M7.4 12.5l3.1 3.1 6.1-6.4"
+              fill="none"
+              stroke-width="2.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          }
+          @default {
+            <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" />
+          }
+        }
+      </svg>
+      <span class="label" aria-hidden="true">{{ label }}</span>
+    </span>
+  }
+</a>

@@ -10,6 +10,7 @@ import {
   useRtl,
   waitForFonts,
 } from './support';
+import { personFacing } from './axe-target-size';
 
 /**
  * Check-in forms in a real browser (audit A14b, AUTH-8): the library as cards, a form on its own page,
@@ -140,7 +141,7 @@ async function axe(page: Page) {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(
-    result.violations.map(
+    (await personFacing(page, result.violations)).map(
       (violation) =>
         `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
     ),

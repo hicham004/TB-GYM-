@@ -72,7 +72,7 @@ const FLAT_LABELS: Readonly<Record<Exclude<PlateLook, 'resting'>, string>> = {
  * size (§5 M0, "The plate"). A constant, never measured at run time: the unit tests' DOM lays out no
  * text, the engines' measuring calls disagree, and the face may not have loaded.
  */
-const ADVANCES: Readonly<Record<string, number>> = {
+export const ADVANCES: Readonly<Record<string, number>> = {
   A: 672,
   B: 663,
   C: 642,

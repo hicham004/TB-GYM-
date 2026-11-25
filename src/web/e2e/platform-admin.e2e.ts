@@ -36,6 +36,7 @@ import {
   useRtl,
   waitForFonts,
 } from './support';
+import { personFacing } from './axe-target-size';
 
 /**
  * Platform billing (R5.2b, ADR 0028) in a real browser: the overview with its tiles, worst-first
@@ -321,7 +322,7 @@ async function axe(page: Page) {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
   expect(
-    result.violations.map(
+    (await personFacing(page, result.violations)).map(
       (violation) =>
         `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
     ),

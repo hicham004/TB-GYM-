@@ -547,7 +547,8 @@ p {
   box-shadow: var(--tb-shadow-overlay);
   display: flex;
   gap: 0.5rem;
-  inset-block-end: 0.75rem;
+  // Above the coach's phone dock (UI plan R9.3a), which publishes its height.
+  inset-block-end: calc(var(--tb-client-tabs-block-size, 0px) + 0.75rem);
   margin-inline: auto;
   max-inline-size: 100%;
   padding: 0.5rem 1rem;

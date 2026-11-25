@@ -115,8 +115,9 @@ for (const preset of PRESETS) {
       expect(shellScan.violations.map((violation) => violation.id)).toEqual([]);
       await page.screenshot({ path: test.info().outputPath('shell-1440.png'), fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole('button', { name: 'Menu', exact: true }).click();
-      await expect(page.locator('#coach-navigation-dialog')).toBeVisible();
+      // Below 1024 px the phone dock's More holds the places (UI plan R9.3a).
+      await page.locator('app-coach-dock button.more').click();
+      await expect(page.locator('#coach-more a.tile').first()).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await page.screenshot({ path: test.info().outputPath('shell-390.png'), fullPage: true });
 

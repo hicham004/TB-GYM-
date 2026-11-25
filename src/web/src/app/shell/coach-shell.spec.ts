@@ -571,7 +571,7 @@ describe('CoachShell', () => {
    * a membership that has gone — anything open for the previous one is closed immediately rather
    * than left on screen to be acted on.
    */
-  it('closes menus and the navigation dialog when the tenant context changes', async () => {
+  it('closes its menus when the tenant context changes', async () => {
     const { fixture, host, context } = await render({ memberships: [ATLAS, BEIRUT] });
     host.querySelector<HTMLButtonElement>('.workspace-button')!.click();
     await settle(fixture);
@@ -581,41 +581,6 @@ describe('CoachShell', () => {
     await settle(fixture);
 
     expect(host.querySelector('#workspace-menu')).toBeNull();
-  });
-
-  it('opens the navigation dialog from the Menu button and closes it on Escape', async () => {
-    const { fixture, host } = await render();
-    const menu = host.querySelector<HTMLButtonElement>('.menu-button')!;
-    const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
-
-    expect(menu.getAttribute('aria-expanded')).toBe('false');
-    expect(dialog.open).toBe(false);
-
-    menu.click();
-    await settle(fixture);
-    expect(dialog.open).toBe(true);
-    expect(menu.getAttribute('aria-expanded')).toBe('true');
-    // The same navigation, rendered only while the dialog is open.
-    expect(dialog.querySelectorAll('app-coach-nav')).toHaveLength(1);
-
-    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
-    await settle(fixture);
-
-    expect(dialog.open).toBe(false);
-    expect(menu.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(menu);
-  });
-
-  it('closes the navigation dialog when a destination inside it is followed', async () => {
-    const { fixture, host } = await render();
-    host.querySelector<HTMLButtonElement>('.menu-button')!.click();
-    await settle(fixture);
-
-    const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
-    dialog.querySelector<HTMLAnchorElement>('a[href="/clients"]')!.click();
-    await settle(fixture);
-
-    expect(dialog.open).toBe(false);
   });
 
   it('publishes its height for sticky page elements, and takes it away when it goes', async () => {
@@ -645,11 +610,17 @@ describe('CoachShell', () => {
     }
   });
 
-  it('holds no second navigation while the dialog is closed', async () => {
+  it('holds one navigation, the sidebar’s, and no Menu button or dialog: a phone has the dock (R9.3a)', async () => {
     const { host } = await render();
 
     expect(host.querySelectorAll('app-coach-nav')).toHaveLength(1);
     expect(host.querySelectorAll('nav[aria-label="Primary navigation"]')).toHaveLength(1);
+    expect(host.querySelector('aside.sidebar nav.coach-nav')).not.toBeNull();
+    expect(host.querySelector('dialog')).toBeNull();
+    expect(host.querySelector('.menu-button')).toBeNull();
+    expect(
+      Array.from(host.querySelectorAll('.topbar button')).map((item) => item.textContent?.trim()),
+    ).not.toContain('Menu');
   });
 
   describe('R9.1c: the dock folds', () => {
@@ -927,7 +898,7 @@ describe('CoachShell', () => {
       expect(isFolded(host)).toBe(true);
     });
 
-    it('ignores [ below the dock’s width, where the Menu dialog stands in for it', async () => {
+    it('ignores [ below the dock’s width, where the phone dock stands in for it', async () => {
       windowOf({ dock: false, open: false });
       const { fixture, host } = await render();
       const folded = isFolded(host);
@@ -938,18 +909,6 @@ describe('CoachShell', () => {
       expect(event.defaultPrevented).toBe(false);
       expect(isFolded(host)).toBe(folded);
       expect(localStorage.getItem(KEY)).toBeNull();
-    });
-
-    it('never folds the navigation the Menu dialog holds', async () => {
-      windowOf({ dock: false, open: false });
-      const { fixture, host } = await render();
-
-      host.querySelector<HTMLButtonElement>('.menu-button')!.click();
-      await settle(fixture);
-
-      expect(host.querySelectorAll('nav.coach-nav')).toHaveLength(2);
-      expect(host.querySelector('dialog nav.coach-nav')?.classList).not.toContain('folded');
-      expect(host.querySelector('aside nav.coach-nav')?.classList).toContain('folded');
     });
   });
 
