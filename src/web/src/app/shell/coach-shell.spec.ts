@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clientListView } from '../../testing/client-list-fixtures';
 import { AuthStore } from '../core/auth/auth.store';
+import { CoachDayStore } from '../core/coach-day/coach-day.store';
 import { ClientListApi } from '../features/clients/client-list-api';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { NotificationStore } from '../core/notifications/notification.store';
@@ -58,6 +59,8 @@ async function render(
     roles?: string[];
     /** Pages of a test's own, beside the shell's. */
     routes?: Routes;
+    /** A navigation that ends before the shell is made, as it does before a deferred shell arrives. */
+    navigatedTo?: string;
   } = {},
 ) {
   const memberships = options.memberships ?? [ATLAS];
@@ -69,6 +72,8 @@ async function render(
     logoFailed: vi.fn(),
   };
   const selectedTenantId = signal(memberships[0].tenantId);
+  // The coach's day, which the plate's places read and the shell asks for (R9.2b).
+  const coachDay = { visit: vi.fn(), day: signal(null), status: signal('idle') };
   await TestBed.configureTestingModule({
     imports: [CoachShell],
     // The account menu is a deferred block, played through as a browser plays it.
@@ -115,11 +120,15 @@ async function render(
         useValue: { unread: signal(0), isAvailable: signal(true) },
       },
       { provide: WorkspaceBrandStore, useValue: brand },
+      { provide: CoachDayStore, useValue: coachDay },
       // The palette (W14) reads the client list once open.
       { provide: ClientListApi, useValue: { getOverview: () => of(clientListView()) } },
     ],
   }).compileComponents();
 
+  if (options.navigatedTo !== undefined) {
+    await TestBed.inject(Router).navigateByUrl(options.navigatedTo);
+  }
   const fixture = TestBed.createComponent(CoachShell);
   const workspaceSelected = vi.fn();
   const signOut = vi.fn();
@@ -132,6 +141,8 @@ async function render(
     workspaceSelected,
     signOut,
     context: TestBed.inject(TenantContext),
+    coachDay,
+    selectedTenantId,
   };
 }
 
@@ -939,6 +950,67 @@ describe('CoachShell', () => {
       expect(host.querySelectorAll('nav.coach-nav')).toHaveLength(2);
       expect(host.querySelector('dialog nav.coach-nav')?.classList).not.toContain('folded');
       expect(host.querySelector('aside nav.coach-nav')?.classList).toContain('folded');
+    });
+  });
+
+  /** UI plan R9.2b, §5 C0: the plate asks the coach's day when a navigation ends, as the client's dock does. */
+  describe('R9.2b: the plate asks for the coach’s day', () => {
+    const go = async (fixture: ComponentFixture<unknown>, url: string) => {
+      await TestBed.inject(Router).navigateByUrl(url);
+      await settle(fixture);
+    };
+
+    it('asks nothing until the first navigation has ended', async () => {
+      const { coachDay } = await render();
+
+      expect(coachDay.visit).not.toHaveBeenCalled();
+    });
+
+    it('says whether Today is the page each time a navigation ends', async () => {
+      const { fixture, coachDay } = await render({ routes: [{ path: 'month', children: [] }] });
+
+      await go(fixture, '/');
+      expect(coachDay.visit).toHaveBeenLastCalledWith(true);
+
+      await go(fixture, '/clients');
+      expect(coachDay.visit).toHaveBeenLastCalledWith(false);
+
+      await go(fixture, '/messages');
+      await go(fixture, '/clients');
+      expect(coachDay.visit).toHaveBeenCalledTimes(4);
+      expect(coachDay.visit).toHaveBeenLastCalledWith(false);
+
+      // This month is Today's section, not Today: the store reads the day itself there.
+      await go(fixture, '/month');
+      expect(coachDay.visit).toHaveBeenLastCalledWith(false);
+    });
+
+    it('asks again when the coaching space or the session changes, on the page it is on', async () => {
+      const { fixture, coachDay, selectedTenantId, context } = await render({
+        memberships: [ATLAS, BEIRUT],
+      });
+      await go(fixture, '/clients');
+      coachDay.visit.mockClear();
+
+      selectedTenantId.set(BEIRUT.tenantId);
+      await settle(fixture);
+      expect(coachDay.visit).toHaveBeenCalledTimes(1);
+      expect(coachDay.visit).toHaveBeenLastCalledWith(false);
+
+      context.invalidate();
+      await settle(fixture);
+      expect(coachDay.visit).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks at once when drawn after the navigation has ended, as a deferred shell is', async () => {
+      const today = await render({ navigatedTo: '/' });
+      expect(today.coachDay.visit).toHaveBeenCalledTimes(1);
+      expect(today.coachDay.visit).toHaveBeenLastCalledWith(true);
+      TestBed.resetTestingModule();
+
+      const clients = await render({ navigatedTo: '/clients' });
+      expect(clients.coachDay.visit).toHaveBeenCalledTimes(1);
+      expect(clients.coachDay.visit).toHaveBeenLastCalledWith(false);
     });
   });
 

@@ -1,0 +1,53 @@
+@let view = plate();
+@let here = current();
+<!-- One link to Today, named in full ("Today: 4 clients need you"); the picture is hidden from screen
+     readers and the second line describes it. Selected beside the current mark on Today and its section. -->
+<a
+  class="plate"
+  routerLink="/"
+  data-destination="overview"
+  [class.selected]="here !== null"
+  [class.folded]="folded()"
+  [class.moves]="moves"
+  [attr.data-look]="view.look"
+  [attr.aria-label]="view.name"
+  [attr.aria-describedby]="view.next === null ? null : nextId"
+  [attr.aria-current]="here === 'page' ? 'page' : here === 'section' ? 'true' : null"
+>
+  <span class="disc">
+    @for (picture of pictures(); track picture.serial) {
+      @let move = moveOf(picture);
+      <svg viewBox="0 0 60 60" aria-hidden="true" focusable="false">
+        <g
+          class="turn"
+          [class.m-fade]="move === 'fade'"
+          [class.m-finish]="move === 'finish'"
+          (animationend)="ended($event, picture.serial)"
+        >
+          @switch (picture.look) {
+            @case ('count') {
+              <circle class="p-disc" cx="30" cy="30" r="30" />
+              <circle class="p-fine" cx="30" cy="30" r="25.5" />
+              <!-- prettier-ignore -->
+              <text class="p-figure" [class.p-long]="long()" x="30" [attr.y]="long() ? 36.3 : 38.5" text-anchor="middle">{{ view.figure }}</text>
+            }
+            @case ('clear') {
+              <circle class="p-clear" cx="30" cy="30" r="27.5" />
+              <path class="p-tick" d="M19 31l7.5 7.5L42 23" />
+            }
+            @default {
+              <circle class="p-bare" cx="30" cy="30" r="29.5" />
+            }
+          }
+        </g>
+      </svg>
+    }
+  </span>
+  <!-- The words keep their place while the dock folds; folded they fade, and are still read. -->
+  <span class="words">
+    <span class="title" aria-hidden="true">{{ view.title }}</span>
+    @if (view.next !== null) {
+      <span class="next" dir="auto" [id]="nextId">{{ view.next }}</span>
+    }
+  </span>
+</a>

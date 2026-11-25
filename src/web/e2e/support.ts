@@ -1,4 +1,5 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test';
+import { emptyCoachTodayView } from '../src/testing/coach-today-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import { STATES } from './client-day-fixtures';
 
@@ -191,6 +192,13 @@ export async function mockSession(
           'GET /api/training/me/upcoming': (route: Route) =>
             json(route, 200, STATES['rest day'].upcoming),
         }
+      : {}),
+    // The coach's plate reads the day off Today (UI plan R9.2b): a coaching space with nobody waiting,
+    // unless the spec answers otherwise.
+    ...((options.memberships ?? [OWNER_MEMBERSHIP]).some(
+      (membership) => membership.role !== 'Client',
+    )
+      ? { 'GET /api/coach-today': (route: Route) => json(route, 200, emptyCoachTodayView()) }
       : {}),
     ...hubHandlers,
     ...(options.extra ?? {}),

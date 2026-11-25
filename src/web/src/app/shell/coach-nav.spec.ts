@@ -2,6 +2,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { coachOwnTodayView, coachTodayView } from '../../testing/coach-today-fixtures';
+import { coachDayOf, type CoachDay } from '../core/coach-day/coach-day.models';
+import { CoachDayStore, type CoachDayStatus } from '../core/coach-day/coach-day.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { TenantStore } from '../core/tenancy/tenant.store';
 import { settingsGroups } from '../features/settings/settings-groups';
@@ -27,9 +30,26 @@ const ROUTES = [
   'account/appearance',
   'team',
   'billing',
+  'month',
 ].map((path) => ({ path, children: [] }));
 
-async function render(options: { owner?: boolean; unread?: number; messaging?: boolean } = {}) {
+/** Lea's day: Maya's check-in waits for her review, so one client needs her and one check-in waits. */
+const LEAS_DAY = coachDayOf(coachOwnTodayView());
+
+async function render(
+  options: {
+    owner?: boolean;
+    unread?: number;
+    messaging?: boolean;
+    /** The coach's day as its store holds it; not known unless given. */
+    day?: CoachDay | null;
+    status?: CoachDayStatus;
+  } = {},
+) {
+  const days = {
+    day: signal<CoachDay | null>(options.day ?? null),
+    status: signal<CoachDayStatus>(options.status ?? (options.day ? 'known' : 'idle')),
+  };
   await TestBed.configureTestingModule({
     imports: [CoachNav],
     providers: [
@@ -45,6 +65,7 @@ async function render(options: { owner?: boolean; unread?: number; messaging?: b
           isAvailable: signal(options.messaging ?? true),
         },
       },
+      { provide: CoachDayStore, useValue: days },
     ],
   }).compileComponents();
 
@@ -54,6 +75,8 @@ async function render(options: { owner?: boolean; unread?: number; messaging?: b
   return {
     fixture,
     host,
+    days,
+    plate: () => host.querySelector<HTMLAnchorElement>('a.plate')!,
     async go(url: string) {
       await TestBed.inject(Router).navigateByUrl(url);
       await settle(fixture);
@@ -72,9 +95,8 @@ describe('coach navigation', () => {
   it('is the locked list, in order, in three headed groups', async () => {
     const { host, labels } = await render({ owner: true });
 
-    // Team is the owner's own row since critique B3a: people are not settings.
+    // Team is the owner's own row since critique B3a: people are not settings. Today is the plate.
     expect(labels()).toEqual([
-      'Today',
       'Clients',
       'Training',
       'Nutrition',
@@ -98,7 +120,6 @@ describe('coach navigation', () => {
     const { links } = await render({ owner: true });
 
     expect(links().map((link) => link.getAttribute('href'))).toEqual([
-      '/',
       '/clients',
       '/training/programs',
       '/nutrition/plans',
@@ -114,7 +135,6 @@ describe('coach navigation', () => {
   it('gives a coach Settings on their own account pages, and the owner on the coaching space', async () => {
     const coach = await render({ owner: false });
     expect(coach.labels()).toEqual([
-      'Today',
       'Clients',
       'Training',
       'Nutrition',
@@ -211,7 +231,7 @@ describe('coach navigation', () => {
     const { host, go } = await render({ owner: true });
     await go('/notifications');
 
-    expect(host.querySelector('a.item[aria-current]')).toBeNull();
+    expect(host.querySelector('a[aria-current]')).toBeNull();
   });
 
   it('keeps Today for the root page alone', async () => {
@@ -275,7 +295,10 @@ describe('coach navigation on the dock', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
-      const rows = Array.from(this.closest('nav')?.querySelectorAll<HTMLElement>('a.item') ?? []);
+      // The plate first, then the rows: each a link that names its destination.
+      const rows = Array.from(
+        this.closest('nav')?.querySelectorAll<HTMLElement>('a[data-destination]') ?? [],
+      );
       const index = rows.indexOf(this);
       const top = this.matches('nav.coach-nav')
         ? LIST_TOP
@@ -293,9 +316,9 @@ describe('coach navigation on the dock', () => {
   });
 
   const mark = (host: HTMLElement) => host.querySelector<HTMLElement>('.mark');
-  /** Where the mark stands beside the row of `key`: centred on it. */
+  /** Where the mark stands beside the row of `key`, or the plate's (`overview`): centred on it. */
   const beside = (host: HTMLElement, key: string) => {
-    const rows = Array.from(host.querySelectorAll('a.item'));
+    const rows = Array.from(host.querySelectorAll('a[data-destination]'));
     const index = rows.findIndex((row) => row.getAttribute('data-destination') === key);
     expect(index).toBeGreaterThanOrEqual(0);
     return `translateY(${index * ROW_STEP + (ROW_HEIGHT - 22) / 2}px)`;
@@ -314,26 +337,31 @@ describe('coach navigation on the dock', () => {
       expect(drawing?.getAttribute('viewBox')).toBe('0 0 24 24');
       expect(drawing?.querySelector('.acc-fill, .acc-line')).not.toBeNull();
     }
-    // Nine places, nine pictures: none borrows another's.
-    expect(new Set(drawings.map((drawing) => drawing?.innerHTML)).size).toBe(9);
+    // Eight places, eight pictures: none borrows another's.
+    expect(new Set(drawings.map((drawing) => drawing?.innerHTML)).size).toBe(8);
   });
 
-  it('draws Today as a ring with an accent arc until it becomes the plate', async () => {
-    const { host } = await render({ owner: true });
+  it('draws Today as the plate above the groups, never as a row (R9.2b)', async () => {
+    const { host, plate } = await render({ owner: true });
 
-    const today = host.querySelector('a[data-destination="overview"] svg.drawing');
-    expect(today?.querySelector('circle[r="8.6"]')).not.toBeNull();
-    expect(today?.querySelector('path.acc-line')).not.toBeNull();
+    expect(host.querySelector('a.item[data-destination="overview"]')).toBeNull();
+    expect(host.querySelector('svg.drawing[data-drawing="overview"]')).toBeNull();
+    // Inside the navigation landmark, before the first heading.
+    expect(plate().closest('nav.coach-nav')).not.toBeNull();
+    expect(
+      plate().compareDocumentPosition(host.querySelector('.group-label')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(plate().getAttribute('href')).toBe('/');
   });
 
-  it('draws a coach’s eight places, Settings among them and no Team', async () => {
+  it('draws a coach’s seven places, Settings among them and no Team', async () => {
     const { host } = await render({ owner: false });
 
     const keys = Array.from(host.querySelectorAll('svg.drawing')).map((drawing) =>
       drawing.getAttribute('data-drawing'),
     );
     expect(keys).toEqual([
-      'overview',
       'clients',
       'training',
       'nutrition',
@@ -400,11 +428,24 @@ describe('coach navigation on the dock', () => {
     expect(mark(host)?.style.transform).toBe(beside(host, 'settings'));
   });
 
-  it('beside Today on the root page', async () => {
-    const { host, go } = await render({ owner: true });
+  it('beside the plate on Today, and on This month in Today’s section', async () => {
+    const { host, go, plate } = await render({ owner: true });
     await go('/');
 
+    expect(plate().getAttribute('aria-current')).toBe('page');
     expect(mark(host)?.style.transform).toBe(beside(host, 'overview'));
+    const first = mark(host);
+
+    await go('/month');
+    expect(plate().getAttribute('aria-current')).toBe('true');
+    expect(mark(host)).toBe(first);
+    expect(mark(host)?.style.transform).toBe(beside(host, 'overview'));
+
+    // The same mark slides from the plate to a row.
+    await go('/clients');
+    expect(mark(host)).toBe(first);
+    expect(mark(host)?.style.transform).toBe(beside(host, 'clients'));
+    expect(plate().hasAttribute('aria-current')).toBe(false);
   });
 
   it('draws no mark while the rows are not laid out, as on a phone where the dock is hidden', async () => {
@@ -425,7 +466,10 @@ describe('coach navigation folded into the rail (R9.1c)', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
-      const rows = Array.from(this.closest('nav')?.querySelectorAll<HTMLElement>('a.item') ?? []);
+      // The plate first, then the rows: each a link that names its destination.
+      const rows = Array.from(
+        this.closest('nav')?.querySelectorAll<HTMLElement>('a[data-destination]') ?? [],
+      );
       const index = rows.indexOf(this);
       if (index < 0) return DOMRect.fromRect({ x: 0, y: ROW.top + shift, width: 0, height: 0 });
       return DOMRect.fromRect({
@@ -481,7 +525,6 @@ describe('coach navigation folded into the rail (R9.1c)', () => {
 
     expect(host.querySelector('nav.coach-nav')?.classList).toContain('folded');
     expect(labels()).toEqual([
-      'Today',
       'Clients',
       'Training',
       'Nutrition',
@@ -557,6 +600,31 @@ describe('coach navigation folded into the rail (R9.1c)', () => {
     pointer(tag(host)!, 'mouseleave', document.body);
     await settle(fixture);
     expect(tag(host)).toBeNull();
+  });
+
+  it('keeps the tag while the pointer crosses the fold button to it, and not when it leaves elsewhere', async () => {
+    const { host, fixture } = await folded({ owner: true });
+    const button = document.createElement('button');
+    button.className = 'fold';
+    document.body.append(button);
+    try {
+      pointer(row(host, 'messages'), 'mouseenter');
+      pointer(row(host, 'messages'), 'mouseleave', button);
+      await settle(fixture);
+      expect(tag(host)?.textContent?.trim()).toBe('Messages');
+
+      pointer(button, 'mouseleave', tag(host));
+      await settle(fixture);
+      expect(tag(host)).not.toBeNull();
+
+      // Back to the row, over the button again, and off it to the page: the tag goes.
+      pointer(tag(host)!, 'mouseleave', button);
+      pointer(button, 'mouseleave', document.body);
+      await settle(fixture);
+      expect(tag(host)).toBeNull();
+    } finally {
+      button.remove();
+    }
   });
 
   it('moves the tag to the next row the pointer reaches', async () => {
@@ -690,6 +758,166 @@ describe('coach navigation folded into the rail (R9.1c)', () => {
     fixture.componentRef.setInput('folded', true);
     await settle(fixture);
     expect(tag(host)).toBeNull();
+  });
+});
+
+/**
+ * The coach's plate and the live marks (UI plan R9.2b, §5 C0 "The coach's plate", "Live marks"): the
+ * places draw them from the coach's day as its store holds it.
+ */
+describe('coach navigation with the coach’s day', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  const checkIns = (host: HTMLElement) =>
+    host.querySelector<HTMLAnchorElement>('a.item[data-destination="check-ins"]')!;
+
+  it('draws the plate bare, and Check-ins with no count, while the day is not known', async () => {
+    const { host, plate } = await render({ owner: true });
+
+    expect(plate().getAttribute('aria-label')).toBe('Today');
+    expect(plate().dataset['look']).toBe('bare');
+    expect(checkIns(host).querySelector('.count')).toBeNull();
+    expect(checkIns(host).querySelector('.dot')).toBeNull();
+    expect(checkIns(host).textContent).not.toContain('to review');
+  });
+
+  it('draws the day’s number and the queue’s first row on the plate, and follows the store', async () => {
+    const { fixture, plate, days } = await render({
+      owner: true,
+      day: coachDayOf(coachTodayView()),
+    });
+
+    expect(plate().getAttribute('aria-label')).toBe('Today: 7 clients need you');
+    expect(plate().querySelector('text.p-figure')?.textContent).toBe('7');
+    expect(plate().querySelector('.next')?.textContent?.trim()).toBe('Next: Maya’s check-in');
+
+    days.day.set({ ...LEAS_DAY, needsCount: 0, next: null, checkInsToReview: 0 });
+    await settle(fixture);
+    expect(plate().getAttribute('aria-label')).toBe('Today: all clear');
+
+    // A failed read keeps nothing: bare, never the last number.
+    days.status.set('failed');
+    days.day.set(null);
+    await settle(fixture);
+    expect(plate().getAttribute('aria-label')).toBe('Today');
+  });
+
+  it('counts the check-ins waiting for review on Check-ins: chip and dot, the number in words', async () => {
+    const { host } = await render({ day: { ...LEAS_DAY, checkInsToReview: 3 } });
+
+    const row = checkIns(host);
+    expect(row.querySelector('.count')?.textContent?.trim()).toBe('3');
+    expect(row.querySelector('.count')?.getAttribute('aria-hidden')).toBe('true');
+    expect(row.querySelector('.dot')?.getAttribute('aria-hidden')).toBe('true');
+    expect(row.querySelector('.tb-visually-hidden')?.textContent?.trim()).toBe(
+      '3 check-ins to review',
+    );
+  });
+
+  it('says one check-in in the singular, caps the chip at 99+, and draws none at zero', async () => {
+    const one = await render({ day: LEAS_DAY });
+    expect(checkIns(one.host).querySelector('.tb-visually-hidden')?.textContent?.trim()).toBe(
+      '1 check-in to review',
+    );
+    TestBed.resetTestingModule();
+
+    const many = await render({ day: { ...LEAS_DAY, checkInsToReview: 120 } });
+    expect(checkIns(many.host).querySelector('.count')?.textContent?.trim()).toBe('99+');
+    expect(checkIns(many.host).textContent).toContain('120 check-ins to review');
+    TestBed.resetTestingModule();
+
+    const none = await render({ day: { ...LEAS_DAY, checkInsToReview: 0 } });
+    expect(checkIns(none.host).querySelector('.count')).toBeNull();
+    expect(checkIns(none.host).querySelector('.dot')).toBeNull();
+  });
+
+  it('ticks the Check-ins chip when its number changes (W8), as Messages’ does', async () => {
+    const { fixture, host, days } = await render({ day: LEAS_DAY });
+    const before = checkIns(host).querySelector('.count');
+    expect(before?.classList.contains('tb-pill-tick')).toBe(true);
+
+    days.day.set({ ...LEAS_DAY, checkInsToReview: 2 });
+    await settle(fixture);
+
+    expect(checkIns(host).querySelector('.count')).not.toBe(before);
+    expect(checkIns(host).querySelector('.count')?.textContent?.trim()).toBe('2');
+  });
+
+  describe('folded', () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const rows = Array.from(
+          this.closest('nav')?.querySelectorAll<HTMLElement>('a[data-destination]') ?? [],
+        );
+        const index = rows.indexOf(this);
+        if (index < 0) return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 });
+        return DOMRect.fromRect({ x: 20, y: 100 + index * 60, width: 56, height: 56 });
+      });
+    });
+
+    async function folded(options: Parameters<typeof render>[0]) {
+      const view = await render(options);
+      view.fixture.componentRef.setInput('folded', true);
+      await settle(view.fixture);
+      return view;
+    }
+
+    const tag = (host: HTMLElement) => host.querySelector<HTMLElement>('.tag');
+
+    it('folds the plate with the dock, and shows Today with its first line in a tag', async () => {
+      const { fixture, host, plate } = await folded({ owner: true, day: LEAS_DAY });
+      expect(plate().classList.contains('folded')).toBe(true);
+
+      plate().parentElement!.dispatchEvent(new MouseEvent('mouseenter'));
+      await settle(fixture);
+
+      expect(tag(host)?.firstChild?.textContent?.trim()).toBe('Today');
+      expect(tag(host)?.querySelector('.tag-note')?.textContent?.trim()).toBe('1 client needs you');
+      // Centred on the plate, 16 px past it.
+      expect(tag(host)?.style.top).toBe('128px');
+      expect(tag(host)?.style.insetInlineStart).toBe('92px');
+
+      plate().parentElement!.dispatchEvent(
+        new MouseEvent('mouseleave', { relatedTarget: document.body }),
+      );
+      await settle(fixture);
+      expect(tag(host)).toBeNull();
+    });
+
+    it('shows the plate’s tag for the keyboard’s focus, and Today alone while the day is not known', async () => {
+      const { fixture, host, plate } = await folded({ owner: true });
+      const matches = Element.prototype.matches;
+      vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selector: string,
+      ) {
+        return selector === ':focus-visible' ? true : matches.call(this, selector);
+      });
+
+      plate().focus();
+      await settle(fixture);
+      expect(tag(host)?.textContent?.trim()).toBe('Today');
+      expect(tag(host)?.querySelector('.tag-note')).toBeNull();
+
+      plate().blur();
+      await settle(fixture);
+      expect(tag(host)).toBeNull();
+    });
+
+    it('carries the check-ins waiting in Check-ins’ tag, as the open row’s chip', async () => {
+      const { fixture, host } = await folded({ day: { ...LEAS_DAY, checkInsToReview: 2 } });
+
+      checkIns(host).dispatchEvent(new MouseEvent('mouseenter'));
+      await settle(fixture);
+
+      expect(tag(host)?.firstChild?.textContent?.trim()).toBe('Check-ins');
+      expect(tag(host)?.querySelector('.tag-count')?.textContent?.trim()).toBe('2');
+    });
   });
 });
 

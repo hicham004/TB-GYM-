@@ -12,6 +12,18 @@
   @if (at !== null) {
     <span class="mark" aria-hidden="true" [style.transform]="'translateY(' + at + 'px)'"></span>
   }
+  <!-- Today is the coach's plate (§5 C0, "The coach's plate"): above the groups, open and folded, with
+       the number of clients who need the coach. Its tag shows folded, as a place's does. -->
+  <app-coach-plate
+    [plate]="plate()"
+    [folded]="folded()"
+    [current]="state(today)"
+    (click)="navigated.emit()"
+    (mouseenter)="pointerEntered(today, $event)"
+    (mouseleave)="pointerLeft($event)"
+    (focusin)="focused(today, $event)"
+    (focusout)="blurred($event)"
+  />
   @for (group of groups(); track group.label) {
     <div class="group">
       <!-- A plain heading, never a control: groups have no route and no selected state. Folded, a
@@ -48,25 +60,6 @@
                 [attr.data-drawing]="destination.key"
               >
                 @switch (destination.key) {
-                  @case ('overview') {
-                    <!-- Today, until R9.2b makes it the plate: a ring with an accent arc. -->
-                    <circle
-                      cx="12"
-                      cy="12"
-                      r="8.6"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-opacity="0.45"
-                      stroke-width="2.2"
-                    />
-                    <path
-                      class="acc-line"
-                      d="M12 3.4a8.6 8.6 0 0 1 5.06 15.56"
-                      fill="none"
-                      stroke-width="2.4"
-                      stroke-linecap="round"
-                    />
-                  }
                   @case ('clients') {
                     <circle
                       cx="9"
@@ -254,6 +247,20 @@
               <span class="label">{{ destination.label }}</span>
               <!-- Message unread only. It is never summed with notification unread: one is a
                    person waiting for a reply, the other a workspace event somebody scheduled. -->
+              <!-- The check-ins waiting for the reader's review (§5 C0, "Live marks"): the chip open and
+                   the dot folded, as Messages' are; none while the day is not known. -->
+              @if (destination.key === 'check-ins' && checkIns() > 0) {
+                @for (count of [checkInsCount()]; track count) {
+                  <span class="count" [class.tb-pill-tick]="pillTicks" aria-hidden="true">{{
+                    count
+                  }}</span>
+                  <span class="dot" [class.tb-pill-tick]="pillTicks" aria-hidden="true"></span>
+                }
+                <span class="tb-visually-hidden" i18n>{checkIns(), plural,
+                  =1 {1 check-in to review}
+                  other {{{ checkInsText() }} check-ins to review}
+                }</span>
+              }
               @if (destination.messaging && unread() > 0) {
                 <!-- Drawn afresh for each number, so the tick (W8) runs on every change. -->
                 @for (count of [unreadCount()]; track count) {
@@ -290,6 +297,12 @@
       {{ shown.destination.label }}
       @if (shown.destination.messaging && unread() > 0) {
         <span class="tag-count">{{ unreadCount() }}</span>
+      }
+      @if (shown.destination.key === 'check-ins' && checkIns() > 0) {
+        <span class="tag-count">{{ checkInsCount() }}</span>
+      }
+      @if (shown.destination.key === today.key && plate().look !== 'bare') {
+        <span class="tag-note">{{ plate().title }}</span>
       }
     </span>
   }

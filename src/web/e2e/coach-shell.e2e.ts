@@ -2,7 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { contrast } from '../src/app/core/theme/color';
-import { COACH_NOW, emptyCoachTodayView } from '../src/testing/coach-today-fixtures';
+import {
+  COACH_NOW,
+  coachOwnTodayView,
+  coachTodayView,
+  emptyCoachTodayView,
+} from '../src/testing/coach-today-fixtures';
 import {
   COACH_MEMBERSHIP,
   expect,
@@ -28,6 +33,16 @@ const ACCENT = 'rgb(15, 118, 110)';
 const DASHBOARD = {
   'GET /api/coach-today': (route: Parameters<typeof json>[0]) =>
     json(route, 200, emptyCoachTodayView()),
+};
+
+/** Lea's day (UI plan R9.2b): Maya's check-in waits for her review, so one client and one check-in. */
+const LEAS_DAY = {
+  'GET /api/coach-today': (route: Route) => json(route, 200, coachOwnTodayView()),
+};
+
+/** Karim's day: seven clients in Needs you, Maya's check-in (Lea's to review) first. */
+const KARIMS_DAY = {
+  'GET /api/coach-today': (route: Route) => json(route, 200, coachTodayView()),
 };
 
 async function openShell(
@@ -68,8 +83,9 @@ const sidebarLinks = (page: Page) => page.locator('.sidebar a.item');
 test('the owner sidebar is the locked navigation, in order', async ({ page }) => {
   await openShell(page, { unreadMessages: 1 });
 
+  // Today is the plate, above the groups (UI plan R9.2b).
+  await expect(page.locator('.sidebar a.plate')).toHaveAccessibleName('Today: all clear');
   await expect(sidebarLinks(page)).toHaveText([
-    /Today/,
     /Clients/,
     /Training/,
     /Nutrition/,
@@ -102,7 +118,7 @@ test('a coach gets the same shell, with Settings on their own account pages', as
   await expect(page.locator('.sidebar a[href="/workspace"]')).toHaveCount(0);
   // Team is the owner's row; a coach opens their read-only Team from Settings.
   await expect(page.locator('.sidebar a[data-destination="team"]')).toHaveCount(0);
-  await expect(sidebarLinks(page)).toHaveCount(8);
+  await expect(sidebarLinks(page)).toHaveCount(7);
   await expect(sidebarLinks(page).last()).toHaveAttribute('href', '/notifications/settings');
   await expect(page.locator('.sidebar .identity-role')).toHaveText('Coach');
 });
@@ -164,7 +180,9 @@ for (const dir of ['ltr', 'rtl'] as const) {
 
     const dialog = page.locator('dialog#coach-navigation-dialog');
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('a.item')).toHaveCount(9);
+    // Today's plate and the eight rows (R9.2b).
+    await expect(dialog.locator('a.plate')).toHaveCount(1);
+    await expect(dialog.locator('a.item')).toHaveCount(8);
     await expectNoHorizontalOverflow(page);
     await expect(page).toHaveScreenshot(`coach-nav-390-${dir}.png`);
 
@@ -320,12 +338,17 @@ test('200% text keeps the shell usable at 1440px and at 390px', async ({ page })
   await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
 
   await expectNoHorizontalOverflow(page);
-  // Labels are still readable rather than all ellipsis.
-  const overview = page.locator('.sidebar a[href="/"] .label');
-  await expect(overview).toHaveText('Today');
-  expect(
-    await overview.evaluate((element) => element.scrollWidth - element.clientWidth),
-  ).toBeLessThanOrEqual(1);
+  // Labels are still readable rather than all ellipsis, the plate's first line too (R9.2b).
+  for (const [selector, text] of [
+    ['.sidebar a[href="/clients"] .label', 'Clients'],
+    ['.sidebar a.plate .title', 'All clear'],
+  ] as const) {
+    const label = page.locator(selector);
+    await expect(label).toHaveText(text);
+    expect(
+      await label.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
@@ -658,7 +681,8 @@ async function markAndRow(page: Page) {
   return page.evaluate(() => {
     const dock = document.querySelector<HTMLElement>('app-coach-shell .sidebar')!;
     const mark = dock.querySelector<HTMLElement>('.mark');
-    const row = dock.querySelector<HTMLElement>('a.item[aria-current]');
+    // The current row, or the plate on Today (UI plan R9.2b).
+    const row = dock.querySelector<HTMLElement>('a[data-destination][aria-current]');
     if (mark === null || row === null) return null;
     const m = mark.getBoundingClientRect();
     const r = row.getBoundingClientRect();
@@ -740,12 +764,12 @@ test('in dark mode the dock shows its edge by a hairline, not a shadow', async (
 test('the dock draws every place at 24 px, with no icon of the old sidebar', async ({ page }) => {
   await openShell(page, { width: 1280, height: 800 });
 
+  // Today is the plate, drawn on its own (R9.2b).
   const drawings = page.locator('.sidebar a.item svg.drawing');
-  await expect(drawings).toHaveCount(9);
+  await expect(drawings).toHaveCount(8);
   expect(
     await drawings.evaluateAll((all) => all.map((svg) => svg.getAttribute('data-drawing'))),
   ).toEqual([
-    'overview',
     'clients',
     'training',
     'nutrition',
@@ -770,7 +794,7 @@ test.describe('the current mark', () => {
   test.use({ allowedConsoleErrors: { patterns: [/status of 404/] } });
 
   async function follow(page: Page, key: string) {
-    const row = page.locator(`.sidebar a.item[data-destination="${key}"]`);
+    const row = page.locator(`.sidebar a[data-destination="${key}"]`);
     await row.click();
     await expect(row).toHaveAttribute('aria-current', /page|true/);
   }
@@ -779,7 +803,7 @@ test.describe('the current mark', () => {
     page,
   }) => {
     await openShell(page, { width: 1440, height: 900 });
-    await expect(page.locator('.sidebar a.item[data-destination="overview"]')).toHaveAttribute(
+    await expect(page.locator('.sidebar a[data-destination="overview"]')).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -811,7 +835,7 @@ test.describe('the current mark', () => {
     expect((await markAndRow(page))?.row).toBe('training');
 
     await page.goto('/notifications');
-    await expect(page.locator('.sidebar a.item[aria-current]')).toHaveCount(0);
+    await expect(page.locator('.sidebar a[data-destination][aria-current]')).toHaveCount(0);
     await expect(page.locator('.sidebar .mark')).toHaveCount(0);
   });
 
@@ -875,7 +899,7 @@ test('forced colours keep the dock’s edge, the current row and the mark', asyn
 
   const look = await page.evaluate(() => {
     const dock = document.querySelector<HTMLElement>('app-coach-shell .sidebar')!;
-    const current = dock.querySelector<HTMLElement>('a.item[aria-current]')!;
+    const current = dock.querySelector<HTMLElement>('a[data-destination][aria-current]')!;
     return {
       edge: getComputedStyle(dock).borderTopWidth,
       edgeColour: getComputedStyle(dock).borderTopColor,
@@ -927,8 +951,11 @@ for (const brand of DOCK_BRANDS) {
         memberships: [
           { ...OWNER_MEMBERSHIP, brandColor: brand.brandColor, accentColor: brand.accentColor },
         ],
+        // Lea's day: one client and one check-in waiting, so the plate counts (UI plan R9.2b).
+        extra: LEAS_DAY,
       });
       await expect(page.locator('.sidebar .mark')).toHaveCount(1);
+      await expect(page.locator('.sidebar a.plate')).toHaveAttribute('data-look', 'count');
       // The space's own colours are drawn on the page.
       await expect
         .poll(() =>
@@ -954,8 +981,17 @@ for (const brand of DOCK_BRANDS) {
         };
         const style = (selector: string) => getComputedStyle(dock.querySelector(selector)!);
         const ground = over(getComputedStyle(dock).backgroundColor);
-        const current = dock.querySelector<HTMLElement>('a.item[aria-current]')!;
+        // On Today the current place is the plate.
+        const current = dock.querySelector<HTMLElement>('a[data-destination][aria-current]')!;
+        const plateGround = over(ground, style('a.plate').backgroundColor);
         return {
+          plateGround,
+          plateTitle: over(style('a.plate .title').color),
+          plateNext: over(style('a.plate .next').color),
+          disc: over(style('a.plate .p-disc').fill),
+          figure: over(style('a.plate .p-figure').fill),
+          checkInChip: over(style('a[data-destination="check-ins"] .count').backgroundColor),
+          checkInChipText: over(style('a[data-destination="check-ins"] .count').color),
           ground,
           label: over(style('a.item:not([aria-current]) .label').color),
           heading: over(style('.group-label').color),
@@ -990,6 +1026,43 @@ for (const brand of DOCK_BRANDS) {
       expect
         .soft(contrast(colours.currentGround, colours.accentPart), 'accent on the current ground')
         .toBeGreaterThanOrEqual(3);
+      // The plate (R9.2b): its words on its ground, the figure on the disc, the disc on the dock.
+      for (const [what, ink] of [
+        ['plate title', colours.plateTitle],
+        ['plate next', colours.plateNext],
+      ] as const) {
+        expect.soft(contrast(colours.plateGround, ink), what).toBeGreaterThanOrEqual(4.5);
+      }
+      expect.soft(contrast(colours.disc, colours.figure), 'figure').toBeGreaterThanOrEqual(4.5);
+      expect.soft(contrast(colours.plateGround, colours.disc), 'disc').toBeGreaterThanOrEqual(3);
+      expect
+        .soft(contrast(colours.checkInChip, colours.checkInChipText), 'check-ins chip')
+        .toBeGreaterThanOrEqual(4.5);
+
+      // Nobody waiting any more: Today reads again on its beat, and the plate shows the tick.
+      await page.route('**/api/coach-today', (route) => json(route, 200, emptyCoachTodayView()));
+      await expect(page.locator('.sidebar a.plate')).toHaveAttribute('data-look', 'clear', {
+        timeout: 10_000,
+      });
+      const tick = await page.evaluate(() => {
+        const plate = document.querySelector<HTMLElement>('app-coach-shell .sidebar a.plate')!;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext('2d', { willReadFrequently: true })!;
+        const over = (...layers: string[]) => {
+          for (const layer of layers) {
+            context.fillStyle = layer;
+            context.fillRect(0, 0, 1, 1);
+          }
+          const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+          return `#${[r, g, b].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+        };
+        return {
+          night: over(getComputedStyle(plate.querySelector('.p-clear')!).fill),
+          tick: over(getComputedStyle(plate.querySelector('.p-tick')!).stroke),
+        };
+      });
+      expect.soft(contrast(tick.night, tick.tick), 'tick').toBeGreaterThanOrEqual(3);
     });
   }
 }
@@ -1047,6 +1120,7 @@ async function railGeometry(page: Page) {
       width: box.width,
       drawings: Array.from(dock.querySelectorAll('a.item svg.drawing')).map(centre),
       tile: centre(dock.querySelector('.brand-mark')!),
+      plateDisc: centre(dock.querySelector('a.plate .disc')!),
       avatar: centre(dock.querySelector('.identity app-avatar')!),
       fold: centre(dock.querySelector('.fold')!),
       foldDisc: centre(dock.querySelector('.fold-disc')!),
@@ -1198,10 +1272,11 @@ test.describe('the dock folds', () => {
     await openShell(page, { width: 1440, height: 900 });
     await page.locator('main h1').first().click();
 
+    // Read once the frame has drawn the key's work (a busy dev server answered 232 once, R9.2a).
     await page.keyboard.press('[');
-    expect((await railGeometry(page)).width).toBe(72);
+    await expect.poll(async () => (await railGeometry(page)).width).toBe(72);
     await page.keyboard.press('[');
-    expect((await railGeometry(page)).width).toBe(232);
+    await expect.poll(async () => (await railGeometry(page)).width).toBe(232);
 
     // With a modifier the key is not the dock's.
     await page.keyboard.press('Control+[');
@@ -1230,7 +1305,7 @@ test.describe('the dock folds', () => {
     await expect(palette).toBeHidden();
 
     await page.keyboard.press('[');
-    expect((await railGeometry(page)).width).toBe(72);
+    await expect.poll(async () => (await railGeometry(page)).width).toBe(72);
   });
 
   test('the rail: drawings, tile and avatar centred on it, headings as rules, Messages’ count a dot, axe both ways', async ({
@@ -1244,8 +1319,11 @@ test.describe('the dock folds', () => {
       expect(drawing.x).toBeCloseTo(36, 0);
       expect({ w: drawing.w, h: drawing.h }).toEqual({ w: 24, h: 24 });
     }
-    expect(rail.drawings).toHaveLength(9);
+    expect(rail.drawings).toHaveLength(8);
     expect(rail.tile.x).toBeCloseTo(36, 0);
+    // The plate as its number, 44 px, on the rail's centre line (R9.2b).
+    expect(rail.plateDisc.x).toBeCloseTo(36, 0);
+    expect({ w: rail.plateDisc.w, h: rail.plateDisc.h }).toEqual({ w: 44, h: 44 });
     expect(rail.avatar.x).toBeCloseTo(36, 0);
     // The button stands on the dock's inline-end edge, centred top to bottom: a 44 px target, a 28 px disc.
     expect(rail.fold.x).toBeCloseTo(72, 0);
@@ -1517,5 +1595,332 @@ test.describe('the dock folds', () => {
     await page.locator('.sidebar a.item[data-destination="messages"]').hover();
     await expect(page.locator('app-coach-shell .tag')).toBeVisible();
     await expect(page).toHaveScreenshot('coach-dock-folded-1440-rtl.png');
+  });
+});
+
+// ---- The coach's plate and the live marks (UI plan R9.2b, §5 C0 "The coach's plate", "Live marks") ----
+
+const plate = (page: Page) => page.locator('.sidebar a.plate');
+
+/** The plate's box and its parts, measured from the dock's inline-start edge. */
+async function plateGeometry(page: Page) {
+  return page.evaluate(() => {
+    const dock = document.querySelector<HTMLElement>('app-coach-shell .sidebar')!;
+    const d = dock.getBoundingClientRect();
+    const link = dock.querySelector<HTMLElement>('a.plate')!;
+    const p = link.getBoundingClientRect();
+    const disc = link.querySelector('.disc')!.getBoundingClientRect();
+    const brand = dock.querySelector('.brand')!.getBoundingClientRect();
+    const heading = dock.querySelector('.group-label')!.getBoundingClientRect();
+    const rtl = getComputedStyle(dock).direction === 'rtl';
+    const fromStart = (box: DOMRect) => (rtl ? d.right - box.right : box.left - d.left);
+    const lines = Array.from(link.querySelectorAll<HTMLElement>('.title, .next'));
+    return {
+      dock: d.width,
+      plate: { fromStart: fromStart(p), width: p.width, height: p.height },
+      disc: {
+        fromStart: fromStart(disc),
+        centre: fromStart(disc) + disc.width / 2,
+        w: disc.width,
+        h: disc.height,
+      },
+      belowBrand: Math.round(p.top - brand.bottom),
+      aboveHeading: Math.round(heading.top - p.bottom),
+      radius: getComputedStyle(link).borderTopLeftRadius,
+      words: getComputedStyle(link.querySelector('.words')!).opacity,
+      // A line cut short by its ellipsis.
+      cut: lines
+        .filter((line) => line.scrollWidth > line.clientWidth)
+        .map((line) => line.textContent),
+    };
+  });
+}
+
+/** The names of the animations that start on the plate, collected from now on. */
+async function watchPlateMoves(page: Page) {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { plateMoves: string[] }).plateMoves = seen;
+    document.addEventListener('animationstart', (event) => {
+      if ((event.target as Element).closest('a.plate')) seen.push(event.animationName);
+    });
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { plateMoves: string[] }).plateMoves.slice());
+}
+
+test.describe('the coach’s plate', () => {
+  // The pages behind the rows are not what this checks: their reads answer 404, as the mock does.
+  test.use({ allowedConsoleErrors: { patterns: [/status of 404/, /status of 500/] } });
+
+  for (const width of [1024, 1280, 1440]) {
+    test(`at ${width} px it stands under the brand, open and folded, with the clients who need the coach`, async ({
+      page,
+    }) => {
+      await openKept(page, 'open', { width, height: 800, extra: KARIMS_DAY });
+      await expect(plate(page)).toHaveAccessibleName('Today: 7 clients need you');
+      await expect(plate(page)).toHaveAccessibleDescription('Next: Maya’s check-in');
+      await expect(plate(page)).toHaveAttribute('aria-current', 'page');
+      await expect(plate(page).locator('text.p-figure')).toHaveText('7');
+      await expect(plate(page).locator('.title')).toHaveText('7 clients need you');
+
+      let at = await plateGeometry(page);
+      expect(at.dock).toBe(232);
+      // 8 px in from the dock's edge, as the rows are; the 60 px disc 6 px inside it.
+      expect(at.plate.fromStart).toBeCloseTo(8, 0);
+      expect(at.disc).toMatchObject({ w: 60, h: 60 });
+      expect(at.disc.fromStart).toBeCloseTo(14, 0);
+      expect(at.plate.height).toBe(72);
+      expect(at.radius).toBe('18px');
+      // Under the brand, and 22 px above the first heading, as the frame draws it.
+      expect(at.belowBrand).toBe(30);
+      expect(at.aboveHeading).toBe(22);
+      expect(at.words).toBe('1');
+      expect(at.cut).toEqual([]);
+      // The current mark stands beside the plate on Today.
+      await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+      expect((await markAndRow(page))!.row).toBe('overview');
+      await expectNoHorizontalOverflow(page);
+      const open = await new AxeBuilder({ page })
+        .include('app-coach-shell')
+        .withTags(AXE_TAGS)
+        .analyze();
+      expect(
+        open.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
+      ).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath(`plate-open-${width}.png`) });
+
+      await foldButton(page).click();
+      at = await plateGeometry(page);
+      expect(at.dock).toBe(72);
+      // The 44 px disc on the rail's centre line, its words faded and still read.
+      expect(at.disc).toMatchObject({ w: 44, h: 44 });
+      expect(at.disc.centre).toBeCloseTo(36, 0);
+      expect(at.plate.height).toBe(56);
+      expect(at.words).toBe('0');
+      await expect(plate(page)).toHaveAccessibleName('Today: 7 clients need you');
+      await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+      const folded = await new AxeBuilder({ page })
+        .include('app-coach-shell')
+        .withTags(AXE_TAGS)
+        .analyze();
+      expect(
+        folded.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
+      ).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath(`plate-folded-${width}.png`) });
+    });
+  }
+
+  test('its number is Today’s: the clients in Needs you, as the greeting counts them', async ({
+    page,
+  }) => {
+    await openShell(page, { width: 1440, height: 900, extra: KARIMS_DAY });
+    await expect(page.locator('li.need').first()).toBeVisible();
+
+    const clients = await page
+      .locator('li.need')
+      .evaluateAll(
+        (rows) => new Set(rows.map((row) => row.getAttribute('data-key')!.split(':')[1])).size,
+      );
+    expect(clients).toBe(7);
+    await expect(plate(page).locator('text.p-figure')).toHaveText(String(clients));
+    await expect(page.locator('.needs strong')).toHaveText(
+      `${clients} clients have something for you`,
+    );
+    // Its next line is the list's first row.
+    await expect(page.locator('li.need').first()).toHaveAttribute('data-kind', 'CheckInToReview');
+    await expect(plate(page).locator('.next')).toHaveText('Next: Maya’s check-in');
+  });
+
+  test('all clear: the tick on the night and nobody waiting, named for it', async ({ page }) => {
+    await openShell(page, { width: 1440, height: 900 });
+
+    await expect(plate(page)).toHaveAttribute('data-look', 'clear');
+    await expect(plate(page)).toHaveAccessibleName('Today: all clear');
+    await expect(plate(page).locator('.title')).toHaveText('All clear');
+    await expect(plate(page).locator('.next')).toHaveText('Nobody is waiting on you');
+    await expect(plate(page).locator('path.p-tick')).toHaveCount(1);
+    await expect(plate(page).locator('text')).toHaveCount(0);
+  });
+
+  test('off Today it reads the day itself once, and is bare, with no number, when that read fails', async ({
+    page,
+  }) => {
+    let reads = 0;
+    await openShell(page, {
+      width: 1440,
+      height: 900,
+      extra: {
+        'GET /api/coach-today': (route) => {
+          reads++;
+          return json(route, 200, coachTodayView());
+        },
+      },
+    });
+    await expect(plate(page)).toHaveAttribute('data-look', 'count');
+
+    // A cold start off Today: nothing handed over, so the plate's store reads the day itself, once.
+    reads = 0;
+    await page.goto('/checkins/review');
+    await expect(plate(page)).toHaveAccessibleName('Today: 7 clients need you');
+    expect(reads).toBe(1);
+
+    await page.route('**/api/coach-today', (route) => json(route, 500, { title: 'Down' }));
+    await page.goto('/clients');
+    await expect(plate(page)).toHaveAttribute('data-look', 'bare');
+    await expect(plate(page)).toHaveAccessibleName('Today');
+    await expect(plate(page).locator('text')).toHaveCount(0);
+    await expect(plate(page).locator('.next')).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath('plate-bare-1440.png') });
+  });
+
+  test('Check-ins counts the check-ins waiting for review: a chip open, a dot folded, a tag with its count', async ({
+    page,
+  }) => {
+    await openKept(page, 'open', { width: 1280, height: 800, extra: LEAS_DAY });
+    const checkIns = page.locator('.sidebar a.item[data-destination="check-ins"]');
+    await expect(checkIns).toHaveAccessibleName('Check-ins 1 check-in to review');
+    await expect(checkIns.locator('.count')).toHaveText('1');
+    await expect(checkIns.locator('.count')).toHaveCSS('opacity', '1');
+    await expect(checkIns.locator('.dot')).toHaveCSS('opacity', '0');
+
+    await foldButton(page).click();
+    await expect(checkIns.locator('.dot')).toHaveCSS('opacity', '1');
+    await expect(checkIns.locator('.count')).toHaveCSS('opacity', '0');
+    const dot = await page.evaluate(() => {
+      const row = document.querySelector('.sidebar a.item[data-destination="check-ins"]')!;
+      const d = row.querySelector('.dot')!.getBoundingClientRect();
+      const drawing = row.querySelector('svg.drawing')!.getBoundingClientRect();
+      return { w: d.width, h: d.height, above: drawing.top - d.top, past: d.right - drawing.right };
+    });
+    expect(dot).toEqual({ w: 10, h: 10, above: 3, past: 4 });
+    await checkIns.hover();
+    await expect(page.locator('app-coach-shell .tag')).toHaveText(/^\s*Check-ins\s*1\s*$/);
+
+    // The plate's own tag: Today, and its first line.
+    await plate(page).hover();
+    await expect(page.locator('app-coach-shell .tag')).toHaveText(
+      /^\s*Today\s*1 client needs you\s*$/,
+    );
+    await page.screenshot({ path: test.info().outputPath('plate-tag-1280.png') });
+  });
+
+  test('the owner’s Check-ins leaves out a check-in that is a team member’s to review', async ({
+    page,
+  }) => {
+    // Karim's day: Maya's check-in is Lea's to review, so Check-ins counts none for him; the plate counts her.
+    await openShell(page, { width: 1440, height: 900, extra: KARIMS_DAY });
+    await expect(plate(page).locator('text.p-figure')).toHaveText('7');
+    await expect(page.locator('.sidebar a[data-destination="check-ins"] .count')).toHaveCount(0);
+  });
+
+  test('with motion the tick draws and turns once when the count reaches zero while watched', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openShell(page, { width: 1440, height: 900, extra: LEAS_DAY });
+    await expect(plate(page)).toHaveAttribute('data-look', 'count');
+    const moves = await watchPlateMoves(page);
+
+    // Maya's check-in is reviewed: Today reads again on its beat and hands the plate zero.
+    await page.route('**/api/coach-today', (route) => json(route, 200, emptyCoachTodayView()));
+    await expect(plate(page)).toHaveAttribute('data-look', 'clear', { timeout: 10_000 });
+    await expect
+      .poll(moves)
+      .toEqual([
+        expect.stringMatching(/coach-plate-turn/),
+        expect.stringMatching(/coach-plate-tick/),
+      ]);
+    // It turns once: when it has ended, a fold and Today's next read at zero replay nothing.
+    await expect
+      .poll(() =>
+        plate(page)
+          .locator('g.turn')
+          .evaluate((group) => group.getAnimations().length),
+      )
+      .toBe(0);
+    await foldButton(page).click();
+    await page.waitForTimeout(4_500);
+    expect(await moves()).toHaveLength(2);
+  });
+
+  test('under reduced motion zero arrives still', async ({ page }) => {
+    await openShell(page, { width: 1440, height: 900, extra: LEAS_DAY });
+    await expect(plate(page)).toHaveAttribute('data-look', 'count');
+    const moves = await watchPlateMoves(page);
+
+    await page.route('**/api/coach-today', (route) => json(route, 200, emptyCoachTodayView()));
+    await expect(plate(page)).toHaveAttribute('data-look', 'clear', { timeout: 10_000 });
+    expect(await moves()).toEqual([]);
+    expect(
+      await plate(page)
+        .locator('g.turn')
+        .evaluate((group) => getComputedStyle(group).animationName),
+    ).toBe('none');
+  });
+
+  test('in right to left it stands at the inline end, the mark beside it on the dock’s edge', async ({
+    page,
+  }) => {
+    await openKept(page, 'open', { width: 1440, height: 900, rtl: true, extra: KARIMS_DAY });
+    const at = await plateGeometry(page);
+    expect(at.plate.fromStart).toBeCloseTo(8, 0);
+    expect(at.disc.fromStart).toBeCloseTo(14, 0);
+    // Both lines stand on the plate's side, the next line's words too, though they read left to right.
+    const ends = await plate(page).evaluate((link) =>
+      Array.from(link.querySelectorAll('.title, .next')).map((line) => {
+        const words = document.createRange();
+        words.selectNodeContents(line);
+        return Math.round(words.getBoundingClientRect().right);
+      }),
+    );
+    expect(ends).toHaveLength(2);
+    expect(
+      Math.abs(ends[0] - ends[1]),
+      `the lines end at ${ends.join(' and ')}`,
+    ).toBeLessThanOrEqual(1);
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+    expect((await markAndRow(page))!.fromStart).toBeCloseTo(0, 0);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: test.info().outputPath('plate-1440-rtl.png') });
+  });
+
+  test('at 200% text its words stay inside the dock, beside the disc', async ({ page }) => {
+    await openKept(page, 'open', { width: 1440, height: 900, extra: KARIMS_DAY });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    await expect.poll(async () => (await plateGeometry(page)).dock).toBeGreaterThan(232);
+    expect(await pastTheEdge(page, 'app-coach-shell .sidebar a.plate')).toEqual([]);
+    expect((await plateGeometry(page)).cut).toEqual([]);
+    await expect.poll(() => markDistance(page)).toBeLessThanOrEqual(1);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: test.info().outputPath('plate-1440-200.png') });
+  });
+
+  test('forced colours keep the disc’s edge, its figure and the current ground', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await openShell(page, { width: 1280, height: 800, extra: KARIMS_DAY });
+    await expect(plate(page)).toHaveAttribute('data-look', 'count');
+    const look = await plate(page).evaluate((link) => ({
+      edge: getComputedStyle(link.querySelector('.p-disc')!).stroke,
+      disc: getComputedStyle(link.querySelector('.p-disc')!).fill,
+      figure: getComputedStyle(link.querySelector('.p-figure')!).fill,
+      ground: getComputedStyle(link).backgroundColor,
+    }));
+    expect(look.edge).not.toBe('none');
+    expect(look.figure).not.toBe(look.disc);
+    expect(look.ground).not.toBe('rgba(0, 0, 0, 0)');
+    await page.screenshot({ path: test.info().outputPath('plate-forced-colours.png') });
+  });
+
+  test('baselines: the plate open and folded at 1440 px, counting', async ({ page }) => {
+    await openKept(page, 'open', { width: 1440, height: 900, extra: KARIMS_DAY });
+    await expect(plate(page)).toHaveAttribute('data-look', 'count');
+    await expect(page.locator('li.need').first()).toBeVisible();
+    await expect(page).toHaveScreenshot('coach-plate-open-1440-ltr.png');
+    await foldButton(page).click();
+    await page.mouse.move(700, 600);
+    await expect(page).toHaveScreenshot('coach-plate-folded-1440-ltr.png');
   });
 });

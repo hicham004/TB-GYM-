@@ -245,9 +245,10 @@ test('Coach Today at 390px names no maxes to review, dark and light (N10a)', asy
 test('the sidebar calls the page Today and marks it current', async ({ page }) => {
   await openToday(page, 1440, 900);
 
+  // Today is the coach's plate (UI plan R9.2b), named for where it leads and what it counts.
   const today = page.locator('.sidebar a[href="/"]');
   await expect(today).toHaveAttribute('aria-current', 'page');
-  await expect(today.locator('.label')).toHaveText('Today');
+  await expect(today).toHaveAccessibleName(/^Today: \d+ clients? needs? you$|^Today: all clear$/);
 });
 
 test('Coach Today follows dark mode', async ({ page }) => {

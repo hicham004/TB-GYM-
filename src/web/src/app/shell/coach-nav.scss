@@ -233,6 +233,12 @@
   position: absolute;
 }
 
+// The plate's tag: Today, then its first line in the quieter tone.
+.tag-note {
+  color: var(--tb-on-brand-muted);
+  font-weight: normal;
+}
+
 .tag-count {
   background-color: var(--tb-accent);
   border-radius: var(--radius-full);

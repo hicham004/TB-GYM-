@@ -1178,7 +1178,9 @@ counts cleared, then the request, then the navigation. Since UI plan R9.2a the c
 place, `CoachDayStore` (core/coach-day, with the part of Coach Today's mapping it needs moved beside it), per
 space and session and never on the device: on Today the page hands it what it drew and it reads nothing;
 elsewhere, once something asks (the plate, from R9.2b), it reads `GET /api/coach-today` itself, again by
-Today's quiet rules and after a navigation that ends more than 30 s after its last read.
+Today's quiet rules and after a navigation that ends more than 30 s after its last read. Since R9.2b the shell
+asks it when each navigation ends and after a space or session change, and the dock draws Today as the
+coach's plate (`shell/coach-plate`, a picture with inputs) and Check-ins' count from it, bare while not known.
 
 The public homepage shares `/` with the signed-in dashboard. A session-aware route match selects the
 homepage for visitors and the existing guarded dashboard for members; protected feature routes and

@@ -4,17 +4,21 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
   LOCALE_ID,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { AuthStore } from '../core/auth/auth.store';
+import { CoachDayStore } from '../core/coach-day/coach-day.store';
 import { tenantRoleLabel } from '../core/i18n/role-labels';
 import { NotificationStore } from '../core/notifications/notification.store';
 import { TenantContext } from '../core/tenancy/tenant-context';
@@ -24,8 +28,8 @@ import { Avatar } from '../ui/avatar';
 import { Button, IconButton } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { CoachDockFold, DOCK_OPEN_QUERY } from './coach-dock-fold';
-import { CoachNav } from './coach-nav';
-import { countDisplay } from './coach-navigation';
+import { CoachNav, TODAY_DESTINATION } from './coach-nav';
+import { countDisplay, destinationState } from './coach-navigation';
 import { CoachTopbarBlockSize } from './coach-topbar-block-size';
 // A type alone: the palette's code is loaded on the first Ctrl+K, never in the first download.
 import type { PaletteHandle } from './command-palette';
@@ -68,7 +72,8 @@ function typesText(target: EventTarget | null): boolean {
  * notifications and account controls. Below 1024px the sidebar is replaced by a Menu button that
  * opens the same navigation in a modal dialog. Since R9.1c the dock folds into a 72 px rail, by the
  * button on its edge or by `[`, kept on the device (CoachDockFold) and folded below 1280px when nothing
- * is kept.
+ * is kept. Since R9.2b Today is the coach's plate at the top of the places, and the shell tells the
+ * coach's day (CoachDayStore) when each navigation ends whether Today is the page.
  *
  * Everything here is presentation. The shell never authorises anything: it reads the membership the
  * TenantStore validated, hands workspace and sign-out requests back to the app (which owns their
@@ -113,6 +118,26 @@ export class CoachShell {
   protected readonly notifications = inject(NotificationStore);
   protected readonly spaceBrand = inject(WorkspaceBrandStore);
   private readonly dockFold = inject(CoachDockFold);
+  private readonly router = inject(Router);
+  private readonly tenantContext = inject(TenantContext);
+  private readonly coachDay = inject(CoachDayStore);
+
+  /**
+   * Each navigation once it has ended, a new value each time, so a second visit to an address counts too;
+   * null while the first is still under way (a cold start, or the frame after a sign-in).
+   */
+  private readonly settled = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map((): { url: string } | null => ({ url: this.router.url })),
+    ),
+    {
+      initialValue:
+        this.router.navigated && untracked(this.router.currentNavigation) === null
+          ? { url: this.router.url }
+          : null,
+    },
+  );
 
   /** A different workspace was chosen. The app selects it and owns what happens next. */
   readonly workspaceSelected = output<string>();
@@ -175,12 +200,24 @@ export class CoachShell {
 
     // Selecting another workspace, signing in as someone else or signing out invalidates the
     // tenant context synchronously. Nothing opened for the previous context may stay open.
-    destroyRef.onDestroy(inject(TenantContext).onChange(() => this.closeEverything()));
+    destroyRef.onDestroy(this.tenantContext.onChange(() => this.closeEverything()));
 
-    const navigation = inject(Router)
-      .events.pipe(filter((event) => event instanceof NavigationEnd))
+    const navigation = this.router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => this.closeEverything());
     destroyRef.onDestroy(() => navigation.unsubscribe());
+
+    // The coach's plate asks for the day (UI plan R9.2b, §5 C0): when each navigation ends, saying whether
+    // Today is the page, and again when the coaching space or the session changes, since that forgets the
+    // asking with the day (R9.2a). On Today the page hands its day over; elsewhere the store reads it.
+    effect(() => {
+      const settled = this.settled();
+      this.tenants.selectedTenantId();
+      this.tenantContext.epoch();
+      if (settled === null) return;
+      const todayIsThePage = destinationState(TODAY_DESTINATION, settled.url) === 'page';
+      untracked(() => this.coachDay.visit(todayIsThePage));
+    });
 
     // The dialog is only the narrow-width navigation. Growing past the breakpoint closes it, since
     // the sidebar is visible again and a modal would leave the page inert behind nothing.

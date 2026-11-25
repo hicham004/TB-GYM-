@@ -18,15 +18,22 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { CoachDayStore } from '../core/coach-day/coach-day.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { rowSwitchedOff } from '../core/motion/motion-switch';
 import { TenantStore } from '../core/tenancy/tenant.store';
+import { CoachPlate, coachPlateOf } from './coach-plate';
 import {
   COACH_NAVIGATION,
   CoachDestination,
   countDisplay,
   destinationState,
 } from './coach-navigation';
+
+/** Today, which the dock draws as the coach's plate rather than as a row (UI plan R9.2b). */
+export const TODAY_DESTINATION = COACH_NAVIGATION.flatMap((group) => group.destinations).find(
+  (destination) => destination.key === 'overview',
+)!;
 
 /** The current mark's height (UI plan §5 C0, "The current mark"): it is centred on its row. */
 export const MARK_BLOCK_SIZE = 22;
@@ -51,11 +58,13 @@ interface PlaceTag {
  * destination whose own page is open is `aria-current="page"`; one whose section is open but on a
  * different page, such as Training while Exercises is open, is `aria-current="true"`. Either way
  * the current mark stands beside its row. In the folded dock (R9.1c) a row shows its name, and its
- * count, in a tag beside it while the pointer is on it or the keyboard's focus is.
+ * count, in a tag beside it while the pointer is on it or the keyboard's focus is. Since R9.2b Today
+ * is the coach's plate at the top of the list, and Check-ins carries the check-ins waiting for review,
+ * both from the coach's day (`CoachDayStore`, which the shell asks).
  */
 @Component({
   selector: 'app-coach-nav',
-  imports: [RouterLink],
+  imports: [CoachPlate, RouterLink],
   templateUrl: './coach-nav.html',
   styleUrl: './coach-nav.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,6 +74,8 @@ export class CoachNav {
   private readonly locale = inject(LOCALE_ID);
   private readonly tenants = inject(TenantStore);
   protected readonly messages = inject(MessageUnreadStore);
+  private readonly days = inject(CoachDayStore);
+  protected readonly today = TODAY_DESTINATION;
 
   /** A destination was followed; the navigation dialog closes on it. */
   readonly navigated = output<void>();
@@ -85,6 +96,8 @@ export class CoachNav {
     return COACH_NAVIGATION.map((group) => ({
       label: group.label,
       destinations: group.destinations
+        // Today is the plate, above the groups.
+        .filter((destination) => destination.key !== 'overview')
         .filter((destination) => !destination.messaging || messaging)
         .filter((destination) => owner || !destination.ownerOnly)
         .map((destination) =>
@@ -108,6 +121,26 @@ export class CoachNav {
   );
   /** The pill ticks when its number changes (motion plan W8), unless this row is switched off. */
   protected readonly pillTicks = !rowSwitchedOff(inject(DOCUMENT).defaultView, 'W8');
+
+  /** The coach's plate, from the coach's day: bare until it is known (§5 C0, "The coach's plate"). */
+  protected readonly plate = computed(() =>
+    coachPlateOf(
+      this.days.status(),
+      this.days.day(),
+      (value) => formatNumber(value, this.locale, '1.0-0'),
+      (value) => countDisplay(value, (shown) => formatNumber(shown, this.locale, '1.0-0')),
+    ),
+  );
+  /** The check-ins waiting for the reader's review, once the day is known; none while it is not. */
+  protected readonly checkIns = computed(() =>
+    this.days.status() === 'known' ? (this.days.day()?.checkInsToReview ?? 0) : 0,
+  );
+  protected readonly checkInsText = computed(() =>
+    formatNumber(this.checkIns(), this.locale, '1.0-0'),
+  );
+  protected readonly checkInsCount = computed(() =>
+    countDisplay(this.checkIns(), (value) => formatNumber(value, this.locale, '1.0-0')),
+  );
 
   private readonly nav = viewChild.required<ElementRef<HTMLElement>>('nav');
   /** Counts the list's size changes (a taller window, larger text), so the mark follows its row. */
@@ -175,7 +208,7 @@ export class CoachNav {
   // ---------- the folded rail's tags ----------
 
   protected pointerEntered(destination: CoachDestination, event: MouseEvent): void {
-    this.showTag(destination, event.currentTarget as HTMLElement, 'pointer');
+    this.showTag(destination, linkOf(event.currentTarget), 'pointer');
   }
 
   /**
@@ -188,6 +221,15 @@ export class CoachNav {
     const next = event.relatedTarget as Node | null;
     const tag = this.nav().nativeElement.querySelector('.tag');
     if (next !== null && (shown.row.contains(next) || tag?.contains(next))) return;
+    // The fold button stands on the dock's edge, between a row level with it and the row's tag: crossing it
+    // keeps the tag, which goes when the pointer leaves the button for anywhere but the row or the tag.
+    const fold = next instanceof Element ? next.closest<HTMLElement>('button.fold') : null;
+    if (fold !== null) {
+      fold.addEventListener('mouseleave', (leave) => this.pointerLeft(leave as MouseEvent), {
+        once: true,
+      });
+      return;
+    }
     this.tag.set(null);
     const focused = this.document.activeElement;
     const row = this.rowOf(focused);
@@ -197,13 +239,13 @@ export class CoachNav {
 
   /** The keyboard reached a row; a press of the pointer, which focuses it too, shows no second tag. */
   protected focused(destination: CoachDestination, event: FocusEvent): void {
-    const row = event.currentTarget as HTMLElement;
+    const row = linkOf(event.currentTarget);
     if (focusVisible(row)) this.showTag(destination, row, 'focus');
   }
 
   protected blurred(event: FocusEvent): void {
     const shown = this.tag();
-    if (shown !== null && shown.by === 'focus' && shown.row === event.currentTarget) {
+    if (shown !== null && shown.by === 'focus' && shown.row === linkOf(event.currentTarget)) {
       this.tag.set(null);
     }
   }
@@ -221,15 +263,22 @@ export class CoachNav {
   private rowOf(
     element: Element | null,
   ): { destination: CoachDestination; element: HTMLElement } | null {
-    const row = element?.closest<HTMLElement>('a.item[data-destination]');
+    const row = element?.closest<HTMLElement>('a[data-destination]');
     if (!row || !this.nav().nativeElement.contains(row)) return null;
     const key = row.dataset['destination'];
+    if (key === this.today.key) return { destination: this.today, element: row };
     for (const group of this.groups()) {
       const destination = group.destinations.find((candidate) => candidate.key === key);
       if (destination) return { destination, element: row };
     }
     return null;
   }
+}
+
+/** A row's link: the row itself, or the link inside the plate's host, where its events are heard. */
+function linkOf(target: EventTarget | null): HTMLElement {
+  const element = target as HTMLElement;
+  return element.matches('a') ? element : (element.querySelector<HTMLElement>('a') ?? element);
 }
 
 /** Whether the keyboard put focus here; where the browser cannot say, it is taken as the keyboard. */
@@ -242,11 +291,11 @@ function focusVisible(element: Element): boolean {
 }
 
 /**
- * The mark's offset from the list's top, centred on the current row; null when there is no row to
- * stand by, or it is not laid out.
+ * The mark's offset from the list's top, centred on the current row or on the plate; null when there
+ * is no row to stand by, or it is not laid out.
  */
 export function markOffset(list: HTMLElement): number | null {
-  const row = list.querySelector<HTMLElement>('a.item.selected');
+  const row = list.querySelector<HTMLElement>('a.selected');
   if (row === null) return null;
   const box = row.getBoundingClientRect();
   if (box.height === 0) return null;
