@@ -13,6 +13,14 @@ import type {
   CoachTodayView,
   CoachWaitingClientView,
 } from '../../core/api/generated';
+import {
+  attentionTag,
+  coachDayOf,
+  daysBetween,
+  fullName,
+  isWithheld,
+  type CoachDay,
+} from '../../core/coach-day/coach-day.models';
 import { dayInZone, houseDay } from '../../core/i18n/house-dates';
 import { initialsOf } from '../../shell/initials';
 import { money, sessionsLeft } from '../clients/client-service.models';
@@ -24,6 +32,9 @@ import {
   spokenMark,
   type RecordKind,
 } from '../training/record-marks';
+
+// Moved to core for the coach's day store (UI plan R9.2a); exported here again so no import changes.
+export { daysBetween };
 
 /**
  * Coach Today (C1) in coach words: the server's queue, This month, the plans ending soon or ended
@@ -179,6 +190,11 @@ export interface CoachToday {
   /** Distinct clients with anything in the queue. */
   needsCount: number;
   /**
+   * What the coach's dock shows of this answer (UI plan R9.2a): the count above, the queue's first row and the
+   * check-ins waiting for review, which Today hands the coach's day store as it draws them.
+   */
+  day: CoachDay;
+  /**
    * The clients waiting for a coach, longest waiting first, as the server ordered them (notes plan N9d1b): the
    * owner's alone, empty for a coach and while nobody waits.
    */
@@ -211,17 +227,18 @@ export interface ActivityRecord {
 }
 
 const MAX_RECORDS = 2;
-const NEW_CLIENT_DAYS = 14;
 
 export function mapCoachToday(view: CoachTodayView, context: CoachTodayContext): CoachToday {
   const attention = view.attention.map((item) => attentionRow(item, view.today, context));
   const clientCount = Number(view.clientCount);
+  const day = coachDayOf(view);
   return {
     today: view.today,
     dateLabel: formatDate(view.today, 'EEEE d MMMM', context.locale),
     partOfDay: partOfDay(context.now, view.timeZoneId),
     clientCount,
-    needsCount: new Set(attention.map((row) => row.clientId)).size,
+    needsCount: day.needsCount,
+    day,
     waiting: (view.waitingForCoach ?? []).map((item) => waitingRow(item, view, context.locale)),
     attention,
     month: thisMonth(view.month, clientCount, context.locale),
@@ -469,25 +486,6 @@ function isWaiting(client: CoachClientRef): boolean {
 }
 
 /**
- * The kinds whose place is the client's private side (C8, notes plan N9d1a): their check-ins and their training. The
- * server sends an Owner the first three for a client they do not coach, with what would open them withheld, and the
- * other three only for the clients they coach; any of them reaching such a client opens the client's page instead.
- */
-const PRIVATE_KINDS: ReadonlySet<CoachAttentionKind> = new Set<CoachAttentionKind>([
-  'CheckInToReview',
-  'MissedSessions',
-  'CheckInOverdue',
-  'WeekNotShared',
-  'NoProgram',
-  'WeightsToApply',
-]);
-
-/** An item the caller cannot act on: about a client they do not coach, and of a private kind (notes plan N9d1a). */
-function isWithheld(item: CoachAttentionItemView): boolean {
-  return item.client.mayCoach === false && PRIVATE_KINDS.has(item.kind);
-}
-
-/**
  * Who deals with a withheld item: the client's coach by name, or, for a client waiting for a coach, whoever the owner
  * gives them (notes plan N9d2). Several check-ins are "them", in the client page's words (`whoActs`).
  */
@@ -559,6 +557,7 @@ function phrasedRow(
     coach: coachOf(client, context),
     waiting: isWaiting(client),
     withheld: false,
+    tag: attentionTag(item, today),
   };
   const forWhom = $localize`for ${name}:name:`;
   // Where the item is handled, which the Clients table's tag for it opens too.
@@ -584,7 +583,6 @@ function phrasedRow(
           count > 1 && item.newestAt
             ? $localize`The newest came ${ago(item.newestAt, context)}:newest:, the first ${ago(item.since, context)}:first:`
             : $localize`Sent ${ago(item.since, context)}:ago:`,
-        tag: $localize`Check-in`,
         tone: 'review',
         // One waiting opens straight at its review; several open the client's list of check-ins.
         action: go($localize`Review`),
@@ -600,7 +598,6 @@ function phrasedRow(
           count > 1
             ? $localize`The first came ${ago(item.since, context)}:ago:`
             : $localize`Sent ${ago(item.since, context)}:ago:`,
-        tag: $localize`Message`,
         tone: 'message',
         action: go($localize`Reply`),
       };
@@ -609,7 +606,6 @@ function phrasedRow(
         ...base,
         heading: $localize`${name}:name: asked to renew`,
         detail: $localize`Plan ended ${date(item.date)}:date:`,
-        tag: $localize`Renewal`,
         tone: 'renew',
         action: go($localize`Renew plan`),
       };
@@ -623,7 +619,6 @@ function phrasedRow(
           count > 0
             ? $localize`Paid until ${date(item.date)}:date: · The renewal isn't paid yet`
             : withSessionsLeft(item, $localize`Last day ${date(item.date)}:date:`),
-        tag: $localize`Ending soon`,
         tone: 'ending',
         action: go(count > 0 && item.subjectId ? $localize`Record payment` : $localize`Renew plan`),
       };
@@ -636,7 +631,6 @@ function phrasedRow(
           count > 0
             ? $localize`Last day ${date(item.date)}:date: · The next pack isn’t paid yet`
             : $localize`Last day ${date(item.date)}:date:`,
-        tag: $localize`Sessions`,
         tone: 'ending',
         action: go(count > 0 && item.subjectId ? $localize`Record payment` : $localize`Renew pack`),
       };
@@ -654,7 +648,6 @@ function phrasedRow(
               : startsIn > 1
                 ? $localize`It starts ${date(item.date)}:date:`
                 : $localize`It started ${date(item.date)}:date:`,
-        tag: $localize`Program`,
         tone: 'share',
         action: go($localize`Share week`),
       };
@@ -669,7 +662,6 @@ function phrasedRow(
           : isWithheld(item)
             ? ''
             : $localize`No workout logged yet`,
-        tag: $localize`Missed`,
         tone: 'missed',
         action: go($localize`See training`),
       };
@@ -683,7 +675,6 @@ function phrasedRow(
             ? $localize`${name}:name: has ${count}:count: check-ins overdue`
             : $localize`${name}:name:'s check-in is overdue`,
         detail: overdueDetail(count, date(item.date)),
-        tag: $localize`Overdue`,
         tone: 'missed',
         action: item.canMessage
           ? {
@@ -701,25 +692,21 @@ function phrasedRow(
         ...base,
         heading: $localize`${name}:name: joined`,
         detail: joinedDetail(item.date, today, context.locale),
-        tag: $localize`New`,
         tone: 'new',
         // Opens the client's Service & access with Start a plan already open.
         action: go($localize`Start a plan`),
       };
-    case 'NoProgram': {
-      const isNew = item.date !== null && -daysBetween(today, item.date) < NEW_CLIENT_DAYS;
+    case 'NoProgram':
       return {
         ...base,
         heading: item.subjectId
           ? $localize`${name}:name: has no program running`
           : $localize`${name}:name: has no program yet`,
         detail: $localize`Joined ${date(item.date)}:date:`,
-        tag: isNew ? $localize`New` : $localize`Program`,
         tone: 'new',
         // Opens the client's Training with the Assign program sheet already open (R3.4a).
         action: go($localize`Assign program`),
       };
-    }
     case 'WeightsToApply':
       // The coach's weekly homework (notes plan N6d, decision 21): the weights the client's Training tab lists
       // under Weights to apply, which the action opens; nothing is applied from here.
@@ -733,7 +720,6 @@ function phrasedRow(
             ? $localize`${name}:name: has ${count}:count: weights to apply`
             : $localize`${name}:name: has a weight to apply`,
         detail: weightsDetail(today, item.date, context.locale),
-        tag: $localize`Weights`,
         tone: 'share',
         action: go($localize`Review weights`),
       };
@@ -915,16 +901,6 @@ function endsHeading(name: string, inDays: number, date: string): string {
   if (inDays <= 0) return $localize`${name}:name:'s plan ends today`;
   if (inDays === 1) return $localize`${name}:name:'s plan ends tomorrow`;
   return $localize`${name}:name:'s plan ends ${date}:date:`;
-}
-
-function fullName(client: CoachClientRef): string {
-  return `${client.firstName} ${client.lastName}`.trim();
-}
-
-/** Whole days from one workspace date to another; both are calendar dates, so no clock is read. */
-export function daysBetween(from: string, to: string | null): number {
-  if (!to) return 0;
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
 /** Elapsed time in the reader's language: "just now", "35 minutes ago", "yesterday". */

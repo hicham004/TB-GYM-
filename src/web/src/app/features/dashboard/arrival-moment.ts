@@ -12,14 +12,13 @@ import type { ActivityRow } from './coach-today.models';
 
 /** The row of the motion plan this moment belongs to, so `tb-motion-off = W6` turns it off alone. */
 export const ARRIVAL_MOMENT = 'W6';
-/** The re-read's beat while the tab is in view and the coach is around. */
-export const POLL_MS = 4000;
-/** The beat after fifteen minutes without input or a message: this is the heaviest overview read. */
-export const IDLE_POLL_MS = 60_000;
-/** The beat after a read failed, so a server that is down is not hammered. */
-export const FAILED_POLL_MS = 15_000;
-/** How long without input or a realtime bump counts as idle. */
-export const IDLE_AFTER_MS = 15 * 60_000;
+// The re-read's beats, moved to core for the coach's day store (UI plan R9.2a) and exported here again.
+export {
+  FAILED_POLL_MS,
+  IDLE_AFTER_MS,
+  IDLE_POLL_MS,
+  POLL_MS,
+} from '../../core/coach-day/coach-day.models';
 /** The strip stays this long unless it is clicked or dismissed. */
 export const STRIP_MS = 60_000;
 /** A workout older than this when first seen is not "just now" (a newly assigned client's week). */

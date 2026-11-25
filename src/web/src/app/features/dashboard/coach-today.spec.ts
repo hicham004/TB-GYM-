@@ -8,6 +8,8 @@ import { ApiClient } from '../../core/api/api-client';
 import type { CoachClientDetails } from '../../core/api/api.models';
 import type { CoachTodayView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import { coachDayOf } from '../../core/coach-day/coach-day.models';
+import { CoachDayStore } from '../../core/coach-day/coach-day.store';
 import { MessagingRealtimeService } from '../../core/messaging/messaging-realtime.service';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -968,6 +970,94 @@ describe('CoachToday', () => {
     expect(host.querySelector('li.need')).toBeNull();
   });
 
+  /** UI plan R9.2a: Today hands the coach's day store what it drew, and the store reads nothing while it is the page. */
+  describe('hands its day to the coach’s day store (R9.2a)', () => {
+    it('hands over what it drew, in the frame it is drawn', async () => {
+      const reply = new Subject<CoachTodayView>();
+      const { fixture, host } = await render(() => reply);
+      const days = TestBed.inject(CoachDayStore);
+      expect(days.day()).toBeNull();
+      expect(days.status()).toBe('idle');
+
+      reply.next(coachTodayView());
+      reply.complete();
+      for (let turn = 0; turn < 4; turn++) await Promise.resolve();
+      // The answer is in, nothing drawn yet: nor is anything handed over.
+      expect(host.querySelector('.needs')).toBeNull();
+      expect(days.day()).toBeNull();
+
+      fixture.detectChanges();
+      expect(squash(host.querySelector('.needs')?.textContent)).toContain(
+        '7 clients have something for you',
+      );
+      expect(host.querySelector('li.need')?.textContent).toContain('Maya Fakhoury');
+      expect(days.status()).toBe('known');
+      expect(days.day()).toEqual(coachDayOf(coachTodayView()));
+      expect(days.day()?.needsCount).toBe(7);
+      expect(days.day()?.next?.name).toBe('Maya Fakhoury');
+    });
+
+    it('hands nothing over while it first reads, says the day is not known when the read fails, and hands over Try again', async () => {
+      const pending = new Subject<CoachTodayView>();
+      let attempt = 0;
+      const { fixture, host, api } = await render(() =>
+        ++attempt === 1 ? pending : of(coachOwnTodayView()),
+      );
+      const days = TestBed.inject(CoachDayStore);
+      expect(days.status()).toBe('idle');
+
+      pending.error(new HttpErrorResponse({ status: 503 }));
+      await settle(fixture);
+      expect(days.day()).toBeNull();
+      expect(days.status()).toBe('failed');
+
+      press(host, 'Try again');
+      await settle(fixture);
+      expect(days.status()).toBe('known');
+      expect(days.day()?.needsCount).toBe(1);
+      expect(days.day()?.checkInsToReview).toBe(1);
+      // Today read twice; the store, asked by nothing, read nothing.
+      expect(api.getCoachToday).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the store its day while a new Today reads, then hands over what that one draws', async () => {
+      const { fixture, api } = await render();
+      const days = TestBed.inject(CoachDayStore);
+      expect(days.day()?.needsCount).toBe(7);
+      fixture.destroy();
+      expect(days.day()?.needsCount).toBe(7);
+
+      const pending = new Subject<CoachTodayView>();
+      api.getCoachToday.mockImplementation(() => pending);
+      const again = TestBed.createComponent(CoachToday);
+      await settle(again);
+      expect(again.nativeElement.querySelector('app-skeleton')).not.toBeNull();
+      expect(days.day()?.needsCount).toBe(7);
+
+      pending.next(coachOwnTodayView());
+      pending.complete();
+      await settle(again);
+      expect(days.day()?.needsCount).toBe(1);
+    });
+
+    it('is forgotten with the workspace it was read in', async () => {
+      const { fixture, api, tenant } = await render();
+      const days = TestBed.inject(CoachDayStore);
+      expect(days.day()?.needsCount).toBe(7);
+      const pending = new Subject<CoachTodayView>();
+      api.getCoachToday.mockImplementation(() => pending);
+
+      tenant.set('tenant-2');
+      await settle(fixture);
+      expect(days.day()).toBeNull();
+      pending.next(coachTodayView({ attention: [] }));
+      pending.complete();
+      await settle(fixture);
+      expect(days.day()?.needsCount).toBe(0);
+      expect(days.day()?.next).toBeNull();
+    });
+  });
+
   /**
    * Coach Today hears the phone (motion plan W6): a quiet re-read every 4 s while the tab is in
    * view, a workout a client just finished as a strip under the greeting and a highlighted row in
@@ -1124,6 +1214,30 @@ describe('CoachToday', () => {
       await pass(fixture, 1);
       expect(api.getCoachToday).toHaveBeenCalledTimes(4);
       expect(host.querySelector('.live-dot')).not.toBeNull();
+    });
+
+    it('hands each quiet read to the coach’s day store, which keeps its day over a failed one (R9.2a)', async () => {
+      let reads = 0;
+      const { fixture, api } = await render(() =>
+        ++reads === 3
+          ? throwError(() => new HttpErrorResponse({ status: 503 }))
+          : reads === 2
+            ? of(coachOwnTodayView())
+            : of(coachTodayView()),
+      );
+      const days = TestBed.inject(CoachDayStore);
+      expect(days.day()?.needsCount).toBe(7);
+
+      await listen(fixture);
+      expect(days.day()?.needsCount).toBe(1);
+      await pass(fixture, 4000);
+      expect(api.getCoachToday).toHaveBeenCalledTimes(3);
+      expect(days.status()).toBe('known');
+      expect(days.day()?.needsCount).toBe(1);
+      await pass(fixture, 15_000);
+      expect(days.day()?.needsCount).toBe(7);
+      // Every read was Today's own: the store reads nothing while Today is the page.
+      expect(api.getCoachToday).toHaveBeenCalledTimes(4);
     });
 
     it('stops reading while the tab is hidden, and reads at once when it is back', async () => {

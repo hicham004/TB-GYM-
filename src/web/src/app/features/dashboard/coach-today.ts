@@ -20,6 +20,7 @@ import { apiErrorMessage } from '../../core/api/api-error';
 import type { CoachClientDetails } from '../../core/api/api.models';
 import type { CoachTodayView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import { CoachDayStore } from '../../core/coach-day/coach-day.store';
 import { MessagingRealtimeService } from '../../core/messaging/messaging-realtime.service';
 import { Motion, type Stop } from '../../core/motion/motion';
 import { EmailDelivery } from '../../core/system/email-delivery';
@@ -115,6 +116,7 @@ export class CoachToday {
   private readonly toast = inject(UiToast);
   private readonly realtime = inject(MessagingRealtimeService);
   private readonly motion = inject(Motion);
+  private readonly days = inject(CoachDayStore);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
@@ -216,6 +218,14 @@ export class CoachToday {
     effect(() => {
       this.scope.epoch();
       if (this.tenants.selectedTenantId()) void this.load();
+    });
+    // Today hands the coach's day store what it drew, in the frame it is drawn, so the dock's plate and the page
+    // cannot differ (UI plan R9.2a). While Today reads again the store keeps the day it has; a failed read with a
+    // view still drawn keeps that view, and only Today's failure with nothing drawn makes the day not known.
+    effect(() => {
+      const view = this.today();
+      if (view !== null) this.days.fromToday(view.day);
+      else if (this.failed()) this.days.todayCouldNotRead();
     });
     // The greeting takes focus on arrival, so a screen reader starts at the top of Today.
     afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }));
