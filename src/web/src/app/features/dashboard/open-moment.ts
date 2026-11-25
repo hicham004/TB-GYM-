@@ -39,8 +39,12 @@ const REVEAL_PROPERTIES = [
  * renewal card and the waiting shape share `.today-card`.
  */
 export const DAY_CARD = '[data-day-card]';
-/** The dock's plate where it opens the workout (START, CONTINUE); elsewhere it leads to Today. */
-export const PLATE_TO_PLAYER = 'app-today-plate a.plate[href^="/training/today"]';
+/**
+ * The dock's plate where it opens the workout (START, CONTINUE); elsewhere it leads to Today. During a
+ * rest it opens the player by a plain link, on Today too (UI plan R7.3), so it is not one of these.
+ */
+export const PLATE_TO_PLAYER =
+  'app-today-plate a.plate[href^="/training/today"]:not([data-look="resting"])';
 /** The links that open the player: the card's own, and the plate. */
 const PLAYER_LINKS = `${DAY_CARD} a.today-open[href], ${DAY_CARD} a.today-action[href], ${PLATE_TO_PLAYER}`;
 

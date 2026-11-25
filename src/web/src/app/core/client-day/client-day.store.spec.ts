@@ -510,4 +510,44 @@ describe('ClientDayStore, for the plate’s moves', () => {
     expect(store.lastDrawn()).toBeNull();
     expect(store.takeFinished('2026-11-24')).toBe(false);
   });
+
+  /** UI plan R7.3: the rest's end time, kept for the dock in memory only. */
+  it('keeps the rest the clock tells it, in memory only, and forgets it with the space or the session', () => {
+    const { store, tenant, context } = setup(() => of(restDay()));
+    const rest = {
+      endsAt: Date.now() + 60_000,
+      total: 60,
+      sessionId: 'session-1',
+      name: 'Upper A',
+      exercise: 'exercise-performance-1',
+    };
+    sessionStorage.clear();
+    localStorage.clear();
+    store.resting(rest);
+    expect(store.rest()).toEqual(rest);
+    expect(sessionStorage.length + localStorage.length).toBe(0);
+    store.resting(null);
+    expect(store.rest()).toBeNull();
+
+    // A move between days or a write elsewhere leaves a running rest alone.
+    store.resting(rest);
+    store.changed();
+    store.fromPlayer(word({ status: 'Completed' }));
+    expect(store.rest()).toEqual(rest);
+
+    tenant.set('tenant-2');
+    TestBed.tick();
+    expect(store.rest()).toBeNull();
+
+    store.resting(rest);
+    context.invalidate();
+    TestBed.tick();
+    expect(store.rest()).toBeNull();
+
+    // A rest told with no space open is dropped.
+    tenant.set(null);
+    TestBed.tick();
+    store.resting(rest);
+    expect(store.rest()).toBeNull();
+  });
 });

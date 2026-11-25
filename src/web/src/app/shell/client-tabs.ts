@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   linkedSignal,
@@ -28,10 +29,16 @@ import {
   type PlateArrival,
   plateForm,
   plateOf,
+  type PlateRestLeft,
   type PlateView,
   RIM_WORDS,
   TodayPlate,
 } from './today-plate';
+
+/** How long the dock's hidden "Rest is over" stays, as the card's does in the player (R7.3). */
+const REST_OVER_SAID_MS = 6_000;
+/** Past a second's edge, so a tick never lands a hair early and draws the same second twice. */
+const TICK_SLACK_MS = 15;
 
 /**
  * The Messages place (UI plan R7.1c, §5 M0 "The coach's place"): the coach where the client has one
@@ -146,8 +153,36 @@ export class ClientTabs {
   private readonly shownDay = computed(() =>
     !this.returning() && this.days.status() === 'known' ? this.days.day() : null,
   );
-  /** The plate's look, name and address, from the day's store, on Today or off it (§5 M0, "Its looks"). */
-  protected readonly plate = computed(() => plateOf(this.shownDay(), this.todayIsThePage()));
+  /**
+   * The dock's own tick for a rest (UI plan R7.3, §5 M0 "The rest on the plate"): it counts down from the
+   * end time the rest's clock gave the day's store, so neither the dock nor the store imports the clock.
+   */
+  private readonly restTick = signal(0);
+  /** Whole seconds left of the rest, rounded up as the card's are; 0 when none counts. */
+  private readonly restLeft = computed(() => {
+    this.restTick();
+    const rest = this.days.rest();
+    return rest === null ? 0 : Math.max(0, Math.ceil((rest.endsAt - Date.now()) / 1000));
+  });
+  private readonly restRunning = computed(() => this.restLeft() > 0);
+  /** The rest's seconds left of its length, for the plate's ring and time while it counts. */
+  protected readonly plateRest = computed<PlateRestLeft | null>(() => {
+    const rest = this.days.rest();
+    const left = this.restLeft();
+    return rest === null || left === 0 ? null : { left, total: rest.total };
+  });
+  /** "Rest is over", for a screen reader, when a rest this dock saw counting runs out; never in the player. */
+  protected readonly restSaid = signal('');
+  /** The end time of the rest this dock saw counting: one it never saw count is not said. */
+  private restSeen: number | null = null;
+  private restSaidTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * The plate's look, name and address, from the day's store, on Today or off it (§5 M0, "Its looks"); a
+   * rest still counting comes first (R7.3), and at zero the begun workout's look is back.
+   */
+  protected readonly plate = computed(() =>
+    plateOf(this.shownDay(), this.todayIsThePage(), this.restRunning() ? this.days.rest() : null),
+  );
   /**
    * How the look arrives in the frame it is first known again after the player (§5 M0, "Motion"), and
    * null in every other frame. The player's word that this workout finished is taken by that look,
@@ -241,6 +276,56 @@ export class ClientTabs {
   });
 
   constructor() {
+    // The dock's tick while a rest counts (R7.3): just past each second's edge of the time left, and at
+    // once when the app is shown again, since a hidden page's timers sleep.
+    effect((onCleanup) => {
+      this.restTick();
+      const rest = this.days.rest();
+      if (rest === null) return;
+      const left = rest.endsAt - Date.now();
+      if (left <= 0) return;
+      const timer = setTimeout(
+        () => this.restTick.update((tick) => tick + 1),
+        (left % 1000 || 1000) + TICK_SLACK_MS,
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+    const document = inject(DOCUMENT);
+    const shown = () => {
+      if (document.visibilityState === 'visible') this.restTick.update((tick) => tick + 1);
+    };
+    document.addEventListener('visibilitychange', shown);
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', shown);
+      if (this.restSaidTimer !== null) clearTimeout(this.restSaidTimer);
+    });
+    // "Rest is over" is said here once, for a rest this dock saw counting that ran out: the clock keeps
+    // the rest in the store through its six seconds, so a stop (null before zero) says nothing, and a
+    // dock drawn after the end (the client left the player inside the six seconds) never saw it count.
+    effect(() => {
+      const rest = this.days.rest();
+      const left = this.restLeft();
+      untracked(() => {
+        if (rest === null) {
+          this.restSeen = null;
+          return;
+        }
+        if (left > 0) {
+          this.restSeen = rest.endsAt;
+          return;
+        }
+        if (this.restSeen !== rest.endsAt) return;
+        this.restSeen = null;
+        this.restSaid.set(
+          $localize`:The client dock's hidden line when a rest between sets ends:Rest is over.`,
+        );
+        if (this.restSaidTimer !== null) clearTimeout(this.restSaidTimer);
+        this.restSaidTimer = setTimeout(() => {
+          this.restSaidTimer = null;
+          this.restSaid.set('');
+        }, REST_OVER_SAID_MS);
+      });
+    });
     // The plate's count of the workout's sets, kept in the store for the arc's next arrival (R7.2c):
     // the arrival is decided first, so it grows from the count drawn before, never the one it draws.
     effect(() => {

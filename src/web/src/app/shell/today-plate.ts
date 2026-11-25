@@ -10,15 +10,21 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import type { KeptDay } from '../core/client-day/client-day.store';
+import type { KeptDay, PlateRest } from '../core/client-day/client-day.store';
 import { rowSwitchedOff } from '../core/motion/motion-switch';
 
 /**
  * The plate's looks (UI plan R7.2b, §5 M0 "Its looks"): START, TODAY and CONTINUE on the accent disc,
  * the finished tick on the night disc, the quiet dashed plate, and the bare plate while the day is not
- * known.
+ * known. Since R7.3 also the rest's time left, on the accent disc, while a rest runs off the player.
  */
-export type PlateLook = 'start' | 'today' | 'continue' | 'done' | 'quiet' | 'bare';
+export type PlateLook = 'start' | 'today' | 'continue' | 'done' | 'quiet' | 'bare' | 'resting';
+
+/** The rest's seconds left of its whole length, as the dock counts them on its own tick (R7.3). */
+export interface PlateRestLeft {
+  readonly left: number;
+  readonly total: number;
+}
 
 /** The rim's word, by key; the words themselves are `RIM_WORDS`. */
 export type RimWord = 'start' | 'today' | 'continue';
@@ -35,6 +41,8 @@ export interface PlateView {
   /** Today (`/`), or the workout's address on Today for START and CONTINUE. */
   readonly link: '/' | '/training/today';
   readonly sessionId: string | null;
+  /** The exercise the player opens on: during a rest, the one it was left on (R7.3). */
+  readonly exercise: string | null;
   /** `aria-current="page"`: the plate leads to Today and Today is the page. */
   readonly current: boolean;
 }
@@ -46,8 +54,11 @@ export const RIM_WORDS: Readonly<Record<RimWord, string>> = {
   continue: $localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Continue`,
 };
 
-/** The plate drawn flat: its label, like any place's (hidden from screen readers; the link is named). */
-const FLAT_LABELS: Readonly<Record<PlateLook, string>> = {
+/**
+ * The plate drawn flat: its label, like any place's (hidden from screen readers; the link is named).
+ * While a rest runs the label is its time left instead (R7.3).
+ */
+const FLAT_LABELS: Readonly<Record<Exclude<PlateLook, 'resting'>, string>> = {
   start: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Start`,
   today: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Today`,
   continue: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Continue`,
@@ -136,9 +147,27 @@ const OWN_WORKOUT_NAME = 'Workout';
 /**
  * The plate as the day stands (§5 M0, "Its looks"), in the card's own order of precedence. `day` is null
  * while it is not known (the bare plate). On Today START and CONTINUE open the workout's address; every
- * other look, and every look on another page, leads to Today.
+ * other look, and every look on another page, leads to Today. A rest still counting (`rest`, R7.3) comes
+ * first, on every page: its look opens the player on the exercise it was left on, and its name holds no
+ * seconds, so it never changes while the rest counts.
  */
-export function plateOf(day: KeptDay | null, todayIsThePage: boolean): PlateView {
+export function plateOf(
+  day: KeptDay | null,
+  todayIsThePage: boolean,
+  rest: PlateRest | null = null,
+): PlateView {
+  if (rest !== null) {
+    return {
+      look: 'resting',
+      word: null,
+      arc: null,
+      name: $localize`:The client dock's plate while a rest between sets counts; no seconds in it:Continue workout: ${rest.name}:name:, resting`,
+      link: '/training/today',
+      sessionId: rest.sessionId,
+      exercise: rest.exercise,
+      current: false,
+    };
+  }
   const toToday = (look: PlateLook, word: RimWord | null, name: string, arc: PlateView['arc']) => ({
     look,
     word,
@@ -146,6 +175,7 @@ export function plateOf(day: KeptDay | null, todayIsThePage: boolean): PlateView
     name,
     link: '/' as const,
     sessionId: null,
+    exercise: null,
     current: todayIsThePage,
   });
   const today = $localize`:The client dock's Today plate, named for where it leads:Today`;
@@ -161,6 +191,7 @@ export function plateOf(day: KeptDay | null, todayIsThePage: boolean): PlateView
             name: $localize`:The client dock's plate opening today's workout:Start workout: ${name}:name:`,
             link: '/training/today',
             sessionId: day.sessionId,
+            exercise: null,
             current: false,
           }
         : toToday(
@@ -192,6 +223,7 @@ export function plateOf(day: KeptDay | null, todayIsThePage: boolean): PlateView
         name: continueName(name, own, arc),
         link: '/training/today',
         sessionId: day.sessionId,
+        exercise: null,
         current: false,
       };
     }
@@ -226,6 +258,14 @@ function continueName(name: string, own: boolean, arc: PlateView['arc']): string
 
 /** The sets arc's circumference at radius 40.5, in the plate's units. */
 export const ARC_LENGTH = 254.47;
+/** The rest's ring's circumference at radius 36, in the plate's units (R7.3). */
+export const REST_RING = 226.19;
+
+/** "1:05": the rest's time left, as the card writes it. */
+export function restClock(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
 
 /** The plate's moves (§5 M0, "Motion"), so `tb-motion-off = R7.2` turns them off alone. */
 export const PLATE_MOVES = 'R7.2';
@@ -273,7 +313,8 @@ let nextRim = 0;
  * where the dock has room and flat elsewhere, each with its name for a screen reader. A picture with
  * inputs and no reads of its own: the dock gives it its look from the day's store. The look, the name
  * and the address are held while the plate is pressed or holds focus, so a tap never lands on a
- * changed link.
+ * changed link; the resting look is the one not held (R7.3): its time keeps counting, and at zero
+ * the begun workout's look comes back.
  */
 @Component({
   selector: 'app-today-plate',
@@ -289,22 +330,38 @@ export class TodayPlate {
   readonly flatOnly = input(false);
   /** The look's arrival after the workout player closes, for the frame it is first known (R7.2c). */
   readonly arrival = input<PlateArrival | null>(null);
+  /** A rest's seconds left of its length while the resting look shows, from the dock's own tick (R7.3). */
+  readonly rest = input<PlateRestLeft | null>(null);
 
   /** The rim's path: one id a plate, as the text on it refers to it. */
   protected readonly rimId = `tb-plate-rim-${++nextRim}`;
   protected readonly words = RIM_WORDS;
-  protected readonly labels = FLAT_LABELS;
   protected readonly arcLength = ARC_LENGTH;
+  protected readonly restRing = REST_RING;
+  /** The time left, tabular, hidden from screen readers like the rest of the picture. */
+  protected readonly restTime = computed(() => restClock(this.rest()?.left ?? 0));
+  /** The rest's ring: whole at the start, drained as it counts, stepping once a second. */
+  protected readonly restOffset = computed(() => {
+    const rest = this.rest();
+    if (rest === null || !(rest.total > 0)) return REST_RING;
+    const left = Math.max(0, Math.min(rest.left, rest.total));
+    return Math.round(REST_RING * (1 - left / rest.total) * 100) / 100;
+  });
   /** The moves' class, left off when `tb-motion-off` names R7.2; the stylesheet asks the rest. */
   protected readonly moves = !rowSwitchedOff(inject(DOCUMENT).defaultView, PLATE_MOVES);
 
   private readonly held = signal<PlateView | null>(null);
   private pressed = false;
   private focused = false;
-  protected readonly shown = computed(() => this.held() ?? this.plate());
+  /** What is held under a press or focus, except a rest: its look comes and goes as the rest does. */
+  protected readonly shown = computed(() => {
+    const live = this.plate();
+    const held = this.held();
+    return held === null || live.look === 'resting' || held.look === 'resting' ? live : held;
+  });
   protected readonly accent = computed(() => {
     const look = this.shown().look;
-    return look === 'start' || look === 'today' || look === 'continue';
+    return look === 'start' || look === 'today' || look === 'continue' || look === 'resting';
   });
   /**
    * The picture, drawn afresh only when what it shows changes, so each move plays once, in the frame
@@ -343,6 +400,11 @@ export class TodayPlate {
     const word = this.words[view.word];
     return { head: word.slice(0, -1), last: word.slice(-1) };
   });
+
+  /** The flat plate's label: the look's word, or the time left while a rest counts (R7.3). */
+  protected flatLabel(look: PlateLook): string {
+    return look === 'resting' ? this.restTime() : FLAT_LABELS[look];
+  }
 
   /** The picture's move while it plays; still once it has ended. */
   protected moveOf(picture: PlatePicture): PlateMove {

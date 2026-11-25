@@ -184,6 +184,12 @@
     .plate.moves .m-sweep .p-arc {
       animation: tb-plate-sweep 600ms var(--tb-ease) backwards;
     }
+
+    // A rest's ring drains on between the dock's ticks (R7.3); with reduced motion it steps, as the
+    // rest card's does.
+    .plate.moves .p-drain {
+      transition: stroke-dashoffset 1s linear;
+    }
   }
 
   @keyframes tb-plate-fade {
@@ -264,6 +270,22 @@
   stroke-linecap: round;
 }
 
+// A rest off the player (R7.3): the ring at radius 36, 6 wide, and the time at 20 units, weight 600,
+// its baseline at 51, all in the accent's ink; tabular, so the digits never shift as they count.
+.p-rest {
+  stroke-width: 6;
+}
+
+.p-time {
+  fill: var(--tb-on-accent);
+  font: var(--font-weight-strong) 20px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.plate[data-look='resting'] .label {
+  font-variant-numeric: tabular-nums;
+}
+
 // The finished plate: the night tone, never the brand's.
 .p-done {
   fill: var(--tb-night);
@@ -337,6 +359,7 @@
 
   .p-word,
   .p-word.p-mute,
+  .p-time,
   .p-hub {
     fill: CanvasText;
   }

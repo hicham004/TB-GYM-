@@ -803,7 +803,14 @@ listens on the document while Today is on screen, so START and CONTINUE grow the
 dock holds no reveal code. The plate's moves (the press, a new look fading in, and after the player the
 tick drawn with one turn or the arc grown from the last count drawn) are its own stylesheet behind
 `tb-motion-off = R7.2`; a dock drawn as the player closes keeps the plate bare until the store's next answer,
-and the store keeps, in memory only, the player's word that a workout finished and the last count drawn. Today reads training,
+and the store keeps, in memory only, the player's word that a workout finished and the last count drawn. Since R7.3
+the rest between sets outlives the player: `RestClock` (`features/training/rest-clock.ts`, provided in root
+but imported only by the player and its card, so it loads with the player's chunk) holds the end time, the
+end's buzz, tone and "Rest is over", a wake lock while no card is on screen, and stops on Finish, Discard,
+Skip, a space switch, a sign-out or an ended session. It tells `ClientDayStore` the end time, the length,
+the workout and the exercise (`rest`, in memory only); the dock counts down from it on a tick of its own,
+draws the plate's resting look (a plain link to the player on the exercise left on) and says "Rest is over"
+in a hidden line of its own, so neither the dock nor the store imports the clock. Today reads training,
 nutrition, check-ins and the latest conversation independently, each with its own retry and tenant
 scope. No schema, write contract or invariant changed.
 

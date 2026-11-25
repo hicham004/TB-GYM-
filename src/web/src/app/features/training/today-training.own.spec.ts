@@ -6,6 +6,7 @@ import { config, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
+import { ClientDayStore } from '../../core/client-day/client-day.store';
 import type {
   ClientTrainingDayResult,
   ClientTrainingUpcomingView,
@@ -56,6 +57,7 @@ import { ShareCardMaker } from '../share-cards/share-card-maker';
 import { ExercisePoolApi } from './exercise-pool-api';
 import { OwnExerciseApi } from './own-exercise-api';
 import { OwnWorkoutApi } from './own-workout-api';
+import { RestClock } from './rest-clock';
 import { TodayTraining } from './today-training';
 
 /** Goblet squat last time, on Tue 10 Nov: 24 kg × 10, then 24 kg × 8. */
@@ -1450,6 +1452,29 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       expect(own.discard).not.toHaveBeenCalled();
       expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Goblet squat']);
+    });
+
+    it('stops a rest still running, with no word (UI plan R7.3)', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, host } = await render({
+          today: ownDay(gobletWorkout({ exercises: [] })),
+        });
+        const rests = TestBed.inject(RestClock);
+        rests.start(90, { sessionId: 'session-1', name: 'Lower A', exercise: null });
+        await settle(fixture);
+
+        press(host, 'Discard workout');
+        await settle(fixture);
+        press(dialog()!, 'Discard workout');
+        await settle(fixture);
+
+        expect(rests.remaining()).toBe(0);
+        expect(rests.over()).toBe(false);
+        expect(TestBed.inject(ClientDayStore).rest()).toBeNull();
+      } finally {
+        navigate.mockRestore();
+      }
     });
 
     it('discards an empty workout from the button where Finish was: nothing in it is kept', async () => {

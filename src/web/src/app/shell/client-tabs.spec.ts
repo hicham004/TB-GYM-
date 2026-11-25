@@ -3,7 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../core/access/client-access.store';
-import { ClientDayStore, type KeptDay } from '../core/client-day/client-day.store';
+import { ClientDayStore, type KeptDay, type PlateRest } from '../core/client-day/client-day.store';
 import { ClientCoachStore } from '../core/client-self/client-coach.store';
 import { ClientSelfStore } from '../core/client-self/client-self.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
@@ -867,5 +867,133 @@ describe('the plate after the player', () => {
     const calls = day.drew.mock.calls.length;
     await know(keptDay({ kind: 'rest-day', sessionId: null, name: null }));
     expect(day.drew).toHaveBeenCalledTimes(calls);
+  });
+});
+
+/** UI plan R7.3, §5 M0 "The rest on the plate": the dock's own tick from the store's end time, and its line. */
+describe('the plate during a rest', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  /** A rest of `total` seconds ending `endsIn` seconds from now, as the rest's clock tells the store. */
+  const restOf = (total: number, endsIn = total): PlateRest => ({
+    endsAt: Date.now() + endsIn * 1000,
+    total,
+    sessionId: 'session-b',
+    name: 'Upper A',
+    exercise: 'exercise-performance-2',
+  });
+  const begun = () => fakeClientDay(keptDay({ kind: 'in-progress', setsLogged: 2 }));
+
+  /** The dock on `url` with a workout begun; timers are faked once it is drawn. */
+  async function dockOn(url: string) {
+    const day = begun();
+    const dock = await render(fakeClientAccess(), 0, url, { day });
+    vi.useFakeTimers();
+    const pass = (milliseconds: number) => {
+      vi.advanceTimersByTime(milliseconds);
+      dock.fixture.detectChanges();
+    };
+    const time = () => dock.host.querySelector('.p-time')?.textContent?.trim() ?? null;
+    const said = () => dock.host.querySelector('[data-rest-said]')?.textContent?.trim() ?? null;
+    return { ...dock, day, pass, time, said };
+  }
+
+  for (const url of ['/training/program', '/nutrition/today', '/progress/dashboard', '/messages']) {
+    it(`counts the time left on ${url} and opens the player where it was left, its name never changing`, async () => {
+      const { fixture, plate, day, pass, time } = await dockOn(url);
+      day.rest.set(restOf(90, 65));
+      fixture.detectChanges();
+
+      expect(plate()?.getAttribute('data-look')).toBe('resting');
+      expect(time()).toBe('1:05');
+      expect(plate()?.getAttribute('href')).toBe(
+        '/training/today?sessionId=session-b&exercise=exercise-performance-2',
+      );
+      expect(plate()?.getAttribute('aria-current')).toBeNull();
+      const names = new Set([plate()?.getAttribute('aria-label')]);
+      for (let second = 0; second < 30; second++) {
+        pass(1_000);
+        names.add(plate()?.getAttribute('aria-label'));
+      }
+      // The dock ticks just past each second's edge.
+      pass(100);
+      expect(time()).toBe('0:35');
+      expect([...names]).toEqual(['Continue workout: Upper A, resting']);
+
+      pass(35_000);
+      // At zero the begun workout's look is back: away from Today it leads to Today.
+      expect(plate()?.getAttribute('data-look')).toBe('today');
+      expect(plate()?.getAttribute('aria-label')).toBe('Today: Upper A, in progress');
+      expect(plate()?.getAttribute('href')).toBe('/');
+      expect(time()).toBeNull();
+    });
+  }
+
+  it('counts on Today too, then shows CONTINUE again', async () => {
+    const { fixture, plate, day, pass, time } = await dockOn('/');
+    day.rest.set(restOf(30, 3));
+    fixture.detectChanges();
+    expect(time()).toBe('0:03');
+    pass(3_100);
+    expect(plate()?.getAttribute('data-look')).toBe('continue');
+    expect(plate()?.getAttribute('href')).toBe('/training/today?sessionId=session-b');
+  });
+
+  it('says "Rest is over" once, from a line in the page before the end, and takes it away after six seconds', async () => {
+    const { fixture, day, pass, said } = await dockOn('/training/program');
+    expect(said()).toBe('');
+    day.rest.set(restOf(20, 2));
+    fixture.detectChanges();
+    expect(said()).toBe('');
+
+    pass(2_100);
+    expect(said()).toBe('Rest is over.');
+    // The clock keeps the rest in the store through its six seconds, then lets it go.
+    pass(3_000);
+    day.rest.set(null);
+    fixture.detectChanges();
+    expect(said()).toBe('Rest is over.');
+    pass(3_000);
+    expect(said()).toBe('');
+  });
+
+  it('says nothing for a rest stopped before its end: a space switch, a sign-out or an ended session', async () => {
+    const { fixture, plate, day, pass, said } = await dockOn('/progress/dashboard');
+    day.rest.set(restOf(20, 5));
+    fixture.detectChanges();
+    pass(2_000);
+
+    day.rest.set(null);
+    fixture.detectChanges();
+    expect(plate()?.getAttribute('data-look')).toBe('today');
+    pass(10_000);
+    expect(said()).toBe('');
+  });
+
+  /** "Rest is over" is said once: the card said it in the player, and the client left inside the six seconds. */
+  it('says nothing for a rest that ran out before this dock was drawn, and shows the begun look', async () => {
+    const { fixture, plate, day, pass, said } = await dockOn('/training/program');
+    day.rest.set(restOf(20, -2));
+    fixture.detectChanges();
+    expect(plate()?.getAttribute('data-look')).toBe('today');
+    pass(4_000);
+    expect(said()).toBe('');
+  });
+
+  it('is right at once when the app is shown again, though the page’s timers slept', async () => {
+    const { fixture, day, time } = await dockOn('/messages');
+    day.rest.set(restOf(90, 60));
+    fixture.detectChanges();
+    expect(time()).toBe('1:00');
+
+    vi.setSystemTime(Date.now() + 40_000);
+    vi.spyOn(Document.prototype, 'visibilityState', 'get').mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    fixture.detectChanges();
+    expect(time()).toBe('0:20');
   });
 });

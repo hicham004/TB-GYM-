@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { KeptDay } from '../core/client-day/client-day.store';
+import type { KeptDay, PlateRest } from '../core/client-day/client-day.store';
 import { keptDay } from '../../testing/client-dock-fakes';
 import { settle } from '../../testing/dom';
 import {
@@ -12,6 +12,7 @@ import {
   plateMoveOf,
   plateOf,
   type PlateView,
+  REST_RING,
   RIM_WORDS,
   rimFits,
   rimLength,
@@ -446,5 +447,115 @@ describe('TodayPlate, its moves', () => {
     group().dispatchEvent(new Event('animationend', { bubbles: true }));
     await settle(fixture);
     expect(move()).toBe('still');
+  });
+});
+
+/** A rest left running on another page, 90 s long, as the day's store keeps it (UI plan R7.3). */
+const REST: PlateRest = {
+  endsAt: 0,
+  total: 90,
+  sessionId: 'session-b',
+  name: 'Upper A',
+  exercise: 'exercise-performance-2',
+};
+
+/** UI plan R7.3, §5 M0 "The rest on the plate". */
+describe('the plate during a rest', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('comes first on every page, whatever the day, and opens the player on the exercise it was left on', () => {
+    for (const row of ROWS) {
+      for (const todayIsThePage of [true, false]) {
+        expect(plateOf(row.kept, todayIsThePage, REST)).toEqual({
+          look: 'resting',
+          word: null,
+          arc: null,
+          name: 'Continue workout: Upper A, resting',
+          link: '/training/today',
+          sessionId: 'session-b',
+          exercise: 'exercise-performance-2',
+          current: false,
+        });
+      }
+    }
+  });
+
+  async function render(left: number) {
+    await TestBed.configureTestingModule({
+      imports: [TodayPlate],
+      providers: [provideRouter([{ path: '**', children: [] }])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TodayPlate);
+    fixture.componentRef.setInput('plate', plateOf(keptDay({ kind: 'in-progress' }), false, REST));
+    fixture.componentRef.setInput('rest', { left, total: REST.total });
+    await settle(fixture);
+    const host = fixture.nativeElement as HTMLElement;
+    const link = () => host.querySelector<HTMLAnchorElement>('a.plate')!;
+    const tick = async (next: number) => {
+      fixture.componentRef.setInput('rest', { left: next, total: REST.total });
+      await settle(fixture);
+    };
+    /** The rest ran out: the begun workout's look, on another page. */
+    const over = async () => {
+      fixture.componentRef.setInput('plate', plateOf(keptDay({ kind: 'in-progress' }), false));
+      fixture.componentRef.setInput('rest', null);
+      await settle(fixture);
+    };
+    return { fixture, host, link, tick, over };
+  }
+
+  it('draws the ring and the time left on the accent disc, and the time as the flat label', async () => {
+    const { host, link } = await render(65);
+
+    expect(link().getAttribute('data-look')).toBe('resting');
+    expect(link().classList).toContain('accent');
+    expect(link().getAttribute('href')).toBe(
+      '/training/today?sessionId=session-b&exercise=exercise-performance-2',
+    );
+    expect(link().getAttribute('aria-current')).toBeNull();
+    expect(host.querySelector('.p-time')?.textContent?.trim()).toBe('1:05');
+    const ring = host.querySelector<SVGCircleElement>('.p-drain')!;
+    expect(ring.getAttribute('r')).toBe('36');
+    expect(ring.getAttribute('stroke-dasharray')).toBe(`${REST_RING} ${REST_RING}`);
+    expect(Number(ring.getAttribute('stroke-dashoffset'))).toBeCloseTo(
+      REST_RING * (1 - 65 / 90),
+      1,
+    );
+    expect(host.querySelector('.p-word')).toBeNull();
+    expect(host.querySelector('.flat .label')?.textContent?.trim()).toBe('1:05');
+    expect(host.querySelector('.flat .label')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('keeps its name while the rest counts, with no seconds in it', async () => {
+    const { host, link, tick } = await render(65);
+    const names = [link().getAttribute('aria-label')];
+    for (const left of [64, 30, 9, 1]) {
+      await tick(left);
+      names.push(link().getAttribute('aria-label'));
+    }
+    expect(new Set(names)).toEqual(new Set(['Continue workout: Upper A, resting']));
+    expect(names.join(' ')).not.toMatch(/\d/);
+    expect(host.querySelector('.p-time')?.textContent?.trim()).toBe('0:01');
+  });
+
+  it('is not held under focus: the time counts on, and at zero the begun workout’s look is back', async () => {
+    const { host, link, tick, over } = await render(12);
+
+    link().focus();
+    await tick(11);
+    expect(host.querySelector('.p-time')?.textContent?.trim()).toBe('0:11');
+    await over();
+    expect(link().getAttribute('data-look')).toBe('today');
+    expect(link().getAttribute('aria-label')).toBe('Today: Upper A, in progress');
+    expect(link().getAttribute('href')).toBe('/');
+  });
+
+  it('is not held under a press either', async () => {
+    const { link, over } = await render(3);
+
+    link().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await over();
+    expect(link().getAttribute('data-look')).toBe('today');
+    document.dispatchEvent(new Event('pointerup'));
   });
 });

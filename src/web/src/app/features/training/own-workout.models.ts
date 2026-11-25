@@ -90,19 +90,22 @@ export function isOwnWorkout(
 }
 
 /**
- * The exercise a workout of one's own opens on (trainee fix plan T5a): the one named (the exercise page's
- * "Add to your workout" names the row it added), else the first with work left, a set still to log or
- * none yet, else the last, where Finish is. A program's workout and a finished one open on the first.
+ * The exercise a workout opens on (trainee fix plan T5a): the one named (the exercise page's "Add to your
+ * workout" names the row it added, and since UI plan R7.3 the plate during a rest names the exercise the
+ * player was left on), else, for a workout of one's own, the first with work left, a set still to log or
+ * none yet, else the last, where Finish is. A program's workout opens on the first otherwise, and a
+ * finished one always does.
  */
 export function landingExerciseIndex(
   workout: ClientWorkoutView,
   performanceId: string | null = null,
 ): number {
-  if (!isOwnWorkout(workout) || workout.status === 'Completed') return 0;
+  if (workout.status === 'Completed') return 0;
   const named = performanceId
     ? workout.exercises.findIndex((exercise) => exercise.performanceId === performanceId)
     : -1;
   if (named >= 0) return named;
+  if (!isOwnWorkout(workout)) return 0;
   const open = workout.exercises.findIndex(
     (exercise) => !exercise.sets.length || exercise.sets.some((set) => !set.isCompleted),
   );

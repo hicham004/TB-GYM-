@@ -2,7 +2,12 @@ import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import type { ClientSelfProfile } from '../app/core/api/api.models';
 import type { OwnCoachView } from '../app/core/api/generated';
-import type { ClientDayStatus, DrawnCount, KeptDay } from '../app/core/client-day/client-day.store';
+import type {
+  ClientDayStatus,
+  DrawnCount,
+  KeptDay,
+  PlateRest,
+} from '../app/core/client-day/client-day.store';
 import type { ClientCoachStatus } from '../app/core/client-self/client-coach.store';
 import type { ClientSelfStatus } from '../app/core/client-self/client-self.store';
 
@@ -60,6 +65,8 @@ export function fakeClientDay(day: KeptDay | null = null) {
   let drawn: DrawnCount | null = null;
   return {
     day: dayState,
+    /** The rest the clock told of (R7.3): a test sets it as the rest's clock would. */
+    rest: signal<PlateRest | null>(null),
     status: statusState,
     answers: answers.asReadonly(),
     visit: vi.fn(),

@@ -7,7 +7,13 @@
   [class.moves]="moves"
   [attr.data-look]="view.look"
   [routerLink]="view.link"
-  [queryParams]="view.sessionId === null ? null : { sessionId: view.sessionId }"
+  [queryParams]="
+    view.sessionId === null
+      ? null
+      : view.exercise === null
+        ? { sessionId: view.sessionId }
+        : { sessionId: view.sessionId, exercise: view.exercise }
+  "
   [attr.aria-label]="view.name"
   [attr.aria-current]="view.current ? 'page' : null"
   (pointerdown)="press()"
@@ -45,6 +51,22 @@
             }
             @case ('bare') {
               <circle class="p-bare" cx="44" cy="44" r="42" />
+            }
+            @case ('resting') {
+              <!-- A rest off the player (R7.3): the ring drains from the top as the time counts, and the
+                   time is the dock's own tick's; neither is ever said. -->
+              <circle class="p-disc" cx="44" cy="44" r="44" />
+              <circle class="p-track p-rest" cx="44" cy="44" r="36" />
+              <circle
+                class="p-arc p-rest p-drain"
+                cx="44"
+                cy="44"
+                r="36"
+                transform="rotate(-90 44 44)"
+                [attr.stroke-dasharray]="restRing + ' ' + restRing"
+                [attr.stroke-dashoffset]="restOffset()"
+              />
+              <text class="p-time" x="44" y="51" text-anchor="middle">{{ restTime() }}</text>
             }
             @default {
               <circle class="p-disc" cx="44" cy="44" r="44" />
@@ -120,7 +142,7 @@
           }
         }
       </svg>
-      <span class="label" aria-hidden="true">{{ labels[shows.look] }}</span>
+      <span class="label" aria-hidden="true">{{ flatLabel(shows.look) }}</span>
     </span>
   }
 </a>

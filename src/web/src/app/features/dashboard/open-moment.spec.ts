@@ -146,6 +146,13 @@ describe('revealTarget (W7, R7.2c)', () => {
     expect(revealTarget(clicked(other), document, motion)).toBeNull();
     // The plate leading to Today (TODAY, the tick, the quiet plate) is an ordinary link.
     expect(revealTarget(clicked(plateLink('/').link), document, motion)).toBeNull();
+    // So is the plate during a rest (UI plan R7.3): it opens the player by a plain link.
+    const resting = plateLink(
+      '/training/today?sessionId=session-1&exercise=exercise-performance-2',
+    );
+    resting.link.setAttribute('data-look', 'resting');
+    expect(revealTarget(clicked(resting.link), document, motion)).toBeNull();
+    expect(revealTarget(clicked(resting.picture), document, motion)).toBeNull();
     // The renewal card shares .today-card but is not the day's card.
     const renewal = document.createElement('section');
     renewal.className = 'today-card';

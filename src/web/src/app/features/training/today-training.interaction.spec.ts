@@ -26,7 +26,7 @@ import { personalRecord, programSummary } from '../../../testing/share-card-fixt
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
 import { standingReason, weightNote } from '../../../testing/lift-weight-fixtures';
-import { RestTimer } from './rest-timer';
+import { RestClock } from './rest-clock';
 import { TodayTraining } from './today-training';
 import { trainingRoutes } from './training.routes';
 
@@ -2151,7 +2151,7 @@ describe('TodayTraining, a last time + step set', () => {
   });
 
   it('asks for the reps before ✓ sends anything, and nothing waits on that set', async () => {
-    const sound = vi.spyOn(RestTimer.prototype, 'prepareSound');
+    const sound = vi.spyOn(RestClock.prototype, 'prepareSound');
     const { fixture, host, api } = await render({}, stepDay());
     document.body.append(host);
 
@@ -2181,7 +2181,7 @@ describe('TodayTraining, a last time + step set', () => {
   });
 
   it('logs the set once the reps are typed, at the coach’s starting weight', async () => {
-    const sound = vi.spyOn(RestTimer.prototype, 'prepareSound');
+    const sound = vi.spyOn(RestClock.prototype, 'prepareSound');
     const { fixture, host, api } = await render(
       { recordMyTrainingSet: vi.fn(() => of(raiseSaved())) },
       stepDay(),
@@ -3524,5 +3524,149 @@ describe('TodayTraining tells the day’s store what happens (UI plan R7.2a)', (
     );
 
     expect(told).not.toHaveBeenCalled();
+  });
+});
+
+/** UI plan R7.3, §5 M0 "The rest on the plate": the rest is the clock's, and leaving the player keeps it. */
+describe('TodayTraining and a rest that outlives it', () => {
+  @Component({ template: '<p>Another page</p>' })
+  class Elsewhere {}
+
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** Lower A: Back squat, then Row, each set with a rest of two minutes. */
+  const lowerA = () =>
+    day({
+      workouts: [
+        workout({
+          exercises: [
+            exercise(),
+            exercise({
+              prescriptionId: 'prescription-row',
+              performanceId: 'exercise-performance-2',
+              prescribedExerciseId: 'exercise-3',
+              prescribedExerciseName: 'Row',
+              actualExerciseId: 'exercise-3',
+              actualExerciseName: 'Row',
+              sets: [
+                set({ prescriptionId: 'prescription-row-1', performanceId: 'performance-row-1' }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+
+  async function routed() {
+    await TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: '', component: Elsewhere },
+          { path: 'training/program', component: Elsewhere },
+          { path: 'training/today', component: TodayTraining },
+        ]),
+        {
+          provide: ApiClient,
+          useValue: {
+            getMyTrainingToday: vi.fn(() => of(lowerA())),
+            getMyUpcomingTraining: vi.fn(() =>
+              of({
+                isAllowed: true,
+                accessReason: 'Granted',
+                localDate: '2026-08-25',
+                hasAssignedProgram: true,
+                hasVisibleSessions: true,
+                searchThrough: '2026-11-23',
+                nextSession: null,
+                unfinishedWorkouts: [],
+                nextSkip: null,
+                todayCoverage: null,
+              }),
+            ),
+            recordMyTrainingSet: vi.fn(() => of(saved())),
+            getSelfProfile: vi.fn(() => of(finishedProfile())),
+          },
+        },
+        { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
+        { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+        { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
+        { provide: AccountWeightUnit, useValue: accountUnit() },
+      ],
+    }).compileComponents();
+    const harness = await RouterTestingHarness.create();
+    const host = () => harness.routeNativeElement as HTMLElement;
+    const go = async (url: string) => {
+      await harness.navigateByUrl(url);
+      await settle(harness.fixture);
+    };
+    return { harness, host, go };
+  }
+
+  it('goes on after the player closes, and the player opens again on the exercise it was left on', async () => {
+    const { harness, host, go } = await routed();
+    const rests = TestBed.inject(RestClock);
+    const days = TestBed.inject(ClientDayStore);
+    await go('/training/today?sessionId=session-1');
+
+    press(host(), 'Log set');
+    await settle(harness.fixture);
+    expect(rests.remaining()).toBe(120);
+    expect(days.rest()).toMatchObject({
+      total: 120,
+      sessionId: 'session-1',
+      name: 'Lower A',
+      exercise: 'exercise-performance-1',
+    });
+
+    // The rest after an exercise's last set is the rest before the next: it now belongs to Row.
+    press(host(), 'Next exercise →');
+    await settle(harness.fixture);
+    expect(days.rest()?.exercise).toBe('exercise-performance-2');
+
+    // Leaving the player no longer ends the rest.
+    await go('/training/program');
+    expect(host().textContent).toContain('Another page');
+    expect(rests.remaining()).toBeGreaterThan(110);
+    expect(days.rest()?.exercise).toBe('exercise-performance-2');
+
+    // The plate's address: the player opens on Row, its card picking the running rest up.
+    await go('/training/today?sessionId=session-1&exercise=exercise-performance-2');
+    expect(host().querySelector('h2')?.textContent).toContain('Row');
+    expect(query(host(), '[role="timer"]').textContent).toMatch(/1:5\d|2:00/);
+  });
+
+  it('ends with Finish, with no word', async () => {
+    const { fixture, host } = await render();
+    const rests = TestBed.inject(RestClock);
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(rests.remaining()).toBe(120);
+
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    expect(rests.remaining()).toBe(0);
+    expect(rests.over()).toBe(false);
+    expect(TestBed.inject(ClientDayStore).rest()).toBeNull();
+    expect(host.querySelector('[role="timer"]')).toBeNull();
+    expect(host.textContent).not.toContain('Rest is over');
+  });
+
+  it('ends silently when the coaching space changes under the player', async () => {
+    const { fixture, host, tenant } = await render();
+    const rests = TestBed.inject(RestClock);
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(rests.remaining()).toBe(120);
+
+    tenant.set('tenant-2');
+    await settle(fixture);
+    expect(rests.remaining()).toBe(0);
+    expect(rests.over()).toBe(false);
   });
 });

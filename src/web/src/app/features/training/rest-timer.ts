@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Motion, type Stop } from '../../core/motion/motion';
+import { RestClock, type RestEvent, type RestFace } from './rest-clock';
 import {
   DRIFT_MS,
   PULSE_FROM_MS,
@@ -24,24 +25,17 @@ import {
   type Sweep,
 } from './rest-moment';
 
-/** How long "Rest is over" stays on screen. */
-const OVER_NOTE_MS = 6_000;
-/** An end first noticed this late (a phone left locked) is shown, not buzzed or played. */
-const LATE_END_MS = 3_000;
-const BUZZ = [200, 100, 200];
-
 /**
- * The workout player's rest timer (plan §4 `RestTimer`, M2). A logged set starts it, and it counts
- * from the clock, not from ticks, so a locked phone or a throttled tab still ends on time. At zero
- * it says "Rest is over" on screen and to a screen reader, buzzes where the phone can, and plays a
- * short tone where the browser allows one: an iPhone keeps it silent on the silent switch, and the
- * tone needs `prepareSound` inside the tap that started the rest. While the card is up, focus never
- * scrolls a control underneath it (WCAG 2.4.11).
+ * The workout player's rest card (plan §4 `RestTimer`, M2). The rest itself is the clock's
+ * (rest-clock.ts, UI plan R7.3), which outlives the player: the card draws from it, picks a running
+ * rest up when the player opens, and hands +15 s, Skip and Dismiss to it. It says "Rest is over" to a
+ * screen reader only when the rest ran out while it was on screen; elsewhere the dock says it. While
+ * the card is up, focus never scrolls a control underneath it (WCAG 2.4.11).
  *
  * Its motion (docs/MOTION-PLAN-2026-11.md, W5, rest-moment.ts): the card slides in and out, the
  * ring drains in one sweep that the clock corrects, and the card pulses through the last three
- * seconds; the state that removes a card flips once its slide has ended, and a leaving card takes
- * no tap. With reduced motion or the switch on the card is in place and the ring steps.
+ * seconds; a leaving card keeps what it showed until its slide has ended, and takes no tap. With
+ * reduced motion or the switch on the card is in place and the ring steps.
  */
 @Component({
   selector: 'app-rest-timer',
@@ -73,7 +67,7 @@ const BUZZ = [200, 100, 200];
           <small i18n>Rest</small><strong>{{ clock() }}</strong>
         </div>
         <button type="button" (click)="add()" i18n>+15 s</button>
-        <button type="button" (click)="stop()" i18n>Skip</button>
+        <button type="button" (click)="skip()" i18n>Skip</button>
       </div>
     } @else if (over()) {
       <div #overCard class="rest over" [class.leaving]="leaving()">
@@ -188,31 +182,34 @@ export class RestTimer {
   private readonly root = this.document.documentElement;
   private readonly motion = inject(Motion);
   private readonly injector = inject(Injector);
-  private readonly tone = new EndTone();
-  private readonly until = signal<number | null>(null);
-  private readonly total = signal(0);
-  private readonly now = signal(Date.now());
+  private readonly rests = inject(RestClock);
   private readonly running = viewChild<ElementRef<HTMLElement>>('running');
   private readonly fill = viewChild<ElementRef<SVGElement>>('fill');
   private readonly overCard = viewChild<ElementRef<HTMLElement>>('overCard');
-  private ticks: ReturnType<typeof setInterval> | null = null;
-  private overNote: ReturnType<typeof setTimeout> | null = null;
   private sweep: Sweep | null = null;
   private pulse: Stop | null = null;
   private pulsed = false;
-  /** Ends the slide out in flight; `flip` is the state change the slide was to end on. */
+  /** Ends the slide out in flight; `flip` is what runs once the slide has ended. */
   private leaveEarly: Stop | null = null;
   private flip: (() => void) | null = null;
+  /** What a card on its way out keeps showing: the clock has already moved on. */
+  private readonly kept = signal<RestFace | null>(null);
+  private readonly face = computed<RestFace>(
+    () =>
+      this.kept() ?? {
+        remaining: this.rests.remaining(),
+        total: this.rests.total(),
+        over: this.rests.over(),
+      },
+  );
 
-  protected readonly over = signal(false);
+  protected readonly over = computed(() => this.face().over);
+  /** Said only when the rest ran out with this card on screen: once, never by the dock too. */
   protected readonly announcement = signal('');
-  /** While a card slides out: it takes no tap, and its state flips once the slide has ended. */
+  /** While a card slides out: it takes no tap, and keeps what it showed until the slide has ended. */
   protected readonly leaving = signal(false);
-  protected readonly remaining = computed(() => {
-    const until = this.until();
-    return until === null ? 0 : Math.max(0, Math.ceil((until - this.now()) / 1000));
-  });
-  protected readonly ring = computed(() => ringOffset(this.remaining(), this.total()));
+  protected readonly remaining = computed(() => this.face().remaining);
+  protected readonly ring = computed(() => ringOffset(this.remaining(), this.face().total));
   protected readonly clock = computed(() => {
     const seconds = this.remaining();
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -223,64 +220,21 @@ export class RestTimer {
       // Room for the card at the foot of the page, so focus never lands underneath it.
       this.root.style.scrollPaddingBlockEnd = this.remaining() > 0 || this.over() ? '8rem' : '';
     });
+    const detach = this.rests.attach();
+    const unlisten = this.rests.listen((event) => this.hear(event));
+    // A rest still running as the player opens: its card comes up, the ring where the clock says.
+    if (this.rests.remaining() > 0) this.comeUp(false);
     inject(DestroyRef).onDestroy(() => {
-      this.clearTimers();
+      unlisten();
+      detach();
       this.endMoves();
       this.leaveEarly?.();
       this.root.style.scrollPaddingBlockEnd = '';
-      this.tone.close();
-    });
-  }
-
-  /** Call inside the tap that may start a rest: browsers play a later tone only once a tap allowed it. */
-  prepareSound(): void {
-    this.tone.prepare();
-  }
-
-  /** Starts a rest of `seconds`, replacing any rest or "Rest is over" on screen. */
-  start(seconds: number): void {
-    if (!(seconds > 0)) return;
-    this.clearTimers();
-    this.endMoves();
-    // A card on its way out stays: the new rest takes it over.
-    this.leaveEarly?.();
-    this.leaveEarly = null;
-    this.flip = null;
-    this.leaving.set(false);
-    const showing = this.remaining() > 0;
-    this.over.set(false);
-    this.announcement.set('');
-    const now = Date.now();
-    this.now.set(now);
-    this.total.set(seconds);
-    this.until.set(now + seconds * 1000);
-    this.ticks = setInterval(() => this.tick(), 250);
-    this.document.addEventListener('visibilitychange', this.onVisibility);
-    afterNextRender(
-      () => {
-        if (this.until() === null) return;
-        if (!showing) slideIn(this.running()?.nativeElement, this.motion);
-        this.resweep(Date.now());
-      },
-      { injector: this.injector },
-    );
-  }
-
-  /** Ends a rest without a word: Skip, a finished workout, another coaching space. */
-  stop(): void {
-    this.clearTimers();
-    this.tone.rest();
-    this.leave(() => {
-      this.endMoves();
-      this.until.set(null);
-      this.over.set(false);
-      this.announcement.set('');
     });
   }
 
   protected add(): void {
-    this.until.update((until) => (until ?? Date.now()) + 15_000);
-    this.total.update((total) => total + 15);
+    this.rests.add();
     // The last seconds are further off again: the pulse may start afresh when they come.
     this.pulse?.();
     this.pulse = null;
@@ -288,24 +242,63 @@ export class RestTimer {
     this.resweep(Date.now());
   }
 
-  protected dismiss(): void {
-    if (this.overNote) clearTimeout(this.overNote);
-    this.overNote = null;
-    this.leave(() => {
-      this.over.set(false);
-      this.announcement.set('');
-    });
+  protected skip(): void {
+    this.rests.stop();
   }
 
-  private tick(): void {
-    const now = Date.now();
-    this.now.set(now);
-    const until = this.until();
-    if (until === null) return;
-    if (now >= until) {
-      this.finish(now - until);
-      return;
+  protected dismiss(): void {
+    this.rests.dismiss();
+  }
+
+  private hear(event: RestEvent): void {
+    switch (event.kind) {
+      case 'start': {
+        this.endMoves();
+        // A running card on screen, even on its way out, takes the new rest over without sliding in.
+        const showing = (this.kept() ?? event.was).remaining > 0;
+        this.leaveEarly?.();
+        this.leaveEarly = null;
+        this.flip = null;
+        this.leaving.set(false);
+        this.kept.set(null);
+        this.announcement.set('');
+        this.comeUp(showing);
+        return;
+      }
+      case 'tick':
+        this.ticked(event.now);
+        return;
+      case 'end':
+        this.endMoves();
+        this.announcement.set($localize`Rest is over.`);
+        return;
+      case 'stop':
+        this.leave(event.was, () => {
+          this.endMoves();
+          this.announcement.set('');
+        });
+        return;
+      case 'clear':
+        this.leave(event.was, () => this.announcement.set(''));
+        return;
     }
+  }
+
+  /** The running card is drawn: it slides in unless one was already showing, and its ring sweeps. */
+  private comeUp(showing: boolean): void {
+    afterNextRender(
+      () => {
+        if (this.rests.endsAt() === null) return;
+        if (!showing) slideIn(this.running()?.nativeElement, this.motion);
+        this.resweep(Date.now());
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private ticked(now: number): void {
+    const until = this.rests.endsAt();
+    if (until === null || this.leaving()) return;
     // The document's timeline stopped meanwhile (a locked phone): the clock corrects the sweep.
     if (this.sweep && Math.abs(this.sweep.drift(now)) > DRIFT_MS) this.resweep(now);
     if (until - now <= PULSE_FROM_MS && !this.pulsed) {
@@ -314,35 +307,32 @@ export class RestTimer {
     }
   }
 
-  private readonly onVisibility = (): void => {
-    if (this.document.visibilityState === 'visible') this.tick();
-  };
-
   /** One sweep of the ring from where the clock says it is to empty, replacing the one running. */
   private resweep(now: number): void {
     this.sweep?.cancel();
     this.sweep = null;
-    const until = this.until();
+    const until = this.rests.endsAt();
     if (until === null) return;
     this.sweep = sweepRing(
       this.fill()?.nativeElement,
       this.motion,
       until - now,
-      this.total() * 1000,
+      this.rests.total() * 1000,
       now,
     );
   }
 
   /**
-   * Slides the card on screen out and runs `flip` (the state that removes it) once it has gone; at
-   * once without motion. A second leave while one runs only replaces the flip.
+   * Slides the card on screen out, showing `was` until it has gone, then runs `flip`; at once without
+   * motion. A second leave while one runs only replaces the flip.
    */
-  private leave(flip: () => void): void {
+  private leave(was: RestFace, flip: () => void): void {
     if (this.leaveEarly) {
       this.flip = flip;
       return;
     }
     const card = this.running()?.nativeElement ?? this.overCard()?.nativeElement;
+    this.kept.set(was);
     this.flip = flip;
     this.leaving.set(true);
     const done = () => {
@@ -350,34 +340,12 @@ export class RestTimer {
       this.flip = null;
       this.leaveEarly = null;
       this.leaving.set(false);
+      this.kept.set(null);
       pending?.();
     };
     const early = slideOut(card, this.motion, done);
     // Without motion the slide has already ended and the flip has run.
     if (this.flip !== null) this.leaveEarly = early;
-  }
-
-  private finish(lateBy: number): void {
-    this.clearTimers();
-    this.endMoves();
-    this.until.set(null);
-    this.over.set(true);
-    this.announcement.set($localize`Rest is over.`);
-    if (lateBy < LATE_END_MS) {
-      if ('vibrate' in navigator) navigator.vibrate(BUZZ);
-      this.tone.play();
-    } else {
-      this.tone.rest();
-    }
-    this.overNote = setTimeout(() => this.dismiss(), OVER_NOTE_MS);
-  }
-
-  private clearTimers(): void {
-    if (this.ticks) clearInterval(this.ticks);
-    this.ticks = null;
-    if (this.overNote) clearTimeout(this.overNote);
-    this.overNote = null;
-    this.document.removeEventListener('visibilitychange', this.onVisibility);
   }
 
   /** Ends the ring's sweep and the pulse; the template's binding shows the ring again. */
@@ -387,60 +355,5 @@ export class RestTimer {
     this.pulse?.();
     this.pulse = null;
     this.pulsed = false;
-  }
-}
-
-type AudioContextClass = typeof AudioContext;
-
-/**
- * Two short beeps through Web Audio, best effort: no tone where the browser has no Web Audio or has
- * not been allowed to play. The context only runs between the tap that prepares it and the tone.
- */
-class EndTone {
-  private context: AudioContext | null = null;
-
-  prepare(): void {
-    const Context =
-      globalThis.AudioContext ??
-      (globalThis as { webkitAudioContext?: AudioContextClass }).webkitAudioContext;
-    if (!Context) return;
-    try {
-      this.context ??= new Context();
-      if (this.context.state !== 'running') void this.context.resume().catch(() => undefined);
-    } catch {
-      this.context = null;
-    }
-  }
-
-  play(): void {
-    const context = this.context;
-    if (!context || context.state !== 'running') return;
-    try {
-      const start = context.currentTime;
-      for (const offset of [0, 0.22]) {
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        oscillator.frequency.value = 880;
-        gain.gain.setValueAtTime(0.0001, start + offset);
-        gain.gain.exponentialRampToValueAtTime(0.3, start + offset + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.16);
-        oscillator.connect(gain).connect(context.destination);
-        oscillator.start(start + offset);
-        oscillator.stop(start + offset + 0.18);
-      }
-    } catch {
-      // A tone is a courtesy; the screen and the screen reader already said it.
-    }
-    setTimeout(() => this.rest(), 600);
-  }
-
-  /** Lets the audio hardware sleep until the next tap prepares it again. */
-  rest(): void {
-    if (this.context?.state === 'running') void this.context.suspend().catch(() => undefined);
-  }
-
-  close(): void {
-    void this.context?.close().catch(() => undefined);
-    this.context = null;
   }
 }

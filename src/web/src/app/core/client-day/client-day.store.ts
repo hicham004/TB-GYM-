@@ -47,6 +47,24 @@ export interface DrawnCount {
   readonly logged: number;
 }
 
+/**
+ * A rest the workout player started, as the rest's clock tells it (UI plan R7.3, §5 M0 "The rest on
+ * the plate"): the dock counts down from its end time on a tick of its own, and a tap on the plate
+ * opens the player on the exercise it was left on. Kept while the rest runs and through "Rest is
+ * over"; in memory only, so after a reload there is no rest.
+ */
+export interface PlateRest {
+  /** When the rest ends, in the device's milliseconds since the epoch. */
+  readonly endsAt: number;
+  /** The rest's whole length, in seconds, which the plate's ring is drawn against. */
+  readonly total: number;
+  /** The player's address of the workout it belongs to: a program's session. */
+  readonly sessionId: string;
+  readonly name: string;
+  /** The exercise the player showed (its performance id), or null. */
+  readonly exercise: string | null;
+}
+
 /** Shown again more than a minute after the last read, as Today counts it (trainee fix plan T6, X5). */
 export const DAY_REREAD_AFTER_MS = 60_000;
 /** And on the fifteenth minute in view. */
@@ -111,8 +129,11 @@ export class ClientDayStore {
   private drawn: DrawnCount | null = null;
   private everyTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly answersState = signal(0);
+  private readonly restState = signal<PlateRest | null>(null);
 
   readonly day = this.dayState.asReadonly();
+  /** The rest running, or just over, as the rest's clock last told it (R7.3); null when none. */
+  readonly rest = this.restState.asReadonly();
   readonly status = this.statusState.asReadonly();
   /**
    * Counts each time the day is settled: Today's hand-over or its failure, and a read of the store's
@@ -240,6 +261,18 @@ export class ClientDayStore {
     return this.drawn;
   }
 
+  /**
+   * The rest's clock tells the store of its rest (R7.3): its end time, the workout and the exercise,
+   * or null once it was stopped or its "Rest is over" has gone. The store never imports the clock; a
+   * rest told for no space is dropped, and the space's or the session's end forgets it.
+   */
+  resting(rest: PlateRest | null): void {
+    untracked(() => {
+      this.follow();
+      this.restState.set(this.key === null ? null : rest);
+    });
+  }
+
   /** A write elsewhere changed the day (a start from Training, a removal, a program started). */
   changed(): void {
     untracked(() => {
@@ -340,5 +373,6 @@ export class ClientDayStore {
     this.stopEvery();
     this.dayState.set(null);
     this.statusState.set('idle');
+    this.restState.set(null);
   }
 }

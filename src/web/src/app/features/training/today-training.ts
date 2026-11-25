@@ -92,6 +92,7 @@ import {
 } from './finish-moment';
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
+import { RestClock } from './rest-clock';
 import { RestTimer } from './rest-timer';
 import { buzzSet, planSetMoment, playSetMoment, recordToast, savedRecordKind } from './set-moment';
 import { recordMark, type RecordKind } from './record-marks';
@@ -386,7 +387,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly setRecords = signal<ReadonlyMap<string, RecordKind>>(new Map());
   protected readonly recordMark = recordMark;
   protected readonly now = signal(Date.now());
-  private readonly restTimer = viewChild(RestTimer);
+  /** The rest between sets, which outlives the player (UI plan R7.3): only Finish and Discard end it here. */
+  private readonly rests = inject(RestClock);
   protected readonly unitOptions = UNIT_OPTIONS;
   protected readonly selectedSession = signal(
     this.route?.snapshot.queryParamMap.get('sessionId') ?? null,
@@ -554,6 +556,14 @@ export class TodayTraining implements HoldsUnsavedWork {
         if (told.status === 'InProgress')
           this.days.fromPlayer({ ...told, status: 'Discarded', setsLogged: 0, sets: 0 });
       }
+    });
+    // A rest of the workout on screen belongs to the exercise shown, so the plate opens the player
+    // where it was left (UI plan R7.3).
+    effect(() => {
+      const workout = this.activeWorkout();
+      const exercise = this.activeExercise();
+      if (workout === null || this.isOwn(workout)) return;
+      this.rests.showing(workout.sessionId, exercise?.performanceId ?? null);
     });
     const unregister = inject(UnsavedWork).register(this);
     this.destroyRef.onDestroy(unregister);
@@ -1302,13 +1312,20 @@ export class TodayTraining implements HoldsUnsavedWork {
         }
         if (cannotLog()) return;
       }
-      const rest = Number(set.restSeconds ?? 0);
+      // A workout of one's own has no rest (R7.3): its sets carry none.
+      const rest = isOwnWorkout(workout) ? 0 : Number(set.restSeconds ?? 0);
       // Still inside the tap: a phone plays the rest's closing tone only once a tap allowed sound.
-      if (rest > 0) this.restTimer()?.prepareSound();
+      if (rest > 0) this.rests.prepareSound();
       this.updateSetDraft(set, { isCompleted: true });
       const saved = await owner.wait(this.saveSet(workout, set));
       if (saved && set.performanceId) {
-        if (rest > 0) this.restTimer()?.start(rest);
+        if (rest > 0) {
+          this.rests.start(rest, {
+            sessionId: workout.sessionId,
+            name: workout.name,
+            exercise: exercise.performanceId,
+          });
+        }
         this.restoreSetFocus(set.performanceId, 'edit', trigger, restoreFocus);
       }
     });
@@ -1840,7 +1857,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     }
     delete this.workoutNotes[gone.sessionId];
     this.chosenUnits.delete(gone.sessionId);
-    this.restTimer()?.stop();
+    this.rests.stop();
     this.releaseScreen();
   }
 
@@ -2197,7 +2214,7 @@ export class TodayTraining implements HoldsUnsavedWork {
             isOwnWorkout(workout) ? { ...workout, name: name ?? workout.name } : null,
           );
           this.finishSummary.set(response.finishSummary ?? null);
-          this.restTimer()?.stop();
+          this.rests.stop();
           this.releaseScreen();
           if (response.finishSummary?.personalRecords.length && 'vibrate' in navigator) {
             navigator.vibrate([80, 40, 80]);
@@ -2592,7 +2609,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.unitSessionId = null;
     this.chosenUnits.clear();
     this.setRecords.set(new Map());
-    this.restTimer()?.stop();
+    // A rest runs on (UI plan R7.3): the clock follows the space and the session itself.
     this.releaseScreen();
     this.activeMedia.set(null);
     this.mediaTrigger = null;
@@ -2739,7 +2756,8 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.unitSessionId = null;
     this.chosenUnits.clear();
     this.setRecords.set(new Map());
-    this.restTimer()?.stop();
+    // Leaving the player, too, keeps a rest running (R7.3); a space switch and a sign-out end it in
+    // the clock itself.
     this.releaseScreen();
     this.selectedSession.set(null);
     this.activeMedia.set(null);

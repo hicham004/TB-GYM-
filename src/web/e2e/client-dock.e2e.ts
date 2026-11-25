@@ -4,7 +4,7 @@ import { contrast } from '../src/app/core/theme/color';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
-import { STATES, trainingWeek } from './client-day-fixtures';
+import { STATES, TODAY, trainingWeek } from './client-day-fixtures';
 import {
   expect,
   json,
@@ -1440,5 +1440,197 @@ test.describe('the plate opens the workout and moves', () => {
     await plate(page).click();
     await expect(page).toHaveURL(`/training/today?sessionId=${SESSION}`);
     expect(await transitions(page)).toBe(1);
+  });
+});
+
+// ---------- The plate during a rest (UI plan R7.3, §5 M0 "The rest on the plate") ----------
+
+test.describe('the plate during a rest', () => {
+  // Nutrition's and Progress's own reads, the workspace's included, are not the point here: they
+  // answer 404 under these mocks.
+  test.use({
+    allowedConsoleErrors: {
+      patterns: [
+        /status of 404 .*\/api\/(workspace$|nutrition|progress|training\/me\/(personal-records|records|strength))/,
+      ],
+    },
+  });
+
+  /** The pinned clock: a rest logged at this instant ends 45 s later. */
+  const T0 = new Date('2026-09-20T09:00:00Z').getTime();
+  const REST = 45;
+  const restSet = (exercise: string) => ({
+    prescriptionId: `prescription-${exercise}-1`,
+    performanceId: `set-${exercise}-1`,
+    position: 1,
+    setType: 'Normal',
+    prescribedRepetitionsMinimum: 5,
+    prescribedRepetitionsMaximum: 5,
+    prescribedLoad: 60,
+    prescribedLoadUnit: 'Kilogram',
+    loadStrategy: 'Direct',
+    loadStep: null,
+    prescribedTargetRpe: 8,
+    prescribedTargetRir: null,
+    restSeconds: REST,
+    tempo: null,
+    coachNotes: null,
+    actualRepetitions: null,
+    actualLoad: null,
+    actualLoadUnit: null,
+    actualRpe: null,
+    actualRir: null,
+    isCompleted: false,
+    clientNote: null,
+  });
+  const restExercise = (name: string, exercise: string) => ({
+    prescriptionId: `exercise-prescription-${exercise}`,
+    performanceId: `exercise-performance-${exercise}`,
+    prescribedExerciseId: exercise,
+    prescribedExerciseName: name,
+    actualExerciseId: exercise,
+    actualExerciseName: name,
+    wasSubstituted: false,
+    modificationPolicy: 'Locked',
+    alternatives: [],
+    coachNotes: null,
+    mediaAssetIds: [],
+    previousPerformance: null,
+    sets: [restSet(exercise)],
+  });
+  /** Today's session, begun: Bench press, then Row, a rest of 45 s after each set. */
+  const begun = {
+    sessionId: SESSION,
+    mesocycleId: '00000000-0000-4000-8000-00000000a001',
+    workoutExecutionId: 'workout-rest',
+    name: WORKOUT,
+    coachNotes: null,
+    status: 'InProgress',
+    startedAtUtc: '2026-09-20T08:50:00Z',
+    executionVersion: 1,
+    exercises: [restExercise('Bench press', 'bench'), restExercise('Row', 'row')],
+    notes: [],
+  };
+  const READS = {
+    'GET /api/training/me/today': (route: Route) =>
+      json(route, 200, {
+        isAllowed: true,
+        accessReason: 'Granted',
+        localDate: TODAY,
+        workouts: [begun],
+      }),
+    'PUT /api/training/me/workouts/workout-rest/sets/set-bench-1': (route: Route) =>
+      json(route, 200, {
+        workoutExecutionId: 'workout-rest',
+        executionVersion: 2,
+        setPerformanceId: 'set-bench-1',
+        actualRepetitions: 5,
+        actualLoad: 60,
+        actualLoadUnit: 'Kilogram',
+        actualRpe: null,
+        actualRir: null,
+        isCompleted: true,
+        clientNote: null,
+        isPersonalRecord: false,
+        personalRecordRuleKey: null,
+        personalRecordRuleVersion: null,
+        recordKind: null,
+        estimatedMax: null,
+      }),
+    'GET /api/training/me/program': (route: Route) => json(route, 200, programView()),
+    'GET /api/training/me/history': (route: Route) => json(route, 200, historyPage()),
+  };
+  const NAME = `Continue workout: ${WORKOUT}, resting`;
+  const BACK = `/training/today?sessionId=${SESSION}&exercise=exercise-performance-row`;
+  const time = (page: Page) => page.locator('app-client-tabs .p-time');
+  const clockOf = (seconds: number) => `0:${String(seconds).padStart(2, '0')}`;
+
+  /** Logs Bench press's set in the player, moves on to Row, and leaves the player for Today by its ×. */
+  async function restThenLeave(page: Page) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.setFixedTime(T0);
+    await openAsClient(page, `/training/today?sessionId=${SESSION}`, { extra: READS });
+    await expect(page.getByRole('heading', { name: 'Bench press' })).toBeVisible();
+    await page.getByRole('button', { name: 'Log set' }).click();
+    await expect(page.getByRole('timer')).toContainText(clockOf(REST));
+    await page.getByRole('button', { name: /Next exercise/ }).click();
+    await expect(page.getByRole('heading', { name: 'Row' })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to Today' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(plate(page)).toHaveAttribute('data-look', 'resting');
+  }
+
+  test('counts the time left on Training, Nutrition, Progress and Messages, flat too, and leads back to the player where it was left', async ({
+    page,
+  }) => {
+    await restThenLeave(page);
+    await expect(time(page)).toHaveText(clockOf(REST));
+    await expect(plate(page)).toHaveAttribute('aria-label', NAME);
+    for (const [address, at] of [
+      ['/training/program', 10],
+      ['/nutrition/today', 20],
+      ['/progress/dashboard', 30],
+      ['/messages', 35],
+    ] as const) {
+      await page.locator(`app-client-tabs a[href="${address}"]`).click();
+      await expect(page).toHaveURL(address);
+      await page.clock.setFixedTime(T0 + at * 1000);
+      await expect(time(page)).toHaveText(clockOf(REST - at));
+      // Its name never holds the seconds, and it opens the player, away from Today too.
+      expect(await plateNow(page)).toMatchObject({
+        look: 'resting',
+        name: NAME,
+        href: BACK,
+        current: null,
+        round: true,
+        word: clockOf(REST - at),
+      });
+      await waitForFonts(page);
+      await page.screenshot({
+        path: test.info().outputPath(`plate-resting${address.replaceAll('/', '-')}-390.png`),
+        clip: { x: 0, y: 844 - 220, width: 390, height: 220 },
+      });
+    }
+
+    // Drawn flat on a 320 px phone: the time is the label, on the accent's fill.
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expect.poll(async () => (await plateNow(page)).round).toBe(false);
+    const flat = await plate(page).evaluate((link) => ({
+      label: link.querySelector('.flat .label')?.textContent?.trim(),
+      filled: getComputedStyle(link.querySelector('.flat')!, '::before').content !== 'none',
+    }));
+    expect(flat).toEqual({ label: clockOf(REST - 35), filled: true });
+    await page.screenshot({
+      path: test.info().outputPath('plate-resting-320-flat.png'),
+      clip: { x: 0, y: 844 - 160, width: 320, height: 160 },
+    });
+
+    // The way back: the player opens on Row, where it was left, its card picking the rest up.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await plate(page).click();
+    await expect(page).toHaveURL(new RegExp(`/training/today\\?sessionId=${SESSION}`));
+    await expect(page.getByRole('heading', { name: 'Row' })).toBeVisible();
+    await expect(page.getByRole('timer')).toContainText(clockOf(REST - 35));
+  });
+
+  test('left untouched on another page, it ends with the begun workout’s look and says “Rest is over” once, from the dock', async ({
+    page,
+  }) => {
+    await restThenLeave(page);
+    await page.locator('app-client-tabs a[href="/training/program"]').click();
+    await expect(page).toHaveURL('/training/program');
+    const said = page.locator('app-client-tabs [data-rest-said]');
+    // The line is in the page before the rest ends.
+    await expect(said).toHaveText('');
+    await expect(said).toHaveAttribute('aria-live', 'polite');
+
+    await page.clock.setFixedTime(T0 + (REST + 1) * 1000);
+    await expect(plate(page)).toHaveAttribute('data-look', 'today');
+    await expect(plate(page)).toHaveAttribute('aria-label', `Today: ${WORKOUT}, in progress`);
+    await expect(plate(page)).toHaveAttribute('href', '/');
+    await expect(time(page)).toHaveCount(0);
+    await expect(said).toHaveText('Rest is over.');
+    // Off the player nothing else is shown: no card, no words on the page.
+    await expect(page.getByText('Rest is over', { exact: true })).toHaveCount(0);
   });
 });

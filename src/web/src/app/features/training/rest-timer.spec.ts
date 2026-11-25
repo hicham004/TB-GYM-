@@ -1,175 +1,130 @@
+import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { button } from '../../../testing/dom';
+import { ApiClient } from '../../core/api/api-client';
+import { TenantStore } from '../../core/tenancy/tenant.store';
+import { RestClock, type RestOwner } from './rest-clock';
 import { RestTimer } from './rest-timer';
 
-/** Web Audio as far as the timer uses it: it counts the beeps it was asked to play. */
-class FakeAudioContext {
-  static last: FakeAudioContext | null = null;
-  state: AudioContextState = 'suspended';
-  readonly currentTime = 0;
-  readonly destination = {};
-  beeps = 0;
+const LOWER_A: RestOwner = {
+  sessionId: 'session-1',
+  name: 'Lower A',
+  exercise: 'exercise-performance-1',
+};
 
-  constructor() {
-    FakeAudioContext.last = this;
-  }
-
-  resume(): Promise<void> {
-    this.state = 'running';
-    return Promise.resolve();
-  }
-
-  suspend(): Promise<void> {
-    this.state = 'suspended';
-    return Promise.resolve();
-  }
-
-  close(): Promise<void> {
-    this.state = 'closed';
-    return Promise.resolve();
-  }
-
-  createOscillator() {
-    this.beeps += 1;
-    return {
-      frequency: { value: 0 },
-      connect: (node: unknown) => node,
-      start: vi.fn(),
-      stop: vi.fn(),
-    };
-  }
-
-  createGain() {
-    return {
-      gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-      connect: (node: unknown) => node,
-    };
-  }
-}
-
+/**
+ * The player's rest card (UI plan R7.3): it draws the rest's clock (rest-clock.spec.ts covers the clock
+ * itself), picks a running rest up when the player opens, and says "Rest is over" only for a rest that
+ * ran out with it on screen.
+ */
 describe('RestTimer', () => {
   let fixture: ComponentFixture<RestTimer>;
-  let timer: RestTimer;
   let host: HTMLElement;
-  let vibrate: ReturnType<typeof vi.fn>;
+  let clock: RestClock;
 
   beforeEach(() => {
-    vibrate = vi.fn(() => true);
-    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
-    vi.stubGlobal('AudioContext', FakeAudioContext);
-    FakeAudioContext.last = null;
-    fixture = TestBed.createComponent(RestTimer);
-    timer = fixture.componentInstance;
-    host = fixture.nativeElement as HTMLElement;
-    fixture.detectChanges();
-    // After rendering: faking timers first leaves later tests waiting forever.
-    vi.useFakeTimers();
+    Object.defineProperty(navigator, 'vibrate', { value: vi.fn(() => true), configurable: true });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ApiClient, useValue: {} },
+        { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+      ],
+    });
+    clock = TestBed.inject(RestClock);
   });
 
   afterEach(() => {
-    fixture.destroy();
+    fixture?.destroy();
     vi.useRealTimers();
-    vi.unstubAllGlobals();
     delete (navigator as { vibrate?: unknown }).vibrate;
     TestBed.resetTestingModule();
   });
+
+  /** The card, drawn as the player opens. */
+  function draw(): void {
+    fixture = TestBed.createComponent(RestTimer);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  /** The card, drawn; timers faked after the first render, or later tests wait forever. */
+  function open(): void {
+    draw();
+    vi.useFakeTimers();
+  }
 
   function pass(milliseconds: number): void {
     vi.advanceTimersByTime(milliseconds);
     fixture.detectChanges();
   }
 
+  const timer = () => host.querySelector('[role="timer"]');
   const live = () => host.querySelector('[aria-live="polite"]')?.textContent?.trim() ?? '';
 
-  it('counts down, then says the rest is over on screen, to a screen reader and with a buzz', () => {
-    timer.prepareSound();
-    timer.start(60);
+  it('counts down, then says the rest is over on screen and to a screen reader, once', () => {
+    open();
+    clock.start(60, LOWER_A);
     fixture.detectChanges();
-    expect(host.querySelector('[role="timer"]')?.textContent).toContain('1:00');
+    expect(timer()?.textContent).toContain('1:00');
 
     pass(30_000);
-    expect(host.querySelector('[role="timer"]')?.textContent).toContain('0:30');
+    expect(timer()?.textContent).toContain('0:30');
     expect(live()).toBe('');
 
     pass(30_000);
-    expect(host.querySelector('[role="timer"]')).toBeNull();
+    expect(timer()).toBeNull();
     expect(host.textContent).toContain('Rest is over');
     expect(host.textContent).toContain('Next set when you’re ready.');
     expect(live()).toBe('Rest is over.');
-    expect(vibrate).toHaveBeenCalledWith([200, 100, 200]);
-    // Two short beeps, since the tap that logged the set allowed sound.
-    expect(FakeAudioContext.last?.beeps).toBe(2);
+
+    pass(6_000);
+    expect(host.textContent).not.toContain('Rest is over');
+    expect(live()).toBe('');
   });
 
-  it('ends a skipped rest without a word, a buzz or a tone', () => {
-    timer.prepareSound();
-    timer.start(60);
+  it('ends a skipped rest without a word', () => {
+    open();
+    clock.start(60, LOWER_A);
     fixture.detectChanges();
 
     button(host, 'Skip').click();
     pass(61_000);
 
+    expect(timer()).toBeNull();
     expect(host.textContent).not.toContain('Rest is over');
     expect(live()).toBe('');
-    expect(vibrate).not.toHaveBeenCalled();
-    expect(FakeAudioContext.last?.beeps).toBe(0);
+    expect(clock.remaining()).toBe(0);
   });
 
   it('adds fifteen seconds to the rest in progress', () => {
-    timer.start(60);
+    open();
+    clock.start(60, LOWER_A);
     fixture.detectChanges();
     button(host, '+15 s').click();
 
     pass(60_000);
-    expect(host.querySelector('[role="timer"]')?.textContent).toContain('0:15');
+    expect(timer()?.textContent).toContain('0:15');
 
     pass(15_000);
     expect(host.textContent).toContain('Rest is over');
   });
 
-  it('takes Rest is over away after a few seconds, or at once on Dismiss', () => {
-    timer.start(10);
-    pass(10_000);
-    expect(host.textContent).toContain('Rest is over');
-
-    pass(6_000);
-    expect(host.textContent).not.toContain('Rest is over');
-    expect(live()).toBe('');
-
-    timer.start(10);
+  it('takes Rest is over away at once on Dismiss', () => {
+    open();
+    clock.start(10, LOWER_A);
     pass(10_000);
     button(host, 'Dismiss').click();
     fixture.detectChanges();
     expect(host.textContent).not.toContain('Rest is over');
-  });
-
-  /** A phone left locked through the rest wakes to the message, not to a stale buzz. */
-  it('shows a rest that ended long ago without buzzing', () => {
-    timer.prepareSound();
-    timer.start(60);
-    fixture.detectChanges();
-
-    vi.setSystemTime(Date.now() + 5 * 60_000);
-    pass(250);
-
-    expect(host.textContent).toContain('Rest is over');
-    expect(vibrate).not.toHaveBeenCalled();
-    expect(FakeAudioContext.last?.beeps).toBe(0);
-  });
-
-  it('plays no tone where no tap prepared one, and still buzzes', () => {
-    timer.start(5);
-    pass(5_000);
-
-    expect(FakeAudioContext.last).toBeNull();
-    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(clock.over()).toBe(false);
   });
 
   /** WCAG 2.4.11: a control focused at the foot of the page scrolls clear of the card. */
   it('keeps room for the card at the foot of the page while it shows', () => {
     const root = document.documentElement;
-    timer.start(10);
+    open();
+    clock.start(10, LOWER_A);
     fixture.detectChanges();
     expect(root.style.scrollPaddingBlockEnd).toBe('8rem');
 
@@ -180,15 +135,56 @@ describe('RestTimer', () => {
     expect(root.style.scrollPaddingBlockEnd).toBe('');
   });
 
-  it('stops quietly when the player asks, as at the end of the workout', () => {
-    timer.start(30);
+  it('goes quietly when the player stops the rest, as at the end of the workout', () => {
+    open();
+    clock.start(30, LOWER_A);
     fixture.detectChanges();
 
-    timer.stop();
+    clock.stop();
     pass(31_000);
 
-    expect(host.querySelector('[role="timer"]')).toBeNull();
+    expect(timer()).toBeNull();
     expect(host.textContent).not.toContain('Rest is over');
-    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('picks a running rest up when the player opens, where the clock says', () => {
+    vi.useFakeTimers();
+    clock.start(90, LOWER_A);
+    vi.advanceTimersByTime(25_000);
+
+    draw();
+    expect(timer()?.textContent).toContain('1:05');
+    expect(document.documentElement.style.scrollPaddingBlockEnd).toBe('8rem');
+    pass(5_000);
+    expect(timer()?.textContent).toContain('1:00');
+    button(host, 'Skip').click();
+    fixture.detectChanges();
+    expect(clock.remaining()).toBe(0);
+  });
+
+  /** "Rest is over" is said once: by the dock when the rest ran out on another page. */
+  it('shows a rest that ran out on another page inside the six seconds, and says nothing', () => {
+    vi.useFakeTimers();
+    clock.start(20, LOWER_A);
+    vi.advanceTimersByTime(22_000);
+
+    draw();
+    expect(host.textContent).toContain('Rest is over');
+    expect(live()).toBe('');
+    pass(4_000);
+    expect(host.textContent).not.toContain('Rest is over');
+  });
+
+  /** And a card drawn again after the player said it (out and back inside the six seconds) is still. */
+  it('says nothing again when the player is opened again inside the six seconds', () => {
+    open();
+    clock.start(10, LOWER_A);
+    pass(10_000);
+    expect(live()).toBe('Rest is over.');
+    fixture.destroy();
+
+    draw();
+    expect(host.textContent).toContain('Rest is over');
+    expect(live()).toBe('');
   });
 });

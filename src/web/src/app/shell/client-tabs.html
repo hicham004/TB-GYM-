@@ -166,7 +166,17 @@
       </ul>
     }
     @if ($first) {
-      <app-today-plate [plate]="plate()" [flatOnly]="plateFlat" [arrival]="arrival()" />
+      <app-today-plate
+        [plate]="plate()"
+        [flatOnly]="plateFlat"
+        [arrival]="arrival()"
+        [rest]="plateRest()"
+      />
     }
   }
 </nav>
+<!-- "Rest is over" off the player (UI plan R7.3): in the page before a rest ends, and said once, only
+     for a rest this dock saw counting; in the player the rest card says it. -->
+<p class="tb-visually-hidden" aria-live="polite" aria-atomic="true" data-rest-said>
+  {{ restSaid() }}
+</p>

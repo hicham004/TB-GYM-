@@ -1,14 +1,18 @@
+import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { button } from '../../../testing/dom';
+import { ApiClient } from '../../core/api/api-client';
 import { Motion } from '../../core/motion/motion';
+import { TenantStore } from '../../core/tenancy/tenant.store';
+import { RestClock, type RestOwner } from './rest-clock';
 import { ringOffset } from './rest-moment';
 import { RestTimer } from './rest-timer';
 
 /**
- * The rest timer's motion (docs/MOTION-PLAN-2026-11.md, W5), with `Element.animate` stubbed and
- * motion allowed; rest-timer.spec.ts covers the timer itself, where jsdom's missing `animate`
- * lands every move on its final state at once.
+ * The rest card's motion (docs/MOTION-PLAN-2026-11.md, W5), with `Element.animate` stubbed and
+ * motion allowed, over the rest's clock (UI plan R7.3); rest-timer.spec.ts covers the card itself,
+ * where jsdom's missing `animate` lands every move on its final state at once.
  */
 
 /** `Element.animate` as the moment uses it: the keyframes, the options, a clock and an end to call. */
@@ -47,9 +51,11 @@ class FakeAnimation {
   }
 }
 
+const LOWER_A: RestOwner = { sessionId: 'session-1', name: 'Lower A', exercise: null };
+
 describe('RestTimer with motion', () => {
   let fixture: ComponentFixture<RestTimer>;
-  let timer: RestTimer;
+  let clock: RestClock;
   let host: HTMLElement;
   let animations: FakeAnimation[];
 
@@ -64,9 +70,15 @@ describe('RestTimer with motion', () => {
         return animation;
       },
     });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ApiClient, useValue: {} },
+        { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+      ],
+    });
     TestBed.overrideProvider(Motion, { useValue: { allowed: () => true } });
+    clock = TestBed.inject(RestClock);
     fixture = TestBed.createComponent(RestTimer);
-    timer = fixture.componentInstance;
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     // After rendering: faking timers first leaves later tests waiting forever.
@@ -96,7 +108,7 @@ describe('RestTimer with motion', () => {
   const live = () => host.querySelector('[aria-live="polite"]')?.textContent?.trim() ?? '';
 
   it('slides the card in and drains the ring in one sweep to the end time', () => {
-    timer.start(60);
+    clock.start(60, LOWER_A);
     fixture.detectChanges();
 
     const [slide, sweep] = animations;
@@ -116,7 +128,7 @@ describe('RestTimer with motion', () => {
   });
 
   it('restarts the sweep from the current fraction on +15 s', () => {
-    timer.start(60);
+    clock.start(60, LOWER_A);
     fixture.detectChanges();
     pass(30_000);
 
@@ -132,7 +144,7 @@ describe('RestTimer with motion', () => {
   });
 
   it('slides the card out on Skip, taking no tap meanwhile, and ends the rest once it has gone', async () => {
-    timer.start(60);
+    clock.start(60, LOWER_A);
     fixture.detectChanges();
     pass(10_000);
 
@@ -159,13 +171,13 @@ describe('RestTimer with motion', () => {
   });
 
   it('keeps a card that is on its way out when a new rest starts', async () => {
-    timer.start(60);
+    clock.start(60, LOWER_A);
     fixture.detectChanges();
     button(host, 'Skip').click();
     fixture.detectChanges();
     const out = animations.at(-1)!;
 
-    timer.start(90);
+    clock.start(90, LOWER_A);
     fixture.detectChanges();
 
     expect(out.cancel).toHaveBeenCalledTimes(1);
@@ -187,7 +199,7 @@ describe('RestTimer with motion', () => {
   /** A phone locked through part of the rest: the sweep stood still while the clock went on. */
   it('corrects a sweep that fell behind the clock when the page shows again', () => {
     vi.spyOn(Document.prototype, 'visibilityState', 'get').mockReturnValue('visible');
-    timer.start(60);
+    clock.start(60, LOWER_A);
     fixture.detectChanges();
     const sweep = animations[1];
 
@@ -209,7 +221,7 @@ describe('RestTimer with motion', () => {
   });
 
   it('pulses through the last three seconds, and not after +15 s until they come again', () => {
-    timer.start(10);
+    clock.start(10, LOWER_A);
     fixture.detectChanges();
 
     pass(6_750);
@@ -232,7 +244,7 @@ describe('RestTimer with motion', () => {
   });
 
   it('still announces the end, then slides Rest is over out on Dismiss', async () => {
-    timer.start(5);
+    clock.start(5, LOWER_A);
     fixture.detectChanges();
     pass(5_000);
 

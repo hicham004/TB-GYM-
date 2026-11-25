@@ -256,10 +256,12 @@ describe('the exercise a workout of one’s own opens on (trainee fix plan T5a)'
     expect(landingExerciseIndex(played(logged(1), row(2)), null)).toBe(1);
   });
 
-  it('opens a program’s workout and a finished one on the first, as before', () => {
+  it('opens a program’s workout on the first, or on the one a rest was left on, and a finished one on the first', () => {
     const program = { ...played(logged(1), row(2)), own: false } as unknown as ClientWorkoutView;
     expect(landingExerciseIndex(program)).toBe(0);
-    expect(landingExerciseIndex(program, 'own-exercise-2')).toBe(0);
+    // The plate during a rest names the exercise the player was left on (UI plan R7.3).
+    expect(landingExerciseIndex(program, 'own-exercise-2')).toBe(1);
+    expect(landingExerciseIndex(program, 'own-exercise-9')).toBe(0);
 
     const finished = ownWorkoutAsPlayed(
       ownWorkoutView({ status: 'Completed', exercises: [logged(1), row(2)] }),
