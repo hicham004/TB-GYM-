@@ -7,7 +7,12 @@ import { ApiClient } from '../api/api-client';
 import { TenantContext } from '../tenancy/tenant-context';
 import { TenantStore } from '../tenancy/tenant.store';
 import { mapUpcomingTraining, trainingCard } from './client-day.models';
-import { ClientDayStore, DAY_REREAD_AFTER_MS, DAY_REREAD_EVERY_MS } from './client-day.store';
+import {
+  ClientDayStore,
+  DAY_REREAD_AFTER_MS,
+  DAY_REREAD_EVERY_MS,
+  type PlayerWord,
+} from './client-day.store';
 
 function setup(today: () => unknown, upcoming: () => unknown = () => of(upcomingView())) {
   const tenant = signal<string | null>('tenant-1');
@@ -401,7 +406,108 @@ describe('ClientDayStore', () => {
     const { store } = setup(() => of(scheduledDay()));
     store.visit(false);
     await settle();
+    store.fromPlayer(word({ status: 'Completed' }));
+    store.drew({ localDate: '2026-11-24', sessionId: 'session-1', logged: 2 });
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
+  });
+});
+
+/** The player's word, of session-1 on 2026-11-24 by default. */
+function word(overrides: Partial<PlayerWord> = {}): PlayerWord {
+  return {
+    localDate: '2026-11-24',
+    sessionId: 'session-1',
+    own: false,
+    status: 'InProgress',
+    setsLogged: 1,
+    sets: 3,
+    ...overrides,
+  };
+}
+
+/** UI plan R7.2c: what the plate's moves after the player need, kept in memory only. */
+describe('ClientDayStore, for the plate’s moves', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('counts each time the day is settled: a hand-over, its own read answered or failed, Today’s failure', async () => {
+    let fail = false;
+    const { store } = setup(() => (fail ? throwError(() => new Error('down')) : of(restDay())));
+    expect(store.answers()).toBe(0);
+
+    store.visit(true);
+    const card = trainingCard(scheduledDay(), mapUpcomingTraining(upcomingView()), false);
+    store.fromToday(card, '2026-11-24', false);
+    expect(store.answers()).toBe(1);
+    store.todayCouldNotRead();
+    expect(store.answers()).toBe(2);
+
+    store.visit(false);
+    await settle();
+    expect(store.answers()).toBe(3);
+    // A failed quiet read keeps the day shown, and still counts as an answer.
+    fail = true;
+    store.visit(false, true);
+    await settle();
+    expect(store.day()?.kind).toBe('rest-day');
+    expect(store.answers()).toBe(4);
+    // A word from the player is no answer: the day is read again.
+    store.fromPlayer(word({ setsLogged: 2 }));
+    expect(store.answers()).toBe(4);
+  });
+
+  it('keeps the player’s word that a workout finished until one look takes it, for that date only', () => {
+    const { store } = setup(() => of(restDay()));
+    store.visit(true);
+
+    store.fromPlayer(word({ status: 'Completed' }));
+    expect(store.takeFinished('2026-11-25')).toBe(false);
+    // Taken by the first look, whatever it is: it does not wait for a later one.
+    expect(store.takeFinished('2026-11-24')).toBe(false);
+
+    store.fromPlayer(word({ status: 'Completed' }));
+    expect(store.takeFinished('2026-11-24')).toBe(true);
+    expect(store.takeFinished('2026-11-24')).toBe(false);
+
+    // A workout of one's own finished counts too (a trainee who started from the card).
+    store.fromPlayer(word({ own: true, sessionId: 'own-1', status: 'Completed' }));
+    expect(store.takeFinished('2026-11-24')).toBe(true);
+
+    // A discard, a word for a begun workout, or no look known (null) leaves nothing to turn.
+    store.fromPlayer(word({ status: 'Completed' }));
+    store.fromPlayer(word({ status: 'Discarded' }));
+    expect(store.takeFinished('2026-11-24')).toBe(false);
+    store.fromPlayer(word({ status: 'Completed' }));
+    expect(store.takeFinished(null)).toBe(false);
+    expect(store.takeFinished('2026-11-24')).toBe(false);
+  });
+
+  it('keeps the last count the plate drew, and forgets it and the finished word with the space or the session', () => {
+    const { store, tenant, context } = setup(() => of(restDay()));
+    store.visit(true);
+    expect(store.lastDrawn()).toBeNull();
+
+    store.drew({ localDate: '2026-11-24', sessionId: 'session-1', logged: 2 });
+    store.drew({ localDate: '2026-11-24', sessionId: 'session-1', logged: 3 });
+    expect(store.lastDrawn()).toEqual({
+      localDate: '2026-11-24',
+      sessionId: 'session-1',
+      logged: 3,
+    });
+
+    store.fromPlayer(word({ status: 'Completed' }));
+    tenant.set('tenant-2');
+    TestBed.tick();
+    store.visit(true);
+    expect(store.lastDrawn()).toBeNull();
+    expect(store.takeFinished('2026-11-24')).toBe(false);
+
+    store.drew({ localDate: '2026-11-24', sessionId: 'session-1', logged: 1 });
+    store.fromPlayer(word({ status: 'Completed' }));
+    context.invalidate();
+    TestBed.tick();
+    store.visit(true);
+    expect(store.lastDrawn()).toBeNull();
+    expect(store.takeFinished('2026-11-24')).toBe(false);
   });
 });

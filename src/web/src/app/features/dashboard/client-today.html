@@ -173,8 +173,11 @@
     @if (planEnded() && !loading()) {
       <app-today-renewal [status]="renewal()!" (statusChange)="renewal.set($event)" />
     } @else if (trainingLoading() || error() || (current && current.kind !== 'hidden')) {
+      <!-- The day's own card, marked for the reveal (W7, R7.2c): the renewal card and the waiting
+           shape share .today-card. -->
       <section
         class="today-card"
+        data-day-card
         [class.today-card--hero]="
           current?.kind === 'scheduled' ||
           current?.kind === 'in-progress' ||
@@ -212,7 +215,14 @@
                 <p class="today-state today-state-accent" i18n>Scheduled today</p>
               }
               <h2 id="today-training-heading" #trainingHeading tabindex="-1" dir="auto">
-                {{ current.workout.name }}
+                <!-- The workout's name is the card's link to the player (UI plan R7.2c): stretched over
+                     the card, its other links above it; the dock's plate is the day's one button. -->
+                <a
+                  class="today-open"
+                  routerLink="/training/today"
+                  [queryParams]="{ sessionId: current.workout.sessionId }"
+                  >{{ current.workout.name }}</a
+                >
               </h2>
               <p class="summary">
                 <span i18n>{current.summary.exercises, plural,
@@ -231,15 +241,6 @@
                   <bdi dir="auto"> {{ current.workout.coachNotes }}</bdi>
                 </p>
               }
-              <a
-                appButton
-                size="touch"
-                class="today-action"
-                routerLink="/training/today"
-                [queryParams]="{ sessionId: current.workout.sessionId }"
-                i18n
-                >Open workout</a
-              >
               <p class="hint" i18n>Nothing is recorded until you start the workout.</p>
               @if (current.moreToday > 0) {
                 <a class="text-link" routerLink="/training/today" i18n>{current.moreToday, plural,
@@ -278,7 +279,13 @@
                 </p>
               }
               <h2 id="today-training-heading" #trainingHeading tabindex="-1" dir="auto">
-                {{ current.workout.name }}
+                <!-- The name is the card's link to the player (R7.2c). -->
+                <a
+                  class="today-open"
+                  routerLink="/training/today"
+                  [queryParams]="{ sessionId: current.workout.sessionId }"
+                  >{{ current.workout.name }}</a
+                >
               </h2>
               <p class="summary">
                 <span i18n>{current.summary.exercises, plural,
@@ -297,15 +304,6 @@
                   <bdi dir="auto"> {{ current.workout.coachNotes }}</bdi>
                 </p>
               }
-              <a
-                appButton
-                size="touch"
-                class="today-action"
-                routerLink="/training/today"
-                [queryParams]="{ sessionId: current.workout.sessionId }"
-                i18n
-                >Continue workout</a
-              >
               @if (current.alsoToday; as also) {
                 <a
                   class="text-link"
@@ -378,7 +376,13 @@
                 </p>
               }
               <h2 id="today-training-heading" #trainingHeading tabindex="-1" dir="auto">
-                {{ current.workout.name }}
+                <!-- The name is the card's link to the player (R7.2c). -->
+                <a
+                  class="today-open"
+                  routerLink="/training/today"
+                  [queryParams]="{ sessionId: current.workout.workoutExecutionId }"
+                  >{{ current.workout.name }}</a
+                >
               </h2>
               <p class="summary">
                 @if (current.summary.exercises) {
@@ -395,15 +399,6 @@
                   <span i18n>No exercises yet</span>
                 }
               </p>
-              <a
-                appButton
-                size="touch"
-                class="today-action"
-                routerLink="/training/today"
-                [queryParams]="{ sessionId: current.workout.workoutExecutionId }"
-                i18n
-                >Carry on</a
-              >
               <!-- A start refused because this one was already running says so here (notes plan N9b3). -->
               @if (startProblem(); as problem) {
                 <p class="today-problem" role="alert">{{ problem }}</p>

@@ -5,11 +5,13 @@ import {
   DestroyRef,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import type { KeptDay } from '../core/client-day/client-day.store';
+import { rowSwitchedOff } from '../core/motion/motion-switch';
 
 /**
  * The plate's looks (UI plan R7.2b, §5 M0 "Its looks"): START, TODAY and CONTINUE on the accent disc,
@@ -225,6 +227,45 @@ function continueName(name: string, own: boolean, arc: PlateView['arc']): string
 /** The sets arc's circumference at radius 40.5, in the plate's units. */
 export const ARC_LENGTH = 254.47;
 
+/** The plate's moves (§5 M0, "Motion"), so `tb-motion-off = R7.2` turns them off alone. */
+export const PLATE_MOVES = 'R7.2';
+
+/**
+ * How the plate's look arrives in the frame it is first known again after the workout player closes
+ * (UI plan R7.2c, §5 M0 "Motion"): the tick drawn with one turn, or the arc grown from the count the
+ * plate last drew. The dock decides it; any other arrival is drawn still.
+ */
+export type PlateArrival =
+  { readonly move: 'finish' } | { readonly move: 'sweep'; readonly from: number };
+
+/** How a picture is drawn as it comes: still, faded in over the last one, finished, or swept. */
+export type PlateMove = 'still' | 'fade' | 'finish' | 'sweep';
+
+/** One picture of the plate: drawn afresh, and moved once, each time what it shows changes. */
+interface PlatePicture {
+  readonly key: string;
+  readonly view: PlateView;
+  readonly move: PlateMove;
+  /** Where the arc's sweep starts, in the plate's units of its circumference. */
+  readonly from: number | null;
+  readonly serial: number;
+}
+
+/** What a picture shows: its look, its word and its arc. The name and the address are not drawn. */
+function pictureKey(view: PlateView): string {
+  return `${view.look}|${view.word ?? ''}|${view.arc ? `${view.arc.logged}/${view.arc.sets}` : ''}`;
+}
+
+/**
+ * The move of a picture that replaces `before` (§5 M0, "How it arrives", "Motion"): the first picture and
+ * any look that arrives over the bare plate are drawn still, unless it is the arrival after the player
+ * the dock names; a look that changes while the dock is on screen fades in.
+ */
+export function plateMoveOf(before: PlateLook | null, arrival: PlateArrival | null): PlateMove {
+  if (before === null || before === 'bare') return arrival?.move ?? 'still';
+  return 'fade';
+}
+
 let nextRim = 0;
 
 /**
@@ -246,12 +287,16 @@ export class TodayPlate {
   readonly plate = input.required<PlateView>();
   /** One of the build's rim words does not fit: the plate is drawn flat for every look. */
   readonly flatOnly = input(false);
+  /** The look's arrival after the workout player closes, for the frame it is first known (R7.2c). */
+  readonly arrival = input<PlateArrival | null>(null);
 
   /** The rim's path: one id a plate, as the text on it refers to it. */
   protected readonly rimId = `tb-plate-rim-${++nextRim}`;
   protected readonly words = RIM_WORDS;
   protected readonly labels = FLAT_LABELS;
   protected readonly arcLength = ARC_LENGTH;
+  /** The moves' class, left off when `tb-motion-off` names R7.2; the stylesheet asks the rest. */
+  protected readonly moves = !rowSwitchedOff(inject(DOCUMENT).defaultView, PLATE_MOVES);
 
   private readonly held = signal<PlateView | null>(null);
   private pressed = false;
@@ -261,13 +306,69 @@ export class TodayPlate {
     const look = this.shown().look;
     return look === 'start' || look === 'today' || look === 'continue';
   });
+  /**
+   * The picture, drawn afresh only when what it shows changes, so each move plays once, in the frame
+   * the picture arrives; a change of name or address alone redraws nothing.
+   */
+  private readonly picture = linkedSignal<
+    { view: PlateView; arrival: PlateArrival | null },
+    PlatePicture
+  >({
+    source: () => ({ view: this.shown(), arrival: this.arrival() }),
+    computation: ({ view, arrival }, previous) => {
+      const before = previous?.value;
+      const key = pictureKey(view);
+      if (before !== undefined && before.key === key) return before;
+      const move = plateMoveOf(before?.view.look ?? null, arrival);
+      return {
+        key,
+        view,
+        move,
+        from:
+          move === 'sweep' && arrival?.move === 'sweep' && view.arc
+            ? this.sweepFrom(view, arrival.from)
+            : null,
+        serial: (before?.serial ?? 0) + 1,
+      };
+    },
+  });
+  /** One picture at a time, keyed by its serial so a new one is drawn afresh. */
+  protected readonly pictures = computed(() => [this.picture()]);
+  /** The picture whose move has ended: it rests, so showing it again (a turn of the phone) replays nothing. */
+  private readonly rested = signal(0);
   /** The rim's word split before its last letter, which carries no tracking after it. */
   protected readonly rim = computed(() => {
-    const view = this.shown();
+    const view = this.picture().view;
     if (view.word === null) return null;
     const word = this.words[view.word];
     return { head: word.slice(0, -1), last: word.slice(-1) };
   });
+
+  /** The picture's move while it plays; still once it has ended. */
+  protected moveOf(picture: PlatePicture): PlateMove {
+    return this.rested() === picture.serial ? 'still' : picture.move;
+  }
+
+  /** A move has ended: the group's turn or fade, the arc's sweep or the flat place's fade. */
+  protected ended(event: AnimationEvent, serial: number): void {
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      (target.classList.contains('turn') ||
+        target.classList.contains('p-arc') ||
+        target.classList.contains('flat'))
+    ) {
+      this.rested.set(serial);
+    }
+  }
+
+  /** The dash offset the arc's sweep starts from: the arc drawn at `from` of its sets. */
+  private sweepFrom(view: PlateView, from: number): number {
+    const arc = view.arc!;
+    const now = (ARC_LENGTH * arc.logged) / arc.sets;
+    const before = (ARC_LENGTH * Math.max(0, Math.min(from, arc.logged))) / arc.sets;
+    return Math.round((now - before) * 100) / 100;
+  }
 
   constructor() {
     const document = inject(DOCUMENT);

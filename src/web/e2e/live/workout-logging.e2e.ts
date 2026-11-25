@@ -172,8 +172,11 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
       ),
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: workout.name })).toBeVisible();
+    // The card's link is the workout's name (UI plan R7.2c): the dock's plate is the day's button.
+    await expect(page.locator('section.today-card .tb-button--filled')).toHaveCount(0);
     await page
-      .getByRole('link', { name: alreadyStarted ? 'Continue workout' : 'Open workout' })
+      .locator('section.today-card')
+      .getByRole('link', { name: workout.name, exact: true })
       .click();
     await page.waitForURL((url) => url.pathname === '/training/today');
     await expect(page.getByRole('heading', { name: workout.name })).toBeVisible();

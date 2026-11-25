@@ -142,9 +142,78 @@
   inline-size: 100%;
 }
 
-// The turn (R7.2c) is this inner group's, about the centre.
+// The turn (R7.2c) is this inner group's, about the plate's centre on its own grid: never `fill-box`,
+// whose centre is the drawing's, and never the link, which carries the shadow.
 .turn {
   transform-origin: 44px 44px;
+}
+
+// The moves (UI plan R7.2c, §5 M0 "Motion"): transform, opacity and stroke only, every one on
+// --tb-ease, for a person who has not asked for less, under the app's switch, and only where the
+// component set its class (`tb-motion-off = R7.2` leaves it off). A picture is drawn afresh when what
+// it shows changes, so each move plays once, in the frame its picture arrives; otherwise every look,
+// its arc and its tick are simply there.
+@media (prefers-reduced-motion: no-preference) {
+  :host-context(html:not([data-tb-motion='off'])) {
+    // The press: 0.97 over 120 ms on the inner element, so the plate stays at the dock's centre.
+    .plate.moves .round {
+      transition: transform var(--tb-duration-fast) var(--tb-ease);
+    }
+
+    .plate.moves:active .round {
+      transform: scale(0.97);
+    }
+
+    // A look that changes while the dock is on screen: the new picture fades in.
+    .plate.moves .m-fade {
+      animation: tb-plate-fade var(--tb-duration) var(--tb-ease) backwards;
+    }
+
+    // After the player said this workout finished: the tick draws while the picture turns once.
+    .plate.moves .m-finish {
+      animation: tb-plate-turn 600ms var(--tb-ease);
+    }
+
+    // A dash longer than the tick (about 45 units) and its round caps, so nothing shows before it draws.
+    .plate.moves .m-finish .p-tick {
+      animation: tb-plate-tick var(--tb-duration-slow) var(--tb-ease) backwards;
+      stroke-dasharray: 52 60;
+    }
+
+    // The same workout carried on: the arc grows from the count the plate last drew.
+    .plate.moves .m-sweep .p-arc {
+      animation: tb-plate-sweep 600ms var(--tb-ease) backwards;
+    }
+  }
+
+  @keyframes tb-plate-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  // One full turn, clockwise, ending where it began.
+  @keyframes tb-plate-turn {
+    from {
+      transform: rotate(-1turn);
+    }
+  }
+
+  @keyframes tb-plate-tick {
+    from {
+      stroke-dashoffset: 58px;
+    }
+
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes tb-plate-sweep {
+    from {
+      stroke-dashoffset: var(--tb-plate-sweep-from, 0);
+    }
+  }
 }
 
 .p-disc {

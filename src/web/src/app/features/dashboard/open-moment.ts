@@ -2,18 +2,21 @@ import { afterNextRender, InjectionToken, type Injector } from '@angular/core';
 import type { Motion } from '../../core/motion/motion';
 
 /**
- * The card opens into the player (docs/MOTION-PLAN-2026-11.md, W7). Today's links to the player are
- * `RouterLink` anchors whose own listener navigates, so Today listens for the click in the capture
- * phase and takes only a plain left click on one of them when the browser has view transitions and
- * motion is allowed: it navigates inside `document.startViewTransition` and the new page is revealed
- * from the card's rectangle (`clip-path`, 500 ms, the prototype's `power3.inOut`), the CSS living in
- * `styles/_ui.scss` under `.tb-player-reveal`, since component styles cannot reach
- * `::view-transition-*` on `<html>`. Every other click reaches `RouterLink` untouched, so a modifier
- * click still opens a tab and a browser without the feature still gets the plain navigation. The
- * update (the navigation, the client guard, the lazy chunks, the first render) is capped at 300 ms:
- * past it the transition is skipped and the page cuts over, so the screen never freezes on a slow
- * load. The player's two chunks preload on idle once Today's reads have settled, or on the card's
- * first press, so the tap never waits for a download.
+ * The card opens into the player (docs/MOTION-PLAN-2026-11.md, W7; UI plan R7.2c). Today's links to
+ * the player are `RouterLink` anchors whose own listener navigates: the workout's name on the day's
+ * card (stretched over it), View workout, and the dock's plate when it reads START or CONTINUE. So
+ * Today listens on the document, in the capture phase, and takes only a plain left click on one of
+ * them when the browser has view transitions and motion is allowed: it navigates inside
+ * `document.startViewTransition` and the new page is revealed from the visible part of the day's own
+ * card, or from the plate's box when no part of the card is in the window (`clip-path`, 500 ms, the
+ * prototype's `power3.inOut`), the CSS living in `styles/_ui.scss` under `.tb-player-reveal`, since
+ * component styles cannot reach `::view-transition-*` on `<html>`. The reveal stays Today's: the dock
+ * holds none of it. Every other click reaches `RouterLink` untouched, so a modifier click still opens
+ * a tab and a browser without the feature still gets the plain navigation. The update (the
+ * navigation, the client guard, the lazy chunks, the first render) is capped at 300 ms: past it the
+ * transition is skipped and the page cuts over, so the screen never freezes on a slow load. The
+ * player's two chunks preload on idle once Today's reads have settled, or on the first press on the
+ * card or the plate, so the tap never waits for a download.
  */
 
 /** The row of the motion plan this moment belongs to, so `tb-motion-off = W7` turns it off alone. */
@@ -31,12 +34,23 @@ const REVEAL_PROPERTIES = [
   '--tb-open-radius',
 ] as const;
 
+/**
+ * The day's own card, which the reveal grows from: the training card carries this mark, since the
+ * renewal card and the waiting shape share `.today-card`.
+ */
+export const DAY_CARD = '[data-day-card]';
+/** The dock's plate where it opens the workout (START, CONTINUE); elsewhere it leads to Today. */
+export const PLATE_TO_PLAYER = 'app-today-plate a.plate[href^="/training/today"]';
+/** The links that open the player: the card's own, and the plate. */
+const PLAYER_LINKS = `${DAY_CARD} a.today-open[href], ${DAY_CARD} a.today-action[href], ${PLATE_TO_PLAYER}`;
+
 let newestReveal = 0;
 
 /**
- * The card's link to the player that `event` is a plain left click on, when the reveal can run;
- * null when the click is anything else (a modifier, another button, another element, no view
- * transitions in this browser, or motion not allowed), which `RouterLink` then handles as before.
+ * The link to the player that `event` is a plain left click on, when the reveal can run: the
+ * workout's name or View workout on the day's card, or the plate where it opens the workout. Null
+ * when the click is anything else (a modifier, another button, another element, no view transitions
+ * in this browser, or motion not allowed), which `RouterLink` then handles as before.
  */
 export function revealTarget(
   event: MouseEvent,
@@ -46,37 +60,77 @@ export function revealTarget(
   if (event.defaultPrevented || event.button !== 0) return null;
   if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return null;
   const target = event.target instanceof Element ? event.target : null;
-  const link = target?.closest<HTMLAnchorElement>('.today-card a.today-action[href]') ?? null;
-  if (!link || !link.closest('.today-card')) return null;
+  const link = target?.closest<HTMLAnchorElement>('a[href]') ?? null;
+  if (!link || !link.matches(PLAYER_LINKS)) return null;
   if (typeof document.startViewTransition !== 'function' || !motion.allowed(OPEN_MOMENT)) {
     return null;
   }
   return link;
 }
 
+/** Where the reveal starts: a box in the window and its corner radius, in px. */
+export interface RevealFrom {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly radius: string;
+}
+
 /**
- * Navigates inside a view transition that reveals the new page from `card`'s rectangle. `navigate`
- * resolves when the router has finished (false when it did not go); `injector` is one that outlives
- * Today, so the new page's first render can be awaited after Today is gone. Returns the transition
- * for a test to settle.
+ * Where the reveal for `link` starts (UI plan R7.2c, §5 M0 "Opening the workout"): the visible part of
+ * the day's own card, or, when no part of it is in the window (only the plate can be tapped then), the
+ * plate's own box with half its width as the radius. A plate's `50%` would be taken of the whole window
+ * inside `inset(... round ...)` and open as a barrel, so the radius is given in px.
+ */
+export function revealFrom(link: Element, document: Document): RevealFrom | null {
+  const view = document.defaultView as Window;
+  const radiusOf = (card: Element) => view.getComputedStyle(card).borderTopLeftRadius;
+  // A link on the card, or the card itself (Start a workout): the card, as much of it as shows.
+  const own = link.closest(DAY_CARD);
+  if (own !== null) return visiblePart(own.getBoundingClientRect(), view, radiusOf(own));
+  if (!link.matches(PLATE_TO_PLAYER)) return null;
+  const card = document.querySelector(DAY_CARD);
+  if (card !== null) {
+    const box = card.getBoundingClientRect();
+    const inView =
+      box.bottom > 0 && box.top < view.innerHeight && box.right > 0 && box.left < view.innerWidth;
+    if (inView) return visiblePart(box, view, radiusOf(card));
+  }
+  const box = link.getBoundingClientRect();
+  return visiblePart(box, view, `${box.width / 2}px`);
+}
+
+/** A box clamped to the window: a card half under the fold grows from what shows of it. */
+function visiblePart(box: DOMRect, view: Window, radius: string): RevealFrom {
+  return {
+    top: Math.max(0, box.top),
+    right: Math.max(0, view.innerWidth - box.right),
+    bottom: Math.max(0, view.innerHeight - box.bottom),
+    left: Math.max(0, box.left),
+    radius: radius || '16px',
+  };
+}
+
+/**
+ * Navigates inside a view transition that reveals the new page from `from` (see `revealFrom`).
+ * `navigate` resolves when the router has finished (false when it did not go); `injector` is one that
+ * outlives Today, so the new page's first render can be awaited after Today is gone. Returns the
+ * transition for a test to settle.
  */
 export function revealInto(
-  card: Element,
+  from: RevealFrom,
   navigate: () => Promise<boolean>,
   document: Document,
   injector: Injector,
 ): ViewTransition {
   const root = document.documentElement;
-  const view = document.defaultView as Window;
-  const box = card.getBoundingClientRect();
-  const radius = view.getComputedStyle(card).borderTopLeftRadius || '16px';
-  // The visible part of the card: a card half under the fold grows from what shows of it.
   const inset = {
-    '--tb-open-top': `${Math.max(0, box.top)}px`,
-    '--tb-open-right': `${Math.max(0, view.innerWidth - box.right)}px`,
-    '--tb-open-bottom': `${Math.max(0, view.innerHeight - box.bottom)}px`,
-    '--tb-open-left': `${Math.max(0, box.left)}px`,
-    '--tb-open-radius': radius,
+    '--tb-open-top': `${from.top}px`,
+    '--tb-open-right': `${from.right}px`,
+    '--tb-open-bottom': `${from.bottom}px`,
+    '--tb-open-left': `${from.left}px`,
+    '--tb-open-radius': from.radius,
   };
   for (const property of REVEAL_PROPERTIES) root.style.setProperty(property, inset[property]);
   root.classList.add(REVEAL_CLASS);

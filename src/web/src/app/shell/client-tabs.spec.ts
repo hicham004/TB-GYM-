@@ -1,9 +1,9 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../core/access/client-access.store';
-import { ClientDayStore } from '../core/client-day/client-day.store';
+import { ClientDayStore, type KeptDay } from '../core/client-day/client-day.store';
 import { ClientCoachStore } from '../core/client-self/client-coach.store';
 import { ClientSelfStore } from '../core/client-self/client-self.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
@@ -685,5 +685,187 @@ describe('the plate in the dock', () => {
     });
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
+  });
+});
+
+/** UI plan R7.2c, §5 M0 "Motion": how the plate's look arrives after the workout player closes. */
+describe('the plate after the player', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const DATE = '2026-09-20';
+  const done = () => keptDay({ kind: 'completed' });
+
+  /** The dock drawn as the player closes onto `url`, as the router leaves it. */
+  async function renderAfterPlayer(day: ReturnType<typeof fakeClientDay>, url = '/') {
+    await TestBed.configureTestingModule({
+      imports: [ClientTabs],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: ClientAccessStore, useValue: fakeClientAccess() },
+        { provide: MessageUnreadStore, useValue: fakeUnread() },
+        { provide: ClientSelfStore, useValue: fakeClientSelf() },
+        { provide: ClientCoachStore, useValue: fakeClientCoach() },
+        { provide: ClientDayStore, useValue: day },
+      ],
+    }).compileComponents();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/training/today?sessionId=session-b');
+    await router.navigateByUrl(url);
+    const fixture = TestBed.createComponent(ClientTabs);
+    await settle(fixture);
+    return pieces(fixture);
+  }
+
+  function pieces(fixture: ComponentFixture<ClientTabs>) {
+    const host = fixture.nativeElement as HTMLElement;
+    const plate = () => host.querySelector<HTMLAnchorElement>('app-today-plate a.plate')!;
+    const group = () => host.querySelector<SVGGElement>('app-today-plate g.turn')!;
+    /** The move the picture plays as it arrives: its m- class, or still. */
+    const move = () =>
+      [...group().classList].find((name) => name.startsWith('m-'))?.slice(2) ?? 'still';
+    const know = async (next: KeptDay | null) => {
+      dayStore(fixture).know(next);
+      await settle(fixture);
+    };
+    return { fixture, host, plate, group, move, know };
+  }
+
+  const dayStore = (fixture: ComponentFixture<ClientTabs>) =>
+    fixture.debugElement.injector.get(ClientDayStore) as unknown as ReturnType<
+      typeof fakeClientDay
+    >;
+
+  it('is bare until the day’s next answer, even with a day kept, then draws it', async () => {
+    const day = fakeClientDay(keptDay({ kind: 'in-progress', setsLogged: 3 }));
+    const { plate, know } = await renderAfterPlayer(day);
+    expect(plate().getAttribute('data-look')).toBe('bare');
+
+    await know(keptDay({ kind: 'in-progress', setsLogged: 4 }));
+    expect(plate().getAttribute('data-look')).toBe('continue');
+  });
+
+  it('turns the tick once on Today, in the frame the card hands the day over, when the player said this workout finished', async () => {
+    const day = fakeClientDay();
+    day.finished(DATE);
+    const { group, move, know, plate } = await renderAfterPlayer(day, '/');
+    expect(move()).toBe('still');
+
+    await know(done());
+    expect(plate().getAttribute('data-look')).toBe('done');
+    expect(move()).toBe('finish');
+    expect(group().querySelector('.p-tick')).not.toBeNull();
+    expect(day.takeFinished).toHaveBeenCalledExactlyOnceWith(DATE);
+
+    // The same look again (a quiet read) draws nothing afresh: the turn played once.
+    const drawn = group();
+    await know(keptDay({ kind: 'rest-day', sessionId: null, name: null, markedDone: true }));
+    expect(group()).toBe(drawn);
+    expect(day.takeFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns it off Today when the store’s read lands, and for a workout of one’s own the card started', async () => {
+    const day = fakeClientDay();
+    day.finished(DATE);
+    const elsewhere = await renderAfterPlayer(day, '/training/program');
+    await elsewhere.know(done());
+    expect(elsewhere.move()).toBe('finish');
+    TestBed.resetTestingModule();
+
+    // A trainee's start card, marked done by the workout of one's own the player just finished.
+    const trainee = fakeClientDay();
+    trainee.finished(DATE);
+    const own = await renderAfterPlayer(trainee, '/');
+    await own.know(
+      keptDay({ kind: 'nothing-assigned', sessionId: null, name: null, markedDone: true }),
+    );
+    expect(own.plate().getAttribute('data-look')).toBe('done');
+    expect(own.move()).toBe('finish');
+  });
+
+  it('never turns after the first of two sessions: START takes the word, and the last one’s tick fades in', async () => {
+    const day = fakeClientDay();
+    day.finished(DATE);
+    const { plate, move, know } = await renderAfterPlayer(day, '/');
+
+    await know(keptDay({ sessionId: 'session-c', name: 'Lower B' }));
+    expect(plate().getAttribute('data-look')).toBe('start');
+    expect(move()).toBe('still');
+    expect(day.takeFinished).toHaveBeenCalledExactlyOnceWith(DATE);
+
+    await know(done());
+    expect(move()).toBe('fade');
+  });
+
+  it('draws a day found finished still: with no word from the player, and on a dock not drawn after it', async () => {
+    const after = await renderAfterPlayer(fakeClientDay(), '/');
+    await after.know(done());
+    expect(after.move()).toBe('still');
+    TestBed.resetTestingModule();
+
+    // A reload, or the first draw: the dock never moves a look that arrives, whatever the store holds.
+    const day = fakeClientDay();
+    day.finished(DATE);
+    const { fixture } = await render(fakeClientAccess(), 0, '/', { day });
+    const fresh = pieces(fixture);
+    await fresh.know(done());
+    expect(fresh.move()).toBe('still');
+    expect(day.takeFinished).not.toHaveBeenCalled();
+  });
+
+  it('grows CONTINUE’s arc from the count the plate last drew of the same workout, in that frame only', async () => {
+    const day = fakeClientDay();
+    day.drew({ localDate: DATE, sessionId: 'session-b', logged: 3 });
+    const { group, move, know } = await renderAfterPlayer(day, '/');
+
+    await know(keptDay({ kind: 'in-progress', setsLogged: 5 }));
+    expect(move()).toBe('sweep');
+    const arc = group().querySelector<SVGCircleElement>('.p-arc')!;
+    // From 3 of 14 to 5 of 14: the dash starts two sets' length short.
+    expect(arc.style.getPropertyValue('--tb-plate-sweep-from')).toBe(
+      `${Math.round(((254.47 * 2) / 14) * 100) / 100}px`,
+    );
+    // The count it now draws is kept for the next time.
+    expect(day.lastDrawn()).toEqual({ localDate: DATE, sessionId: 'session-b', logged: 5 });
+
+    // A later set logged while the dock is on screen fades the new picture in, no sweep.
+    await know(keptDay({ kind: 'in-progress', setsLogged: 6 }));
+    expect(move()).toBe('fade');
+  });
+
+  it('draws the arc still for another workout, another date, or a count no higher than the last', async () => {
+    for (const drawn of [
+      { localDate: DATE, sessionId: 'session-a', logged: 1 },
+      { localDate: '2026-09-19', sessionId: 'session-b', logged: 1 },
+      { localDate: DATE, sessionId: 'session-b', logged: 5 },
+    ]) {
+      const day = fakeClientDay();
+      day.drew(drawn);
+      const { move, know } = await renderAfterPlayer(day, '/');
+      await know(keptDay({ kind: 'in-progress', setsLogged: 5 }));
+      expect(move()).toBe('still');
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('keeps the count it draws in the store: START’s none, CONTINUE’s and TODAY’s arc, nothing for the quiet plate', async () => {
+    const day = fakeClientDay(keptDay());
+    const { fixture } = await render(fakeClientAccess(), 0, '/', { day });
+    const { know } = pieces(fixture);
+    expect(day.drew).toHaveBeenLastCalledWith({
+      localDate: DATE,
+      sessionId: 'session-b',
+      logged: 0,
+    });
+
+    await know(keptDay({ kind: 'in-progress', setsLogged: 4 }));
+    expect(day.drew).toHaveBeenLastCalledWith({
+      localDate: DATE,
+      sessionId: 'session-b',
+      logged: 4,
+    });
+
+    const calls = day.drew.mock.calls.length;
+    await know(keptDay({ kind: 'rest-day', sessionId: null, name: null }));
+    expect(day.drew).toHaveBeenCalledTimes(calls);
   });
 });

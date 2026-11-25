@@ -820,10 +820,12 @@
   pointer-events: none;
 }
 
-// The card opens into the player (motion plan W7, features/dashboard/open-moment.ts): the new page
-// is revealed from the card's rectangle over the old one, which stays whole underneath, instead of
-// the browser's cross-fade. Today sets the rectangle on <html> and leaves the class off for less
-// motion, so the browser's plain navigation runs there.
+// The card opens into the player (motion plan W7, features/dashboard/open-moment.ts), from the card's
+// name or the dock's plate (UI plan R7.2c): the new page is revealed from the visible part of the
+// day's card, or from the plate's box when none of the card is in the window, over the old page,
+// which stays whole underneath, instead of the browser's cross-fade. Today sets the box and its
+// radius in px on <html> and leaves the class off for less motion, so the browser's plain navigation
+// runs there.
 .tb-player-reveal::view-transition-old(root),
 .tb-player-reveal::view-transition-new(root) {
   animation: none;

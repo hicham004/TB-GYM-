@@ -56,9 +56,11 @@ import {
   type UpcomingTraining,
 } from '../training/training-read.models';
 import {
+  DAY_CARD,
   OPEN_MOMENT,
   PLAYER_PRELOAD,
   REVEAL_CLASS,
+  revealFrom,
   revealInto,
   revealTarget,
   whenIdle,
@@ -423,15 +425,16 @@ export class ClientToday {
     });
     // The page heading takes focus on arrival, so a screen reader starts at "Today".
     afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }));
-    // The card opens into the player (W7): the click is taken in the capture phase, before the
-    // link's own listener, and a press on the card preloads the player's chunks.
+    // The card opens into the player (W7), and so does the dock's plate while Today is on screen (UI
+    // plan R7.2c): the click is taken on the document in the capture phase, before the link's own
+    // listener, and a press on the card or the plate preloads the player's chunks.
     afterNextRender(() => {
-      const element = this.host.nativeElement;
-      element.addEventListener('click', this.openPlayer, true);
-      element.addEventListener('pointerdown', this.pressCard, { capture: true, passive: true });
+      const document = this.document;
+      document.addEventListener('click', this.openPlayer, true);
+      document.addEventListener('pointerdown', this.pressCard, { capture: true, passive: true });
       this.destroyRef.onDestroy(() => {
-        element.removeEventListener('click', this.openPlayer, true);
-        element.removeEventListener('pointerdown', this.pressCard, true);
+        document.removeEventListener('click', this.openPlayer, true);
+        document.removeEventListener('pointerdown', this.pressCard, true);
         this.cancelPreload?.();
       });
     });
@@ -486,19 +489,25 @@ export class ClientToday {
     });
   }
 
-  /** A plain left click on the card's link to the player grows the card into it (W7). */
+  /**
+   * A plain left click on a link to the player, the card's or the plate's, grows the card into it
+   * (W7), or the plate when no part of the card is in the window (R7.2c).
+   */
   private readonly openPlayer = (event: MouseEvent): void => {
     const link = revealTarget(event, this.document, this.motion);
-    const card = link?.closest('.today-card');
     const url = link?.getAttribute('href');
-    if (!link || !card || !url) return;
+    const from = link ? revealFrom(link, this.document) : null;
+    if (!link || !url || !from) return;
     event.preventDefault();
     event.stopPropagation();
-    revealInto(card, () => this.router.navigateByUrl(url), this.document, this.environment);
+    revealInto(from, () => this.router.navigateByUrl(url), this.document, this.environment);
   };
 
   private readonly pressCard = (event: Event): void => {
-    if (event.target instanceof Element && event.target.closest('.today-card')) {
+    if (
+      event.target instanceof Element &&
+      event.target.closest('.today-card, app-today-plate a.plate')
+    ) {
       this.cancelPreload?.();
       this.cancelPreload = null;
       this.preloadAsked = true;
@@ -553,13 +562,14 @@ export class ClientToday {
             queryParams: { sessionId: view.workoutExecutionId },
           }),
         );
-        const card = this.host.nativeElement.querySelector('.today-card');
+        const card = this.host.nativeElement.querySelector(DAY_CARD);
+        const from = card ? revealFrom(card, this.document) : null;
         if (
-          card &&
+          from &&
           typeof this.document.startViewTransition === 'function' &&
           this.motion.allowed(OPEN_MOMENT)
         ) {
-          revealInto(card, () => this.router.navigateByUrl(url), this.document, this.environment);
+          revealInto(from, () => this.router.navigateByUrl(url), this.document, this.environment);
         } else {
           await this.router.navigateByUrl(url);
         }

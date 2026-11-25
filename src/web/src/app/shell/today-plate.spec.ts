@@ -6,7 +6,10 @@ import { keptDay } from '../../testing/client-dock-fakes';
 import { settle } from '../../testing/dom';
 import {
   ARC_LENGTH,
+  type PlateArrival,
   plateForm,
+  PLATE_MOVES,
+  plateMoveOf,
   plateOf,
   type PlateView,
   RIM_WORDS,
@@ -336,10 +339,112 @@ describe('TodayPlate', () => {
     expect(link().querySelector('.p-arc')).not.toBeNull();
   });
 
-  it('draws a look that arrives still: no moving part in this row', async () => {
+  it('draws a look that arrives over the bare plate still: no move, no style', async () => {
     const { host, set } = await render(plateOf(null, false));
     await set(plateOf(keptDay({ kind: 'completed' }), false));
-    expect(host.querySelector('[class*="tb-"], [style]')).toBeNull();
+    expect(host.querySelector('[class*="tb-"], [class*="m-"], [style]')).toBeNull();
     expect(host.querySelector('animate, animateTransform, animateMotion')).toBeNull();
+  });
+});
+
+/** UI plan R7.2c, §5 M0 "Motion": the press, a change of look, and the arrival after the player. */
+describe('TodayPlate, its moves', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.removeItem('tb-motion-off');
+  });
+
+  async function render(view: PlateView, arrival: PlateArrival | null = null) {
+    await TestBed.configureTestingModule({
+      imports: [TodayPlate],
+      providers: [provideRouter([{ path: '**', children: [] }])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TodayPlate);
+    fixture.componentRef.setInput('plate', view);
+    fixture.componentRef.setInput('arrival', arrival);
+    await settle(fixture);
+    const host = fixture.nativeElement as HTMLElement;
+    const group = () => host.querySelector<SVGGElement>('.round g.turn')!;
+    const flat = () => host.querySelector<HTMLElement>('.flat')!;
+    const move = (element: Element = group()) =>
+      [...element.classList].find((name) => name.startsWith('m-'))?.slice(2) ?? 'still';
+    const set = async (next: PlateView, nextArrival: PlateArrival | null = null) => {
+      fixture.componentRef.setInput('plate', next);
+      fixture.componentRef.setInput('arrival', nextArrival);
+      await settle(fixture);
+    };
+    return { fixture, host, group, flat, move, set };
+  }
+
+  it('takes still over nothing or the bare plate unless the dock names the arrival, and fades a change', () => {
+    expect(plateMoveOf(null, null)).toBe('still');
+    expect(plateMoveOf('bare', null)).toBe('still');
+    expect(plateMoveOf('bare', { move: 'finish' })).toBe('finish');
+    expect(plateMoveOf(null, { move: 'sweep', from: 2 })).toBe('sweep');
+    expect(plateMoveOf('start', null)).toBe('fade');
+    // An arrival is only ever over the bare plate: over another look it is a change.
+    expect(plateMoveOf('today', { move: 'finish' })).toBe('fade');
+  });
+
+  it('carries the moves’ class, and leaves it off when tb-motion-off names R7.2', async () => {
+    const on = await render(plateOf(keptDay(), true));
+    expect(on.host.querySelector('a.plate')?.classList).toContain('moves');
+    TestBed.resetTestingModule();
+
+    localStorage.setItem('tb-motion-off', 'W7, R7.2');
+    const off = await render(plateOf(keptDay(), true));
+    expect(off.host.querySelector('a.plate')?.classList).not.toContain('moves');
+    expect(PLATE_MOVES).toBe('R7.2');
+  });
+
+  it('fades the new picture in when what it shows changes, and redraws nothing for its name or address alone', async () => {
+    const { group, flat, move, set } = await render(plateOf(keptDay(), true));
+    expect(move()).toBe('still');
+
+    // START on Today, then TODAY on another page: a new picture, faded in, round and flat alike.
+    await set(plateOf(keptDay(), false));
+    expect(move()).toBe('fade');
+    expect(move(flat())).toBe('fade');
+    const drawn = group();
+
+    // Another workout due under the same look: the name and address change, the picture does not.
+    await set(plateOf(keptDay({ sessionId: 'session-c', name: 'Lower B' }), false));
+    expect(group()).toBe(drawn);
+  });
+
+  it('plays the arrival the dock names over the bare plate: the tick with its turn, or the arc swept from the last count', async () => {
+    const finish = await render(plateOf(null, true));
+    await finish.set(plateOf(keptDay({ kind: 'completed' }), true), { move: 'finish' });
+    expect(finish.move()).toBe('finish');
+    expect(finish.group().querySelector('.p-tick')).not.toBeNull();
+    // Only the round picture turns; the flat place shows the tick still.
+    expect(finish.move(finish.flat())).toBe('still');
+    TestBed.resetTestingModule();
+
+    const sweep = await render(plateOf(null, true));
+    await sweep.set(plateOf(keptDay({ kind: 'in-progress', setsLogged: 6 }), true), {
+      move: 'sweep',
+      from: 2,
+    });
+    expect(sweep.move()).toBe('sweep');
+    const arc = sweep.group().querySelector<SVGCircleElement>('.p-arc')!;
+    expect(arc.style.getPropertyValue('--tb-plate-sweep-from')).toBe(
+      `${Math.round(((ARC_LENGTH * 4) / 14) * 100) / 100}px`,
+    );
+  });
+
+  it('rests a picture once its move has ended, so showing it again replays nothing; the tick’s own end does not count', async () => {
+    const { fixture, group, move, set } = await render(plateOf(null, true));
+    await set(plateOf(keptDay({ kind: 'completed' }), true), { move: 'finish' });
+
+    group()
+      .querySelector('.p-tick')!
+      .dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(fixture);
+    expect(move()).toBe('finish');
+
+    group().dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(fixture);
+    expect(move()).toBe('still');
   });
 });

@@ -795,7 +795,15 @@ store: on Today START or CONTINUE opens the workout's address, every other look 
 Today; it is round with its rise in the host's published height where the dock is 20rem wide inside and the
 window taller than 32rem, flat in the dock's row elsewhere. The dock tells the store whether Today is the
 page once a navigation has ended, so a cold start off Today adds the day's two reads and a move between
-places adds none. Today hands its day over only in the frame its card is drawn. Today reads training,
+places adds none. Today hands its day over only in the frame its card is drawn. Since R7.2c the plate is
+Today's one button: the card's filled link is gone (Open workout, Continue workout, Carry on) and the
+workout's name is the card's link, stretched over it. Today's reveal (`features/dashboard/open-moment.ts`)
+listens on the document while Today is on screen, so START and CONTINUE grow the day's card (marked
+`data-day-card`), or the plate's own box when no part of the card is in the window, into the player; the
+dock holds no reveal code. The plate's moves (the press, a new look fading in, and after the player the
+tick drawn with one turn or the arc grown from the last count drawn) are its own stylesheet behind
+`tb-motion-off = R7.2`; a dock drawn as the player closes keeps the plate bare until the store's next answer,
+and the store keeps, in memory only, the player's word that a workout finished and the last count drawn. Today reads training,
 nutrition, check-ins and the latest conversation independently, each with its own retry and tenant
 scope. No schema, write contract or invariant changed.
 

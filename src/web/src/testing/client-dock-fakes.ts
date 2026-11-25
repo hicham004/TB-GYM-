@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import type { ClientSelfProfile } from '../app/core/api/api.models';
 import type { OwnCoachView } from '../app/core/api/generated';
-import type { ClientDayStatus, KeptDay } from '../app/core/client-day/client-day.store';
+import type { ClientDayStatus, DrawnCount, KeptDay } from '../app/core/client-day/client-day.store';
 import type { ClientCoachStatus } from '../app/core/client-self/client-coach.store';
 import type { ClientSelfStatus } from '../app/core/client-self/client-self.store';
 
@@ -55,13 +55,32 @@ export function fakeClientCoach(name: string | null = null, status: ClientCoachS
 export function fakeClientDay(day: KeptDay | null = null) {
   const dayState = signal<KeptDay | null>(day);
   const statusState = signal<ClientDayStatus>(day === null ? 'idle' : 'known');
+  const answers = signal(0);
+  let finishedOn: string | null = null;
+  let drawn: DrawnCount | null = null;
   return {
     day: dayState,
     status: statusState,
+    answers: answers.asReadonly(),
     visit: vi.fn(),
+    drew: vi.fn((count: DrawnCount) => {
+      drawn = count;
+    }),
+    lastDrawn: () => drawn,
+    takeFinished: vi.fn((localDate: string | null) => {
+      const finished = localDate !== null && finishedOn === localDate;
+      finishedOn = null;
+      return finished;
+    }),
+    /** Gives it a day, as Today's hand-over or the store's own read would: one answer more. */
     know(next: KeptDay | null) {
       dayState.set(next);
       statusState.set(next === null ? 'failed' : 'known');
+      answers.update((count) => count + 1);
+    },
+    /** The player said the workout it showed finished on this date (R7.2c). */
+    finished(localDate: string) {
+      finishedOn = localDate;
     },
   };
 }

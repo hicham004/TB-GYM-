@@ -262,7 +262,7 @@ describe('ClientToday', () => {
     expect(TestBed.inject(WorkspaceBrandStore).logoFailed).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the scheduled session with one dominant action that records nothing', async () => {
+  it('shows the scheduled session, its name the link to the workout, with no filled action: the plate is the day’s one button', async () => {
     const { host, read } = await render();
 
     expect(read()).toContain('Week 4 of 8 · Today');
@@ -271,11 +271,17 @@ describe('ClientToday', () => {
     );
     expect(read()).toContain('3 exercises · 10 sets');
     expect(read()).toContain('Coach’s note: Top set first.');
-    const open = host.querySelector<HTMLAnchorElement>('a.today-action');
-    expect(open?.textContent?.trim()).toBe('Open workout');
+    // The name is the link the button was (UI plan R7.2c), inside the heading.
+    const open = host.querySelector<HTMLAnchorElement>('#today-training-heading a.today-open');
+    expect(open?.textContent?.trim()).toBe('Upper Body — Strength B');
     expect(open?.getAttribute('href')).toBe('/training/today?sessionId=session-b');
+    expect(read()).not.toContain('Open workout');
     expect(read()).toContain('Nothing is recorded until you start the workout.');
-    expect(host.querySelectorAll('.today-card a.today-action')).toHaveLength(1);
+    expect(
+      host.querySelectorAll('.today-card a.today-action, .today-card .tb-button'),
+    ).toHaveLength(0);
+    expect(host.querySelectorAll('.today-card a.today-open')).toHaveLength(1);
+    expect(host.querySelector('.today-card')?.hasAttribute('data-day-card')).toBe(true);
   });
 
   it('says 1 exercise and 1 set, never "1 exercises"', async () => {
@@ -303,7 +309,10 @@ describe('ClientToday', () => {
     });
 
     expect(read()).toContain('Started Sat 19 Sep');
-    expect(host.querySelector('a.today-action')?.textContent?.trim()).toBe('Continue workout');
+    const carry = host.querySelector<HTMLAnchorElement>('a.today-open');
+    expect(carry?.textContent?.trim()).toBe('Lower A');
+    expect(carry?.getAttribute('href')).toBe('/training/today?sessionId=session-a');
+    expect(read()).not.toContain('Continue workout');
     const also = host.querySelector('a[href="/training/today?sessionId=session-b"].text-link');
     expect(also?.textContent?.replace(/\s+/g, ' ')).toContain(
       'Also scheduled today: Upper Body — Strength B',
@@ -343,10 +352,13 @@ describe('ClientToday', () => {
       workoutExecutionId: 'execution-1',
       exercises: [{ sets: [{ isCompleted: true }, { isCompleted: false }] }] as never,
     });
-    const { read } = await render({ day: day([started]) });
+    const { host, read } = await render({ day: day([started]) });
 
     expect(read()).toContain('In progress · 1 of 2 sets logged');
-    expect(read()).toContain('Continue workout');
+    expect(host.querySelector('a.today-open')?.getAttribute('href')).toBe(
+      '/training/today?sessionId=session-b',
+    );
+    expect(host.querySelectorAll('.today-card .tb-button')).toHaveLength(0);
   });
 
   it('offers the completed workout outlined, with no filled action', async () => {
@@ -1966,7 +1978,9 @@ describe('ClientToday', () => {
         day: dayWithOwn(ownWorkout()),
         upcoming: nothingAssigned(),
       });
-      expect(textOf(carrying.host.querySelector('a.today-action'))).toBe('Carry on');
+      expect(carrying.host.querySelector('a.today-open')?.getAttribute('href')).toBe(
+        '/training/today?sessionId=own-1',
+      );
       expect(carrying.host.querySelector('[data-browse-pool]')).toBeNull();
       TestBed.resetTestingModule();
 
@@ -2120,8 +2134,9 @@ describe('ClientToday', () => {
       expect(navigate).not.toHaveBeenCalled();
       const heading = host.querySelector<HTMLElement>('#today-training-heading');
       expect(textOf(heading)).toBe('Workout');
-      const carryOn = card(host).querySelector('a.today-action');
-      expect(textOf(carryOn)).toBe('Carry on');
+      // The card carries it on through the workout's name (UI plan R7.2c).
+      const carryOn = card(host).querySelector('a.today-open');
+      expect(textOf(carryOn)).toBe('Workout');
       expect(carryOn?.getAttribute('href')).toBe('/training/today?sessionId=own-1');
       expect(host.querySelector('[data-start-own]')).toBeNull();
       // Why nothing started is said on the card that replaced the button, in the app's own words.
@@ -2158,7 +2173,7 @@ describe('ClientToday', () => {
       expect(host.querySelector('.today-problem')).toBeNull();
     });
 
-    it('carries on a workout of one’s own started today: what is logged, then Carry on into the player', async () => {
+    it('carries on a workout of one’s own started today: what is logged, then its name into the player', async () => {
       const { host } = await render({
         ...trainee(),
         day: dayWithOwn(ownWorkout()),
@@ -2173,11 +2188,14 @@ describe('ClientToday', () => {
       );
       expect(textOf(section.querySelector('#today-training-heading'))).toBe('Workout');
       expect(textOf(section.querySelector('.summary'))).toBe('1 exercise · 2 sets');
-      const actions = section.querySelectorAll<HTMLAnchorElement>('.today-action');
-      expect(actions).toHaveLength(1);
-      expect(textOf(actions[0])).toBe('Carry on');
-      expect(actions[0].tagName).toBe('A');
-      expect(actions[0].getAttribute('href')).toBe('/training/today?sessionId=own-1');
+      // No filled action: the plate is the day's one button, and the name is the card's link.
+      expect(section.querySelectorAll('.today-action, .tb-button')).toHaveLength(0);
+      const name = section.querySelector<HTMLAnchorElement>(
+        '#today-training-heading a.today-open',
+      )!;
+      expect(textOf(name)).toBe('Workout');
+      expect(name.getAttribute('href')).toBe('/training/today?sessionId=own-1');
+      expect(textOf(section)).not.toContain('Carry on');
       expect(section.querySelector('[data-start-own]')).toBeNull();
       expect(section.querySelector('[data-self-directed]')).toBeNull();
     });
@@ -2191,7 +2209,9 @@ describe('ClientToday', () => {
 
       expect(textOf(card(host).querySelector('.today-state'))).toBe('Started Fri 18 Sep');
       expect(textOf(card(host).querySelector('.summary'))).toBe('1 exercise · 2 sets');
-      expect(textOf(card(host).querySelector('a.today-action'))).toBe('Carry on');
+      expect(card(host).querySelector('a.today-open')?.getAttribute('href')).toBe(
+        '/training/today?sessionId=own-1',
+      );
     });
 
     it('says No exercises yet for one still empty', async () => {
@@ -2205,7 +2225,7 @@ describe('ClientToday', () => {
         'In progress · nothing logged yet',
       );
       expect(textOf(card(host).querySelector('.summary'))).toBe('No exercises yet');
-      expect(card(host).querySelector('a.today-action')?.getAttribute('href')).toBe(
+      expect(card(host).querySelector('a.today-open')?.getAttribute('href')).toBe(
         '/training/today?sessionId=own-1',
       );
     });
@@ -2229,7 +2249,7 @@ describe('ClientToday', () => {
       await settle(fixture);
 
       expect(textOf(host.querySelector('#today-training-heading'))).toBe('Workout');
-      expect(textOf(card(host).querySelector('a.today-action'))).toBe('Carry on');
+      expect(textOf(card(host).querySelector('a.today-open'))).toBe('Workout');
       expect(textOf(host.querySelector('[data-own-week]'))).toBe('No workouts yet');
       expect(host.textContent).not.toContain('sessions done');
     });
@@ -2241,11 +2261,11 @@ describe('ClientToday', () => {
       const section = card(host);
       expect(section.classList).toContain('today-card--hero');
       expect(textOf(section.querySelector('#today-training-heading'))).toBe('Workout');
-      const actions = section.querySelectorAll('.today-action');
-      expect(actions).toHaveLength(1);
-      expect(textOf(actions[0])).toBe('Carry on');
-      expect(actions[0].getAttribute('href')).toBe('/training/today?sessionId=own-1');
-      expect(textOf(section)).not.toContain('Open workout');
+      const links = section.querySelectorAll('a.today-open');
+      expect(links).toHaveLength(1);
+      expect(links[0].getAttribute('href')).toBe('/training/today?sessionId=own-1');
+      expect(section.querySelectorAll('.today-action')).toHaveLength(0);
+      expect(textOf(section)).not.toContain('Upper Body');
       expect(section.querySelector('[data-start-own]')).toBeNull();
     });
 
@@ -2253,8 +2273,8 @@ describe('ClientToday', () => {
       const finished = ownWorkout({ status: 'Completed', completedAtUtc: '2026-09-20T07:10:00Z' });
       const { host } = await render({ day: dayWithOwn(finished, [workout()]) });
 
-      const open = card(host).querySelector('a.today-action');
-      expect(textOf(open)).toBe('Open workout');
+      const open = card(host).querySelector('a.today-open');
+      expect(textOf(open)).toBe('Upper Body — Strength B');
       expect(open?.getAttribute('href')).toBe('/training/today?sessionId=session-b');
     });
 
@@ -2489,7 +2509,32 @@ describe('ClientToday, the card opens into the player (W7)', () => {
     delete (document as { startViewTransition?: unknown }).startViewTransition;
   });
 
-  it('grows the card into the player: a plain click on Open workout navigates once, inside a view transition', async () => {
+  /**
+   * The dock's plate as Today finds it on the page (UI plan R7.2c): a link to the workout where it reads
+   * START or CONTINUE. jsdom would try to follow it, so its own click is stopped after Today's listener.
+   */
+  function plateOnThePage(href = '/training/today?sessionId=session-b') {
+    const host = document.createElement('app-today-plate');
+    const link = document.createElement('a');
+    link.className = 'plate';
+    link.setAttribute('href', href);
+    const picture = document.createElement('span');
+    picture.className = 'round';
+    link.append(picture);
+    host.append(link);
+    document.body.append(host);
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.getBoundingClientRect = () =>
+      ({ top: 650, left: 151, right: 239, bottom: 738, width: 88, height: 88 }) as DOMRect;
+    return { host, link, picture };
+  }
+
+  const cardBox = () =>
+    ({ top: 300, left: 16, right: 374, bottom: 640, width: 358, height: 340 }) as DOMRect;
+
+  afterEach(() => document.querySelectorAll('app-today-plate').forEach((plate) => plate.remove()));
+
+  it('grows the card into the player: a plain click on the workout’s name navigates once, inside a view transition', async () => {
     const { start, finish } = fakeViewTransition();
     withViewTransitions(start);
     const { host } = await render({
@@ -2497,10 +2542,9 @@ describe('ClientToday, the card opens into the player (W7)', () => {
     });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const card = host.querySelector<HTMLElement>('.today-card')!;
-    card.getBoundingClientRect = () =>
-      ({ top: 300, left: 16, right: 374, bottom: 640, width: 358, height: 340 }) as DOMRect;
-    const link = host.querySelector<HTMLAnchorElement>('.today-card a.today-action')!;
-    expect(link.textContent?.trim()).toBe('Open workout');
+    card.getBoundingClientRect = cardBox;
+    const link = host.querySelector<HTMLAnchorElement>('.today-card a.today-open')!;
+    expect(link.textContent?.trim()).toBe('Upper Body — Strength B');
 
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
 
@@ -2525,7 +2569,7 @@ describe('ClientToday, the card opens into the player (W7)', () => {
     const motion = fakeMotion({ allowed: true });
     const { host } = await render({ providers: [provideFakeMotion(motion)] });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    const link = host.querySelector<HTMLAnchorElement>('.today-card a.today-action')!;
+    const link = host.querySelector<HTMLAnchorElement>('.today-card a.today-open')!;
     // jsdom would try to follow the link the browser is left to open; nothing else listens here.
     host.addEventListener('click', (event) => event.preventDefault());
 
@@ -2571,7 +2615,7 @@ describe('ClientToday, the card opens into the player (W7)', () => {
     expect(html().classList.contains(REVEAL_CLASS)).toBe(false);
   });
 
-  it('grows the card into the player from Carry on too (notes plan N9b3)', async () => {
+  it('grows the card into the player from a workout of one’s own carried on too (notes plan N9b3)', async () => {
     const { start, finish } = fakeViewTransition();
     withViewTransitions(start);
     const { host } = await render({
@@ -2581,8 +2625,8 @@ describe('ClientToday, the card opens into the player (W7)', () => {
       providers: [provideFakeMotion(fakeMotion({ allowed: true }))],
     });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    const link = host.querySelector<HTMLAnchorElement>('.today-card a.today-action')!;
-    expect(textOf(link)).toBe('Carry on');
+    const link = host.querySelector<HTMLAnchorElement>('.today-card a.today-open')!;
+    expect(textOf(link)).toBe('Workout');
 
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
 
@@ -2606,11 +2650,154 @@ describe('ClientToday, the card opens into the player (W7)', () => {
     const { host } = await render();
 
     host
-      .querySelector('.today-card a.today-action')!
+      .querySelector('.today-card .summary')!
       .dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(preload).toHaveBeenCalledTimes(1);
     await new Promise((resolve) => setTimeout(resolve, 260));
     expect(preload).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the plate opens the workout through the card’s reveal (UI plan R7.2c)', () => {
+    it('grows the day’s card into the player from a plain click on the plate, which navigates once', async () => {
+      const { start, finish } = fakeViewTransition();
+      withViewTransitions(start);
+      const { host } = await render({
+        providers: [provideFakeMotion(fakeMotion({ allowed: true }))],
+      });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      host.querySelector<HTMLElement>('[data-day-card]')!.getBoundingClientRect = cardBox;
+      const plate = plateOnThePage();
+
+      // A tap lands on the plate's picture, inside its link.
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      plate.picture.dispatchEvent(click);
+
+      expect(click.defaultPrevented).toBe(true);
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(html().classList.contains(REVEAL_CLASS)).toBe(true);
+      // The card is in view: the page grows from it, not from the plate.
+      expect(html().style.getPropertyValue('--tb-open-top')).toBe('300px');
+      expect(html().style.getPropertyValue('--tb-open-left')).toBe('16px');
+      expect(html().style.getPropertyValue('--tb-open-radius')).toBe('16px');
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith('/training/today?sessionId=session-b');
+
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(html().classList.contains(REVEAL_CLASS)).toBe(false);
+    });
+
+    it('grows from the plate’s own box, its radius in px, when no part of the card is in the window', async () => {
+      const { start, finish } = fakeViewTransition();
+      withViewTransitions(start);
+      const { host } = await render({
+        providers: [provideFakeMotion(fakeMotion({ allowed: true }))],
+      });
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      host.querySelector<HTMLElement>('[data-day-card]')!.getBoundingClientRect = () =>
+        ({ top: -400, left: 16, right: 374, bottom: -60, width: 358, height: 340 }) as DOMRect;
+      const plate = plateOnThePage();
+
+      plate.link.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
+      );
+
+      expect(start).toHaveBeenCalledTimes(1);
+      // jsdom's window is 1024 x 768.
+      expect(html().style.getPropertyValue('--tb-open-top')).toBe('650px');
+      expect(html().style.getPropertyValue('--tb-open-left')).toBe('151px');
+      expect(html().style.getPropertyValue('--tb-open-right')).toBe('785px');
+      expect(html().style.getPropertyValue('--tb-open-bottom')).toBe('30px');
+      expect(html().style.getPropertyValue('--tb-open-radius')).toBe('44px');
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    it('leaves the plate a plain link: a modifier click, no view transitions, reduced motion or W7 switched off', async () => {
+      const { start } = fakeViewTransition();
+      withViewTransitions(start);
+      const motion = fakeMotion({ allowed: true });
+      await render({ providers: [provideFakeMotion(motion)] });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const plate = plateOnThePage();
+      const clickPlate = (init: MouseEventInit = {}) => {
+        const click = new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          ...init,
+        });
+        // Registered after Today's own listener: it sees whether Today took the click.
+        let leftAlone = true;
+        document.addEventListener('click', (event) => (leftAlone = !event.defaultPrevented), {
+          capture: true,
+          once: true,
+        });
+        plate.link.dispatchEvent(click);
+        return leftAlone;
+      };
+
+      for (const init of [
+        { ctrlKey: true },
+        { metaKey: true },
+        { shiftKey: true },
+        { button: 1 },
+      ]) {
+        expect(clickPlate(init)).toBe(true);
+      }
+      // Reduced motion and `tb-motion-off = W7` both read as the moment not allowed.
+      motion.allowed.mockReturnValue(false);
+      expect(clickPlate()).toBe(true);
+      expect(motion.allowed).toHaveBeenCalledWith('W7');
+      motion.allowed.mockReturnValue(true);
+      delete (document as { startViewTransition?: unknown }).startViewTransition;
+      expect(clickPlate()).toBe(true);
+
+      expect(start).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(html().classList.contains(REVEAL_CLASS)).toBe(false);
+    });
+
+    it('leaves the plate alone where it leads to Today: the tick, the quiet plate, TODAY', async () => {
+      const { start } = fakeViewTransition();
+      withViewTransitions(start);
+      await render({ providers: [provideFakeMotion(fakeMotion({ allowed: true }))] });
+      const plate = plateOnThePage('/');
+
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      plate.link.dispatchEvent(click);
+
+      expect(start).not.toHaveBeenCalled();
+    });
+
+    it('preloads the player at once on a press on the plate', async () => {
+      await render();
+      const plate = plateOnThePage();
+
+      plate.picture.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+
+      expect(preload).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops listening once Today is gone', async () => {
+      const { start } = fakeViewTransition();
+      withViewTransitions(start);
+      const { fixture } = await render({
+        providers: [provideFakeMotion(fakeMotion({ allowed: true }))],
+      });
+      const plate = plateOnThePage();
+      fixture.destroy();
+
+      plate.link.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
+      );
+      plate.link.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+
+      expect(start).not.toHaveBeenCalled();
+      expect(preload).not.toHaveBeenCalled();
+    });
   });
 });
 

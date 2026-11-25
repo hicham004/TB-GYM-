@@ -128,6 +128,11 @@ stops after its last row and runs the full backend suite and Vitest once.
   code out of the first download and says what moved.
 - Where a row changes a rule it updates DOMAIN-RULES.md, the ADR or ARCHITECTURE.md in a few lines. A business
   decision of section 3 that changes an ADR is written there by the first row that builds it.
+- Today's card and the dock's plate show one day (the UI plan's R7.2b and R7.2c). Since R7.2c the plate is
+  Today's one button: the card has no filled link for a session due, a workout begun or one of one's own (its
+  workout's name is the link), and a trainee's start card keeps Start a workout beside the quiet plate. A row
+  that changes a state of Today's card names the plate's look for it (§5 M0 "Its looks" in the UI plan) and
+  keeps the two in step through `ClientDayStore` (`core/client-day`).
 
 **Checks,** in proportion to what changed, as the notes plan's section 1 says and never the whole backend suite
 inside a row. A server row builds the backend, runs the domain and architecture tests whole, and runs the

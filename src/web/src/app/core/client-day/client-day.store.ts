@@ -37,6 +37,16 @@ export interface PlayerWord {
   readonly sets: number;
 }
 
+/**
+ * The last count of sets logged the plate drew, with its date and workout (UI plan R7.2c): after the
+ * player closes, the arc grows from it when the same workout is carried on. In memory only.
+ */
+export interface DrawnCount {
+  readonly localDate: string;
+  readonly sessionId: string;
+  readonly logged: number;
+}
+
 /** Shown again more than a minute after the last read, as Today counts it (trainee fix plan T6, X5). */
 export const DAY_REREAD_AFTER_MS = 60_000;
 /** And on the fifteenth minute in view. */
@@ -96,10 +106,20 @@ export class ClientDayStore {
   private asked = false;
   /** The date a workout of one's own was seen finished: the two reads never say it. */
   private ownFinishedOn: string | null = null;
+  /** The player's word that the workout it showed finished, with the day's date; taken once (R7.2c). */
+  private finishedOn: string | null = null;
+  private drawn: DrawnCount | null = null;
   private everyTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly answersState = signal(0);
 
   readonly day = this.dayState.asReadonly();
   readonly status = this.statusState.asReadonly();
+  /**
+   * Counts each time the day is settled: Today's hand-over or its failure, and a read of the store's
+   * own answered or failed. A dock drawn as the player closes keeps its plate bare until the next one
+   * (UI plan R7.2c, §5 M0 "Motion").
+   */
+  readonly answers = this.answersState.asReadonly();
 
   constructor() {
     this.scope.onReset(() => this.clear());
@@ -161,6 +181,7 @@ export class ClientDayStore {
       ++this.request;
       this.dayState.set(null);
       this.statusState.set('failed');
+      this.settled();
     });
   }
 
@@ -193,8 +214,30 @@ export class ClientDayStore {
         return;
       }
       if (word.status === 'Completed' && word.own) this.ownFinishedOn = word.localDate;
+      this.finishedOn = word.status === 'Completed' ? word.localDate : null;
       this.forget();
     });
+  }
+
+  /**
+   * Whether the player said, in this app load, that the workout it showed finished on `localDate`. The
+   * word is taken by the first look that follows it, whatever that look is (R7.2c): the tick turns once,
+   * and never after the first of two sessions, a later visit to the player or a reload.
+   */
+  takeFinished(localDate: string | null): boolean {
+    const finished = localDate !== null && this.finishedOn === localDate;
+    this.finishedOn = null;
+    return finished;
+  }
+
+  /** The plate drew this count of the workout's sets (R7.2c): START and a begun workout's looks. */
+  drew(count: DrawnCount): void {
+    this.drawn = count;
+  }
+
+  /** The last count the plate drew, which the arc grows from when the same workout is carried on. */
+  lastDrawn(): DrawnCount | null {
+    return this.drawn;
   }
 
   /** A write elsewhere changed the day (a start from Training, a removal, a program started). */
@@ -209,7 +252,12 @@ export class ClientDayStore {
     this.readAt = Date.now();
     this.dayState.set(day);
     this.statusState.set('known');
+    this.settled();
     this.startEvery();
+  }
+
+  private settled(): void {
+    this.answersState.update((count) => count + 1);
   }
 
   /** Clears what is kept so the next asker reads again; the read happens at once off Today. */
@@ -249,6 +297,7 @@ export class ClientDayStore {
       if (this.request !== request) return;
       // A failed quiet read keeps what is shown.
       if (this.dayState() === null) this.statusState.set('failed');
+      this.settled();
     }
   }
 
@@ -285,6 +334,8 @@ export class ClientDayStore {
     this.onToday = false;
     this.asked = false;
     this.ownFinishedOn = null;
+    this.finishedOn = null;
+    this.drawn = null;
     this.readAt = 0;
     this.stopEvery();
     this.dayState.set(null);

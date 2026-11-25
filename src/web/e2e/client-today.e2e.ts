@@ -8,6 +8,7 @@ import {
   routinesView,
   routineView,
 } from '../src/testing/own-workout-fixtures';
+import { contrast } from '../src/app/core/theme/color';
 import { personFacing } from './axe-target-size';
 import { day, STATES, TODAY, trainingWeek, upcoming } from './client-day-fixtures';
 import {
@@ -298,14 +299,18 @@ for (const state of Object.keys(STATES) as (keyof typeof STATES)[]) {
   test(`the ${state} state reads correctly and passes the scan at 390px`, async ({ page }) => {
     await openToday(page, { state });
 
-    // Only scheduled, in progress and completed offer a workout action; nothing else is filled.
-    const actions = page.locator('.today-card a.today-action');
-    await expect(actions).toHaveCount(
-      ['scheduled', 'in progress', 'completed'].includes(state) ? 1 : 0,
+    // Scheduled and in progress open the workout from its name (UI plan R7.2c), completed from View
+    // workout; nothing on the card is filled, since the dock's plate is the day's one button.
+    const name = page.locator('.today-card #today-training-heading a.today-open');
+    await expect(name).toHaveCount(['scheduled', 'in progress'].includes(state) ? 1 : 0);
+    if (['scheduled', 'in progress'].includes(state)) {
+      await expect(name).toHaveText(STATES[state].heading);
+      await expect(name).toHaveAttribute('href', /^\/training\/today\?sessionId=/);
+    }
+    await expect(page.locator('.today-card a.today-action')).toHaveCount(
+      state === 'completed' ? 1 : 0,
     );
-    await expect(page.locator('.today-card .tb-button--filled')).toHaveCount(
-      ['scheduled', 'in progress'].includes(state) ? 1 : 0,
-    );
+    await expect(page.locator('.today-card .tb-button--filled')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
     await expect(page.locator('.today-card')).toHaveScreenshot(
@@ -354,7 +359,7 @@ for (const [width, height] of [
     await expect(page.locator('#today-renewal-heading')).toHaveText(
       'Your coaching plan with Hicham ends on Wed 23 Sep.',
     );
-    await expect(page.locator('.today-card a.today-action')).toHaveCount(1);
+    await expect(page.locator('.today-card a.today-open')).toHaveCount(1);
     const workout = await page.locator('.today-card--hero').boundingBox();
     const card = await page.locator('app-today-renewal .today-card').boundingBox();
     expect(card!.y).toBeGreaterThan(workout!.y + workout!.height - 1);
@@ -366,7 +371,7 @@ for (const [width, height] of [
     await expect(page.locator('app-today-renewal [role="status"]')).toHaveText(
       'Renewal request sent on Mon 5 Oct. You can ask again from Mon 12 Oct.',
     );
-    await expect(page.locator('.today-card a.today-action')).toHaveCount(1);
+    await expect(page.locator('.today-card a.today-open')).toHaveCount(1);
   });
 }
 
@@ -381,10 +386,14 @@ test('keyboard order runs from the skip link through Today to the dock: places, 
   await expect(page.locator('a.skip-link')).toBeFocused();
 
   const stops: string[] = [];
+  const marks: string[] = [];
   for (let index = 0; index < 11; index++) {
     await page.keyboard.press('Tab');
     stops.push(await page.evaluate(() => document.activeElement?.getAttribute('href') ?? ''));
+    marks.push(await page.evaluate(() => document.activeElement?.className ?? ''));
   }
+  // The card's one stop is the workout's name, the link its button was (UI plan R7.2c).
+  expect(marks[2]).toBe('today-open');
   expect(stops).toEqual([
     '/notifications',
     '/me',
@@ -948,7 +957,7 @@ for (const [width, height] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`at ${width}px a workout of one’s own in progress is Today’s card, and Carry on opens it in the player`, async ({
+  test(`at ${width}px a workout of one’s own in progress is Today’s card, and its name opens it in the player`, async ({
     page,
   }) => {
     await openTraineeToday(page, width, height, {
@@ -960,7 +969,9 @@ for (const [width, height] of [
     await expect(card).toHaveClass(/today-card--hero/);
     await expect(card.locator('.today-state')).toHaveText('In progress · 1 of 3 sets logged');
     await expect(card.locator('.summary')).toHaveText('2 exercises · 3 sets');
-    const carryOn = card.getByRole('link', { name: 'Carry on' });
+    // No Carry on button: the name is the card's link (UI plan R7.2c).
+    await expect(card.getByRole('link', { name: 'Carry on' })).toHaveCount(0);
+    const carryOn = card.getByRole('link', { name: 'Workout', exact: true });
     await expect(carryOn).toHaveAttribute('href', `/training/today?sessionId=${OWN_WORKOUT_ID}`);
     await expect(card.locator('[data-start-own]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
@@ -1000,7 +1011,10 @@ for (const [width, height] of [
         },
       },
     });
-    await page.locator('section.today-card').getByRole('link', { name: 'Carry on' }).click();
+    await page
+      .locator('section.today-card')
+      .getByRole('link', { name: 'Workout', exact: true })
+      .click();
     await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
 
     // The header's menu, a thumb's size, beside the clock; its one item in the danger colour.
@@ -1076,7 +1090,7 @@ test('a workout of one’s own started on an earlier day says when, and that it 
   const card = page.locator('section.today-card');
   await expect(card.locator('.today-state')).toHaveText('Started Fri 18 Sep');
   await expect(card.locator('.summary')).toHaveText('No exercises yet');
-  await expect(card.getByRole('link', { name: 'Carry on' })).toHaveAttribute(
+  await expect(card.getByRole('link', { name: 'Workout', exact: true })).toHaveAttribute(
     'href',
     `/training/today?sessionId=${OWN_WORKOUT_ID}`,
   );
@@ -1373,7 +1387,7 @@ test.describe('a start the server refuses', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('one already in progress on another phone turns the card into Carry on, which says why and takes focus', async ({
+  test('one already in progress on another phone turns the card into the workout to carry on, which says why and takes focus', async ({
     page,
   }) => {
     let refused = false;
@@ -1401,12 +1415,11 @@ test.describe('a start the server refuses', () => {
     // Today reads the day again and finds the one already running.
     const heading = page.locator('#today-training-heading');
     await expect(heading).toHaveText('Workout');
-    await expect(page.getByRole('link', { name: 'Carry on' })).toHaveAttribute(
-      'href',
-      `/training/today?sessionId=${OWN_WORKOUT_ID}`,
-    );
+    await expect(
+      page.locator('section.today-card').getByRole('link', { name: 'Workout', exact: true }),
+    ).toHaveAttribute('href', `/training/today?sessionId=${OWN_WORKOUT_ID}`);
     await expect(page.locator('[data-start-own]')).toHaveCount(0);
-    // The Carry on card says why nothing started; focus moves to its heading, since Start is gone.
+    // The card says why nothing started; focus moves to its heading, since Start is gone.
     const problem = page.locator('.today-card .today-problem');
     await expect(problem).toHaveText(
       'You have a workout you haven’t finished. Carry on with it, or finish it first.',
@@ -1675,4 +1688,191 @@ test.describe('on an iPhone', () => {
       page.getByRole('region', { name: 'Add TB Gym to your home screen' }),
     ).toBeVisible();
   });
+});
+
+// UI plan R7.2c, §5 M0 "The card": the workout's name is the card's link, and the keyboard reaches the
+// workout from it; its ring is the hero's own ink, at 3:1 on the card in light and dark.
+for (const mode of ['light', 'dark'] as const) {
+  test(`${mode}: the keyboard reaches the workout from the card’s name, ringed at 3:1 on the card`, async ({
+    page,
+  }) => {
+    if (mode === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+    await openToday(page);
+    const name = page.locator('section.today-card #today-training-heading a.today-open');
+    await expect(name).toHaveText('Upper Body — Strength B');
+
+    // Today's heading takes focus on arrival; Notifications and Me come before the card.
+    await expect(page.locator('h1')).toBeFocused();
+    for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab');
+    await expect(name).toBeFocused();
+    const colours = await page.evaluate(() => {
+      const canvas = document.createElement('canvas').getContext('2d')!;
+      const toHex = (value: string) => {
+        canvas.fillStyle = '#000000';
+        canvas.fillStyle = value;
+        return canvas.fillStyle;
+      };
+      const link = document.querySelector<HTMLElement>('section.today-card a.today-open')!;
+      const card = getComputedStyle(link.closest('section.today-card')!);
+      const ring = getComputedStyle(link);
+      return {
+        style: ring.outlineStyle,
+        width: parseFloat(ring.outlineWidth),
+        ring: toHex(ring.outlineColor),
+        brand: toHex(card.getPropertyValue('--tb-brand').trim()),
+        strong: toHex(card.getPropertyValue('--tb-brand-strong').trim()),
+      };
+    });
+    expect(colours.style).toBe('solid');
+    expect(colours.width).toBeGreaterThanOrEqual(2);
+    expect(contrast(colours.ring, colours.brand)).toBeGreaterThanOrEqual(3);
+    expect(contrast(colours.ring, colours.strong)).toBeGreaterThanOrEqual(3);
+
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/training/today?sessionId=00000000-0000-4000-8000-00000000b001');
+  });
+}
+
+test('a tap anywhere on the card opens the workout: the name’s link covers it', async ({
+  page,
+}) => {
+  await openToday(page, { state: 'in progress' });
+  // The summary is not a link of its own: a tap on it lands on the name's link, stretched over it.
+  const summary = (await page.locator('section.today-card .summary').boundingBox())!;
+  await page.mouse.click(summary.x + summary.width / 2, summary.y + summary.height / 2);
+  await expect(page).toHaveURL('/training/today?sessionId=00000000-0000-4000-8000-00000000b001');
+});
+
+test('with motion, a workout of one’s own finished from the plate: the tick draws and the plate turns once, centred, nothing before the tick (R7.2c)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  let finished = false;
+  const running = ownWorkout();
+  await openTraineeToday(page, 390, 844, {
+    day: () => ({ ...STATES['nothing assigned'].day, ownWorkout: finished ? null : running }),
+    heading: 'Workout',
+    extra: {
+      [`POST /api/training/me/workouts/${OWN_WORKOUT_ID}/complete`]: (route: Route) => {
+        finished = true;
+        return json(route, 200, {
+          id: OWN_WORKOUT_ID,
+          status: 'Completed',
+          startedAtUtc: running.startedAtUtc,
+          completedAtUtc: '2026-09-20T08:25:00Z',
+          version: 5,
+          finishSummary: {
+            durationSeconds: 1500,
+            completedSetCount: 1,
+            totalSetCount: 3,
+            volume: [{ unit: 'Kilogram', loadTimesRepetitions: 200 }],
+            personalRecords: [],
+          },
+        });
+      },
+    },
+  });
+  const plate = page.locator('app-client-tabs app-today-plate a.plate');
+  // A workout of one's own begun: CONTINUE, with no arc.
+  await expect(plate).toHaveAttribute('data-look', 'continue');
+  await plate.click();
+  await expect(page).toHaveURL(`/training/today?sessionId=${OWN_WORKOUT_ID}`);
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  await page
+    .getByRole('dialog', { name: 'Finish workout?' })
+    .getByRole('button', { name: 'Confirm finish' })
+    .click();
+  await expect(page.getByRole('heading', { name: /Workout done/ })).toBeVisible();
+
+  // Hold the plate's moves at their start once the dock is back.
+  await page.evaluate(() => {
+    document.addEventListener(
+      'animationstart',
+      (event) => {
+        const target = event.target as Element;
+        if (target.closest('app-today-plate')) {
+          for (const animation of target.getAnimations()) animation.pause();
+        }
+      },
+      true,
+    );
+  });
+  await page.locator('a.finish-home').click();
+  await expect(page).toHaveURL('/');
+  await expect(plate).toHaveAttribute('data-look', 'done');
+  const moves = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return target instanceof Element && target.closest('app-today-plate') !== null;
+        })
+        .map((animation) =>
+          (animation as CSSAnimation).animationName.replace(/^.*?(tb-plate-\w+)$/, '$1'),
+        )
+        .sort(),
+    );
+  await expect.poll(moves).toEqual(['tb-plate-tick', 'tb-plate-turn']);
+
+  // Nothing of the tick shows before it draws: its dash is out of the path, round caps and all.
+  const start = await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const target = (animation.effect as KeyframeEffect | null)?.target;
+      if (target instanceof Element && target.closest('app-today-plate')) animation.currentTime = 0;
+    }
+    const tick = document.querySelector<SVGPathElement>('app-client-tabs .p-tick')!;
+    const style = getComputedStyle(tick);
+    return {
+      length: tick.getTotalLength(),
+      offset: parseFloat(style.strokeDashoffset),
+      dash: style.strokeDasharray.split(/[ ,]+/).map(parseFloat),
+      cap: parseFloat(style.strokeWidth) / 2,
+    };
+  });
+  const [dash, gap] = start.dash;
+  expect(dash).toBeGreaterThan(start.length);
+  expect(start.offset).toBeGreaterThanOrEqual(dash + start.cap);
+  expect(start.offset + start.length).toBeLessThanOrEqual(dash + gap - start.cap);
+
+  // Half way through the turn the plate stands where it did: the link, its picture, the dock's centre.
+  const geometry = () =>
+    page.evaluate(() => {
+      const box = (selector: string) => {
+        const { x, width, y, height } = document.querySelector(selector)!.getBoundingClientRect();
+        return { centre: Math.round((x + width / 2) * 10) / 10, y: Math.round(y), height };
+      };
+      return {
+        dock: box('app-client-tabs nav.client-tabs').centre,
+        link: box('app-client-tabs a.plate'),
+        round: box('app-client-tabs a.plate .round'),
+      };
+    });
+  const before = await geometry();
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const target = (animation.effect as KeyframeEffect | null)?.target;
+      if (target instanceof Element && target.closest('app-today-plate')) {
+        animation.currentTime = 300;
+      }
+    }
+  });
+  const turning = await geometry();
+  expect(
+    await page.evaluate(
+      () => getComputedStyle(document.querySelector('app-client-tabs g.turn')!).transform,
+    ),
+  ).not.toBe('none');
+  expect(turning).toEqual(before);
+  expect(Math.abs(turning.link.centre - turning.dock)).toBeLessThanOrEqual(1);
+
+  // Once: when the turn ends the picture rests, and nothing plays again.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const target = (animation.effect as KeyframeEffect | null)?.target;
+      if (target instanceof Element && target.closest('app-today-plate')) animation.finish();
+    }
+  });
+  await expect(page.locator('app-client-tabs g.turn')).not.toHaveClass(/m-finish/);
+  await expect.poll(moves).toEqual([]);
 });

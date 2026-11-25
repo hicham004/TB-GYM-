@@ -84,6 +84,35 @@
   outline: none;
 }
 
+// The workout's name is the card's link to the player (UI plan R7.2c, §5 M0 "The card"): the dock's
+// plate is the day's one button, so the card gives its filled link up and a tap anywhere on it still
+// opens the workout. The link is stretched over the card; the card's other links stand above it.
+.today-open {
+  border-radius: var(--radius-4);
+  color: inherit;
+  text-decoration: none;
+}
+
+// Above the hero's summary, whose opacity lifts it into a layer of its own.
+.today-open::after {
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: 1;
+}
+
+.today-card .text-link {
+  position: relative;
+  z-index: 2;
+}
+
+// The hero's own ink round the name, as the card's other links have it: the app's ring is the brand
+// in light mode, 1.0:1 on the hero.
+.today-card .today-open:focus-visible {
+  outline: var(--focus-ring-width) solid var(--tb-on-brand);
+  outline-offset: var(--focus-separation-gap);
+}
+
 // Name and size are one group (4px), as in the design's session summary.
 .today-card h2 + .summary {
   margin-block-start: calc(-1 * var(--space-12));

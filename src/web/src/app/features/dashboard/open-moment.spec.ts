@@ -8,6 +8,7 @@ import {
   preloadPlayer,
   REVEAL_CAP_MS,
   REVEAL_CLASS,
+  revealFrom,
   revealInto,
   revealTarget,
   whenIdle,
@@ -50,22 +51,44 @@ function fakeViewTransition() {
   return { transition, start, finish: () => settleFinished() };
 }
 
+/** The day's own card, its workout's name the link to the player (UI plan R7.2c), and a text link. */
 function cardWithLink() {
   const card = document.createElement('section');
   card.className = 'today-card';
+  card.setAttribute('data-day-card', '');
   card.style.borderTopLeftRadius = '16px';
+  const heading = document.createElement('h2');
   const link = document.createElement('a');
-  link.className = 'tb-button today-action';
+  link.className = 'today-open';
   link.setAttribute('href', '/training/today?sessionId=session-1');
-  link.textContent = 'Open workout';
+  link.textContent = 'Upper A';
+  heading.append(link);
   const other = document.createElement('a');
   other.className = 'text-link';
   other.setAttribute('href', '/training/today');
   other.textContent = '1 more session today';
-  card.append(link, other);
+  card.append(heading, other);
   document.body.appendChild(card);
   return { card, link, other };
 }
+
+/** The dock's plate: a link to the workout on Today (START, CONTINUE), or to Today itself. */
+function plateLink(href = '/training/today?sessionId=session-1') {
+  const host = document.createElement('app-today-plate');
+  const link = document.createElement('a');
+  link.className = 'plate';
+  link.setAttribute('href', href);
+  link.setAttribute('aria-label', 'Start workout: Upper A');
+  const picture = document.createElement('span');
+  picture.className = 'round';
+  link.append(picture);
+  host.append(link);
+  document.body.appendChild(host);
+  return { link, picture };
+}
+
+const rect = (box: Partial<DOMRect>) =>
+  ({ top: 100, left: 20, right: 370, bottom: 400, width: 350, height: 300, ...box }) as DOMRect;
 
 /** A click as Today's capture listener sees it: on its way down, nothing has handled it yet. */
 function clicked(target: Element, init: MouseEventInit = {}): MouseEvent {
@@ -78,53 +101,139 @@ function withViewTransitions(start: unknown): void {
   Object.defineProperty(document, 'startViewTransition', { value: start, configurable: true });
 }
 
-describe('revealTarget (W7)', () => {
+describe('revealTarget (W7, R7.2c)', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     delete (document as { startViewTransition?: unknown }).startViewTransition;
   });
 
-  it('takes a plain left click on the card’s link to the player when the reveal can run', () => {
+  it('takes a plain left click on a link to the player: the workout’s name, View workout or the plate', () => {
     withViewTransitions(vi.fn());
     const motion = fakeMotion({ allowed: true });
-    const { link } = cardWithLink();
+    const { card, link } = cardWithLink();
+    const view = document.createElement('a');
+    view.className = 'tb-button today-action';
+    view.setAttribute('href', '/training/today?sessionId=session-0');
+    card.append(view);
+    const plate = plateLink();
 
-    const event = clicked(link);
-
-    expect(revealTarget(event, document, motion as unknown as Motion)).toBe(link);
+    expect(revealTarget(clicked(link), document, motion as unknown as Motion)).toBe(link);
+    expect(revealTarget(clicked(view), document, motion as unknown as Motion)).toBe(view);
+    // A tap on the plate's picture finds the plate's link.
+    expect(revealTarget(clicked(plate.picture), document, motion as unknown as Motion)).toBe(
+      plate.link,
+    );
     expect(motion.allowed).toHaveBeenCalledWith(OPEN_MOMENT);
   });
 
-  it('leaves every other click to RouterLink: a modifier, another button, another link, no feature, no motion', () => {
+  it('leaves every other click to RouterLink: a modifier, another button, another link, the plate to Today, a card without the day’s mark, no feature, no motion', () => {
     withViewTransitions(vi.fn());
     const motion = fakeMotion({ allowed: true }) as unknown as Motion;
     const { link, other } = cardWithLink();
+    const plate = plateLink();
 
-    for (const init of [
-      { ctrlKey: true },
-      { shiftKey: true },
-      { altKey: true },
-      { metaKey: true },
-    ]) {
-      expect(revealTarget(clicked(link, init), document, motion)).toBeNull();
+    for (const target of [link, plate.link]) {
+      for (const init of [
+        { ctrlKey: true },
+        { shiftKey: true },
+        { altKey: true },
+        { metaKey: true },
+      ]) {
+        expect(revealTarget(clicked(target, init), document, motion)).toBeNull();
+      }
+      expect(revealTarget(clicked(target, { button: 1 }), document, motion)).toBeNull();
     }
-    expect(revealTarget(clicked(link, { button: 1 }), document, motion)).toBeNull();
     expect(revealTarget(clicked(other), document, motion)).toBeNull();
+    // The plate leading to Today (TODAY, the tick, the quiet plate) is an ordinary link.
+    expect(revealTarget(clicked(plateLink('/').link), document, motion)).toBeNull();
+    // The renewal card shares .today-card but is not the day's card.
+    const renewal = document.createElement('section');
+    renewal.className = 'today-card';
+    const stray = document.createElement('a');
+    stray.className = 'today-action';
+    stray.setAttribute('href', '/training/today?sessionId=session-1');
+    renewal.append(stray);
+    document.body.append(renewal);
+    expect(revealTarget(clicked(stray), document, motion)).toBeNull();
     const prevented = clicked(link);
     prevented.preventDefault();
     expect(revealTarget(prevented, document, motion)).toBeNull();
 
-    expect(
-      revealTarget(clicked(link), document, fakeMotion({ allowed: false }) as unknown as Motion),
-    ).toBeNull();
+    for (const target of [link, plate.link]) {
+      expect(
+        revealTarget(
+          clicked(target),
+          document,
+          fakeMotion({ allowed: false }) as unknown as Motion,
+        ),
+      ).toBeNull();
+    }
     delete (document as { startViewTransition?: unknown }).startViewTransition;
     expect(revealTarget(clicked(link), document, motion)).toBeNull();
+    expect(revealTarget(clicked(plate.link), document, motion)).toBeNull();
+  });
+});
+
+describe('revealFrom (R7.2c, §5 M0 "Opening the workout")', () => {
+  const plateBox = () =>
+    rect({ top: 650, bottom: 738, left: 151, right: 239, width: 88, height: 88 });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('grows from the day’s card when it is in view, from the card’s link or the plate', () => {
+    const { card, link } = cardWithLink();
+    card.getBoundingClientRect = () => rect({});
+    const plate = plateLink();
+    plate.link.getBoundingClientRect = plateBox;
+
+    // jsdom's window is 1024 x 768.
+    const fromCard = { top: 100, right: 654, bottom: 368, left: 20, radius: '16px' };
+    expect(revealFrom(link, document)).toEqual(fromCard);
+    expect(revealFrom(plate.link, document)).toEqual(fromCard);
+  });
+
+  it('grows from the visible part of a card half in view', () => {
+    const { card } = cardWithLink();
+    card.getBoundingClientRect = () => rect({ top: 600, bottom: 900, left: -10, right: 1100 });
+    const plate = plateLink();
+
+    expect(revealFrom(plate.link, document)).toEqual({
+      top: 600,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      radius: '16px',
+    });
+  });
+
+  it('grows from the plate’s box, its radius half its width in px, when no part of the card is in the window', () => {
+    const { card } = cardWithLink();
+    // Scrolled past: the clamped sums would make an empty strip of it.
+    card.getBoundingClientRect = () => rect({ top: -500, bottom: -200 });
+    const plate = plateLink();
+    plate.link.getBoundingClientRect = plateBox;
+
+    const fromPlate = { top: 650, right: 785, bottom: 30, left: 151, radius: '44px' };
+    expect(revealFrom(plate.link, document)).toEqual(fromPlate);
+    // Below the fold, or no card at all, the same.
+    card.getBoundingClientRect = () => rect({ top: 800, bottom: 1100 });
+    expect(revealFrom(plate.link, document)).toEqual(fromPlate);
+    card.remove();
+    expect(revealFrom(plate.link, document)).toEqual(fromPlate);
+  });
+
+  it('has nowhere to grow from for a link that is neither the card’s nor the plate', () => {
+    const stray = document.createElement('a');
+    stray.setAttribute('href', '/training/today?sessionId=session-1');
+    document.body.append(stray);
+
+    expect(revealFrom(stray, document)).toBeNull();
   });
 });
 
 describe('revealInto (W7)', () => {
-  const rect = (box: Partial<DOMRect>) =>
-    ({ top: 100, left: 20, right: 370, bottom: 400, width: 350, height: 300, ...box }) as DOMRect;
   const html = () => document.documentElement;
   const property = (name: string) => html().style.getPropertyValue(name);
 
@@ -144,7 +253,12 @@ describe('revealInto (W7)', () => {
     card.getBoundingClientRect = () => rect({});
     const navigate = vi.fn(() => Promise.resolve(true));
 
-    revealInto(card, navigate, document, TestBed.inject(EnvironmentInjector));
+    revealInto(
+      revealFrom(card, document)!,
+      navigate,
+      document,
+      TestBed.inject(EnvironmentInjector),
+    );
 
     expect(start).toHaveBeenCalledTimes(1);
     expect(html().classList.contains(REVEAL_CLASS)).toBe(true);
@@ -174,7 +288,12 @@ describe('revealInto (W7)', () => {
     const { card } = cardWithLink();
     card.getBoundingClientRect = () => rect({ top: 600, bottom: 900, left: -10, right: 1100 });
 
-    revealInto(card, () => Promise.resolve(true), document, TestBed.inject(EnvironmentInjector));
+    revealInto(
+      revealFrom(card, document)!,
+      () => Promise.resolve(true),
+      document,
+      TestBed.inject(EnvironmentInjector),
+    );
 
     expect(property('--tb-open-top')).toBe('600px');
     expect(property('--tb-open-bottom')).toBe('0px');
@@ -190,7 +309,12 @@ describe('revealInto (W7)', () => {
     let arrive!: (went: boolean) => void;
     const navigate = vi.fn(() => new Promise<boolean>((resolve) => (arrive = resolve)));
 
-    revealInto(card, navigate, document, TestBed.inject(EnvironmentInjector));
+    revealInto(
+      revealFrom(card, document)!,
+      navigate,
+      document,
+      TestBed.inject(EnvironmentInjector),
+    );
     await vi.advanceTimersByTimeAsync(REVEAL_CAP_MS - 1);
     expect(transition.skipTransition).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
@@ -210,7 +334,12 @@ describe('revealInto (W7)', () => {
     const { card } = cardWithLink();
     card.getBoundingClientRect = () => rect({});
 
-    revealInto(card, () => Promise.resolve(false), document, TestBed.inject(EnvironmentInjector));
+    revealInto(
+      revealFrom(card, document)!,
+      () => Promise.resolve(false),
+      document,
+      TestBed.inject(EnvironmentInjector),
+    );
     await vi.advanceTimersByTimeAsync(0);
     expect(transition.skipTransition).toHaveBeenCalledTimes(1);
     finish();
@@ -218,7 +347,12 @@ describe('revealInto (W7)', () => {
 
     const quick = fakeViewTransition();
     withViewTransitions(quick.start);
-    revealInto(card, () => Promise.resolve(true), document, TestBed.inject(EnvironmentInjector));
+    revealInto(
+      revealFrom(card, document)!,
+      () => Promise.resolve(true),
+      document,
+      TestBed.inject(EnvironmentInjector),
+    );
     await vi.advanceTimersByTimeAsync(100);
     await vi.advanceTimersByTimeAsync(REVEAL_CAP_MS);
     expect(quick.transition.skipTransition).not.toHaveBeenCalled();
@@ -231,10 +365,10 @@ describe('revealInto (W7)', () => {
     card.getBoundingClientRect = () => rect({});
     const injector = TestBed.inject(EnvironmentInjector);
 
-    revealInto(card, () => Promise.resolve(true), document, injector);
+    revealInto(revealFrom(card, document)!, () => Promise.resolve(true), document, injector);
     const second = fakeViewTransition();
     withViewTransitions(second.start);
-    revealInto(card, () => Promise.resolve(true), document, injector);
+    revealInto(revealFrom(card, document)!, () => Promise.resolve(true), document, injector);
     first.finish();
     await vi.advanceTimersByTimeAsync(0);
     expect(html().classList.contains(REVEAL_CLASS)).toBe(true);

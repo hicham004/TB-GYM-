@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   LOCALE_ID,
   signal,
   untracked,
@@ -23,7 +24,14 @@ import { DRAWN_TOGETHER_PATIENCE_MS, drawnTogether } from '../ui/drawn-together'
 import { CLIENT_TABS, ClientTab, clientTabState, visibleClientTabs } from './client-navigation';
 import { ClientTabsBlockSize } from './client-tabs-block-size';
 import { initialsOf } from './initials';
-import { plateForm, plateOf, RIM_WORDS, TodayPlate } from './today-plate';
+import {
+  type PlateArrival,
+  plateForm,
+  plateOf,
+  type PlateView,
+  RIM_WORDS,
+  TodayPlate,
+} from './today-plate';
 
 /**
  * The Messages place (UI plan R7.1c, §5 M0 "The coach's place"): the coach where the client has one
@@ -116,6 +124,16 @@ export class ClientTabs {
   );
   /** This dock is drawn as the workout player closes: the day is read once more off Today. */
   private afterPlayer = this.cameBackFromPlayer();
+  /** The same, kept for the plate's arrival once the store has been told (R7.2c). */
+  private readonly drawnAfterPlayer = this.afterPlayer;
+  private readonly answersAtStart = untracked(this.days.answers);
+  /**
+   * Drawn as the player closes, the plate is bare until the day's next answer (§5 M0, "Motion"): on
+   * Today the frame the card is drawn, elsewhere when the store's read lands.
+   */
+  private readonly returning = computed(
+    () => this.drawnAfterPlayer && this.days.answers() === this.answersAtStart,
+  );
 
   /** One of the build's rim words does not fit: the plate is drawn flat for every look. */
   protected readonly plateFlat = !RIM_WORDS_FIT;
@@ -124,10 +142,25 @@ export class ClientTabs {
     const url = this.settled();
     return url !== null && clientTabState(url, TODAY_TAB) === 'page';
   });
-  /** The plate's look, name and address, from the day's store, on Today or off it (§5 M0, "Its looks"). */
-  protected readonly plate = computed(() =>
-    plateOf(this.days.status() === 'known' ? this.days.day() : null, this.todayIsThePage()),
+  /** The day the plate draws: known, and, after the player, answered again. */
+  private readonly shownDay = computed(() =>
+    !this.returning() && this.days.status() === 'known' ? this.days.day() : null,
   );
+  /** The plate's look, name and address, from the day's store, on Today or off it (§5 M0, "Its looks"). */
+  protected readonly plate = computed(() => plateOf(this.shownDay(), this.todayIsThePage()));
+  /**
+   * How the look arrives in the frame it is first known again after the player (§5 M0, "Motion"), and
+   * null in every other frame. The player's word that this workout finished is taken by that look,
+   * whatever it is: the tick turns once, never after the first of two sessions.
+   */
+  protected readonly arrival = linkedSignal<
+    { returning: boolean; view: PlateView },
+    PlateArrival | null
+  >({
+    source: () => ({ returning: this.returning(), view: this.plate() }),
+    computation: (source, previous) =>
+      previous?.source.returning === true && !source.returning ? this.arrivalOf(source.view) : null,
+  });
 
   /**
    * The places arrive together (§5 M0, "How it arrives"): once the plan has answered, or all five when
@@ -208,6 +241,19 @@ export class ClientTabs {
   });
 
   constructor() {
+    // The plate's count of the workout's sets, kept in the store for the arc's next arrival (R7.2c):
+    // the arrival is decided first, so it grows from the count drawn before, never the one it draws.
+    effect(() => {
+      this.arrival();
+      const view = this.plate();
+      const day = this.shownDay();
+      if (day === null || day.sessionId === null) return;
+      if (view.look !== 'start' && view.look !== 'continue' && view.look !== 'today') return;
+      const sessionId = day.sessionId;
+      untracked(() =>
+        this.days.drew({ localDate: day.localDate, sessionId, logged: view.arc?.logged ?? 0 }),
+      );
+    });
     // The dock tells the day's store whether Today is the page, once a navigation has ended: on Today
     // the page hands its day over, and elsewhere the store reads it when none is kept (R7.2b).
     effect(() => {
@@ -254,6 +300,26 @@ export class ClientTabs {
 
   protected state(tab: ClientTab): 'page' | 'section' | null {
     return clientTabState(this.url(), tab);
+  }
+
+  /**
+   * The look's arrival after the player: the tick turns when the player said this workout finished;
+   * CONTINUE's arc grows from the count the plate last drew of the same workout; anything else is
+   * drawn still. The finished word is taken here, by whatever look comes first.
+   */
+  private arrivalOf(view: PlateView): PlateArrival | null {
+    const day = this.shownDay();
+    const finished = this.days.takeFinished(day?.localDate ?? null);
+    if (day === null) return null;
+    if (view.look === 'done') return finished ? { move: 'finish' } : null;
+    if (view.look !== 'continue' || view.arc === null) return null;
+    const drawn = this.days.lastDrawn();
+    return drawn !== null &&
+      drawn.localDate === day.localDate &&
+      drawn.sessionId === day.sessionId &&
+      drawn.logged < view.arc.logged
+      ? { move: 'sweep', from: drawn.logged }
+      : null;
   }
 
   /** The navigation that drew this dock came from the workout player, which draws no dock. */

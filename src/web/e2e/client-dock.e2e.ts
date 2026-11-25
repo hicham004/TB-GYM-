@@ -1271,3 +1271,174 @@ for (const brand of BRANDS) {
     });
   }
 }
+
+/**
+ * The plate's moves (UI plan R7.2c, §5 M0 "Opening the workout", "Motion"). Mocked checks run with
+ * reduced motion; these opt in, and count the view transitions the page starts.
+ */
+test.describe('the plate opens the workout and moves', () => {
+  /** Counts the page's view transitions, so the reveal is seen to run, not only its end. */
+  async function countTransitions(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+      const start = Document.prototype.startViewTransition;
+      const counted = window as unknown as { tbTransitions: number };
+      counted.tbTransitions = 0;
+      Document.prototype.startViewTransition = function (
+        this: Document,
+        ...args: Parameters<Document['startViewTransition']>
+      ) {
+        counted.tbTransitions += 1;
+        return start.apply(this, args);
+      };
+    });
+  }
+  const messages = (page: Page) => page.locator('app-client-tabs a[href="/messages"]');
+  const transitions = (page: Page) =>
+    page.evaluate(() => (window as unknown as { tbTransitions: number }).tbTransitions);
+  /** The plate's running animations: their names, without the component's scoping. */
+  const plateMoves = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return target instanceof Element && target.closest('app-today-plate') !== null;
+        })
+        .map((animation) =>
+          animation instanceof CSSAnimation
+            ? animation.animationName.replace(/^.*?(tb-plate-\w+)$/, '$1')
+            : 'transition',
+        ),
+    );
+
+  test('with motion, a tap on START opens the workout through one view transition, then <html> loses tb-player-reveal', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await countTransitions(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', { day: 'due' });
+    await settled(page, '/', 'start');
+
+    await plate(page).click();
+
+    await expect(page).toHaveURL(`/training/today?sessionId=${SESSION}`);
+    await expect(page.getByRole('heading', { level: 1, name: WORKOUT })).toBeVisible();
+    expect(await transitions(page)).toBe(1);
+    await expect(page.locator('html')).not.toHaveClass(/tb-player-reveal/);
+    // The player keeps the whole screen: no dock over it.
+    await expect(page.locator('app-client-tabs')).toHaveCount(0);
+  });
+
+  test('with reduced motion, a tap on START is the plain link: no transition, and every look is there at once', async ({
+    page,
+  }) => {
+    await countTransitions(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', { day: 'due' });
+    await settled(page, '/', 'start');
+
+    // A move between places changes the look with nothing moving.
+    await messages(page).click();
+    await expect(page).toHaveURL('/messages');
+    await expect(plate(page)).toHaveAttribute('data-look', 'today');
+    expect(await plateMoves(page)).toEqual([]);
+    await page.goBack();
+    await settled(page, '/', 'start');
+    expect(await plateMoves(page)).toEqual([]);
+
+    await plate(page).click();
+    await expect(page).toHaveURL(`/training/today?sessionId=${SESSION}`);
+    await expect(page.getByRole('heading', { level: 1, name: WORKOUT })).toBeVisible();
+    expect(await transitions(page)).toBe(0);
+  });
+
+  test('with motion, a look that changes while the dock is on screen fades in, START to TODAY', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', { day: 'due' });
+    await settled(page, '/', 'start');
+    // The look that arrived with the card was drawn still.
+    expect(await plateMoves(page)).not.toContain('tb-plate-fade');
+
+    await page.evaluate(() => {
+      // Hold the fade at its start, so it is seen to run.
+      document.addEventListener(
+        'animationstart',
+        (event) => {
+          const target = event.target as Element;
+          if (target.closest('app-today-plate')) {
+            for (const animation of target.getAnimations()) animation.pause();
+          }
+        },
+        true,
+      );
+    });
+    await messages(page).click();
+    await expect(page).toHaveURL('/messages');
+    await expect(plate(page)).toHaveAttribute('data-look', 'today');
+    await expect.poll(() => plateMoves(page)).toContain('tb-plate-fade');
+    // At its start the new picture is not there yet; it fades in from nothing.
+    const opacity = await page.evaluate(() => {
+      const group = document.querySelector('app-client-tabs g.turn')!;
+      for (const animation of group.getAnimations()) animation.currentTime = 0;
+      return getComputedStyle(group).opacity;
+    });
+    expect(Number(opacity)).toBeLessThan(0.05);
+  });
+
+  test('with motion, the plate dips on a press and stays at the dock’s centre, its link unmoved', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', { day: 'due' });
+    await settled(page, '/', 'start');
+    const before = await geometry(page);
+    const box = (await plate(page).boundingBox())!;
+
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    const round = page.locator('app-client-tabs a.plate .round');
+    await expect
+      .poll(() => round.evaluate((element) => getComputedStyle(element).transform))
+      .toMatch(/^matrix\(0\.97, 0, 0, 0\.97/);
+    const pressed = await geometry(page);
+    const face = (await round.boundingBox())!;
+    expect(pressed.plate).toEqual(before.plate);
+    expect(Math.abs(face.x + face.width / 2 - before.dock.centre)).toBeLessThanOrEqual(1);
+    expect(Math.abs(face.width - box.width * 0.97)).toBeLessThanOrEqual(1);
+
+    // Let go away from the plate: nothing opens, and the plate comes back to its size.
+    await page.mouse.move(10, 10);
+    await page.mouse.up();
+    await expect(page).toHaveURL('/');
+    await expect
+      .poll(() => round.evaluate((element) => getComputedStyle(element).transform))
+      .toBe('none');
+  });
+
+  test('with tb-motion-off naming R7.2 the plate has no moves, and W7 still opens the workout', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await countTransitions(page);
+    await page.addInitScript(() => localStorage.setItem('tb-motion-off', 'R7.2'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/', { day: 'due' });
+    await settled(page, '/', 'start');
+    await expect(plate(page)).not.toHaveClass(/moves/);
+
+    await messages(page).click();
+    await expect(page).toHaveURL('/messages');
+    await expect(plate(page)).toHaveAttribute('data-look', 'today');
+    expect(await plateMoves(page)).toEqual([]);
+    await page.goBack();
+    await settled(page, '/', 'start');
+    await plate(page).click();
+    await expect(page).toHaveURL(`/training/today?sessionId=${SESSION}`);
+    expect(await transitions(page)).toBe(1);
+  });
+});
