@@ -855,14 +855,15 @@ and client: TB Gym records, nothing more, and no credit, refund or compensation 
 
 ### Platform billing (what TB Gym charges workspaces, ADR 0028)
 
-**PBL-001** Each workspace is billed monthly, in USD, for the previous UTC month
+**PBL-001** Each workspace but the house (PBL-013) is billed monthly, in USD, for the previous UTC month
 `[first day, first day of next month)`. Only the owner sees the bill; the platform admin manages it.
 
 **PBL-002** Seats are the owner plus every coach active at any moment of the month, from the
 append-only membership history. Billable clients are people with coverage for any coaching feature
 at any moment of the month, zero-price plans included. Whoever touched the month counts once. Paused
 time is not coverage: a client paused for the whole month is not billable, one paused for part of it
-is. Pauses come from the append-only enrollment status history.
+is. Pauses come from the append-only enrollment status history. The house's seats and clients are counted
+the same way, for the admin to read, and billed nothing (PBL-013).
 
 **PBL-003** Every price, the clients a seat includes, the gym-fee threshold, and the trial, payment and
 grace days come from the latest published price plan version, or, for a founding workspace whose price is
@@ -871,13 +872,13 @@ invoice's included clients come from the plan's seats, a founding seat (the foun
 admin's grants, under the calculation `platform-invoice-v2` (PBL-011); one issued before keeps
 `platform-invoice-v1`. An invoice snapshots its plan, quantities, the calculation's name and where its
 included clients came from, and is never changed: a correction voids it and reissues at the same plan's
-prices. A workspace's trial length is the one of the plan current when it was created.
+prices, but an invoice of the house is corrected by a void alone (PBL-013). A workspace's trial length is the one of the plan current when it was created.
 
 **PBL-004** One exact, append-only payment per invoice, never on a voided one; a paid invoice is
 never voided. No partial payments, refunds or credit.
 
-**PBL-005** From the plan's grace days after the due date, an unpaid invoice makes the workspace
-read-only for the owner and coaches; clients keep full use and nothing is deleted. Recording the
+**PBL-005** From the plan's grace days after the due date, an unpaid invoice makes the workspace, the
+house aside (PBL-013), read-only for the owner and coaches; clients keep full use and nothing is deleted. Recording the
 payment lifts it at once. A plan gives at least one grace day (audit BILL-4; a version published with 0
 before still applies 1). The owner's Billing page names the read-only day while an invoice is merely
 open, and says its days are UTC (audit BILL-3, BILL-6).
@@ -953,6 +954,16 @@ is billed, equal totals keeping the held one; the invoice records the version bi
 its voided invoice's version. The owner reads the guarantee's last day while it has not passed and the
 admin the held version too; what the owner's seat includes is read against the version the month is priced
 at.
+
+**PBL-013** The house is not billed (decision D8, trainee fix plan T18). While a space carries the house mark
+(`Tenants.IsHouse`, set only by `platform-admin house set`, ADR 0041) it is issued no invoice, sent no billing
+email and is never read-only. The monthly run and the reminders read the mark again in the space's own scope
+before they write, and the run counts the spaces it skips as not billed; a billing email queued before the
+mark is dropped at sending. The read-only check and the coach app's banner answer "not read-only" for the
+house whatever it owes, inside the lock's one query; each of its invoices' lock flag reads false too, and its
+status is `NotBilled` before every other state. An invoice issued before the mark stays on record, unpaid, and is corrected by a
+void alone: a void with a new invoice answers 409 `house_not_billed` and writes nothing. A space that loses the
+mark is billed from the next run, for any month the run reaches, as every other space is.
 
 ## 4. Program templates and assigned snapshots
 

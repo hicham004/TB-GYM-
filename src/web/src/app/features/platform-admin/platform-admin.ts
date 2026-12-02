@@ -54,6 +54,7 @@ import {
   matchesFilter,
   matchesQuery,
   nextLine,
+  owedBy,
   owedText,
   planSummaryLine,
   planTermRows,
@@ -312,7 +313,7 @@ export class PlatformAdmin {
     if (this.busy()) return;
     const month = this.lastMonth();
     const yes = await this.ask(
-      $localize`Issue the invoices for ${month}:month: now? Every coaching space past its trial gets one and its owner is emailed. A month already issued is skipped, so this is safe to repeat.`,
+      $localize`Issue the invoices for ${month}:month: now? Every coaching space past its trial but TB Gym’s own gets one and its owner is emailed. A month already issued is skipped, so this is safe to repeat.`,
       $localize`Issue invoices`,
       $localize`Not now`,
       $localize`Issue last month’s invoices`,
@@ -322,8 +323,11 @@ export class PlatformAdmin {
     try {
       await this.csrf.refresh();
       const run = await firstValueFrom(this.api.issueInvoices());
+      const ran = formatMonth(run.periodStart, this.locale);
       this.toast.show(
-        $localize`Invoices for ${formatMonth(run.periodStart, this.locale)}:month:: ${run.issued}:issued: issued, ${run.alreadyIssued}:already: already issued, ${run.inTrial}:trial: in trial.`,
+        run.notBilled > 0
+          ? $localize`Invoices for ${ran}:month:: ${run.issued}:issued: issued, ${run.alreadyIssued}:already: already issued, ${run.inTrial}:trial: in trial, ${run.notBilled}:notBilled: not billed.`
+          : $localize`Invoices for ${ran}:month:: ${run.issued}:issued: issued, ${run.alreadyIssued}:already: already issued, ${run.inTrial}:trial: in trial.`,
         { tone: 'success' },
       );
       await this.load();
@@ -465,7 +469,7 @@ export class PlatformAdmin {
       status: billingStatusLabel(space.status),
       tone: billingStatusTone(space.status),
       next: nextLine(space, this.today, this.locale),
-      owed: space.unpaidTotal > 0 ? this.money(space.unpaidTotal, space.currencyCode) : null,
+      owed: owedBy(space) > 0 ? this.money(space.unpaidTotal, space.currencyCode) : null,
       founding: space.isFounding,
       link: ['/admin/billing', space.tenantId],
     };

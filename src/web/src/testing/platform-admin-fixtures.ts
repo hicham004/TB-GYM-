@@ -686,6 +686,27 @@ export const HOUSE_ID = '30000000-0000-4000-8000-000000000001';
 export const HOUSE_NAME = 'TB Gym coaching space';
 
 /**
+ * The house in the admin's list (PBL-013, the trainee fix plan's T18): not billed, with an invoice it kept
+ * from before its mark still unpaid and past due, which the list never counts as owed. Kept out of
+ * `platformSpaces()`, whose counts other specs pin.
+ */
+export function houseSpace(overrides: Partial<AdminWorkspace> = {}): AdminWorkspace {
+  return space({
+    tenantId: HOUSE_ID,
+    name: HOUSE_NAME,
+    ownerName: 'Samir Aoun',
+    ownerEmail: 'samir@tbgym.example',
+    status: 'NotBilled',
+    seatsThisMonth: 2,
+    billableClientsThisMonth: 40,
+    unpaidTotal: 55,
+    oldestUnpaidDueOn: '2026-09-08',
+    readOnlyFrom: null,
+    ...overrides,
+  });
+}
+
+/**
  * One house setting as the server sends it: new sign-ups a week, 23, changed by Samir Aoun at 21:30 UTC on
  * 8 October, which is already 00:30 on Fri 9 October on the house's Beirut clock. Test figures are this
  * file's own, never the owners'.

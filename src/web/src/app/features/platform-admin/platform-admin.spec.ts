@@ -8,6 +8,9 @@ import { fill, press, settle, toggleFold } from '../../../testing/dom';
 import {
   foundingTerms,
   gymRequests,
+  HOUSE_ID,
+  HOUSE_NAME,
+  houseSpace,
   NOW,
   plan,
   platformSpaces,
@@ -45,7 +48,7 @@ async function render(
       of(plan({ id: 'plan-3', versionNumber: 3, seatPrice: 20 }) satisfies PricePlan),
     ),
     issueInvoices: vi.fn(() =>
-      of({ periodStart: '2026-09-01', issued: 1, alreadyIssued: 0, inTrial: 2 }),
+      of({ periodStart: '2026-09-01', issued: 1, alreadyIssued: 0, inTrial: 2, notBilled: 0 }),
     ),
     recordPayment: vi.fn(),
     voidInvoice: vi.fn(),
@@ -209,6 +212,27 @@ describe('Platform billing', () => {
     expect(
       row(SPACE_IDS.atlas).querySelector('app-avatar')!.classList.contains('client-warning'),
     ).toBe(true);
+  });
+
+  it('lists the house last as not billed, owing nothing, and leaves it out of the tiles (PBL-013)', async () => {
+    // Its invoice from before the mark is still unpaid: the server's facts, never counted as owed.
+    const { fixture, host } = await render(() => [houseSpace(), ...platformSpaces()]);
+
+    expect(rowNames(host).at(-1)).toBe(HOUSE_NAME);
+    const house = host.querySelector(`[data-space="${HOUSE_ID}"]`)!;
+    expect(textOf(house.querySelector('app-status-pill'))).toBe('Not billed');
+    expect(textOf(house.querySelector('.next'))).toBe('TB Gym’s own coaching space');
+    expect(textOf(house.querySelector('.owes'))).toBe('—Nothing owed');
+    expect(house.querySelector('app-avatar')!.classList.contains('client')).toBe(true);
+    const values = Array.from(host.querySelectorAll('app-stat-tile .value')).map(textOf);
+    expect(values).toEqual(['$155.00', '1', '1', '1']);
+
+    host.querySelector<HTMLInputElement>('input[name="space-filter"][value="owing"]')!.click();
+    await settle(fixture);
+    expect(rowNames(host)).not.toContain(HOUSE_NAME);
+    host.querySelector<HTMLInputElement>('input[name="space-filter"][value="all"]')!.click();
+    await settle(fixture);
+    expect(rowNames(host)).toContain(HOUSE_NAME);
   });
 
   it('opens a space from its name', async () => {
@@ -499,6 +523,26 @@ describe('Platform billing', () => {
       'Invoices for September 2026: 1 issued, 0 already issued, 2 in trial.',
     );
     expect(api.getWorkspaces).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the house the run did not bill, only when there is one', async () => {
+    const { fixture, host } = await render(platformSpaces, {
+      issueInvoices: vi.fn(() =>
+        of({ periodStart: '2026-09-01', issued: 1, alreadyIssued: 3, inTrial: 2, notBilled: 1 }),
+      ),
+    });
+
+    press(host, 'Issue last month’s invoices');
+    await settle(fixture);
+    expect(textOf(dialog()!)).toContain(
+      'Every coaching space past its trial but TB Gym’s own gets one and its owner is emailed.',
+    );
+    press(dialog()!, 'Issue invoices');
+    await settle(fixture);
+
+    expect(toasts()).toContain(
+      'Invoices for September 2026: 1 issued, 3 already issued, 2 in trial, 1 not billed.',
+    );
   });
 
   it('says so when billing cannot be loaded, and tries again', async () => {

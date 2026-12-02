@@ -165,7 +165,9 @@
 
         <section class="panel" aria-labelledby="invoices-heading">
           <h2 id="invoices-heading" i18n>Invoices</h2>
-          @if (invoices().length === 0) {
+          @if (invoices().length === 0 && !billed()) {
+            <p class="quiet" data-no-invoices i18n>No invoices.</p>
+          } @else if (invoices().length === 0) {
             <p class="quiet" data-no-invoices i18n>
               No invoices yet. The first one comes on the 1st of the month after the free trial
               ends.
@@ -252,7 +254,14 @@
 
         <section class="panel" aria-labelledby="month-heading" data-current-month>
           <h2 id="month-heading">{{ monthTitle() }}</h2>
-          @if (detail.currentMonth.inTrial) {
+          @if (!billed()) {
+            <!-- The house's usage is still counted, never shown as an amount (PBL-013). -->
+            <p class="sentence" data-not-billed-month i18n>
+              Not billed: nothing is charged for this month. It has
+              {{ detail.currentMonth.amounts.seats }} seats and
+              {{ detail.currentMonth.amounts.billableClients }} clients with a coaching plan so far.
+            </p>
+          } @else if (detail.currentMonth.inTrial) {
             <p class="sentence" i18n>
               On a free trial: nothing is charged for this month. It has
               {{ detail.currentMonth.amounts.seats }} seats and
@@ -417,6 +426,7 @@
     <app-platform-void
       [invoice]="invoice"
       [spaceName]="summary()?.name ?? ''"
+      [billed]="billed()"
       (dirtyChange)="setDirty($event)"
       (closed)="sheet.close($event)"
     />

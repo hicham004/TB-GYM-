@@ -172,7 +172,9 @@ export class PlatformSpace {
   protected readonly foundingCoach = FOUNDING_COACH;
   protected readonly progress = adminProgressLine;
   protected readonly invoices = computed(() => sortInvoices(this.detail()?.invoices ?? []));
-  protected readonly owes = computed(() => (this.summary()?.unpaidTotal ?? 0) > 0);
+  /** False for the house, which TB Gym never bills (PBL-013): it owes nothing and never locks. */
+  protected readonly billed = computed(() => this.summary()?.status !== 'NotBilled');
+  protected readonly owes = computed(() => this.billed() && (this.summary()?.unpaidTotal ?? 0) > 0);
   protected readonly initials = computed(() => {
     const summary = this.summary();
     return summary ? initialsOf(summary.name, summary.ownerEmail) : '';
@@ -229,7 +231,8 @@ export class PlatformSpace {
   protected readonly invoiceLabel = invoiceStatusLabel;
   protected readonly invoiceTone = invoiceStatusTone;
   protected readonly isUnpaid = isUnpaid;
-  protected readonly invoiceWhen = (invoice: BillingInvoice) => invoiceWhen(invoice, this.locale);
+  protected readonly invoiceWhen = (invoice: BillingInvoice) =>
+    invoiceWhen(invoice, this.locale, this.billed());
   protected readonly invoiceUsage = invoiceUsage;
   protected readonly invoiceLines = (invoice: BillingInvoice) =>
     billLines(invoice.amounts, this.locale, invoicePrices(invoice));

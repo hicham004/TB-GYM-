@@ -33,6 +33,8 @@ export interface InvoiceRun {
   issued: number;
   alreadyIssued: number;
   inTrial: number;
+  /** The house, skipped for its mark (PBL-013). */
+  notBilled: number;
 }
 
 /** A Talk-to-us request whose email to the admin has not gone out (audit BEB-1). */
@@ -116,6 +118,7 @@ export class PlatformAdminApi {
           issued: toNumber(value.issued),
           alreadyIssued: toNumber(value.alreadyIssued),
           inTrial: toNumber(value.inTrial),
+          notBilled: toNumber(value.notBilled),
         })),
       );
   }

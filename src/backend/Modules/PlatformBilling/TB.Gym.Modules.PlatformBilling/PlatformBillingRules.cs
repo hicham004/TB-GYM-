@@ -384,6 +384,9 @@ public enum WorkspaceBillingStatus
     Active = 2,
     Overdue = 3,
     ReadOnly = 4,
+
+    /// <summary>TB Gym's own coaching space, the house (PBL-013): never invoiced, emailed or read-only.</summary>
+    NotBilled = 5,
 }
 
 /// <summary>An invoice's state on a given UTC day, derived from immutable facts rather than stored.</summary>
@@ -412,8 +415,13 @@ public static class PlatformInvoiceStatusPolicy
     public static bool LocksWorkspace(decimal total, DateOnly readOnlyFrom, bool isVoid, bool isPaid, DateOnly today) =>
         !isVoid && !isPaid && total > 0m && today >= readOnlyFrom;
 
-    public static WorkspaceBillingStatus Workspace(bool anyLocking, bool anyOverdue, bool inTrial) =>
-        anyLocking ? WorkspaceBillingStatus.ReadOnly
+    /// <summary>
+    /// A workspace's state: the house before everything (PBL-013), so an invoice it kept from before its mark
+    /// neither locks it nor makes it overdue; then the worst of its invoices; then the trial.
+    /// </summary>
+    public static WorkspaceBillingStatus Workspace(bool isHouse, bool anyLocking, bool anyOverdue, bool inTrial) =>
+        isHouse ? WorkspaceBillingStatus.NotBilled
+        : anyLocking ? WorkspaceBillingStatus.ReadOnly
         : anyOverdue ? WorkspaceBillingStatus.Overdue
         : inTrial ? WorkspaceBillingStatus.Trial
         : WorkspaceBillingStatus.Active;

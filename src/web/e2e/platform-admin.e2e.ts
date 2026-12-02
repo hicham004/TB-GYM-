@@ -10,6 +10,9 @@ import {
   foundingRecord,
   foundingTerms,
   gymRequests,
+  HOUSE_ID,
+  HOUSE_NAME,
+  houseSpace,
   invoice,
   NOW,
   plan,
@@ -68,6 +71,7 @@ async function openAdmin(
   dark = false,
   start: AdminWorkspaceDetail = atlasDetail(),
   inForce: FoundingTerms = foundingTerms(),
+  list: AdminWorkspace[] = platformSpaces(),
 ) {
   await page.clock.setFixedTime(new Date(NOW));
   await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
@@ -86,7 +90,7 @@ async function openAdmin(
     grant: [],
     revokeGrant: [],
   };
-  let spaces: AdminWorkspace[] = platformSpaces();
+  let spaces: AdminWorkspace[] = list;
   let detail: AdminWorkspaceDetail = start;
   let plans: PricePlan[] = pricePlans();
   let terms: FoundingTerms[] = [inForce];
@@ -219,6 +223,7 @@ async function openAdmin(
           issued: 1,
           alreadyIssued: 0,
           inTrial: 2,
+          notBilled: 0,
         });
       },
       // The Founding coach badge (notes plan N3b), answered as N3a's API does.
@@ -423,6 +428,35 @@ test('a coaching space follows dark mode and passes axe', async ({ page }) => {
   await expectNoHorizontalOverflow(page);
   await axe(page);
   await page.screenshot({ path: 'test-results/r52b-space-dark-1440.png', fullPage: true });
+});
+
+test('the house is listed last as not billed, under All alone and out of the tiles (PBL-013)', async ({
+  page,
+}) => {
+  // Its invoice from before the mark is still unpaid on the server's facts.
+  await openAdmin(page, '/admin/billing', 1440, false, atlasDetail(), foundingTerms(), [
+    houseSpace(),
+    ...platformSpaces(),
+  ]);
+  await expect(overviewHeading(page)).toBeVisible();
+
+  await expect(page.locator('.space .name').last()).toHaveText(HOUSE_NAME);
+  const house = page.locator(`[data-space="${HOUSE_ID}"]`);
+  await expect(house.locator('app-status-pill')).toHaveText('Not billed');
+  await expect(house.locator('.next')).toHaveText('TB Gym’s own coaching space');
+  await expect(page.locator('app-stat-tile .value')).toHaveText(['$155.00', '1', '1', '1']);
+  await expect(page.locator('.chip')).toHaveText([
+    'All 8',
+    'Needs payment 3',
+    'On trial 2',
+    'Paid up 2',
+  ]);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+
+  await page.getByText('Needs payment', { exact: false }).first().click();
+  await expect(page.locator('.space .name').filter({ hasText: HOUSE_NAME })).toHaveCount(0);
+  await expect(page.locator('.space')).toHaveCount(3);
 });
 
 test('filters, search and a row open the right coaching space', async ({ page }) => {

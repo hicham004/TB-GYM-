@@ -2,6 +2,7 @@ import { addDays, addMonths, isIsoDate, monthStart, toIso, type IsoDate } from '
 import { formatBillingDay } from '../billing/billing-access';
 import {
   formatMoney,
+  notBilledSentence,
   type AdminWorkspace,
   type BillingDiscount,
   type BillingInvoice,
@@ -55,9 +56,11 @@ export function shortDay(date: string, locale: string): string {
 
 /**
  * How soon the admin has to act, lowest first: read-only, overdue, owing but not yet due, a trial
- * ending within a week, paid up, then trials with time left.
+ * ending within a week, paid up, then trials with time left, and last the house, which is never billed
+ * (PBL-013) whatever invoice it kept from before its mark.
  */
 export function urgencyRank(space: AdminWorkspace, today: IsoDate): number {
+  if (space.status === 'NotBilled') return 6;
   if (space.status === 'ReadOnly') return 0;
   if (space.status === 'Overdue') return 1;
   if (space.unpaidTotal > 0) return 2;
@@ -67,6 +70,7 @@ export function urgencyRank(space: AdminWorkspace, today: IsoDate): number {
 
 /** The day that orders spaces of the same rank: the earliest lock, due day or trial end first. */
 function orderingDay(space: AdminWorkspace): string {
+  if (space.status === 'NotBilled') return '';
   if (space.status === 'ReadOnly') return space.readOnlyFrom ?? '';
   if (space.unpaidTotal > 0) return space.oldestUnpaidDueOn ?? '';
   if (space.status === 'Trial') return dayOf(space.trialEndsAtUtc);
@@ -82,7 +86,19 @@ export function sortSpaces(spaces: readonly AdminWorkspace[], today: IsoDate): A
   });
 }
 
+/** True for every space TB Gym bills: all but the house (PBL-013). */
+export function isBilled(space: AdminWorkspace): boolean {
+  return space.status !== 'NotBilled';
+}
+
+/** What a space owes TB Gym: the house nothing, a leftover invoice included. */
+export function owedBy(space: AdminWorkspace): number {
+  return isBilled(space) ? space.unpaidTotal : 0;
+}
+
+/** The house is counted under All alone. */
 export function matchesFilter(space: AdminWorkspace, filter: SpaceFilter): boolean {
+  if (!isBilled(space)) return filter === 'all';
   switch (filter) {
     case 'owing':
       return space.unpaidTotal > 0;
@@ -130,16 +146,16 @@ export function summarize(spaces: readonly AdminWorkspace[], today: IsoDate): Bi
   // Added in whole cents: 0.1 + 0.2 is not 0.3 in floating point, and a total must not drift.
   const owed = new Map<string, number>();
   for (const space of spaces) {
-    if (space.unpaidTotal > 0) {
+    if (owedBy(space) > 0) {
       owed.set(
         space.currencyCode,
-        (owed.get(space.currencyCode) ?? 0) + Math.round(space.unpaidTotal * 100),
+        (owed.get(space.currencyCode) ?? 0) + Math.round(owedBy(space) * 100),
       );
     }
   }
   return {
     owed: Array.from(owed, ([currencyCode, cents]) => ({ currencyCode, amount: cents / 100 })),
-    owingSpaces: spaces.filter((space) => space.unpaidTotal > 0).length,
+    owingSpaces: spaces.filter((space) => owedBy(space) > 0).length,
     readOnlySpaces: spaces.filter((space) => space.status === 'ReadOnly').length,
     overdueSpaces: spaces.filter((space) => space.status === 'Overdue').length,
     trialsEnding: spaces.filter(
@@ -171,6 +187,7 @@ export function seatsAndClients(space: AdminWorkspace): string {
 /** The line under a space's name: what happens next with its money. */
 export function nextLine(space: AdminWorkspace, today: IsoDate, locale: string): string {
   const day = (date: string) => shortDay(date, locale);
+  if (!isBilled(space)) return $localize`TB Gym’s own coaching space`;
   if (space.status === 'ReadOnly') {
     return space.readOnlyFrom
       ? $localize`Read-only since ${day(space.readOnlyFrom)}:date:`
@@ -249,6 +266,8 @@ export function statusSentence(space: AdminWorkspace, today: IsoDate, locale: st
         ? $localize`The free trial ends today. Nothing has been charged.`
         : $localize`On a free trial until ${day(space.trialEndsAtUtc)}:date:. Nothing has been charged.`;
     }
+    case 'NotBilled':
+      return notBilledSentence();
     default:
       return space.unpaidTotal > 0 && space.oldestUnpaidDueOn
         ? $localize`An invoice is due ${day(space.oldestUnpaidDueOn)}:date:.`
@@ -256,14 +275,19 @@ export function statusSentence(space: AdminWorkspace, today: IsoDate, locale: st
   }
 }
 
-/** The invoice row's second line: when it falls due or what became of it. */
-export function invoiceWhen(invoice: BillingInvoice, locale: string): string {
+/**
+ * The invoice row's second line: when it falls due or what became of it. An invoice of the house (not
+ * `billed`) names no read-only day, since the house is never read-only (PBL-013).
+ */
+export function invoiceWhen(invoice: BillingInvoice, locale: string, billed = true): string {
   const day = (date: string) => formatBillingDay(date, locale);
   switch (invoice.status) {
     case 'Open':
       return $localize`Due ${day(invoice.dueOn)}:date:`;
     case 'Overdue':
-      return $localize`Was due ${day(invoice.dueOn)}:due:, read-only from ${day(invoice.readOnlyFrom)}:lock:`;
+      return billed
+        ? $localize`Was due ${day(invoice.dueOn)}:due:, read-only from ${day(invoice.readOnlyFrom)}:lock:`
+        : $localize`Was due ${day(invoice.dueOn)}:date:`;
     case 'Paid':
       return invoice.payment
         ? $localize`Paid ${day(invoice.payment.receivedOn)}:date:`

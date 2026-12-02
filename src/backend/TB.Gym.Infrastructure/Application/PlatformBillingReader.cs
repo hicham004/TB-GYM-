@@ -7,11 +7,13 @@ using TB.Gym.Modules.Tenancy;
 namespace TB.Gym.Infrastructure.Application;
 
 /// <summary>A workspace as billing sees it.</summary>
+/// <param name="IsHouse">The house mark, read from Tenancy here so the PlatformBilling module reads a flag (PBL-013).</param>
 internal sealed record BillingWorkspace(
     Guid TenantId,
     string Name,
     string TimeZoneId,
     bool IsActive,
+    bool IsHouse,
     DateTimeOffset CreatedAtUtc,
     Guid? OwnerUserId,
     string OwnerName,
@@ -68,7 +70,7 @@ internal static class PlatformBillingReader
             .AsNoTracking()
             .Where(tenant => tenantId == null || tenant.Id == tenantId)
             .OrderBy(tenant => tenant.Name)
-            .Select(tenant => new { tenant.Id, tenant.Name, tenant.TimeZoneId, tenant.IsActive, tenant.CreatedAtUtc })
+            .Select(tenant => new { tenant.Id, tenant.Name, tenant.TimeZoneId, tenant.IsActive, tenant.IsHouse, tenant.CreatedAtUtc })
             .ToListAsync(cancellationToken);
         var ids = tenants.Select(tenant => tenant.Id).ToList();
         var owners = await (
@@ -88,6 +90,7 @@ internal static class PlatformBillingReader
                     tenant.Name,
                     tenant.TimeZoneId,
                     tenant.IsActive,
+                    tenant.IsHouse,
                     tenant.CreatedAtUtc,
                     owner?.Id,
                     owner?.DisplayName ?? string.Empty,
@@ -313,6 +316,7 @@ internal static class PlatformBillingReader
         var today = PaymentSchedule.Today(now);
         var unpaid = invoices.Where(item => IsUnpaid(item)).ToList();
         var status = PlatformInvoiceStatusPolicy.Workspace(
+            workspace.IsHouse,
             unpaid.Any(item => PlatformInvoiceStatusPolicy.LocksWorkspace(item.Invoice.Total, item.Invoice.ReadOnlyFrom, false, false, today)),
             unpaid.Any(item => today > item.Invoice.DueOn),
             now < trialEndsAt);
@@ -324,7 +328,8 @@ internal static class PlatformBillingReader
             estimate,
             status,
             unpaid.Sum(item => item.Invoice.Total),
-            unpaid.Count == 0 ? null : unpaid.Min(item => item.Invoice.ReadOnlyFrom),
+            // The house is never read-only (PBL-013), so it has no read-only day, a leftover invoice included.
+            workspace.IsHouse || unpaid.Count == 0 ? null : unpaid.Min(item => item.Invoice.ReadOnlyFrom),
             unpaid.Count == 0 ? null : unpaid.Min(item => item.Invoice.DueOn),
             grants,
             FoundingSeatPolicy.Now(statuses, versions, now),
@@ -446,7 +451,8 @@ internal static class PlatformBillingReader
         amounts.FoundingIncludedClients,
         amounts.GrantedIncludedClients);
 
-    public static PlatformInvoiceView ToView(InvoiceFacts facts, DateOnly today, bool forAdmin)
+    /// <param name="isHouse">The invoice's space is the house, whose invoices never lock it (PBL-013).</param>
+    public static PlatformInvoiceView ToView(InvoiceFacts facts, DateOnly today, bool forAdmin, bool isHouse)
     {
         var invoice = facts.Invoice;
         var isVoid = facts.Void is not null;
@@ -485,7 +491,7 @@ internal static class PlatformBillingReader
                 FoundingSeatPolicy.AddedOver(invoice.FoundingSeatIncludedClients, invoice.PlanIncludedClientsPerSeat),
                 invoice.GrantedIncludedClients),
             PlatformInvoiceStatusPolicy.Evaluate(invoice.Total, invoice.DueOn, isVoid, isPaid, today),
-            PlatformInvoiceStatusPolicy.LocksWorkspace(invoice.Total, invoice.ReadOnlyFrom, isVoid, isPaid, today),
+            !isHouse && PlatformInvoiceStatusPolicy.LocksWorkspace(invoice.Total, invoice.ReadOnlyFrom, isVoid, isPaid, today),
             facts.Payment is { } payment ? ToView(payment, forAdmin) : null,
             facts.Void?.VoidedAtUtc,
             facts.Void?.Reason,

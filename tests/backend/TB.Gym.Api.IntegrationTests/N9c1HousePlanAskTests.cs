@@ -25,8 +25,9 @@ namespace TB.Gym.Api.IntegrationTests;
 /// at once; an ask closed keeps its reason for the trainee; nothing of it reaches outside the house, a coach who is not
 /// the trainee's, a trainee who left or one who is paused; the database keeps the asks, their word and their outcome
 /// as written and one paid plan at a time; a paid plan of the house never offers the coach's Ask to renew; closing the
-/// account erases the Whish details alone; an unpaid house cannot book; and the migration. Every name, number, address
-/// and figure is invented.
+/// account erases the Whish details alone; a house past the read-only day of an invoice from before its mark still books
+/// and closes, for the house is not billed (PBL-013); and the migration. Every name, number, address and figure is
+/// invented.
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
 {
@@ -1220,10 +1221,10 @@ public sealed partial class Phase3TrainingWorkflowTests
             (read.State, read.MoneySent, read.Outcome!.EnrollmentId));
     }
 
-    // ---------- 14. an unpaid house ----------
+    // ---------- 14. a house with an invoice from before its mark ----------
 
     [TestMethod]
-    public async Task N9c1AnUnpaidHouseCannotBookOrCloseAnAskWhileItsTraineeMaySayTheMoneyWasSent()
+    public async Task N9c1AHousePastItsReadOnlyDayStillBooksAndClosesForTheHouseIsNotBilled()
     {
         // The house opens three months back, so a whole month past its 30-day trial can be billed.
         var today = N9b1FStartAtMidday();
@@ -1231,27 +1232,37 @@ public sealed partial class Phase3TrainingWorkflowTests
         N9b1FSetHouseDay(opened);
         using var space = await N9c1OpenAsync("unpaid");
         var house = space.House;
-        using var talia = await N9a1TraineeAsync(house.TenantId, "n9c1-unpaid-talia@example.test", "Talia", "Wexford");
-        var ask = await N9c1AskedAsync(talia.Client, space.OfferId);
+        var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
 
-        // The house's month is billed and left unpaid until the day it locks.
+        // Before anyone signs up, the mark comes off and the space's month is billed as a coach's is; the mark goes back
+        // on, and the invoice stays unpaid: one issued before the mark.
+        Assert.AreEqual(0, (await N9a1HouseCommandAsync("clear")).Code);
         var billed = opened.AddMonths(2);
         var nextMonth = billed.AddMonths(1);
         RequiredTestClock.Set(new DateTimeOffset(nextMonth.Year, nextMonth.Month, 1, 0, 10, 0, TimeSpan.Zero));
         await IssueBillingAsync(new BillingMonth(billed.Year, billed.Month));
         var warning = await RequiredJsonAsync<BillingAccess>(await house.Owner.GetAsync("/api/billing/access"));
-        Assert.IsNotNull(warning.ReadOnlyFrom, "The house's month was billed.");
+        Assert.IsNotNull(warning.ReadOnlyFrom, "The space's month was billed.");
+        Assert.AreEqual(0, (await N9a1HouseCommandAsync("set", slug)).Code);
+
+        // Past the day that invoice would lock a coach's space, the house is not read-only (PBL-013).
         N9b1FSetHouseDay(warning.ReadOnlyFrom.Value);
-        Assert.IsTrue((await RequiredJsonAsync<BillingAccess>(await house.Owner.GetAsync("/api/billing/access"))).IsReadOnly);
+        Assert.AreEqual(
+            new BillingAccess(false, false, null),
+            await RequiredJsonAsync<BillingAccess>(await house.Owner.GetAsync("/api/billing/access")));
+        using var talia = await N9a1TraineeAsync(house.TenantId, "n9c1-unpaid-talia@example.test", "Talia", "Wexford");
+        var ask = await N9c1AskedAsync(talia.Client, space.OfferId);
 
-        // The staff read the ask, and can neither book nor close it.
+        // The staff read the ask and close it; the trainee asks again, says the money was sent, and is booked.
         Assert.AreEqual(ask, (await N9c1StaffListAsync(house.Owner, talia.ProfileId)).Single());
-        await AssertReadOnlyAsync(await N9c1BookAsync(house.Owner, talia.ProfileId, ask.Id, Guid.NewGuid()));
-        await AssertReadOnlyAsync(await N9c1CloseAsync(house.Owner, talia.ProfileId, ask.Id, "Unpaid bill"));
-        Assert.AreEqual(0L, await N9c1OutcomesOfAsync(talia.ProfileId));
-
-        // A trainee is never touched by the house's bill.
-        await AssertStatusAsync(await N9c1SayMoneySentAsync(talia.Client, ask.Id), HttpStatusCode.OK);
+        await AssertStatusAsync(await N9c1CloseAsync(house.Owner, talia.ProfileId, ask.Id, "Asked twice"), HttpStatusCode.OK);
+        RequiredTestClock.Advance(TimeSpan.FromMinutes(3));
+        var again = await N9c1AskedAsync(talia.Client, space.OfferId);
+        await AssertStatusAsync(await N9c1SayMoneySentAsync(talia.Client, again.Id), HttpStatusCode.OK);
+        await N9c1BookedAsync(house.Owner, talia.ProfileId, again.Id, Guid.NewGuid());
+        Assert.AreEqual(2L, await N9c1OutcomesOfAsync(talia.ProfileId));
+        Assert.AreEqual(1L, await N9c1ReceiptsOfAsync(talia.ProfileId));
+        Assert.AreEqual("NotBilled", (await RequiredJsonAsync<BillingView>(await house.Owner.GetAsync("/api/billing"))).Status);
     }
 
     // ---------- 15. the migration ----------

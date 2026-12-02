@@ -13,6 +13,7 @@ import {
   clientGrant,
   endedFounding,
   foundingTerms,
+  houseSpace,
   invoice,
   NOW,
   plan,
@@ -223,6 +224,33 @@ describe('Platform billing: one coaching space', () => {
     expect(trialHost.querySelector('[data-current-month] .lines')).toBeNull();
   });
 
+  it('says the house isn’t billed: nothing owed, no read-only day and no amount for the month (PBL-013)', async () => {
+    // The house's September invoice, from before its mark, is still unpaid.
+    const { host } = await render(() => atlasDetail({ summary: houseSpace() }));
+
+    const hero = host.querySelector('[data-space-status]')!;
+    expect(textOf(hero.querySelector('app-status-pill'))).toBe('Not billed');
+    expect(textOf(hero.querySelector('.next'))).toBe('TB Gym’s own coaching space');
+    expect(textOf(hero.querySelector('.sentence'))).toBe(
+      'TB Gym’s own coaching space isn’t billed.',
+    );
+    expect(hero.querySelector('[data-unpaid]')).toBeNull();
+    expect(hero.classList.contains('owing')).toBe(false);
+    expect(textOf(invoiceRow(host, 'invoice-sep').querySelector('.inv-detail'))).toBe(
+      'Was due Oct 8, 2026 · Plan version 1 · 3 seats · 14 clients',
+    );
+    expect(textOf(host.querySelector('[data-not-billed-month]'))).toBe(
+      'Not billed: nothing is charged for this month. It has 3 seats and 14 clients with a coaching plan so far.',
+    );
+    expect(host.querySelector('[data-current-month] .lines')).toBeNull();
+  });
+
+  it('says the house has no invoices without promising one after a trial', async () => {
+    const { host } = await render(() => atlasDetail({ summary: houseSpace(), invoices: [] }));
+
+    expect(textOf(host.querySelector('[data-no-invoices]'))).toBe('No invoices.');
+  });
+
   describe('recording a payment', () => {
     async function openPayment(view: Awaited<ReturnType<typeof render>>) {
       press(view.host, 'Record payment September 2026');
@@ -411,6 +439,29 @@ describe('Platform billing: one coaching space', () => {
       press(sheet, 'Void invoice');
       await settle(view.fixture);
       expect(view.api.voidInvoice).toHaveBeenCalledWith('invoice-sep', 'Billed by mistake', false);
+    });
+
+    it('offers the house no corrected invoice: a void alone (L33)', async () => {
+      const view = await render(() => atlasDetail({ summary: houseSpace() }));
+      press(view.host, 'Void September 2026');
+      await settle(view.fixture);
+      const sheet = dialog()!;
+
+      expect(sheet.querySelector('input[name="reissue"]')).toBeNull();
+      expect(textOf(sheet)).not.toContain('Issue a corrected invoice');
+      fill(sheet, 'Why is it void?', 'Issued before the mark');
+      await settle(view.fixture);
+      expect(textOf(sheet.querySelector('.notice'))).toBe(
+        'TB Gym coaching space will owe nothing for September 2026. The voided invoice stays on record, struck through.',
+      );
+      expect(textOf(sheet)).not.toContain('Void and reissue');
+      press(sheet, 'Void invoice');
+      await settle(view.fixture);
+      expect(view.api.voidInvoice).toHaveBeenCalledWith(
+        'invoice-sep',
+        'Issued before the mark',
+        false,
+      );
     });
   });
 

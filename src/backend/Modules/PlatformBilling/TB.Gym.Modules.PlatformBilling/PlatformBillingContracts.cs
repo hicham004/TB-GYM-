@@ -485,7 +485,8 @@ public sealed record GrantIncludedClientsRequest(int Clients, DateOnly StartsOn,
 
 public sealed record IssueInvoicesRequest(DateOnly? PeriodStart);
 
-public sealed record InvoiceRunOutcome(DateOnly PeriodStart, int Issued, int AlreadyIssued, int InTrial);
+/// <param name="NotBilled">The spaces skipped for the house mark (PBL-013), counted by every run.</param>
+public sealed record InvoiceRunOutcome(DateOnly PeriodStart, int Issued, int AlreadyIssued, int InTrial, int NotBilled);
 
 public sealed record BillingCommandResult<T>(
     BillingCommandStatus Status,

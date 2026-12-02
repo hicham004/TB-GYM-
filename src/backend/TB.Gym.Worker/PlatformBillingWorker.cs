@@ -29,11 +29,11 @@ public sealed class PlatformBillingWorker(
             new EventId(6201, "PlatformBillingSweepDisabled"),
             "The platform billing sweep is disabled by configuration.");
 
-    private static readonly Action<ILogger, string, int, int, int, Exception?> LogIssued =
-        LoggerMessage.Define<string, int, int, int>(
+    private static readonly Action<ILogger, string, int, int, int, int, Exception?> LogIssued =
+        LoggerMessage.Define<string, int, int, int, int>(
             LogLevel.Information,
             new EventId(6202, "PlatformBillingInvoicesIssued"),
-            "Platform invoices for {Month}: {Issued} issued, {AlreadyIssued} already issued, {InTrial} in trial.");
+            "Platform invoices for {Month}: {Issued} issued, {AlreadyIssued} already issued, {InTrial} in trial, {NotBilled} not billed.");
 
     private static readonly Action<ILogger, int, Exception?> LogReminders =
         LoggerMessage.Define<int>(
@@ -99,7 +99,7 @@ public sealed class PlatformBillingWorker(
             var outcome = await run.IssueForMonthAsync(month, stoppingToken);
             if (outcome.Issued > 0)
             {
-                LogIssued(logger, month.ToString(), outcome.Issued, outcome.AlreadyIssued, outcome.InTrial, null);
+                LogIssued(logger, month.ToString(), outcome.Issued, outcome.AlreadyIssued, outcome.InTrial, outcome.NotBilled, null);
             }
 
             var reminders = await run.QueueRemindersAsync(stoppingToken);

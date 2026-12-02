@@ -421,6 +421,32 @@ describe('Platform billing sheets: voiding an invoice', () => {
     expect(closed).toEqual([true]);
   });
 
+  it('offers no corrected invoice for a space that is not billed: a void alone (PBL-013)', async () => {
+    const { fixture, host, api, closed } = await render(PlatformVoid, {
+      ...inputs(),
+      spaceName: 'TB Gym coaching space',
+      billed: false,
+    });
+
+    expect(host.querySelector('input[name="reissue"]')).toBeNull();
+    expect(host.textContent).not.toContain('Issue a corrected invoice');
+    expect(textOf(host.querySelector('.notice'))).toBe(
+      'TB Gym coaching space will owe nothing for September 2026. The voided invoice stays on record, struck through.',
+    );
+    expect(host.textContent).not.toContain('Void and reissue');
+    fill(host, 'Why is it void?', 'Issued before the mark');
+    await settle(fixture);
+    press(host, 'Void invoice');
+    await settle(fixture);
+
+    expect(api.voidInvoice).toHaveBeenCalledExactlyOnceWith(
+      'invoice-sep',
+      'Issued before the mark',
+      false,
+    );
+    expect(closed).toEqual([true]);
+  });
+
   it('keeps the reason with the server’s words when the server refuses', async () => {
     const { fixture, host, closed } = await render(PlatformVoid, inputs(), {
       voidInvoice: vi.fn(() =>

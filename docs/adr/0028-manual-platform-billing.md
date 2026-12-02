@@ -139,3 +139,11 @@ Chosen by the implementer, to confirm:
   day while it has not passed and the admin's space detail the held version too. No route was added, so the
   read-only allow-list and the rate-limit table are unchanged. The migration refuses to revert once months are
   published.
+- Amended 2026-12-03 (trainee fix plan T18, decision D8, PBL-013): the house is not billed. `BillingWorkspace` carries
+  the mark (`Tenants.IsHouse`, read in Infrastructure, so the module reads a flag and never Tenancy); the run
+  re-reads it per space before it writes, and `InvoiceRunOutcome.NotBilled` counts the spaces skipped, in the
+  Worker's log line too; the reminders and the send check drop the house. `WorkspaceBillingLock.OwedInvoices`, the
+  one query behind the read-only check, the banner and the send check, holds the mark itself, so no staff write
+  costs a query more. A new `WorkspaceBillingStatus.NotBilled` wins over every other state. A void with `Reissue`
+  on an invoice of the house answers 409 `house_not_billed` before anything is written; the admin's void sheet
+  offers no corrected invoice there. No schema change, and the read-only allow-list is unchanged.

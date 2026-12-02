@@ -23,7 +23,7 @@
       @if (billing(); as billing) {
         <section
           class="panel hero"
-          [class.owing]="billing.unpaidTotal > 0"
+          [class.owing]="billing.unpaidTotal > 0 && !notBilled()"
           aria-labelledby="bill-status-heading"
           data-billing-status
         >
@@ -34,7 +34,7 @@
               [tone]="statusTone(billing.status)"
             />
           </div>
-          @if (billing.unpaidTotal > 0) {
+          @if (billing.unpaidTotal > 0 && !notBilled()) {
             <p class="owed" data-unpaid>
               <span class="owed-label" i18n>To pay</span>&ngsp;
               <strong class="owed-amount">{{
@@ -43,22 +43,25 @@
             </p>
           }
           <p class="sentence">{{ statusSentence(billing) }}</p>
-          <!-- The name is TB Gym's admin's note: isolated, so a name in Arabic keeps the line's order. -->
-          @for (line of discountLines(); track $index) {
-            <p class="sentence discount" data-discount i18n>
-              <span dir="auto">{{ line.name }}</span
-              >: {{ line.terms }}
-            </p>
-          }
-          @for (line of includedLines(); track $index) {
-            <p class="sentence" data-included-clients>{{ line }}</p>
-          }
-          @if (heldLine(); as held) {
-            <p class="sentence" data-prices-held>{{ held }}</p>
+          <!-- The house is billed no price, so no line says what one would be (PBL-013). -->
+          @if (!notBilled()) {
+            <!-- The name is TB Gym's admin's note: isolated, so a name in Arabic keeps the line's order. -->
+            @for (line of discountLines(); track $index) {
+              <p class="sentence discount" data-discount i18n>
+                <span dir="auto">{{ line.name }}</span
+                >: {{ line.terms }}
+              </p>
+            }
+            @for (line of includedLines(); track $index) {
+              <p class="sentence" data-included-clients>{{ line }}</p>
+            }
+            @if (heldLine(); as held) {
+              <p class="sentence" data-prices-held>{{ held }}</p>
+            }
           }
         </section>
 
-        @if (unpaid().length > 0) {
+        @if (unpaid().length > 0 && !notBilled()) {
           <section class="panel" aria-labelledby="pay-heading" data-how-to-pay>
             <h2 id="pay-heading" i18n>How to pay</h2>
             <ol class="steps">
@@ -153,44 +156,48 @@
           </section>
         }
 
-        <section class="panel" aria-labelledby="month-heading" data-current-month>
-          <h2 id="month-heading" i18n>{{ month(billing.currentMonth.periodStart) }} so far</h2>
-          @if (billing.currentMonth.inTrial) {
-            <p class="trial" i18n>
-              Free trial: nothing to pay this month so far. You have
-              {{ billing.currentMonth.amounts.seats }} seats and
-              {{ billing.currentMonth.amounts.billableClients }} clients with a coaching plan.
-            </p>
-          } @else {
-            <dl class="lines">
-              @for (line of monthLines(); track line.label) {
-                <div [class.discount]="line.discount">
-                  <dt>{{ line.label }}</dt>
-                  <dd>{{ line.amount }}</dd>
+        @if (!notBilled()) {
+          <section class="panel" aria-labelledby="month-heading" data-current-month>
+            <h2 id="month-heading" i18n>{{ month(billing.currentMonth.periodStart) }} so far</h2>
+            @if (billing.currentMonth.inTrial) {
+              <p class="trial" i18n>
+                Free trial: nothing to pay this month so far. You have
+                {{ billing.currentMonth.amounts.seats }} seats and
+                {{ billing.currentMonth.amounts.billableClients }} clients with a coaching plan.
+              </p>
+            } @else {
+              <dl class="lines">
+                @for (line of monthLines(); track line.label) {
+                  <div [class.discount]="line.discount">
+                    <dt>{{ line.label }}</dt>
+                    <dd>{{ line.amount }}</dd>
+                  </div>
+                }
+                <div class="total">
+                  <dt i18n>Estimate so far</dt>
+                  <dd>
+                    {{
+                      money(
+                        billing.currentMonth.amounts.total,
+                        billing.currentMonth.amounts.currencyCode
+                      )
+                    }}
+                  </dd>
                 </div>
-              }
-              <div class="total">
-                <dt i18n>Estimate so far</dt>
-                <dd>
-                  {{
-                    money(
-                      billing.currentMonth.amounts.total,
-                      billing.currentMonth.amounts.currencyCode
-                    )
-                  }}
-                </dd>
-              </div>
-            </dl>
-            <p class="quiet" i18n>
-              An estimate. The invoice on the 1st counts everyone who had a seat or an unpaused
-              coaching plan at any time this month, each once.
-            </p>
-          }
-        </section>
+              </dl>
+              <p class="quiet" i18n>
+                An estimate. The invoice on the 1st counts everyone who had a seat or an unpaused
+                coaching plan at any time this month, each once.
+              </p>
+            }
+          </section>
+        }
 
         <section class="panel" aria-labelledby="invoices-heading">
           <h2 id="invoices-heading" i18n>Invoices</h2>
-          @if (billing.invoices.length === 0) {
+          @if (billing.invoices.length === 0 && notBilled()) {
+            <p class="quiet" data-no-invoices i18n>No invoices.</p>
+          } @else if (billing.invoices.length === 0) {
             <p class="quiet" data-no-invoices i18n>
               No invoices yet. The first one comes on the 1st of the month after your free trial
               ends.
@@ -273,7 +280,7 @@
           <dt i18n>Due</dt>
           <dd>{{ day(invoice.dueOn) }}</dd>
         </div>
-        @if (isUnpaid(invoice)) {
+        @if (isUnpaid(invoice) && !notBilled()) {
           <div data-read-only-from>
             <dt i18n>Read-only from</dt>
             <dd>{{ day(invoice.readOnlyFrom) }}</dd>

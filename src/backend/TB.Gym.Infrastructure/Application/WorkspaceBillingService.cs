@@ -30,7 +30,7 @@ internal sealed class WorkspaceBillingService(
             state.Status,
             state.TrialEndsAtUtc,
             state.CurrentMonth,
-            state.Invoices.Select(item => PlatformBillingReader.ToView(item, today, forAdmin: false)).ToList(),
+            state.Invoices.Select(item => PlatformBillingReader.ToView(item, today, forAdmin: false, workspace.IsHouse)).ToList(),
             state.UnpaidTotal,
             state.CurrentMonth.Amounts.CurrencyCode,
             state.ReadOnlyFrom,
@@ -72,7 +72,8 @@ internal sealed class WorkspaceBillingService(
     {
         var tenantId = tenantContext.TenantId;
         var today = PaymentSchedule.Today(clock.UtcNow);
-        var unpaid = await WorkspaceBillingLock.UnpaidInvoices(dbContext, tenantId)
+        // The house owes nothing (PBL-013): not read-only, not overdue and no read-only day, a leftover invoice included.
+        var unpaid = await WorkspaceBillingLock.OwedInvoices(dbContext, tenantId)
             .Select(invoice => new { invoice.DueOn, invoice.ReadOnlyFrom })
             .ToListAsync(cancellationToken);
         var isReadOnly = unpaid.Any(invoice => invoice.ReadOnlyFrom <= today);
@@ -163,27 +164,30 @@ internal sealed class WorkspaceBillingService(
 
 /// <summary>
 /// Whether an unpaid invoice has made a workspace read-only for its staff. The tenant authorization
-/// handler asks this for every state-changing request an owner or coach makes (ADR 0028).
+/// handler asks this for every state-changing request an owner or coach makes (ADR 0028). The house is
+/// never read-only (PBL-013): its mark rides in the same query, so no staff write costs a query more.
 /// </summary>
 internal sealed class WorkspaceBillingLock(GymDbContext dbContext, IClock clock)
 {
     public Task<bool> IsReadOnlyAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         var today = PaymentSchedule.Today(clock.UtcNow);
-        return UnpaidInvoices(dbContext, tenantId).AnyAsync(invoice => invoice.ReadOnlyFrom <= today, cancellationToken);
+        return OwedInvoices(dbContext, tenantId).AnyAsync(invoice => invoice.ReadOnlyFrom <= today, cancellationToken);
     }
 
     /// <summary>
-    /// Issued, owing money, and neither voided nor paid: the same rule as
-    /// <see cref="PlatformInvoiceStatusPolicy.LocksWorkspace"/>, written as one query.
+    /// Issued, owing money, neither voided nor paid, in a space that is billed: the same rule as
+    /// <see cref="PlatformInvoiceStatusPolicy.LocksWorkspace"/>, written as one query. The house owes nothing
+    /// (PBL-013), so an invoice it kept from before its mark neither locks it nor gets a billing email.
     /// </summary>
-    public static IQueryable<PlatformInvoice> UnpaidInvoices(GymDbContext dbContext, Guid tenantId) =>
+    public static IQueryable<PlatformInvoice> OwedInvoices(GymDbContext dbContext, Guid tenantId) =>
         dbContext.PlatformInvoices
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(invoice =>
                 invoice.TenantId == tenantId &&
                 invoice.Total > 0m &&
+                !dbContext.Tenants.Any(tenant => tenant.Id == tenantId && tenant.IsHouse) &&
                 !dbContext.PlatformInvoiceVoids.IgnoreQueryFilters().Any(item =>
                     item.TenantId == tenantId && item.InvoiceId == invoice.Id) &&
                 !dbContext.PlatformPayments.IgnoreQueryFilters().Any(item =>

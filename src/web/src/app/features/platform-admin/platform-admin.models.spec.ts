@@ -4,6 +4,8 @@ import {
   atlasDetail,
   clientGrant,
   discount,
+  HOUSE_NAME,
+  houseSpace,
   invoice,
   plan,
   platformSpaces,
@@ -197,6 +199,31 @@ describe('platform billing: the list', () => {
     expect(nextLine(space({ status: 'Overdue' }), TODAY, LOCALE)).toBe('Overdue');
   });
 
+  it('puts the house last, under All alone, outside the tiles, a leftover invoice included (PBL-013)', () => {
+    const spaces = [houseSpace(), ...platformSpaces()];
+
+    const sorted = sortSpaces(spaces, TODAY);
+    expect(sorted.at(-1)?.name).toBe(HOUSE_NAME);
+    expect(urgencyRank(houseSpace(), TODAY)).toBe(6);
+    expect(filterCounts(spaces)).toEqual({ all: 8, owing: 3, trial: 2, paid: 2 });
+    expect(
+      (['owing', 'trial', 'paid'] as const).filter((filter) => matchesFilter(houseSpace(), filter)),
+    ).toEqual([]);
+    expect(summarize(spaces, TODAY)).toEqual(summarize(platformSpaces(), TODAY));
+    // Read-only and overdue on the server's facts would still not count it.
+    expect(summarize([houseSpace({ readOnlyFrom: '2026-09-15' })], TODAY)).toEqual({
+      owed: [],
+      owingSpaces: 0,
+      readOnlySpaces: 0,
+      overdueSpaces: 0,
+      trialsEnding: 0,
+    });
+    expect(nextLine(houseSpace(), TODAY, LOCALE)).toBe('TB Gym’s own coaching space');
+    expect(statusSentence(houseSpace(), TODAY, LOCALE)).toBe(
+      'TB Gym’s own coaching space isn’t billed.',
+    );
+  });
+
   it('counts seats and clients with the right singular', () => {
     expect(seatsAndClients(space({ seatsThisMonth: 1, billableClientsThisMonth: 1 }))).toBe(
       '1 seat · 1 client',
@@ -256,6 +283,8 @@ describe('platform billing: one coaching space', () => {
 
     expect(when({ status: 'Open', dueOn: '2026-10-14' })).toBe('Due Oct 14, 2026');
     expect(when({ status: 'Overdue' })).toBe('Was due Oct 8, 2026, read-only from Oct 15, 2026');
+    // The house is never read-only (PBL-013): its leftover invoice names no such day.
+    expect(invoiceWhen(invoice({ status: 'Overdue' }), LOCALE, false)).toBe('Was due Oct 8, 2026');
     expect(
       when({
         status: 'Paid',

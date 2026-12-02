@@ -2911,6 +2911,7 @@ export type InvoiceRunOutcome = {
   issued: number | string;
   alreadyIssued: number | string;
   inTrial: number | string;
+  notBilled: number | string;
 };
 
 export type IssueInvoicesRequest = {
@@ -5457,7 +5458,7 @@ export type WorkspaceBillingIncludedClientGrantView = {
   startsLater: boolean;
 };
 
-export type WorkspaceBillingStatus = 'Trial' | 'Active' | 'Overdue' | 'ReadOnly';
+export type WorkspaceBillingStatus = 'Trial' | 'Active' | 'Overdue' | 'ReadOnly' | 'NotBilled';
 
 export type WorkspaceBillingView = {
   status: WorkspaceBillingStatus;

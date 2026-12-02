@@ -12,9 +12,9 @@ namespace TB.Gym.Api.IntegrationTests;
 /// <summary>
 /// Manual platform billing (ADR 0028), against PostgreSQL: the monthly invoice from membership history
 /// and plan coverage, idempotent issuing, immutability, read-only enforcement, the notice emails, and
-/// the platform admin's authorization and operations. Prices are the seeded placeholder plan: $15 a
-/// seat including 5 clients, $2 an extra client, a $10 gym fee from 2 seats, a 30-day trial, due in
-/// 7 days, read-only 7 days after that.
+/// the platform admin's authorization and operations, and the house, which is not billed (PBL-013).
+/// Prices are the seeded placeholder plan: $15 a seat including 5 clients, $2 an extra client, a $10 gym
+/// fee from 2 seats, a 30-day trial, due in 7 days, read-only 7 days after that.
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
 {
@@ -552,6 +552,137 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     /// <summary>
+    /// PBL-013 (the trainee fix plan's T18, decision D8): while a space carries the house mark it is issued no
+    /// invoice, sent no billing email and is never read-only, an invoice and an email from before its mark
+    /// included, while a coach's space beside it is billed and locks as ever.
+    /// </summary>
+    [TestMethod]
+    public async Task PlatformBillingTheHouseIsIssuedNoInvoiceSentNoBillingEmailAndNeverReadOnly()
+    {
+        RequiredTestClock.Set(BillingWorkspaceCreated);
+        using var coachOwner = CreateClient();
+        var coachSpaceId = await RegisterCoachAsync(coachOwner, "t18-coach-owner@example.test", "Coach Owner", "Billed Gym");
+        using var houseOwner = CreateClient();
+        var houseId = await RegisterCoachAsync(houseOwner, "t18-house-owner@example.test", "House Owner", "House Gym");
+
+        // July is billed for both while neither is the house. Then one is marked: it keeps that invoice, unpaid, and
+        // the email queued for it.
+        RequiredTestClock.Set(new DateTimeOffset(2026, 8, 1, 0, 10, 0, TimeSpan.Zero));
+        var july = await IssueBillingAsync(BillingJuly);
+        Assert.AreEqual((2, 0, 0, 0), (july.Issued, july.AlreadyIssued, july.InTrial, july.NotBilled));
+        await N9a1MarkHouseAsync(houseOwner, houseId);
+        var julyAgain = await IssueBillingAsync(BillingJuly);
+        Assert.AreEqual((0, 1, 0, 1), (julyAgain.Issued, julyAgain.AlreadyIssued, julyAgain.InTrial, julyAgain.NotBilled));
+        var leftover = (await RequiredJsonAsync<BillingView>(await houseOwner.GetAsync("/api/billing"))).Invoices.Single();
+
+        // The email queued before the mark never goes; the coach's does.
+        CapturedNoticeMail.Clear();
+        var swept = await SweepWorkspaceNoticesAsync();
+        Assert.AreEqual((1, 1), (swept.Materialized, swept.Suppressed));
+        Assert.AreEqual(
+            "t18-coach-owner@example.test",
+            CapturedNoticeMail.Captured.Single(item => item.Scope == ActionMailScopes.WorkspaceNotice).RecipientAddress);
+
+        // Reminders and their emails are the coach's alone: due soon, then overdue.
+        RequiredTestClock.Set(new DateTimeOffset(2026, 8, 6, 8, 0, 0, TimeSpan.Zero));
+        Assert.AreEqual(1, await QueueBillingRemindersAsync());
+        Assert.AreEqual(1, (await SweepWorkspaceNoticesAsync()).Materialized);
+        RequiredTestClock.Set(new DateTimeOffset(2026, 8, 9, 8, 0, 0, TimeSpan.Zero));
+        Assert.AreEqual(1, await QueueBillingRemindersAsync());
+        Assert.AreEqual(1, (await SweepWorkspaceNoticesAsync()).Materialized);
+        Assert.IsTrue(CapturedNoticeMail.Captured
+            .Where(item => item.Scope == ActionMailScopes.WorkspaceNotice)
+            .All(item => item.RecipientAddress == "t18-coach-owner@example.test"));
+        Assert.AreEqual(1L, await BillingNoticesOfAsync(houseId), "Only the one queued before the mark.");
+
+        // Past the read-only day: the coach's space locks, the house never does, and nothing about it says owed.
+        RequiredTestClock.Set(new DateTimeOffset(2026, 8, 15, 8, 0, 0, TimeSpan.Zero));
+        await AssertReadOnlyAsync(await InviteForBillingAsync(coachOwner, "t18-coach-try@example.test"));
+        await AssertStatusAsync(await InviteForBillingAsync(houseOwner, "t18-house-try@example.test"), HttpStatusCode.Created);
+        Assert.IsTrue((await RequiredJsonAsync<BillingAccess>(await coachOwner.GetAsync("/api/billing/access"))).IsReadOnly);
+        Assert.AreEqual(
+            new BillingAccess(false, false, null),
+            await RequiredJsonAsync<BillingAccess>(await houseOwner.GetAsync("/api/billing/access")));
+        Assert.AreEqual("ReadOnly", (await RequiredJsonAsync<BillingView>(await coachOwner.GetAsync("/api/billing"))).Status);
+        var house = await RequiredJsonAsync<BillingView>(await houseOwner.GetAsync("/api/billing"));
+        Assert.AreEqual("NotBilled", house.Status);
+        Assert.IsNull(house.ReadOnlyFrom, "The house has no read-only day.");
+        var kept = house.Invoices.Single();
+        Assert.AreEqual((leftover.Id, "Overdue", false), (kept.Id, kept.Status, kept.LocksWorkspace), "Listed as issued; it locks nothing.");
+
+        // The platform admin reads the same: the house not billed, the coach's space read-only.
+        using var admin = await SignInPlatformAdminAsync("t18-admin@example.test");
+        var spaces = await RequiredJsonAsync<BillingAdminWorkspace[]>(await admin.GetAsync("/api/platform-admin/workspaces"));
+        Assert.AreEqual("NotBilled", spaces.Single(item => item.TenantId == houseId).Status);
+        Assert.AreEqual("ReadOnly", spaces.Single(item => item.TenantId == coachSpaceId).Status);
+        var detail = await BillingDetailAsync(admin, houseId);
+        Assert.AreEqual(("NotBilled", false), (detail.Summary.Status, detail.Invoices.Single().LocksWorkspace));
+
+        // L33: voiding the house's invoice with a new one is refused, and writes nothing; a void alone corrects it.
+        await RefreshCsrfAsync(admin);
+        await AssertBillingConflictAsync(
+            await admin.PostAsJsonAsync($"/api/platform-admin/invoices/{leftover.Id}/void", new { reason = "Issued before the mark", reissue = true }),
+            "house_not_billed");
+        Assert.AreEqual(
+            0L,
+            await Phase6CountAsync(RequiredDatabaseConnection, """SELECT count(*) FROM billing."InvoiceVoids" WHERE "TenantId" = @id""", houseId));
+        Assert.AreEqual(
+            1L,
+            await Phase6CountAsync(RequiredDatabaseConnection, """SELECT count(*) FROM billing."Invoices" WHERE "TenantId" = @id""", houseId));
+        Assert.AreEqual(1L, await BillingNoticesOfAsync(houseId));
+        var voided = await RequiredJsonAsync<BillingVoid>(
+            await admin.PostAsJsonAsync($"/api/platform-admin/invoices/{leftover.Id}/void", new { reason = "Issued before the mark", reissue = false }));
+        Assert.AreEqual("Void", voided.Voided.Status);
+        Assert.IsNull(voided.Reissued);
+
+        // September: August is billed for the coach's space alone, by two runs at once, then by a third.
+        RequiredTestClock.Set(new DateTimeOffset(2026, 9, 1, 0, 10, 0, TimeSpan.Zero));
+        var august = new BillingMonth(2026, 8);
+        var runs = await Task.WhenAll(IssueBillingAsync(august), IssueBillingAsync(august));
+        Assert.AreEqual(1, runs.Sum(run => run.Issued), "The coach's space; the admin's own is in its trial.");
+        Assert.AreEqual(2, runs.Sum(run => run.NotBilled));
+        var third = await IssueBillingAsync(august);
+        Assert.AreEqual((0, 1, 1), (third.Issued, third.AlreadyIssued, third.NotBilled));
+        Assert.AreEqual(
+            1L,
+            await Phase6CountAsync(RequiredDatabaseConnection, """SELECT count(*) FROM billing."Invoices" WHERE "TenantId" = @id""", houseId));
+        Assert.AreEqual(1L, await BillingNoticesOfAsync(houseId));
+
+        // As ever: nobody signed out reads the house's access, nor anyone outside it by naming it.
+        using var anonymous = CreateClient();
+        anonymous.DefaultRequestHeaders.Add("X-Tenant-Id", houseId.ToString());
+        await AssertStatusAsync(await anonymous.GetAsync("/api/billing/access"), HttpStatusCode.Unauthorized);
+        SetTenant(coachOwner, houseId);
+        await AssertStatusAsync(await coachOwner.GetAsync("/api/billing/access"), HttpStatusCode.Forbidden);
+    }
+
+    /// <summary>A space that loses the house mark (<c>house clear</c>, while it holds nobody) is billed from the next run.</summary>
+    [TestMethod]
+    public async Task PlatformBillingASpaceThatLosesTheHouseMarkIsBilledFromTheNextRun()
+    {
+        RequiredTestClock.Set(BillingWorkspaceCreated);
+        using var owner = CreateClient();
+        var houseId = await RegisterCoachAsync(owner, "t18-cleared-owner@example.test", "Cleared Owner", "Cleared Gym");
+        await N9a1MarkHouseAsync(owner, houseId);
+
+        RequiredTestClock.Set(new DateTimeOffset(2026, 8, 1, 0, 10, 0, TimeSpan.Zero));
+        var marked = await IssueBillingAsync(BillingJuly);
+        Assert.AreEqual((0, 1), (marked.Issued, marked.NotBilled));
+        Assert.AreEqual("NotBilled", (await RequiredJsonAsync<BillingView>(await owner.GetAsync("/api/billing"))).Status);
+
+        RequiredTestClock.Set(new DateTimeOffset(2026, 8, 20, 9, 0, 0, TimeSpan.Zero));
+        Assert.AreEqual(0, (await N9a1HouseCommandAsync("clear")).Code);
+        RequiredTestClock.Set(new DateTimeOffset(2026, 9, 1, 0, 10, 0, TimeSpan.Zero));
+        var cleared = await IssueBillingAsync(new BillingMonth(2026, 8));
+        Assert.AreEqual((1, 0), (cleared.Issued, cleared.NotBilled));
+        var billing = await RequiredJsonAsync<BillingView>(await owner.GetAsync("/api/billing"));
+        Assert.AreEqual(("Active", new DateOnly(2026, 8, 1)), (billing.Status, billing.Invoices.Single().PeriodStart));
+        Assert.IsEmpty(await N9a1MarkedAsync(), "No space is the house any more.");
+        CapturedNoticeMail.Clear();
+        Assert.AreEqual(1, (await SweepWorkspaceNoticesAsync()).Materialized, "Its owner is emailed the invoice.");
+    }
+
+    /// <summary>
     /// A state-changing route stays open to staff of an unpaid workspace only if it is on this reviewed
     /// list: reads sent as POST, a person's own settings, and resigning (ADR 0028).
     /// </summary>
@@ -689,6 +820,15 @@ public sealed partial class Phase3TrainingWorkflowTests
             HttpStatusCode.OK);
     }
 
+    /// <summary>The billing emails ever queued for a space: issued, due soon and overdue.</summary>
+    private Task<long> BillingNoticesOfAsync(Guid tenantId) => Phase6CountAsync(
+        RequiredDatabaseConnection,
+        """
+        SELECT count(*) FROM tenancy."NoticeMailRequests"
+        WHERE "TenantId" = @id AND "Kind" IN ('InvoiceIssued', 'InvoiceDueSoon', 'InvoiceOverdue')
+        """,
+        tenantId);
+
     private static async Task AssertReadOnlyAsync(HttpResponseMessage response)
     {
         await AssertStatusAsync(response, HttpStatusCode.Forbidden);
@@ -702,7 +842,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     private sealed record BillingProblem(string Code, string Message);
-    private sealed record BillingRun(DateOnly PeriodStart, int Issued, int AlreadyIssued, int InTrial);
+    private sealed record BillingRun(DateOnly PeriodStart, int Issued, int AlreadyIssued, int InTrial, int NotBilled = 0);
     private sealed record BillingAmounts(
         int Seats,
         int BillableClients,
@@ -733,7 +873,12 @@ public sealed partial class Phase3TrainingWorkflowTests
         Guid? ReplacesInvoiceId,
         Guid? ReplacedByInvoiceId);
     private sealed record BillingEstimate(bool InTrial, int PricePlanVersion, BillingAmounts Amounts);
-    private sealed record BillingView(string Status, BillingEstimate CurrentMonth, BillingInvoice[] Invoices, decimal UnpaidTotal);
+    private sealed record BillingView(
+        string Status,
+        BillingEstimate CurrentMonth,
+        BillingInvoice[] Invoices,
+        decimal UnpaidTotal,
+        DateOnly? ReadOnlyFrom = null);
     private sealed record BillingAccess(bool IsReadOnly, bool HasOverdueInvoice, DateOnly? ReadOnlyFrom);
     private sealed record BillingAdminWorkspace(Guid TenantId, string Status, int SeatsThisMonth, int BillableClientsThisMonth, decimal UnpaidTotal);
     private sealed record BillingDiscount(Guid Id, decimal Percent, DateTimeOffset? RevokedAtUtc);

@@ -127,6 +127,11 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   Training takes them through `HousePool` in workouts of one's own and routines, never in a program. A removed one a
   workout names is archived and frees its place (L11). The pool's search stops matching the staff's tags. `house
   clear` refuses while one exists.
+- The house is not billed (3 Dec 2026, the trainee fix plan's T18, decision D8, PBL-013): while a space carries the
+  mark the monthly run issues it no invoice, no billing email goes, and it is never read-only, so Book and Close stay
+  open to its staff whatever an invoice from before the mark says. The full discount the notes plan expected the
+  admin to grant the house is no longer needed; one already granted may stay. A space that loses the mark is
+  billed from the next run.
 
 ## Migration and recovery
 

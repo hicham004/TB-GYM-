@@ -4919,6 +4919,40 @@ Rows add their lines here: the row, the question, what was built, the other way,
   tab comes back into view (the memberships first), so a person TB Gym let in on its hourly tick sees Today on their
   next visit or tab switch, and the email tells them; no timer polls. The other way: also poll every few minutes
   while the screen is open. Recommendation: keep.
+- **T18 · AGENTS.md's sentence on read-only workspaces.** AGENTS.md says "An unpaid workspace is read-only for staff in
+  the tenant authorization handler", which is no longer exact for the house (PBL-013). This row edits no agent
+  instructions. Built: nothing in AGENTS.md. The amendment, one clause: "An unpaid workspace, the house aside
+  (PBL-013), is read-only for staff in the tenant authorization handler: …". The other way: leave it, and let
+  DOMAIN-RULES and ADR 0028 carry the exception. Recommendation: apply the clause.
+- **T18 · a month of the house billed after `house clear`.** The mark has no history: the Worker issues the previous
+  month on every tick, so a space cleared on 20 August is invoiced for August on 1 September, a month it spent as the
+  house (pinned by `PlatformBillingASpaceThatLosesTheHouseMarkIsBilledFromTheNextRun`). Built: billed, as "billed from
+  the next run" reads. The other way: keep the mark's history and skip any month it touched, which is a new money
+  rule and a schema change. Recommendation: keep; `house clear` is refused once the house holds a sign-up or a
+  self-directed trainee, so it only happens before launch, and the admin voids such an invoice without a new one.
+- **T18 · words the row did not give.** Built: the admin's list names the house's next step "TB Gym's own coaching
+  space" in place of a due day; with no invoices, the Billing page and the space's page read "No invoices." in place
+  of the trial's promise of a first invoice; the run's question reads "Every coaching space past its trial but TB
+  Gym's own gets one and its owner is emailed."; an invoice of the house from before the mark reads "Was due {day}"
+  with no read-only day on the space's page too, as the row says for the Billing page. The other way: other words.
+  Recommendation: keep.
+- **T18 · this month on the house's pages.** The row says the Billing page shows no estimate. Built: the Billing page
+  shows neither the month so far nor the discount, the clients a seat includes and the held prices, which describe a
+  bill; its lede is unchanged. The admin's space page keeps the month's section and reads "Not billed: nothing is
+  charged for this month. It has {seats} seats and {clients} clients with a coaching plan so far." in place of the
+  amounts. The other way: show the estimate on the admin's page as for any space. Recommendation: keep; the counts
+  are what the admin may want, a price is not.
+- **T18 · follow-up outside the row: the house's Team page.** The Team page tells the house's Owner "Each coach you
+  invite counts as a seat on your TB Gym bill." and its summary says "{n} seats this month"
+  (`features/team/team.html`, `team.models.ts`), true for every space but the house. Built: nothing. The other way:
+  the Team page reads the billing status and drops both for `NotBilled`. Recommendation: a small row before the
+  house opens; only the house's own staff see it.
+- **T18 · follow-up outside the row: a voided invoice "replaced" with nothing.** The Billing page's list says
+  "{reference} · replaced, nothing to pay" under every voided invoice (`features/billing/billing.ts`,
+  `invoiceDetail`), also one voided without a new invoice, the only correction the house's invoice has now (and
+  one a coach's space may get). Built: nothing; the sheet already offers no "replaced it" link then. The other
+  way: "voided, nothing to pay" when no invoice replaced it. Recommendation: a one-line fix with the next Billing
+  page row.
 
 ## 4. Where each finding went
 

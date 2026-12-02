@@ -459,15 +459,17 @@ export class PlatformPayment {
         ></textarea>
       </app-field>
 
-      <app-checkbox [label]="reissueLabel">
-        <input
-          type="checkbox"
-          appControl
-          name="reissue"
-          [checked]="reissue()"
-          (change)="reissue.set($any($event.target).checked)"
-        />
-      </app-checkbox>
+      @if (billed()) {
+        <app-checkbox [label]="reissueLabel">
+          <input
+            type="checkbox"
+            appControl
+            name="reissue"
+            [checked]="reissue()"
+            (change)="reissue.set($any($event.target).checked)"
+          />
+        </app-checkbox>
+      }
       <p class="notice" aria-live="polite" dir="auto">{{ outcome() }}</p>
 
       @if (attempt.wasTried() && problemCount() > 0) {
@@ -484,7 +486,7 @@ export class PlatformPayment {
       <button appButton type="submit" [attr.form]="formId" [loading]="busy()">
         @if (busy()) {
           <ng-container i18n>Voiding…</ng-container>
-        } @else if (reissue()) {
+        } @else if (reissues()) {
           <ng-container i18n>Void and reissue</ng-container>
         } @else {
           <ng-container i18n>Void invoice</ng-container>
@@ -503,6 +505,8 @@ export class PlatformVoid {
 
   readonly invoice = input.required<BillingInvoice>();
   readonly spaceName = input.required<string>();
+  /** False for the house (PBL-013, L33): a void alone corrects its invoice, so no new one is offered. */
+  readonly billed = input(true);
   /** True when the invoice was voided. */
   readonly closed = output<boolean>();
   readonly dirtyChange = output<boolean>();
@@ -515,6 +519,8 @@ export class PlatformVoid {
 
   protected readonly reason = signal('');
   protected readonly reissue = signal(true);
+  /** What is sent: a corrected invoice only for a space TB Gym bills. */
+  protected readonly reissues = computed(() => this.billed() && this.reissue());
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -525,7 +531,7 @@ export class PlatformVoid {
   protected readonly errors = computed(() => voidErrors({ reason: this.reason() }));
   protected readonly problemCount = computed(() => Object.keys(this.errors()).length);
   protected readonly outcome = computed(() =>
-    voidOutcome(this.invoice(), this.reissue(), this.spaceName(), this.month()),
+    voidOutcome(this.invoice(), this.reissues(), this.spaceName(), this.month()),
   );
 
   constructor() {
@@ -548,7 +554,7 @@ export class PlatformVoid {
     try {
       await this.csrf.refresh();
       await firstValueFrom(
-        this.api.voidInvoice(this.invoice().id, this.reason().trim(), this.reissue()),
+        this.api.voidInvoice(this.invoice().id, this.reason().trim(), this.reissues()),
       );
       this.closed.emit(true);
     } catch (error) {

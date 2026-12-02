@@ -1220,10 +1220,41 @@ public sealed class PlatformBillingDomainTests
     [TestMethod]
     public void TheWorkspaceStatusIsTheWorstOfItsInvoicesThenTheTrial()
     {
-        Assert.AreEqual(WorkspaceBillingStatus.ReadOnly, PlatformInvoiceStatusPolicy.Workspace(true, true, false));
-        Assert.AreEqual(WorkspaceBillingStatus.Overdue, PlatformInvoiceStatusPolicy.Workspace(false, true, true));
-        Assert.AreEqual(WorkspaceBillingStatus.Trial, PlatformInvoiceStatusPolicy.Workspace(false, false, true));
-        Assert.AreEqual(WorkspaceBillingStatus.Active, PlatformInvoiceStatusPolicy.Workspace(false, false, false));
+        Assert.AreEqual(
+            WorkspaceBillingStatus.ReadOnly,
+            PlatformInvoiceStatusPolicy.Workspace(isHouse: false, anyLocking: true, anyOverdue: true, inTrial: false));
+        Assert.AreEqual(
+            WorkspaceBillingStatus.Overdue,
+            PlatformInvoiceStatusPolicy.Workspace(isHouse: false, anyLocking: false, anyOverdue: true, inTrial: true));
+        Assert.AreEqual(
+            WorkspaceBillingStatus.Trial,
+            PlatformInvoiceStatusPolicy.Workspace(isHouse: false, anyLocking: false, anyOverdue: false, inTrial: true));
+        Assert.AreEqual(
+            WorkspaceBillingStatus.Active,
+            PlatformInvoiceStatusPolicy.Workspace(isHouse: false, anyLocking: false, anyOverdue: false, inTrial: false));
+    }
+
+    [TestMethod]
+    public void TheHouseIsNotBilledWhateverItsInvoicesOrTrialSay()
+    {
+        // PBL-013: the house wins over ReadOnly, Overdue, Trial and Active, an invoice kept from before its mark included.
+        foreach (var anyLocking in new[] { false, true })
+        {
+            foreach (var anyOverdue in new[] { false, true })
+            {
+                foreach (var inTrial in new[] { false, true })
+                {
+                    Assert.AreEqual(
+                        WorkspaceBillingStatus.NotBilled,
+                        PlatformInvoiceStatusPolicy.Workspace(isHouse: true, anyLocking, anyOverdue, inTrial),
+                        $"locking {anyLocking}, overdue {anyOverdue}, trial {inTrial}");
+                    Assert.AreNotEqual(
+                        WorkspaceBillingStatus.NotBilled,
+                        PlatformInvoiceStatusPolicy.Workspace(isHouse: false, anyLocking, anyOverdue, inTrial),
+                        "Only the house is not billed.");
+                }
+            }
+        }
     }
 
     [TestMethod]

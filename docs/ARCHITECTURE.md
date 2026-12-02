@@ -407,7 +407,7 @@ membership row with a new profile, so client self-service resolves `ClientProfil
 client membership may become active again only with a current profile.
 
 An unpaid platform invoice past its grace days makes the workspace read-only for its owner and
-coaches (ADR 0028). The same tenant authorization handler refuses their state-changing requests with
+coaches (ADR 0028), never the house, which is not billed (PBL-013). The same tenant authorization handler refuses their state-changing requests with
 403 `workspace_read_only`, except routes marked `AllowedWhileWorkspaceReadOnly` (reads sent as POST,
 personal settings such as the owner's founding badge switch and a coach's certificate line switch,
 resigning); clients are never affected.

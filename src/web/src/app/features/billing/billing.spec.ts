@@ -635,6 +635,58 @@ describe('Settings › Billing', () => {
     );
   });
 
+  it('tells the house it isn’t billed: no amount, no way to pay, no estimate and no read-only day', async () => {
+    // PBL-013: an invoice from before the mark stays listed as issued, unpaid and overdue.
+    const { fixture, host } = await render(() =>
+      of(
+        billing({
+          status: 'NotBilled',
+          invoices: [invoice({ status: 'Overdue' })],
+          readOnlyFrom: null,
+          discounts: [
+            {
+              name: 'House',
+              percent: 100,
+              startsOn: '2026-08-01',
+              lastDay: '2027-07-31',
+              endsOnExclusive: '2027-08-01',
+              startsLater: false,
+            },
+          ],
+          pricesHeldUntil: '2027-07-31',
+        }),
+      ),
+    );
+
+    const status = host.querySelector('[data-billing-status]')!;
+    expect(textOf(status.querySelector('app-status-pill'))).toBe('Not billed');
+    expect(Array.from(status.querySelectorAll('p')).map(textOf)).toEqual([
+      'TB Gym’s own coaching space isn’t billed.',
+    ]);
+    expect(status.classList.contains('owing')).toBe(false);
+    for (const part of ['[data-unpaid]', '[data-how-to-pay]', '[data-current-month]']) {
+      expect(host.querySelector(part), part).toBeNull();
+    }
+    const row = host.querySelector<HTMLButtonElement>('[data-invoice="invoice-1"] button')!;
+    expect(textOf(row)).toBe('July 2026 TBG-202607-ABC234 · was due Aug 8, 2026 $44.00 Overdue');
+
+    row.click();
+    await settle(fixture);
+    expect(sheet()?.querySelector('[data-read-only-from]')).toBeNull();
+    const due = Array.from(sheet()!.querySelectorAll('dl > div')).find(
+      (item) => textOf(item.querySelector('dt')) === 'Due',
+    );
+    expect(textOf(due?.querySelector('dd'))).toBe('Aug 8, 2026');
+  });
+
+  it('says the house has no invoices without promising one after a trial', async () => {
+    const { host } = await render(() =>
+      of(billing({ status: 'NotBilled', invoices: [], unpaidTotal: 0, readOnlyFrom: null })),
+    );
+
+    expect(textOf(host.querySelector('[data-no-invoices]'))).toBe('No invoices.');
+  });
+
   it('offers another try instead of an empty page when billing cannot be read', async () => {
     let calls = 0;
     const { fixture, host } = await render(() =>

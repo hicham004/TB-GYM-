@@ -635,7 +635,13 @@ describe('platform billing: months, days and money in words', () => {
   });
 
   it('names each workspace billing status and gives it its tone', () => {
-    const statuses: WorkspaceBillingStatus[] = ['Trial', 'Active', 'Overdue', 'ReadOnly'];
+    const statuses: WorkspaceBillingStatus[] = [
+      'Trial',
+      'Active',
+      'Overdue',
+      'ReadOnly',
+      'NotBilled',
+    ];
 
     expect(
       statuses.map((status) => [status, billingStatusLabel(status), billingStatusTone(status)]),
@@ -644,6 +650,8 @@ describe('platform billing: months, days and money in words', () => {
       ['Active', 'Active', 'success'],
       ['Overdue', 'Overdue', 'warning'],
       ['ReadOnly', 'Read-only until paid', 'danger'],
+      // The house (PBL-013): in the neutral tone, never a warning.
+      ['NotBilled', 'Not billed', 'neutral'],
     ]);
   });
 

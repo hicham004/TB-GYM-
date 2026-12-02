@@ -445,7 +445,17 @@ export function billingStatusLabel(status: BillingStatus): string {
       return $localize`Overdue`;
     case 'ReadOnly':
       return $localize`Read-only until paid`;
+    case 'NotBilled':
+      return $localize`Not billed`;
   }
+}
+
+/**
+ * Where the house's bill stands, on the owner's Billing page and the admin's page of the space alike:
+ * it is issued no invoice, emailed nothing and never read-only (PBL-013).
+ */
+export function notBilledSentence(): string {
+  return $localize`TB Gym’s own coaching space isn’t billed.`;
 }
 
 export function billingStatusTone(
@@ -460,6 +470,8 @@ export function billingStatusTone(
       return 'warning';
     case 'ReadOnly':
       return 'danger';
+    case 'NotBilled':
+      return 'neutral';
   }
 }
 

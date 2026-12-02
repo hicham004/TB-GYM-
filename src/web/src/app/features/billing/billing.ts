@@ -39,6 +39,7 @@ import {
   invoiceStatusLabel,
   invoiceStatusTone,
   isUnpaid,
+  notBilledSentence,
   pricesHeldSentence,
   type WorkspaceBilling,
 } from './billing.models';
@@ -77,6 +78,11 @@ export class Billing {
   protected readonly shown = signal<BillingInvoice | null>(null);
 
   protected readonly unpaid = computed(() => (this.billing()?.invoices ?? []).filter(isUnpaid));
+  /**
+   * TB Gym's own coaching space, the house (PBL-013): no amount to pay, no way to pay it, no estimate and
+   * no read-only day. An invoice it kept from before its mark stays listed as issued.
+   */
+  protected readonly notBilled = computed(() => this.billing()?.status === 'NotBilled');
   protected readonly monthLines = computed(() => {
     const billing = this.billing();
     return billing ? billLines(billing.currentMonth.amounts, this.locale) : [];
@@ -181,6 +187,8 @@ export class Billing {
           : $localize`An invoice is overdue. Pay it to keep editing.`;
       case 'ReadOnly':
         return $localize`Your coaching space is read-only for you and your coaches until the overdue invoice is paid. Your clients keep full use, and nothing is deleted.`;
+      case 'NotBilled':
+        return notBilledSentence();
       default:
         // While an invoice is merely waiting, the owner still hears the day it would lock (BILL-3).
         return this.unpaid().length === 0

@@ -59,7 +59,7 @@ internal sealed class PlatformBillingAdminService(
         return new AdminWorkspaceDetail(
             Summary(state, now, founding is not null, founding?.Status.EarnedOn),
             state.CurrentMonth,
-            state.Invoices.Select(item => PlatformBillingReader.ToView(item, today, forAdmin: true)).ToList(),
+            state.Invoices.Select(item => PlatformBillingReader.ToView(item, today, forAdmin: true, workspace.IsHouse)).ToList(),
             state.Discounts.OrderByDescending(item => item.StartsOn).Select(PlatformBillingReader.ToView).ToList(),
             founding,
             foundingHistory,
@@ -249,18 +249,29 @@ internal sealed class PlatformBillingAdminService(
                     "A paid invoice cannot be voided. Refunds are not supported yet.");
             }
 
+            var workspace = request.Reissue
+                ? (await PlatformBillingReader.WorkspacesAsync(dbContext, invoice.TenantId, cancellationToken)).Single()
+                : null;
+            if (workspace is { IsHouse: true })
+            {
+                // PBL-013 (L33): the house is never billed, so a void alone corrects its invoice. Refused before
+                // the void is added, so nothing is written.
+                return BillingCommand.Conflict<VoidInvoiceResponse>(
+                    "house_not_billed",
+                    "TB Gym's own coaching space isn't billed. Void it without a new invoice.");
+            }
+
             var now = clock.UtcNow;
             var voided = PlatformInvoiceVoid.Record(invoice, reason, RequiredAdmin(), now);
             dbContext.PlatformInvoiceVoids.Add(voided);
 
             PlatformInvoice? reissued = null;
-            if (request.Reissue)
+            if (workspace is not null)
             {
                 // A correction recounts usage and discount now, at the voided invoice's own prices: its plan
                 // version is kept, whatever a founding space's held price would choose today (PBL-012).
                 var plan = await dbContext.PlatformPricePlans.AsNoTracking()
                     .SingleAsync(item => item.Id == invoice.PricePlanId, cancellationToken);
-                var workspace = (await PlatformBillingReader.WorkspacesAsync(dbContext, invoice.TenantId, cancellationToken)).Single();
                 reissued = await PlatformBillingReader.BuildInvoiceAsync(
                     dbContext,
                     workspace,
@@ -280,10 +291,11 @@ internal sealed class PlatformBillingAdminService(
             await transaction.CommitAsync(cancellationToken);
             var today = PaymentSchedule.Today(now);
             return BillingCommand.Success<VoidInvoiceResponse>(new VoidInvoiceResponse(
-                PlatformBillingReader.ToView(new InvoiceFacts(invoice, voided, null, reissued?.Id), today, forAdmin: true),
+                // Neither locks: one is void, and the other is never the house's, which was refused above.
+                PlatformBillingReader.ToView(new InvoiceFacts(invoice, voided, null, reissued?.Id), today, forAdmin: true, isHouse: false),
                 reissued is null
                     ? null
-                    : PlatformBillingReader.ToView(new InvoiceFacts(reissued, null, null, null), today, forAdmin: true)));
+                    : PlatformBillingReader.ToView(new InvoiceFacts(reissued, null, null, null), today, forAdmin: true, isHouse: false)));
         });
     }
 

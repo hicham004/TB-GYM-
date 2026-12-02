@@ -407,7 +407,8 @@ internal sealed class WorkspaceNoticeMailService(
 
     /// <summary>
     /// A billing notice (ADR 0028) is worth sending while the invoice still owes money — not voided, not
-    /// paid — to the workspace's current owner. "Due soon" is not sent once the invoice is overdue.
+    /// paid — to the workspace's current owner. "Due soon" is not sent once the invoice is overdue. The house
+    /// is never sent one (PBL-013), so a notice queued before its mark never goes.
     /// </summary>
     private static async Task<bool> BillingNoticeStillTrueAsync(
         GymDbContext context,
@@ -415,7 +416,7 @@ internal sealed class WorkspaceNoticeMailService(
         DateOnly today,
         CancellationToken cancellationToken)
     {
-        var invoice = await WorkspaceBillingLock.UnpaidInvoices(context, request.TenantId)
+        var invoice = await WorkspaceBillingLock.OwedInvoices(context, request.TenantId)
             .Where(item => item.Id == request.SubjectId)
             .Select(item => new { item.DueOn })
             .SingleOrDefaultAsync(cancellationToken);

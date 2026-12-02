@@ -17,7 +17,9 @@ namespace TB.Gym.Infrastructure.Application;
 /// <remarks>
 /// Each workspace is billed in its own scope and transaction, with that workspace as the tenant
 /// context, so one workspace's failure never stops the others and every write passes the ordinary
-/// tenant write guard.
+/// tenant write guard. The house is not billed (PBL-013): each step reads its mark again in that
+/// workspace's own scope before it writes, so a mark set during a run holds. An invoice that still
+/// races a mark is the same as one issued before it: it never locks the house and its email never goes.
 /// </remarks>
 internal sealed class PlatformInvoiceRun(
     IServiceScopeFactory scopeFactory,
@@ -46,7 +48,7 @@ internal sealed class PlatformInvoiceRun(
                 .ToListAsync(cancellationToken);
         }
 
-        int issued = 0, alreadyIssued = 0, inTrial = 0;
+        int issued = 0, alreadyIssued = 0, inTrial = 0, notBilled = 0;
         foreach (var tenantId in tenantIds)
         {
             switch (await IssueOneAsync(tenantId, month, cancellationToken))
@@ -57,13 +59,16 @@ internal sealed class PlatformInvoiceRun(
                 case IssueResult.AlreadyIssued:
                     alreadyIssued++;
                     break;
+                case IssueResult.NotBilled:
+                    notBilled++;
+                    break;
                 default:
                     inTrial++;
                     break;
             }
         }
 
-        return new InvoiceRunOutcome(month.Start, issued, alreadyIssued, inTrial);
+        return new InvoiceRunOutcome(month.Start, issued, alreadyIssued, inTrial, notBilled);
     }
 
     public async Task<int> QueueRemindersAsync(CancellationToken cancellationToken)
@@ -75,13 +80,15 @@ internal sealed class PlatformInvoiceRun(
         await using (var scope = scopeFactory.CreateAsyncScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<GymDbContext>();
-            // Across workspaces: the platform itself reads which of its invoices are unpaid.
+            // Across workspaces: the platform itself reads which of its invoices are unpaid. The house's never
+            // are (PBL-013), an invoice it kept from before its mark included.
             candidates = (await dbContext.PlatformInvoices
                     .IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(invoice =>
                         invoice.Total > 0m &&
                         invoice.DueOn <= dueSoonFrom &&
+                        !dbContext.Tenants.Any(tenant => tenant.Id == invoice.TenantId && tenant.IsHouse) &&
                         !dbContext.PlatformInvoiceVoids.IgnoreQueryFilters().Any(item =>
                             item.TenantId == invoice.TenantId && item.InvoiceId == invoice.Id) &&
                         !dbContext.PlatformPayments.IgnoreQueryFilters().Any(item =>
@@ -111,6 +118,13 @@ internal sealed class PlatformInvoiceRun(
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IMutableTenantContext>().SetTenant(tenantId);
         var dbContext = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+        var workspace = (await PlatformBillingReader.WorkspacesAsync(dbContext, tenantId, cancellationToken)).Single();
+        if (workspace.IsHouse)
+        {
+            // PBL-013, before anything else: every run counts the house, whatever it kept from before its mark.
+            return IssueResult.NotBilled;
+        }
+
         if (await dbContext.PlatformInvoices.AnyAsync(
                 invoice => invoice.PeriodStart == month.Start && invoice.ReplacesInvoiceId == null,
                 cancellationToken))
@@ -119,7 +133,6 @@ internal sealed class PlatformInvoiceRun(
         }
 
         var plans = await PlatformBillingReader.PlansAsync(dbContext, cancellationToken);
-        var workspace = (await PlatformBillingReader.WorkspacesAsync(dbContext, tenantId, cancellationToken)).Single();
         var window = TrialPolicy.BillableWindow(month, PlatformBillingReader.TrialEndsAt(workspace, plans));
         if (window.IsEmpty)
         {
@@ -176,7 +189,9 @@ internal sealed class PlatformInvoiceRun(
         await using var scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IMutableTenantContext>().SetTenant(tenantId);
         var dbContext = scope.ServiceProvider.GetRequiredService<GymDbContext>();
-        if (await dbContext.WorkspaceNoticeMailRequests.AnyAsync(
+        // The mark again, in the workspace's own scope: one set since the candidates were read holds (PBL-013).
+        if (await dbContext.Tenants.AnyAsync(tenant => tenant.Id == tenantId && tenant.IsHouse, cancellationToken) ||
+            await dbContext.WorkspaceNoticeMailRequests.AnyAsync(
                 request => request.Kind == kind && request.SubjectId == invoiceId,
                 cancellationToken))
         {
@@ -216,5 +231,6 @@ internal sealed class PlatformInvoiceRun(
         Issued = 1,
         AlreadyIssued = 2,
         InTrial = 3,
+        NotBilled = 4,
     }
 }
