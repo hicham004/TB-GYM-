@@ -1146,12 +1146,20 @@ Work follows this order; anything outside it needs the user's approval first.
 - The trainee fix plan (the owner's go 2026-11-17, outside this track's order): two reviews of 2026-11-15
   found the house not ready for a stranger, nor to take money. The rows in section 0 of
   `docs/TRAINEE-FIX-PLAN-2026-11.md` come next, in their order, one chat each. Its first group (T0 to T12b:
-  safe sign-up, true words, logging, corrections, routines, records) is open; the later groups (money, Max,
+  safe sign-up, true words, logging, corrections, routines, records) is Done (20 Nov 2026); the later groups (money, Max,
   every coaching space) wait for the owner. Everything stays switched off until the owner fills its setting.
 - The client's dock and plate (the owner's ask 2026-11-24, outside this track's order): rows R7.1a to R7.3
   in section 0 of `docs/UI-REDESIGN-PLAN.md`. The client's bottom bar becomes a floating dock and Today
   becomes the plate in its middle; web only. The rest clock on the plate (R7.3) waits for the owner, and
   the trainee fix plan's later groups still wait.
+- The coachless plan (the owner's go 2026-12-02, outside this track's order): a review of 2026-12-02 found
+  the first screen, the profile set-up, the programs and food not ready for a person with no coach. Its
+  phase A is open as rows T18 to CX45b2 in section 0 of `docs/TRAINEE-FIX-PLAN-2026-11.md`: the house
+  not billed, the payer and staff told, the plans named Free · Pro · Max, true words, an honest finish,
+  nothing lost on the gym floor, `/train` and its door, the sign-up and email steps, staying signed in,
+  a Programs place with prices that wait for paying, the first weeks counted, the first set never refused, trainees shown as trainees to staff, a dock that never covers a control, and the player's and profile's small slips. It absorbs T13a, T13b
+  and parts of T14a, T14b and T23. Phases B to H are written into that table when the owner opens each one;
+  phase B waits for the owner's answer to Q2 (a person in the product) and to one more question on what each plan holds of food.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed

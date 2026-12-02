@@ -5,8 +5,9 @@ Runs a plan's status table unattended: one fresh Claude chat per row.
 .DESCRIPTION
 -Plan trainee (the default since 2026-11-17) runs the Open rows in section 0 of
 docs/TRAINEE-FIX-PLAN-2026-11.md, the fixes from the two trainee reviews of 2026-11-15, each
-chat built as the notes plan's were, with ultracode on. The owner's go of 2026-11-17 covers its
-first group (T0 to T12b); the later rows read Waits until the owner opens them.
+chat built as the notes plan's were, with ultracode on. The owner's go of 2026-11-17 covered its
+first group (T0 to T12b, Done); the go of 2026-12-02 opened the coachless plan's phase A (T18 to
+CX45b2). Rows the owner has not opened read Waits.
 -Plan notes runs the rows in section 0 of
 docs/NOTES-PLAN-2026-11.md, the builds the two owners decided on 2026-11-05 from the plan for
 the owner's notes of 2026-11-03, each chat with ultracode on (the owner's word that evening),
@@ -394,13 +395,14 @@ Traps on this laptop (your memory notes have more):
   database you did not create; name yours in your report.
 - The owner's bin/Debug may be locked: build and run Release or a scratch output of your
   own for the API you start.
-- The first download is 518.53 kB against a 520 kB error budget (510 kB warning): measure
+- The first download is 478.74 kB against a 520 kB error budget (510 kB warning): measure
   it before and after a web change and name both numbers. New trainee code goes in lazy
   files, as section 1 says.
 
-The owner's decisions for this run (2026-11-17, the owner's go on the first group, T0 to
-T12b):
-- The rows follow the owner's decisions of 15 and 17 November 2026 (D1 to D21) and the
+The owner's decisions for this run (2026-12-02, the owner's go on the coachless plan's
+phase A, T18 to CX45b2):
+- The rows follow the owner's decisions of 15 and 17 November 2026 (D1 to D21) and of
+  2 December 2026 (the coachless plan's Q3, Q5, Q8 and Q14; a row quotes each of that plan's defaults it uses), and the
   lead's calls, all in section 3; section 2 names each row's decisions. The row's third
   column is the owner's word; an item it leaves out is not built. A row marked "Waits" is
   not yours: the owner opens it.
@@ -412,8 +414,9 @@ T12b):
   work outside the row: leave that item out, add it to section 3 with your recommendation,
   and build the rest of the row. The row's status says how many lines you added to
   section 3.
-- No mockups (D12): the owner judges what is built. Every new or changed screen gets the
-  live pass and the stills section 1 names, in artifacts/trainee-plan/<row>/.
+- No mockups (D12): the owner judges the whole phase in the app once it is built. Every new
+  or changed screen gets the live pass and the stills section 1 names, in
+  artifacts/trainee-plan/<row>/: they are your own visual check, so look at each one.
 - Tests in proportion (the owner, 2026-11-10; for a row this replaces AGENTS.md's full
   backend suite). Never run the whole backend suite or the whole of Vitest in a row.
   While you build, run only the tests you are writing or changing. Once at the end,
@@ -458,7 +461,7 @@ How an unattended run works:
   only those. Never kill processes by name.
 - Leave scripts/plan-runner.ps1 and artifacts/plan-runner/ alone; they belong to the runner.
 - Your final message is the owner's report: what changed for coaches and clients, test
-  results, what was not done or not verified, where the 390 px and 1440 px screenshots
+  results, what was not done or not verified, where the stills the plan names
   are, and the next step. End it with exactly one of these lines:
   RUNNER-RESULT: done <<ROW>> <commit hash>
   RUNNER-RESULT: stopped <one-line reason>
