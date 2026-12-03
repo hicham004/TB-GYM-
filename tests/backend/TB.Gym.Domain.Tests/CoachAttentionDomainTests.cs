@@ -121,7 +121,8 @@ public sealed class CoachAttentionDomainTests
         Assert.IsFalse(Enum.IsDefined((CoachAttentionKind)8), "8 stays unused.");
         Assert.AreEqual(
             "CheckInToReview 1, UnreadMessages 2, RenewalRequested 3, PlanEndingSoon 4, WeekNotShared 5, MissedSessions 6, " +
-            "NoProgram 7, NoPlan 9, CheckInOverdue 10, SessionsRunningOut 11, WeightsToApply 12",
+            "NoProgram 7, NoPlan 9, CheckInOverdue 10, SessionsRunningOut 11, WeightsToApply 12, PlanAskMoneySent 13, " +
+            "PlanAskWaiting 14",
             string.Join(", ", Enum.GetValues<CoachAttentionKind>().Select(kind => $"{kind} {(int)kind}")));
     }
 
@@ -142,7 +143,8 @@ public sealed class CoachAttentionDomainTests
                 kind switch
                 {
                     CoachAttentionKind.PlanEndingSoon => ClientOverviewStatus.EndingSoon,
-                    CoachAttentionKind.SessionsRunningOut or CoachAttentionKind.WeightsToApply => ClientOverviewStatus.OnTrack,
+                    CoachAttentionKind.SessionsRunningOut or CoachAttentionKind.WeightsToApply
+                        or CoachAttentionKind.PlanAskWaiting => ClientOverviewStatus.OnTrack,
                     _ => ClientOverviewStatus.NeedsAttention,
                 },
                 CoachAttentionPolicy.Status([kind], ClientPlanState.Running),
@@ -221,6 +223,84 @@ public sealed class CoachAttentionDomainTests
             "CheckInToReview Maya, CheckInToReview Sara, UnreadMessages Omar, MissedSessions Omar, " +
             "MissedSessions Maya, NoProgram Omar",
             string.Join(", ", ranked.Select(item => $"{item.Kind} {item.Client.FirstName}")));
+    }
+
+    // ---- Coach attention v10 (CLI-018, CLI-020, the trainee fix plan's CX02a, decision D14): the house's money asks ----
+
+    [TestMethod]
+    public void VersionTenPutsMoneySaidSentFirstOfAllAndAnAskStillWaitingRightAfterNoPlan()
+    {
+        Assert.AreEqual(0, CoachAttentionPolicy.RankOf(CoachAttentionKind.PlanAskMoneySent), "First of all.");
+        Assert.AreEqual(
+            CoachAttentionPolicy.RankOf(CoachAttentionKind.NoPlan) + 1,
+            CoachAttentionPolicy.RankOf(CoachAttentionKind.PlanAskWaiting),
+            "Right after a client with no plan.");
+        Assert.AreEqual(
+            CoachAttentionPolicy.RankOf(CoachAttentionKind.PlanAskWaiting) + 1,
+            CoachAttentionPolicy.RankOf(CoachAttentionKind.PlanEndingSoon));
+
+        // One kind for an open ask, never both: its money said sent, or not yet.
+        var sent = Quiet() with { HasOpenPlanAsk = true, PlanAskMoneySaidSent = true };
+        var waiting = Quiet() with { HasOpenPlanAsk = true };
+        foreach (var state in Enum.GetValues<ClientPlanState>())
+        {
+            CollectionAssert.AreEqual(
+                new[] { CoachAttentionKind.PlanAskMoneySent }, CoachAttentionPolicy.Flags(sent, state, Today).ToArray(), state.ToString());
+            CollectionAssert.AreEqual(
+                new[] { CoachAttentionKind.PlanAskWaiting }, CoachAttentionPolicy.Flags(waiting, state, Today).ToArray(), state.ToString());
+
+            // Money said sent waits for the staff, so the client is Needs attention, a trainee nobody coaches too; an
+            // ask still waiting for money never is, and the plan's own status stands.
+            foreach (var selfDirected in new[] { false, true })
+            {
+                var sentFlags = CoachAttentionPolicy.Flags(sent with { SelfDirected = selfDirected }, state, Today);
+                var waitingFlags = CoachAttentionPolicy.Flags(waiting with { SelfDirected = selfDirected }, state, Today);
+                Assert.AreEqual(ClientOverviewStatus.NeedsAttention, CoachAttentionPolicy.Status(sentFlags, state), $"{state} {selfDirected}");
+                Assert.AreEqual(
+                    CoachAttentionPolicy.Status([], state),
+                    CoachAttentionPolicy.Status(waitingFlags, state),
+                    $"{state} {selfDirected}");
+                Assert.AreEqual(
+                    CoachAttentionPolicy.PlanStatus([], state),
+                    CoachAttentionPolicy.PlanStatus(sentFlags, state),
+                    "The plan's own status is the plan's, whatever the ask.");
+            }
+        }
+
+        // On Max the trainee is coached (the reader passes SelfDirected false): the ask joins what a coach's client raises.
+        var maxTrainee = Quiet() with { UnreadMessages = 2, HasNoProgram = true, HasOpenPlanAsk = true };
+        CollectionAssert.AreEqual(
+            new[] { CoachAttentionKind.UnreadMessages, CoachAttentionKind.PlanAskWaiting, CoachAttentionKind.NoProgram },
+            CoachAttentionPolicy.Flags(maxTrainee, ClientPlanState.Running, Today).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { CoachAttentionKind.PlanAskMoneySent, CoachAttentionKind.UnreadMessages, CoachAttentionKind.NoProgram },
+            CoachAttentionPolicy.Flags(maxTrainee with { PlanAskMoneySaidSent = true }, ClientPlanState.Running, Today).ToArray());
+    }
+
+    [TestMethod]
+    public void MoneyAsksRankByWhenTheMoneyWasSaidSentOrAskedThenByName()
+    {
+        var amal = Client("Amal", "Haddad");
+        var bilal = Client("Bilal", "Haddad");
+        var carla = Client("Carla", "Aoun");
+        var dina = Client("Dina", "Zein");
+        var ranked = CoachAttentionPolicy.Rank(
+        [
+            Item(CoachAttentionKind.PlanAskWaiting, dina, since: At(-30), date: Today.AddDays(-2)),
+            Item(CoachAttentionKind.NoPlan, dina, date: Today),
+            Item(CoachAttentionKind.CheckInToReview, carla, since: At(-50)),
+            Item(CoachAttentionKind.PlanAskMoneySent, bilal, since: At(-2), date: Today),
+            Item(CoachAttentionKind.PlanAskMoneySent, amal, since: At(-2), date: Today),
+            Item(CoachAttentionKind.PlanAskMoneySent, carla, since: At(-1), date: Today),
+            Item(CoachAttentionKind.PlanEndingSoon, amal, date: Today.AddDays(2)),
+            Item(CoachAttentionKind.PlanAskWaiting, carla, since: At(-40), date: Today.AddDays(-3)),
+        ]);
+
+        Assert.AreEqual(
+            "PlanAskMoneySent Amal, PlanAskMoneySent Bilal, PlanAskMoneySent Carla, CheckInToReview Carla, NoPlan Dina, " +
+            "PlanAskWaiting Carla, PlanAskWaiting Dina, PlanEndingSoon Amal",
+            string.Join(", ", ranked.Select(item => $"{item.Kind} {item.Client.FirstName}")),
+            "Money said sent leads, the longest waiting first and a tie by name; an ask still waiting follows no plan.");
     }
 
     private static AttentionSession Session(int dayOffset, WorkoutExecutionStatus? workout = null) =>

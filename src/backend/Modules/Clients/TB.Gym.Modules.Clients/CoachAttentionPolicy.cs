@@ -3,11 +3,12 @@ using TB.Gym.SharedKernel;
 namespace TB.Gym.Modules.Clients;
 
 /// <summary>
-/// Coach attention v9 (CLI-018; v1 in R3.1, v2 in P4c added maxes to review, v3 in audit A8 a new client with no
+/// Coach attention v10 (CLI-018; v1 in R3.1, v2 in P4c added maxes to review, v3 in audit A8 a new client with no
 /// plan, v4 in critique B4a an overdue check-in and the plan's own status, v5 in critique B10c packs running out, v6
 /// in critique B13 a coaching plan that ran out reads as ended beside a running pack, SES-010, v7 in the notes plan's
 /// N10a removed maxes to review on the owner's word, 7 Nov 2026, v8 in the notes plan's N6d weights to apply, v9 in
-/// the notes plan's N9a1 a self-directed trainee of the house raises nothing, decision 25):
+/// the notes plan's N9a1 a self-directed trainee of the house raises nothing, decision 25, v10 in the trainee fix plan's
+/// CX02a the house's money asks, raised for every trainee with an open ask, self-directed included, decision D14):
 /// which of a client's signals ask the coach to act, how the queue is ranked, the one status the client list shows
 /// and the plan's status beside it.
 /// The signals arrive already gated by the client's plan, so this rule only weighs them; what makes a check-in
@@ -17,7 +18,7 @@ namespace TB.Gym.Modules.Clients;
 public static class CoachAttentionPolicy
 {
     public const string Key = "CoachAttention";
-    public const int Version = 9;
+    public const int Version = 10;
 
     /// <summary>
     /// A running plan whose last covered day falls within this many days, today counted, is ending soon: a last
@@ -54,16 +55,21 @@ public static class CoachAttentionPolicy
     public const int ActivityLimit = 20;
 
     /// <summary>
-    /// The queue's order, most urgent first. A new client with no plan comes after a renewal request: both wait
-    /// for the coach to sell a plan, and nothing else can reach the coach from that client until one runs. Weights to
-    /// apply come last: every client on a step lift raises them most weeks, as the coach's homework (notes plan N6d).
+    /// The queue's order, most urgent first. Money a trainee says they sent leads: it waits for the staff to find it
+    /// on the Whish account and book or close the ask (CX02a, D14). A new client with no plan comes after a renewal
+    /// request: both wait for the coach to sell a plan, and nothing else can reach the coach from that client until one
+    /// runs. An ask whose money is not yet said sent follows them: nothing can be booked before the money comes.
+    /// Weights to apply come last: every client on a step lift raises them most weeks, as the coach's homework (notes
+    /// plan N6d).
     /// </summary>
     private static readonly CoachAttentionKind[] RankOrder =
     [
+        CoachAttentionKind.PlanAskMoneySent,
         CoachAttentionKind.CheckInToReview,
         CoachAttentionKind.UnreadMessages,
         CoachAttentionKind.RenewalRequested,
         CoachAttentionKind.NoPlan,
+        CoachAttentionKind.PlanAskWaiting,
         CoachAttentionKind.PlanEndingSoon,
         CoachAttentionKind.SessionsRunningOut,
         CoachAttentionKind.WeekNotShared,
@@ -80,11 +86,27 @@ public static class CoachAttentionPolicy
         DateOnly today)
     {
         var flags = new List<CoachAttentionKind>();
-        // A self-directed trainee is their own coach (CLI-026): whatever their signals say, nothing asks the
-        // house's staff to act. Their status is then their plan's own.
+        // v10 (CX02a, D14): an open ask for a plan of the house waits for its staff, whoever coaches the trainee.
+        CoachAttentionKind? planAsk = !signals.HasOpenPlanAsk ? null
+            : signals.PlanAskMoneySaidSent ? CoachAttentionKind.PlanAskMoneySent
+            : CoachAttentionKind.PlanAskWaiting;
+
+        // A self-directed trainee is their own coach (CLI-026): but for their money ask, whatever their signals say,
+        // nothing asks the house's staff to act. Their status is then their plan's own, or Needs attention for money
+        // said sent.
         if (signals.SelfDirected)
         {
+            if (planAsk is { } kind)
+            {
+                flags.Add(kind);
+            }
+
             return flags;
+        }
+
+        if (planAsk == CoachAttentionKind.PlanAskMoneySent)
+        {
+            flags.Add(CoachAttentionKind.PlanAskMoneySent);
         }
 
         if (signals.CheckInsToReview > 0)
@@ -111,6 +133,11 @@ public static class CoachAttentionPolicy
             IsNew(joinedOn, today))
         {
             flags.Add(CoachAttentionKind.NoPlan);
+        }
+
+        if (planAsk == CoachAttentionKind.PlanAskWaiting)
+        {
+            flags.Add(CoachAttentionKind.PlanAskWaiting);
         }
 
         if (planState == ClientPlanState.Running &&
@@ -156,15 +183,16 @@ public static class CoachAttentionPolicy
     }
 
     /// <summary>
-    /// Anything to act on besides a plan ending, sessions running out or weights to apply makes a client Needs
-    /// attention; otherwise the plan's own status (<see cref="PlanStatus"/>). Weights to apply are the coach's weekly
-    /// homework for a client doing the work, not a sign of one slipping (notes plan N6d).
+    /// Anything to act on besides a plan ending, sessions running out, weights to apply or an ask whose money is not
+    /// said sent makes a client Needs attention; otherwise the plan's own status (<see cref="PlanStatus"/>). Weights to
+    /// apply are the coach's weekly homework for a client doing the work, not a sign of one slipping (notes plan N6d);
+    /// an ask waits on the trainee's money, not on the staff (CX02a).
     /// </summary>
     public static ClientOverviewStatus Status(
         IReadOnlyCollection<CoachAttentionKind> flags,
         ClientPlanState planState) =>
         flags.Any(flag => flag is not (CoachAttentionKind.PlanEndingSoon or CoachAttentionKind.SessionsRunningOut
-            or CoachAttentionKind.WeightsToApply))
+            or CoachAttentionKind.WeightsToApply or CoachAttentionKind.PlanAskWaiting))
             ? ClientOverviewStatus.NeedsAttention
             : PlanStatus(flags, planState) switch
             {
@@ -292,9 +320,13 @@ public static class CoachAttentionPolicy
 /// </param>
 /// <param name="SelfDirected">
 /// The client signed up into the house and trains as their own coach today (CLI-026): no signal of theirs raises a
-/// kind. A trainee on Max is coached while Max grants (notes plan N9c5), so the reader passes false for them, with no
-/// plan end or renewal ask: a plan of the house is never chased on Today.
+/// kind but their money ask. A trainee on Max is coached while Max grants (notes plan N9c5), so the reader passes false
+/// for them, with no plan end or renewal ask: a plan of the house is never chased on Today.
 /// </param>
+/// <param name="HasOpenPlanAsk">
+/// The trainee has an ask for a plan of the house with no outcome yet (SUB-020), read in the house alone (CX02a).
+/// </param>
+/// <param name="PlanAskMoneySaidSent">That open ask's money was said sent.</param>
 public sealed record ClientAttentionSignals(
     int CheckInsToReview,
     long UnreadMessages,
@@ -308,4 +340,6 @@ public sealed record ClientAttentionSignals(
     int? SessionsLeft = null,
     DateOnly? SessionsLastDay = null,
     int WeightsToApply = 0,
-    bool SelfDirected = false);
+    bool SelfDirected = false,
+    bool HasOpenPlanAsk = false,
+    bool PlanAskMoneySaidSent = false);

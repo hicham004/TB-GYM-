@@ -76,8 +76,9 @@ public sealed class N9c5MaxCoachedDomainTests
     public void N9c5CATraineeOnMaxRaisesWhatACoachsClientRaisesButNeverAPlanOfTheHouseEnding()
     {
         // What the reader hands the rule for a trainee on Max: not their own coach, and no plan end or renewal ask of
-        // the house's, whatever the plan's days. Coach attention stays at version 9: only its input changed.
-        Assert.AreEqual(("CoachAttention", 9), (CoachAttentionPolicy.Key, CoachAttentionPolicy.Version));
+        // the house's, whatever the plan's days. Coach attention stayed at version 9 for it: only its input changed (the
+        // trainee fix plan's CX02a made it 10, with the house's money asks).
+        Assert.AreEqual(("CoachAttention", 10), (CoachAttentionPolicy.Key, CoachAttentionPolicy.Version));
         var onMax = new ClientAttentionSignals(
             CheckInsToReview: 1,
             UnreadMessages: 2,

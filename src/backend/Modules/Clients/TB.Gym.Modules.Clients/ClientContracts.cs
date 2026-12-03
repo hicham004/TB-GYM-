@@ -182,6 +182,10 @@ public sealed record OwnCoachLineView(string Text, string What, DateOnly ShownOn
 /// Whether the intake's health answers may be added or changed (CLI-028): always for a coach's client, and for a house
 /// trainee only while Max grants. Answers already saved are kept and read either way.
 /// </param>
+/// <param name="HouseTier">
+/// The house's tier a self-directed trainee is on today (SUB-019, CLI-026): the highest plan that grants, Free when no
+/// paid plan does. Null for a coach's client, outside the house and for a blocked trainee.
+/// </param>
 public sealed record ClientSelfProfile(
     Guid Id,
     string FirstName,
@@ -206,7 +210,20 @@ public sealed record ClientSelfProfile(
     uint Version,
     bool SelfDirected = false,
     bool CoachedByTheHouse = false,
-    bool HealthStepOpen = true);
+    bool HealthStepOpen = true,
+    TraineeTier? HouseTier = null);
+
+/// <summary>
+/// The house's tier a trainee is on (SUB-019) as the Clients module names it: Free, Pro+ (Pro on screens, the owner's
+/// Q3) or Max. Infrastructure maps it from the Subscriptions module's own tier; the two are named apart so that the
+/// files composing both modules and the API document never meet two types of one name.
+/// </summary>
+public enum TraineeTier
+{
+    Free = 1,
+    ProPlus = 2,
+    Max = 3,
+}
 
 public sealed record UpdateClientIntakeRequest(
     string FirstName,

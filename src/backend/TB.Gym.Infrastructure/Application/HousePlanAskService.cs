@@ -83,13 +83,45 @@ internal sealed class HousePlanAskService(
                 plan.Tier == HouseTier.Max ? plan with { PlaceOpen = read.WouldHaveAPlace(trainee.Id) } : plan)];
         }
 
+        var asks = await AskViewsAsync(trainee.Id, askId: null, forStaff: false, cancellationToken, places);
         return new HousePlansView(
             calendar.Today,
             open,
             open ? settings.WhishNumber : null,
             plans,
-            await AskViewsAsync(trainee.Id, askId: null, forStaff: false, cancellationToken, places));
+            asks,
+            await ContactAsync(settings, trainee, asks, calendar.Today, cancellationToken));
     }
+
+    /// <summary>
+    /// TB Gym's WhatsApp (SUB-020, decision D11), whatever the Whish number: only while the number is set, the trainee
+    /// is not blocked, and they have an open ask or a Pro+ or Max plan still to end. The plan is read only when no ask
+    /// is open.
+    /// </summary>
+    private async Task<HouseContactView?> ContactAsync(
+        HouseSettings settings,
+        ClientProfile trainee,
+        IReadOnlyList<HousePlanAskView> asks,
+        DateOnly today,
+        CancellationToken cancellationToken) =>
+        settings.ContactWhatsApp is { } number &&
+        !trainee.IsCoachBlocked &&
+        (asks.Any(ask => ask.Outcome is null) ||
+         await TieredPlansStillToEnd(trainee.Id, today).AnyAsync(cancellationToken))
+            ? new HouseContactView(number, settings.ContactWhatsAppHours)
+            : null;
+
+    /// <summary>
+    /// The trainee's Pro+ and Max plans not cancelled that end after the house's <paramref name="today"/>: waiting for
+    /// payment, running, paused or to come. An expired plan never matches, since it expires on its exclusive end.
+    /// </summary>
+    private IQueryable<ClientEnrollment> TieredPlansStillToEnd(Guid clientProfileId, DateOnly today) =>
+        dbContext.ClientEnrollments.AsNoTracking()
+            .Where(item =>
+                item.ClientProfileId == clientProfileId &&
+                (item.HouseTier == HouseTier.ProPlus || item.HouseTier == HouseTier.Max) &&
+                item.Status != EnrollmentStatus.Cancelled &&
+                item.EndDateExclusive > today);
 
     public async Task<HousePlanAskResult> AskAsync(AskForHousePlanRequest request, CancellationToken cancellationToken)
     {
@@ -469,12 +501,7 @@ internal sealed class HousePlanAskService(
                     .Where(entitlement => !entitlement.AllowsConcurrentCoverage)
                     .Select(entitlement => entitlement.Feature)
                     .ToArray();
-                var tieredEnds = await dbContext.ClientEnrollments.AsNoTracking()
-                    .Where(item =>
-                        item.ClientProfileId == clientProfileId &&
-                        (item.HouseTier == HouseTier.ProPlus || item.HouseTier == HouseTier.Max) &&
-                        item.Status != EnrollmentStatus.Cancelled &&
-                        item.EndDateExclusive > today)
+                var tieredEnds = await TieredPlansStillToEnd(clientProfileId, today)
                     .Select(item => item.EndDateExclusive)
                     .ToListAsync(cancellationToken);
                 var coverageEnds = await dbContext.EnrollmentEntitlements.AsNoTracking()
@@ -743,8 +770,8 @@ internal sealed class HousePlanAskService(
     }
 
     /// <summary>
-    /// The house's paid plans a trainee may ask for, each option on sale, by plan name, length and price: Pro+, and
-    /// Max while it is open (SUB-021).
+    /// The house's paid plans a trainee may ask for, each option on sale: Pro+, and Max while it is open (SUB-021). By
+    /// tier, Pro+ before Max (the owner's Q3), then by plan name, length and price.
     /// </summary>
     private async Task<IReadOnlyList<HousePlanOfferView>> AskablePlansAsync(
         HouseSettings settings,
@@ -765,7 +792,8 @@ internal sealed class HousePlanAskService(
         return offers
             .Where(offer => HousePlanAskRule.IsAskable(byId[offer.ProductId], offer, maxOpen))
             .Select(offer => (Offer: offer, Product: byId[offer.ProductId]))
-            .OrderBy(item => item.Product.Name, StringComparer.CurrentCulture)
+            .OrderBy(item => item.Product.HouseTier == HouseTier.Max ? 1 : 0)
+            .ThenBy(item => item.Product.Name, StringComparer.CurrentCulture)
             .ThenBy(item => item.Offer.DurationUnit == OfferDurationUnit.Week ? item.Offer.DurationCount * 7 : item.Offer.DurationCount)
             .ThenBy(item => item.Offer.PriceAmount)
             .ThenBy(item => item.Offer.Id)

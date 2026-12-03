@@ -73,16 +73,27 @@ public sealed record CloseHousePlanAskRequest(string? Reason);
 /// </param>
 /// <param name="WhishNumber">The number to send the money to; null while asks are closed.</param>
 /// <param name="Plans">
-/// The plans on sale that may be asked for: Pro+, and Max while its places are open (SUB-021); none while asks are
-/// closed.
+/// The plans on sale that may be asked for: Pro+, and Max while its places are open (SUB-021), Pro+ first, then by
+/// name, length and price; none while asks are closed.
 /// </param>
 /// <param name="Asks">Every ask of the trainee's, newest first.</param>
+/// <param name="Contact">
+/// How to reach TB Gym (SUB-020, decision D11): sent only while the house's WhatsApp number is set, the trainee is not
+/// blocked, and they have an open ask or a Pro+ or Max plan, not cancelled, that ends after <paramref name="Today"/>
+/// (waiting for payment, running, paused or to come). Null otherwise.
+/// </param>
 public sealed record HousePlansView(
     DateOnly Today,
     bool AsksOpen,
     string? WhishNumber,
     IReadOnlyList<HousePlanOfferView> Plans,
-    IReadOnlyList<HousePlanAskView> Asks);
+    IReadOnlyList<HousePlanAskView> Asks,
+    HouseContactView? Contact = null);
+
+/// <summary>TB Gym's WhatsApp, from the house's settings (CLI-023).</summary>
+/// <param name="WhatsAppNumber">The number in international form, a + and its digits, such as +96170123456.</param>
+/// <param name="Hours">When TB Gym answers there, as the admin typed it; null shows the number alone.</param>
+public sealed record HouseContactView(string WhatsAppNumber, string? Hours);
 
 /// <summary>One option of a plan on sale, with the words and figures the house's staff typed in Plans you sell.</summary>
 /// <param name="PlaceOpen">

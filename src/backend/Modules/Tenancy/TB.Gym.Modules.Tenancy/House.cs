@@ -89,6 +89,18 @@ public enum HouseSetting
     /// every plan. Empty keeps exercises of one's own switched off: their routes answer as missing and none is offered.
     /// </summary>
     OwnExercisesPerTrainee = 8,
+
+    /// <summary>
+    /// The WhatsApp number a trainee reaches TB Gym on (SUB-020, the trainee fix plan's CX02a, decision D11), in
+    /// international form. It shows only while the trainee has an open ask or a Pro+ or Max plan still to end. Empty
+    /// shows trainees no contact.
+    /// </summary>
+    ContactWhatsApp = 9,
+
+    /// <summary>
+    /// When TB Gym answers on that WhatsApp number, as the admin typed it on one line. Empty shows the number alone.
+    /// </summary>
+    ContactWhatsAppHours = 10,
 }
 
 /// <summary>What a setting's typed value comes to: the stored form, or why it is refused.</summary>
@@ -169,6 +181,23 @@ public static class HouseSettingRule
     public const string OwnExercisesPerTraineeRefusal =
         "Enter a whole number of exercises from 1 to 50, or leave it empty. Empty keeps exercises of one's own switched off.";
 
+    /// <summary>
+    /// The fewest and most digits of a WhatsApp number after its +, the website's own rule
+    /// (<c>Website:WhatsAppNumber</c>, which the Tenancy module cannot reach): E.164 allows at most 15.
+    /// </summary>
+    public const int ContactWhatsAppMinimumDigits = 7;
+
+    public const int ContactWhatsAppMaximumDigits = 15;
+
+    public const string ContactWhatsAppRefusal =
+        "Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.";
+
+    /// <summary>The longest the contact's hours may be, so they read on one line beside the number.</summary>
+    public const int ContactWhatsAppHoursMaximumLength = 80;
+
+    public const string ContactWhatsAppHoursRefusal =
+        "Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.";
+
     public const string UnknownSettingRefusal = "Choose one of the house's settings.";
 
     /// <summary>The value as it is stored: trimmed, empty as none, a number without leading zeros.</summary>
@@ -197,6 +226,8 @@ public static class HouseSettingRule
             HouseSetting.RoutinesOnFree => WholeNumber(text, 1, MaximumRoutines, RoutinesOnFreeRefusal),
             HouseSetting.OwnExercisesPerTrainee =>
                 WholeNumber(text, 1, MaximumOwnExercises, OwnExercisesPerTraineeRefusal),
+            HouseSetting.ContactWhatsApp => ContactWhatsApp(text),
+            HouseSetting.ContactWhatsAppHours => ContactWhatsAppHours(text),
             _ => HouseSettingValue.Refused(UnknownSettingRefusal),
         };
     }
@@ -239,6 +270,42 @@ public static class HouseSettingRule
             : HouseSettingValue.Refused(WhishNumberRefusal);
     }
 
+    /// <summary>
+    /// A WhatsApp number in the website's form: a + and 7 to 15 digits, the first not 0, stored with nothing between
+    /// them. Spaces typed between groups are dropped; a dash, a bracket or a digit of another script is refused.
+    /// </summary>
+    private static HouseSettingValue ContactWhatsApp(string text)
+    {
+        var joined = string.Concat(text.Where(character => !char.IsWhiteSpace(character)));
+        if (joined.Length < 1 + ContactWhatsAppMinimumDigits ||
+            joined.Length > 1 + ContactWhatsAppMaximumDigits ||
+            joined[0] != '+' ||
+            joined[1] is < '1' or > '9')
+        {
+            return HouseSettingValue.Refused(ContactWhatsAppRefusal);
+        }
+
+        foreach (var character in joined.AsSpan(1))
+        {
+            if (character is < '0' or > '9')
+            {
+                return HouseSettingValue.Refused(ContactWhatsAppRefusal);
+            }
+        }
+
+        return HouseSettingValue.Of(joined);
+    }
+
+    /// <summary>
+    /// When TB Gym answers, kept as typed once trimmed: one line (no line break, tab or other control character) of 80
+    /// characters at most.
+    /// </summary>
+    private static HouseSettingValue ContactWhatsAppHours(string text) =>
+        text.Length <= ContactWhatsAppHoursMaximumLength &&
+        !text.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029')
+            ? HouseSettingValue.Of(text)
+            : HouseSettingValue.Refused(ContactWhatsAppHoursRefusal);
+
     private static HouseSettingValue WholeNumber(string text, int minimum, int maximum, string refusal) =>
         text.Length <= 9 &&
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) &&
@@ -257,7 +324,9 @@ public sealed record HouseSettings(
     string? WhishNumber = null,
     int? MaxPlaces = null,
     int? RoutinesOnFree = null,
-    int? OwnExercisesPerTrainee = null)
+    int? OwnExercisesPerTrainee = null,
+    string? ContactWhatsApp = null,
+    string? ContactWhatsAppHours = null)
 {
     public static HouseSettings Empty { get; } = new(null, null);
 
@@ -276,7 +345,9 @@ public sealed record HouseSettings(
             values.GetValueOrDefault(HouseSetting.WhishNumber),
             HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.MaxPlaces)),
             HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.RoutinesOnFree)),
-            HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.OwnExercisesPerTrainee)));
+            HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.OwnExercisesPerTrainee)),
+            values.GetValueOrDefault(HouseSetting.ContactWhatsApp),
+            values.GetValueOrDefault(HouseSetting.ContactWhatsAppHours));
     }
 }
 

@@ -40,6 +40,10 @@ public sealed record OwnFreePlanView(
 /// <param name="LastDay">The plan's last covered day, not its exclusive end.</param>
 /// <param name="CancelledOn">The workspace day the plan was cancelled (COACH-20); null unless it was.</param>
 /// <param name="Sessions">What is left on a session pack and what became of the rest; null on a coaching plan.</param>
+/// <param name="HouseTier">
+/// The house's tier the plan was sold as, copied when it was booked (SUB-019): Pro+ or Max, whatever its state, which
+/// <paramref name="Status"/> says; null for a plan of no tier (a coach's plan, a session pack). Free stands apart.
+/// </param>
 public sealed record OwnPlanView(
     Guid Id,
     string Name,
@@ -50,7 +54,8 @@ public sealed record OwnPlanView(
     DateOnly? CancelledOn,
     EffectiveEnrollmentStatus Status,
     IReadOnlyList<CoachingFeature> Features,
-    OwnSessionsView? Sessions = null);
+    OwnSessionsView? Sessions = null,
+    HouseTier? HouseTier = null);
 
 /// <summary>A pack as its client reads it (SES-007): never who held or recorded a session, a coach's note or a row undone.</summary>
 /// <param name="Count">The sessions the pack was sold with.</param>

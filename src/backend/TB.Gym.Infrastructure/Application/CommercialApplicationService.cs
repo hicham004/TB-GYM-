@@ -768,7 +768,8 @@ internal sealed partial class CommercialApplicationService(
                     plan.CancelledOn(zone),
                     OwnPlans.StatusOf(plan, today, client.IsCoachBlocked),
                     plan.Entitlements.Select(item => item.Feature).Order().ToArray(),
-                    packs.TryGetValue(plan.Id, out var pack) ? OwnPlans.SessionsOf(pack) : null))
+                    packs.TryGetValue(plan.Id, out var pack) ? OwnPlans.SessionsOf(pack) : null,
+                    plan.HouseTier))
                 .ToArray(),
             string.IsNullOrWhiteSpace(coachName) ? null : coachName,
             renewal,

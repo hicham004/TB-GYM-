@@ -36,6 +36,12 @@ public sealed class N9a1HouseSignUpDomainTests
 
     private const string UnknownSettingSentence = "Choose one of the house's settings.";
 
+    private const string ContactWhatsAppSentence =
+        "Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.";
+
+    private const string ContactWhatsAppHoursSentence =
+        "Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.";
+
     private const string NamesRequiredSentence = "First and last names are required.";
 
     private const string NamesTooLongSentence = "First and last names cannot exceed 100 characters.";
@@ -92,7 +98,7 @@ public sealed class N9a1HouseSignUpDomainTests
     {
         // Each change row keeps the setting it changed, so a setting's number is never given to another.
         Assert.AreEqual(
-            "SignUpsPerWeek 1, MinimumSignUpAge 2, FreeProgressDays 3, MediaStorageGigabytes 4, WhishNumber 5, MaxPlaces 6, RoutinesOnFree 7, OwnExercisesPerTrainee 8",
+            "SignUpsPerWeek 1, MinimumSignUpAge 2, FreeProgressDays 3, MediaStorageGigabytes 4, WhishNumber 5, MaxPlaces 6, RoutinesOnFree 7, OwnExercisesPerTrainee 8, ContactWhatsApp 9, ContactWhatsAppHours 10",
             string.Join(", ", Enum.GetValues<HouseSetting>().Select(setting => $"{setting} {(int)setting}")));
         Assert.AreEqual(
             (10_000, 18, 100),
@@ -211,9 +217,108 @@ public sealed class N9a1HouseSignUpDomainTests
     }
 
     [TestMethod]
+    public void TheContactIsAWhatsAppNumberInInternationalFormWithNothingBetweenItsDigits()
+    {
+        // The website's own rule (Website:WhatsAppNumber): a + and 7 to 15 digits, the first not 0 (CX02a, D11).
+        var nbsp = (char)0xA0;
+        (string Typed, string Stored)[] kept =
+        [
+            ("+96170123456", "+96170123456"),
+            ("+961 70 123 456", "+96170123456"),
+            ("  +961 70123456 ", "+96170123456"),
+            ("+ 961 70 123 456", "+96170123456"),
+            ($"+961{nbsp}70{nbsp}123{nbsp}456", "+96170123456"),
+            ("+1234567", "+1234567"),
+            ("+123456789012345", "+123456789012345"),
+        ];
+        foreach (var (typed, stored) in kept)
+        {
+            var value = HouseSettingRule.Normalize(HouseSetting.ContactWhatsApp, typed);
+            Assert.IsTrue(value.IsValid, typed);
+            Assert.AreEqual(stored, value.Value, typed);
+            Assert.AreEqual(value, HouseSettingRule.Normalize(HouseSetting.ContactWhatsApp, value.Value), "The stored form stores as itself.");
+        }
+
+        var arabicIndicDigits = "+" + string.Concat(Enumerable.Range(0, 11).Select(index => (char)(0x0661 + (index % 9))));
+        string[] refused =
+        [
+            "96170123456",
+            "+096170123456",
+            "+123456",
+            "+1234567890123456",
+            "+961-70-123456",
+            "+(961)70123456",
+            "++96170123456",
+            "+961 70 123 456 ext",
+            "0096170123456",
+            arabicIndicDigits,
+            "+",
+        ];
+        foreach (var typed in refused)
+        {
+            var value = HouseSettingRule.Normalize(HouseSetting.ContactWhatsApp, typed);
+            Assert.IsFalse(value.IsValid, typed);
+            Assert.IsNull(value.Value, typed);
+            Assert.AreEqual(ContactWhatsAppSentence, value.Error, typed);
+        }
+    }
+
+    [TestMethod]
+    public void TheContactsHoursAreKeptAsTypedOnOneLineOfEightyCharactersAtMost()
+    {
+        var eighty = "Mon" + new string('-', 77);
+        Assert.AreEqual(eighty, HouseSettingRule.Normalize(HouseSetting.ContactWhatsAppHours, eighty).Value);
+        Assert.AreEqual(
+            "Every day,  9:00 to 21:00 (Beirut)",
+            HouseSettingRule.Normalize(HouseSetting.ContactWhatsAppHours, "  Every day,  9:00 to 21:00 (Beirut) ").Value,
+            "Trimmed, and kept as typed inside.");
+
+        var lineSeparator = ((char)0x2028).ToString();
+        var paragraphSeparator = ((char)0x2029).ToString();
+        string[] refused =
+        [
+            eighty + "!",
+            "Mon to Fri" + (char)10 + "Sat",
+            "Mon to Fri" + (char)13 + (char)10 + "Sat",
+            "Mon to Fri" + (char)9 + "9 to 5",
+            "Mon to Fri" + lineSeparator + "Sat",
+            "Mon to Fri" + paragraphSeparator + "Sat",
+        ];
+        foreach (var typed in refused)
+        {
+            var value = HouseSettingRule.Normalize(HouseSetting.ContactWhatsAppHours, typed);
+            Assert.IsFalse(value.IsValid, typed);
+            Assert.AreEqual(ContactWhatsAppHoursSentence, value.Error, typed);
+        }
+    }
+
+    [TestMethod]
+    public void TheContactIsReadAsTextAndRecordedOnlyInItsStoredForm()
+    {
+        var settings = HouseSettings.From(
+        [
+            new(HouseSetting.ContactWhatsApp, "+96170123456"),
+            new(HouseSetting.ContactWhatsAppHours, "Every day, 9:00 to 21:00"),
+        ]);
+        Assert.AreEqual(("+96170123456", "Every day, 9:00 to 21:00"), (settings.ContactWhatsApp, settings.ContactWhatsAppHours));
+        Assert.AreEqual((null, null), (HouseSettings.Empty.ContactWhatsApp, HouseSettings.Empty.ContactWhatsAppHours));
+
+        var change = HouseSettingChange.Record(HouseId, HouseSetting.ContactWhatsApp, 1, "+961 70 123 456", AdminUserId, Now);
+        Assert.AreEqual("+96170123456", change.Value);
+        var refused = Assert.ThrowsExactly<ArgumentException>(() =>
+            HouseSettingChange.Record(HouseId, HouseSetting.ContactWhatsApp, 1, "70 123 456", AdminUserId, Now));
+        Assert.AreEqual(ContactWhatsAppSentence, refused.PersonMessage());
+        Assert.AreEqual("value", refused.ParamName);
+        Assert.AreEqual(
+            ContactWhatsAppHoursSentence,
+            Assert.ThrowsExactly<ArgumentException>(() => HouseSettingChange.Record(
+                HouseId, HouseSetting.ContactWhatsAppHours, 1, new string('x', 81), AdminUserId, Now)).PersonMessage());
+    }
+
+    [TestMethod]
     public void AnUndefinedSettingIsRefusedWhateverIsTyped()
     {
-        HouseSetting[] undefined = [(HouseSetting)0, (HouseSetting)9, (HouseSetting)(-1), (HouseSetting)int.MaxValue];
+        HouseSetting[] undefined = [(HouseSetting)0, (HouseSetting)11, (HouseSetting)(-1), (HouseSetting)int.MaxValue];
         string?[] typed = [null, "", "7", "19", "seven"];
 
         foreach (var setting in undefined)
@@ -327,7 +432,7 @@ public sealed class N9a1HouseSignUpDomainTests
         Assert.AreEqual(SignUpsPerWeekSentence, Refused(HouseSetting.SignUpsPerWeek, "-1").PersonMessage());
         Assert.AreEqual(MinimumSignUpAgeSentence, Refused(HouseSetting.MinimumSignUpAge, "17").PersonMessage());
         Assert.AreEqual(MinimumSignUpAgeSentence, Refused(HouseSetting.MinimumSignUpAge, "101").PersonMessage());
-        Assert.AreEqual(UnknownSettingSentence, Refused((HouseSetting)9, "9").PersonMessage());
+        Assert.AreEqual(UnknownSettingSentence, Refused((HouseSetting)11, "9").PersonMessage());
         Assert.AreEqual(UnknownSettingSentence, Refused((HouseSetting)0, null).PersonMessage());
         Assert.AreEqual("value", Refused(HouseSetting.MinimumSignUpAge, "17").ParamName);
     }
@@ -914,39 +1019,61 @@ public sealed class N9a1HouseSignUpDomainTests
         }
     }
 
-    // ---- coach attention v9 (CLI-018, CLI-026): a self-directed trainee raises nothing ----
+    // ---- coach attention v9 and v10 (CLI-018, CLI-026): a self-directed trainee raises nothing but a money ask ----
 
     [TestMethod]
-    public void SignalsThatRaiseEveryKindRaiseNothingOnceTheClientIsSelfDirected()
+    public void SignalsThatRaiseEveryKindRaiseOnlyTheMoneyAskOnceTheClientIsSelfDirected()
     {
         // Three kinds each need the plan to be one way: a plan ends soon only while it runs, a renewal is asked only
         // once it ended, and no plan is no plan. Every other kind comes whatever the plan does, so one signals value
-        // raises all eleven across the seven plan states, and at most nine at once.
+        // raises all eleven of version 9 across the seven plan states, and at most nine at once; an open ask adds one of
+        // version 10's two, its money said sent first of all, or still to come right after no plan (CX02a).
         const string always = "SessionsRunningOut, WeekNotShared, MissedSessions, CheckInOverdue, NoProgram, WeightsToApply";
-        (ClientPlanState State, string Raised)[] cases =
+        (ClientPlanState State, string Raised, string Waiting)[] cases =
         [
-            (ClientPlanState.Running, $"CheckInToReview, UnreadMessages, PlanEndingSoon, {always}"),
-            (ClientPlanState.Paused, $"CheckInToReview, UnreadMessages, {always}"),
-            (ClientPlanState.PaymentDue, $"CheckInToReview, UnreadMessages, {always}"),
-            (ClientPlanState.NotStarted, $"CheckInToReview, UnreadMessages, {always}"),
-            (ClientPlanState.Ended, $"CheckInToReview, UnreadMessages, RenewalRequested, {always}"),
-            (ClientPlanState.None, $"CheckInToReview, UnreadMessages, NoPlan, {always}"),
-            (ClientPlanState.Blocked, $"CheckInToReview, UnreadMessages, {always}"),
+            (ClientPlanState.Running, $"CheckInToReview, UnreadMessages, PlanEndingSoon, {always}",
+                $"CheckInToReview, UnreadMessages, PlanAskWaiting, PlanEndingSoon, {always}"),
+            (ClientPlanState.Paused, $"CheckInToReview, UnreadMessages, {always}",
+                $"CheckInToReview, UnreadMessages, PlanAskWaiting, {always}"),
+            (ClientPlanState.PaymentDue, $"CheckInToReview, UnreadMessages, {always}",
+                $"CheckInToReview, UnreadMessages, PlanAskWaiting, {always}"),
+            (ClientPlanState.NotStarted, $"CheckInToReview, UnreadMessages, {always}",
+                $"CheckInToReview, UnreadMessages, PlanAskWaiting, {always}"),
+            (ClientPlanState.Ended, $"CheckInToReview, UnreadMessages, RenewalRequested, {always}",
+                $"CheckInToReview, UnreadMessages, RenewalRequested, PlanAskWaiting, {always}"),
+            (ClientPlanState.None, $"CheckInToReview, UnreadMessages, NoPlan, {always}",
+                $"CheckInToReview, UnreadMessages, NoPlan, PlanAskWaiting, {always}"),
+            (ClientPlanState.Blocked, $"CheckInToReview, UnreadMessages, {always}",
+                $"CheckInToReview, UnreadMessages, PlanAskWaiting, {always}"),
         ];
         CollectionAssert.AreEqual(
             Enum.GetValues<ClientPlanState>(), cases.Select(item => item.State).ToArray(), "Every plan state is a case.");
 
+        var sent = Loud() with { HasOpenPlanAsk = true, PlanAskMoneySaidSent = true };
+        var waiting = Loud() with { HasOpenPlanAsk = true };
         var raisedSomewhere = new HashSet<CoachAttentionKind>();
-        foreach (var (state, raised) in cases)
+        foreach (var (state, raised, raisedWaiting) in cases)
         {
-            // Without the flag the signals raise what they raised under version 8.
+            // Without the flag the signals raise what they raised under version 8, and an ask joins them in its place.
             var coached = CoachAttentionPolicy.Flags(Loud(), state, Today);
             Assert.AreEqual(raised, string.Join(", ", coached), state.ToString());
             Assert.AreEqual(ClientOverviewStatus.NeedsAttention, CoachAttentionPolicy.Status(coached, state), state.ToString());
+            Assert.AreEqual($"PlanAskMoneySent, {raised}", string.Join(", ", CoachAttentionPolicy.Flags(sent, state, Today)), state.ToString());
+            Assert.AreEqual(raisedWaiting, string.Join(", ", CoachAttentionPolicy.Flags(waiting, state, Today)), state.ToString());
             raisedSomewhere.UnionWith(coached);
+            raisedSomewhere.UnionWith(CoachAttentionPolicy.Flags(sent, state, Today));
+            raisedSomewhere.UnionWith(CoachAttentionPolicy.Flags(waiting, state, Today));
 
-            // With it, nothing asks the house's staff to act.
+            // With it, nothing asks the house's staff to act but the trainee's money ask.
             Assert.IsEmpty(CoachAttentionPolicy.Flags(Loud() with { SelfDirected = true }, state, Today), state.ToString());
+            CollectionAssert.AreEqual(
+                new[] { CoachAttentionKind.PlanAskMoneySent },
+                CoachAttentionPolicy.Flags(sent with { SelfDirected = true }, state, Today).ToArray(),
+                state.ToString());
+            CollectionAssert.AreEqual(
+                new[] { CoachAttentionKind.PlanAskWaiting },
+                CoachAttentionPolicy.Flags(waiting with { SelfDirected = true }, state, Today).ToArray(),
+                state.ToString());
         }
 
         CollectionAssert.AreEquivalent(
@@ -969,6 +1096,9 @@ public sealed class N9a1HouseSignUpDomainTests
             (Quiet() with { CheckInsOverdue = 1 }, ClientPlanState.Running, CoachAttentionKind.CheckInOverdue),
             (Quiet() with { HasNoProgram = true }, ClientPlanState.Running, CoachAttentionKind.NoProgram),
             (Quiet() with { WeightsToApply = 1 }, ClientPlanState.Running, CoachAttentionKind.WeightsToApply),
+            (Quiet() with { HasOpenPlanAsk = true, PlanAskMoneySaidSent = true }, ClientPlanState.Running,
+                CoachAttentionKind.PlanAskMoneySent),
+            (Quiet() with { HasOpenPlanAsk = true }, ClientPlanState.None, CoachAttentionKind.PlanAskWaiting),
         ];
         CollectionAssert.AreEquivalent(
             Enum.GetValues<CoachAttentionKind>(), cases.Select(item => item.Kind).ToArray(), "Every kind is a case.");
@@ -976,8 +1106,17 @@ public sealed class N9a1HouseSignUpDomainTests
         foreach (var (signals, state, kind) in cases)
         {
             CollectionAssert.AreEqual(new[] { kind }, CoachAttentionPolicy.Flags(signals, state, Today).ToArray(), kind.ToString());
-            Assert.IsEmpty(CoachAttentionPolicy.Flags(signals with { SelfDirected = true }, state, Today), kind.ToString());
+            // A self-directed trainee raises their money ask alone (v10, CX02a).
+            CoachAttentionKind[] selfDirected =
+                kind is CoachAttentionKind.PlanAskMoneySent or CoachAttentionKind.PlanAskWaiting ? [kind] : [];
+            CollectionAssert.AreEqual(
+                selfDirected,
+                CoachAttentionPolicy.Flags(signals with { SelfDirected = true }, state, Today).ToArray(),
+                kind.ToString());
         }
+
+        // Money said sent without an open ask is no ask.
+        Assert.IsEmpty(CoachAttentionPolicy.Flags(Quiet() with { PlanAskMoneySaidSent = true }, ClientPlanState.None, Today));
     }
 
     [TestMethod]
@@ -1031,6 +1170,8 @@ public sealed class N9a1HouseSignUpDomainTests
         // The flag was added last and optional to each record that carries it, so a reader that says nothing of it
         // keeps a coached client.
         Assert.IsTrue(DefaultsToFalse(typeof(ClientAttentionSignals), nameof(ClientAttentionSignals.SelfDirected)));
+        Assert.IsTrue(DefaultsToFalse(typeof(ClientAttentionSignals), nameof(ClientAttentionSignals.HasOpenPlanAsk)));
+        Assert.IsTrue(DefaultsToFalse(typeof(ClientAttentionSignals), nameof(ClientAttentionSignals.PlanAskMoneySaidSent)));
         Assert.IsTrue(DefaultsToFalse(typeof(ClientOverviewRow), nameof(ClientOverviewRow.SelfDirected)));
         Assert.IsTrue(DefaultsToFalse(typeof(ClientSelfProfile), nameof(ClientSelfProfile.SelfDirected)));
     }

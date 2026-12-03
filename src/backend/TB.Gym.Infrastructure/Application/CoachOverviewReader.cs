@@ -60,6 +60,12 @@ internal sealed class CoachOverviewReader(
     /// <summary>Names the read of when each of the Owner's waiting clients began to wait (notes plan N9d1b).</summary>
     internal const string WaitingForCoachTag = "Coach overview: the clients waiting for a coach";
 
+    /// <summary>
+    /// Names the read of the house's open asks for a plan (the trainee fix plan's CX02a, decision D14), for logs and for
+    /// the tests that count it.
+    /// </summary>
+    internal const string OpenPlanAsksTag = "Coach overview: the house's open asks for a plan";
+
     public async Task<CoachTodayView> GetTodayAsync(CancellationToken cancellationToken)
     {
         var scope = await LoadScopeAsync(null, cancellationToken);
@@ -381,6 +387,7 @@ internal sealed class CoachOverviewReader(
         var checkInRows = await ReadCheckInsAsync(checkIns, today, cancellationToken);
         var chats = await ReadChatsAsync(scope.CallerUserId, messaging, cancellationToken);
         var renewals = await ReadRenewalRequestsAsync([.. endedPlans.Keys], today, cancellationToken);
+        var planAsks = await ReadOpenPlanAsksAsync(scope, cancellationToken);
         var plans = await ReadPlanEndsAsync(scope.Ids, today, endedFrom, cancellationToken);
         // The program, its weeks and where the lifts stand are the private side (C8): read for the clients the caller
         // coaches alone, so Week not shared, No program and Weights to apply are raised only for them.
@@ -546,7 +553,9 @@ internal sealed class CoachOverviewReader(
                 lastPack is null ? null : paidPacks.Sum(item => item.SessionsLeft),
                 lastPack?.EndDateExclusive.AddDays(-1),
                 toApply.Length,
-                client.OwnCoachToday);
+                client.OwnCoachToday,
+                planAsks.TryGetValue(client.Id, out var planAsk),
+                planAsk?.MoneySentAtUtc is not null);
             return new ClientState(
                 client,
                 joinedOn,
@@ -580,7 +589,8 @@ internal sealed class CoachOverviewReader(
                 unpaidPacks.Length,
                 unpaidPacks.FirstOrDefault()?.EnrollmentId ?? lastPack?.EnrollmentId,
                 toApply.Count(view => view.Standing.Outcome == LiftStandingOutcome.StepUp),
-                toApply.Length == 0 ? null : toApply.Min(view => view.SessionDate));
+                toApply.Length == 0 ? null : toApply.Min(view => view.SessionDate),
+                planAsk);
         }).ToArray();
     }
 
@@ -621,6 +631,11 @@ internal sealed class CoachOverviewReader(
             // The soonest workout a weight waits for sets the order among clients (CoachAttentionPolicy.Rank).
             CoachAttentionKind.WeightsToApply => Item(kind, state, date: state.WeightsNextOn,
                 count: state.Signals.WeightsToApply, stepUps: state.WeightsStepUp),
+            // A plan's money is the business side (CLI-013): every caller who reaches the trainee acts on it.
+            CoachAttentionKind.PlanAskMoneySent or CoachAttentionKind.PlanAskWaiting => Item(kind, state,
+                since: state.PlanAsk?.MoneySentAtUtc ?? state.PlanAsk?.AskedAtUtc,
+                date: state.PlanAsk?.AskedOn,
+                subjectId: state.PlanAsk?.AskId),
             _ => throw new InvalidOperationException($"Unknown attention kind {kind}."),
         });
 
@@ -768,6 +783,47 @@ internal sealed class CoachOverviewReader(
     }
 
     // ---------- signal reads: one query each, over every client in scope ----------
+
+    /// <summary>
+    /// The open asks for a plan of the house (SUB-020: no outcome yet) of the trainees in scope (CX02a, D14), each with
+    /// when it was asked and when its money was said sent; no Whish name or number. Read in the house alone and only
+    /// with a self-directed trainee in scope, blocked ones included, whose ask still waits for a booking's refusal or
+    /// a close: one command however many, and none in a coach's space.
+    /// </summary>
+    private async Task<Dictionary<Guid, OpenPlanAsk>> ReadOpenPlanAsksAsync(
+        Scope scope,
+        CancellationToken cancellationToken)
+    {
+        Guid[] trainees = scope.Calendar.IsHouse
+            ? [.. scope.Clients.Where(client => client.IsSelfDirected).Select(client => client.Id)]
+            : [];
+        if (trainees.Length == 0)
+        {
+            return [];
+        }
+
+        var rows = await dbContext.HousePlanAsks.AsNoTracking()
+            .Where(ask =>
+                trainees.Contains(ask.ClientProfileId) &&
+                !dbContext.HousePlanAskOutcomes.Any(outcome => outcome.AskId == ask.Id))
+            .Select(ask => new OpenPlanAsk(
+                ask.ClientProfileId,
+                ask.Id,
+                ask.AskedOn,
+                ask.AskedAtUtc,
+                dbContext.HousePlanTransfers
+                    .Where(transfer => transfer.AskId == ask.Id)
+                    .Select(transfer => (DateTimeOffset?)transfer.SentAtUtc)
+                    .FirstOrDefault()))
+            .TagWith(OpenPlanAsksTag)
+            .ToListAsync(cancellationToken);
+        // A trainee has one open ask at a time (SUB-020, under their record's lock); the newest stands should that break.
+        return rows
+            .GroupBy(row => row.ClientProfileId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(row => row.AskedAtUtc).ThenByDescending(row => row.AskId).First());
+    }
 
     /// <summary>
     /// Which clients with a pack, running or over, had a coaching plan run out (SES-010). Only they can read otherwise,
@@ -1544,7 +1600,8 @@ internal sealed class CoachOverviewReader(
         int UnpaidPacks,
         Guid? PackToActOn,
         int WeightsStepUp,
-        DateOnly? WeightsNextOn)
+        DateOnly? WeightsNextOn,
+        OpenPlanAsk? PlanAsk)
     {
         /// <summary>The plan the client's page names (R3.5b), whose last day is <see cref="PlanEndsOn"/>.</summary>
         public Guid? PlanEnrollmentId => RunningEnrollmentId ?? EndedPlan?.EnrollmentId;
@@ -1585,6 +1642,14 @@ internal sealed class CoachOverviewReader(
         DateTimeOffset? OldestUnreadAtUtc);
 
     private sealed record RenewalAsk(Guid ClientProfileId, DateOnly RequestedOn, DateTimeOffset RequestedAtUtc);
+
+    /// <summary>A trainee's open ask for a plan of the house (CX02a): when it was asked, and when its money was said sent.</summary>
+    private sealed record OpenPlanAsk(
+        Guid ClientProfileId,
+        Guid AskId,
+        DateOnly AskedOn,
+        DateTimeOffset AskedAtUtc,
+        DateTimeOffset? MoneySentAtUtc);
 
     /// <param name="Ended">The plan ran out (read for Today's Ended, not renewed alone); otherwise it runs or is to come.</param>
     private sealed record PlanEnd(

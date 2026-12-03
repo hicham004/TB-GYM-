@@ -71,6 +71,19 @@ public enum CoachAttentionKind
     /// weekly homework (decision 21), so it ranks last and never makes a client Needs attention.
     /// </summary>
     WeightsToApply = 12,
+
+    /// <summary>
+    /// A trainee of the house says they sent the money for their open ask for a plan (SUB-020, the trainee fix plan's
+    /// CX02a, decision D14): find it on the Whish account and book the plan or close the ask. Raised whoever coaches the
+    /// trainee, self-directed included (CLI-026); ranked first of all and makes the client Needs attention.
+    /// </summary>
+    PlanAskMoneySent = 13,
+
+    /// <summary>
+    /// A trainee of the house asked for a plan and has not said the money was sent (SUB-020, CX02a). Ranked right
+    /// after a client with no plan, and never makes a client Needs attention: it waits for the trainee's money.
+    /// </summary>
+    PlanAskWaiting = 14,
 }
 
 /// <summary>The one status a client shows in the coach's list (CLI-018).</summary>
@@ -181,6 +194,9 @@ public sealed record CoachClientRef(
 /// <item><c>WeightsToApply</c>: Count the lifts with a weight to apply (one per writing, as the client's Training tab
 /// lists them), StepUps how many of those step up (the rest keep last time's weight), Date the soonest of their coming
 /// workouts' days, in its program's calendar.</item>
+/// <item><c>PlanAskMoneySent</c> and <c>PlanAskWaiting</c>: Since when the money was said sent, else when the trainee
+/// asked; Date the house day they asked; SubjectId the ask. Set for every caller who reaches the trainee, whoever
+/// coaches them, since a plan's money is the business side (CLI-013).</item>
 /// </list>
 /// <see cref="CanMessage"/> is set on every item: the caller may message this client now, being the client's own
 /// coach with messaging in today's plan (CLI-013, ADR 0026).
@@ -427,7 +443,7 @@ public sealed record CoachPlanEndedView(
 /// </param>
 /// <param name="SelfDirected">
 /// The client signed up into the house and trains as their own coach today (CLI-026), which is why the row raises
-/// nothing. False for a trainee on Max while Max grants (notes plan N9c5): the house coaches them, and their row raises
+/// nothing but their money ask (CX02a). False for a trainee on Max while Max grants (notes plan N9c5): the house coaches them, and their row raises
 /// what a coach's client's does, a plan ending soon aside.
 /// </param>
 public sealed record ClientOverviewRow(

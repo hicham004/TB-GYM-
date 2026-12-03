@@ -1,4 +1,5 @@
 using TB.Gym.Modules.Clients;
+using TB.Gym.Modules.Subscriptions;
 
 namespace TB.Gym.Domain.Tests;
 
@@ -266,6 +267,27 @@ public sealed class N9c5HealthStepDomainTests
         Assert.IsTrue(DefaultsTo(typeof(ClientSelfProfile), nameof(ClientSelfProfile.CoachedByTheHouse), false));
         Assert.IsTrue(DefaultsTo(typeof(ClientSelfProfile), nameof(ClientSelfProfile.HealthStepOpen), true));
         Assert.IsTrue(DefaultsTo(typeof(CoachClientDetails), nameof(CoachClientDetails.HealthStepOpen), true));
+
+        // The trainee fix plan's CX02a: a reader that names no tier names none, on the profile and on each plan.
+        Assert.IsTrue(DefaultsToNull(typeof(ClientSelfProfile), nameof(ClientSelfProfile.HouseTier)));
+        Assert.IsTrue(DefaultsToNull(typeof(OwnPlanView), nameof(OwnPlanView.HouseTier)));
+    }
+
+    [TestMethod]
+    public void TheProfilesTierNamesTheHousesTiersOneForOne()
+    {
+        // The Clients module's own name for the house's tiers (CX02a): the same names and numbers as the Subscriptions
+        // module's, which Infrastructure maps from, so neither can gain a tier the other lacks.
+        Assert.AreEqual(
+            string.Join(", ", Enum.GetValues<HouseTier>().Select(tier => $"{tier} {(int)tier}")),
+            string.Join(", ", Enum.GetValues<TraineeTier>().Select(tier => $"{tier} {(int)tier}")));
+        Assert.AreEqual("Free 1, ProPlus 2, Max 3", string.Join(", ", Enum.GetValues<TraineeTier>().Select(tier => $"{tier} {(int)tier}")));
+    }
+
+    private static bool DefaultsToNull(Type record, string parameter)
+    {
+        var found = record.GetConstructors().Single().GetParameters().Single(item => item.Name == parameter);
+        return found.HasDefaultValue && found.DefaultValue is null;
     }
 
     private static bool DefaultsTo(Type record, string parameter, bool expected)

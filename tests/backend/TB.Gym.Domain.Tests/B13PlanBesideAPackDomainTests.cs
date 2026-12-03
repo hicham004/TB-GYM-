@@ -164,10 +164,10 @@ public sealed class B13PlanBesideAPackDomainTests
 
     // B13 moved the rule to its sixth version; the notes plan's N10a, removing maxes to review, to its seventh;
     // N6d, adding weights to apply, to its eighth; and the notes plan's N9a1, where a self-directed trainee of the
-    // house raises nothing, to its ninth.
+    // house raises nothing, to its ninth; the trainee fix plan's CX02a, the house's money asks, to its tenth.
     [TestMethod]
-    public void TheAttentionRuleMovedToItsNinthVersion() =>
-        Assert.AreEqual(("CoachAttention", 9), (CoachAttentionPolicy.Key, CoachAttentionPolicy.Version));
+    public void TheAttentionRuleMovedToItsTenthVersion() =>
+        Assert.AreEqual(("CoachAttention", 10), (CoachAttentionPolicy.Key, CoachAttentionPolicy.Version));
 
     private static readonly Guid TenantId = Guid.Parse("10000000-0000-0000-0000-0000000000b1");
     private static readonly Guid ClientId = Guid.Parse("20000000-0000-0000-0000-0000000000b1");

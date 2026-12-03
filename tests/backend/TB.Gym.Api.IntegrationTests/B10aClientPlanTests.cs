@@ -56,7 +56,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         {
             Assert.AreEqual("coachName,free,plans,renewal,tier,today", B10aFieldNames(document.RootElement));
             Assert.AreEqual(
-                "cancelledOn,description,features,id,lastDay,name,optionLabel,sessions,startDate,status",
+                "cancelledOn,description,features,houseTier,id,lastDay,name,optionLabel,sessions,startDate,status",
                 B10aFieldNames(document.RootElement.GetProperty("plans")[0]));
             // The tier and Free are the house's alone (SUB-019): a coach's client reads neither.
             Assert.AreEqual(

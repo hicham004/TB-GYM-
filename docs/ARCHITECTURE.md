@@ -480,14 +480,17 @@ configured in Infrastructure, so the module still references neither.
 Asking for one of the house's plans (SUB-020, notes plan N9c1) is the Subscriptions module's: its records
 (`HousePlanAsk`, `HousePlanTransfer` for the trainee's word on the money, `HousePlanAskOutcome`), its rule and its routes
 (`/api/house-plans/me` for the trainee, `/api/commercial/clients/{clientProfileId}/house-plan-asks` for the house's staff).
-`HousePlanAskService` in Infrastructure composes them with the house's mark and Whish number (Tenancy), the trainee's
+`HousePlanAskService` in Infrastructure composes them with the house's mark, Whish number and WhatsApp contact (Tenancy;
+the contact is sent only while an ask is open or a Pro+ or Max plan is still to end, trainee plan CX02a), the trainee's
 `CurrentFor` profile (Clients) and the staff notices (Notifications); every write takes the trainee's profile row lock
 first, and a booking writes the enrollment, its receipt and the outcome in one transaction, never through the
 two-step staff routes. The account closing erases the Whish details through the same DbContext. Max's places
 (SUB-021, notes plan N9c5) are the Subscriptions module's rule (`MaxPlacesRule`) fed by the same service from the
 house's setting and the commercial records; a Max booking takes a house-wide advisory lock after the trainee's row
 lock. Whether the house coaches a trainee today (CLI-026, a Max plan granting) is `HouseTierReader`'s answer, one
-tagged query for a whole Coach Today scope, and the Clients module sees only the resulting flag. A plan's notices
+tagged query for a whole Coach Today scope, and the Clients module sees only the resulting flag, or, on the trainee's
+own profile, the tier mapped to its own `TraineeTier` (CX02a), named apart from Subscriptions' `HouseTier` so the
+files composing both modules and the API document never meet two types of one name. A plan's notices
 (SUB-012, SUB-020) are queued and withdrawn by one Infrastructure helper, `PlanNotices`, inside the caller's
 transaction: the staff's commercial routes, the house's bookings and closings, and release all use it, and it decides
 when a notice is queued whether it is said in TB Gym's words (`PlanVoice`, NOT-006).
@@ -1041,6 +1044,10 @@ coming.
 Notes plan N9a1 (Coach attention v9) adds no read: the profile's self-directed mark comes with the clients already
 read, the rule raises nothing for it, and Today's feed and Ended, not renewed leave such a client out in memory, so
 every pin above stands.
+The trainee fix plan's CX02a (Coach attention v10, the house's money asks) adds one tagged, set-based read of the open
+asks (`CoachOverviewReader.OpenPlanAsksTag`), in the house alone and only with a self-directed trainee in scope, mapped
+into the Clients module's signals as two flags: the house's Today, list and a trainee's page cost one command more,
+however many trainees, and a coach's space nothing, so the pins above stand.
 
 Critique B10d adds the This month page's one read, `GET /api/coach-month` (`ICoachMonthService` in Clients,
 `CoachMonthReader` in Infrastructure), again with no schema change. Month numbers v2 (`MonthNumbersPolicy` in

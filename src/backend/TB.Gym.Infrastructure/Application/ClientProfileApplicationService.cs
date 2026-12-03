@@ -535,7 +535,7 @@ internal sealed class ClientProfileApplicationService(
         var client = await dbContext.ClientProfiles
             .AsNoTracking()
             .CurrentFor(userId).SingleOrDefaultAsync(cancellationToken);
-        return client is null ? null : await ToSelfProfileAsync(client, coachedOnMax: null, cancellationToken);
+        return client is null ? null : await ToSelfProfileAsync(client, read: null, cancellationToken);
     }
 
     public async Task<OwnCoachView?> GetOwnCoachAsync(CancellationToken cancellationToken)
@@ -735,12 +735,12 @@ internal sealed class ClientProfileApplicationService(
             }
 
             // After the house's age, whose refusal is about a value: the Health step's is about the plan (CLI-028).
-            var coachedOnMax = await houseTiers.CoachedOnMaxAsync(profile.Id, profile.IsSelfDirected, cancellationToken);
+            var tier = new TierRead(await houseTiers.TraineeTierAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
             dbContext.Entry(profile).Property(client => client.Version).OriginalValue = request.Version;
             var changedFields = profile.UpdateIntake(
                 request.ToInput(),
                 tenantToday,
-                HealthStepOpen(profile, coachedOnMax));
+                HealthStepOpen(profile, tier.CoachedOnMax));
             if (changedFields.Count > 0)
             {
                 dbContext.ClientProfileChanges.Add(ClientProfileChange.Create(
@@ -751,7 +751,7 @@ internal sealed class ClientProfileApplicationService(
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
 
-            return await SuccessAsync(profile, returnSelf, coachedOnMax, cancellationToken);
+            return await SuccessAsync(profile, returnSelf, tier, cancellationToken);
         }
         catch (HealthStepClosedException)
         {
@@ -800,7 +800,7 @@ internal sealed class ClientProfileApplicationService(
                     : RecordedMassUnit.Pound);
             return existingObservation.MeasurementDate == request.MeasurementDate &&
                    decimal.Abs(existingObservation.ValueKilograms - requestedKilograms) < 0.001m
-                ? await SuccessAsync(profile, returnSelf, coachedOnMax: null, cancellationToken)
+                ? await SuccessAsync(profile, returnSelf, tier: null, cancellationToken)
                 : new ClientCommandResult(ClientCommandStatus.Conflict);
         }
 
@@ -832,13 +832,13 @@ internal sealed class ClientProfileApplicationService(
             }
 
             // After the house's age, as the intake's own save weighs them (CLI-028).
-            var coachedOnMax = await houseTiers.CoachedOnMaxAsync(profile.Id, profile.IsSelfDirected, cancellationToken);
+            var tier = new TierRead(await houseTiers.TraineeTierAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
             dbContext.Entry(profile).Property(client => client.Version).OriginalValue = request.Intake.Version;
             var changedFields = profile.CompleteOnboarding(
                 request.Intake.ToInput(),
                 tenantToday,
                 clock.UtcNow,
-                HealthStepOpen(profile, coachedOnMax));
+                HealthStepOpen(profile, tier.CoachedOnMax));
             var unit = request.InitialBodyweightUnit == BodyweightUnit.Kilogram
                 ? RecordedMassUnit.Kilogram
                 : RecordedMassUnit.Pound;
@@ -873,7 +873,7 @@ internal sealed class ClientProfileApplicationService(
                 ClientChangeSource.OnboardingCompletion,
                 changedFields.Append("InitialBodyweight")));
             await dbContext.SaveChangesAsync(cancellationToken);
-            return await SuccessAsync(profile, returnSelf, coachedOnMax, cancellationToken);
+            return await SuccessAsync(profile, returnSelf, tier, cancellationToken);
         }
         catch (HealthStepClosedException)
         {
@@ -951,15 +951,24 @@ internal sealed class ClientProfileApplicationService(
     private async Task<ClientCommandResult> SuccessAsync(
         ClientProfile profile,
         bool returnSelf,
-        bool? coachedOnMax,
+        TierRead? tier,
         CancellationToken cancellationToken) =>
         returnSelf
             ? new ClientCommandResult(
                 ClientCommandStatus.Success,
-                SelfProfile: await ToSelfProfileAsync(profile, coachedOnMax, cancellationToken))
+                SelfProfile: await ToSelfProfileAsync(profile, tier, cancellationToken))
             : new ClientCommandResult(
                 ClientCommandStatus.Success,
-                CoachDetails: await ToCoachDetailsAsync(profile, coachedOnMax, cancellationToken));
+                CoachDetails: await ToCoachDetailsAsync(profile, tier?.CoachedOnMax, cancellationToken));
+
+    /// <summary>
+    /// A tier a request already read for a self-directed trainee (null for anyone else), told apart from no read at
+    /// all, so a coach's client or a blocked trainee, whose tier is null, is not read twice.
+    /// </summary>
+    private readonly record struct TierRead(HouseTier? Tier)
+    {
+        public bool CoachedOnMax => HouseTierRule.CoachesTheTrainee(Tier);
+    }
 
     /// <summary>
     /// The Health step opens on Max alone (CLI-028, decision 33): always for a coach's client and a client the house
@@ -969,20 +978,24 @@ internal sealed class ClientProfileApplicationService(
         !profile.IsSelfDirected || coachedOnMax;
 
     /// <summary>
-    /// The person's own profile, with whether the house coaches them today and whether their Health step is open
-    /// (CLI-026, CLI-028): read from the house's plans for a self-directed trainee alone, unless the caller read it.
+    /// The person's own profile, with their tier, whether the house coaches them today and whether their Health step is
+    /// open (SUB-019, CLI-026, CLI-028): read from the house's plans for a self-directed trainee alone, unless the
+    /// caller read it.
     /// </summary>
     private async Task<ClientSelfProfile> ToSelfProfileAsync(
         ClientProfile client,
-        bool? coachedOnMax,
+        TierRead? read,
         CancellationToken cancellationToken)
     {
-        var coached = coachedOnMax ??
-            await houseTiers.CoachedOnMaxAsync(client.Id, client.IsSelfDirected, cancellationToken);
+        var tier = read is { } known
+            ? known.Tier
+            : await houseTiers.TraineeTierAsync(client.Id, client.IsSelfDirected, cancellationToken);
+        var coached = HouseTierRule.CoachesTheTrainee(tier);
         return ToSelfProfile(client) with
         {
             CoachedByTheHouse = coached,
             HealthStepOpen = HealthStepOpen(client, coached),
+            HouseTier = HouseTierReader.ToTraineeTier(tier),
         };
     }
 

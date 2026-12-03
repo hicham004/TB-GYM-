@@ -56,10 +56,12 @@ public sealed class A8CoachScreensDomainTests
         CollectionAssert.AreEqual(
             new[]
             {
+                CoachAttentionKind.PlanAskMoneySent,
                 CoachAttentionKind.CheckInToReview,
                 CoachAttentionKind.UnreadMessages,
                 CoachAttentionKind.RenewalRequested,
                 CoachAttentionKind.NoPlan,
+                CoachAttentionKind.PlanAskWaiting,
                 CoachAttentionKind.PlanEndingSoon,
                 CoachAttentionKind.SessionsRunningOut,
                 CoachAttentionKind.WeekNotShared,
@@ -88,14 +90,15 @@ public sealed class A8CoachScreensDomainTests
     }
 
     [TestMethod]
-    public void TheAttentionRuleIsVersionNine()
+    public void TheAttentionRuleIsVersionTen()
     {
         // Version 3 came with audit A8's new client with no plan, version 4 with critique B4a's overdue check-in,
         // version 5 with critique B10c's sessions running out, version 6 with critique B13's plan beside a pack,
         // version 7 with the notes plan's N10a, which removed maxes to review on the owner's word, version 8 with
         // the notes plan's N6d, which added weights to apply, and version 9 with the notes plan's N9a1: a
-        // self-directed trainee of the house raises nothing.
-        Assert.AreEqual(("CoachAttention", 9), (CoachAttentionPolicy.Key, CoachAttentionPolicy.Version));
+        // self-directed trainee of the house raises nothing, and version 10 with the trainee fix plan's CX02a: the
+        // house's money asks, raised for every trainee with an open ask.
+        Assert.AreEqual(("CoachAttention", 10), (CoachAttentionPolicy.Key, CoachAttentionPolicy.Version));
     }
 
     private static ClientAttentionSignals Quiet() => new(0, 0, null, null, false, 0, false);

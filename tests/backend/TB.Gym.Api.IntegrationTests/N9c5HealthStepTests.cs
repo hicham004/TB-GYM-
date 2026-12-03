@@ -52,6 +52,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         // On Free the step is closed and nobody coaches the trainee, on their own read and on the staff's.
         var self = await N9c5HSelfAsync(trainee.Client);
         Assert.AreEqual((true, false, false), (self.SelfDirected, self.CoachedByTheHouse, self.HealthStepOpen));
+        Assert.AreEqual("Free", self.HouseTier, "The trainee fix plan's CX02a: the tier on the own read.");
         var byCoach = await N9c5HStaffAsync(house.Coach!, trainee.ProfileId);
         Assert.AreEqual((true, false), (byCoach.MayCoach, byCoach.HealthStepOpen));
         var byOwner = await N9c5HStaffAsync(house.Owner, trainee.ProfileId);
@@ -94,6 +95,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(saved, HttpStatusCode.OK);
         var savedSelf = await RequiredJsonAsync<N9c5HSelf>(saved);
         Assert.AreEqual(("Build strength", true, false, false), (savedSelf.Goals, savedSelf.SelfDirected, savedSelf.CoachedByTheHouse, savedSelf.HealthStepOpen));
+        Assert.AreEqual("Free", savedSelf.HouseTier, "A save answers with the tier it read.");
 
         byCoach = await N9c5HStaffAsync(house.Coach!, trainee.ProfileId);
         var coachSaved = await N9c5HSaveAsync(
@@ -106,6 +108,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(setUp, HttpStatusCode.OK);
         var setUpSelf = await RequiredJsonAsync<N9c5HSelf>(setUp);
         Assert.AreEqual(("Completed", false, false, N9c5HNoHealth), (setUpSelf.OnboardingStatus, setUpSelf.CoachedByTheHouse, setUpSelf.HealthStepOpen, setUpSelf.Health));
+        Assert.AreEqual("Free", setUpSelf.HouseTier, "The set-up's finish too.");
 
         // Once set up, a health answer is still refused, and the profile stays as it was.
         await N9c5HAssertClosedAsync(
@@ -144,13 +147,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         // The day Max starts: open, and the house coaches the trainee.
         N9b1FSetHouseDay(today.AddDays(28));
         var self = await N9c5HSelfAsync(trainee.Client);
-        Assert.AreEqual((true, true, true), (self.SelfDirected, self.CoachedByTheHouse, self.HealthStepOpen));
+        Assert.AreEqual((true, true, true, "Max"), (self.SelfDirected, self.CoachedByTheHouse, self.HealthStepOpen, self.HouseTier));
 
         // The trainee saves their health answers, and the answer says the step is open.
         var saved = await N9c5HSaveAsync(trainee.Client, N9c5HOwnIntakeUrl, self.Version, N9c5HMarkers, "Build strength");
         await AssertStatusAsync(saved, HttpStatusCode.OK);
         var savedSelf = await RequiredJsonAsync<N9c5HSelf>(saved);
-        Assert.AreEqual((N9c5HMarkers, true, true), (savedSelf.Health, savedSelf.CoachedByTheHouse, savedSelf.HealthStepOpen));
+        Assert.AreEqual((N9c5HMarkers, true, true, "Max"), (savedSelf.Health, savedSelf.CoachedByTheHouse, savedSelf.HealthStepOpen, savedSelf.HouseTier));
 
         // The house's Coach, who coaches the trainee, reads them; the Owner, who does not, reads none and may not write.
         var byCoach = await N9c5HStaffAsync(house.Coach!, trainee.ProfileId);
@@ -177,7 +180,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         // The Owner pauses Max: closed again, with the answers kept and read as before.
         await N9c5HPauseAsync(house.Owner, maxId);
         var paused = await N9c5HSelfAsync(trainee.Client);
-        Assert.AreEqual((false, false, coachChange), (paused.CoachedByTheHouse, paused.HealthStepOpen, paused.Health));
+        Assert.AreEqual((false, false, coachChange, "Free"), (paused.CoachedByTheHouse, paused.HealthStepOpen, paused.Health, paused.HouseTier));
         await N9c5HAssertClosedAsync(await N9c5HSaveAsync(
             trainee.Client, N9c5HOwnIntakeUrl, paused.Version, coachChange with { Allergies = "n9c5h-marker-allergy-fig-1180" }, "Build strength"));
         await AssertStatusAsync(
@@ -195,7 +198,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var setUp = await N9a1CompleteOnboardingAsync(second.Client, N9c5HBorn, secondSelf.Version, today.AddDays(28), N9c5HMarkers);
         await AssertStatusAsync(setUp, HttpStatusCode.OK);
         var setUpSelf = await RequiredJsonAsync<N9c5HSelf>(setUp);
-        Assert.AreEqual((N9c5HMarkers, true, true), (setUpSelf.Health, setUpSelf.CoachedByTheHouse, setUpSelf.HealthStepOpen));
+        Assert.AreEqual((N9c5HMarkers, true, true, "Max"), (setUpSelf.Health, setUpSelf.CoachedByTheHouse, setUpSelf.HealthStepOpen, setUpSelf.HouseTier));
 
         N9c5HAssertNoMarkerLogged("n9c5h-owner-allergy", "n9c5h-marker-injury-ulna-6620", "n9c5h-marker-allergy-fig-1180");
     }
@@ -220,7 +223,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         // Blocked by the house, Max grants nothing: closed, and open again once unblocked.
         await N9c1RelationshipAsync(house.Owner, trainee.ProfileId, "block");
         var blocked = await N9c5HSelfAsync(trainee.Client);
-        Assert.AreEqual((false, false, N9c5HMarkers), (blocked.CoachedByTheHouse, blocked.HealthStepOpen, blocked.Health));
+        Assert.AreEqual((false, false, N9c5HMarkers, (string?)null), (blocked.CoachedByTheHouse, blocked.HealthStepOpen, blocked.Health, blocked.HouseTier));
         await N9c1RelationshipAsync(house.Owner, trainee.ProfileId, "unblock");
         Assert.IsTrue((await N9c5HSelfAsync(trainee.Client)).HealthStepOpen);
 
@@ -229,7 +232,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsTrue((await N9c5HSelfAsync(trainee.Client)).HealthStepOpen, "Max's last day.");
         N9b1FSetHouseDay(today.AddDays(28));
         var after = await N9c5HSelfAsync(trainee.Client);
-        Assert.AreEqual((true, false, false, N9c5HMarkers), (after.SelfDirected, after.CoachedByTheHouse, after.HealthStepOpen, after.Health));
+        Assert.AreEqual((true, false, false, N9c5HMarkers, "Free"), (after.SelfDirected, after.CoachedByTheHouse, after.HealthStepOpen, after.Health, after.HouseTier));
         var byCoach = await N9c5HStaffAsync(house.Coach!, trainee.ProfileId);
         Assert.AreEqual(
             (true, false, N9c5HMarkers),
@@ -297,7 +300,7 @@ public sealed partial class Phase3TrainingWorkflowTests
                  })
         {
             var own = await N9c5HSelfAsync(client);
-            Assert.AreEqual((false, false, true), (own.SelfDirected, own.CoachedByTheHouse, own.HealthStepOpen), where);
+            Assert.AreEqual((false, false, true, (string?)null), (own.SelfDirected, own.CoachedByTheHouse, own.HealthStepOpen, own.HouseTier), where);
             var byCoach = await N9c5HStaffAsync(coach, clientId);
             Assert.IsTrue(byCoach.HealthStepOpen, where);
 
@@ -305,7 +308,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             var saved = await N9c5HSaveAsync(client, N9c5HOwnIntakeUrl, own.Version, N9c5HMarkers, "Build strength");
             await AssertStatusAsync(saved, HttpStatusCode.OK);
             var savedSelf = await RequiredJsonAsync<N9c5HSelf>(saved);
-            Assert.AreEqual((N9c5HMarkers, true, false), (savedSelf.Health, savedSelf.HealthStepOpen, savedSelf.CoachedByTheHouse), where);
+            Assert.AreEqual((N9c5HMarkers, true, false, (string?)null), (savedSelf.Health, savedSelf.HealthStepOpen, savedSelf.CoachedByTheHouse, savedSelf.HouseTier), where);
             var change = N9c5HMarkers with { Allergies = "n9c5h-marker-allergy-plum-4402" };
             var coachSaved = await N9c5HSaveAsync(coach, N9c5HStaffIntakeUrl(clientId), savedSelf.Version, change, "Build strength");
             await AssertStatusAsync(coachSaved, HttpStatusCode.OK);
@@ -536,7 +539,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         string? PreviousInjuries,
         bool SelfDirected,
         bool CoachedByTheHouse,
-        bool HealthStepOpen)
+        bool HealthStepOpen,
+        string? HouseTier = null)
     {
         public N9a1Health Health => new(Allergies, Medications, PreviousInjuries);
     }

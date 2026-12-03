@@ -2505,7 +2505,7 @@ second reader, and each builds on the rows before it in section 0.
 - A blocked trainee's open ask still lists: the booking refuses it in its own words, and Close stays.
 - An open Max ask with no place open raises `PlanAskWaiting`. Max stays switched off in this phase (the coachless plan's default 20), and its paths are tested all the same.
 - Coaches' query pins stand, as the read is skipped outside the house (`B4bTodayTests.cs:310`, 32; `B4aClientsTableTests.cs:246`, 26). The house's Today, list and client page each cost one command more, the same however many trainees.
-- This row changes no web file. A regenerated client would widen the kinds that `attentionTag` (`core/coach-day/coach-day.models.ts`) and `attentionReason` (`features/clients/clients.models.ts`) switch over with no default, and the notices' kinds too. So CX02b runs `npm run api:generate` and words every new kind and setting, as T4b did after T4a. Until then a notice says "Membership" while the page still says "My plan", so the two rows run one after the other.
+- This row changes no web file. A regenerated client would widen the kinds that `attentionTag` (`core/coach-day/coach-day.models.ts`) and `attentionReason` (`features/clients/clients.models.ts`) switch over with no default, and the notices' kinds too. So CX02b runs `npm run api:generate` and words every new kind and setting, as T4b did after T4a. Until then a notice says "Membership" while the page still says "My plan", so the two rows run one after the other. Until CX02b, in the house with an ask open, the staff's Today and a trainee's client page also throw at runtime (`coach-today.models.ts` `phrasedRow` and `client-profile.models.ts` `needRow` return nothing, and `row.key` throws), and the Clients list shows an empty tag (seen live in CX02a2). CX02b gives every switch over the kinds a case for both.
 
 **Split.** Too much for one chat: the coachless plan sizes CX02 at three sessions, this server half at two. It runs as two chats, each committed on its own, in this order.
 - CX02a1 builds items 1 to 5 and 9 (the trainee's notices, TB Gym's words, email, the checks at sending, E9, the migration), with their tests and rules.
@@ -4191,7 +4191,8 @@ Every number is a house setting, empty until the platform admin fills it (CLI-02
 | --- | --- | --- | --- |
 | Routines on Free | T10a | 3 (D9) | Routines are switched off |
 | Exercises of one's own | T11 | 7 (D4) | The feature is switched off |
-| Contact WhatsApp | T13a | The owner's | No contact is shown |
+| Contact WhatsApp | CX02a (was T13a) | The owner's | No contact is shown |
+| WhatsApp hours | CX02a | The owner's | The number shows alone |
 | Days a Max offer is kept | T20a | The owner's | An offer has no last day |
 | Days an unpaid ask is kept | T20a | The owner's | An ask never runs out, as today |
 | The Whish account's name | T19 | The owner's | Nothing is shown under the number |

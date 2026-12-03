@@ -34,6 +34,9 @@ N9b5 added how far back a Free trainee's Progress reaches (empty: no limit, PRG-
 storage (empty: the platform's allowance, MED-019); sign-up reads its own two alone. The trainee fix plan's T10a adds
 how many routines a Free trainee keeps (1 to 50; empty keeps routines switched off, TRN-036). T11a adds how many
 exercises of their own a trainee keeps, the same on every plan (1 to 50; empty keeps them switched off, LIB-008).
+CX02a adds TB Gym's WhatsApp number and its hours (decision D11; empty shows no contact, or the number alone): the
+house's own, not the website's deployment setting, whose rule `HouseSettingRule` writes again since Tenancy cannot
+reach Infrastructure.
 
 **Sign-up** (CLI-024) is `POST /api/auth/register/trainee`, anonymous, with Talk to us's honeypot and a
 stamp of its own purpose, a rate limit of its own (20 an hour by address) and the age check before any
@@ -74,7 +77,8 @@ stays, because its mail history and acceptances name it and are never deleted; i
 
 **Self-directed** (CLI-026) is a flag on the profile, the house's alone (a trigger). The record names the
 house's Coach who joined first, or nobody while the house has none, and the trainee then waits until the Owner
-gives them one (ADR 0026 as amended for C8, CLI-012, CLI-024; notes plan N9d1b). Coach attention v9 raises nothing for such a profile, and
+gives them one (ADR 0026 as amended for C8, CLI-012, CLI-024; notes plan N9d1b). Coach attention v9 raises nothing for such a profile but, since v10 (trainee plan CX02a, decision D14), an open
+ask for a plan, and
 their notes, their leaving and a coach's departure reach no inbox; both partners keep them on Clients. Their money
 asks are the exception (N9c1, SUB-020): asking for a plan and saying its money was sent tell the Owner and their coach.
 Since N9c5, while a trainee's Max plan grants the house coaches them as a coach's client (CLI-026): that is read from
@@ -108,7 +112,9 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   N9c1 adds the house's Whish number to its settings (empty keeps asks closed) and the asks for a paid plan
   (SUB-020): the Subscriptions module's records, routes and rule, composed in Infrastructure by `HousePlanAskService`,
   which reads the mark and the Whish number from Tenancy and books through the commercial records; a trigger keeps
-  the asks in the house alone. A coach's Ask to renew is never a trainee's (SUB-014). N9c3 adds the house's programs
+  the asks in the house alone. Since the trainee fix plan's CX02a the trainee's read lists Pro+ before Max and carries
+  TB Gym's WhatsApp from Tenancy while an ask is open or a Pro+ or Max plan is still to end, and Coach Today, the
+  client list and a client's page read the house's open asks once for Needs you (Coach attention v10). A coach's Ask to renew is never a trainee's (SUB-014). N9c3 adds the house's programs
   for trainees (TRN-034): the Training module's list entries and started-program records, kept in the house alone by
   triggers and composed in Infrastructure with the Pro+ pass read from the commercial records; Start makes the same
   snapshot as Assign program. A trainee's own max (STR-021) is the Strength module's, behind the same pass. In the

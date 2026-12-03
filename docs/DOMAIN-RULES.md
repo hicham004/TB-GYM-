@@ -199,7 +199,7 @@ Since CX01 Me's Weights shows neither kg nor lb until the account chose one ("No
 coaches (CLI-026, not on Max) "Not chosen yet · asked at your first weighted set"), so a first tap on either is saved and marks it chosen; the
 player's control and the first run's question read "Your gym’s plates: kg or lb".
 
-**CLI-018** Coach attention v9 (`CoachAttention`; v1 in R3.1, v2 in P4c, v3 in audit A8, v4 in critique B4a, v5 in critique B10c, v6 in critique B13, v7 in notes plan N10a, v8 in notes plan N6d, v9 in notes plan N9a1) is what Coach Today asks a
+**CLI-018** Coach attention v10 (`CoachAttention`; v1 in R3.1, v2 in P4c, v3 in audit A8, v4 in critique B4a, v5 in critique B10c, v6 in critique B13, v7 in notes plan N10a, v8 in notes plan N6d, v9 in notes plan N9a1, v10 in trainee plan CX02a) is what Coach Today asks a
 coach to act on and the status the client list shows. It covers the clients the caller may manage (CLI-013: a Coach
 their own, the Owner all) and never a former client. On a client the Owner does not coach (N9d1a) the private
 signals are not read, so Week not shared, No program and Weights to apply are never raised, a check-in to review
@@ -207,15 +207,17 @@ keeps its count without the check-in it would open, and missed sessions keep the
 workout; the plan, payment and renewal kinds and the counts of check-ins
 waiting and of missed sessions stay, and the status follows from those. The rule itself is unchanged. A self-directed trainee of the house (v9, CLI-026) raises
 none of the kinds below, whatever their signals, unless Max coaches them that day, when they raise them as any client
-does without the plan and renewal kinds (notes plan N9c5); their status is their plan's own. Each signal is read only while the client's
+does without the plan and renewal kinds (notes plan N9c5); their status is their plan's own. One exception (v10, trainee plan
+CX02a, decision D14): every trainee of the house with an open ask for a plan (SUB-020), self-directed or on Max, raises
+its kind, the money said sent (`PlanAskMoneySent`) or not yet (`PlanAskWaiting`), never both. Each signal is read only while the client's
 plan includes its feature, decided by the shared access service, so a lapsed plan's training or
 check-ins never appear; a weigh-in follows Progress and needs only an unblocked relationship. Ranked
-most urgent first: a submitted check-in not reviewed (several rank by the oldest and also name the newest,
+most urgent first: an open ask whose money the trainee said they sent, first of all (v10); a submitted check-in not reviewed (several rank by the oldest and also name the newest,
 audit CLIENT-19); the caller's own unread messages (another
 coach's chat is never counted, not even for the Owner); a renewal request from the last 30 days
 while the whole plan is still ended (ADR 0029); a new client with no plan at all, while they are new ("Joined,
 start a plan"; an ended, unpaid, coming, paused or blocked plan is not "no plan"; audit COACH-9, the owner's
-decision of 2026-10-19); a running plan whose last covered day is within 14
+decision of 2026-10-19); an open ask whose money is not yet said sent (v10); a running plan whose last covered day is within 14
 days, today counted (a last day 13 days on is, one 14 days on is not; screens show this flag and count no days
 of their own, critique B4a), counting paid renewals already in place: a renewal still waiting for payment covers nothing
 (SUB-008), so the item names it to record its payment (audit BEB-7, the owner's decision of 2026-10-19);
@@ -230,8 +232,12 @@ coming workout has a weight for the coach to apply (v8, notes plan N6d, decision
 writes by STR-020, a step up or last time's weight kept on a set at another weight), counted one per writing of a
 lift as the client's Training tab lists them, with how many step up and the soonest of those workouts' days; it goes
 once they are applied, or once the answer writes nothing (held at each set's own weight, the workout started, last
-done more than 14 days ago). The status is Needs
-attention for any of those but the plan's end, sessions running out and weights to apply, else the plan's own status: Paused, Ending soon, On track for
+done more than 14 days ago). An ask's item has Since when its money was said sent, else when it was asked, Date the house day asked, and
+SubjectId the ask, for every caller who reaches the trainee (a plan's money is the business side, CLI-013); the open
+asks are read once a view, in the house alone and only with a self-directed trainee in scope, no Whish detail with
+them. The status is Needs
+attention for any of those but the plan's end, sessions running out, weights to apply and an ask still waiting for its
+money, else the plan's own status: Paused, Ending soon, On track for
 a running plan, or No active plan; a pack beside a coaching plan that ran out is no running plan (SES-010). That plan status is also shown on its own beside the reasons, whatever they are
 (critique B4a: a plan's end keeps its own status, outside Needs attention); there a blocked client reads Access
 blocked (critique B11), since a block changes no plan (SUB-010) and the row still sums theirs up. A client is new for
@@ -282,7 +288,7 @@ or reset password tells the account by email, a notice with no token linking to 
 one a change; the first password an account is given tells nobody (L27, NOT-026).
 
 **CLI-020** Coach Today (critique B4b; decided overnight on 2026-10-29, for the owner to confirm) shows, beside Needs
-you (CLI-018, unchanged) and the feed, three parts, all over the clients the caller may manage (CLI-013: a Coach
+you (CLI-018; since trainee plan CX02a it holds the house's money asks too, decision D14) and the feed, three parts, all over the clients the caller may manage (CLI-013: a Coach
 their own, the Owner all) and never a former client. The feed (finished workouts with their records, sent check-ins) is the private side: since N9d1a the
 Owner's lists their own clients alone. **This month**: the money received by SUB-016; the active clients, current clients whose plan runs
 today (any feature granted, a pack's too, SES-010 changing no one's count), out of all their current clients; the 1-on-1 sessions held (SES-008); and for the owner
@@ -359,7 +365,10 @@ characters at most; empty keeps asks for a paid plan closed, SUB-020). Since not
 trainees Max coaches at a time, the trainer partner's hours (0 to 1,000; empty or 0 keeps Max closed, SUB-021).
 Since the trainee fix plan's T10a: how many routines a Free trainee keeps (1 to 50; empty keeps routines switched
 off, TRN-036). Since T11a: how many exercises of their own a trainee keeps, the same on every plan (1 to 50; empty
-keeps them switched off, LIB-008). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
+keeps them switched off, LIB-008). Since CX02a (decision D11): TB Gym's WhatsApp number, in the website's own form (a +
+and 7 to 15 digits, the first not 0, kept with nothing between them; spaces typed between groups are dropped; empty
+shows trainees no contact, SUB-020), and when TB Gym answers there (kept as typed once trimmed, one line of 80
+characters at most; empty shows the number alone). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
 are the house's alone: a trigger refuses one for any other workspace.
 
 **CLI-024** Trainee sign-up v2 (`TraineeSignUp`; decisions 24, 25 and 34). `POST /api/auth/register/trainee` is
@@ -447,7 +456,7 @@ tick regardless (D13, SUB-019).
 
 **CLI-026** A self-directed trainee is a client of the house who trains as their own coach (decision 25): the mark
 is on the profile, set at sign-up, and a trigger refuses it in any other workspace. They raise nothing on Coach
-Today, the client list or their own page (CLI-018 v9), Today's activity feed and "Ended, not renewed" leave them
+Today, the client list or their own page but an open money ask (CLI-018 v10, trainee plan CX02a), Today's activity feed and "Ended, not renewed" leave them
 out, their workout notes and their leaving reach no staff inbox, and a departing coach's leaving them waiting tells them
 nothing, while a reassignment tells them in words of their own that someone else on TB Gym's team can now see their
 training (CLI-014); a trainee with no coach is not on Today's waiting list (CLI-020). Their money asks are the only staff notices they raise: asking for a plan and saying its money was sent,
@@ -467,14 +476,17 @@ sheets (decision D6: the house's staff may open what a trainee logs), and a note
 kept with the workout that nobody at TB Gym is told of (D11), which the server already makes true.
 While a trainee's Max plan grants (SUB-019's tier, SUB-021; notes plan N9c5, the owner's word of 11 Nov 2026: Max is
 TB Gym coaching them) the house coaches them as a coach's client is coached, read on the server each time from the
-house's day and never stored: Coach attention v9 reads them as any client (without the plan lines: a house plan is
+house's day and never stored: Coach attention reads them as any client (without the plan lines, their money asks
+kept, v10: a house plan is
 renewed by its own ask and never chased on Today), Today's activity feed shows them to their coach, a Max trainee with
 no coach is on the Owner's waiting list (CLI-020), their workout notes reach their coach, a departing coach's leaving
 tells them (CLI-014), a reassignment tells them "You have a new coach", and leaving the house or closing their account
 tells the Owner and their coach (CLI-015, CLI-027). The day Max stops granting (it ended, or is paused, cancelled or
 unpaid) they are their own coach again, with nothing written. The mark itself never changes: on Max they are still
 the house's trainee (the pool, workouts of their own, the programs page, the house's asks, a session started early in
-its week), and their own profile read says `coachedByTheHouse` beside `selfDirected`.
+its week), and their own profile read says `coachedByTheHouse` beside `selfDirected`, and `houseTier`, the tier they
+are on today (SUB-019: `Free`, `ProPlus` or `Max`; trainee plan CX02a), null for a coach's client, outside the house and
+for a blocked trainee.
 
 **CLI-027** Closing an account (notes plan N9e; `AccountClosure`). A client closes their own TB Gym account from Me,
 or from Password and security once they have no coaching space left (`POST /api/auth/account/close`, their password
@@ -671,7 +683,8 @@ then counts in the workspace's total and for nobody, never for the coach who lef
 client reads their new profile's plans alone). Every plan not over shows, in the order they start; once none is left,
 the one that ended last, a cancelled plan counting from the day it was cancelled. The plan the client may ask to renew
 always shows, first when it is over (critique B14): beside a pack that runs on nothing else would list it, and the plan
-notices open this page. The read carries their renewal state (SUB-014). Each says its name and its price
+notices open this page. The read carries their renewal state (SUB-014). Each says its name, the house's tier it
+was sold as (`houseTier`, the enrollment's copy, whatever its state; null for a plan of no tier; trainee plan CX02a), and its price
 option's name as sold (the house's plans on sale, which a trainee asks for, carry their prices on a read of their
 own, SUB-020), what's included, its first and last covered days, where it stands on the workspace's today, and
 the plan's description as it stands today, since an enrollment keeps no copy of it. A block speaks only of what still
@@ -729,10 +742,15 @@ another plan both grant a feature, the access decision names the other one.
 11 Nov 2026: a plan is booked when its money is recorded, never when it is asked for; 12 Nov 2026: built switched
 off). A self-directed trainee (CLI-026) reads the house's Pro+ plans on sale (`GET /api/house-plans/me`: each option
 priced above nothing, with the name, words, price, currency and length the house's staff typed in Plans you sell,
-the house's Whish number, and every ask of theirs), asks for one (`POST /api/house-plans/me/asks`), and then says
+the house's Whish number, and every ask of theirs; Pro+ before Max, then by name, length and price, trainee plan
+CX02a), asks for one (`POST /api/house-plans/me/asks`), and then says
 they sent its money by Whish, from a name and number they type (`.../asks/{askId}/money-sent`, once an ask). Max
 is asked for the same way while its places are filled, and keeps to them (SUB-021). While the house's Whish number (CLI-023) is empty, or the
 trainee is blocked, the read offers nothing and an ask is refused (409 `house_plan_asks_closed`, `client_blocked`).
+The read carries TB Gym's WhatsApp (`contact`: the number and its hours, CLI-023; decision D11, trainee plan CX02a)
+only while the number is set, the trainee is not blocked, and they have an open ask or a Pro+ or Max plan, not
+cancelled, that ends after the house's today (waiting for payment, running, paused or to come); otherwise none. The
+Whish number does not decide it.
 An ask books nothing: Free runs on, no paid day passes, and nothing a trainee taps ends, locks or shortens what they
 have. One ask is open at a time: the same option asked again answers the open ask; any other option, of that plan or
 another, is refused (409 `house_plan_ask_open`, naming the plan and option asked for) until the staff book or close it. Asks never lapse. Each ask and each "money sent" tells the

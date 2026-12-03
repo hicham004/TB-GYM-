@@ -428,6 +428,8 @@ public sealed partial class Phase3TrainingWorkflowTests
                 new N9a1HouseSetting("MaxPlaces", null, 0, null, null, null),
                 new N9a1HouseSetting("RoutinesOnFree", null, 0, null, null, null),
                 new N9a1HouseSetting("OwnExercisesPerTrainee", null, 0, null, null, null),
+                new N9a1HouseSetting("ContactWhatsApp", null, 0, null, null, null),
+                new N9a1HouseSetting("ContactWhatsAppHours", null, 0, null, null, null),
             },
             empty.Settings);
         Assert.AreEqual("Closed", empty.SignUp!.Status);
@@ -505,6 +507,8 @@ public sealed partial class Phase3TrainingWorkflowTests
                 new N9a1HouseSetting("MaxPlaces", null, 0, null, null, null),
                 new N9a1HouseSetting("RoutinesOnFree", null, 0, null, null, null),
                 new N9a1HouseSetting("OwnExercisesPerTrainee", null, 0, null, null, null),
+                new N9a1HouseSetting("ContactWhatsApp", null, 0, null, null, null),
+                new N9a1HouseSetting("ContactWhatsAppHours", null, 0, null, null, null),
             },
             (await N9a1HouseReadAsync(rami)).Settings);
     }
@@ -1150,13 +1154,13 @@ public sealed partial class Phase3TrainingWorkflowTests
         foreach (var (caller, who) in staff)
         {
             var view = await ReadSliceAsync<CoachTodayView>(caller, CoachTodayUrl);
-            Assert.AreEqual((CoachAttentionPolicy.Key, 9), (view.AttentionRuleKey, view.AttentionRuleVersion), who);
+            Assert.AreEqual((CoachAttentionPolicy.Key, 10), (view.AttentionRuleKey, view.AttentionRuleVersion), who);
             Assert.AreEqual(2, view.ClientCount, $"{who} counts the trainee among their clients.");
             var asked = view.Attention.Single();
             Assert.AreEqual((CoachAttentionKind.NoPlan, ritaId), (asked.Kind, asked.Client.ClientProfileId), who);
 
             var list = await ReadSliceAsync<ClientOverviewView>(caller, ClientOverviewUrl);
-            Assert.AreEqual((CoachAttentionPolicy.Key, 9), (list.AttentionRuleKey, list.AttentionRuleVersion), who);
+            Assert.AreEqual((CoachAttentionPolicy.Key, 10), (list.AttentionRuleKey, list.AttentionRuleVersion), who);
             Assert.HasCount(2, list.Clients, who);
             var traineeRow = list.Clients.Single(row => row.Client.ClientProfileId == trainee.ProfileId);
             Assert.IsTrue(traineeRow.SelfDirected, who);
@@ -1171,7 +1175,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             CollectionAssert.AreEqual(N9a1NoPlanAlone, ritaRow.Attention.ToArray(), who);
 
             var traineePage = await ReadSliceAsync<ClientProfileOverviewView>(caller, R33bOverviewUrl(trainee.ProfileId));
-            Assert.AreEqual((CoachAttentionPolicy.Key, 9), (traineePage.AttentionRuleKey, traineePage.AttentionRuleVersion), who);
+            Assert.AreEqual((CoachAttentionPolicy.Key, 10), (traineePage.AttentionRuleKey, traineePage.AttentionRuleVersion), who);
             Assert.IsEmpty(traineePage.Attention, who);
             Assert.AreEqual((ClientOverviewStatus.OnTrack, "Free"), (traineePage.Status, traineePage.PlanName), who);
             var ritaPage = await ReadSliceAsync<ClientProfileOverviewView>(caller, R33bOverviewUrl(ritaId));

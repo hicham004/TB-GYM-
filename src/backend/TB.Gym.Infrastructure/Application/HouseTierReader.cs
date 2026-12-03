@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TB.Gym.Infrastructure.Persistence;
+using TB.Gym.Modules.Clients;
 using TB.Gym.Modules.Subscriptions;
 using TB.Gym.SharedKernel;
 
@@ -90,8 +91,28 @@ internal sealed class HouseTierReader(
         Guid clientProfileId,
         bool isSelfDirected,
         CancellationToken cancellationToken) =>
-        isSelfDirected &&
-        HouseTierRule.CoachesTheTrainee(await TierAsync(clientProfileId, cancellationToken));
+        HouseTierRule.CoachesTheTrainee(await TraineeTierAsync(clientProfileId, isSelfDirected, cancellationToken));
+
+    /// <summary>
+    /// The tier of a self-directed trainee (SUB-019, CLI-026), as <see cref="TierAsync(Guid, CancellationToken)"/> reads
+    /// it; null, with nothing read, for anyone who is not self-directed, so a coach's client the house invited is on no
+    /// tier whatever plan the staff booked them.
+    /// </summary>
+    public async Task<HouseTier?> TraineeTierAsync(
+        Guid clientProfileId,
+        bool isSelfDirected,
+        CancellationToken cancellationToken) =>
+        isSelfDirected ? await TierAsync(clientProfileId, cancellationToken) : null;
+
+    /// <summary>The tier as the Clients module names it (<see cref="TraineeTier"/>), which the own profile carries.</summary>
+    public static TraineeTier? ToTraineeTier(HouseTier? tier) => tier switch
+    {
+        null => null,
+        HouseTier.Free => TraineeTier.Free,
+        HouseTier.ProPlus => TraineeTier.ProPlus,
+        HouseTier.Max => TraineeTier.Max,
+        _ => throw new InvalidOperationException($"No trainee tier names the house tier {tier}."),
+    };
 
     /// <summary>
     /// Whether nobody coaches this client today (CLI-026): a self-directed trainee whom Max does not coach, who has no
