@@ -1115,19 +1115,43 @@ internal sealed partial class TrainingApplicationService
     }
 
     /// <summary>
-    /// A workout's sets, volume and records against what finished before it began (TRN-019), as the finish screen and the
-    /// past workout's page show them to the signed-in client.
+    /// A workout's sets, volume, records and the lines it started against what finished before it began (TRN-019), as
+    /// the finish screen and the past workout's page show them to the signed-in client.
     /// </summary>
     private async Task<WorkoutFinishSummaryView> BuildFinishSummaryAsync(
         WorkoutExecution execution,
         RecordReader reader,
         CancellationToken cancellationToken)
     {
-        var records = await WorkoutRecordsReader.ReadAsync(dbContext, execution, onlyExerciseId: null, cancellationToken);
-        var summary = SummarizeWorkout(execution, records);
+        var marks = await WorkoutRecordsReader.ReadMarksAsync(dbContext, execution, cancellationToken);
+        var summary = SummarizeWorkout(execution, marks.Records);
         return new WorkoutFinishSummaryView(
             WorkoutDurationSeconds(execution), summary.CompletedSetCount, summary.TotalSetCount,
-            summary.Volume, await ShownToAsync(summary.PersonalRecords, reader, cancellationToken));
+            summary.Volume, await ShownToAsync(summary.PersonalRecords, reader, cancellationToken),
+            ToStartingLineViews(execution, marks.StartingLines));
+    }
+
+    /// <summary>The lines a workout started, each named as its records name the exercise: by its strongest set's row.</summary>
+    private static WorkoutStartingLineView[] ToStartingLineViews(
+        WorkoutExecution execution,
+        IReadOnlyList<StartingLine> lines)
+    {
+        if (lines.Count == 0)
+        {
+            return [];
+        }
+
+        var names = execution.Exercises
+            .SelectMany(exercise => exercise.Sets.Select(set => (set.Id, exercise.ActualExerciseName)))
+            .ToDictionary(item => item.Id, item => item.ActualExerciseName);
+        return lines.Select(line => new WorkoutStartingLineView(
+                line.Line.ExerciseId,
+                names[line.StrongestSetId],
+                line.Line.Unit,
+                line.SetCount,
+                line.Repetitions,
+                line.Load))
+            .ToArray();
     }
 
     /// <summary>

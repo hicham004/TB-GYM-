@@ -88,6 +88,7 @@ import { backToToday, playerCloseTarget } from './player-close';
 import {
   type FinishFormats,
   finishRecordLines,
+  finishStartingLines,
   finishSetsFigure,
   playFinishMoment,
 } from './finish-moment';
@@ -390,6 +391,11 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly summaryRecords = computed(() => {
     const summary = this.finishSummary();
     return summary ? finishRecordLines(summary, this.locale) : [];
+  });
+  /** The lines the workout started (TRN-019, CX04): "Your starting line", said and never marked. */
+  protected readonly summaryStartingLines = computed(() => {
+    const summary = this.finishSummary();
+    return summary ? finishStartingLines(summary, this.locale) : [];
   });
   /**
    * What the finish summary offers to share (M9): the program this workout finished, then its records as the summary
@@ -1754,13 +1760,21 @@ export class TodayTraining implements HoldsUnsavedWork {
     // A workout of one's own with nothing logged may be finished empty or discarded (T9c). Once finished it can
     // still be removed and its logged sets corrected from its page, so its question promises nothing about
     // afterwards but what stays true: a set left empty is never logged later (T9b). A program's stays frozen.
-    const message = !isOwnWorkout(workout)
+    const counted = !isOwnWorkout(workout)
       ? $localize`${logged}:logged: of ${total}:total: sets logged. You can’t change this workout afterwards.`
       : logged === 0
         ? $localize`Nothing is logged yet. Finish it empty, or discard it.`
         : logged < total
           ? $localize`${logged}:logged: of ${total}:total: sets logged. The empty ones can’t be logged afterwards.`
           : $localize`${logged}:logged: of ${total}:total: sets logged.`;
+    // A note typed and not yet saved goes with the finish (TRN-017), so the question says where it goes (D11).
+    const message = this.typedNote(workout)
+      ? `${counted} ${
+          this.notesReachCoach(workout)
+            ? $localize`Your note is sent to your coach.`
+            : $localize`Your note is saved with the workout.`
+        }`
+      : counted;
     // While the house keeps routines, a workout of one's own is named as it is finished (T10b, T10a's item 4); a
     // read of them still under way is waited for, so a quick Finish never asks without the name.
     if (isOwnWorkout(workout) && this.routinesPending) await this.routinesPending;
@@ -2265,7 +2279,25 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
   }
 
-  /** Finishes the workout; `name` is what a workout of one's own takes as it finishes (T10b), else its own stays. */
+  /** The workout note typed in the box and not yet saved, trimmed; empty when there is none. */
+  private typedNote(workout: ClientWorkoutView): string {
+    return this.workoutNotes[workout.sessionId]?.trim() ?? '';
+  }
+
+  /** Why Finish stopped at the note (TRN-017): nothing is finished, then the server's own reason. */
+  private noteRefusal(workout: ClientWorkoutView, error: unknown): string {
+    const lead = this.notesReachCoach(workout)
+      ? $localize`Your note isn’t sent, so the workout isn’t finished yet.`
+      : $localize`Your note isn’t saved, so the workout isn’t finished yet.`;
+    const reason = apiErrorMessage(error, '');
+    return reason ? `${lead} ${reason}` : lead;
+  }
+
+  /**
+   * Finishes the workout; `name` is what a workout of one's own takes as it finishes (T10b), else its own stays. A note
+   * typed and not yet saved goes first through its own route (TRN-017): refused, nothing is finished and the box keeps
+   * its words; in, the box empties as after Save note.
+   */
   protected async complete(workout: ClientWorkoutView, name: string | null = null): Promise<void> {
     return this.scope.run('complete', async (owner) => {
       if (!workout.workoutExecutionId || workout.executionVersion === null) {
@@ -2277,14 +2309,44 @@ export class TodayTraining implements HoldsUnsavedWork {
       }
       await owner.wait(
         this.runWrite(async (generation) => {
-          const response = await owner.wait(
-            firstValueFrom(
-              this.api.completeMyWorkout(workout.workoutExecutionId!, {
-                version: numeric(workout.executionVersion!),
-                ...(name ? { name } : {}),
-              }),
-            ),
-          );
+          const note = this.typedNote(workout);
+          if (note) {
+            try {
+              await owner.wait(
+                firstValueFrom(
+                  this.api.addWorkoutNote(workout.workoutExecutionId!, {
+                    exercisePerformanceId: null,
+                    text: note,
+                  }),
+                ),
+              );
+            } catch (error) {
+              if (!owner.current || !this.ownsContext(generation)) throw error;
+              this.reportError(this.noteRefusal(workout, error), true);
+              return;
+            }
+            if (!this.ownsContext(generation)) {
+              return;
+            }
+            this.workoutNotes[workout.sessionId] = '';
+          }
+          const response = await owner
+            .wait(
+              firstValueFrom(
+                this.api.completeMyWorkout(workout.workoutExecutionId!, {
+                  version: numeric(workout.executionVersion!),
+                  ...(name ? { name } : {}),
+                }),
+              ),
+            )
+            .catch(async (error: unknown) => {
+              // The note is in but the finish was refused: the workout shows it among its notes, and the refusal is
+              // said after that read, which clears the page's line.
+              if (note && owner.current && this.ownsContext(generation)) {
+                await owner.wait(this.load(false));
+              }
+              throw error;
+            });
           if (!this.ownsContext(generation)) {
             return;
           }
@@ -2321,16 +2383,16 @@ export class TodayTraining implements HoldsUnsavedWork {
           this.say($localize`Workout completed.`);
           const summary = response.finishSummary;
           if (summary) {
-            // The summary is complete in this render; its moment runs after it (W4).
+            // The summary is complete in this render; its moment runs after it (W4). Finish workout went with the
+            // player, so "Workout done." takes focus and a keyboard or a screen reader goes on from the summary.
             afterNextRender(
-              () =>
-                playFinishMoment(
-                  this.host.nativeElement,
-                  summary,
-                  this.motion,
-                  this.finishFormats,
-                  own,
-                ),
+              () => {
+                const host: HTMLElement = this.host.nativeElement;
+                playFinishMoment(host, summary, this.motion, this.finishFormats, own);
+                host
+                  .querySelector<HTMLElement>('.finish-summary h2')
+                  ?.focus({ preventScroll: true });
+              },
               { injector: this.injector },
             );
           }

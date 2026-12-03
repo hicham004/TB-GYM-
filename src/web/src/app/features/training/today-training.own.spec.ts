@@ -172,6 +172,7 @@ function finished(): WorkoutExecutionView {
       totalSetCount: 1,
       volume: [],
       personalRecords: [],
+      startingLines: [],
     },
   };
 }
@@ -2261,6 +2262,141 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(host.querySelector('.note-hint')).toBeNull();
     });
 
+    it('saves a note typed and not saved before finishing, and says so in the question (CX04)', async () => {
+      const order: string[] = [];
+      const { fixture, host, api } = await render({
+        api: {
+          addWorkoutNote: vi.fn(() => {
+            order.push('note');
+            return of(finished());
+          }),
+          completeMyWorkout: vi.fn(() => {
+            order.push('finish');
+            return of(finished());
+          }),
+        },
+      });
+      await toggleFold(fixture, host, 'Workout note');
+      fill(host, 'Workout note', 'Short on time today.');
+      await settle(fixture);
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(textOf(query(dialog()!, '.message'))).toBe(
+        'Nothing is logged yet. Finish it empty, or discard it. Your note is saved with the workout.',
+      );
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+
+      expect(api.addWorkoutNote).toHaveBeenCalledExactlyOnceWith('own-1', {
+        exercisePerformanceId: null,
+        text: 'Short on time today.',
+      });
+      expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
+      expect(order).toEqual(['note', 'finish']);
+      expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
+      expect(await fixture.componentInstance.canLeave()).toBe(true);
+    });
+
+    it('asks the same with the name box while routines are kept, and sends the note before the name (CX04)', async () => {
+      const { fixture, host, api } = await render({
+        own: { routines: vi.fn(() => of(routinesView([]))) },
+      });
+      await toggleFold(fixture, host, 'Workout note');
+      fill(host, 'Workout note', 'Short on time today.');
+      await settle(fixture);
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(textOf(query(dialog()!, '.message'))).toBe(
+        'Nothing is logged yet. Finish it empty, or discard it. Your note is saved with the workout.',
+      );
+      fill(dialog()!, 'Name this workout (optional)', 'Push day');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+
+      expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
+      expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', {
+        version: 5,
+        name: 'Push day',
+      });
+      const [noted] = vi.mocked(api.addWorkoutNote).mock.invocationCallOrder;
+      const [named] = vi.mocked(api.completeMyWorkout).mock.invocationCallOrder;
+      expect(noted).toBeLessThan(named);
+    });
+
+    it('finishes nothing when the note is refused: the box keeps its words and Finish works again (CX04)', async () => {
+      const addWorkoutNote = vi.fn<ApiClient['addWorkoutNote']>(() =>
+        throwError(() =>
+          refused(
+            'workout_note_limit',
+            'You’ve added 30 notes to this workout, the most it holds.',
+          ),
+        ),
+      );
+      const { fixture, host, api } = await render({ api: { addWorkoutNote } });
+      await toggleFold(fixture, host, 'Workout note');
+      fill(host, 'Workout note', 'Short on time today.');
+      await settle(fixture);
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+
+      expect(api.completeMyWorkout).not.toHaveBeenCalled();
+      expect(errorLine(host)).toBe(
+        'Your note isn’t saved, so the workout isn’t finished yet. You’ve added 30 notes to this workout, the most it holds.',
+      );
+      expect(field(host, 'Workout note').value).toBe('Short on time today.');
+      expect(host.querySelector('.finish-summary')).toBeNull();
+
+      // Once the note goes, Finish finishes.
+      addWorkoutNote.mockReturnValue(of(finished()));
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(addWorkoutNote).toHaveBeenCalledTimes(2);
+      expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
+      expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
+    });
+
+    it('shows the note among the workout’s notes when it went in but the finish was refused (CX04)', async () => {
+      const getMyTrainingToday = vi
+        .fn()
+        .mockReturnValueOnce(of(ownDay()))
+        .mockReturnValue(
+          of(ownDay(gobletWorkout({ notes: [ownWorkoutNote('Short on time today.')] }))),
+        );
+      const { fixture, host, api } = await render({
+        api: {
+          getMyTrainingToday,
+          completeMyWorkout: vi.fn(() =>
+            throwError(() =>
+              refused('workout_state_conflict', 'The workout session is unavailable.'),
+            ),
+          ),
+        },
+      });
+      await toggleFold(fixture, host, 'Workout note');
+      fill(host, 'Workout note', 'Short on time today.');
+      await settle(fixture);
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+
+      expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
+      expect(api.completeMyWorkout).toHaveBeenCalledTimes(1);
+      expect(errorLine(host)).toBe('The workout session is unavailable.');
+      expect(host.querySelector('.finish-summary')).toBeNull();
+      expect(field(host, 'Workout note').value).toBe('');
+      expect(textOf(host)).toContain('Short on time today.');
+    });
+
     it('tells a trainee Max coaches that their coach isn’t told about notes on their own workouts (D11)', async () => {
       const { fixture, host, api } = await render({
         api: {
@@ -3052,6 +3188,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
               totalSetCount: 1,
               volume: [],
               personalRecords: [],
+              startingLines: [],
             },
           }),
         );
@@ -3079,6 +3216,70 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         expect(summary.querySelectorAll(':scope > p')).toHaveLength(0);
         expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1');
         expect(textOf(query(summary, '[data-stat="sets"] span'))).toBe('sets logged');
+      });
+
+      it('says a first workout’s starting lines in kg, in lb and with no weight, and no records tile (CX04)', async () => {
+        const { fixture } = await render({
+          today: oneLogged(),
+          api: {
+            completeMyWorkout: vi.fn(() =>
+              of({
+                ...finished(),
+                finishSummary: {
+                  ...finished().finishSummary!,
+                  completedSetCount: 4,
+                  totalSetCount: 4,
+                  startingLines: [
+                    {
+                      exerciseId: 'goblet',
+                      exerciseName: 'Goblet squat',
+                      unit: 'Kilogram' as const,
+                      setCount: 3,
+                      repetitions: 8,
+                      load: 24,
+                    },
+                    {
+                      exerciseId: 'goblet',
+                      exerciseName: 'Goblet squat',
+                      unit: 'Pound' as const,
+                      setCount: 1,
+                      repetitions: 10,
+                      load: '45',
+                    },
+                    {
+                      exerciseId: 'plank',
+                      exerciseName: 'Push-up',
+                      unit: null,
+                      setCount: 1,
+                      repetitions: 12,
+                      load: null,
+                    },
+                  ],
+                },
+              }),
+            ),
+          },
+        });
+
+        const summary = await finish(fixture);
+
+        expect(summary.querySelector('[data-stat="records"]')).toBeNull();
+        expect(textOf(summary)).not.toContain('0 records');
+        expect(textOf(query(summary, 'h3'))).toBe('Your starting line');
+        expect(
+          Array.from(summary.querySelectorAll('.start-list li')).map((row) => textOf(row)),
+        ).toEqual([
+          'Goblet squat 3 sets · best 24 kg × 8',
+          'Goblet squat 1 set · 45 lb × 10',
+          'Push-up 1 set · 12 reps',
+        ]);
+        expect(textOf(query(summary, '.start-next'))).toBe(
+          'Next time, these are the numbers to beat.',
+        );
+        // No word for anyone else, and nothing to beat said as a record.
+        expect(textOf(summary)).not.toContain('coach');
+        expect(textOf(summary)).not.toContain('Day A');
+        expect(summary.querySelector('.pr-list')).toBeNull();
       });
 
       it('keeps the name line of a workout of one’s own named otherwise', async () => {

@@ -153,6 +153,7 @@ async function finishWorkout(
             totalSetCount: 1,
             volume: [{ unit: 'Kilogram', loadTimesRepetitions: 375 }],
             personalRecords: options.records ?? [personalRecord()],
+            startingLines: [],
             finishedProgram: options.program === false ? null : programSummary(),
           },
         }),

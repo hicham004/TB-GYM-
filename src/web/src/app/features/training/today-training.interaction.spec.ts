@@ -297,6 +297,7 @@ describe('TodayTraining interactions', () => {
       totalSetCount: 1,
       volume: [{ unit: 'Kilogram' as const, loadTimesRepetitions: 500 }],
       personalRecords: [personalRecord()],
+      startingLines: [],
       finishedProgram: programSummary(),
     };
     const { fixture, host } = await render({
@@ -343,6 +344,7 @@ describe('TodayTraining interactions', () => {
             totalSetCount: 1,
             volume: [],
             personalRecords: [],
+            startingLines: [],
           },
         }),
       ),
@@ -1367,6 +1369,7 @@ function finishedWith(summary: Partial<WorkoutFinishSummaryView> = {}) {
         totalSetCount: 1,
         volume: [],
         personalRecords: [],
+        startingLines: [],
         ...summary,
       },
     }),
@@ -1946,6 +1949,38 @@ describe('TodayTraining, the audit’s player fixes', () => {
       expect(field(host, 'Workout note').value).toBe('Felt strong.');
       expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
       expect(host.querySelector('.set-card')).not.toBeNull();
+    });
+
+    it('finishes nothing while a note typed at Finish is refused, and finishes once the box is emptied (CX04)', async () => {
+      const { fixture, host, api } = await render({ addWorkoutNote: vi.fn(closed) });
+      await toggleFold(fixture, host, 'Note for your coach');
+      fill(host, 'Workout note', 'Felt strong.');
+      await settle(fixture);
+
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
+      expect(api.completeMyWorkout).not.toHaveBeenCalled();
+      // The refusal's own words stand, after what was not done.
+      expect(textOf(query(host, '#training-error-summary'))).toBe(
+        `Your note isn’t sent, so the workout isn’t finished yet. ${words}`,
+      );
+      expect(field(host, 'Workout note').value).toBe('Felt strong.');
+      expect(host.querySelector('.finish-summary')).toBeNull();
+
+      fill(host, 'Workout note', '');
+      await settle(fixture);
+      press(host, 'Finish workout');
+      await settle(fixture);
+      expect(textOf(query(dialog()!, '.message'))).toBe(
+        '0 of 1 sets logged. You can’t change this workout afterwards.',
+      );
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(api.addWorkoutNote).toHaveBeenCalledTimes(1);
+      expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
     });
   });
 
@@ -3000,6 +3035,145 @@ describe('TodayTraining, a program’s workout through the player’s basics (tr
     expect(query(summary, ':scope > p').classList).toContain('eyebrow');
     expect(textOf(query(summary, 'h2'))).toBe('Workout done.');
     expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1 / 1');
+  });
+
+  it('lists a first program workout’s starting line, keeping SESSION COMPLETE and n / m, with no records tile (CX04)', async () => {
+    const { fixture, host } = await render({
+      completeMyWorkout: finishedWith({
+        startingLines: [
+          {
+            exerciseId: 'exercise-1',
+            exerciseName: 'Back squat',
+            unit: 'Kilogram',
+            setCount: 1,
+            repetitions: 6,
+            load: 100,
+          },
+        ],
+      }),
+    });
+    press(host, 'Log set');
+    await settle(fixture);
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    const summary = query<HTMLElement>(host, '.finish-summary');
+    expect(textOf(query(summary, '.eyebrow'))).toBe('SESSION COMPLETE');
+    expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1 / 1');
+    // A first log is said, never counted as a record: no "0 records" tile.
+    expect(summary.querySelector('[data-stat="records"]')).toBeNull();
+    expect(Array.from(summary.querySelectorAll('h3')).map((heading) => textOf(heading))).toEqual([
+      'Your starting line',
+    ]);
+    expect(
+      Array.from(summary.querySelectorAll('.start-list li')).map((row) => textOf(row)),
+    ).toEqual(['Back squat 1 set · 100 kg × 6']);
+    expect(textOf(query(summary, '.start-next'))).toBe('Next time, these are the numbers to beat.');
+    // Nothing is marked or shared for it.
+    expect(summary.querySelector('.pr-mark')).toBeNull();
+    expect(summary.querySelector('app-share-teaser')).toBeNull();
+  });
+
+  it('says "1 record" and "2 records", the word agreeing with its number, and lists records before starting lines (CX04)', async () => {
+    const squat = personalRecord();
+    const row = { ...personalRecord(), setPerformanceId: 'record-row', exerciseName: 'Row' };
+    const finishWith = async (records: (typeof squat)[]) => {
+      const { fixture, host } = await render({
+        completeMyWorkout: finishedWith({
+          personalRecords: records,
+          startingLines: [
+            {
+              exerciseId: 'exercise-9',
+              exerciseName: 'Push-up',
+              unit: null,
+              setCount: 2,
+              repetitions: 12,
+              load: null,
+            },
+          ],
+        }),
+      });
+      press(host, 'Log set');
+      await settle(fixture);
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      return query<HTMLElement>(host, '.finish-summary');
+    };
+
+    const one = await finishWith([squat]);
+    expect(textOf(query(one, '[data-stat="records"] strong'))).toBe('1');
+    expect(textOf(query(one, '[data-stat="records"] span'))).toBe('record');
+    expect(Array.from(one.querySelectorAll('h3')).map((heading) => textOf(heading))).toEqual([
+      'New records',
+      'Your starting line',
+    ]);
+    expect(textOf(query(one, '.start-list li'))).toBe('Push-up 2 sets · best 12 reps');
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+
+    const two = await finishWith([squat, row]);
+    expect(textOf(query(two, '[data-stat="records"] strong'))).toBe('2');
+    expect(textOf(query(two, '[data-stat="records"] span'))).toBe('records');
+  });
+
+  it('gives "Workout done." focus once the summary replaces Finish workout, and still says Workout completed. (CX04, B26)', async () => {
+    const { fixture, host } = await render({ completeMyWorkout: finishedWith() });
+    document.body.append(host);
+    press(host, 'Log set');
+    await settle(fixture);
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    const heading = query<HTMLElement>(host, '.finish-summary h2');
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+    expect(textOf(query(host, '.save-status'))).toBe('Workout completed.');
+  });
+
+  it('sends a coach’s client’s note typed at Finish to the coach first, and says so in the question (CX04)', async () => {
+    const order: string[] = [];
+    const { fixture, host, api } = await render({
+      addWorkoutNote: vi.fn(() => {
+        order.push('note');
+        return of({
+          id: 'execution-1',
+          status: 'InProgress' as const,
+          version: 3,
+          startedAtUtc: '2026-08-25T10:00:00Z',
+          completedAtUtc: null,
+        });
+      }),
+      completeMyWorkout: vi.fn(() => {
+        order.push('finish');
+        return finishedWith()();
+      }),
+    });
+    await toggleFold(fixture, host, 'Note for your coach');
+    fill(host, 'Workout note', '  Knee felt fine today.  ');
+    await settle(fixture);
+
+    press(host, 'Finish workout');
+    await settle(fixture);
+    expect(textOf(query(dialog()!, '.message'))).toBe(
+      '0 of 1 sets logged. You can’t change this workout afterwards. Your note is sent to your coach.',
+    );
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    expect(api.addWorkoutNote).toHaveBeenCalledExactlyOnceWith('execution-1', {
+      exercisePerformanceId: null,
+      text: 'Knee felt fine today.',
+    });
+    expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
+    expect(order).toEqual(['note', 'finish']);
+    expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
+    expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
 
   it('opens on the first exercise even when it is all logged', async () => {

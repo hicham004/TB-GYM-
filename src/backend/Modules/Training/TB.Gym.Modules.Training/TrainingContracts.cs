@@ -1600,6 +1600,10 @@ public sealed record ClientWorkoutHistoryItemView(
 
 public sealed record WorkoutVolumeView(TrainingLoadUnit Unit, decimal LoadTimesRepetitions);
 
+/// <param name="StartingLines">
+/// The lines this workout started (TRN-019), in the rule's order: nothing on them is a record, and the finish says
+/// them as "Your starting line". Empty when every line it holds was logged before.
+/// </param>
 /// <param name="FinishedProgram">
 /// Set only when this workout finished its program, every session done (TRN-013): the program's facts
 /// for the client's share card (R6.1a, TRN-030).
@@ -1610,7 +1614,25 @@ public sealed record WorkoutFinishSummaryView(
     int TotalSetCount,
     IReadOnlyList<WorkoutVolumeView> Volume,
     IReadOnlyList<WorkoutPersonalRecordView> PersonalRecords,
+    IReadOnlyList<WorkoutStartingLineView> StartingLines,
     ClientProgramSummaryView? FinishedProgram = null);
+
+/// <summary>
+/// A line a workout started (TRN-019): an exercise in one unit, or with no weight, that no earlier finished workout
+/// holds. It carries no estimate, on any plan.
+/// </summary>
+/// <param name="ExerciseName">The exercise as the workout's records name it.</param>
+/// <param name="Unit">The line's unit; null on a line with no weight.</param>
+/// <param name="SetCount">The line's counted sets in this workout.</param>
+/// <param name="Repetitions">The strongest set's reps; with no weight, the most reps.</param>
+/// <param name="Load">The strongest set's load; null on a line with no weight.</param>
+public sealed record WorkoutStartingLineView(
+    Guid ExerciseId,
+    string ExerciseName,
+    TrainingLoadUnit? Unit,
+    int SetCount,
+    int Repetitions,
+    decimal? Load);
 
 /// <summary>
 /// A finished program as the client's share card tells it (R6.1a, TRN-030). A closed feature carries its

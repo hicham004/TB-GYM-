@@ -253,6 +253,123 @@ public sealed class T12aStrengthRecordsDomainTests
             string.Join(" | ", standing));
     }
 
+    [TestMethod]
+    public void AFirstWorkoutNamesTheLinesItStartedInKilogramsPoundsAndWithNoWeight()
+    {
+        // CX04: the finish says the lines a first workout started. Each line once, where its first counted set stands,
+        // with its counted sets and its strongest set; kilograms and pounds of one lift are two lines.
+        PerformedSet[] first =
+        [
+            Bare(PullUpId, 8),
+            Kg(SquatId, 8, 60m),
+            Bare(PullUpId, 12),
+            Set(SquatId, 5, 135m, TrainingLoadUnit.Pound),
+            Kg(SquatId, 8, 60m),
+            Kg(SquatId, 6, 62.5m),
+            Bare(PullUpId, 10),
+        ];
+        Assert.AreEqual(
+            $"{PullUpId} - 3 12x- | {SquatId} Kilogram 3 8x60 | {SquatId} Pound 1 5x135",
+            Lines(StrengthRecords.StartingLines(first, StrengthRecords.Bests(Array.Empty<PerformedSet>()))),
+            "60 × 8 (76.000) is stronger than 62.5 × 6 (75.000); with no weight the most reps.");
+        Assert.AreEqual(string.Empty, Marks(StrengthRecords.Of(first, Array.Empty<PerformedSet>())));
+    }
+
+    [TestMethod]
+    public void ALaterWorkoutStartsNoLineThatAnEarlierOneHolds()
+    {
+        PerformedSet[] earlier = [Kg(SquatId, 5, 100m), Bare(PullUpId, 8)];
+        PerformedSet[] next = [Kg(SquatId, 5, 90m), Kg(SquatId, 5, 105m), Bare(PullUpId, 9)];
+        Assert.AreEqual(string.Empty, Lines(StrengthRecords.StartingLines(next, StrengthRecords.Bests(earlier))));
+
+        // Pounds after kilograms start their own line, and the kilograms beside them start none.
+        var pounds = Set(SquatId, 5, 225m, TrainingLoadUnit.Pound);
+        Assert.AreEqual(
+            $"{SquatId} Pound 1 5x225",
+            Lines(StrengthRecords.StartingLines([Kg(SquatId, 5, 110m), pounds], StrengthRecords.Bests(earlier))));
+    }
+
+    [TestMethod]
+    public void ASetThatDoesNotCountStartsNoLine()
+    {
+        PerformedSet[] none =
+        [
+            Set(BenchId, 5, 60m, TrainingLoadUnit.Kilogram, isCompleted: false),
+            new(Guid.NewGuid(), BenchId, null, 60m, TrainingLoadUnit.Kilogram, true),
+            new(Guid.NewGuid(), BenchId, 0, 60m, TrainingLoadUnit.Kilogram, true),
+            new(Guid.NewGuid(), BenchId, 5, 60m, null, true),
+        ];
+        Assert.AreEqual(string.Empty, Lines(StrengthRecords.StartingLines(none, StrengthRecords.Bests(Array.Empty<PerformedSet>()))));
+
+        // A load of zero is no weight, and an unfinished set is not counted among a line's sets.
+        PerformedSet[] some = [.. none, Set(BenchId, 10, 0m, TrainingLoadUnit.Kilogram), Kg(BenchId, 5, 60m)];
+        Assert.AreEqual(
+            $"{BenchId} - 1 10x- | {BenchId} Kilogram 1 5x60",
+            Lines(StrengthRecords.StartingLines(some, StrengthRecords.Bests(Array.Empty<PerformedSet>()))));
+    }
+
+    [TestMethod]
+    public void AStartingLinesStrongestSetIsByStrengthTheHeavierOnATie()
+    {
+        // The owner's example in one first workout: 110 × 15 (165.000) is the line's best, not the earlier 100 × 10.
+        var ten = Kg(SquatId, 10, 100m);
+        var fifteen = Kg(SquatId, 15, 110m);
+        var five = Kg(SquatId, 5, 120m);
+        var lines = StrengthRecords.StartingLines([ten, fifteen, five], StrengthRecords.Bests(Array.Empty<PerformedSet>()));
+        Assert.AreEqual($"{SquatId} Kilogram 3 15x110", Lines(lines));
+        Assert.AreEqual(fifteen.SetId, lines.Single().StrongestSetId);
+
+        // 60 × 30 and 120 × 1 are both 120.000: the heavier is the best, as the records list ranks one day's sets.
+        var light = Kg(BenchId, 30, 60m);
+        var single = Kg(BenchId, 1, 120m);
+        Assert.AreEqual(
+            $"{BenchId} Kilogram 2 1x120",
+            Lines(StrengthRecords.StartingLines([light, single], StrengthRecords.Bests(Array.Empty<PerformedSet>()))));
+        Assert.AreEqual(
+            $"{BenchId} Kilogram 2 1x120",
+            Lines(StrengthRecords.StartingLines([single, light], StrengthRecords.Bests(Array.Empty<PerformedSet>()))));
+
+        // With no weight, the most reps; the first of equal counts.
+        var twelve = Bare(PullUpId, 12);
+        var again = Bare(PullUpId, 12);
+        var bare = StrengthRecords.StartingLines([Bare(PullUpId, 9), twelve, again], StrengthRecords.Bests(Array.Empty<PerformedSet>()));
+        Assert.AreEqual($"{PullUpId} - 3 12x-", Lines(bare));
+        Assert.AreEqual(twelve.SetId, bare.Single().StrongestSetId);
+    }
+
+    [TestMethod]
+    public void EverySetOnAStartingLineIsUnmarkedAndEveryOtherLineIsReadForRecords()
+    {
+        // A workout that starts the pounds line and the pull-up line while it beats the kilograms line: the records fall
+        // on the kilograms line alone, and the starting lines are exactly the lines no earlier best holds.
+        PerformedSet[] earlier = [Kg(SquatId, 5, 100m)];
+        PerformedSet[] workout =
+        [
+            Set(SquatId, 5, 225m, TrainingLoadUnit.Pound),
+            Kg(SquatId, 5, 105m),
+            Bare(PullUpId, 6),
+            Set(SquatId, 3, 245m, TrainingLoadUnit.Pound),
+            Bare(PullUpId, 9),
+        ];
+        var bests = StrengthRecords.Bests(earlier);
+        var lines = StrengthRecords.StartingLines(workout, bests);
+        var records = StrengthRecords.Of(workout, bests);
+        Assert.AreEqual(
+            $"{SquatId} Pound 2 3x245 | {PullUpId} - 2 9x-",
+            Lines(lines),
+            "245 × 3 (269.500) is stronger than 225 × 5 (262.500).");
+        Assert.AreEqual($"{workout[1].SetId} StrongestSet 122.500", Marks(records));
+        var started = lines.Select(item => item.Line).ToHashSet();
+        Assert.IsFalse(records.Any(record => started.Contains(StrengthRecords.LineOf(workout.Single(set => set.SetId == record.SetId))!.Value)));
+        Assert.IsTrue(workout.Select(StrengthRecords.LineOf).OfType<RecordLine>()
+            .All(line => started.Contains(line) != bests.ContainsKey(line)));
+    }
+
+    private static string Lines(IEnumerable<StartingLine> lines) =>
+        string.Join(" | ", lines.Select(item =>
+            $"{item.Line.ExerciseId} {(item.Line.Unit is { } unit ? unit.ToString() : "-")} {item.SetCount} " +
+            $"{item.Repetitions}x{(item.Load is { } load ? load.ToString("0.###", CultureInfo.InvariantCulture) : "-")}"));
+
     private static string Marks(IEnumerable<SetRecord> records) =>
         string.Join(" | ", records.Select(item =>
             $"{item.SetId} {item.Kind} {(item.Strength is { } strength ? strength.ToString("0.000", CultureInfo.InvariantCulture) : "-")}"));

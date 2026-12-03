@@ -3005,6 +3005,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   with its own pause button); Watch demo still opens it bigger with the browser's controls, now looping too.
 - A **finish summary**: duration, volume, PRs and completed sets, with a share card (§5 M9). After a workout of
   one's own it has no "SESSION COMPLETE", no name line for "Workout", and counts "3" sets logged, not "3 / 3" (T5a).
+  Its records tile reads "1 record" or "2 records" and is gone with no record; the lines a workout started follow
+  under "Your starting line" ("3 sets · best 60 kg × 8"), unmarked; a note typed at Finish is kept, and "Workout
+  done." takes focus (the trainee fix plan's CX04).
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).

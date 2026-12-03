@@ -41,6 +41,8 @@ estimate" (the fix plan's section 5).
 
 A lighter set with many reps can now be the PR, and the heaviest lift keeps a mark of its own. The old list of bests
 at each rep count is gone (the lead's call L9); a table of it waits until coaches ask. Records are fewer: a first log
-is never celebrated. The contracts keep their names and fields, add `kind` and `estimatedMax`, and send no load or
-unit on a Most reps record. The screens followed in T12b: one mark a set, one line a kind an exercise in a workout's
-lists, and the estimate in whole units under a PR where the server sends it (TRN-019).
+is never celebrated. Since the trainee fix plan's CX04 a first log is said on the finish ("Your starting line", its sets
+and its best set), never marked, and the finish counts no "0 records". The contracts keep their names and fields, add
+`kind` and `estimatedMax`, and send no load or unit on a Most reps record. The screens followed in T12b: one mark a
+set, one line a kind an exercise in a workout's lists, and the estimate in whole units under a PR where the server
+sends it (TRN-019).

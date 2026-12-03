@@ -1189,6 +1189,10 @@ reads the workout again, keeping every draft, and tries that save once more on t
 now; if the workout was finished there, it says so and sends nothing more (audit A4, CLIENT-3).
 Before the router, a workspace switch, a sign-out, an ended session or a reload leaves sets changed
 but not logged, or a note not sent, the player asks; nothing is logged on the way out (WEA-1).
+Finish saves a workout note typed and not yet saved before it finishes, through the note's own route (its cap,
+TRN-034's refusal and a released client's refusal unchanged), and its question says where the note goes; when the note
+is refused or does not go, nothing is finished, the box keeps its words and the page says why (the trainee fix plan's
+CX04, the coachless review's B3).
 
 **TRN-018** The client's Today never calls a day a rest day on a guess (Step 3B). The upcoming read
 returns `todayCoverage`: the block covering the workspace's today with the same predicates as the
@@ -1208,7 +1212,10 @@ every earlier set of the exercise in that unit. **Heaviest weight** (`HeaviestWe
 earlier one of the exercise in that unit. **Most reps** (`MostReps`): a set with no weight (no load, or 0) with more reps
 than every earlier no-weight set of the exercise, whatever unit it stored. "Earlier" is every such set of the workouts
 the person finished before this one started, and the sets before it in this workout. The first workout holding a
-counted set of a line (an exercise in a unit, or with no weight) is its starting line and marks nothing on it. A tie is
+counted set of a line (an exercise in a unit, or with no weight) is its starting line and marks nothing on it; the
+finish summary also names the lines the workout started (`StartingLines`, from the same grouped read), each with its
+counted sets and its strongest set (the stronger, then the heavier; with no weight the most reps), with no estimate on
+any plan. Nothing on them is marked and the rule stays `StrengthRecords` 2 (CX04). A tie is
 never a record, kilograms and pounds are never compared, and a set both stronger and heavier is a PR alone. A PR carries
 its strength as `estimatedMax`, sent to staff and to a coach's client always, and to a trainee of the house only while
 they are not held to Free (PRG-015): on Free the mark shows and the number does not. Set saves and workout

@@ -1065,6 +1065,7 @@ function ownPast(
           ruleVersion: 2,
         },
       ],
+      startingLines: [],
       finishedProgram: null,
     },
     actions: {

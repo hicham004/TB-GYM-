@@ -79,11 +79,19 @@ public sealed record StandingRecord(
 public readonly record struct DatedRecordRow(RecordRow Row, DateOnly FirstOn);
 
 /// <summary>
+/// A line a workout started (TRN-019): no earlier workout holds it, so nothing on it is a record. It is said on the
+/// finish, never marked: the sets it counted, and its strongest set (<see cref="SetStrength"/>, the heavier on a tie;
+/// with no weight the most reps), the number to beat next time. <see cref="Load"/> is null on a line with no weight.
+/// </summary>
+public sealed record StartingLine(RecordLine Line, int SetCount, Guid StrongestSetId, int Repetitions, decimal? Load);
+
+/// <summary>
 /// `StrengthRecords` v2 (ADR 0043, TRN-019): the records a workout's sets set against everything the person
 /// finished before it started, all-time. A set is a PR when its <see cref="SetStrength"/> is above that of every
 /// earlier set of the exercise in that unit, else Heaviest weight when its load is above every earlier load; a
 /// set with no weight is Most reps when its reps are above every earlier no-weight set's. A tie is never a
-/// record, and the first workout holding a counted set of a line is its starting line: nothing in it is a record.
+/// record, and the first workout holding a counted set of a line is its starting line: nothing in it is a record,
+/// and the finish names it (<see cref="StartingLines"/>).
 /// The set save, the finish summary, history, the records lists, the share facts and Coach Today all ask here.
 /// </summary>
 public static class StrengthRecords
@@ -204,6 +212,53 @@ public static class StrengthRecords
         IEnumerable<PerformedSet> workoutSetsInOrder,
         IEnumerable<PerformedSet> earlierWorkoutSets) =>
         Of(workoutSetsInOrder, Bests(earlierWorkoutSets));
+
+    /// <summary>
+    /// The lines one workout started, given the same inputs as <see cref="Of(IEnumerable{PerformedSet}, IReadOnlyDictionary{RecordLine, RecordBest})"/>:
+    /// each line holding a counted set in the workout and no earlier best, exactly the lines <c>Of</c> marks nothing on,
+    /// in the rule's order (where the line's first counted set stands), with its counted sets and its strongest set.
+    /// </summary>
+    public static IReadOnlyList<StartingLine> StartingLines(
+        IEnumerable<PerformedSet> workoutSetsInOrder,
+        IReadOnlyDictionary<RecordLine, RecordBest> earlierBests)
+    {
+        ArgumentNullException.ThrowIfNull(workoutSetsInOrder);
+        ArgumentNullException.ThrowIfNull(earlierBests);
+        var order = new List<RecordLine>();
+        var started = new Dictionary<RecordLine, (int Count, Guid SetId, RecordRow Best, decimal Strength)>();
+        foreach (var set in workoutSetsInOrder)
+        {
+            if (RowOf(set) is not { } row || earlierBests.ContainsKey(row.Line))
+            {
+                continue;
+            }
+
+            var strength = row.Line.IsWeighted ? SetStrength.Of(row.Load!.Value, row.Repetitions) : row.Repetitions;
+            if (!started.TryGetValue(row.Line, out var line))
+            {
+                order.Add(row.Line);
+                started[row.Line] = (1, set.SetId, row, strength);
+                continue;
+            }
+
+            // The strongest set the way the records list ranks one day's sets: the stronger, then the heavier, then the
+            // first. With no weight the strength is the reps.
+            var stronger = strength > line.Strength ||
+                           (strength == line.Strength && row.Load is { } load && load > line.Best.Load);
+            started[row.Line] = stronger
+                ? (line.Count + 1, set.SetId, row, strength)
+                : line with { Count = line.Count + 1 };
+        }
+
+        var lines = new List<StartingLine>(order.Count);
+        foreach (var key in order)
+        {
+            var line = started[key];
+            lines.Add(new StartingLine(key, line.Count, line.SetId, line.Best.Repetitions, line.Best.Load));
+        }
+
+        return lines;
+    }
 
     /// <summary>
     /// The standing records of each line, for the records lists (TRN-019): the strongest set (the first to reach

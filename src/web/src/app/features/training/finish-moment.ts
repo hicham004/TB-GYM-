@@ -1,4 +1,8 @@
-import type { WorkoutFinishSummaryView, WorkoutPersonalRecordView } from '../../core/api/generated';
+import type {
+  WorkoutFinishSummaryView,
+  WorkoutPersonalRecordView,
+  WorkoutStartingLineView,
+} from '../../core/api/generated';
 import { EASE, type Motion } from '../../core/motion/motion';
 import {
   bestOfEachKind,
@@ -80,6 +84,43 @@ export function finishRecordLines(
     figures: recordFigures(record.kind, record.repetitions, record.load, record.unit, locale),
     record,
   }));
+}
+
+/** One line the workout started (trainee fix plan CX04): "Back squat  3 sets · best 60 kg × 8". */
+export interface FinishStartingLine {
+  readonly key: string;
+  readonly exercise: string;
+  readonly figures: string;
+}
+
+/**
+ * The summary's starting lines (TRN-019, CX04): each line the workout started, an exercise in one unit or with no
+ * weight, with its sets and its strongest set, the number to beat next time. Said, never marked: no mark, no estimate.
+ */
+export function finishStartingLines(
+  summary: WorkoutFinishSummaryView,
+  locale: string,
+): FinishStartingLine[] {
+  return (summary.startingLines ?? []).map((line) => ({
+    key: `${line.exerciseId}:${line.unit ?? 'none'}`,
+    exercise: line.exerciseName,
+    figures: startingLineFigures(line, locale),
+  }));
+}
+
+/** "3 sets · best 60 kg × 8", "1 set · 60 kg × 8"; with no weight "2 sets · best 12 reps", "1 set · 12 reps". */
+export function startingLineFigures(line: WorkoutStartingLineView, locale: string): string {
+  const reps = Number(line.repetitions);
+  const best =
+    line.load === null || line.load === undefined || line.load === ''
+      ? reps === 1
+        ? $localize`1 rep`
+        : $localize`${recordFigures('MostReps', reps, null, null, locale)}:reps: reps`
+      : recordFigures('StrongestSet', reps, line.load, line.unit, locale);
+  const sets = Number(line.setCount);
+  return sets === 1
+    ? $localize`1 set · ${best}:best:`
+    : $localize`${sets}:sets: sets · best ${best}:best:`;
 }
 
 /** What each number counts to, from the summary's fields (a number or a string on the wire). */
@@ -183,15 +224,15 @@ function showFromTop(panel: HTMLElement): void {
 }
 
 /**
- * The summary's parts in order: a record's row each, the share teaser's button but not its card
- * (the card has its own landing).
+ * The summary's parts in order: a record's row each, a starting line's row each, the share teaser's
+ * button but not its card (the card has its own landing).
  */
 function risingParts(panel: HTMLElement): Element[] {
   const parts: Element[] = [];
   for (const part of Array.from(panel.children)) {
     if (part.matches('app-share-teaser')) {
       parts.push(...Array.from(part.children).filter((child) => !child.matches('.card')));
-    } else if (part.matches('.pr-list')) {
+    } else if (part.matches('.pr-list, .start-list')) {
       parts.push(...Array.from(part.children));
     } else {
       parts.push(part);

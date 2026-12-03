@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WorkoutFinishSummaryView } from '../../core/api/generated';
+import type { WorkoutFinishSummaryView, WorkoutStartingLineView } from '../../core/api/generated';
 import type { Motion } from '../../core/motion/motion';
 import {
   FINISH_MOMENT,
   finishRecordLines,
   finishSetsFigure,
+  finishStartingLines,
   planFinishCounts,
   playFinishMoment,
   type FinishFormats,
@@ -70,6 +71,58 @@ describe('finishRecordLines (T12b item 2)', () => {
   });
 });
 
+/** A line a workout started, as the server sends it: kilograms unless said otherwise. */
+function line(
+  exerciseName: string,
+  setCount: number | string,
+  repetitions: number | string,
+  load: number | string | null,
+  unit: WorkoutStartingLineView['unit'] = load === null ? null : 'Kilogram',
+): WorkoutStartingLineView {
+  return { exerciseId: `id-${exerciseName}`, exerciseName, unit, setCount, repetitions, load };
+}
+
+describe('finishStartingLines (trainee fix plan CX04)', () => {
+  it('says each line a first workout started: its sets, and its best set to beat next time', () => {
+    const lines = finishStartingLines(
+      summary({
+        startingLines: [
+          line('Back squat', 3, 8, 60),
+          line('Bench press', 1, 8, '60'),
+          line('Back squat', '2', 5, 135, 'Pound'),
+          line('Pull-up', 2, 12, null),
+          line('Plank', 1, 12, null),
+          line('Dip', 3, 1, null),
+          line('Deadlift', 1, 1, 102.5),
+        ],
+      }),
+      'en-US',
+    );
+    expect(lines.map((item) => [item.exercise, item.figures])).toEqual([
+      ['Back squat', '3 sets · best 60 kg × 8'],
+      ['Bench press', '1 set · 60 kg × 8'],
+      ['Back squat', '2 sets · best 135 lb × 5'],
+      ['Pull-up', '2 sets · best 12 reps'],
+      ['Plank', '1 set · 12 reps'],
+      ['Dip', '3 sets · best 1 rep'],
+      ['Deadlift', '1 set · 102.5 kg × 1'],
+    ]);
+    // One lift in kilograms and in pounds is two rows, each keyed by its unit.
+    expect(new Set(lines.map((item) => item.key)).size).toBe(lines.length);
+  });
+
+  it('says nothing when every line was logged before, and reads a summary sent without them', () => {
+    expect(finishStartingLines(summary({ startingLines: [] }), 'en-US')).toEqual([]);
+    expect(finishStartingLines(summary(), 'en-US')).toEqual([]);
+  });
+
+  it('plans a records count of 0 with no record, which no tile takes: a first workout is a starting line', () => {
+    const first = summary({ personalRecords: [], startingLines: [line('Back squat', 3, 8, 60)] });
+    expect(finishRecordLines(first, 'en-US')).toEqual([]);
+    expect(planFinishCounts(first, formats).find((count) => count.stat === 'records')?.to).toBe(0);
+  });
+});
+
 describe('planFinishCounts', () => {
   it('reads the four numbers from the summary, number or string, and draws the way to each', () => {
     const counts = planFinishCounts(summary(), formats);
@@ -131,8 +184,11 @@ describe('playFinishMoment', () => {
   const host = document.createElement('div');
   const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel: vi.fn() }));
 
-  /** The summary as the player draws it; one's own has no eyebrow, no name line and no "of" (T5a). */
-  function page(own = false): void {
+  /**
+   * The summary as the player draws it; one's own has no eyebrow, no name line and no "of" (T5a). A first workout
+   * (CX04) has no records tile and no share card, and says its starting line instead.
+   */
+  function page(own = false, first = false): void {
     host.innerHTML = `
       <section class="finish-summary">
         ${own ? '' : '<p class="eyebrow">SESSION COMPLETE</p>'}
@@ -141,12 +197,18 @@ describe('playFinishMoment', () => {
         <div class="summary-stats">
           <div data-stat="time"><strong>50:00</strong><span>time</span></div>
           <div data-stat="sets"><strong>${own ? '11' : '11 / 12'}</strong><span>sets logged</span></div>
-          <div data-stat="records"><strong>2</strong><span>records</span></div>
+          ${first ? '' : '<div data-stat="records"><strong>2</strong><span>records</span></div>'}
           <div data-stat="volume"><strong>2,187.5</strong><span>kg lifted</span></div>
         </div>
-        <h3>New records</h3>
-        <ul class="pr-list"><li>Back squat</li><li>Pull-up</li></ul>
-        <app-share-teaser><div class="card"></div><button>Share your record</button></app-share-teaser>
+        ${
+          first
+            ? `<h3>Your starting line</h3>
+               <ul class="start-list"><li>Back squat</li><li>Pull-up</li></ul>
+               <p class="start-next">Next time, these are the numbers to beat.</p>`
+            : `<h3>New records</h3>
+               <ul class="pr-list"><li>Back squat</li><li>Pull-up</li></ul>
+               <app-share-teaser><div class="card"></div><button>Share your record</button></app-share-teaser>`
+        }
         <a class="finish-home">Back to Today</a>
       </section>`;
     document.body.append(host);
@@ -268,6 +330,33 @@ describe('playFinishMoment', () => {
     ][];
     const sets = calls.find(([element]) => element.closest('[data-stat="sets"]'))!;
     expect(sets[2](sets[1])).toBe('11 / 12');
+  });
+
+  it('rises a first workout’s starting lines row by row, and counts the numbers it shows (CX04)', () => {
+    page(false, true);
+    const stub = motion(true);
+    const first = summary({ personalRecords: [], startingLines: [line('Back squat', 3, 8, 60)] });
+    playFinishMoment(host, first, stub, formats);
+    expect((animate.mock.contexts as Element[]).map(name)).toEqual([
+      'section.finish-summary',
+      'p.eyebrow',
+      'h2',
+      'p',
+      'div.summary-stats',
+      'h3',
+      'li',
+      'li',
+      'p.start-next',
+      'a.finish-home',
+    ]);
+    // No records tile is drawn, so nothing counts to "0 records"; the others count as before.
+    expect(
+      stub.countUp.mock.calls.map((call) => [(call[0] as Element).textContent, call[1]]),
+    ).toEqual([
+      ['50:00', 3000],
+      ['11 / 12', 11],
+      ['2,187.5', 2187.5],
+    ]);
   });
 
   it('holds each number at its final size while the digits run, then lets it go', () => {

@@ -535,9 +535,21 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     await page.getByRole('button', { name: 'Keep training' }).click();
     await expect(confirmation).toHaveCount(0);
     await page.getByRole('button', { name: 'Finish workout' }).click();
+    const finished = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().endsWith('/complete'),
+    );
     await page.getByRole('button', { name: 'Confirm finish' }).click();
     const summary = page.locator('.finish-summary');
     await expect(summary).toBeVisible();
+    // A lift swapped in may be one never logged: the lines it started are said, never counted (CX04).
+    const answer = (await (await finished).json()) as {
+      finishSummary?: { startingLines?: unknown[] } | null;
+    };
+    const started = answer.finishSummary?.startingLines?.length ?? 0;
+    await expect(summary.locator('.start-list li')).toHaveCount(started);
+    await expect(summary.getByRole('heading', { name: 'Your starting line' })).toHaveCount(
+      started ? 1 : 0,
+    );
     await expect(summary).toContainText(`${loggedCount} / ${totalSets}`);
     if (volume > 0) {
       // In Training's words: "862.5 kg lifted", never "kg × reps" (CLIENT-5).
@@ -549,6 +561,16 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     }
     expect((await readWorkout(page, tenantId, workout.sessionId)).status).toBe('Completed');
     summaryRecords = await summary.locator('.pr-list li').allInnerTexts();
+    // No record, no tile; else its word agrees with its number (CX04).
+    if (summaryRecords.length === 0) {
+      await expect(summary.locator('[data-stat="records"]')).toHaveCount(0);
+    } else {
+      await expect(summary.locator('[data-stat="records"]')).toHaveText(
+        new RegExp(
+          `^${summaryRecords.length}\\s*${summaryRecords.length === 1 ? 'record' : 'records'}$`,
+        ),
+      );
+    }
 
     // The header shows the summary's time and stops counting (UIQ-1).
     const time = (await summary.locator('.summary-stats strong').first().innerText()).trim();

@@ -1824,6 +1824,7 @@ test('with motion, a workout of one’s own finished from the plate: the tick dr
             totalSetCount: 3,
             volume: [{ unit: 'Kilogram', loadTimesRepetitions: 200 }],
             personalRecords: [],
+            startingLines: [],
           },
         });
       },

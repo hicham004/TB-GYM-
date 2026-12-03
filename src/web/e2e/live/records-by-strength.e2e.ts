@@ -140,7 +140,10 @@ async function ownWorkout(
   return workout;
 }
 
-/** The lift's first workout, 100 kg × 10, logged and finished through the API: its starting line. */
+/**
+ * The lift's first workout, 100 kg × 10, logged through the API and finished in the player: its finish says the
+ * starting line and counts no record (trainee fix plan CX04).
+ */
 async function startingLine(page: Page, tenantId: string, exerciseId: string): Promise<void> {
   const workout = await ownWorkout(page, tenantId, exerciseId, 1);
   const id = workout.workoutExecutionId;
@@ -165,13 +168,21 @@ async function startingLine(page: Page, tenantId: string, exerciseId: string): P
     ),
     'log',
   );
-  ok(
-    await api(page, 'POST', `/api/training/me/workouts/${id}/complete`, {
-      tenantId,
-      body: { version: Number(logged.executionVersion) },
-    }),
-    'finish',
+  expect(Number(logged.executionVersion)).toBeGreaterThan(0);
+  await page.goto(`/training/today?sessionId=${id}`);
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  await page
+    .getByRole('dialog', { name: 'Finish workout?' })
+    .getByRole('button', { name: 'Confirm finish' })
+    .click();
+  const summary = page.getByRole('region', { name: 'Workout summary' });
+  await expect(summary.getByRole('heading', { name: 'Your starting line' })).toBeVisible();
+  await expect(summary.locator('.start-list li')).toHaveText([/1 set · 100 kg × 10$/]);
+  await expect(summary.locator('.start-next')).toHaveText(
+    'Next time, these are the numbers to beat.',
   );
+  await expect(summary.locator('[data-stat="records"]')).toHaveCount(0);
+  await expect(summary.locator('.pr-list')).toHaveCount(0);
 }
 
 /** A trainee of the house on Free, signed up through the API with the development confirmation link. */
@@ -264,7 +275,7 @@ test('a trainee on Free sees the owner example’s marks, a PR then the heaviest
   );
   const lift = pool.body.items[0];
 
-  // 1. The lift's first workout is its starting line: 100 kg × 10 marks nothing.
+  // 1. The lift's first workout is its starting line: 100 kg × 10 marks nothing, and its finish says so.
   await startingLine(page, tenantId, lift.id);
 
   // 2. In the player: 110 × 15 is a PR, then 120 × 5 the heaviest weight, each said in the pill and marked on its set.
@@ -299,6 +310,9 @@ test('a trainee on Free sees the owner example’s marks, a PR then the heaviest
   await expect(summary.locator('.pr-list .pr-mark')).toHaveText(['PR', 'Heaviest weight']);
   await expect(summary.locator('.pr-list .pr-figures')).toHaveText(['110 kg × 15', '120 kg × 5']);
   await expect(summary.locator('[data-stat="records"] strong')).toHaveText('2');
+  await expect(summary.locator('[data-stat="records"]')).toHaveText(/^2\s*records$/);
+  // The lift's line started in the first workout: nothing starts here.
+  await expect(summary.getByRole('heading', { name: 'Your starting line' })).toHaveCount(0);
   const teaser = summary.locator('app-share-teaser');
   await expect(teaser.locator('.kicker')).toHaveText('New PR');
   await expect(teaser.locator('.fact')).toHaveCount(0);

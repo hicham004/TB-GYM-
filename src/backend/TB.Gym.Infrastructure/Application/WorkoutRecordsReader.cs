@@ -12,6 +12,7 @@ namespace TB.Gym.Infrastructure.Application;
 /// same, workout by workout, for those finished since,
 /// up to the latest start asked about. So each workout is compared with exactly the workouts finished before it began,
 /// itself left out, and the rows read grow with the workouts asked about, never with a client's history (E28, BEB-2).
+/// The lines a workout started (no earlier best) come from the same reads.
 /// </summary>
 internal static class WorkoutRecordsReader
 {
@@ -29,13 +30,30 @@ internal static class WorkoutRecordsReader
         DateTimeOffset StartedAtUtc,
         IReadOnlyList<PerformedSet> SetsInOrder);
 
+    /// <summary>What one workout's sets set: its records, and the lines it started, where nothing is a record.</summary>
+    internal sealed record WorkoutMarks(IReadOnlyList<SetRecord> Records, IReadOnlyList<StartingLine> StartingLines)
+    {
+        internal static readonly WorkoutMarks None = new([], []);
+    }
+
     /// <summary>The records each workout set, by workout id (an empty list for one that set none).</summary>
     internal static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<SetRecord>>> ReadAsync(
         GymDbContext dbContext,
         IReadOnlyList<RecordWorkout> workouts,
+        CancellationToken cancellationToken) =>
+        (await ReadMarksAsync(dbContext, workouts, cancellationToken))
+        .ToDictionary(item => item.Key, item => item.Value.Records);
+
+    /// <summary>
+    /// The records each workout set and the lines it started, by workout id, from the same grouped reads: a line
+    /// started is one with no earlier best, so it needs no query of its own.
+    /// </summary>
+    private static async Task<IReadOnlyDictionary<Guid, WorkoutMarks>> ReadMarksAsync(
+        GymDbContext dbContext,
+        IReadOnlyList<RecordWorkout> workouts,
         CancellationToken cancellationToken)
     {
-        var answer = workouts.ToDictionary(item => item.Id, _ => (IReadOnlyList<SetRecord>)[]);
+        var answer = workouts.ToDictionary(item => item.Id, _ => WorkoutMarks.None);
         var exerciseIds = workouts.SelectMany(item => item.SetsInOrder)
             .Where(item => StrengthRecords.LineOf(item) is not null)
             .Select(item => item.ExerciseId).Distinct().ToArray();
@@ -108,7 +126,9 @@ internal static class WorkoutRecordsReader
                 StrengthRecords.Fold(bests, row.Row);
             }
 
-            answer[workout.Id] = StrengthRecords.Of(workout.SetsInOrder, bests);
+            answer[workout.Id] = new WorkoutMarks(
+                StrengthRecords.Of(workout.SetsInOrder, bests),
+                StrengthRecords.StartingLines(workout.SetsInOrder, bests));
         }
 
         return answer;
@@ -129,6 +149,23 @@ internal static class WorkoutRecordsReader
             [new RecordWorkout(workout.Id, workout.ClientProfileId, workout.StartedAtUtc, sets)],
             cancellationToken);
         return records[workout.Id];
+    }
+
+    /// <summary>
+    /// A whole workout's records and the lines it started, as its finish summary and its past page give them: one
+    /// grouped read of the earlier bests, the same as <see cref="ReadAsync(GymDbContext, WorkoutExecution, Guid?, CancellationToken)"/>.
+    /// </summary>
+    internal static async Task<WorkoutMarks> ReadMarksAsync(
+        GymDbContext dbContext,
+        WorkoutExecution workout,
+        CancellationToken cancellationToken)
+    {
+        var marks = await ReadMarksAsync(
+            dbContext,
+            [new RecordWorkout(workout.Id, workout.ClientProfileId, workout.StartedAtUtc,
+                StrengthRecords.CompletedSetsInOrder(workout))],
+            cancellationToken);
+        return marks[workout.Id];
     }
 
     /// <summary>

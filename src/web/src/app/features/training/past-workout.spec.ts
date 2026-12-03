@@ -82,6 +82,7 @@ function ownDetail(overrides: Partial<ClientWorkoutDetailResult> = {}): ClientWo
           ruleVersion: 2,
         },
       ],
+      startingLines: [],
       finishedProgram: null,
     },
     actions: {

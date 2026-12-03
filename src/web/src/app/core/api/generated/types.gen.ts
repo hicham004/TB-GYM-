@@ -5391,6 +5391,7 @@ export type WorkoutFinishSummaryView = {
   totalSetCount: number | string;
   volume: Array<WorkoutVolumeView>;
   personalRecords: Array<WorkoutPersonalRecordView>;
+  startingLines: Array<WorkoutStartingLineView>;
   finishedProgram?: null | ClientProgramSummaryView;
 };
 
@@ -5458,6 +5459,15 @@ export type WorkoutSetSaveView = {
   personalRecordRuleVersion?: number | string;
   recordKind?: null | WorkoutRecordKind;
   estimatedMax?: null | number | string;
+};
+
+export type WorkoutStartingLineView = {
+  exerciseId: string;
+  exerciseName: string;
+  unit: null | TrainingLoadUnit;
+  setCount: number | string;
+  repetitions: number | string;
+  load: null | number | string;
 };
 
 export type WorkoutVolumeView = {

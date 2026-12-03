@@ -22,6 +22,7 @@ function detail(overrides: Partial<ClientWorkoutDetailResult> = {}): ClientWorko
       totalSetCount: 1,
       volume: [],
       personalRecords: [],
+      startingLines: [],
       finishedProgram: null,
     },
     actions: {
@@ -111,6 +112,7 @@ describe('a past workout’s page, as it reads the server (trainee fix plan T9c)
             ruleKey: 'StrengthRecords',
             ruleVersion: 2,
           })),
+          startingLines: [],
           finishedProgram: null,
         },
       }),

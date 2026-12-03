@@ -72,7 +72,8 @@
       @if (!finishedOwn()) {
         <p class="eyebrow" i18n>SESSION COMPLETE</p>
       }
-      <h2 i18n>Workout <em>done.</em></h2>
+      <!-- Finish workout goes with the player, so the heading takes focus once the summary is drawn (B26). -->
+      <h2 tabindex="-1" i18n>Workout <em>done.</em></h2>
       @if (finishedNameLine(); as name) {
         <p dir="auto">{{ name }}</p>
       }
@@ -85,10 +86,13 @@
           <strong>{{ setsFigure(summary) }}</strong
           ><span i18n>sets logged</span>
         </div>
-        <div data-stat="records">
-          <strong>{{ summaryRecords().length }}</strong
-          ><span i18n>records</span>
-        </div>
+        <!-- No record, no tile: a first workout is a starting line, never "0 records" (CX04). -->
+        @if (summaryRecords().length) {
+          <div data-stat="records">
+            <strong>{{ summaryRecords().length }}</strong
+            ><span i18n>{summaryRecords().length, plural, =1 {record} other {records}}</span>
+          </div>
+        }
         @for (volume of summary.volume; track volume.unit) {
           <div data-stat="volume">
             <strong>{{ volume.loadTimesRepetitions | number: '1.0-1' }}</strong
@@ -111,6 +115,20 @@
             </li>
           }
         </ul>
+      }
+      @if (summaryStartingLines().length) {
+        <!-- The lines this workout started (TRN-019): said, never marked or celebrated (ADR 0043). -->
+        <h3 i18n>Your starting line</h3>
+        <ul class="start-list">
+          @for (line of summaryStartingLines(); track line.key) {
+            <li>
+              <span class="start-exercise" dir="auto">{{ line.exercise }}</span
+              >&ngsp;
+              <span class="start-figures">{{ line.figures }}</span>
+            </li>
+          }
+        </ul>
+        <p class="start-next" i18n>Next time, these are the numbers to beat.</p>
       }
       @if (shareFacts().length) {
         <app-share-teaser [facts]="shareFacts()" />

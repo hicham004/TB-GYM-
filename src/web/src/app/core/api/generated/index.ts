@@ -2211,6 +2211,7 @@ export type {
   WorkoutRoutinesView,
   WorkoutRoutineView,
   WorkoutSetSaveView,
+  WorkoutStartingLineView,
   WorkoutVolumeView,
   WorkspaceBillingAccessView,
   WorkspaceBillingDiscountView,

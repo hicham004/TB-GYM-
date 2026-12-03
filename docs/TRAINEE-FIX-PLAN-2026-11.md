@@ -5086,6 +5086,15 @@ Rows add their lines here: the row, the question, what was built, the other way,
   100%), 1fr)`), and at 360px a logged set's "60 kg × 5" crowds its Edit set button. Recommendation: the player's
   words, the plate and the two crowding faults with CX45a; the no-space split as a small row of its own, server
   and screen together.
+- **CX04 · a note that went in when the finish was then refused.** The row says what happens when the note is
+  refused, not when the note goes in and the finish is refused after it (the workout changed elsewhere, a lost
+  connection). Built: the note stays saved, the box empties as after Save note, the day is read again so the note
+  shows among the workout's notes, and the finish's own refusal is said; Finish works again. The other way: keep
+  the words in the box too, which would send the note a second time on the next Finish. Recommendation: keep.
+- **CX04 · left for later.** An older crowding fault at 200% text, from before this row: at 360px the finish's New
+  records row breaks the lift's name inside a word ("Back squa / t") because its figures never go to a line of their
+  own (`.pr-list li` in `today-training.scss`, T12b). "Your starting line" rows let the figures wrap under the name
+  instead. Recommendation: give the records rows the same wrap with CX45a's crowding faults.
 
 ## 4. Where each finding went
 

@@ -8,6 +8,7 @@ import type {
   PoolExerciseView,
   PreviousExercisePerformanceView,
   RecordSetActualRequest,
+  WorkoutStartingLineView,
 } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
@@ -711,6 +712,7 @@ test.describe('Workout player', () => {
                   ruleVersion: 2,
                 },
               ],
+              startingLines: [],
             },
           }),
       });
@@ -792,8 +794,11 @@ test.describe('Workout player', () => {
         'Full Body Strength',
       ]);
       await expect(summary.locator('[data-stat="sets"] strong')).toHaveText('1 / 2');
-      // One line a kind a lift (T12b), counted as the number shows.
+      // One line a kind a lift (T12b), counted as the number shows, its word agreeing with it (CX04).
       await expect(summary.locator('[data-stat="records"] strong')).toHaveText('1');
+      await expect(summary.locator('[data-stat="records"]')).toHaveText(/^1\s*record$/);
+      // Nothing started here: Back squat was logged before.
+      await expect(summary.getByRole('heading', { name: 'Your starting line' })).toHaveCount(0);
       await expect(summary.locator('.pr-list .pr-mark')).toHaveText(['PR']);
       await expect(summary.locator('.pr-list .pr-figures')).toHaveText(['105 kg × 5']);
       await waitForFonts(page);
@@ -1270,6 +1275,8 @@ function ownServer(
     clip?: Buffer;
     /** The trainee's own exercises a workout may take (T11b), never listed in the pool's read. */
     own?: readonly PoolExerciseView[];
+    /** The lines the finish says the workout started (CX04); none unless a test says so. */
+    startingLines?: readonly WorkoutStartingLineView[];
   } = {},
 ) {
   const pool = options.pool ?? POOL;
@@ -1395,6 +1402,7 @@ function ownServer(
               ]
             : [],
           personalRecords: [],
+          startingLines: options.startingLines ?? [],
         },
       });
     },
@@ -1571,7 +1579,19 @@ test.describe('A workout of one’s own (N9b3)', () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      const server = ownServer();
+      // The trainee's first workout: Goblet squat's line in kilograms starts here (CX04).
+      const server = ownServer(null, {
+        startingLines: [
+          {
+            exerciseId: 'goblet',
+            exerciseName: 'Goblet squat',
+            unit: 'Kilogram',
+            setCount: 1,
+            repetitions: 10,
+            load: 20,
+          },
+        ],
+      });
       let profileReads = 0;
       const unitSaves = weightUnitSaves(page);
       await traineeSession(page, {
@@ -1778,10 +1798,21 @@ test.describe('A workout of one’s own (N9b3)', () => {
       // its sets are counted without "of" (trainee fix plan T5a).
       await expect(summary.getByText('SESSION COMPLETE')).toHaveCount(0);
       await expect(summary.locator('.eyebrow')).toHaveCount(0);
-      await expect(summary.locator(':scope > p')).toHaveCount(0);
+      await expect(summary.locator(':scope > p:not(.start-next)')).toHaveCount(0);
       await expect(summary.locator('[data-stat="sets"] strong')).toHaveText('1');
       await expect(summary.locator('[data-stat="sets"]')).toHaveText(/^1\s*sets logged$/);
       await expect(summary.locator('[data-stat="volume"] strong')).toHaveText('200');
+      // A first workout is its starting line, said and never counted as "0 records" (CX04), and "Workout
+      // done." holds the focus Finish workout had (B26).
+      await expect(page.getByRole('heading', { name: /Workout done/ })).toBeFocused();
+      await expect(summary.locator('[data-stat="records"]')).toHaveCount(0);
+      await expect(summary.getByRole('heading', { name: 'Your starting line' })).toBeVisible();
+      await expect(summary.locator('.start-list li')).toHaveText([
+        /^Goblet squat\s*1 set · 20 kg × 10$/,
+      ]);
+      await expect(summary.locator('.start-next')).toHaveText(
+        'Next time, these are the numbers to beat.',
+      );
       // Once: logging and finishing sent no other unit.
       expect(unitSaves).toEqual([{ unit: 'Kilogram' }]);
       await waitForFonts(page);
