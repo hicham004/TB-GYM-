@@ -357,12 +357,14 @@ for (const [width, height] of [
     await expect(page.getByRole('heading', { name: 'Nothing assigned yet' })).toHaveCount(0);
     await expect(page.getByText('Your coach will put your program here.')).toHaveCount(0);
 
-    // Their own workout is named as theirs, with no empty program name trailing it.
+    // Their own workout is named as theirs, "Your workout" while nobody named it (CX03b2), with no empty
+    // program name trailing it.
     const [own, program] = [
       page.locator('.history-item').nth(0),
       page.locator('.history-item').nth(1),
     ];
-    await expect(own.locator('.history-top strong')).toHaveText('Workout');
+    await expect(own.locator('.history-top strong')).toHaveText('Your workout');
+    await expect(program.locator('.history-top strong')).toHaveText('Upper A');
     await expect(own.locator('.history-meta > :last-child')).toHaveText('Your own workout');
     await expect(own.locator('.history-meta bdi')).toHaveCount(0);
     await expect(program.locator('.history-meta bdi')).toHaveText('Strength Foundations');
@@ -370,9 +372,9 @@ for (const [width, height] of [
     // Any finished workout can be started again, each button named for its own workout. The name's
     // hidden part is a block of its own, so the name may hold a space before its colon.
     const startFrom = own.locator('[data-start-from]');
-    await expect(startFrom).toHaveText('Start from this workout: Workout, Tue 29 Sep');
+    await expect(startFrom).toHaveText('Start from this workout: Your workout, Tue 29 Sep');
     await expect(startFrom).toHaveAccessibleName(
-      /^Start from this workout ?: Workout, Tue 29 Sep$/,
+      /^Start from this workout ?: Your workout, Tue 29 Sep$/,
     );
     await expect(program.locator('[data-start-from]')).toHaveAccessibleName(
       /^Start from this workout ?: Upper A, Mon 28 Sep$/,
@@ -1082,7 +1084,9 @@ const PAST_ROUTE = 'GET /api/training/me/workouts/own-past';
 async function openPastWorkout(page: Page) {
   await page.locator('.history-item a.history-top').first().click();
   await expect(page).toHaveURL('/training/workouts/own-past');
-  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Your workout', exact: true }),
+  ).toBeVisible();
   await waitForFonts(page);
 }
 
@@ -1443,10 +1447,10 @@ test('a trainee corrects a set, then removes the workout, and Training says so (
   await page.getByRole('button', { name: 'Correct this set' }).click();
   const sheet = page.getByRole('dialog', { name: 'Correct this set' });
   await expect(sheet.locator('[data-was]')).toHaveText('Was 24 kg × 10.');
-  await expect(sheet.getByRole('spinbutton', { name: 'Load' })).toHaveValue('24');
+  await expect(sheet.getByRole('spinbutton', { name: 'Weight' })).toHaveValue('24');
   await axe(page);
   await page.screenshot({ path: test.info().outputPath('t9c-correct-set-390.png') });
-  await sheet.getByRole('spinbutton', { name: 'Load' }).fill('80');
+  await sheet.getByRole('spinbutton', { name: 'Weight' }).fill('80');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('app-toast-host')).toContainText('Set corrected.');

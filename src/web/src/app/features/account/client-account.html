@@ -13,8 +13,9 @@
       </div>
     </div>
     @if (selfDirected()) {
-      <!-- A trainee of TB Gym's own space coaches themselves (CLI-026, notes plan N9a2): the space stands
-           where a coach would, with its logo or TB Gym's mark (V3), and nothing to write to. -->
+      <!-- A trainee of TB Gym's own space coaches themselves (CLI-026, notes plan N9a2): their plan
+           stands where a coach would (CX03b2), with the space's logo or TB Gym's mark (V3), and nothing
+           to write to. -->
       <div class="coach coach--lines" data-self-directed>
         @if (brand.logoUrl(); as logo) {
           <span class="coach-logo" aria-hidden="true">
@@ -24,11 +25,9 @@
           <app-avatar class="coach-face" [initials]="brand.mark()" presentation="message-sender" />
         }
         <span class="coach-text">
-          <span class="coach-label" i18n>Self-directed</span
-          ><span class="tb-visually-hidden"> · </span>
-          <strong dir="auto">{{ spaceName() }}</strong>
+          <strong data-house-tier>{{ traineePlan() }}</strong>
         </span>
-        <!-- Who at TB Gym sees what they log (D6); the card wraps it under the space as a coach's lines. -->
+        <!-- Who at TB Gym sees what they log (D6); the card wraps it under the plan as a coach's lines. -->
         <small class="coach-line" data-who-sees>{{ coachSees }}</small>
       </div>
     } @else if (coachName(); as coach) {
@@ -257,7 +256,7 @@
     Sign out
   </button>
 
-  <app-close-account />
+  <app-close-account [house]="inHouse()" />
 </div>
 
 <ng-template #coachBody let-coach>

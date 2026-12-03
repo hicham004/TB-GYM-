@@ -76,6 +76,7 @@ import {
   discardRefusalWords,
   ownRefusal,
   ownWorkoutAsPlayed,
+  shownWorkoutName,
   startRefusalWords,
   type OwnPlayedWorkout,
 } from './own-workout.models';
@@ -138,6 +139,19 @@ const UNIT_OPTIONS: readonly SegmentOption[] = [
 
 const unitWord = (unit: TrainingLoadUnit | null | undefined) =>
   unit === 'Kilogram' ? 'kg' : unit === 'Pound' ? 'lb' : '';
+
+/** A set's words: its column head, its boxes' captions and names, and the effort's hint and refusals. */
+interface SetWords {
+  readonly loadHead: string;
+  readonly loadName: string;
+  readonly rpeCaption: string;
+  readonly rpeHint: string;
+  readonly rpeName: string;
+  readonly rpeRefusal: string;
+  readonly rirCaption: string;
+  readonly rirName: string;
+  readonly rirRefusal: string;
+}
 
 /** The server kept the lift because a set is already logged under it (CLIENT-2). */
 function isSwapLocked(error: unknown): boolean {
@@ -303,6 +317,39 @@ export class TodayTraining implements HoldsUnsavedWork {
   );
   /** A coach's client, or a trainee Max coaches: a program's workout is their coach's, and its notes reach them. */
   private readonly hasCoach = computed(() => this.voice() === 'client' || this.voice() === 'max');
+  /**
+   * TB Gym's own space (the membership's isHouse, known before the player draws): a set's words are plain
+   * there (trainee fix plan CX03b2), while a coach's client keeps a coach's terms.
+   */
+  protected readonly plainWords = computed(
+    () => this.tenants.selectedMembership()?.isHouse === true,
+  );
+  private readonly coachSetWords: SetWords = {
+    loadHead: $localize`Load`,
+    loadName: $localize`Actual load`,
+    rpeCaption: $localize`RPE (optional)`,
+    rpeHint: $localize`5 to 10, in half steps`,
+    rpeName: $localize`Actual RPE`,
+    rpeRefusal: $localize`RPE is a number from 5 to 10 in half steps, like 8 or 8.5.`,
+    rirCaption: $localize`Reps left (optional)`,
+    rirName: $localize`Actual reps left`,
+    rirRefusal: $localize`Reps left is a number from 0 to 5 in half steps, like 2 or 1.5.`,
+  };
+  private readonly plainSetWords: SetWords = {
+    loadHead: $localize`Weight`,
+    loadName: $localize`Actual weight`,
+    rpeCaption: $localize`How hard (optional)`,
+    rpeHint: $localize`RPE, 5 to 10 in half steps`,
+    rpeName: $localize`How hard`,
+    rpeRefusal: $localize`How hard is a number from 5 to 10 in half steps, like 8 or 8.5.`,
+    rirCaption: $localize`Reps you had left (optional)`,
+    rirName: $localize`Reps you had left`,
+    rirRefusal: $localize`Reps you had left is a number from 0 to 5 in half steps, like 2 or 1.5.`,
+  };
+  /** In the house each box's name follows the words beside it, so a voice user says what they read. */
+  protected readonly setWords = computed(() =>
+    this.plainWords() ? this.plainSetWords : this.coachSetWords,
+  );
   protected readonly isOwn = isOwnWorkout;
   protected readonly exerciseLimit = OWN_EXERCISE_LIMIT;
   protected readonly setLimit = OWN_SET_LIMIT;
@@ -416,6 +463,11 @@ export class TodayTraining implements HoldsUnsavedWork {
     return selected ? [selected] : workouts.slice(0, 1);
   });
   protected readonly activeWorkout = computed(() => this.shownWorkouts()[0] ?? null);
+  /** The player's title: the workout's name as a trainee reads it (CX03b2), the stored one compared elsewhere. */
+  protected readonly workoutTitle = computed(() => {
+    const workout = this.activeWorkout();
+    return workout ? this.workoutName(workout) : $localize`Your workout`;
+  });
   protected readonly activeExercise = computed(
     () => this.activeWorkout()?.exercises[this.activeExerciseIndex()] ?? null,
   );
@@ -442,7 +494,7 @@ export class TodayTraining implements HoldsUnsavedWork {
       ]),
     );
     return (this.day()?.workouts ?? []).map((workout) => ({
-      label: workout.name,
+      label: this.workoutName(workout),
       hint: this.workoutHint(workout, startedFor.get(workout.sessionId)),
       action: workout.sessionId,
     }));
@@ -484,6 +536,13 @@ export class TodayTraining implements HoldsUnsavedWork {
   /** The unit sits far above the sets, so each load says which one it is in: its own when logged. */
   protected loadCaption(set: ClientSetView): string {
     const unit = this.loadUnitOf(set);
+    if (this.plainWords()) {
+      return unit === 'Kilogram'
+        ? $localize`Weight (kg)`
+        : unit === 'Pound'
+          ? $localize`Weight (lb)`
+          : $localize`Weight`;
+    }
     return unit === 'Kilogram'
       ? $localize`Load (kg)`
       : unit === 'Pound'
@@ -1079,13 +1138,8 @@ export class TodayTraining implements HoldsUnsavedWork {
         const effort = effortOutOfRange(snapshot);
         if (effort) {
           this.optionsToggled(set, true);
-          this.reportSetError(
-            setId,
-            effort === 'rpe'
-              ? $localize`RPE is a number from 5 to 10 in half steps, like 8 or 8.5.`
-              : $localize`Reps left is a number from 0 to 5 in half steps, like 2 or 1.5.`,
-            true,
-          );
+          const words = this.setWords();
+          this.reportSetError(setId, effort === 'rpe' ? words.rpeRefusal : words.rirRefusal, true);
           return false;
         }
 
@@ -1521,6 +1575,11 @@ export class TodayTraining implements HoldsUnsavedWork {
       this.chosenUnits.get(workout.sessionId) ??
       startingWorkoutUnit(workout, this.setDrafts(), account)
     );
+  }
+
+  /** A workout's name as drawn: one's own nobody named reads "Your workout" (CX03b2). */
+  protected workoutName(workout: ClientWorkoutView): string {
+    return shownWorkoutName(workout.name, isOwnWorkout(workout));
   }
 
   private workoutHint(workout: ClientWorkoutView, startedFor: string | undefined): string {

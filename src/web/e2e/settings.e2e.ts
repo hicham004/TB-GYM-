@@ -759,6 +759,66 @@ test('a client opens Password and security from Me and goes back there', async (
   await page.screenshot({ path: 'test-results/r52a-security-client-390.png', fullPage: true });
 });
 
+test('a client of TB Gym’s own space reads Leave TB Gym in TB Gym’s words, Stay filled (CX03b2)', async ({
+  page,
+}) => {
+  // The space's stored name differs from "TB Gym" on purpose: the words name TB Gym whatever it is.
+  const trainee = {
+    ...OWNER_MEMBERSHIP,
+    tenantName: 'TB Gym coaching space',
+    role: 'Client',
+    isHouse: true,
+  };
+  await open(page, '/account/security', 'Password and security', {
+    width: 390,
+    memberships: [trainee],
+    extra: {
+      'GET /api/client-access/me': (route) =>
+        json(route, 200, [{ feature: 'Training', isAllowed: true, reason: 'Granted' }]),
+    },
+  });
+
+  const panel = page.locator('section[aria-labelledby="leave-heading"]');
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Leave TB Gym');
+  await expect(panel.locator('.quiet')).toHaveText(
+    'Stop training with TB Gym. Your account and any coach you have aren’t affected. To erase your details too, close your account on Me.',
+  );
+  await expect(panel).not.toContainText('TB Gym coaching space');
+  const leave = panel.locator('[data-leave]');
+  await expect(leave).toHaveText('Leave TB Gym');
+  await leave.click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Leave TB Gym?' })).toBeVisible();
+  await expect(dialog.locator('.message')).toHaveText(
+    'You lose access right away to the workouts and records you logged here. Any paid plan ends with no refund, and so does any program you follow. TB Gym keeps your record. You can sign up again later, as a new person. You can’t undo this.',
+  );
+  await expect(dialog).toContainText('TB Gym will see this. Up to 500 characters.');
+  const stay = dialog.getByRole('button', { name: 'Stay', exact: true });
+  const leavePermanently = dialog.getByRole('button', { name: 'Leave permanently' });
+  await expect(stay).toHaveClass(/tb-button--filled/);
+  await expect(leavePermanently).toHaveClass(/tb-button--outlined/);
+  await expect(leavePermanently).toHaveClass(/leave-danger/);
+  // Its ink and border are the danger colour, as Close my account's are (me.e2e.ts, T2b).
+  const danger = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--tb-danger)';
+    document.querySelector('[role="dialog"]')?.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  });
+  expect(danger).toBe('rgb(155, 58, 35)');
+  const look = await leavePermanently.evaluate((button) => {
+    const style = getComputedStyle(button);
+    return { color: style.color, border: style.borderTopColor };
+  });
+  expect(look).toEqual({ color: danger, border: danger });
+  await axe(page);
+  await stay.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 // ---------- Settings › Founding coach (notes plan N3b) ----------
 
 // Certificates is every owner's and coach's own (notes plan N4b); Founding coach stays last.

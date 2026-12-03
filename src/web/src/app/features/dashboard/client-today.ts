@@ -43,7 +43,7 @@ import { Icon } from '../../ui/icon';
 import { StatusLabel } from '../../ui/status-label';
 import { InstallCard } from '../install/install-card';
 import { OwnWorkoutApi } from '../training/own-workout-api';
-import { ownRefusal, startRefusalWords } from '../training/own-workout.models';
+import { ownRefusal, shownWorkoutName, startRefusalWords } from '../training/own-workout.models';
 import {
   mapRoutines,
   ROUTINES_FRAGMENT,
@@ -165,9 +165,9 @@ export class ClientToday {
   protected readonly week = signal<TrainingWeek | null>(null);
   protected readonly coachName = signal<string | null>(null);
   /**
-   * A trainee of TB Gym's own space, who coaches themselves (CLI-026): the space stands where a coach
-   * would, and no coach's name is asked for (notes plan N9a2). Not one whom Max coaches: their coach is
-   * read and named as a coach's client's is (N9c5b).
+   * A trainee of TB Gym's own space, who coaches themselves (CLI-026): no coach's name is asked for and
+   * the header has no chip (notes plan N9a2, CX03b2). Not one whom Max coaches: their coach is read and
+   * named as a coach's client's is (N9c5b).
    */
   protected readonly selfDirected = signal(false);
   /**
@@ -215,6 +215,11 @@ export class ClientToday {
   );
   /** The coach's name is on its way: their place in the header is kept, so the heading does not rewrap. */
   protected readonly coachLoading = signal(true);
+  /**
+   * The open space is TB Gym's own, known before the page draws: words about the place follow it, so the
+   * initials carry "Me" there and the coach's place is not kept (CX03b2).
+   */
+  protected readonly inHouse = computed(() => this.tenants.selectedMembership()?.isHouse === true);
   /**
    * A coached client with no coach for now (N9d1b): their profile read, and the coach's read answered
    * 404, the only sign the server gives. Today says they wait, and offers no coach to write to.
@@ -633,6 +638,11 @@ export class ClientToday {
     });
   }
 
+  /** A workout of one's own that nobody named reads "Your workout"; the day's store keeps the raw name. */
+  protected ownName(name: string): string {
+    return shownWorkoutName(name, true);
+  }
+
   /** Why Training is closed, in the words of who reads Today (T3b). */
   protected accessLabel(reason: string): string {
     return trainingReadAccessLabel(reason, this.voice());
@@ -802,11 +812,11 @@ export class ClientToday {
   }
 
   /**
-   * The client's own profile first: a self-directed trainee's chip names TB Gym's space, and the coach's
-   * read, which names a member of its staff, is never asked (notes plan N9a2). A trainee Max coaches
-   * reads their coach as a coach's client does, and stays the house's trainee (N9c5b). The profile is asked
-   * again on each visit through the space's shared read (T3), so Max starting or ending is never missed;
-   * `fresh` marks Try again after it failed.
+   * The client's own profile first: for a self-directed trainee the coach's read, which names a member of
+   * TB Gym's staff, is never asked (notes plan N9a2). A trainee Max coaches reads their coach as a coach's
+   * client does, and stays the house's trainee (N9c5b). The profile is asked again on each visit through the
+   * space's shared read (T3), so Max starting or ending is never missed; `fresh` marks Try again after it
+   * failed.
    */
   private async loadCoach(fresh = false): Promise<void> {
     return this.scope.run('coach', async (owner) => {

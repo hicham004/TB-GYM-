@@ -4263,8 +4263,9 @@ each is the owner's to overturn.
 - Sell Pro+ at least a week longer than the longest block (D2). The app warns when an offer does not.
 - In Plans you sell, rename the house's Pro+ plan "Pro" (CX03a; Q3). The screens name the tier Pro from one source,
   but a plan's own name is data staff type, which the app never renames.
-- In the house's Settings, name the space "TB Gym" and upload its logo: data only. "Self-directed · TB Gym
-  coaching space" then reads "Self-directed · TB Gym".
+- In the house's Settings, name the space "TB Gym" and upload its logo: data only. Since CX03b2 a trainee no longer
+  reads the space's stored name on Today, Me or Password and security (Me's card shows the logo beside the plan's
+  name, and leaving says "Leave TB Gym"); staff, the space switcher and emails still read the stored name.
 - Write what a month of Max holds before Max opens (the notes plan, line 1342). Every promise found elsewhere
   is weekly or better.
 - The lawyer: the consumer terms; the age sentence; the who-can-see sentence (D6); the closing dialog's
@@ -5053,6 +5054,38 @@ Rows add their lines here: the row, the question, what was built, the other way,
   plan's sentence (an ended plan's still says "this conversation"), and an open one or one whose plan could not be
   read says "No messages yet. Your messages show here.", not "Your coach starts the conversation." The other way:
   today's coaching words in those places. Recommendation: keep.
+- **CX03b2 · Today's header and Me's card where the row is silent.** Built: in TB Gym's own space Today draws no
+  coach's placeholder while it reads, so nothing comes and goes before the mark-free header; "Me" sits under the
+  initials for every reader there, Max and a client the house invited included, with the bell and Me lowered to
+  meet a coach's chip when one shows; Me's card reads the tier line in TB Gym's words ("Free · training with TB
+  Gym") and "Training with TB Gym" with no tier (a blocked trainee). The other way: "Me" for Free and Pro only; the
+  space's stored name on the card. Recommendation: keep.
+- **CX03b2 · the leaving and closing words, by the space that is open.** Built: Me's Close your account reads the
+  trainee's words while TB Gym's space is the one open, and the coach's client's words while a coach's space is,
+  for someone who is both; "Leave TB Gym" points to closing on Me only for someone Me lets close (every place a
+  client's, not a platform admin), and in other cases ends at "aren't affected." Stay is filled and Leave
+  permanently outlined in danger in TB Gym's space only; leaving a coach keeps its look. The other way: the
+  trainee's closing words whenever any place is TB Gym's; the pointer for everyone; the same look on both leave
+  dialogs. Recommendation: keep.
+- **CX03b2 · the player's words beyond the row's list.** Built: each box's spoken name follows the words beside
+  it in TB Gym's space ("Actual weight", "How hard", "Reps you had left"), the correction sheet's boxes say
+  "Weight" (only TB Gym's space corrects a set), and an own workout typed as "Workout" also reads "Your
+  workout", since the two can't be told apart. The other way: the coach's spoken names; the typed name kept.
+  Recommendation: keep.
+- **CX03b2 · the no-space screen's link.** Built: "Train with TB Gym" is the kit's outlined button under the
+  sentence while sign-up is Open or Full; a platform admin keeps Open platform billing beside it; with sign-up
+  Closed the sentence ends at "a new invitation." with no link. The other way: a text link inside the sentence.
+  Recommendation: keep.
+- **CX03b2 · left for later.** In TB Gym's space the player still says "Select kg or lb before saving a load.",
+  "Your coach set these loads in kg…" and the target line "RPE 8 · about 2 reps left"; the dock's plate reads
+  "Today: Workout, in progress" for an own workout nobody named (`keptDayOf` in `core/client-day`). Someone the
+  house blocked or released, or a former coach, reads the same no-space sentence, with the link to sign up
+  that the server may refuse; telling them apart needs a value from the server. Two older crowding faults at
+  200% text, from before this row: at 320px the More options grid runs 11px past the screen
+  (`.effort`'s `minmax(9rem, 1fr)` in `today-training-sets.scss`, since 6629f12; the fix is `minmax(min(9rem,
+  100%), 1fr)`), and at 360px a logged set's "60 kg × 5" crowds its Edit set button. Recommendation: the player's
+  words, the plate and the two crowding faults with CX45a; the no-space split as a small row of its own, server
+  and screen together.
 
 ## 4. Where each finding went
 
@@ -5254,6 +5287,13 @@ true for all.
 | `features/training/house-programs.html:56, 100, 120, 124`; `house-programs.models.ts:519`; `Application/TrainingApplicationService.HousePrograms.cs:474`; `StrengthApplicationService.cs:57` | "Pro+ until {day}"; "Starting a program needs Pro+. Free keeps running, with everything you logged."; "Ask for Pro+"; "Pro+ can't be asked for yet."; "Typing your max is for a program, which needs Pro+." | CX03a (Q3): "Pro until {day}"; "Starting a program needs Pro. Free stays yours, with everything you logged."; "Get Pro"; "Paying for Pro opens soon."; "Typing your max is for a program, which needs Pro." | the same: a Max trainee still holding a Pro plan reads "Pro until {day}" and Pro's refusals |
 | `features/training/house-programs.html:75` | "You're on Max, so your coach picks your program and puts it on Training." | not shown | While waiting for a coach: "You're on Max. TB Gym will give you a new coach, who picks your program." |
 | `features/account/leave-workspace.html:6-7, 29-31` | "Stop being a client of {space}. Your TB Gym account and your other coaches aren't affected."; "… can invite you back later as a new client." | "Stop training with TB Gym. Your account and any coach you have aren't affected."; "… You can sign up again later, as a new person." | the same |
+| `features/account/leave-workspace.html`, `leave-workspace.ts` (TB Gym's own space) | "Leave {space}"; "Leave {space}?"; "You lose access right away, including your history there. Your open plans and programs are closed, with no refund."; "The owner will see this. …"; Stay as text, Leave permanently filled | CX03b: "Leave TB Gym", the lede ending "To erase your details too, close your account on Me."; "Leave TB Gym?"; "You lose access right away to the workouts and records you logged here. Any paid plan ends with no refund, and so does any program you follow."; "TB Gym will see this. …"; Stay filled, Leave permanently outlined in the danger colour | the same |
+| `features/account/close-account.html` (Me, TB Gym's own space) | "Leave every coaching space and erase your details from TB Gym. …"; "You leave every coaching space you're part of, and any coach who coaches you is told you left." | CX03b: "Leave TB Gym and any coach you have, and erase your details. You can't undo this."; "You stop training with TB Gym, and any coach you have elsewhere is told you left." | the same |
+| `features/dashboard/no-space.html` | "… To join one again, ask your coach to send you a new invitation." | For everyone, CX03b: "… To join a coaching space again, ask its coach for a new invitation.", with "No coach? Train with TB Gym, free." and a Train with TB Gym link while TB Gym's sign-up is Open or Full | the same |
+| `features/dashboard/client-today.html` (header); `features/account/client-account.html` (Me's card) | TB Gym's mark with "Self-directed · {space}"; the initials alone; Me's "Self-directed" over the space's stored name | CX03b: no mark on Today; the initials over "Me" (TB Gym's own space, for everyone there); Me reads "Free · training with TB Gym", "Pro · TB Gym's programs" or "Training with TB Gym" | the coach's chip and card as today; "Me" under the initials |
+| `features/training/today-training.html`, `today-training.ts`, `correct-set-sheet.ts` (TB Gym's own space) | "Load", "Load (kg)"; "RPE (optional)", "5 to 10, in half steps"; "Reps left (optional)"; "RPE is a number from 5 to 10 …", "Reps left is a number from 0 to 5 …" | CX03b: "Weight", "Weight (kg)"; "How hard (optional)", "RPE, 5 to 10 in half steps"; "Reps you had left (optional)"; "How hard is a number from 5 to 10 in half steps, like 8 or 8.5.", "Reps you had left is a number from 0 to 5 in half steps, like 2 or 1.5." | the same |
+| `features/training/exercise-pool.models.ts`, `own-workout.models.ts` (the library, an exercise's page, the picker) | "Quadriceps", "Hamstrings", "Adductors", "Abductors" | CX03b: "Front of thighs", "Back of thighs", "Inner thighs", "Outer thighs" | the same |
+| The player's title, Today's card, Training's finished workouts, a past workout's page (a workout of one's own nobody named) | "Workout" | CX03b: "Your workout" (the server keeps storing "Workout") | the same |
 | `features/train/train.models.ts:250-254` | "You are already part of this coaching space." and two more "this coaching space" refusals | "You're already training with TB Gym."; "You were on TB Gym's team, so you can't sign up to train with it. Talk to its owner."; "TB Gym ended your place or blocked your access, so you can't sign up again by yourself. Ask TB Gym to invite you back." | not shown |
 | `Modules/Notifications/NotificationTemplates.cs:232, 195, 176, 113` | "Another member of your coaching space's team can now see your training and progress. …"; "Your coach left a note on {workout}"; "Your coach set up a new program"; "It starts once your coach has your payment." | "Someone else on TB Gym's team can now see your training and progress. …"; "TB Gym left a note on {workout}"; "TB Gym set up a new program"; "It starts once TB Gym has your payment." | as today |
 | `Modules/Tenancy/WorkspaceNoticeMailContracts.cs:94-99` (email) | "… If you think this is a mistake, contact your coach directly." | For everyone: "… contact the people who run it." | the same |

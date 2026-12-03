@@ -276,7 +276,7 @@ test('a trainee on Free sees the owner example’s marks, a PR then the heaviest
     [120, 5, 'Heaviest weight yet: 120 kg × 5', 'Heaviest weight'],
   ] as const) {
     await page
-      .getByRole('spinbutton', { name: 'Actual load', exact: true })
+      .getByRole('spinbutton', { name: 'Actual weight', exact: true })
       .first()
       .fill(String(load));
     await page

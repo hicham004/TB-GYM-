@@ -552,7 +552,7 @@
                   data-open-workout
                 >
                   <span class="history-title">
-                    <strong dir="auto">{{ item.name }}</strong>
+                    <strong dir="auto">{{ historyName(item) }}</strong>
                     <span class="history-date">
                       @if (item.plannedFor; as planned) {
                         <ng-container i18n
@@ -642,7 +642,7 @@
                   >
                     <ng-container i18n>Start from this workout</ng-container
                     ><span class="tb-visually-hidden"
-                      >: <bdi>{{ item.name }}</bdi
+                      >: <bdi>{{ historyName(item) }}</bdi
                       >, {{ item.date + 'T12:00:00' | date: 'EEE d MMM' }}</span
                     >
                   </button>

@@ -22,6 +22,7 @@ import type { BodyweightUnit } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SessionActions } from '../../core/auth/session-actions';
+import { houseTierLine, houseTierName } from '../../core/i18n/house-tier-names';
 import { tenantRoleLabel } from '../../core/i18n/role-labels';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -96,9 +97,9 @@ export class ClientAccount {
   protected readonly signingOut = signal(false);
   protected readonly coachName = signal<string | null>(null);
   /**
-   * A trainee of TB Gym's own space, who coaches themselves (CLI-026): the card names the space, never
-   * a member of its staff, and offers no Message (notes plan N9a2). A trainee Max coaches (N9c5a) is
-   * not: their card reads their coach as a coach's client's does.
+   * A trainee of TB Gym's own space, who coaches themselves (CLI-026): the card names their plan, never
+   * a member of its staff, and offers no Message (notes plan N9a2, CX03b2). A trainee Max coaches (N9c5a)
+   * is not: their card reads their coach as a coach's client's does.
    */
   protected readonly selfDirected = signal(false);
   /**
@@ -113,14 +114,26 @@ export class ClientAccount {
    * on Max, so My profile's row names no health details. Open until the profile says otherwise.
    */
   protected readonly healthStepOpen = signal(true);
-  /** The space's name as the person's own membership carries it. */
-  protected readonly spaceName = computed(
-    () =>
-      this.tenants
-        .memberships()
-        .find((membership) => membership.tenantId === this.tenants.selectedTenantId())
-        ?.tenantName ?? '',
-  );
+  /**
+   * A trainee's plan on their card, its name and line (CX03b2): "Free · training with TB Gym", "Pro · TB Gym’s
+   * programs"; with no tier named (a blocked trainee), "Training with TB Gym".
+   */
+  protected readonly traineePlan = computed(() => {
+    const tier = this.self.profile()?.houseTier;
+    return tier
+      ? $localize`:Me card, a trainee's plan|The plan's name and its line:${houseTierName(tier)}:tier: · ${houseTierLine(tier)}:line:`
+      : $localize`:Me card, a trainee with no plan named|A trainee of TB Gym's own space whose plan is not named:Training with TB Gym`;
+  });
+  /**
+   * A client of TB Gym's own space, from the open membership: closing the account then reads as leaving TB
+   * Gym (CX03b2).
+   */
+  protected readonly inHouse = computed(() => {
+    const open = this.tenants
+      .memberships()
+      .find((membership) => membership.tenantId === this.tenants.selectedTenantId());
+    return open?.isHouse === true && open.role === 'Client';
+  });
   /** Whether the server shows the coach's Founding coach badge to this client (N3b). */
   protected readonly coachFounding = signal(false);
   protected readonly foundingCoach = FOUNDING_COACH;

@@ -67,6 +67,16 @@ h1:focus {
   gap: var(--space-8);
 }
 
+// In TB Gym's own space Me carries its word under the initials: the bell lines up with the initials.
+.today-actions--house {
+  align-items: flex-start;
+}
+
+// A coach's chip there (Max, or a client the house invited) holds its face 0.25rem in: the bell and Me follow it.
+.today-actions--house:has(> .today-coach:not(.today-coach--none)) > :is(.today-bell, .today-me) {
+  margin-block-start: 0.25rem;
+}
+
 .today-coach {
   display: flex;
   align-items: center;
@@ -101,22 +111,6 @@ h1:focus {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-// A self-directed trainee's chip: "Self-directed" over TB Gym's space, each line cut short if it must;
-// a little wider than a coach's name, so "TB Gym coaching space" fits whole.
-.today-coach--self {
-  max-inline-size: 15rem;
-}
-
-.today-self {
-  display: grid;
-  line-height: 1.25;
-
-  bdi {
-    font-weight: 400;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 }
 // Waiting for a coach (N9d1b): no face, so the words stay on a phone, there on two lines.
 .today-coach--none {
@@ -162,9 +156,19 @@ h1:focus {
 }
 
 .today-me {
+  align-items: center;
   border-radius: var(--radius-8);
   display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-4);
   text-decoration: none;
+}
+
+.today-me-word {
+  color: var(--color-text-secondary);
+  font-size: var(--text-metadata-size);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--text-metadata-line-height);
 }
 
 .today-me:focus-visible {

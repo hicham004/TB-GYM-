@@ -769,7 +769,7 @@ describe('TrainingProgram', () => {
   describe('a trainee of TB Gym’s own space trains on their own (notes plan N9b3, TRN-033)', () => {
     const noProgram = () => vi.fn(() => of(programView({ program: null })));
     const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
-    /** A finished workout of one's own: no program holds it, and the server names it "Workout". */
+    /** A finished workout of one's own: no program holds it, and the server names it "Workout", read "Your workout". */
     const ownItem = (overrides: Parameters<typeof historyItem>[0] = {}) =>
       historyItem({
         workoutExecutionId: 'own-0',
@@ -891,14 +891,14 @@ describe('TrainingProgram', () => {
       );
       // Each one names its workout for a screen reader; a sighted person reads it beside it.
       expect(starts.map(textOf)).toEqual([
-        'Start from this workout: Workout, Tue 29 Sep',
+        'Start from this workout: Your workout, Tue 29 Sep',
         'Start from this workout: Upper A, Mon 28 Sep',
       ]);
       expect(starts.map((start) => textOf(start.querySelector('.tb-visually-hidden')))).toEqual([
-        ': Workout, Tue 29 Sep',
+        ': Your workout, Tue 29 Sep',
         ': Upper A, Mon 28 Sep',
       ]);
-      expect(starts[0].querySelector('.tb-visually-hidden bdi')?.textContent).toBe('Workout');
+      expect(starts[0].querySelector('.tb-visually-hidden bdi')?.textContent).toBe('Your workout');
       expect(starts[0].classList).toContain('tb-button--outlined');
 
       starts[1].click();
@@ -1096,7 +1096,9 @@ describe('TrainingProgram', () => {
       // One separator before each part after the first: none left dangling at the end.
       expect(meta.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3);
       expect(meta.querySelectorAll('.tb-visually-hidden')).toHaveLength(3);
-      expect(running.textOf(running.host.querySelector('.history-top strong'))).toBe('Workout');
+      expect(running.textOf(running.host.querySelector('.history-top strong'))).toBe(
+        'Your workout',
+      );
       TestBed.resetTestingModule();
 
       const alone = await render({
@@ -1108,6 +1110,31 @@ describe('TrainingProgram', () => {
       expect(alone.spoken(own)).toBe('12 of 12 sets, 4,250 kg lifted, Your own workout');
       expect(own.querySelector('bdi')).toBeNull();
       expect(own.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
+    });
+
+    it('reads "Your workout" for one of their own nobody named, and every other name as it is (trainee fix plan CX03b2)', async () => {
+      const { host, textOf } = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: trainee(),
+        getMyWorkoutHistory: vi.fn(() =>
+          of(
+            historyPage([
+              ownItem(),
+              ownItem({ workoutExecutionId: 'own-1', name: 'Push day' }),
+              historyItem({ name: 'Day A' }),
+              historyItem({ workoutExecutionId: 'w-s6', name: 'Workout' }),
+            ]),
+          ),
+        ),
+      });
+
+      expect([...host.querySelectorAll('.history-top strong')].map(textOf)).toEqual([
+        'Your workout',
+        'Push day',
+        'Day A',
+        // A program's session keeps its name, even "Workout".
+        'Workout',
+      ]);
     });
 
     it('leaves no separator for a program’s workout whose program has no name', async () => {

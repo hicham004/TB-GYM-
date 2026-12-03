@@ -7,6 +7,20 @@ export interface CloseAccountRefusal {
   readonly message: string | null;
 }
 
+/**
+ * Who may close their own account (CLI-027): a client in every space they belong to, never a platform admin. The
+ * server refuses anyone else; Me offers closing, and leaving TB Gym points to it (CX03b2), only to these.
+ */
+export function mayCloseAccount(
+  memberships: readonly { readonly role: string }[],
+  accountRoles: readonly string[] | undefined,
+): boolean {
+  return (
+    memberships.every((membership) => membership.role === 'Client') &&
+    !(accountRoles ?? []).includes('PlatformAdmin')
+  );
+}
+
 /** Said under the password field when nothing was typed; the server asks for it too. */
 export const PASSWORD_NEEDED = $localize`Type your password to close your account.`;
 

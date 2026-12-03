@@ -147,7 +147,13 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
 
   await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
   expect(page.url()).not.toContain('code=');
-  await expect(page.locator('.today-coach[data-self-directed]')).toBeVisible({ timeout: 30_000 });
+  // Today drawn once the trainee's profile answered: the start of a workout of their own (N9b3), and in
+  // TB Gym's own space no chip, the word Me under the initials (CX03b2).
+  await expect(page.locator('section.today-card [data-start-own]')).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator('a.today-me .today-me-word')).toHaveText('Me');
+  await expect(page.locator('.today-coach')).toHaveCount(0);
   // A new trainee is asked the first run's three quick questions on Today (T4b).
   await expect(page.getByText('What are you training for?', { exact: true })).toBeVisible();
 });

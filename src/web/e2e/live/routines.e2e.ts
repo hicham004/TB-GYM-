@@ -259,7 +259,7 @@ test('a trainee saves a finished workout as Push day, starts it from Today, and 
   // 3. Done with a set fewer: two of its three sets logged in the player, then finished as it stands.
   // Each open set has its boxes; the first open one is the set being entered.
   for (const set of [1, 2]) {
-    await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).first().fill('62.5');
+    await page.getByRole('spinbutton', { name: 'Actual weight', exact: true }).first().fill('62.5');
     await page
       .getByRole('spinbutton', { name: 'Actual repetitions', exact: true })
       .first()

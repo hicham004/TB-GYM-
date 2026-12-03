@@ -21,6 +21,8 @@ import {
   ownTrainingClosedWords,
   ownWorkoutAsPlayed,
   poolExerciseDetail,
+  poolMuscleLabel,
+  shownWorkoutName,
   startRefusalWords,
 } from './own-workout.models';
 import { trainingReadAccessLabel } from './training-read.models';
@@ -531,5 +533,56 @@ describe('a pool exercise’s line in the picker', () => {
     expect(poolExerciseDetail(poolExercise('Stretch', { equipment: 'None', muscles: [] }))).toBe(
       '',
     );
+  });
+
+  it('names a thigh in plain words (trainee fix plan CX03b2)', () => {
+    expect(
+      poolExerciseDetail(
+        poolExercise('Goblet squat', {
+          equipment: 'Kettlebell',
+          muscles: [
+            { muscle: 'Glutes', role: 'Secondary' },
+            { muscle: 'Quadriceps', role: 'Primary' },
+          ],
+        }),
+      ),
+    ).toBe('Kettlebell · Front of thighs');
+    expect(
+      poolExerciseDetail(
+        poolExercise('Romanian deadlift', {
+          muscles: [{ muscle: 'Hamstrings', role: 'Primary' }],
+        }),
+      ),
+    ).toBe('Barbell · Back of thighs');
+  });
+});
+
+describe('a muscle as TB Gym’s exercise library names it (trainee fix plan CX03b2)', () => {
+  it('names the four thighs in plain words', () => {
+    expect(poolMuscleLabel('Quadriceps')).toBe('Front of thighs');
+    expect(poolMuscleLabel('Hamstrings')).toBe('Back of thighs');
+    expect(poolMuscleLabel('Adductors')).toBe('Inner thighs');
+    expect(poolMuscleLabel('Abductors')).toBe('Outer thighs');
+  });
+
+  it('keeps every other muscle’s name', () => {
+    expect(poolMuscleLabel('Glutes')).toBe('Glutes');
+    expect(poolMuscleLabel('Chest')).toBe('Chest');
+    expect(poolMuscleLabel('FullBody')).toBe('Full body');
+  });
+});
+
+describe('a workout’s name as a trainee reads it (trainee fix plan CX03b2)', () => {
+  it('reads "Your workout" for a workout of one’s own nobody named', () => {
+    expect(shownWorkoutName('Workout', true)).toBe('Your workout');
+  });
+
+  it('keeps a name given to a workout of one’s own', () => {
+    expect(shownWorkoutName('Push', true)).toBe('Push');
+  });
+
+  it('keeps a program session’s name, even "Workout"', () => {
+    expect(shownWorkoutName('Workout', false)).toBe('Workout');
+    expect(shownWorkoutName('Day A', false)).toBe('Day A');
   });
 });

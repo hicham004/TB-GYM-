@@ -134,7 +134,9 @@ describe('Dashboard', () => {
 
     expect(host.querySelector('[data-no-workspace]')).not.toBeNull();
     expect(text(fixture)).toContain('You are not part of a coaching space right now');
-    expect(text(fixture)).toContain('ask your coach to send you a new invitation');
+    expect(text(fixture)).toContain(
+      'To join a coaching space again, ask its coach for a new invitation.',
+    );
     expect(text(fixture)).not.toContain('No role here yet');
     expect(host.querySelector('[data-trainee-waiting]')).toBeNull();
   });
@@ -166,6 +168,59 @@ describe('Dashboard', () => {
     const { host } = await render([], null);
 
     expect(host.querySelector('app-empty-state a')).toBeNull();
+  });
+
+  describe('with no space, the way to TB Gym (CX03b2)', () => {
+    const FIRST =
+      'Your TB Gym account still works, but it is not linked to any coaching space. This happens after you leave, or when your coaching ends. To join a coaching space again, ask its coach for a new invitation.';
+    const description = (host: HTMLElement) =>
+      (host.querySelector('[data-no-workspace] p')?.textContent ?? '').trim();
+    const links = (host: HTMLElement) =>
+      [...host.querySelectorAll<HTMLAnchorElement>('app-empty-state a')].map((link) => ({
+        text: link.textContent?.trim(),
+        href: link.getAttribute('href'),
+      }));
+
+    it('offers Train with TB Gym, as a kit link, while its sign-up is open or full', async () => {
+      for (const status of ['Open', 'Full'] as const) {
+        const { host } = await render([], null, [], { status: { ...CLOSED_SIGN_UP, status } });
+
+        expect(description(host)).toBe(`${FIRST} No coach? Train with TB Gym, free.`);
+        expect(links(host)).toEqual([{ text: 'Train with TB Gym', href: '/train' }]);
+        const link = host.querySelector<HTMLAnchorElement>('app-empty-state a[href="/train"]');
+        expect(link?.classList).toContain('tb-button');
+        expect(link?.classList).toContain('tb-button--outlined');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('names only a coach’s invitation while its sign-up is closed, or its read failed', async () => {
+      for (const status of [CLOSED_SIGN_UP, 'fails'] as const) {
+        const { host } = await render([], null, [], { status });
+
+        expect(host.querySelector('[data-no-workspace]')).not.toBeNull();
+        expect(description(host)).toBe(FIRST);
+        expect(host.textContent).not.toContain('No coach?');
+        expect(host.querySelector('a[href="/train"]')).toBeNull();
+        // Nothing is projected, so the kit hides its empty action row.
+        expect(host.querySelector('app-empty-state .action')?.children).toHaveLength(0);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('gives a platform admin both links, in one row that wraps', async () => {
+      const { host } = await render([], null, ['PlatformAdmin'], {
+        status: { ...CLOSED_SIGN_UP, status: 'Open' },
+      });
+
+      expect(links(host)).toEqual([
+        { text: 'Train with TB Gym', href: '/train' },
+        { text: 'Open platform billing', href: '/admin/billing' },
+      ]);
+      const row = host.querySelectorAll('app-empty-state .action > [empty-state-action]');
+      expect(row).toHaveLength(1);
+      expect(row[0].querySelectorAll('a.tb-button')).toHaveLength(2);
+    });
   });
 
   describe('with no space, TB Gym’s sign-up (T1b)', () => {

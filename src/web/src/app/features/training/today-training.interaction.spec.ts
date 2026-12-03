@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import type { TenantMembership } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import type {
@@ -128,6 +129,22 @@ function saved(overrides: Partial<WorkoutSetSaveView> = {}): WorkoutSetSaveView 
   };
 }
 
+/** A coach's own space, the one every test here opens unless it says otherwise. */
+const COACHS_SPACE: TenantMembership = {
+  tenantId: 'tenant-1',
+  tenantName: 'Atlas Performance',
+  tenantSlug: 'atlas-performance',
+  role: 'Client',
+};
+/** TB Gym's own space, whose player reads a set in plain words (trainee fix plan CX03b2). */
+const HOUSE: TenantMembership = {
+  tenantId: 'tenant-1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
+
 /**
  * The account's kg or lb as `AccountWeightUnit` reads it (T4b): the unit once the person chose it, else
  * none. `adopt` stands for saving a first pick as the account's, which that service decides on its own.
@@ -141,6 +158,7 @@ async function render(
   today: ClientTrainingDayResult = day(),
   tenant = signal<string | null>('tenant-1'),
   units = accountUnit(),
+  membership: TenantMembership = COACHS_SPACE,
 ) {
   await TestBed.configureTestingModule({
     imports: [TodayTraining],
@@ -183,7 +201,10 @@ async function render(
         },
       },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
-      { provide: TenantStore, useValue: { selectedTenantId: tenant } },
+      {
+        provide: TenantStore,
+        useValue: { selectedTenantId: tenant, selectedMembership: signal(membership) },
+      },
       { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
       { provide: AccountWeightUnit, useValue: units },
     ],
@@ -2144,6 +2165,97 @@ describe('TodayTraining, the audit’s player fixes', () => {
     });
   });
 
+  describe('a set’s words (trainee fix plan CX03b2)', () => {
+    /** The words a set's column head shows, Set to Reps. */
+    const heads = (host: HTMLElement) =>
+      Array.from(query(host, '.set-head').querySelectorAll('span'), textOf).filter(Boolean);
+    /** The hint a box names as its description. */
+    const hintOf = (host: HTMLElement, box: HTMLInputElement) =>
+      textOf(query(host, `#${box.getAttribute('aria-describedby')}`));
+
+    it('keeps a coach’s words for a coach’s client: Load, RPE and Reps left', async () => {
+      const { fixture, host, api } = await render();
+
+      expect(heads(host)).toEqual(['Set', 'Last time', 'Load', 'Reps']);
+      expect(field(host, 'Load (kg)')).toBe(field(host, 'Actual load'));
+      await toggleFold(fixture, host, 'More options');
+      const rpe = field(host, 'RPE (optional)');
+      const rir = field(host, 'Reps left (optional)');
+      expect(rpe).toBe(field(host, 'Actual RPE'));
+      expect(rir).toBe(field(host, 'Actual reps left'));
+      expect(hintOf(host, rpe)).toBe('5 to 10, in half steps');
+      expect(hintOf(host, rir)).toBe('0 to 5, in half steps');
+      expect(host.textContent).not.toContain('How hard');
+
+      fill(host, 'Actual RPE', '8.3');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(textOf(query(host, '#training-error-summary'))).toBe(
+        'RPE is a number from 5 to 10 in half steps, like 8 or 8.5.',
+      );
+      fill(host, 'Actual reps left', '6');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(textOf(query(host, '#training-error-summary'))).toBe(
+        'Reps left is a number from 0 to 5 in half steps, like 2 or 1.5.',
+      );
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+    });
+
+    it('reads plain words in TB Gym’s own space, the same program set: Weight, How hard and Reps you had left', async () => {
+      const { fixture, host, api } = await render(
+        // A trainee of the house on one of TB Gym's programs (T3b).
+        { getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))) },
+        day(),
+        signal<string | null>('tenant-1'),
+        accountUnit(),
+        HOUSE,
+      );
+
+      expect(heads(host)).toEqual(['Set', 'Last time', 'Weight', 'Reps']);
+      expect(field(host, 'Weight (kg)')).toBe(field(host, 'Actual weight'));
+      await toggleFold(fixture, host, 'More options');
+      const rpe = field(host, 'How hard (optional)');
+      const rir = field(host, 'Reps you had left (optional)');
+      // Each box's name holds the words beside it (label in name).
+      expect(rpe).toBe(field(host, 'How hard'));
+      expect(rir).toBe(field(host, 'Reps you had left'));
+      expect(hintOf(host, rpe)).toBe('RPE, 5 to 10 in half steps');
+      expect(hintOf(host, rir)).toBe('0 to 5, in half steps');
+      expect(
+        host.querySelector('[aria-label="Actual load"], [aria-label="Actual RPE"]'),
+      ).toBeNull();
+
+      fill(host, 'How hard', '8.3');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(textOf(query(host, '#training-error-summary'))).toBe(
+        'How hard is a number from 5 to 10 in half steps, like 8 or 8.5.',
+      );
+      fill(host, 'Reps you had left', '6');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(textOf(query(host, '#training-error-summary'))).toBe(
+        'Reps you had left is a number from 0 to 5 in half steps, like 2 or 1.5.',
+      );
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+
+      fill(host, 'Reps you had left', '1.5');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({ rpe: null, rir: 1.5 }),
+      );
+    });
+  });
+
   it('calls the summary’s volume what was lifted, as Training does (CLIENT-5)', async () => {
     const { fixture, host } = await render({
       completeMyWorkout: finishedWith({
@@ -3406,7 +3518,13 @@ describe('TodayTraining on every phone (trainee fix plan T5b)', () => {
             },
           },
           { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
-          { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+          {
+            provide: TenantStore,
+            useValue: {
+              selectedTenantId: signal('tenant-1'),
+              selectedMembership: signal(COACHS_SPACE),
+            },
+          },
           { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
           { provide: AccountWeightUnit, useValue: accountUnit() },
         ],
@@ -3688,7 +3806,13 @@ describe('TodayTraining and a rest that outlives it', () => {
           },
         },
         { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
-        { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+        {
+          provide: TenantStore,
+          useValue: {
+            selectedTenantId: signal('tenant-1'),
+            selectedMembership: signal(COACHS_SPACE),
+          },
+        },
         { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
         { provide: AccountWeightUnit, useValue: accountUnit() },
       ],

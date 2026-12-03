@@ -605,6 +605,11 @@ interface TraineeToday {
   /** The training card's heading once it is drawn; the offer to start a workout by default. */
   readonly heading?: string;
   /**
+   * The card carries on a workout of one's own: headed "Your workout" as the start card is (CX03b2), so the
+   * wait is for its heading's link to the player, which only this card has.
+   */
+  readonly carryOn?: boolean;
+  /**
    * Max coaches them (notes plan N9c5b): Training, Nutrition, Check-ins and Messaging are in their plan,
    * their profile says Max coaches them, and their coach's read names the house's Coach, or answers 404
    * while they wait for one.
@@ -711,9 +716,9 @@ async function openTraineeToday(
   });
   await page.goto('/');
   await expect(page.locator('app-client-tabs')).toBeVisible();
-  await expect(page.locator('#today-training-heading')).toHaveText(
-    options.heading ?? 'Your workout',
-  );
+  const heading = page.locator('#today-training-heading');
+  if (options.carryOn) await expect(heading.locator('a.today-open')).toHaveText('Your workout');
+  else await expect(heading).toHaveText(options.heading ?? 'Your workout');
   await expect(page.locator('.row-skeleton')).toHaveCount(0);
   await waitForFonts(page);
   return coachReads;
@@ -723,31 +728,32 @@ for (const [width, height] of [
   [390, 844],
   [1440, 900],
 ] as const) {
-  test(`at ${width}px a self-directed trainee’s Today shows TB Gym’s space where a coach would be, never asks for a coach, and offers no Messages`, async ({
+  test(`at ${width}px a self-directed trainee’s Today heads the page with the bell and Me alone, never asks for a coach, and offers no Messages`, async ({
     page,
   }) => {
     const coachReads = await openTraineeToday(page, width, height);
 
-    const chip = page.locator('.today-coach[data-self-directed]');
-    await expect(chip.locator('app-avatar')).toHaveText('TB');
-    await expect(chip.locator('.tb-visually-hidden')).toHaveText(
-      'Self-directed · TB Gym coaching space',
+    // No chip and no mark: nobody stands where a coach would (CX03b2).
+    await expect(page.locator('.today-coach')).toHaveCount(0);
+    await expect(page.locator('.today-header')).not.toContainText('Self-directed');
+    await expect(page.locator('.today-header')).not.toContainText('TB Gym coaching space');
+    await expect(page.locator('.today-actions app-avatar')).toHaveCount(1);
+    // In TB Gym's own space the initials carry the word Me, and the link's name starts with it.
+    const me = page.getByRole('link', { name: 'Me: Maya Rahman', exact: true });
+    await expect(me).toHaveAttribute('href', '/me');
+    await expect(me.locator('app-avatar')).toHaveText('MR');
+    const word = me.locator('.today-me-word');
+    await expect(word).toBeVisible();
+    await expect(word).toHaveText('Me');
+    await expect(word).toHaveAttribute('aria-hidden', 'true');
+    const avatarBox = (await me.locator('app-avatar').boundingBox())!;
+    const wordBox = (await word.boundingBox())!;
+    expect(wordBox.y, 'Me sits under the initials').toBeGreaterThanOrEqual(
+      avatarBox.y + avatarBox.height - 1,
     );
-    // On a phone the chip is the mark alone, as a coach's is; wider, its two lines show.
-    const lines = chip.locator('.today-self');
-    if (width === 390) {
-      await expect(lines).toBeHidden();
-    } else {
-      await expect(lines.locator('span')).toHaveText('Self-directed');
-      await expect(lines.locator('bdi')).toHaveText('TB Gym coaching space');
-      // An ellipsis keeps the whole name in the text but cuts what is seen; the chip's width keeps it whole.
-      const name = await lines
-        .locator('bdi')
-        .evaluate((bdi) => ({ seen: bdi.clientWidth, whole: bdi.scrollWidth }));
-      expect(name.seen, 'the space’s name takes no room').toBeGreaterThan(0);
-      expect(name.whole, 'the space’s name is cut short').toBeLessThanOrEqual(name.seen + 1);
-    }
-    await expect(page.locator('.today-coach:not([data-self-directed])')).toHaveCount(0);
+    // The bell lines up with the initials, not with the initials and the word.
+    const bellBox = (await page.locator('.today-bell').boundingBox())!;
+    expect(Math.abs(bellBox.y - avatarBox.y)).toBeLessThanOrEqual(1);
     // With Training open and nothing in progress, the card offers a workout of their own (notes plan N9b3).
     await expect(page.locator('p[data-self-directed]')).toHaveText(
       'Pick exercises from TB Gym’s exercise library and log each set as you go.',
@@ -779,7 +785,44 @@ test('a coach’s client with nothing assigned still reads that their coach will
   await expect(page.locator('.today-coach .tb-visually-hidden')).toHaveText('Coached by');
   // A coach's client is never offered a workout of their own (notes plan N9b3).
   await expect(page.locator('[data-start-own]')).toHaveCount(0);
+  // A coach's space: the initials alone, with no word under them (CX03b2).
+  await expect(page.getByRole('link', { name: 'Me: Maya Rahman', exact: true })).toBeVisible();
+  await expect(page.locator('a.today-me .today-me-word')).toHaveCount(0);
 });
+
+// Trainee fix plan CX03b2: the word under the initials makes the header taller, never wider.
+for (const width of [320, 360] as const) {
+  test(`at ${width}px with 200% text a trainee’s Me keeps its word under the initials, inside the header`, async ({
+    page,
+  }) => {
+    await openTraineeToday(page, width, 780);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const me = page.locator('a.today-me');
+    const word = me.locator('.today-me-word');
+    await expect(word).toBeVisible();
+    const actions = (await page.locator('.today-actions').boundingBox())!;
+    const avatar = (await me.locator('app-avatar').boundingBox())!;
+    const box = (await word.boundingBox())!;
+    expect(box.y, 'Me sits under the initials').toBeGreaterThanOrEqual(
+      avatar.y + avatar.height - 1,
+    );
+    expect(box.x, 'Me starts inside the header’s actions').toBeGreaterThanOrEqual(actions.x - 1);
+    expect(box.x + box.width, 'Me ends inside the header’s actions').toBeLessThanOrEqual(
+      actions.x + actions.width + 1,
+    );
+    expect(box.y + box.height, 'Me ends inside the header’s actions').toBeLessThanOrEqual(
+      actions.y + actions.height + 1,
+    );
+    expect(
+      await pastTheEdgeOf(page, '.today-header > *, .today-actions > *, .today-me-word'),
+    ).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx03b2-today-me-200-percent-${width}.png`),
+    });
+  });
+}
 
 // Notes plan N9d1b: a coached client whose coach left waits for a new one. The coach's read answers 404,
 // Today says so where the coach's chip goes, and no link leads to a chat nobody reads.
@@ -909,7 +952,7 @@ test('Start a workout refreshes the security token, starts one and opens the pla
 
   await expect(page).toHaveURL(`/training/today?sessionId=${OWN_WORKOUT_ID}`);
   await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workout');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your workout');
   await expect(page.getByRole('heading', { name: 'No exercises yet' })).toBeVisible();
   // An empty start, after a fresh token: the first write after a sign-up would be refused without it.
   expect(sent).toEqual([{}]);
@@ -965,7 +1008,7 @@ for (const [width, height] of [
   }) => {
     await openTraineeToday(page, width, height, {
       day: () => ({ ...STATES['nothing assigned'].day, ownWorkout: ownWorkout() }),
-      heading: 'Workout',
+      carryOn: true,
     });
 
     const card = page.locator('section.today-card');
@@ -974,7 +1017,8 @@ for (const [width, height] of [
     await expect(card.locator('.summary')).toHaveText('2 exercises · 3 sets');
     // No Carry on button: the name is the card's link (UI plan R7.2c).
     await expect(card.getByRole('link', { name: 'Carry on' })).toHaveCount(0);
-    const carryOn = card.getByRole('link', { name: 'Workout', exact: true });
+    // Nobody named it: "Your workout", though the server stores "Workout" (CX03b2).
+    const carryOn = card.getByRole('link', { name: 'Your workout', exact: true });
     await expect(carryOn).toHaveAttribute('href', `/training/today?sessionId=${OWN_WORKOUT_ID}`);
     await expect(card.locator('[data-start-own]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
@@ -1005,7 +1049,7 @@ for (const [width, height] of [
         ...STATES['nothing assigned'].day,
         ownWorkout: discarded ? null : ownWorkout(),
       }),
-      heading: 'Workout',
+      carryOn: true,
       extra: {
         [`POST /api/training/me/workouts/${OWN_WORKOUT_ID}/discard`]: (route: Route) => {
           sent.push(route.request().postDataJSON());
@@ -1016,7 +1060,7 @@ for (const [width, height] of [
     });
     await page
       .locator('section.today-card')
-      .getByRole('link', { name: 'Workout', exact: true })
+      .getByRole('link', { name: 'Your workout', exact: true })
       .click();
     await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
 
@@ -1056,9 +1100,10 @@ for (const [width, height] of [
     await expect(page).toHaveURL('/');
     await expect(page.locator('app-toast-host')).toContainText('Workout discarded.');
     expect(sent).toEqual([{ version: 4 }]);
-    // Today's read no longer carries it: the card offers a start again.
-    await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
+    // Today's read no longer carries it: the card offers a start again, with no link to the player.
     await expect(page.locator('section.today-card [data-start-own]')).toBeVisible();
+    await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
+    await expect(page.locator('#today-training-heading a.today-open')).toHaveCount(0);
   });
 }
 
@@ -1087,13 +1132,13 @@ test('a workout of one’s own started on an earlier day says when, and that it 
         exercises: [],
       }),
     }),
-    heading: 'Workout',
+    carryOn: true,
   });
 
   const card = page.locator('section.today-card');
   await expect(card.locator('.today-state')).toHaveText('Started Fri 18 Sep');
   await expect(card.locator('.summary')).toHaveText('No exercises yet');
-  await expect(card.getByRole('link', { name: 'Workout', exact: true })).toHaveAttribute(
+  await expect(card.getByRole('link', { name: 'Your workout', exact: true })).toHaveAttribute(
     'href',
     `/training/today?sessionId=${OWN_WORKOUT_ID}`,
   );
@@ -1257,6 +1302,14 @@ for (const [width, height] of [
     if (width === 390) await expect(name).toBeHidden();
     else await expect(name).toBeVisible();
     await expect(page.getByText('Self-directed')).toHaveCount(0);
+    // TB Gym's own space: Me carries its word under the initials beside the coach's chip (CX03b2).
+    await expect(page.locator('a.today-me .today-me-word')).toHaveText('Me');
+    // The coach's face, the bell and the initials start at one height, as in a coach's space.
+    const faceTop = (await chip.locator('app-avatar').boundingBox())!.y;
+    const bellTop = (await page.locator('.today-bell').boundingBox())!.y;
+    const initialsTop = (await page.locator('a.today-me app-avatar').boundingBox())!.y;
+    expect(Math.abs(bellTop - faceTop), 'the bell lines up with the coach').toBeLessThanOrEqual(1);
+    expect(Math.abs(initialsTop - faceTop), 'Me lines up with the coach').toBeLessThanOrEqual(1);
 
     const card = page.locator('section.today-card');
     await expect(card).toHaveClass(/today-card--hero/);
@@ -1415,11 +1468,12 @@ test.describe('a start the server refuses', () => {
 
     await page.getByRole('button', { name: 'Start a workout' }).click();
 
-    // Today reads the day again and finds the one already running.
+    // Today reads the day again and finds the one already running: headed "Your workout" as the start card
+    // was, its heading now the link to the player (CX03b2).
     const heading = page.locator('#today-training-heading');
-    await expect(heading).toHaveText('Workout');
+    await expect(heading.locator('a.today-open')).toHaveText('Your workout');
     await expect(
-      page.locator('section.today-card').getByRole('link', { name: 'Workout', exact: true }),
+      page.locator('section.today-card').getByRole('link', { name: 'Your workout', exact: true }),
     ).toHaveAttribute('href', `/training/today?sessionId=${OWN_WORKOUT_ID}`);
     await expect(page.locator('[data-start-own]')).toHaveCount(0);
     // The card says why nothing started; focus moves to its heading, since Start is gone.
@@ -1754,7 +1808,7 @@ test('with motion, a workout of one’s own finished from the plate: the tick dr
   const running = ownWorkout();
   await openTraineeToday(page, 390, 844, {
     day: () => ({ ...STATES['nothing assigned'].day, ownWorkout: finished ? null : running }),
-    heading: 'Workout',
+    carryOn: true,
     extra: {
       [`POST /api/training/me/workouts/${OWN_WORKOUT_ID}/complete`]: (route: Route) => {
         finished = true;

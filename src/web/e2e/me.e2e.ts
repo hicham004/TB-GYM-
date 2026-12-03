@@ -1488,7 +1488,10 @@ const HOUSE = {
   isHouse: true,
 };
 
-/** Training alone, as the house gives it, and the trainee's own profile says they coach themselves. */
+/**
+ * Training alone, as the house gives it, and the trainee's own profile says they coach themselves, on Free
+ * (CX03b2: Me's card names the plan).
+ */
 const TRAINEE: Record<string, Handler> = {
   'GET /api/client-access/me': (route) =>
     json(
@@ -1501,7 +1504,7 @@ const TRAINEE: Record<string, Handler> = {
       })),
     ),
   'GET /api/client-profile/me': (route) =>
-    json(route, 200, finishedProfile({ selfDirected: true })),
+    json(route, 200, finishedProfile({ selfDirected: true, houseTier: 'Free' })),
 };
 
 test.describe('a self-directed trainee of TB Gym’s own space (notes plan N9a2)', () => {
@@ -1510,7 +1513,7 @@ test.describe('a self-directed trainee of TB Gym’s own space (notes plan N9a2)
     [1440, 900, 'system'],
     [390, 844, 'dark'],
   ] as const) {
-    test(`Me at ${width}px, ${mode}, names TB Gym’s space where a coach would be, as no link, and never asks for a coach`, async ({
+    test(`Me at ${width}px, ${mode}, names their plan where a coach would be, as no link, and never asks for a coach`, async ({
       page,
     }) => {
       const coachReads: string[] = [];
@@ -1528,17 +1531,22 @@ test.describe('a self-directed trainee of TB Gym’s own space (notes plan N9a2)
       });
 
       const card = page.locator('.hero .coach[data-self-directed]');
-      await expect(card.locator('.coach-text')).toHaveText('Self-directed · TB Gym coaching space');
+      // The plan's name and its line, in place of "Self-directed" and the space's name (CX03b2).
+      await expect(card.locator('.coach-text')).toHaveText('Free · training with TB Gym');
       // A self-directed reader's plans are Membership (CX02b); a coach's client keeps My plan.
       await expect(page.getByRole('link', { name: /^Membership/ })).toHaveAttribute(
         'href',
         '/plan',
       );
       await expect(page.getByRole('link', { name: /My plan/ })).toHaveCount(0);
-      await expect(card.locator('.coach-label')).toHaveText('Self-directed');
-      await expect(card.locator('strong')).toHaveText('TB Gym coaching space');
+      await expect(card.locator('.coach-label')).toHaveCount(0);
+      await expect(card.locator('strong[data-house-tier]')).toHaveText(
+        'Free · training with TB Gym',
+      );
+      await expect(card).not.toContainText('Self-directed');
+      await expect(card).not.toContainText('TB Gym coaching space');
       await expect(card.locator('app-avatar')).toHaveText('TB');
-      // Who at TB Gym sees what they log (D6), inside the card after the space's name.
+      // Who at TB Gym sees what they log (D6), inside the card after the plan.
       await expect(card.locator('[data-who-sees]')).toHaveText(
         'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
       );
@@ -1574,6 +1582,52 @@ test.describe('a self-directed trainee of TB Gym’s own space (notes plan N9a2)
       expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(outer.y + outer.height + 0.5);
     }
+  });
+
+  for (const [tier, line] of [
+    ['ProPlus', 'Pro · TB Gym’s programs'],
+    [null, 'Training with TB Gym'],
+  ] as const) {
+    test(`Me names ${tier ? 'Pro' : 'no plan'} on a trainee’s card as “${line}” (CX03b2)`, async ({
+      page,
+    }) => {
+      await openMe(page, {
+        memberships: [HOUSE],
+        extra: {
+          ...TRAINEE,
+          'GET /api/client-profile/me': (route) =>
+            json(route, 200, finishedProfile({ selfDirected: true, houseTier: tier })),
+        },
+      });
+
+      const card = page.locator('.hero .coach[data-self-directed]');
+      await expect(card.locator('strong[data-house-tier]')).toHaveText(line);
+      await expect(card.locator('app-avatar')).toHaveText('TB');
+      await expect(card.locator('[data-who-sees]')).toBeVisible();
+      await expect(card).not.toContainText('Pro+');
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+
+  test('Me’s Close your account says a trainee leaves TB Gym and any coach they have (CX03b2)', async ({
+    page,
+  }) => {
+    await openMe(page, { memberships: [HOUSE], extra: TRAINEE });
+
+    const close = page.getByRole('region', { name: 'Close your account' });
+    await close.scrollIntoViewIfNeeded();
+    await expect(close.locator('.close-lead')).toHaveText(
+      'Leave TB Gym and any coach you have, and erase your details. You can’t undo this.',
+    );
+    await close.getByRole('button', { name: 'Close your TB Gym account' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByText(
+        'You stop training with TB Gym, and any coach you have elsewhere is told you left.',
+      ),
+    ).toBeVisible();
+    await expect(dialog.getByText('You leave every coaching space')).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 });
 
@@ -1614,7 +1668,12 @@ const FREE_TRAINEE: Record<string, Handler> = {
     json(
       route,
       200,
-      finishedProfile({ selfDirected: true, coachedByTheHouse: false, healthStepOpen: false }),
+      finishedProfile({
+        selfDirected: true,
+        coachedByTheHouse: false,
+        healthStepOpen: false,
+        houseTier: 'Free',
+      }),
     ),
 };
 
@@ -1709,7 +1768,7 @@ test.describe('a trainee of the house whom Max coaches, on Me (notes plan N9c5b)
       await openMe(page, { width, height, memberships: [HOUSE], extra: FREE_TRAINEE });
 
       const card = page.locator('.hero .coach[data-self-directed]');
-      await expect(card.locator('.coach-text')).toHaveText('Self-directed · TB Gym coaching space');
+      await expect(card.locator('.coach-text')).toHaveText('Free · training with TB Gym');
       // A self-directed reader's plans are Membership (CX02b); a coach's client keeps My plan.
       await expect(page.getByRole('link', { name: /^Membership/ })).toHaveAttribute(
         'href',

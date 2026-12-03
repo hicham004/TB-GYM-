@@ -19,6 +19,8 @@ async function render(
     roles?: readonly Role[];
     platformAdmin?: boolean;
     close?: CloseAccountApi['close'];
+    /** Me in TB Gym's own space, as Me passes it (CX03b2). */
+    house?: boolean;
   } = {},
 ) {
   const roles = options.roles ?? ['Client'];
@@ -60,12 +62,14 @@ async function render(
 
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const fixture = TestBed.createComponent(CloseAccount);
+  if (options.house !== undefined) fixture.componentRef.setInput('house', options.house);
   await settle(fixture);
   return { fixture, host: fixture.nativeElement as HTMLElement, api, initialize, clear, navigate };
 }
 
 /** The dialog, which the CDK draws outside the page. */
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const squash = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 
 describe('CloseAccount', () => {
   afterEach(() => {
@@ -81,6 +85,59 @@ describe('CloseAccount', () => {
     expect(button?.textContent?.trim()).toBe('Close your TB Gym account');
     expect(button?.getAttribute('variant')).toBe('text');
     expect(host.textContent).toContain('You can’t undo this.');
+  });
+
+  it('says on Me that closing leaves every coaching space, wherever the person is', async () => {
+    const { fixture, host } = await render();
+
+    expect(squash(host.querySelector('.close-lead')?.textContent)).toBe(
+      'Leave every coaching space and erase your details from TB Gym. You can’t undo this.',
+    );
+    press(host, 'Close your TB Gym account');
+    await settle(fixture);
+    expect(squash(dialog()?.querySelector('.close-text')?.textContent)).toBe(
+      'You leave every coaching space you’re part of, and any coach who coaches you is told you left.',
+    );
+  });
+
+  describe('on Me in TB Gym’s own space (CX03b2)', () => {
+    it('says closing leaves TB Gym and any coach, in TB Gym’s words', async () => {
+      const { host } = await render({ house: true });
+
+      expect(squash(host.querySelector('.close-lead')?.textContent)).toBe(
+        'Leave TB Gym and any coach you have, and erase your details. You can’t undo this.',
+      );
+      expect(host.textContent).not.toContain('every coaching space');
+      // The heading and the button stay as anywhere.
+      expect(host.querySelector('h2')?.textContent?.trim()).toBe('Close your account');
+      expect(host.querySelector('[data-close-account]')?.textContent?.trim()).toBe(
+        'Close your TB Gym account',
+      );
+    });
+
+    it('changes only the dialog’s first line', async () => {
+      const { fixture, host } = await render({ house: true });
+
+      press(host, 'Close your TB Gym account');
+      await settle(fixture);
+
+      expect(dialog()?.querySelector('h2')?.textContent?.trim()).toBe('Close your TB Gym account?');
+      expect(squash(dialog()?.querySelector('.close-text')?.textContent)).toBe(
+        'You stop training with TB Gym, and any coach you have elsewhere is told you left.',
+      );
+      const text = squash(dialog()?.textContent);
+      expect(text).not.toContain('every coaching space');
+      expect(text).toContain('Erased');
+      expect(text).toContain('Kept, without your name');
+      expect(text).toContain(
+        'You can’t undo this. You can sign up again with the same email later, as a new person.',
+      );
+      expect(
+        [...(dialog()?.querySelectorAll('.tb-modal__footer button') ?? [])].map((button) =>
+          button.textContent?.trim(),
+        ),
+      ).toEqual(['Keep my account', 'Close my account']);
+    });
   });
 
   it('offers nothing to someone who owns or coaches a space, or to a platform admin', async () => {

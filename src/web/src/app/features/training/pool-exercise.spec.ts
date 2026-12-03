@@ -186,8 +186,9 @@ describe('PoolExercise, one exercise of TB Gym’s exercise library (notes plan 
       ['Equipment', 'No equipment'],
       ['Movement', 'Locomotion'],
       ['Type', 'Rehab'],
-      ['Main muscle', 'Quadriceps'],
-      ['Also works', 'Glutes, Hamstrings'],
+      // The thighs in plain words (CX03b2); Glutes keeps its name.
+      ['Main muscle', 'Front of thighs'],
+      ['Also works', 'Glutes, Back of thighs'],
     ]);
     const how = host.querySelector('section.how')!;
     expect(textOf(how.querySelector('h2'))).toBe('How to do it');

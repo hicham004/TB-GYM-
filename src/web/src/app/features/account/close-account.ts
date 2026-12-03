@@ -23,7 +23,7 @@ import { ModalFooter, modalFormId } from '../../ui/modal-footer';
 import type { ModalSurface } from '../../ui/modal-surface';
 import { PasswordReveal } from '../../ui/password-reveal';
 import { CloseAccountApi } from './close-account-api';
-import { closeAccountRefusal, PASSWORD_NEEDED } from './close-account.models';
+import { closeAccountRefusal, mayCloseAccount, PASSWORD_NEEDED } from './close-account.models';
 
 /**
  * Closing your own TB Gym account from Me (notes plan N9e, CLI-027). The last thing on the page, a
@@ -58,11 +58,14 @@ export class CloseAccount {
 
   /** Drawn as a settings panel, for Password and security; Me's quiet block otherwise. */
   readonly framed = input(false, { transform: booleanAttribute });
+  /**
+   * Me opened in TB Gym's own space (the open membership's `isHouse`): the lead and the dialog's first line
+   * say what closing leaves in TB Gym's words (trainee fix plan CX03b2). The framed panel has no space to name.
+   */
+  readonly house = input(false, { transform: booleanAttribute });
 
-  protected readonly canClose = computed(
-    () =>
-      this.tenants.memberships().every((membership) => membership.role === 'Client') &&
-      !(this.auth.user()?.roles?.includes('PlatformAdmin') ?? false),
+  protected readonly canClose = computed(() =>
+    mayCloseAccount(this.tenants.memberships(), this.auth.user()?.roles),
   );
   protected readonly password = signal('');
   protected readonly closing = signal(false);

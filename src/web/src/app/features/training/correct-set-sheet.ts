@@ -156,7 +156,8 @@ export class CorrectSet {
   protected readonly formId = modalFormId('correct-set');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly loadLabel = $localize`Load`;
+  // Only a finished workout of one's own reaches this sheet, and only TB Gym's own space has those (CX03b2).
+  protected readonly loadLabel = $localize`Weight`;
   protected readonly repsLabel = $localize`Reps`;
   protected readonly unitLabel = $localize`Unit`;
   protected readonly saveLabel = $localize`Save`;

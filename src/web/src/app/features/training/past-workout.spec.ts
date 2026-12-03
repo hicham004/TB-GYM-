@@ -328,8 +328,9 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
 
       expect(ownApi.get).toHaveBeenCalledExactlyOnceWith('own-1');
       expect(textOf(query(host, '.kicker'))).toBe('Your own workout');
+      // Nobody named it, so it reads "Your workout" while the server keeps "Workout" (CX03b2).
       const heading = query<HTMLElement>(host, 'h1');
-      expect(textOf(heading)).toBe('Workout');
+      expect(textOf(heading)).toBe('Your workout');
       expect(heading.getAttribute('dir')).toBe('auto');
       expect(textOf(query(host, '.when'))).toBe('Fri 13 Nov · 15 min');
       expect(textOf(query(host, '.exercise h2'))).toBe('Goblet squat');
@@ -343,6 +344,14 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(host.querySelector('.target')).toBeNull();
       expect(textOf(query(host, '.notes h2'))).toBe('Workout notes');
       expect(firstNote(host)).toBe('You Felt strong.');
+    });
+
+    it('reads a name given to it as it was given (trainee fix plan CX03b2)', async () => {
+      const { host } = await render({
+        get: () => of(ownDetail({ own: { ...ownDetail().own!, name: 'Push day' } })),
+      });
+
+      expect(textOf(query(host, 'h1'))).toBe('Push day');
     });
 
     it('goes back to Training, and offers Start from this workout to a trainee, which opens the player', async () => {
@@ -482,7 +491,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(textOf(query(host, '.problem'))).toBe(
         'This workout changed on another phone or tab. It’s up to date now, so try again.',
       );
-      expect(textOf(query(host, 'h1'))).toBe('Workout');
+      expect(textOf(query(host, 'h1'))).toBe('Your workout');
 
       workoutMore(host)!.click();
       await done();
@@ -555,9 +564,9 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       const sheet = dialog()!;
       expect(textOf(query(sheet, 'h2'))).toBe('Correct this set');
       expect(textOf(query(sheet, '[data-was]'))).toBe('Was 24 kg × 10.');
-      expect(field(sheet, 'Load').value).toBe('24');
+      expect(field(sheet, 'Weight').value).toBe('24');
       expect(field(sheet, 'Reps').value).toBe('10');
-      fill(sheet, 'Load', '22.5');
+      fill(sheet, 'Weight', '22.5');
       await done();
       press(sheet, 'Save');
       await done();
@@ -589,7 +598,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
         'Those are the numbers already logged. Change one, or cancel.',
       );
 
-      fill(sheet, 'Load', '');
+      fill(sheet, 'Weight', '');
       fill(sheet, 'Reps', '');
       await done();
       press(sheet, 'Save');
@@ -649,7 +658,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(ownApi.get).toHaveBeenCalledTimes(2);
       // The set as it now stands: its "Was" line and the weight left alone follow it; the reps typed stay.
       expect(textOf(query(sheet, '[data-was]'))).toBe('Was 26 kg × 10.');
-      expect(field(sheet, 'Load').value).toBe('26');
+      expect(field(sheet, 'Weight').value).toBe('26');
       expect(field(sheet, 'Reps').value).toBe('8');
       press(sheet, 'Save');
       await done();
@@ -692,7 +701,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       const { host, ownApi, settle: done } = await render({ own: { correctSet } });
       await openCorrection(host, done);
       const sheet = dialog()!;
-      fill(sheet, 'Load', '25');
+      fill(sheet, 'Weight', '25');
       await done();
       press(sheet, 'Save');
       await done();
@@ -732,7 +741,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(query<HTMLInputElement>(sheet, 'input[type="radio"][value="Pound"]').checked).toBe(
         true,
       );
-      fill(sheet, 'Load', '45');
+      fill(sheet, 'Weight', '45');
       await done();
       press(sheet, 'Save');
       await done();
@@ -759,7 +768,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
 
       await openCorrection(host, done);
       const again = dialog()!;
-      fill(again, 'Load', '');
+      fill(again, 'Weight', '');
       await done();
       press(again, 'Save');
       await done();
@@ -774,7 +783,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       const { harness, host, ownApi, settle: done } = await render();
       await openCorrection(host, done);
       const sheet = dialog()!;
-      fill(sheet, 'Load', '80');
+      fill(sheet, 'Weight', '80');
       await done();
       press(sheet, 'Cancel');
       await done();
@@ -782,7 +791,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(textOf(query(question, 'h2'))).toBe('Discard what you typed?');
       press(question, 'Keep editing');
       await done();
-      expect(field(dialog()!, 'Load').value).toBe('80');
+      expect(field(dialog()!, 'Weight').value).toBe('80');
 
       const page = harness.routeDebugElement!.componentInstance as PastWorkoutPage;
       const leaving = page.canLeave();
@@ -952,6 +961,16 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       expect(host.querySelector('.target')).toBeNull();
     });
 
+    it('keeps a session’s name, even one named "Workout" (trainee fix plan CX03b2)', async () => {
+      const detail = programDetail();
+      const { host } = await render({
+        url: '/training/workouts/execution-1',
+        get: () => of({ ...detail, program: { ...detail.program!, name: 'Workout' } }),
+      });
+
+      expect(textOf(query(host, 'h1'))).toBe('Workout');
+    });
+
     it('names TB Gym as a trainee’s note author', async () => {
       const { host } = await render({
         url: '/training/workouts/execution-1',
@@ -983,7 +1002,7 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       );
       press(host, 'Try again');
       await done();
-      expect(textOf(query(host, 'h1'))).toBe('Workout');
+      expect(textOf(query(host, 'h1'))).toBe('Your workout');
     });
 
     it('says a workout not there isn’t in the history, with the way back to Training', async () => {

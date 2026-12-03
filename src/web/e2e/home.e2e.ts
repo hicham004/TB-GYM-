@@ -1448,7 +1448,7 @@ test.describe('the homepage inside the app, at /about (notes plan N2)', () => {
       // `/` for an account with no coaching space: the plain bar is back around its page.
       await expect(page.locator('header.topbar')).toBeVisible();
       await expect(page.locator('app-empty-state')).toContainText(
-        'ask your coach to send you a new invitation',
+        'To join a coaching space again, ask its coach for a new invitation.',
       );
       await expect(page.locator('app-home-header')).toHaveCount(0);
       await expect(page.locator('meta[name="robots"]')).toHaveCount(0);

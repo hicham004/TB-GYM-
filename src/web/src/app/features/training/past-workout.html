@@ -60,7 +60,7 @@
                 <bdi dir="auto">{{ current.programName }}</bdi>
               }
             </p>
-            <h1 tabindex="-1" dir="auto">{{ current.name }}</h1>
+            <h1 tabindex="-1" dir="auto">{{ heading() }}</h1>
             @if (whenLine()) {
               <p class="when">{{ whenLine() }}</p>
             }

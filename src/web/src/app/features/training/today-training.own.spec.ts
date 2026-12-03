@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { config, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import type { TenantMembership } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import type {
@@ -59,6 +60,15 @@ import { OwnExerciseApi } from './own-exercise-api';
 import { OwnWorkoutApi } from './own-workout-api';
 import { RestClock } from './rest-clock';
 import { TodayTraining } from './today-training';
+
+/** TB Gym's own space, the only one with workouts of one's own: the player's words are plain there (CX03b2). */
+const HOUSE: TenantMembership = {
+  tenantId: 'house',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
 
 /** Goblet squat last time, on Tue 10 Nov: 24 kg × 10, then 24 kg × 8. */
 const LAST_TIME: PreviousExercisePerformanceView = {
@@ -261,7 +271,13 @@ async function render(options: Options = {}) {
       { provide: OwnExerciseApi, useValue: ownExercises },
       { provide: LIBRARY_SEARCH_PAUSE, useValue: 0 },
       { provide: CsrfService, useValue: { refresh } },
-      { provide: TenantStore, useValue: { selectedTenantId: tenant } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: tenant,
+          selectedMembership: signal<TenantMembership | undefined>(HOUSE),
+        },
+      },
       { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
       { provide: AccountWeightUnit, useValue: units },
       ...(options.route
@@ -331,7 +347,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
     const { fixture, host, api } = await render();
 
     expect(eyebrow(host)).toBe('YOUR OWN WORKOUT');
-    expect(textOf(query(host, '.player-top h1'))).toBe('Workout');
+    expect(textOf(query(host, '.player-top h1'))).toBe('Your workout');
     expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Goblet squat']);
     expect(textOf(query(host, '.previous-performance span'))).toBe('Last time · 10 Nov');
     expect(textOf(query(host, '.previous-performance strong'))).toBe('24 kg × 10');
@@ -340,7 +356,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
     // Nothing is prescribed: no target line, and the set starts at last time's numbers (TRN-029).
     expect(host.querySelector('.prescription')).toBeNull();
     expect(host.textContent).not.toContain('Target:');
-    expect(field(card, 'Actual load').value).toBe('24');
+    expect(field(card, 'Actual weight').value).toBe('24');
     expect(field(card, 'Actual repetitions').value).toBe('10');
     expect(field(host, 'kg').checked).toBe(true);
 
@@ -369,7 +385,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       today: ownDay(gobletWorkout(), [program]),
       upcoming: { hasAssignedProgram: true, hasVisibleSessions: true },
     });
-    expect(textOf(query(host, '.player-top h1'))).toBe('Workout');
+    expect(textOf(query(host, '.player-top h1'))).toBe('Your workout');
 
     const chooser = button(host, 'Choose workout');
     chooser.click();
@@ -380,7 +396,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         textOf(item.querySelector('.item-hint')),
       ]),
     ).toEqual([
-      ['Workout', 'Your own · in progress'],
+      ['Your workout', 'Your own · in progress'],
       ['Lower A', 'Today · in progress'],
     ]);
     expect(menuChoices(chooser)[0].getAttribute('aria-current')).toBe('true');
@@ -396,6 +412,91 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
     await settle(fixture);
     expect(eyebrow(host)).toBe('YOUR OWN WORKOUT');
     expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Goblet squat']);
+  });
+
+  it('names one nobody named “Your workout” on its title, its region and its choice, and a program’s session named Workout as it is (CX03b2)', async () => {
+    const program: ClientWorkoutView = {
+      sessionId: 'session-1',
+      mesocycleId: 'mesocycle-1',
+      workoutExecutionId: 'execution-1',
+      name: 'Workout',
+      coachNotes: null,
+      status: 'InProgress',
+      exercises: [],
+      notes: [],
+      executionVersion: 3,
+    };
+    const { fixture, host } = await render({
+      today: ownDay(gobletWorkout(), [program]),
+      upcoming: { hasAssignedProgram: true, hasVisibleSessions: true },
+    });
+    expect(textOf(query(host, '.player-top h1'))).toBe('Your workout');
+    expect(query(host, 'article.workout').getAttribute('aria-label')).toBe('Your workout');
+
+    const chooser = button(host, 'Choose workout');
+    chooser.click();
+    await settle(fixture);
+    expect(menuChoices(chooser).map((item) => textOf(item.querySelector('.item-title')))).toEqual([
+      'Your workout',
+      'Workout',
+    ]);
+
+    // A program's session keeps the name its program gave it.
+    menuChoices(chooser)[1].click();
+    await settle(fixture);
+    expect(eyebrow(host)).toBe('YOUR WORKOUT');
+    expect(textOf(query(host, '.player-top h1'))).toBe('Workout');
+    expect(query(host, 'article.workout').getAttribute('aria-label')).toBe('Workout');
+  });
+
+  describe('a set’s words in TB Gym’s own space (trainee fix plan CX03b2)', () => {
+    /** The hint a box names as its description. */
+    const hintOf = (host: HTMLElement, box: HTMLInputElement) =>
+      textOf(query(host, `#${box.getAttribute('aria-describedby')}`));
+
+    it('reads Weight, How hard and Reps you had left, each box named by the words beside it', async () => {
+      const { fixture, host } = await render();
+
+      expect(
+        Array.from(query(host, '.set-head').querySelectorAll('span'), textOf).filter(Boolean),
+      ).toEqual(['Set', 'Last time', 'Weight', 'Reps']);
+      const [card] = setCards(host);
+      expect(field(card, 'Weight (kg)')).toBe(field(card, 'Actual weight'));
+      await toggleFold(fixture, card, 'More options');
+      const rpe = field(card, 'How hard (optional)');
+      const rir = field(card, 'Reps you had left (optional)');
+      expect(rpe).toBe(field(card, 'How hard'));
+      expect(rir).toBe(field(card, 'Reps you had left'));
+      expect(hintOf(host, rpe)).toBe('RPE, 5 to 10 in half steps');
+      expect(hintOf(host, rir)).toBe('0 to 5, in half steps');
+      expect(host.textContent).not.toContain('RPE (optional)');
+      expect(host.textContent).not.toContain('Reps left (optional)');
+    });
+
+    it('says each effort’s range in the same words before the save, and sends nothing outside it', async () => {
+      const { fixture, host, api } = await render();
+      const [card] = setCards(host);
+      fill(card, 'Actual weight', '24');
+      fill(card, 'Actual repetitions', '10');
+      await toggleFold(fixture, card, 'More options');
+      fill(card, 'How hard', '8.3');
+      await settle(fixture);
+      expect(field(card, 'How hard').getAttribute('aria-invalid')).toBe('true');
+      press(card, 'Log set');
+      await settle(fixture);
+      expect(errorLine(host)).toBe(
+        'How hard is a number from 5 to 10 in half steps, like 8 or 8.5.',
+      );
+
+      fill(card, 'Reps you had left', '6');
+      await settle(fixture);
+      press(card, 'Log set');
+      await settle(fixture);
+      expect(errorLine(host)).toBe(
+        'Reps you had left is a number from 0 to 5 in half steps, like 2 or 1.5.',
+      );
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+    });
   });
 
   describe('its exercises', () => {
@@ -1132,7 +1233,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(field(host, 'lb').checked).toBe(false);
       const [typed] = setCards(host);
       expect(textOf(query(typed, '.set-previous'))).toBe('Last time —');
-      fill(typed, 'Load', '60');
+      fill(typed, 'Weight', '60');
       fill(typed, 'Actual repetitions', '8');
       await settle(fixture);
 
@@ -1148,14 +1249,14 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(field(host, 'kg').checked).toBe(true);
       expect(field(host, 'lb').checked).toBe(false);
       const [goblet] = setCards(host);
-      expect(field(goblet, 'Load (kg)').value).toBe('24');
+      expect(field(goblet, 'Weight (kg)').value).toBe('24');
       expect(field(goblet, 'Actual repetitions').value).toBe('10');
 
       // The load typed before any unit was shown keeps its number, in the unit now shown.
       press(host, 'Previous exercise');
       await settle(fixture);
       const [bench] = setCards(host);
-      expect(field(bench, 'Load (kg)').value).toBe('60');
+      expect(field(bench, 'Weight (kg)').value).toBe('60');
       press(bench, 'Log set');
       await settle(fixture);
 
@@ -1207,7 +1308,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       // Goblet squat, first, was last done in kg: the workout is in kg.
       expect(field(host, 'kg').checked).toBe(true);
-      expect(field(setCards(host)[0], 'Load (kg)').value).toBe('24');
+      expect(field(setCards(host)[0], 'Weight (kg)').value).toBe('24');
 
       press(host, 'Next exercise →');
       await settle(fixture);
@@ -1217,10 +1318,10 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       const [set] = setCards(host);
       // Last time stays in the unit it was lifted in; its number is never shown as kg.
       expect(textOf(query(set, '.set-previous'))).toBe('Last time 30 lb × 12');
-      expect(field(set, 'Load (kg)').value).toBe('');
+      expect(field(set, 'Weight (kg)').value).toBe('');
       expect(field(set, 'Actual repetitions').value).toBe('12');
 
-      fill(set, 'Load (kg)', '14');
+      fill(set, 'Weight (kg)', '14');
       await settle(fixture);
       press(set, 'Log set');
       await settle(fixture);
@@ -1264,7 +1365,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(field(host, 'lb').checked).toBe(false);
       const [bench] = setCards(host);
       expect(textOf(query(bench, '.set-previous'))).toBe('Last time —');
-      fill(bench, 'Load (kg)', '60');
+      fill(bench, 'Weight (kg)', '60');
       fill(bench, 'Actual repetitions', '8');
       await settle(fixture);
       press(bench, 'Log set');
@@ -1295,7 +1396,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       expect(field(host, 'lb').checked).toBe(true);
       expect(field(host, 'kg').checked).toBe(false);
-      expect(field(setCards(host)[0], 'Load (lb)').value).toBe('50');
+      expect(field(setCards(host)[0], 'Weight (lb)').value).toBe('50');
     });
 
     it('moves from the account’s kg to lb when an exercise last done in lb is added', async () => {
@@ -1331,12 +1432,12 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Goblet squat']);
       expect(field(host, 'lb').checked).toBe(true);
       expect(field(host, 'kg').checked).toBe(false);
-      expect(field(setCards(host)[0], 'Load (lb)').value).toBe('50');
+      expect(field(setCards(host)[0], 'Weight (lb)').value).toBe('50');
 
       // The whole workout is in lb now, nothing converted.
       press(host, 'Previous exercise');
       await settle(fixture);
-      expect(field(setCards(host)[0], 'Load (lb)').value).toBe('');
+      expect(field(setCards(host)[0], 'Weight (lb)').value).toBe('');
     });
   });
 
@@ -1837,6 +1938,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
     it('asks the workout’s name in Finish workout? while the house keeps routines, and finishes it under that name', async () => {
       const { fixture, host, api } = await render({ own: routinesOn() });
+      // Its title reads "Your workout" (CX03b2), while the box still compares the stored "Workout".
+      expect(textOf(query(host, '.player-top h1'))).toBe('Your workout');
 
       press(host, 'Finish workout');
       await settle(fixture);
@@ -1858,6 +1961,13 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         name: 'Push day',
       });
       expect(textOf(query(host, '.finish-summary p[dir="auto"]'))).toBe('Push day');
+    });
+
+    it('shows a routine’s name as it is on the title and the region (CX03b2)', async () => {
+      const { host } = await render({ today: fromPushDay([ownSetView()]), own: routinesOn() });
+
+      expect(textOf(query(host, '.player-top h1'))).toBe('Push day');
+      expect(query(host, 'article.workout').getAttribute('aria-label')).toBe('Push day');
     });
 
     it('keeps the workout’s name when the box is left as it was, and Keep training finishes nothing', async () => {
@@ -2544,7 +2654,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         expect(textOf(query(second, '.set-previous'))).toBe('Same as set 1');
         expect(query(second, '.set-previous').classList).toContain('set-copied');
         expect(field(second, 'Actual repetitions').value).toBe('8');
-        expect(field(second, 'Actual load').value).toBe('60');
+        expect(field(second, 'Actual weight').value).toBe('60');
         // The set logged above keeps its own line.
         expect(textOf(query(first, '.set-previous'))).toBe('Last time —');
 
@@ -2576,7 +2686,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
           api: { recordMyTrainingSet },
         });
         const [first] = setCards(host);
-        fill(first, 'Actual load', '20');
+        fill(first, 'Actual weight', '20');
         fill(first, 'Actual repetitions', '10');
         await settle(fixture);
 
@@ -2599,7 +2709,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         // The set below picks the logged one up, in pounds, and logs with no question.
         const second = setCards(host)[1];
         expect(textOf(query(second, '.set-previous'))).toBe('Same as set 1');
-        expect(field(second, 'Actual load').value).toBe('20');
+        expect(field(second, 'Actual weight').value).toBe('20');
         press(second, 'Log set');
         await settle(fixture);
         expect(dialog()).toBeNull();
@@ -2632,7 +2742,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
           accountUnit: 'Kilogram',
         });
         const [first, , third] = setCards(host);
-        fill(first, 'Actual load', '60');
+        fill(first, 'Actual weight', '60');
         fill(first, 'Actual repetitions', '8');
         fill(third, 'Actual repetitions', '5');
         await settle(fixture);
@@ -2650,9 +2760,9 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         const [, second, typed] = setCards(host);
         expect(textOf(query(second, '.set-previous'))).toBe('Same as set 1');
         expect(field(second, 'Actual repetitions').value).toBe('8');
-        expect(field(second, 'Actual load').value).toBe('60');
+        expect(field(second, 'Actual weight').value).toBe('60');
         expect(field(typed, 'Actual repetitions').value).toBe('5');
-        expect(field(typed, 'Actual load').value).toBe('');
+        expect(field(typed, 'Actual weight').value).toBe('');
         expect(textOf(query(typed, '.set-previous'))).toBe('Last time —');
       });
 
@@ -2662,7 +2772,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         });
         const [card] = setCards(host);
         expect(field(card, 'Actual repetitions').value).toBe('');
-        expect(field(card, 'Actual load').value).toBe('');
+        expect(field(card, 'Actual weight').value).toBe('');
 
         press(card, 'Log set');
         await settle(fixture);
@@ -2711,7 +2821,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
           accountUnit: 'Kilogram',
         });
         const [card] = setCards(host);
-        fill(card, 'Actual load', '20');
+        fill(card, 'Actual weight', '20');
         await settle(fixture);
 
         press(card, 'Log set');
@@ -2745,8 +2855,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
           api: { recordMyTrainingSet },
         });
         const [card] = setCards(host);
-        expect(field(card, 'Actual load').value).toBe('');
-        fill(card, 'Actual load', '800');
+        expect(field(card, 'Actual weight').value).toBe('');
+        fill(card, 'Actual weight', '800');
         fill(card, 'Actual repetitions', '5');
         await settle(fixture);
 
@@ -2774,8 +2884,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
           today: ownDay(gobletWorkout({ exercises: [squat80()] })),
         });
         const [card] = setCards(host);
-        expect(field(card, 'Actual load').value).toBe('80');
-        fill(card, 'Actual load', '800');
+        expect(field(card, 'Actual weight').value).toBe('80');
+        fill(card, 'Actual weight', '800');
         await settle(fixture);
 
         press(card, 'Log set');
@@ -2831,7 +2941,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
           api: { recordMyTrainingSet },
           own: { addSet },
         });
-        fill(setCards(host)[0], 'Actual load', '800');
+        fill(setCards(host)[0], 'Actual weight', '800');
         await settle(fixture);
         press(setCards(host)[0], 'Log set');
         await settle(fixture);
@@ -2856,7 +2966,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         press(host, 'Add set');
         await settle(fixture);
         const second = setCards(host)[1];
-        expect(field(second, 'Actual load').value).toBe('800');
+        expect(field(second, 'Actual weight').value).toBe('800');
         press(second, 'Log set');
         await settle(fixture);
 
@@ -2872,7 +2982,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         const { fixture, host, api } = await render({
           today: ownDay(gobletWorkout({ exercises: [squat80()] })),
         });
-        fill(setCards(host)[0], 'Actual load', '150');
+        fill(setCards(host)[0], 'Actual weight', '150');
         await settle(fixture);
 
         press(setCards(host)[0], 'Log set');

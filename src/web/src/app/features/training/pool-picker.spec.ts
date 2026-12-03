@@ -259,7 +259,7 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
     expect(pool.search).toHaveBeenCalledExactlyOnceWith({ query: '', skip: 0, take: 50 });
     expect(listed(host)).toEqual([
       ['Bench press', 'Barbell · Chest'],
-      ['Goblet squat', 'Kettlebell · Quadriceps'],
+      ['Goblet squat', 'Kettlebell · Front of thighs'],
       ['Plank', 'Abdominals'],
     ]);
     expect(
@@ -286,7 +286,35 @@ describe('PoolPicker, TB Gym’s exercise library for a workout of one’s own (
     await settle(fixture);
 
     expect(pool.search).toHaveBeenLastCalledWith({ query: 'squat', skip: 0, take: 50 });
-    expect(listed(host)).toEqual([['Goblet squat', 'Kettlebell · Quadriceps']]);
+    expect(listed(host)).toEqual([['Goblet squat', 'Kettlebell · Front of thighs']]);
+  });
+
+  it('names a thigh in plain words, and every other muscle by its name (trainee fix plan CX03b2)', async () => {
+    const machine = (name: string, muscle: 'Adductors' | 'Abductors' | 'Hamstrings') =>
+      poolExercise(name, { equipment: 'Machine', muscles: [{ muscle, role: 'Primary' }] });
+    const { host } = await render({
+      search: () =>
+        of(
+          poolPage([
+            machine('Hip adduction', 'Adductors'),
+            machine('Hip abduction', 'Abductors'),
+            machine('Leg curl', 'Hamstrings'),
+            poolExercise('Cable fly', {
+              equipment: 'Cable',
+              muscles: [{ muscle: 'Chest', role: 'Primary' }],
+            }),
+            poolExercise('Hip thrust', { muscles: [{ muscle: 'Glutes', role: 'Primary' }] }),
+          ]),
+        ),
+    });
+
+    expect(listed(host)).toEqual([
+      ['Hip adduction', 'Machine · Inner thighs'],
+      ['Hip abduction', 'Machine · Outer thighs'],
+      ['Leg curl', 'Machine · Back of thighs'],
+      ['Cable fly', 'Cable · Chest'],
+      ['Hip thrust', 'Barbell · Glutes'],
+    ]);
   });
 
   it('says when nothing matches, and Show all exercises goes back to the whole pool', async () => {
@@ -927,7 +955,7 @@ describe('PoolPicker, exercises of one’s own (the trainee fix plan’s T11b)',
       ['Couch stretch', 'Mobility and flexibility'],
       ['Landmine press', 'Strength'],
       ['Bench press', 'Barbell · Chest'],
-      ['Goblet squat', 'Kettlebell · Quadriceps'],
+      ['Goblet squat', 'Kettlebell · Front of thighs'],
       ['Plank', 'Abdominals'],
     ]);
     expect(

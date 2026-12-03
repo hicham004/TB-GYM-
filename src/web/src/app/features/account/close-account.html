@@ -13,9 +13,15 @@
   } @else {
     <section class="close-account" aria-labelledby="close-account-heading">
       <h2 id="close-account-heading" class="close-title" i18n>Close your account</h2>
-      <p class="close-lead" i18n>
-        Leave every coaching space and erase your details from TB Gym. You can’t undo this.
-      </p>
+      @if (house()) {
+        <p class="close-lead" i18n>
+          Leave TB Gym and any coach you have, and erase your details. You can’t undo this.
+        </p>
+      } @else {
+        <p class="close-lead" i18n>
+          Leave every coaching space and erase your details from TB Gym. You can’t undo this.
+        </p>
+      }
       <button
         appButton
         variant="text"
@@ -34,9 +40,16 @@
 <!-- Closing is confirmed with the password first. Only "Close my account" calls the API. -->
 <ng-template #closeDialog>
   <form [id]="formId" class="close-form" novalidate (submit)="$event.preventDefault(); close()">
-    <p class="close-text" i18n>
-      You leave every coaching space you’re part of, and any coach who coaches you is told you left.
-    </p>
+    @if (house()) {
+      <p class="close-text" i18n>
+        You stop training with TB Gym, and any coach you have elsewhere is told you left.
+      </p>
+    } @else {
+      <p class="close-text" i18n>
+        You leave every coaching space you’re part of, and any coach who coaches you is told you
+        left.
+      </p>
+    }
     <div class="close-split">
       <p class="close-text">
         <strong class="close-label" i18n>Erased</strong>

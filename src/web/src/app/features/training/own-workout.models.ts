@@ -1,6 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
-import type { ClientWorkoutView, OwnWorkoutView, PoolExerciseView } from '../../core/api/generated';
+import type {
+  ClientWorkoutView,
+  MuscleGroup,
+  OwnWorkoutView,
+  PoolExerciseView,
+} from '../../core/api/generated';
 import { exerciseEquipmentLabel, muscleGroupLabel } from '../../core/i18n/display-labels';
 import { trainingReadAccessLabel } from './training-read.models';
 
@@ -20,6 +25,38 @@ export const OWN_EXERCISE_LIMIT = 40;
 export const OWN_SET_LIMIT = 20;
 /** The name a workout of one's own has until it is named (the server's `OwnWorkoutRule.Name`, T10a). */
 export const OWN_WORKOUT_NAME = 'Workout';
+
+/**
+ * A workout's name as a trainee reads it (trainee fix plan CX03b2): a workout of one's own that nobody named
+ * reads "Your workout", while the server keeps storing "Workout" and every comparison keeps the stored name.
+ * A routine's name, the one given at the finish and a program session's name show as they are. The web cannot
+ * tell a typed "Workout" from the stored one, so a workout named "Workout" by hand reads "Your workout" too.
+ */
+export function shownWorkoutName(name: string, own: boolean): string {
+  return own && name === OWN_WORKOUT_NAME
+    ? $localize`:an own workout nobody named|The name a workout of one's own shows until it is named:Your workout`
+    : name;
+}
+
+/**
+ * A muscle as TB Gym's exercise library names it to a trainee (CX03b2): the thighs in plain words, every other
+ * muscle as `muscleGroupLabel` names it. The library, an exercise's page and the picker exist only in TB Gym's
+ * own space; the coaches' library keeps the anatomy.
+ */
+export function poolMuscleLabel(value: MuscleGroup): string {
+  switch (value) {
+    case 'Quadriceps':
+      return $localize`:a trainee's muscle name|Quadriceps in plain words:Front of thighs`;
+    case 'Hamstrings':
+      return $localize`:a trainee's muscle name|Hamstrings in plain words:Back of thighs`;
+    case 'Adductors':
+      return $localize`:a trainee's muscle name|Adductors in plain words:Inner thighs`;
+    case 'Abductors':
+      return $localize`:a trainee's muscle name|Abductors in plain words:Outer thighs`;
+    default:
+      return muscleGroupLabel(value);
+  }
+}
 
 export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
   return {
@@ -247,6 +284,6 @@ export function poolExerciseDetail(exercise: PoolExerciseView): string {
   if (exercise.equipment !== 'None') parts.push(exerciseEquipmentLabel(exercise.equipment));
   const primary =
     exercise.muscles.find((muscle) => muscle.role === 'Primary') ?? exercise.muscles[0];
-  if (primary) parts.push(muscleGroupLabel(primary.muscle));
+  if (primary) parts.push(poolMuscleLabel(primary.muscle));
   return parts.join(' · ');
 }

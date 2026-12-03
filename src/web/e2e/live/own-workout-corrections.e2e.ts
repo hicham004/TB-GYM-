@@ -247,7 +247,7 @@ test('a trainee discards a workout started by mistake, then corrects 800 kg to 8
   await page.getByRole('button', { name: 'Correct this set' }).click();
   const sheet = page.getByRole('dialog', { name: 'Correct this set' });
   await expect(sheet).toContainText('Was 800 kg × 5.');
-  await sheet.getByRole('spinbutton', { name: 'Load' }).fill('80');
+  await sheet.getByRole('spinbutton', { name: 'Weight' }).fill('80');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('app-toast-host')).toContainText('Set corrected.');
   await expect(page.locator('.set').first()).toContainText('80 kg × 5');

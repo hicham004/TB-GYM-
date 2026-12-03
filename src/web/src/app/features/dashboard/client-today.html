@@ -16,24 +16,9 @@
         >
       </h1>
     </div>
-    <div class="today-actions">
-      @if (selfDirected()) {
-        <!-- A trainee of TB Gym's own space coaches themselves (CLI-026, notes plan N9a2): the space
-             stands where a coach would, with TB Gym's mark, and nothing to write to. -->
-        <div class="today-coach today-coach--self" data-self-directed>
-          @if (brand.logoUrl(); as logo) {
-            <span class="today-logo" aria-hidden="true">
-              <img [src]="logo" alt="" width="48" height="48" (error)="brand.logoFailed()" />
-            </span>
-          } @else {
-            <app-avatar [initials]="brand.mark()" presentation="mobile-account" />
-          }
-          <span class="tb-visually-hidden" i18n>Self-directed · {{ brand.name() }}</span>
-          <span class="today-self" aria-hidden="true"
-            ><span i18n>Self-directed</span><bdi>{{ brand.name() }}</bdi></span
-          >
-        </div>
-      } @else if (coachName(); as coach) {
+    <!-- A trainee of TB Gym's own space has no chip: nobody stands where a coach would (CX03b2). -->
+    <div class="today-actions" [class.today-actions--house]="inHouse()">
+      @if (coachName(); as coach) {
         <div class="today-coach">
           <!-- The coach's logo, once they have one, stands where their initials were (R3.5a). -->
           @if (brand.logoUrl(); as logo) {
@@ -52,8 +37,9 @@
         <div class="today-coach today-coach--none" data-waiting-coach>
           <span i18n>Waiting for a coach</span>
         </div>
-      } @else if (coachLoading()) {
-        <!-- The coach's place while their name is read, so the heading beside it does not rewrap. -->
+      } @else if (coachLoading() && !inHouse()) {
+        <!-- The coach's place while their name is read, so the heading beside it does not rewrap. Not in
+             TB Gym's own space, where most readers are trainees with no chip to wait for. -->
         <span class="today-coach today-coach--waiting" aria-hidden="true">
           <span class="coach-bone"></span>
           <span class="name-bone"></span>
@@ -72,6 +58,10 @@
       </a>
       <a class="today-me" routerLink="/me">
         <app-avatar [initials]="initials()" presentation="mobile-account" />
+        <!-- The word under the initials in TB Gym's own space; hidden, as the link's name starts with it. -->
+        @if (inHouse()) {
+          <span class="today-me-word" aria-hidden="true" i18n>Me</span>
+        }
         <span class="tb-visually-hidden" i18n>Me: {{ displayName() }}</span>
       </a>
     </div>
@@ -381,7 +371,7 @@
                   class="today-open"
                   routerLink="/training/today"
                   [queryParams]="{ sessionId: current.workout.workoutExecutionId }"
-                  >{{ current.workout.name }}</a
+                  >{{ ownName(current.workout.name) }}</a
                 >
               </h2>
               <p class="summary">

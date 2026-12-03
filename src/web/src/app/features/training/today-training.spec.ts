@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import type { TenantMembership } from '../../core/api/api.models';
 import type {
   ClientTrainingDayResult,
   ClientTrainingUpcomingView,
@@ -16,6 +17,14 @@ import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeMotion, type FakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { DemoClips } from './demo-clips';
 import { TodayTraining } from './today-training';
+
+/** A coach's own space, where the player keeps a coach's words (trainee fix plan CX03b2). */
+const COACHS_SPACE: TenantMembership = {
+  tenantId: 'tenant-1',
+  tenantName: 'Atlas Performance',
+  tenantSlug: 'atlas-performance',
+  role: 'Client',
+};
 
 interface TodayTrainingMediaHarness {
   showMedia(assetId: string, event: Event, exerciseName?: string): Promise<void>;
@@ -107,7 +116,13 @@ async function renderWorkout(mediaAssetIds: string[], motion?: FakeMotion) {
         },
       },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
-      { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: signal('tenant-1'),
+          selectedMembership: signal(COACHS_SPACE),
+        },
+      },
       ...(motion ? [provideFakeMotion(motion)] : []),
     ],
   }).compileComponents();
@@ -158,7 +173,10 @@ describe('TodayTraining media dialog', () => {
         },
         {
           provide: TenantStore,
-          useValue: { selectedTenantId: signal('tenant-1') },
+          useValue: {
+            selectedTenantId: signal('tenant-1'),
+            selectedMembership: signal(COACHS_SPACE),
+          },
         },
       ],
     }).compileComponents();
@@ -226,7 +244,13 @@ describe('TodayTraining media dialog', () => {
           },
         },
         { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
-        { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+        {
+          provide: TenantStore,
+          useValue: {
+            selectedTenantId: signal('tenant-1'),
+            selectedMembership: signal(COACHS_SPACE),
+          },
+        },
       ],
     }).compileComponents();
 

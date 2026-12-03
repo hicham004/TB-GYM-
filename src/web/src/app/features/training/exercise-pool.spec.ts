@@ -247,9 +247,9 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
     expect(listed(host)).toEqual([
       ['Bench press', 'Barbell · Chest'],
       ['Dumbbell row', 'Dumbbell · Back'],
-      ['Goblet squat', 'Kettlebell · Quadriceps'],
+      ['Goblet squat', 'Kettlebell · Front of thighs'],
       ['Plank', 'Abdominals'],
-      ['Romanian deadlift', 'Barbell · Hamstrings'],
+      ['Romanian deadlift', 'Barbell · Back of thighs'],
     ]);
     // Each name is the card's one link, to the exercise's page; its name is drawn in its own direction.
     const links = cards(host).map((card) => card.querySelectorAll('a'));
@@ -385,7 +385,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
       muscle: null,
       equipment: null,
     });
-    expect(listed(host)).toEqual([['Goblet squat', 'Kettlebell · Quadriceps']]);
+    expect(listed(host)).toEqual([['Goblet squat', 'Kettlebell · Front of thighs']]);
     expect(textOf(host.querySelector('.summary'))).toBe('1 exercise matches');
     expect(field(host, 'Search exercises').value).toBe('goblet');
   });
@@ -437,7 +437,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
 
     expect(params()).toEqual({ q: 'goblet' });
     expect(pool.search).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'goblet' }));
-    expect(listed(host)).toEqual([['Goblet squat', 'Kettlebell · Quadriceps']]);
+    expect(listed(host)).toEqual([['Goblet squat', 'Kettlebell · Front of thighs']]);
     // Still "goblet ", so "squat" can follow.
     expect(field(host, 'Search exercises').value).toBe('goblet ');
 
@@ -524,13 +524,18 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
     const { harness, host, pool } = await render('/training/pool', undefined, 60_000);
     fill(host, 'Search exercises', 'squat');
 
-    await choose(harness, host, 'Muscle', 'Quadriceps');
+    // The thigh in the trainee's words (CX03b2); the address and the request keep the muscle's name.
+    await choose(harness, host, 'Muscle', 'Front of thighs');
 
     expect(params()).toEqual({ q: 'squat', muscle: 'Quadriceps' });
     expect(pool.search).toHaveBeenCalledTimes(2);
     expect(pool.search).toHaveBeenLastCalledWith(
       expect.objectContaining({ query: 'squat', muscle: 'Quadriceps' }),
     );
+    expect(Array.from(host.querySelectorAll('.chips app-menu button')).map(textOf)).toEqual([
+      'Muscle: Front of thighs',
+      'Equipment',
+    ]);
   });
 
   it('clears the search and the chips at once, and focus goes back to the search box', async () => {
@@ -558,6 +563,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
     const { harness, host } = await render('/training/pool?muscle=Quadriceps&q=squat', () =>
       of(poolPage([POOL_GOBLET_SQUAT])),
     );
+    expect(textOf(host.querySelector('.chips app-menu button'))).toBe('Muscle: Front of thighs');
     const link = cards(host)[0].querySelector<HTMLAnchorElement>('a')!;
     expect(link.getAttribute('href')).toBe(
       '/training/pool/pool-goblet-squat?q=squat&muscle=Quadriceps',
@@ -691,7 +697,7 @@ describe('ExercisePool, TB Gym’s exercise library for a trainee (notes plan N9
 
     press(host, 'Show more exercises');
     await settle();
-    await choose(harness, host, 'Muscle', 'Quadriceps');
+    await choose(harness, host, 'Muscle', 'Front of thighs');
     late.next(poolPage(lifts(10, 50), 60));
     late.complete();
     await settle();

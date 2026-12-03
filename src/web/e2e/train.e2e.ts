@@ -5,6 +5,7 @@ import { personFacing } from './axe-target-size';
 import {
   expect,
   expectNoHorizontalOverflow,
+  HOUSE_PLANS_OFF,
   json,
   mockSession,
   mockSignedOut,
@@ -212,6 +213,8 @@ const TRAINEE_TODAY: Record<string, Handler> = {
     }),
   'GET /api/client-plan/me': (route) =>
     json(route, 200, { today: '2026-11-12', plans: [], coachName: null }),
+  // Today's plan line reads what the house sells once the day is drawn (CX02b): asks switched off.
+  'GET /api/house-plans/me': (route) => json(route, 200, HOUSE_PLANS_OFF),
   'GET /api/messaging/conversations': (route) =>
     json(route, 200, {
       items: [],
@@ -395,15 +398,16 @@ function spacesAsked(page: Page): SpacesAsked {
   return asked;
 }
 
-/** Today opened in TB Gym's space: each of its reads was asked there, and the chip names it. */
+/** Today opened in TB Gym's space: each of its reads was asked there, and Me carries its word. */
 async function expectTodayInTheHouse(page: Page, asked: SpacesAsked): Promise<void> {
   await expect(page).toHaveURL('/');
   // A trainee with Training open lands on the start of a workout of their own (notes plan N9b3).
   await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
+  await expect(page.locator('section.today-card [data-start-own]')).toBeVisible();
   await expect(page.locator('.row-skeleton')).toHaveCount(0);
-  await expect(page.locator('.today-coach[data-self-directed] .tb-visually-hidden')).toHaveText(
-    `Self-directed · ${HOUSE_NAME}`,
-  );
+  // TB Gym's own space: no chip, and the word Me under the initials (CX03b2).
+  await expect(page.locator('a.today-me .today-me-word')).toHaveText('Me');
+  await expect(page.locator('.today-coach')).toHaveCount(0);
   expect(asked.today.length).toBeGreaterThan(0);
   expect([...new Set(asked.today)]).toEqual([HOUSE.tenantId]);
 }
@@ -919,9 +923,10 @@ test('signed in, signing up with the account joins at once and opens Today in TB
   await expect(page).toHaveTitle('Today | TB Gym');
   // A trainee with Training open lands on the start of a workout of their own (notes plan N9b3).
   await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
-  await expect(page.locator('.today-coach[data-self-directed] .tb-visually-hidden')).toHaveText(
-    `Self-directed · ${HOUSE_NAME}`,
-  );
+  await expect(page.locator('section.today-card [data-start-own]')).toBeVisible();
+  // TB Gym's own space: no chip, and the word Me under the initials (CX03b2).
+  await expect(page.locator('a.today-me .today-me-word')).toHaveText('Me');
+  await expect(page.locator('.today-coach')).toHaveCount(0);
   expect(sent).toEqual([
     {
       firstName: 'Nour',

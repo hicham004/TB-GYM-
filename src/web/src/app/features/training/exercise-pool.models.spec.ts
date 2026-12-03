@@ -78,13 +78,13 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
         'Biceps',
         'Triceps',
         'Forearms',
-        'Quadriceps',
-        'Hamstrings',
+        'Front of thighs',
+        'Back of thighs',
         'Glutes',
         'Calves',
         'Abdominals',
-        'Adductors',
-        'Abductors',
+        'Inner thighs',
+        'Outer thighs',
         'Full body',
         'Other',
       ]);
@@ -120,6 +120,32 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
       });
       expect(poolEquipmentLabel('SpecialtyBar')).toBe('Specialty bar');
     });
+
+    it('names the thighs in plain words, while the address keeps the muscle (trainee fix plan CX03b2)', () => {
+      const [muscle] = poolChips({ query: '', muscle: 'Quadriceps', equipment: null });
+
+      expect(muscle).toMatchObject({
+        name: 'Muscle: Front of thighs',
+        active: true,
+        current: 'Quadriceps',
+      });
+      expect(
+        muscle.items
+          .filter((item) => ['Hamstrings', 'Adductors', 'Abductors'].includes(item.action))
+          .map((item) => [item.action, item.label]),
+      ).toEqual([
+        ['Hamstrings', 'Back of thighs'],
+        ['Adductors', 'Inner thighs'],
+        ['Abductors', 'Outer thighs'],
+      ]);
+      // Every other muscle keeps its name.
+      expect(poolChips({ query: '', muscle: 'Glutes', equipment: null })[0].name).toBe(
+        'Muscle: Glutes',
+      );
+      expect(poolChips({ query: '', muscle: 'Chest', equipment: null })[0].name).toBe(
+        'Muscle: Chest',
+      );
+    });
   });
 
   it('counts as the coach’s library does: the server’s total, never the rows alone', () => {
@@ -141,7 +167,7 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
     expect(poolCard(POOL_GOBLET_SQUAT)).toEqual({
       id: 'pool-goblet-squat',
       name: 'Goblet squat',
-      detail: 'Kettlebell · Quadriceps',
+      detail: 'Kettlebell · Front of thighs',
       demos: [{ id: 'm-goblet-video', kind: 'Video' }],
       initials: 'GS',
     });
@@ -171,8 +197,8 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
         ['equipment', 'Equipment', 'No equipment'],
         ['movement', 'Movement', 'Locomotion'],
         ['type', 'Type', 'Rehab'],
-        ['main', 'Main muscle', 'Quadriceps'],
-        ['also', 'Also works', 'Glutes, Hamstrings'],
+        ['main', 'Main muscle', 'Front of thighs'],
+        ['also', 'Also works', 'Glutes, Back of thighs'],
       ]);
     });
 
@@ -195,7 +221,7 @@ describe('the pool’s page in the trainee’s words (notes plan N9b4)', () => {
       });
       expect(poolExerciseFacts(two).find((fact) => fact.key === 'main')).toMatchObject({
         term: 'Main muscles',
-        value: 'Quadriceps, Shoulders',
+        value: 'Front of thighs, Shoulders',
       });
       expect(
         poolExerciseFacts(poolExercise('Breathing', { muscles: [] })).map((f) => f.key),

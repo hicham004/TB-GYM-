@@ -1789,6 +1789,8 @@ Tokens are theme-ready from R1, so this costs little later.
 - Added by the trainee fix plan's T9c: `UiConfirm` takes `tone="danger"` for an answer that takes something away
   for good (Discard workout, Remove workout): the answer that acts is outlined in the danger colour, never filled,
   so neither answer looks safe; every other confirmation keeps the filled look (no kit-wide danger button, L24).
+  Two dialogs before a step that cannot be undone fill the safe answer and outline the one that acts in the danger
+  colour, each in its own component: closing the account (T2b) and, in TB Gym's own space, leaving TB Gym (CX03b).
 - Built in critique B2b: the fold, the sidebar on short windows, and Cards / List.
   - `UiDisclosure` (`ui/disclosure.ts`), the one fold: a native `<details>` whose 44 px row holds the
     label, an optional hint and count, and the kit's chevron at its end, turned over while open (200 ms,
@@ -2968,6 +2970,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   first run's look), "You're on Pro until {day}." with a filled "Choose a program" (`/training/house-programs`); Start
   a workout is outlined while it shows. Both are one lazy part, and what is below waits for it so nothing is pushed
   down.
+- Trainee fix plan CX03b: a trainee's header has no space mark and no "Self-directed · {space}", only the bell and Me;
+  in TB Gym's own space the initials carry the word "Me" under them (the link's name stays "Me: {name}") and no
+  placeholder is drawn while the coach is read. A workout of one's own that nobody named reads "Your workout" on its
+  card. A coach's client's header is as before.
 
 **M2. Workout player (full rebuild of the logger)**
 - One exercise at a time, with a swipe or Next.
@@ -3002,6 +3008,11 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).
+- Trainee fix plan CX03b: in TB Gym's own space the set words are plain: "Weight" ("Weight (kg)", "Weight (lb)"),
+  "How hard (optional)" with "RPE, 5 to 10 in half steps", and "Reps you had left (optional)", the boxes' names and
+  refusals in the same words; the library, an exercise's page and the picker say "Front of thighs", "Back of
+  thighs", "Inner thighs" and "Outer thighs"; a workout of one's own that nobody named is "Your workout" (the server
+  keeps storing "Workout"). A coach's client and the coaches' library keep "Load", "RPE", "Reps left" and the anatomy.
 
 **M3. Training**
 - The program overview (week x of y, sessions done/missed) and history with PRs.
@@ -3132,6 +3143,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
 - Built in notes plan N4b (CLI-021): under Your coach and the coach's name, the certificate lines the server
   sends, each its sentence on its own row in a `<bdi>`, in quiet text and nothing else (no pill, icon or count),
   inside the card, which stays the link to Messages; with no lines the card is exactly as before.
+- Trainee fix plan CX03b: a trainee's card reads their plan, "{tier} · {line}" ("Free · training with TB Gym",
+  "Pro · TB Gym's programs"), or "Training with TB Gym" when no plan is named, beside TB Gym's mark or logo and over
+  the who-sees sentence; a Max trainee's card stays the coach's. In TB Gym's own space Close your account reads
+  "Leave TB Gym and any coach you have, and erase your details."
 
 **My plan and Membership (`/plan`; critique B10a, notes plan N9c2, trainee fix plan CX02b)**
 - A coach's client reads My plan: each plan's brand card (its name, dates, what's included, Sessions so far for a
@@ -3269,6 +3284,13 @@ appendix A.
 | *(no tier)* | Free, Pro, Max, from `core/i18n/house-tier-names.ts` (Q3, trainee fix plan CX03a); never "Pro+", the code's `ProPlus` |
 | Ask for Pro+ *(retired)* | Get Pro; "Paying for Pro opens soon." while it can't be asked for |
 | Not in your plan. Ask your coach. *(Meals, Check-ins, Messages)* | Meal plans, Check-ins, Messages "come with Max", with Max's line (trainee fix plan CX03b); "TB Gym has paused your access, so … closed." |
+| *(the initials alone, on Today)* | The initials over "Me" *(TB Gym's own space, for everyone there; CX03b)* |
+| Self-directed · {space} *(retired)* | No mark on Today; Me's card reads "Free · training with TB Gym", "Pro · TB Gym's programs" or "Training with TB Gym" |
+| Leave {space} | Leave TB Gym; "Leave TB Gym?" with Stay filled *(TB Gym's own space)* |
+| Load, Load (kg) *(the player)* | Weight, Weight (kg) *(TB Gym's own space; the place, not the voice)* |
+| RPE (optional), Reps left (optional) | How hard (optional), "RPE, 5 to 10 in half steps"; Reps you had left (optional) |
+| Quadriceps, Hamstrings, Adductors, Abductors *(the coaches' library)* | Front of thighs, Back of thighs, Inner thighs, Outer thighs *(TB Gym's library, an exercise's page, the picker)* |
+| Workout *(a workout of one's own nobody named, as stored)* | Your workout |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
 trainee as one (`trainee`, on Max too), with the tier's name from `core/i18n/house-tier-names.ts` (Q3); a Max

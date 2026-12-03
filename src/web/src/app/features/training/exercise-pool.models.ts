@@ -5,12 +5,11 @@ import {
   exerciseClassificationLabel,
   exerciseEquipmentLabel,
   movementPatternLabel,
-  muscleGroupLabel,
 } from '../../core/i18n/display-labels';
 import type { UiMenuItem } from '../../ui/menu';
 import type { ClipDemo } from './demo-clips';
 import { EQUIPMENT, initialsOf, MUSCLES } from './exercise-library.models';
-import { poolExerciseDetail } from './own-workout.models';
+import { poolExerciseDetail, poolMuscleLabel } from './own-workout.models';
 
 /**
  * TB Gym's exercise pool as its trainee browses it (notes plan N9b4, LIB-006): the filters the page
@@ -80,7 +79,7 @@ export function poolEquipmentLabel(value: ExerciseEquipment): string {
 
 export interface PoolChip {
   readonly key: PoolFilterKey;
-  /** What the chip reads and is named: "Muscle", or what it filters by once set ("Muscle: Quadriceps"). */
+  /** What the chip reads and is named: "Muscle", or what it filters by once set ("Muscle: Front of thighs"). */
   readonly name: string;
   readonly active: boolean;
   /** The action of the choice in effect, marked in the chip's list. */
@@ -110,7 +109,7 @@ function chip<T extends string>(
 /** The pool's two filters, as the coach's library offers them: "Any", then every value. */
 export function poolChips(filters: PoolFilters): PoolChip[] {
   return [
-    chip('muscle', $localize`Muscle`, filters.muscle, MUSCLES, muscleGroupLabel),
+    chip('muscle', $localize`Muscle`, filters.muscle, MUSCLES, poolMuscleLabel),
     chip('equipment', $localize`Equipment`, filters.equipment, EQUIPMENT, poolEquipmentLabel),
   ];
 }
@@ -147,7 +146,7 @@ export function clipDemos(exercise: PoolExerciseView): readonly ClipDemo[] {
 export interface PoolCard {
   readonly id: string;
   readonly name: string;
-  /** "Kettlebell · Quadriceps", as the picker reads it. */
+  /** "Kettlebell · Front of thighs", as the picker reads it. */
   readonly detail: string;
   readonly demos: readonly ClipDemo[];
   /** Its letters on a quiet tile where it has no demo, as the coach's library draws one. */
@@ -188,7 +187,7 @@ export function poolExerciseFacts(exercise: PoolExerciseView): PoolFact[] {
   const named = (role: 'Primary' | 'Secondary') =>
     exercise.muscles
       .filter((muscle) => muscle.role === role)
-      .map((muscle) => muscleGroupLabel(muscle.muscle));
+      .map((muscle) => poolMuscleLabel(muscle.muscle));
   const main = named('Primary');
   const also = named('Secondary');
   const facts: PoolFact[] = [

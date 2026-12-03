@@ -122,6 +122,8 @@ async function render(
             finishedProfile({
               selfDirected: options.self === 'trainee',
               healthStepOpen: options.self !== 'trainee',
+              // A trainee's plan is named on their card (CX03b2): Free, as a new trainee's is.
+              ...(options.self === 'trainee' ? { houseTier: 'Free' as const } : {}),
             }),
           );
     }),
@@ -610,6 +612,23 @@ describe('ClientAccount', () => {
     ).toBeTruthy();
   });
 
+  it('says closing leaves TB Gym in TB Gym’s own space, and every coaching space elsewhere (CX03b2)', async () => {
+    const lead = (host: HTMLElement) =>
+      host.querySelector('app-close-account .close-lead')?.textContent?.replace(/\s+/g, ' ').trim();
+
+    const house = await render({ self: 'trainee', memberships: [HOUSE], selected: HOUSE.tenantId });
+    expect(lead(house.host)).toBe(
+      'Leave TB Gym and any coach you have, and erase your details. You can’t undo this.',
+    );
+    TestBed.resetTestingModule();
+
+    // A coach's space open, though the person is TB Gym's trainee too: the open space decides.
+    const coached = await render({ memberships: [ATLAS, HOUSE], selected: ATLAS.tenantId });
+    expect(lead(coached.host)).toBe(
+      'Leave every coaching space and erase your details from TB Gym. You can’t undo this.',
+    );
+  });
+
   it('links platform billing and the legal documents only for a platform admin', async () => {
     const admin = await render({ roles: ['PlatformAdmin'] });
     expect(admin.host.querySelector('a[href="/admin/billing"]')).not.toBeNull();
@@ -678,7 +697,7 @@ describe('ClientAccount', () => {
       expect(host.querySelector('[data-waiting-coach]')).toBeNull();
     });
 
-    it('names the space, never a coach, on a card that links nowhere', async () => {
+    it('names their plan, never a coach nor the space, on a card that links nowhere (CX03b2)', async () => {
       const { host, api } = await render(inHouse);
 
       const card = host.querySelector('.coach')!;
@@ -686,13 +705,18 @@ describe('ClientAccount', () => {
       expect(host.querySelectorAll('.coach')).toHaveLength(1);
       expect(card.querySelector('a, button')).toBeNull();
       expect(host.querySelector('a[href="/messages"]')).toBeNull();
+      // The space's mark stays (V3).
       expect(card.querySelector('app-avatar')?.textContent?.trim()).toBe('TB');
-      expect(textOf(card.querySelector('.coach-label'))).toBe('Self-directed');
-      expect(textOf(card.querySelector('strong'))).toBe(HOUSE_NAME);
-      expect(card.querySelector('strong')?.getAttribute('dir')).toBe('auto');
+      // One line, the plan's name and its line: no "Self-directed" label and no space's name.
+      expect(card.querySelector('.coach-label')).toBeNull();
+      const plan = card.querySelector('.coach-text strong[data-house-tier]')!;
+      expect(textOf(plan)).toBe('Free · training with TB Gym');
+      expect(card.querySelectorAll('strong')).toHaveLength(1);
       // What a screen reader hears: the avatar is hidden from it.
-      expect(textOf(card.querySelector('.coach-text'))).toBe(`Self-directed · ${HOUSE_NAME}`);
-      // Who at TB Gym sees what they log (D6), in the card's quiet text after the space's name.
+      expect(textOf(card.querySelector('.coach-text'))).toBe('Free · training with TB Gym');
+      expect(textOf(card)).not.toContain('Self-directed');
+      expect(textOf(card)).not.toContain(HOUSE_NAME);
+      // Who at TB Gym sees what they log (D6), in the card's quiet text after the plan.
       const sees = card.querySelector('[data-who-sees]')!;
       expect(textOf(sees)).toBe(TB_GYM_COACH_SEES);
       expect(textOf(sees)).toBe(
@@ -709,6 +733,38 @@ describe('ClientAccount', () => {
       expect(api.getOwnCoach).not.toHaveBeenCalled();
     });
 
+    it('names Pro by its name and line, never Pro+ (CX03b2)', async () => {
+      const { host } = await render({
+        ...inHouse,
+        self: finishedProfile({ selfDirected: true, houseTier: 'ProPlus' }),
+      });
+
+      expect(textOf(host.querySelector('[data-self-directed] [data-house-tier]'))).toBe(
+        'Pro · TB Gym’s programs',
+      );
+      expect(host.textContent).not.toMatch(/Pro\+|ProPlus/);
+    });
+
+    it('says Training with TB Gym when no plan is named, as for a blocked trainee (CX03b2)', async () => {
+      const blocked = await render({
+        ...inHouse,
+        self: finishedProfile({ selfDirected: true, houseTier: null }),
+      });
+      expect(textOf(blocked.host.querySelector('[data-self-directed] [data-house-tier]'))).toBe(
+        'Training with TB Gym',
+      );
+      expect(textOf(blocked.host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
+      TestBed.resetTestingModule();
+
+      const unnamed = await render({
+        ...inHouse,
+        self: finishedProfile({ selfDirected: true }),
+      });
+      expect(textOf(unnamed.host.querySelector('[data-self-directed] [data-house-tier]'))).toBe(
+        'Training with TB Gym',
+      );
+    });
+
     it('shows the space’s logo on the card when it has one, as Today does (V3)', async () => {
       const { host, fixture, api } = await render({
         ...inHouse,
@@ -721,7 +777,7 @@ describe('ClientAccount', () => {
       expect(logo.getAttribute('src')).toBe('/api/media/logo-house/content');
       expect(logo.getAttribute('alt')).toBe('');
       expect(card.querySelector('.coach-logo')?.getAttribute('aria-hidden')).toBe('true');
-      expect(textOf(card.querySelector('.coach-text'))).toBe(`Self-directed · ${HOUSE_NAME}`);
+      expect(textOf(card.querySelector('.coach-text'))).toBe('Free · training with TB Gym');
       logo.dispatchEvent(new Event('error'));
       await settle(fixture);
       expect(TestBed.inject(WorkspaceBrandStore).logoFailed).toHaveBeenCalledTimes(1);
@@ -745,19 +801,21 @@ describe('ClientAccount', () => {
       expect(api.getOwnCoach).not.toHaveBeenCalled();
     });
 
-    it('keeps the card’s place while the profile is read, then names the space', async () => {
+    it('keeps the card’s place while the profile is read, then names the plan', async () => {
       const self = new Subject<ClientSelfProfile>();
       const { fixture, host, api } = await render({ ...inHouse, self });
 
       expect(host.querySelector('.coach--waiting')?.getAttribute('aria-hidden')).toBe('true');
       expect(host.querySelector('.coach:not(.coach--waiting)')).toBeNull();
 
-      self.next(finishedProfile({ selfDirected: true }));
+      self.next(finishedProfile({ selfDirected: true, houseTier: 'ProPlus' }));
       self.complete();
       await settle(fixture);
 
       expect(host.querySelector('.coach--waiting')).toBeNull();
-      expect(textOf(host.querySelector('[data-self-directed] strong'))).toBe(HOUSE_NAME);
+      expect(textOf(host.querySelector('[data-self-directed] strong'))).toBe(
+        'Pro · TB Gym’s programs',
+      );
       expect(api.getOwnCoach).not.toHaveBeenCalled();
     });
 
@@ -790,9 +848,11 @@ describe('ClientAccount', () => {
         ...inHouse,
         memberships: [ATLAS, HOUSE],
       });
-      expect(textOf(host.querySelector('[data-self-directed] strong'))).toBe(HOUSE_NAME);
+      expect(textOf(host.querySelector('[data-self-directed] strong'))).toBe(
+        'Free · training with TB Gym',
+      );
 
-      // To the coach's space: the space's card goes at once, and the coach is read there.
+      // To the coach's space: the plan's card goes at once, and the coach is read there.
       api.getSelfProfile.mockReturnValue(of(finishedProfile()));
       selectedTenantId.set(ATLAS.tenantId);
       fixture.detectChanges();
@@ -803,8 +863,10 @@ describe('ClientAccount', () => {
       expect(textOf(host.querySelector('a.coach strong'))).toBe('Lea Haddad');
       expect(host.querySelector('[data-self-directed]')).toBeNull();
 
-      // Back to the house: the coach's card goes, and no coach is asked for there.
-      api.getSelfProfile.mockReturnValue(of(finishedProfile({ selfDirected: true })));
+      // Back to the house, now on Pro: the coach's card goes, and no coach is asked for there.
+      api.getSelfProfile.mockReturnValue(
+        of(finishedProfile({ selfDirected: true, houseTier: 'ProPlus' })),
+      );
       selectedTenantId.set(HOUSE.tenantId);
       fixture.detectChanges();
       expect(host.textContent).not.toContain('Lea Haddad');
@@ -812,7 +874,9 @@ describe('ClientAccount', () => {
       expect(api.getSelfProfile).toHaveBeenCalledTimes(3);
       expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
       expect(host.querySelector('a.coach')).toBeNull();
-      expect(textOf(host.querySelector('[data-self-directed] strong'))).toBe(HOUSE_NAME);
+      expect(textOf(host.querySelector('[data-self-directed] strong'))).toBe(
+        'Pro · TB Gym’s programs',
+      );
       expect(host.textContent).not.toContain('Lea Haddad');
     });
   });
@@ -859,17 +923,29 @@ describe('ClientAccount', () => {
       expect(host.querySelector('a.coach, [data-self-directed]')).toBeNull();
     });
 
-    it('keeps a Free trainee’s card: the space, never a coach, and no coach read', async () => {
+    it('keeps a Free trainee’s card: their plan, never a coach, and no coach read', async () => {
       const { host, api } = await render({
-        self: finishedProfile({ selfDirected: true, coachedByTheHouse: false }),
+        self: finishedProfile({ selfDirected: true, coachedByTheHouse: false, houseTier: 'Free' }),
         memberships: [HOUSE],
         selected: HOUSE.tenantId,
       });
 
       expect(textOf(host.querySelector('[data-self-directed] .coach-text'))).toBe(
-        `Self-directed · ${HOUSE_NAME}`,
+        'Free · training with TB Gym',
       );
       expect(api.getOwnCoach).not.toHaveBeenCalled();
+    });
+
+    it('keeps the coach’s card on Max, with no plan named on it (CX03b2)', async () => {
+      const { host } = await render({
+        self: finishedProfile({ selfDirected: true, coachedByTheHouse: true, houseTier: 'Max' }),
+        memberships: [HOUSE],
+        selected: HOUSE.tenantId,
+      });
+
+      expect(textOf(host.querySelector('a.coach .coach-text strong'))).toBe('Lea Haddad');
+      expect(host.querySelector('[data-self-directed], [data-house-tier]')).toBeNull();
+      expect(host.textContent).not.toContain('coached by TB Gym');
     });
 
     it('names no health details on My profile’s row while the Health step is closed', async () => {

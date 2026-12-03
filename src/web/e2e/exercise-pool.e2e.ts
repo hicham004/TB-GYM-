@@ -140,17 +140,17 @@ const LONGER_POOL: readonly PoolExerciseView[] = [
   }),
   POOL_WALKING_LUNGE,
 ];
-/** Each card's line: its equipment, unless it needs none, and its main muscle. */
+/** Each card's line: its equipment, unless it needs none, and its main muscle, the thighs in plain words. */
 const DETAILS = [
-  'Barbell · Quadriceps',
+  'Barbell · Front of thighs',
   'Barbell · Chest',
   'Dumbbell · Back',
-  'Kettlebell · Quadriceps',
+  'Kettlebell · Front of thighs',
   'Abdominals',
   'Bodyweight · Back',
-  'Barbell · Hamstrings',
+  'Barbell · Back of thighs',
   'Cable · Back',
-  'Quadriceps',
+  'Front of thighs',
 ];
 /** Every demo's grant: an upload's bytes come from its own address, a link opens on YouTube. */
 const GRANTS: readonly MediaAccessView[] = [
@@ -604,6 +604,40 @@ test('the search and each filter go into the address and the read and narrow the
   await expectNoAxeViolations(page);
 });
 
+test('at 320px with 200% text a thigh chosen as the muscle wraps in its chip, and nothing scrolls sideways (CX03b2)', async ({
+  page,
+}) => {
+  // The address keeps the muscle's name; the chip and the cards read the thigh in plain words.
+  const scene = await openPool(page, 320, 640, { path: '/training/pool?muscle=Quadriceps' });
+  const chip = page.getByRole('button', { name: 'Muscle: Front of thighs' });
+  await expect(chip).toHaveClass(/selected/);
+  await expect(page.locator('li.exercise h2')).toHaveText([
+    'Back squat',
+    'Goblet squat',
+    'Walking lunge',
+  ]);
+  await expect(page.locator('li.exercise .detail')).toHaveText([
+    'Barbell · Front of thighs',
+    'Kettlebell · Front of thighs',
+    'Front of thighs',
+  ]);
+  expect(scene.reads.map((read) => Object.fromEntries(read))).toEqual([
+    { skip: '0', take: '50', muscle: 'Quadriceps' },
+  ]);
+
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+  expect.soft(await pastTheEdge(page, LIST_PARTS), 'the list at 200% text').toEqual([]);
+  const box = await chip.boundingBox();
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? Infinity)).toBeLessThanOrEqual(width);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx03b2-pool-320-thighs-200.png'),
+    fullPage: true,
+  });
+});
+
 test('a filter the pool does not know is left out of the read, and the rest still applies', async ({
   page,
 }) => {
@@ -914,9 +948,9 @@ test('with motion allowed, an exercise’s page plays its clip with a pause of i
   await expect(fact('movement').locator('dd')).toHaveText('Locomotion');
   await expect(fact('type').locator('dd')).toHaveText('Rehab');
   await expect(fact('main').locator('dt')).toHaveText('Main muscle');
-  await expect(fact('main').locator('dd')).toHaveText('Quadriceps');
+  await expect(fact('main').locator('dd')).toHaveText('Front of thighs');
   await expect(fact('also').locator('dt')).toHaveText('Also works');
-  await expect(fact('also').locator('dd')).toHaveText('Glutes, Hamstrings');
+  await expect(fact('also').locator('dd')).toHaveText('Glutes, Back of thighs');
   await expect(page.getByRole('heading', { level: 2, name: 'How to do it' })).toBeVisible();
   // The house's own words, kept as typed, line break and all.
   expect(await page.locator('.instructions').evaluate((element) => element.textContent)).toBe(

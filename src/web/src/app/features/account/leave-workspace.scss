@@ -13,6 +13,19 @@
   overflow-wrap: anywhere;
 }
 
+// "Leave permanently" in TB Gym's own space: outlined, its ink and border the danger colour in both modes, as
+// close-account's "Close my account" is (CX03b2). The component styles its own: a kit-wide danger button would
+// reach coaches' dialogs (L24).
+.leave-danger {
+  border-color: var(--tb-danger);
+  color: var(--tb-danger);
+
+  &:active:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--tb-danger-soft);
+    box-shadow: inset 0 0 0 1px var(--tb-danger);
+  }
+}
+
 .leave-error {
   color: var(--tb-danger);
   font-size: 0.875rem;

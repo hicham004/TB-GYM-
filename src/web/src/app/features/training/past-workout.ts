@@ -37,7 +37,12 @@ import { UiMenu, type UiMenuItem } from '../../ui/menu';
 import { Skeleton } from '../../ui/skeleton';
 import { CorrectSet } from './correct-set-sheet';
 import { OwnWorkoutApi } from './own-workout-api';
-import { OWN_WORKOUT_NAME, ownRefusal, startRefusalWords } from './own-workout.models';
+import {
+  OWN_WORKOUT_NAME,
+  ownRefusal,
+  shownWorkoutName,
+  startRefusalWords,
+} from './own-workout.models';
 import {
   mapPastWorkout,
   pastWorkoutIdFrom,
@@ -149,6 +154,11 @@ export class PastWorkoutPage extends GuardedSheets {
   protected readonly closedWords = computed(() =>
     trainingReadAccessLabel(this.closedReason(), this.voice()),
   );
+  /** The page's heading; a workout of one's own nobody named reads "Your workout" (CX03b2). */
+  protected readonly heading = computed(() => {
+    const workout = this.workout();
+    return workout ? shownWorkoutName(workout.name, workout.own) : '';
+  });
   /** "Sun 15 Nov · 3 min", with the program's day when it was done on another (T8, T9a). */
   protected readonly whenLine = computed(() => {
     const workout = this.workout();

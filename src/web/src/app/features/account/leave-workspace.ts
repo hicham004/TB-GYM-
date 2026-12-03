@@ -13,6 +13,7 @@ import { firstValueFrom } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
+import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button } from '../../ui/button';
@@ -20,6 +21,7 @@ import { UiDialog } from '../../ui/dialog';
 import { Control, Field } from '../../ui/field';
 import { ModalFooter, modalFormId } from '../../ui/modal-footer';
 import type { ModalSurface } from '../../ui/modal-surface';
+import { mayCloseAccount } from './close-account.models';
 import { LeaveWorkspaceApi } from './leave-workspace-api';
 
 /**
@@ -29,6 +31,9 @@ import { LeaveWorkspaceApi } from './leave-workspace-api';
  * Confirmed in a kit dialog that says what happens for that role; only its Leave permanently button
  * calls the API. After leaving, the workspace list is reloaded, which selects another workspace or
  * none, and the page returns home. The API is the authority on who may leave and what it closes.
+ *
+ * A client of TB Gym's own space reads "Leave TB Gym" in TB Gym's words, with Stay filled and leaving
+ * outlined in the danger colour, as closing an account is (trainee fix plan CX03b2).
  */
 @Component({
   selector: 'app-leave-workspace',
@@ -41,6 +46,7 @@ export class LeaveWorkspace {
   private readonly leaveApi = inject(LeaveWorkspaceApi);
   private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
+  private readonly auth = inject(AuthStore);
   private readonly access = inject(ClientAccessStore);
   private readonly router = inject(Router);
   private readonly dialogs = inject(UiDialog);
@@ -59,6 +65,13 @@ export class LeaveWorkspace {
     () => this.isClient() && this.membership()?.isHouse === true,
   );
   /**
+   * Me offers Close your account to them (every membership a client's, not a platform admin): only then does
+   * leaving TB Gym point there to erase their details too (CX03b2).
+   */
+  protected readonly mayClose = computed(() =>
+    mayCloseAccount(this.tenants.memberships(), this.auth.user()?.roles),
+  );
+  /**
    * Whether they may sign up again by themselves after leaving the house: not while it blocks their access
    * (CLI-009, `trainee_sign_up_not_available`). Until their access is read, only the house's invitation is
    * promised, which is true for anyone.
@@ -73,6 +86,11 @@ export class LeaveWorkspace {
   protected readonly reason = signal('');
   protected readonly reasonTooLong = computed(() => this.reason().length > 500);
   protected readonly reasonTooLongMessage = $localize`Keep the reason to 500 characters.`;
+  protected readonly reasonHelp = computed(() =>
+    this.leavesHouse()
+      ? $localize`TB Gym will see this. Up to 500 characters.`
+      : $localize`The owner will see this. Up to 500 characters.`,
+  );
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.openDialog?.close());
@@ -83,7 +101,7 @@ export class LeaveWorkspace {
     this.error.set(null);
     const name = this.membership()?.tenantName ?? '';
     const dialog = this.dialogs.open(this.dialogTemplate(), {
-      title: $localize`Leave ${name}:workspace:?`,
+      title: this.leavesHouse() ? $localize`Leave TB Gym?` : $localize`Leave ${name}:workspace:?`,
       closeLabel: $localize`Close`,
       // While leaving is under way, the answer must arrive with the dialog still open.
       canClose: () => !this.saving(),

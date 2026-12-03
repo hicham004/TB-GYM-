@@ -1597,7 +1597,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await page.getByRole('button', { name: 'Start a workout' }).click();
 
       await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workout');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your workout');
       await expect(page.getByRole('heading', { name: 'No exercises yet' })).toBeVisible();
       await expect(
         page.getByText(
@@ -1622,7 +1622,10 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await expect(
         sheet.getByRole('button', { name: 'Add Seated cable row', exact: true }),
       ).toBeVisible();
-      await expect(sheet.locator('.detail')).toHaveText(['Dumbbell · Quadriceps', 'Cable · Back']);
+      await expect(sheet.locator('.detail')).toHaveText([
+        'Dumbbell · Front of thighs',
+        'Cable · Back',
+      ]);
       const demo = sheet.getByRole('button', { name: 'Watch the Goblet squat demo' });
       await expect(demo).toBeVisible();
       // A client's thumb (plan §2 rule 6): the demo beside a row is 44 px a side, measured as drawn.
@@ -1698,7 +1701,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
 
       // A load typed with no unit is asked "kg or lb?" at ✓, never refused (TRN-016, CX01).
       await expect(page.getByRole('group', { name: 'Your gym’s plates: kg or lb' })).toBeVisible();
-      await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill('20');
+      await page.getByRole('spinbutton', { name: 'Actual weight', exact: true }).fill('20');
       await page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('10');
       await page.getByRole('button', { name: 'Log set' }).click();
       const units = page.getByRole('dialog', { name: 'kg or lb?' });
@@ -1807,7 +1810,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
     // Nothing in the workout names a unit: the account's is shown.
     await expect(page.getByRole('radio', { name: 'lb' })).toBeChecked();
     await expect(page.getByRole('radio', { name: 'kg' })).not.toBeChecked();
-    await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill('45');
+    await page.getByRole('spinbutton', { name: 'Actual weight', exact: true }).fill('45');
     await page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('10');
     const logged = page.waitForRequest(
       (request) => request.method() === 'PUT' && request.url().endsWith('/sets/set-goblet-1'),
@@ -2083,13 +2086,60 @@ test.describe('A workout of one’s own (N9b3)', () => {
   test.describe('the player’s basics (T5a)', () => {
     const kg = { weightUnitChosen: true };
     const load = (scope: Page | Locator) =>
-      scope.getByRole('spinbutton', { name: 'Actual load', exact: true });
+      scope.getByRole('spinbutton', { name: 'Actual weight', exact: true });
     const reps = (scope: Page | Locator) =>
       scope.getByRole('spinbutton', { name: 'Actual repetitions', exact: true });
     const setLogged = (page: Page, setId: string) =>
       page.waitForRequest(
         (request) => request.method() === 'PUT' && request.url().endsWith(`/sets/${setId}`),
       );
+
+    // TB Gym's own space reads a set in plain words (trainee fix plan CX03b2); a coach's client keeps
+    // Load, RPE and Reps left (the Workout player's tests above).
+    test('at 390px a set reads Weight, and More options How hard and Reps you had left, each box named by its words (CX03b2)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1)])], 3));
+      await traineeSession(page, server.handlers, kg);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your workout');
+      const card = page.locator('.set-card[data-set-id="set-goblet-1"]');
+      await expect(card.locator('.set-step label > span')).toHaveText(['Weight (kg)', 'Reps']);
+      await expect(load(card)).toBeVisible();
+      await expect(card.getByText('Load', { exact: true })).toHaveCount(0);
+
+      await card.getByText('More options').click();
+      const rpe = card.getByRole('spinbutton', { name: 'How hard', exact: true });
+      const rir = card.getByRole('spinbutton', { name: 'Reps you had left', exact: true });
+      await expect(card.locator('.effort label > span')).toHaveText([
+        'How hard (optional)',
+        'Reps you had left (optional)',
+      ]);
+      await expect(rpe).toHaveAccessibleDescription('RPE, 5 to 10 in half steps');
+      await expect(rir).toHaveAccessibleDescription('0 to 5, in half steps');
+      await expect(card.getByRole('spinbutton', { name: 'Actual RPE' })).toHaveCount(0);
+
+      // The refusal says the range in the same words, before anything is sent.
+      await load(card).fill('20');
+      await reps(card).fill('10');
+      await rpe.fill('8.3');
+      await expect(rpe).toHaveAttribute('aria-invalid', 'true');
+      await card.getByRole('button', { name: 'Log set' }).click();
+      await expect(card.locator('.player-error')).toHaveText(
+        'How hard is a number from 5 to 10 in half steps, like 8 or 8.5.',
+      );
+      await rir.fill('6');
+      await card.getByRole('button', { name: 'Log set' }).click();
+      await expect(card.locator('.player-error')).toHaveText(
+        'Reps you had left is a number from 0 to 5 in half steps, like 2 or 1.5.',
+      );
+      expect(setPuts(server)).toEqual([]);
+      await waitForFonts(page);
+      await accessible(page);
+    });
 
     test('at 390px an empty workout’s accent is Add an exercise, Discard stands grey where Finish was, and the picker gives focus back to the add', async ({
       page,
@@ -2436,7 +2486,9 @@ test.describe('Routines at the finish (T10b)', () => {
       });
       await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
       await page.goto('/training/today');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workout');
+      // The eyebrow is drawn only once the workout of one's own is: the title reads Your workout before it too.
+      await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your workout');
       await waitForFonts(page);
       if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
       const suffix = `${width}${large ? '-200' : ''}`;
@@ -2527,7 +2579,9 @@ test.describe('Exercises of one’s own in the picker (T11b)', () => {
       });
       await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
       await page.goto('/training/today');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workout');
+      // The eyebrow is drawn only once the workout of one's own is: the title reads Your workout before it too.
+      await expect(page.locator('.player-top .eyebrow')).toHaveText('YOUR OWN WORKOUT');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your workout');
       await waitForFonts(page);
       if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
       const suffix = `${width}${large ? '-200' : ''}`;

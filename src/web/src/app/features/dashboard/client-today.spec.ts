@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -87,6 +87,8 @@ async function render(
     mark?: string;
     /** What the house sells and the trainee's asks (CX02b's plan line): asks off and none, unless said. */
     housePlans?: ReturnType<typeof vi.fn>;
+    /** The open space is TB Gym's own (its membership's `isHouse`); a coach's space unless said (CX03b2). */
+    house?: boolean;
     providers?: unknown[];
   } = {},
 ) {
@@ -97,6 +99,7 @@ async function render(
     logoFailed: vi.fn(),
   };
   const tenant = signal<string | null>('tenant-1');
+  const house = signal(options.house ?? false);
   const api = {
     // A coach's client unless a test says otherwise; this read comes before the coach's (notes plan N9a2).
     getSelfProfile: vi.fn(() => of(finishedProfile())),
@@ -144,7 +147,13 @@ async function render(
     imports: [ClientToday],
     providers: [
       provideRouter([]),
-      { provide: TenantStore, useValue: { selectedTenantId: tenant } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: tenant,
+          selectedMembership: computed(() => ({ isHouse: house() })),
+        },
+      },
       { provide: WorkspaceBrandStore, useValue: brand },
       { provide: ApiClient, useValue: api },
       { provide: OwnWorkoutApi, useValue: ownApi },
@@ -182,6 +191,7 @@ async function render(
     api,
     ownApi,
     tenant,
+    house,
     brand,
     read: () => (host.textContent ?? '').replace(/\s+/g, ' '),
   };
@@ -189,9 +199,10 @@ async function render(
 
 const nothingAssigned = () =>
   upcoming({ todayCoverage: { activeBlock: null, nextBlockStartDate: null } });
-/** The house's trainee (notes plan N9a2): their own profile says so, and the space's name is the brand's. */
+/** The house's trainee (notes plan N9a2): their own profile says so, in TB Gym's own space. */
 const trainee = (api: Record<string, unknown> = {}) => ({
   spaceName: HOUSE_NAME,
+  house: true,
   api: { getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))), ...api },
 });
 /**
@@ -200,6 +211,7 @@ const trainee = (api: Record<string, unknown> = {}) => ({
  */
 const maxTrainee = (api: Record<string, unknown> = {}) => ({
   spaceName: HOUSE_NAME,
+  house: true,
   access: fakeClientAccess({ ResourceLibrary: 'NoEntitlement' }),
   api: {
     getSelfProfile: vi.fn(() =>
@@ -266,6 +278,9 @@ describe('ClientToday', () => {
     const me = host.querySelector('a[href="/me"]');
     expect(me?.textContent).toContain('Me: Maya Rahman');
     expect(me?.querySelector('app-avatar')?.textContent?.trim()).toBe('MR');
+    // A coach's space: the initials alone, as before (CX03b2).
+    expect(me?.querySelector('.today-me-word')).toBeNull();
+    expect(host.querySelector('.today-actions')?.classList).not.toContain('today-actions--house');
   });
 
   it('shows the coach’s logo where their initials were, and asks again when it breaks', async () => {
@@ -795,7 +810,8 @@ describe('ClientToday', () => {
       });
       expect(house.api.getOwnCoach).not.toHaveBeenCalled();
       expect(house.host.querySelector('[data-waiting-coach]')).toBeNull();
-      expect(house.host.querySelector('[data-self-directed]')).not.toBeNull();
+      expect(house.host.querySelector('.today-coach')).toBeNull();
+      expect(house.host.querySelector('button[data-start-own]')).not.toBeNull();
       TestBed.resetTestingModule();
 
       const unknown = await render({
@@ -1056,24 +1072,20 @@ describe('ClientToday', () => {
   });
 
   describe('a trainee of TB Gym’s own space, who coaches themselves (notes plan N9a2)', () => {
-    it('names the space where a coach would be, as Self-directed, and never asks for a coach', async () => {
+    it('heads the page with the bell and Me alone: no chip, no mark and no coach asked for (CX03b2)', async () => {
       const { host, api, read } = await render(trainee());
 
-      const chip = host.querySelector('.today-coach')!;
-      expect(chip.matches('div.today-coach.today-coach--self[data-self-directed]')).toBe(true);
-      expect(host.querySelectorAll('.today-coach')).toHaveLength(1);
-      expect(chip.querySelector('app-avatar')?.textContent?.trim()).toBe('TB');
-      // A screen reader hears it once; the two lines on screen are hidden from it.
-      expect(textOf(chip.querySelector('.tb-visually-hidden'))).toBe(
-        `Self-directed · ${HOUSE_NAME}`,
-      );
-      const shown = chip.querySelector('.today-self')!;
-      expect(shown.getAttribute('aria-hidden')).toBe('true');
-      expect(Array.from(shown.children, (part) => textOf(part))).toEqual([
-        'Self-directed',
-        HOUSE_NAME,
-      ]);
-      expect(shown.lastElementChild?.tagName).toBe('BDI');
+      const actions = host.querySelector('.today-actions')!;
+      expect(host.querySelector('.today-coach')).toBeNull();
+      expect(host.querySelector('.today-header [data-self-directed]')).toBeNull();
+      // The bell, then Me: the person's initials are the header's only face.
+      expect(
+        Array.from(actions.children, (child) => child.getAttribute('href') ?? child.tagName),
+      ).toEqual(['/notifications', '/me']);
+      expect(actions.querySelectorAll('app-avatar')).toHaveLength(1);
+      expect(actions.querySelector('a.today-me app-avatar')?.textContent?.trim()).toBe('MR');
+      expect(textOf(host.querySelector('.today-header'))).not.toContain('Self-directed');
+      expect(textOf(host.querySelector('.today-header'))).not.toContain(HOUSE_NAME);
       expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
       expect(api.getOwnCoach).not.toHaveBeenCalled();
       expect(read()).not.toContain('Coached by');
@@ -1081,26 +1093,46 @@ describe('ClientToday', () => {
       expect(host.querySelector('a[href="/messages"]')).toBeNull();
     });
 
-    it('draws the space’s mark as the brand store works it out, not one typed into Today (V3)', async () => {
-      const { host } = await render({ ...trainee(), mark: 'XY' });
+    it('draws neither the space’s mark nor its logo in the header (CX03b2)', async () => {
+      const { host } = await render({
+        ...trainee(),
+        mark: 'XY',
+        logoUrl: '/api/media/logo-house/content',
+      });
 
-      expect(
-        host.querySelector('.today-coach[data-self-directed] app-avatar')?.textContent?.trim(),
-      ).toBe('XY');
+      const header = host.querySelector('.today-header')!;
+      expect(header.querySelector('.today-logo, img')).toBeNull();
+      expect(textOf(header)).not.toContain('XY');
     });
 
-    it('shows the space’s logo in its chip when the space has one', async () => {
-      const { host } = await render({ ...trainee(), logoUrl: '/api/media/logo-house/content' });
+    it('writes Me under the initials in TB Gym’s own space, the link’s name still starting with it (CX03b2)', async () => {
+      const { host } = await render(trainee());
 
-      const chip = host.querySelector('.today-coach[data-self-directed]')!;
-      expect(chip.querySelector('app-avatar')).toBeNull();
-      expect(chip.querySelector('.today-logo')?.getAttribute('aria-hidden')).toBe('true');
-      expect(chip.querySelector('.today-logo img')?.getAttribute('src')).toBe(
-        '/api/media/logo-house/content',
-      );
-      expect(textOf(chip.querySelector('.tb-visually-hidden'))).toBe(
-        `Self-directed · ${HOUSE_NAME}`,
-      );
+      const me = host.querySelector<HTMLAnchorElement>('a.today-me')!;
+      expect(me.getAttribute('href')).toBe('/me');
+      const word = me.querySelector('.today-me-word')!;
+      expect(textOf(word)).toBe('Me');
+      // Hidden from a screen reader, which hears the link's name once: "Me: Maya Rahman".
+      expect(word.getAttribute('aria-hidden')).toBe('true');
+      expect(textOf(me.querySelector('.tb-visually-hidden'))).toBe('Me: Maya Rahman');
+      // Under the initials: after them in the link, which stands as a column.
+      const avatar = me.querySelector('app-avatar')!;
+      expect(avatar.compareDocumentPosition(word) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The bell lines up with the initials, not with the initials and the word.
+      expect(host.querySelector('.today-actions')?.classList).toContain('today-actions--house');
+    });
+
+    it('writes Me under the initials before the profile answers, since the place is known first', async () => {
+      const { host } = await render(trainee({ getSelfProfile: vi.fn(() => new Subject()) }));
+
+      expect(textOf(host.querySelector('a.today-me .today-me-word'))).toBe('Me');
+    });
+
+    it('writes Me for a client TB Gym’s own space invited too, beside their coach: the word follows the place', async () => {
+      const { host } = await render({ house: true });
+
+      expect(host.querySelector('.today-coach')?.textContent).toContain('Hicham Haddad');
+      expect(textOf(host.querySelector('a.today-me .today-me-word'))).toBe('Me');
     });
 
     it('says No workouts yet while Training is not in their plan, with nothing to start and no line about a coach', async () => {
@@ -1142,7 +1174,8 @@ describe('ClientToday', () => {
       expect(host.querySelector('#today-training-heading')).toBeNull();
       expect(read()).not.toContain('Nothing assigned yet');
       expect(read()).not.toContain('Your coach will put your program here.');
-      expect(host.querySelector('.today-coach--waiting')?.getAttribute('aria-hidden')).toBe('true');
+      // No coach's place is kept in TB Gym's own space, where a trainee has no chip (CX03b2).
+      expect(host.querySelector('.today-coach')).toBeNull();
       expect(host.querySelector('[data-self-directed]')).toBeNull();
       expect(host.querySelector('[data-start-own]')).toBeNull();
 
@@ -1153,8 +1186,7 @@ describe('ClientToday', () => {
       // Training is open to them: the card offers a workout of their own (notes plan N9b3).
       expect(textOf(host.querySelector('#today-training-heading'))).toBe('Your workout');
       expect(host.querySelector('.today-card button[data-start-own]')).not.toBeNull();
-      expect(host.querySelector('.today-coach--waiting')).toBeNull();
-      expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
+      expect(host.querySelector('.today-coach')).toBeNull();
     });
 
     it('draws a scheduled workout once its patience runs out, never waiting on the profile for long', async () => {
@@ -1168,7 +1200,8 @@ describe('ClientToday', () => {
       await new Promise((resolve) => setTimeout(resolve, DRAWN_TOGETHER_PATIENCE_MS + 100));
       await settle(fixture);
       expect(textOf(host.querySelector('#today-training-heading'))).toBe('Upper Body — Strength B');
-      expect(host.querySelector('.today-coach--waiting')).not.toBeNull();
+      // Still read, with no coach's place kept for it in TB Gym's own space (CX03b2).
+      expect(host.querySelector('.today-coach')).toBeNull();
     });
 
     it('draws no chip and never asks for a coach when the profile cannot be read', async () => {
@@ -1186,7 +1219,7 @@ describe('ClientToday', () => {
 
     it('says it couldn’t load today on a day with nothing assigned when the profile cannot be read, and Try again reads it again (T3)', async () => {
       let profileFails = true;
-      const { fixture, host, api, tenant, brand, read } = await render({
+      const { fixture, host, api, tenant, house, brand, read } = await render({
         ...trainee({
           getSelfProfile: vi.fn(() =>
             profileFails
@@ -1219,6 +1252,7 @@ describe('ClientToday', () => {
       // A coach's space whose profile reads: its client's card is the coach's again.
       profileFails = false;
       brand.name.set('Atlas Performance');
+      house.set(false);
       tenant.set('tenant-2');
       await settle(fixture);
       expect(api.getSelfProfile).toHaveBeenCalledTimes(2);
@@ -1248,7 +1282,7 @@ describe('ClientToday', () => {
 
       expect(api.getSelfProfile).toHaveBeenCalledTimes(2);
       expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
-      expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
+      expect(host.querySelector('.today-coach')).toBeNull();
       expect(host.querySelector('[data-waiting-coach]')).toBeNull();
       expect(host.querySelector('[data-start-own]')).not.toBeNull();
     });
@@ -1276,7 +1310,7 @@ describe('ClientToday', () => {
       expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
       expect(host.querySelector('.today-card [role="alert"]')).toBeNull();
       expect(host.querySelector('[data-start-own]')).not.toBeNull();
-      expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
+      expect(host.querySelector('.today-coach')).toBeNull();
     });
 
     it('leaves a coach’s client as before: their profile is read first, then their coach', async () => {
@@ -1301,17 +1335,20 @@ describe('ClientToday', () => {
 
     it('reads each space again as the workspace changes: the house, a coach’s space, then the house', async () => {
       let inHouse = true;
-      const { fixture, host, api, tenant, brand } = await render(
+      const { fixture, host, api, tenant, house, brand } = await render(
         trainee({ getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: inHouse }))) }),
       );
-      expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
+      expect(host.querySelector('.today-coach')).toBeNull();
+      expect(textOf(host.querySelector('a.today-me .today-me-word'))).toBe('Me');
 
-      // To a coach's space: the house's chip goes at once, and the coach is read there.
+      // To a coach's space: Me's word goes at once, the coach's place is kept, and the coach is read there.
       inHouse = false;
       brand.name.set('Atlas Performance');
+      house.set(false);
       tenant.set('tenant-2');
       fixture.detectChanges();
       expect(host.querySelector('[data-self-directed]')).toBeNull();
+      expect(host.querySelector('.today-me-word')).toBeNull();
       expect(host.querySelector('.today-coach--waiting')).not.toBeNull();
       await settle(fixture);
       expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
@@ -1321,16 +1358,16 @@ describe('ClientToday', () => {
       // Back to the house: no coach is asked for there, and the coach's name is gone.
       inHouse = true;
       brand.name.set(HOUSE_NAME);
+      house.set(true);
       tenant.set('tenant-1');
       fixture.detectChanges();
       expect(host.querySelector('.today-coach')?.textContent ?? '').not.toContain('Hicham Haddad');
       await settle(fixture);
       expect(api.getSelfProfile).toHaveBeenCalledTimes(3);
       expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
-      expect(textOf(host.querySelector('.today-coach[data-self-directed] .today-self bdi'))).toBe(
-        HOUSE_NAME,
-      );
-      expect(host.querySelector('.today-coach')?.textContent).not.toContain('Hicham Haddad');
+      expect(host.querySelector('.today-coach')).toBeNull();
+      expect(textOf(host.querySelector('a.today-me .today-me-word'))).toBe('Me');
+      expect(host.textContent).not.toContain('Hicham Haddad');
     });
   });
 
@@ -1347,15 +1384,18 @@ describe('ClientToday', () => {
       );
       const chip = host.querySelector('.today-coach')!;
       expect(host.querySelectorAll('.today-coach')).toHaveLength(1);
-      expect(
-        chip.matches('div.today-coach:not(.today-coach--self):not([data-self-directed])'),
-      ).toBe(true);
+      expect(chip.matches('div.today-coach:not([data-self-directed])')).toBe(true);
       expect(textOf(chip.querySelector('.tb-visually-hidden'))).toBe('Coached by');
       expect(chip.textContent).toContain('Nadim Khoury');
       expect(chip.querySelector('app-avatar')?.textContent?.trim()).toBe('NK');
       expect(chip.querySelector(':scope > span[dir="auto"]')?.textContent).toBe('Nadim Khoury');
-      expect(host.querySelector('.today-self')).toBeNull();
       expect(read()).not.toContain('Self-directed');
+      // TB Gym's own space: Me carries its word under the initials, beside the coach's chip (CX03b2).
+      const me = host.querySelector('a.today-me')!;
+      expect(textOf(me.querySelector('.today-me-word'))).toBe('Me');
+      expect(me.querySelector('.today-me-word')?.getAttribute('aria-hidden')).toBe('true');
+      expect(textOf(me.querySelector('.tb-visually-hidden'))).toBe('Me: Maya Rahman');
+      expect(host.querySelector('.today-actions')?.classList).toContain('today-actions--house');
     });
 
     it('keeps Start a workout and Browse exercises, then says their coach will put their program here, with Message your coach', async () => {
@@ -1412,13 +1452,15 @@ describe('ClientToday', () => {
 
       expect(host.querySelector('#today-training-heading')).toBeNull();
       expect(host.querySelector('[data-start-own]')).toBeNull();
-      expect(host.querySelector('.today-coach--waiting')?.getAttribute('aria-hidden')).toBe('true');
+      // TB Gym's own space keeps no place for the coach: their chip arrives without one (CX03b2).
+      expect(host.querySelector('.today-coach')).toBeNull();
       expect(host.querySelector('[data-self-directed]')).toBeNull();
 
       coach.next({ name: 'Nadim Khoury' });
       coach.complete();
       await settle(fixture);
 
+      expect(host.querySelector('.today-coach')?.textContent).toContain('Nadim Khoury');
       expect(host.querySelector('button[data-start-own]')).not.toBeNull();
       expect(textOf(host.querySelector('[data-max-coach]'))).toBe(
         'Your coach will put your program here.',
@@ -1507,7 +1549,7 @@ describe('ClientToday', () => {
       expect(host.querySelector('.today-coach')?.textContent).toContain('Nadim Khoury');
     });
 
-    it('leaves a trainee Max does not coach as Self-directed, with no coach read and no coach’s line', async () => {
+    it('leaves a trainee Max does not coach with no chip, no coach read and no coach’s line', async () => {
       const { host, api, read } = await render({
         ...trainee({
           getSelfProfile: vi.fn(() =>
@@ -1518,7 +1560,7 @@ describe('ClientToday', () => {
         upcoming: nothingAssigned(),
       });
 
-      expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
+      expect(host.querySelector('.today-coach')).toBeNull();
       expect(api.getOwnCoach).not.toHaveBeenCalled();
       expect(host.querySelector('button[data-start-own]')).not.toBeNull();
       expect(host.querySelector('[data-max-coach], [data-max-message]')).toBeNull();
@@ -1542,7 +1584,7 @@ describe('ClientToday', () => {
 
     it('reads each space again as the workspace changes: Max, a coach’s space, then the house on Free', async () => {
       let profile = finishedProfile({ selfDirected: true, coachedByTheHouse: true });
-      const { fixture, host, api, tenant, brand } = await render({
+      const { fixture, host, api, tenant, house, brand } = await render({
         ...maxTrainee({ getSelfProfile: vi.fn(() => of(profile)) }),
         day: day(),
         upcoming: nothingAssigned(),
@@ -1553,6 +1595,7 @@ describe('ClientToday', () => {
       // To a coach's space: the house's own screens go with it, and the coach's client's card is drawn.
       profile = finishedProfile();
       brand.name.set('Atlas Performance');
+      house.set(false);
       tenant.set('tenant-2');
       fixture.detectChanges();
       expect(host.querySelector('[data-max-coach], [data-start-own]')).toBeNull();
@@ -1563,17 +1606,18 @@ describe('ClientToday', () => {
       expect(host.querySelector('[data-start-own], [data-max-coach]')).toBeNull();
       expect(host.querySelector('[data-own-week]')).toBeNull();
 
-      // Back to the house after Max stopped: Self-directed again, and no coach is asked for.
+      // Back to the house after Max stopped: no chip again, and no coach is asked for.
       profile = finishedProfile({ selfDirected: true });
       brand.name.set(HOUSE_NAME);
+      house.set(true);
       tenant.set('tenant-1');
       await settle(fixture);
       expect(api.getSelfProfile).toHaveBeenCalledTimes(3);
       expect(api.getOwnCoach).toHaveBeenCalledTimes(2);
-      expect(host.querySelector('.today-coach[data-self-directed]')).not.toBeNull();
+      expect(host.querySelector('.today-coach')).toBeNull();
       expect(host.querySelector('button[data-start-own]')).not.toBeNull();
       expect(host.querySelector('[data-max-coach], [data-max-message]')).toBeNull();
-      expect(host.querySelector('.today-coach')?.textContent).not.toContain('Nadim Khoury');
+      expect(host.textContent).not.toContain('Nadim Khoury');
     });
   });
 
@@ -2153,10 +2197,11 @@ describe('ClientToday', () => {
       expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
       expect(navigate).not.toHaveBeenCalled();
       const heading = host.querySelector<HTMLElement>('#today-training-heading');
-      expect(textOf(heading)).toBe('Workout');
-      // The card carries it on through the workout's name (UI plan R7.2c).
+      // A workout nobody named reads "Your workout", as the start card's heading does (CX03b2).
+      expect(textOf(heading)).toBe('Your workout');
+      // The card carries it on through the workout's name (UI plan R7.2c): only this card has the link.
       const carryOn = card(host).querySelector('a.today-open');
-      expect(textOf(carryOn)).toBe('Workout');
+      expect(textOf(carryOn)).toBe('Your workout');
       expect(carryOn?.getAttribute('href')).toBe('/training/today?sessionId=own-1');
       expect(host.querySelector('[data-start-own]')).toBeNull();
       // Why nothing started is said on the card that replaced the button, in the app's own words.
@@ -2206,18 +2251,30 @@ describe('ClientToday', () => {
       expect(textOf(section.querySelector('.today-state'))).toBe(
         'In progress · 1 of 2 sets logged',
       );
-      expect(textOf(section.querySelector('#today-training-heading'))).toBe('Workout');
+      expect(textOf(section.querySelector('#today-training-heading'))).toBe('Your workout');
       expect(textOf(section.querySelector('.summary'))).toBe('1 exercise · 2 sets');
       // No filled action: the plate is the day's one button, and the name is the card's link.
       expect(section.querySelectorAll('.today-action, .tb-button')).toHaveLength(0);
       const name = section.querySelector<HTMLAnchorElement>(
         '#today-training-heading a.today-open',
       )!;
-      expect(textOf(name)).toBe('Workout');
+      expect(textOf(name)).toBe('Your workout');
       expect(name.getAttribute('href')).toBe('/training/today?sessionId=own-1');
       expect(textOf(section)).not.toContain('Carry on');
       expect(section.querySelector('[data-start-own]')).toBeNull();
       expect(section.querySelector('[data-self-directed]')).toBeNull();
+    });
+
+    it('shows a named workout of one’s own by its name, a routine’s or the one given (CX03b2)', async () => {
+      const { host } = await render({
+        ...trainee(),
+        day: dayWithOwn(ownWorkout({ name: 'Push day' })),
+        upcoming: nothingAssigned(),
+      });
+
+      expect(textOf(card(host).querySelector('#today-training-heading a.today-open'))).toBe(
+        'Push day',
+      );
     });
 
     it('says the day it was started when that was an earlier day', async () => {
@@ -2268,19 +2325,23 @@ describe('ClientToday', () => {
       profile.complete();
       await settle(fixture);
 
-      expect(textOf(host.querySelector('#today-training-heading'))).toBe('Workout');
-      expect(textOf(card(host).querySelector('a.today-open'))).toBe('Workout');
+      // The workout in progress, not the start card: its state line and its link to the player.
+      expect(textOf(card(host).querySelector('.today-state'))).toBe(
+        'In progress · 1 of 2 sets logged',
+      );
+      expect(textOf(card(host).querySelector('a.today-open'))).toBe('Your workout');
       expect(textOf(host.querySelector('[data-own-week]'))).toBe('No workouts yet');
       expect(host.textContent).not.toContain('sessions done');
     });
 
-    it('carries on a coach’s client’s own workout too, before the session scheduled today', async () => {
+    it('carries on a workout of one’s own before the session scheduled today, whoever reads it', async () => {
+      // Only TB Gym's own space holds workouts of one's own; the card names one whoever reads the day.
       const { host, api } = await render({ day: dayWithOwn(ownWorkout(), [workout()]) });
 
       expect(api.getOwnCoach).toHaveBeenCalledTimes(1);
       const section = card(host);
       expect(section.classList).toContain('today-card--hero');
-      expect(textOf(section.querySelector('#today-training-heading'))).toBe('Workout');
+      expect(textOf(section.querySelector('#today-training-heading'))).toBe('Your workout');
       const links = section.querySelectorAll('a.today-open');
       expect(links).toHaveLength(1);
       expect(links[0].getAttribute('href')).toBe('/training/today?sessionId=own-1');
@@ -2646,7 +2707,7 @@ describe('ClientToday, the card opens into the player (W7)', () => {
     });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const link = host.querySelector<HTMLAnchorElement>('.today-card a.today-open')!;
-    expect(textOf(link)).toBe('Workout');
+    expect(textOf(link)).toBe('Your workout');
 
     link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
 

@@ -99,8 +99,11 @@ for (const width of [390, 1440]) {
     });
     await page.goto('/');
     await expect(page.locator('app-empty-state')).toContainText(
-      'ask your coach to send you a new invitation',
+      'To join a coaching space again, ask its coach for a new invitation.',
     );
+    // While TB Gym's sign-up is closed, a coach's invitation is the only way named (CX03b2).
+    await expect(page.locator('app-empty-state')).not.toContainText('No coach?');
+    await expect(page.getByRole('link', { name: 'Train with TB Gym', exact: true })).toHaveCount(0);
     await expect(
       page.getByRole('link', { name: 'Open platform billing', exact: true }),
     ).toHaveClass(/tb-button/);
@@ -112,6 +115,28 @@ for (const width of [390, 1440]) {
     await expectNoHorizontalOverflow(page);
   });
 }
+
+test('without a coaching space while TB Gym’s sign-up is open, Today offers Train with TB Gym (CX03b2)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockSession(page, { memberships: [], extra: signUpStatus(OPEN_SIGN_UP) });
+  await page.goto('/');
+  const empty = page.locator('[data-no-workspace]');
+  await expect(empty).toContainText(
+    'To join a coaching space again, ask its coach for a new invitation. No coach? Train with TB Gym, free.',
+  );
+  const train = empty.getByRole('link', { name: 'Train with TB Gym', exact: true });
+  await expect(train).toHaveAttribute('href', '/train');
+  await expect(train).toHaveClass(/tb-button--outlined/);
+  await waitForFonts(page);
+  await expectNoHorizontalOverflow(page);
+  await expectNoViolations(page);
+
+  await train.click();
+  await expect(page).toHaveURL('/train');
+  await expect(page.getByRole('link', { name: 'Sign up with this account' })).toBeVisible();
+});
 
 for (const width of [390, 1440]) {
   test(`in dark mode the bar on Today takes the person’s mode with the page at ${width}px (V2)`, async ({

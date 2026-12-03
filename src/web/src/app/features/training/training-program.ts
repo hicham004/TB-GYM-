@@ -36,7 +36,7 @@ import { Skeleton } from '../../ui/skeleton';
 import type { ShareFact } from '../share-cards/share-card.models';
 import { ShareSheet, shareSheetTitle } from '../share-cards/share-sheet';
 import { OwnWorkoutApi } from './own-workout-api';
-import { ownRefusal, startRefusalWords } from './own-workout.models';
+import { ownRefusal, shownWorkoutName, startRefusalWords } from './own-workout.models';
 import { RoutineNameSheet } from './routine-name-sheet';
 import { trainingReadAccessLabel } from './training-read.models';
 import {
@@ -159,6 +159,9 @@ export class TrainingProgram extends GuardedSheets {
   protected readonly weekFill = weekFill;
   protected readonly recordMark = recordMark;
   protected readonly spokenMark = spokenMark;
+  /** A finished workout's name as read; a workout of one's own nobody named reads "Your workout" (CX03b2). */
+  protected readonly historyName = (item: HistoryWorkout) =>
+    shownWorkoutName(item.name, item.isOwn);
   protected readonly canMessage = computed(
     () => this.access.decision('Messaging')?.isAllowed ?? false,
   );

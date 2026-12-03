@@ -1,25 +1,41 @@
 @if (canLeave()) {
   <section class="panel" aria-labelledby="leave-heading">
-    <h2 id="leave-heading" dir="auto" i18n>Leave {{ membership()?.tenantName }}</h2>
     @if (leavesHouse()) {
-      <p class="quiet" i18n>
-        Stop training with TB Gym. Your account and any coach you have aren’t affected.
-      </p>
-    } @else if (isClient()) {
-      <p class="quiet" i18n>
-        Stop being a client of {{ membership()?.tenantName }}. Your TB Gym account and your other
-        coaches aren’t affected.
-      </p>
+      <!-- TB Gym's own name, whatever the space's stored one (CX03b2). -->
+      <h2 id="leave-heading" i18n>Leave TB Gym</h2>
+      @if (mayClose()) {
+        <p class="quiet" i18n>
+          Stop training with TB Gym. Your account and any coach you have aren’t affected. To erase
+          your details too, close your account on Me.
+        </p>
+      } @else {
+        <!-- Coaching elsewhere, or a platform admin: Me offers no closing, so none is pointed to. -->
+        <p class="quiet" i18n>
+          Stop training with TB Gym. Your account and any coach you have aren’t affected.
+        </p>
+      }
     } @else {
-      <!-- A leaving coach's clients wait for a coach (N9d1b): the owner never gets them by default. -->
-      <p class="quiet" i18n>
-        Stop coaching at {{ membership()?.tenantName }}. Your clients wait until the owner gives
-        them a new coach.
-      </p>
+      <h2 id="leave-heading" dir="auto" i18n>Leave {{ membership()?.tenantName }}</h2>
+      @if (isClient()) {
+        <p class="quiet" i18n>
+          Stop being a client of {{ membership()?.tenantName }}. Your TB Gym account and your other
+          coaches aren’t affected.
+        </p>
+      } @else {
+        <!-- A leaving coach's clients wait for a coach (N9d1b): the owner never gets them by default. -->
+        <p class="quiet" i18n>
+          Stop coaching at {{ membership()?.tenantName }}. Your clients wait until the owner gives
+          them a new coach.
+        </p>
+      }
     }
     <div class="actions">
-      <button appButton variant="outlined" type="button" (click)="open()" data-leave i18n>
-        Leave {{ membership()?.tenantName }}
+      <button appButton variant="outlined" type="button" (click)="open()" data-leave>
+        @if (leavesHouse()) {
+          <ng-container i18n>Leave TB Gym</ng-container>
+        } @else {
+          <ng-container i18n>Leave {{ membership()?.tenantName }}</ng-container>
+        }
       </button>
     </div>
   </section>
@@ -37,23 +53,22 @@
         </p>
       } @else if (maySignUpAgain()) {
         <p class="message" i18n>
-          You lose access right away, including your history there. Your open plans and programs are
-          closed, with no refund. TB Gym keeps your record. You can sign up again later, as a new
-          person. You can’t undo this.
+          You lose access right away to the workouts and records you logged here. Any paid plan ends
+          with no refund, and so does any program you follow. TB Gym keeps your record. You can sign
+          up again later, as a new person. You can’t undo this.
         </p>
       } @else {
         <!-- Blocked by the house, they come back only by its invitation (CLI-009). -->
         <p class="message" i18n>
-          You lose access right away, including your history there. Your open plans and programs are
-          closed, with no refund. TB Gym keeps your record and can invite you back later. You can’t
-          undo this.
+          You lose access right away to the workouts and records you logged here. Any paid plan ends
+          with no refund, and so does any program you follow. TB Gym keeps your record and can
+          invite you back later. You can’t undo this.
         </p>
       }
       <app-field
         label="Reason (optional)"
         i18n-label
-        help="The owner will see this. Up to 500 characters."
-        i18n-help
+        [help]="reasonHelp()"
         [errors]="reasonTooLong() ? [reasonTooLongMessage] : null"
       >
         <textarea
@@ -84,9 +99,26 @@
     }
     <p class="leave-error" role="alert">{{ error() }}</p>
   </form>
+  <!-- In TB Gym's own space Stay is the filled button and leaving is outlined in the danger colour,
+       as closing an account is (CX03b2); elsewhere leaving is the filled one. -->
   <ng-template appModalFooter>
-    <button appButton variant="text" type="button" (click)="cancel()" i18n>Stay</button>
-    <button appButton type="submit" [attr.form]="formId" [loading]="saving()">
+    <button
+      appButton
+      [variant]="leavesHouse() ? 'filled' : 'text'"
+      type="button"
+      (click)="cancel()"
+      i18n
+    >
+      Stay
+    </button>
+    <button
+      appButton
+      [variant]="leavesHouse() ? 'outlined' : 'filled'"
+      [class.leave-danger]="leavesHouse()"
+      type="submit"
+      [attr.form]="formId"
+      [loading]="saving()"
+    >
       @if (saving()) {
         <ng-container i18n>Leaving…</ng-container>
       } @else {

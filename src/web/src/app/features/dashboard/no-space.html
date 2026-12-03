@@ -19,13 +19,20 @@
       [headingLevel]="1"
       heading="You are not part of a coaching space right now"
       i18n-heading
-      description="Your TB Gym account still works, but it is not linked to any coaching space. This happens after you leave, or when your coaching ends. To join one again, ask your coach to send you a new invitation."
-      i18n-description
+      [description]="description()"
     >
-      @if (auth.user()?.roles?.includes('PlatformAdmin')) {
-        <a appButton variant="outlined" routerLink="/admin/billing" empty-state-action i18n
-          >Open platform billing</a
-        >
+      <!-- Nothing is projected when no link shows, so the kit hides its empty action row. -->
+      @if (trainOpen() || platformAdmin()) {
+        <div class="no-space-links" empty-state-action>
+          @if (trainOpen()) {
+            <a appButton variant="outlined" routerLink="/train" i18n>Train with TB Gym</a>
+          }
+          @if (platformAdmin()) {
+            <a appButton variant="outlined" routerLink="/admin/billing" i18n
+              >Open platform billing</a
+            >
+          }
+        </div>
       }
     </app-empty-state>
   }
