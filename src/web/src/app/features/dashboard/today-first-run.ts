@@ -76,7 +76,7 @@ export class TodayFirstRun {
   protected readonly questions: readonly Question[] = [
     {
       key: 'unit',
-      legend: $localize`Weights in`,
+      legend: $localize`Your gym’s plates: kg or lb`,
       options: [
         { value: 'Kilogram', label: $localize`kg` },
         { value: 'Pound', label: $localize`lb` },

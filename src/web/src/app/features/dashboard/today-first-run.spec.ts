@@ -143,7 +143,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
       Array.from(fieldset.querySelectorAll('label')).map((label) => textOf(label)),
     ]);
     expect(questions).toEqual([
-      ['Weights in', ['kg', 'lb']],
+      ['Your gym’s plates: kg or lb', ['kg', 'lb']],
       ['What are you training for?', ['Build muscle', 'Get stronger', 'Lose fat', 'Stay active']],
       [
         'How long have you trained?',
@@ -183,7 +183,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
   it('saves the unit first, then the two answers as their words on the profile’s version, and hands the profile back', async () => {
     const { fixture, host, api, self, csrf, updateWeightUnit, done, profile } = await render();
 
-    choose(host, 'Weights in', 'lb');
+    choose(host, 'Your gym’s plates: kg or lb', 'lb');
     choose(host, 'What are you training for?', 'Build muscle');
     choose(host, 'How long have you trained?', 'Under a year');
     await settle(fixture);
@@ -215,7 +215,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
   it('sends kilograms too while the account never chose, since sending is what marks it chosen', async () => {
     const { fixture, host, updateWeightUnit, api } = await render();
 
-    choose(host, 'Weights in', 'kg');
+    choose(host, 'Your gym’s plates: kg or lb', 'kg');
     choose(host, 'What are you training for?', 'Get stronger');
     await settle(fixture);
     press(host, 'Save');
@@ -313,7 +313,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
   it('remembers Not now on this device for this account only, and sends nothing', async () => {
     const { host, api, updateWeightUnit, done } = await render();
 
-    choose(host, 'Weights in', 'lb');
+    choose(host, 'Your gym’s plates: kg or lb', 'lb');
     press(host, 'Not now');
 
     expect(done).toHaveBeenCalledExactlyOnceWith(null);
@@ -327,7 +327,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
   it('saves a unit picked alone to the account, sends no intake, and remembers the card as done here', async () => {
     const { fixture, host, api, updateWeightUnit, done } = await render();
 
-    choose(host, 'Weights in', 'lb');
+    choose(host, 'Your gym’s plates: kg or lb', 'lb');
     await settle(fixture);
     press(host, 'Save');
     await settle(fixture);
@@ -343,7 +343,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
       updateWeightUnit: () => Promise.reject(new HttpErrorResponse({ status: 500 })),
     });
 
-    choose(host, 'Weights in', 'kg');
+    choose(host, 'Your gym’s plates: kg or lb', 'kg');
     choose(host, 'How long have you trained?', 'More than 3 years');
     await settle(fixture);
     press(host, 'Save');

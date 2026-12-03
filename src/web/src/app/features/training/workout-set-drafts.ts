@@ -151,13 +151,25 @@ export function snapshotWorkoutSetDraft(
 }
 
 export function hasLoadUnitForActualLoad(
-  snapshot: WorkoutSetDraftSnapshot,
+  snapshot: Pick<WorkoutSetDraftSnapshot, 'actualLoad' | 'actualLoadUnit'>,
   prescribedLoadUnit: ClientSetView['prescribedLoadUnit'],
 ): boolean {
   return (
     nullableNumeric(snapshot.actualLoad) === null ||
     Boolean(snapshot.actualLoadUnit ?? prescribedLoadUnit)
   );
+}
+
+/**
+ * Whether ✓ asks "kg or lb?" first (TRN-016, the coachless plan's CX01): exactly where the guard above
+ * would refuse, a box holding a load that neither the draft nor the set's prescription names a unit for.
+ * Reps with no load, or a load in a named unit, never ask; the guard stays the last line behind it.
+ */
+export function wantsLoadUnit(
+  draft: Pick<WorkoutSetDraft, 'actualLoad' | 'actualLoadUnit'> | null | undefined,
+  prescribedLoadUnit: ClientSetView['prescribedLoadUnit'],
+): boolean {
+  return !!draft && !hasLoadUnitForActualLoad(draft, prescribedLoadUnit);
 }
 
 /**

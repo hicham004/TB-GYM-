@@ -1475,7 +1475,7 @@ test('a trainee who has answered nothing is asked three quick questions at 390px
     card.getByRole('heading', { level: 2, name: 'Three quick questions' }),
   ).toBeVisible();
   await expect(card.getByText('You can change these later from Me.')).toBeVisible();
-  const unit = card.getByRole('group', { name: 'Weights in' });
+  const unit = card.getByRole('group', { name: 'Your gym’s plates: kg or lb' });
   const goal = card.getByRole('group', { name: 'What are you training for?' });
   const background = card.getByRole('group', { name: 'How long have you trained?' });
   await expect(unit.getByRole('radio')).toHaveCount(2);

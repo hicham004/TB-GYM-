@@ -71,16 +71,25 @@ async function render(
     logoUrl?: string;
     updateWeightUnit?: (unit: CurrentUser['preferredWeightUnit']) => Promise<void>;
     updateThemeMode?: (mode: CurrentUser['preferredThemeMode']) => Promise<void>;
+    /** The unit the account chose (T4a); none unless a test says so, kilograms being only the default. */
+    chosenUnit?: CurrentUser['preferredWeightUnit'];
   } = {},
 ) {
-  const user = signal<CurrentUser>({ ...MAYA, roles: options.roles ?? [] });
+  const user = signal<CurrentUser>({
+    ...MAYA,
+    roles: options.roles ?? [],
+    ...(options.chosenUnit
+      ? { preferredWeightUnit: options.chosenUnit, weightUnitChosen: true }
+      : {}),
+  });
   const weightUnit = computed(() => user().preferredWeightUnit);
   const auth = {
     user,
     weightUnit,
     updateWeightUnit: vi.fn(async (unit: CurrentUser['preferredWeightUnit']) => {
       await options.updateWeightUnit?.(unit);
-      user.update((current) => ({ ...current, preferredWeightUnit: unit }));
+      // The server's answer: the unit saved, and chosen from now on (T4a).
+      user.update((current) => ({ ...current, preferredWeightUnit: unit, weightUnitChosen: true }));
     }),
     updateThemeMode: vi.fn(async (mode: CurrentUser['preferredThemeMode']) => {
       await options.updateThemeMode?.(mode);
@@ -168,6 +177,9 @@ async function render(
 const radio = (host: HTMLElement, value: string) =>
   host.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)!;
 const alert = (host: HTMLElement) => host.querySelector('[role="alert"]')?.textContent?.trim();
+/** The line under Weights, the second preference. */
+const unitHint = (host: HTMLElement) =>
+  host.querySelectorAll('.pref-hint')[1]?.textContent?.replace(/\s+/g, ' ').trim();
 
 describe('ClientAccount', () => {
   afterEach(() => TestBed.resetTestingModule());
@@ -922,7 +934,7 @@ describe('ClientAccount preferences', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('shows what the account has saved', async () => {
-    const { host } = await render();
+    const { host } = await render({ chosenUnit: 'Kilogram' });
 
     expect(radio(host, 'system').checked).toBe(true);
     expect(radio(host, 'Kilogram').checked).toBe(true);
@@ -930,19 +942,75 @@ describe('ClientAccount preferences', () => {
   });
 
   it('names the unit Weights and says it is where body weight and lifting weights start (T4b)', async () => {
-    const { host } = await render();
+    const { host } = await render({ chosenUnit: 'Pound' });
 
     const legends = Array.from(host.querySelectorAll('fieldset legend'), (legend) =>
       legend.textContent?.trim(),
     );
     expect(legends).toEqual(['Appearance', 'Weights']);
-    const hints = Array.from(host.querySelectorAll('.pref-hint'), (hint) =>
-      hint.textContent?.replace(/\s+/g, ' ').trim(),
-    );
-    expect(hints[1]).toBe(
+    expect(radio(host, 'Pound').checked).toBe(true);
+    expect(unitHint(host)).toBe(
       'Body weight and lifting weights start in this unit. You can switch inside a workout.',
     );
     expect(host.textContent).not.toContain('Body weight:');
+  });
+
+  /** Kilograms are only the default nobody chose (T4a): Me shows neither until one is (CLI-017, CX01). */
+  describe('while the account never chose a unit', () => {
+    it('picks neither and says so to a coach’s client', async () => {
+      const { host } = await render();
+
+      expect(radio(host, 'Kilogram').checked).toBe(false);
+      expect(radio(host, 'Pound').checked).toBe(false);
+      expect(unitHint(host)).toBe('Not chosen yet');
+    });
+
+    it('tells a trainee of the house it is asked at their first weighted set', async () => {
+      const { host } = await render({ self: 'trainee' });
+
+      expect(radio(host, 'Kilogram').checked).toBe(false);
+      expect(radio(host, 'Pound').checked).toBe(false);
+      expect(unitHint(host)).toBe('Not chosen yet · asked at your first weighted set');
+    });
+
+    it('says only “Not chosen yet” to a trainee Max coaches, who reads as a coach’s client', async () => {
+      const { host } = await render({ self: 'max' });
+
+      expect(unitHint(host)).toBe('Not chosen yet');
+    });
+
+    it('sends a first tap on kg, which the screen used to show as picked, and then reads it as chosen', async () => {
+      const { fixture, host, auth } = await render({ self: 'trainee' });
+
+      click(host, 'input[value="Kilogram"]');
+      await settle(fixture);
+
+      expect(auth.updateWeightUnit).toHaveBeenCalledExactlyOnceWith('Kilogram');
+      expect(radio(host, 'Kilogram').checked).toBe(true);
+      expect(unitHint(host)).toBe(
+        'Body weight and lifting weights start in this unit. You can switch inside a workout.',
+      );
+
+      // Once chosen, a tap on the unit already picked sends nothing.
+      click(host, 'input[value="Kilogram"]');
+      await settle(fixture);
+      expect(auth.updateWeightUnit).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes back to neither, and says so, when the first pick is refused', async () => {
+      const { fixture, host } = await render({
+        self: 'trainee',
+        updateWeightUnit: () => Promise.reject(new Error('refused')),
+      });
+
+      click(host, 'input[value="Pound"]');
+      await settle(fixture);
+
+      expect(radio(host, 'Kilogram').checked).toBe(false);
+      expect(radio(host, 'Pound').checked).toBe(false);
+      expect(alert(host)).toBe('Couldn’t save your choice. Try again.');
+      expect(unitHint(host)).toBe('Not chosen yet · asked at your first weighted set');
+    });
   });
 
   it('saves the weight unit as it is chosen', async () => {
@@ -983,6 +1051,7 @@ describe('ClientAccount preferences', () => {
 
   it('puts the control back where the account has it, and says so, when a save is refused', async () => {
     const { fixture, host } = await render({
+      chosenUnit: 'Kilogram',
       updateWeightUnit: () => Promise.reject(new Error('refused')),
     });
 

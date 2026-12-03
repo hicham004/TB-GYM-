@@ -1688,19 +1688,56 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await question.getByRole('button', { name: 'Keep training' }).click();
       await expect(question).toHaveCount(0);
 
-      // The first unit picked is saved as the account's too, while none was chosen (TRN-029 v3).
+      // A load typed with no unit is asked "kg or lb?" at ✓, never refused (TRN-016, CX01).
+      await expect(page.getByRole('group', { name: 'Your gym’s plates: kg or lb' })).toBeVisible();
+      await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill('20');
+      await page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('10');
+      await page.getByRole('button', { name: 'Log set' }).click();
+      const units = page.getByRole('dialog', { name: 'kg or lb?' });
+      await expect(units.getByRole('heading', { name: 'kg or lb?' })).toBeFocused();
+      await expect(units).toContainText('Pick what your gym’s plates say.');
+      await expect(units).toContainText('Change it any time on Me.');
+      await expect(units.getByRole('button', { name: /^(20 kg|45 lb)$/ })).toHaveText([
+        '20 kg',
+        '45 lb',
+      ]);
+      expect(setPuts(server)).toEqual([]);
+      await accessible(page);
+      if (width === 390) {
+        // At 360 px with 200% text the two plates stand one under the other, nothing past the edge.
+        await page.setViewportSize({ width: 360, height: 800 });
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+        const [kgPlate, lbPlate] = await Promise.all([
+          units.getByRole('button', { name: '20 kg' }).boundingBox(),
+          units.getByRole('button', { name: '45 lb' }).boundingBox(),
+        ]);
+        expect(lbPlate!.y).toBeGreaterThanOrEqual(kgPlate!.y + kgPlate!.height);
+        await accessible(page);
+        // At 320 px with the text as it comes, the two sit side by side.
+        await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+        await page.setViewportSize({ width: 320, height: 700 });
+        const [kg320, lb320] = await Promise.all([
+          units.getByRole('button', { name: '20 kg' }).boundingBox(),
+          units.getByRole('button', { name: '45 lb' }).boundingBox(),
+        ]);
+        expect(lb320!.y).toBe(kg320!.y);
+        expect(lb320!.x).toBeGreaterThanOrEqual(kg320!.x + kg320!.width);
+        await page.setViewportSize({ width, height: 844 });
+      }
+
+      // "20 kg" is a tap on kg: the first unit picked is saved as the account's too, while none was chosen
+      // (TRN-029 v3), and the same tap logs the set in it.
       const unitSaved = page.waitForRequest(
         (request) =>
           request.method() === 'PUT' && request.url().endsWith('/api/auth/me/weight-unit'),
       );
-      await page.getByRole('radio', { name: 'kg' }).check();
-      expect((await unitSaved).postDataJSON()).toEqual({ unit: 'Kilogram' });
-      await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill('20');
-      await page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('10');
       const logged = page.waitForRequest(
         (request) => request.method() === 'PUT' && request.url().endsWith('/sets/set-goblet-1'),
       );
-      await page.getByRole('button', { name: 'Log set' }).click();
+      await units.getByRole('button', { name: '20 kg' }).click();
+      await expect(units).toHaveCount(0);
+      expect((await unitSaved).postDataJSON()).toEqual({ unit: 'Kilogram' });
+      await expect(page.getByRole('radio', { name: 'kg' })).toBeChecked();
       expect((await logged).postDataJSON()).toMatchObject({
         repetitions: 10,
         load: 20,
@@ -1710,6 +1747,7 @@ test.describe('A workout of one’s own (N9b3)', () => {
       });
       await expect(page.locator('.save-status')).toContainText('Set saved.');
       await expect(page.locator('.logged-set')).toHaveText('20 kg × 10');
+      await expect(page.getByText('Select kg or lb before saving a load.')).toHaveCount(0);
       // No rest is prescribed, so none starts.
       await expect(page.getByRole('timer')).toHaveCount(0);
 

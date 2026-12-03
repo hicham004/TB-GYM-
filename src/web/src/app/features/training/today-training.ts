@@ -120,10 +120,12 @@ import {
   startsWithoutReps,
   toRecordSetRequest,
   updateWorkoutSetDraft,
+  wantsLoadUnit,
   withWorkoutUnit,
   type WorkoutSetDraft,
   type WorkoutSetDrafts,
 } from './workout-set-drafts';
+import { UnitPlates } from './unit-plates';
 
 /**
  * The workout's kg or lb choice (TRN-029 v3): neither is chosen until the workout, last time or the
@@ -193,6 +195,7 @@ function sameDemos(a: readonly ClipDemo[], b: readonly ClipDemo[]): boolean {
     UiDisclosureContent,
     UiMenu,
     PlatesSheet,
+    UnitPlates,
     VideoPlayer,
   ],
   templateUrl: './today-training.html',
@@ -251,11 +254,14 @@ export class TodayTraining implements HoldsUnsavedWork {
   // before an exercise or a set with something logged is taken away.
   private readonly pickerSheet = viewChild<TemplateRef<unknown>>('pickerSheet');
   private pickerRef: DialogRef<unknown, ModalSurface> | null = null;
-  /** The open question (Remove, a far-off load, Finish workout?), closed when the space or page goes. */
-  /** The question open over the player, closed quietly when the space switches or the page goes. */
+  /**
+   * The question open over the player (Remove, kg or lb?, a far-off load, Finish workout?), closed quietly
+   * when the space switches or the page goes.
+   */
   private questionRef: { close(): void } | null = null;
   private readonly removeDialog = viewChild.required<TemplateRef<unknown>>('removeDialog');
   private readonly finishOwnDialog = viewChild.required<TemplateRef<unknown>>('finishOwnDialog');
+  private readonly unitDialog = viewChild.required<TemplateRef<unknown>>('unitDialog');
   /** The name "Finish workout?" starts its box with, for a workout of one's own (T10b). */
   protected readonly finishName = signal('');
   /** The exercises added since the picker opened, and those on their way, so a second press adds none. */
@@ -893,6 +899,22 @@ export class TodayTraining implements HoldsUnsavedWork {
     ref?.close();
   }
 
+  /**
+   * "kg or lb?" at a set whose load names no unit (TRN-016, CX01), dark over the player as its other
+   * questions: the unit picked, or null when it was closed (×, Escape, the space or the page going).
+   */
+  private async askUnit(): Promise<TrainingLoadUnit | null> {
+    const dialog = this.dialogs.open<TrainingLoadUnit>(this.unitDialog(), {
+      title: $localize`kg or lb?`,
+      closeLabel: $localize`Close`,
+      mode: 'dark',
+    });
+    this.questionRef = dialog;
+    const answer = await firstValueFrom(dialog.closed);
+    if (this.questionRef === dialog) this.questionRef = null;
+    return answer === 'Kilogram' || answer === 'Pound' ? answer : null;
+  }
+
   /** What a change did: in the picker while it is open over the page, else on the page's own line. */
   private tell(text: string): void {
     if (this.pickerRef) this.pickerAnnouncement.set({ text, version: ++this.announcements });
@@ -1286,14 +1308,32 @@ export class TodayTraining implements HoldsUnsavedWork {
       // A last time + step set counts only with the reps done (TRN-029 v2), and a set of one's own with
       // reps or a weight (TRN-033, T5a). Asked before the set is marked logged, so it stays untouched:
       // nothing is sent, no rest starts, Finish and leaving wait for nothing.
-      const draft = this.setDraft(set);
+      let draft = this.setDraft(set);
       if (set.performanceId && this.repsWanted(workout, set, draft)) {
         this.reportSetError(set.performanceId, this.repsFirst, true);
         return;
       }
-      // Read inside the tap: once the question below has been answered the event is gone.
+      // Read inside the tap: once a question below has been answered the event is gone.
       const trigger = event.currentTarget as HTMLElement | null;
       const restoreFocus = trigger !== null && document.activeElement === trigger;
+      // A load nothing names a unit for is asked "kg or lb?", never refused (TRN-016, CX01). The pick is a
+      // tap on the unit at the top, and the same tap then goes on; closing the question logs nothing.
+      if (set.performanceId && wantsLoadUnit(draft, set.prescribedLoadUnit)) {
+        const shown = this.loadUnitOf(set);
+        if (shown) {
+          // Typed before a read named the workout's unit: the box already shows it, so it is not asked.
+          this.updateSetDraft(set, { actualLoadUnit: shown });
+        } else {
+          const unit = await owner.wait(this.askUnit());
+          if (!unit) {
+            if (trigger?.isConnected) trigger.focus();
+            return;
+          }
+          if (cannotLog() || this.activeWorkout()?.sessionId !== workout.sessionId) return;
+          this.chooseUnit(unit);
+        }
+        draft = this.setDraft(set);
+      }
       // A load far above last time on a set of one's own is asked about first (TRN-033, T5a); Fix it,
       // or closing the question, leaves the set untouched with its weight ready to change.
       const far = isOwnWorkout(workout) ? farAboveLastTime(exercise, draft) : null;

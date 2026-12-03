@@ -19,6 +19,7 @@ import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import type { BodyweightUnit } from '../../core/api/api.models';
+import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SessionActions } from '../../core/auth/session-actions';
 import { tenantRoleLabel } from '../../core/i18n/role-labels';
@@ -83,6 +84,8 @@ export class ClientAccount {
   private readonly access = inject(ClientAccessStore);
   private readonly session = inject(SessionActions);
   protected readonly auth = inject(AuthStore);
+  /** The account's unit once chosen, else none (T4a): kilograms are only the default nobody chose. */
+  private readonly units = inject(AccountWeightUnit);
   protected readonly tenants = inject(TenantStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
@@ -127,6 +130,8 @@ export class ClientAccount {
    */
   protected readonly waitingForCoach = signal(false);
   protected readonly preferenceError = signal<string | null>(null);
+  /** A trainee nobody coaches (T3's voice) is told kg or lb is asked at the first weighted set (CX01). */
+  protected readonly asksAtFirstSet = computed(() => this.self.voice() === 'trainee');
 
   protected readonly displayName = computed(() => this.auth.user()?.displayName ?? '');
   protected readonly email = computed(() => this.auth.user()?.email ?? '');
@@ -160,8 +165,9 @@ export class ClientAccount {
     source: () => ({ account: this.accountTheme(), saving: this.pending() > 0 }),
     computation: ({ account, saving }, previous) => (saving && previous ? previous.value : account),
   });
-  protected readonly unit = linkedSignal<Behind<BodyweightUnit>, BodyweightUnit>({
-    source: () => ({ account: this.auth.weightUnit(), saving: this.pending() > 0 }),
+  // Neither kg nor lb until the account chose one (CLI-017, CX01): a first tap on either is then sent.
+  protected readonly unit = linkedSignal<Behind<BodyweightUnit | null>, BodyweightUnit | null>({
+    source: () => ({ account: this.units.chosen(), saving: this.pending() > 0 }),
     computation: ({ account, saving }, previous) => (saving && previous ? previous.value : account),
   });
 
@@ -209,7 +215,7 @@ export class ClientAccount {
     this.unit.set(value);
     void this.save(
       () => this.auth.updateWeightUnit(value),
-      () => this.unit.set(this.auth.weightUnit()),
+      () => this.unit.set(this.units.chosen()),
     );
   }
 

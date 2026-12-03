@@ -157,15 +157,12 @@ for (const [width, height] of [
       '/account/security',
     );
     await expect(page.getByRole('radio', { name: 'Device' })).toBeChecked();
-    // One unit for body weight and lifting weights alike (T4b).
-    await expect(
-      page.getByRole('group', { name: 'Weights' }).getByRole('radio', { name: 'kg' }),
-    ).toBeChecked();
-    await expect(
-      page.getByText(
-        'Body weight and lifting weights start in this unit. You can switch inside a workout.',
-      ),
-    ).toBeVisible();
+    // One unit for body weight and lifting weights alike (T4b). Maya never chose one, and kilograms are
+    // only the default nobody chose, so neither is picked and the line says so (CLI-017, CX01).
+    const weights = page.getByRole('group', { name: 'Weights' });
+    await expect(weights.getByRole('radio', { name: 'kg' })).not.toBeChecked();
+    await expect(weights.getByRole('radio', { name: 'lb' })).not.toBeChecked();
+    await expect(page.locator('.pref-hint').nth(1)).toHaveText('Not chosen yet');
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     // One coach: nothing to switch between.
     await expect(page.getByRole('heading', { name: 'Where you train' })).toHaveCount(0);
@@ -583,7 +580,8 @@ test('the weight unit saves on the account as soon as it is chosen, and sticks',
       'PUT /api/auth/me/weight-unit': (route) => {
         const body = route.request().postDataJSON() as { unit: string };
         saved.push(body);
-        user = { ...user, preferredWeightUnit: body.unit };
+        // The server marks the unit chosen with its first save (T4a).
+        user = { ...user, preferredWeightUnit: body.unit, weightUnitChosen: true };
         return json(route, 200, user);
       },
     },
@@ -637,8 +635,10 @@ test.describe('when the account refuses a save', () => {
 
     await page.getByRole('radio', { name: 'lb' }).check();
     await expect(page.getByRole('alert')).toHaveText('Couldn’t save your choice. Try again.');
-    await expect(page.getByRole('radio', { name: 'kg' })).toBeChecked();
+    // The account never chose a unit, so a refused first pick goes back to neither (CX01).
+    await expect(page.getByRole('radio', { name: 'kg' })).not.toBeChecked();
     await expect(page.getByRole('radio', { name: 'lb' })).not.toBeChecked();
+    await expect(page.locator('.pref-hint').nth(1)).toHaveText('Not chosen yet');
     await expectNoAxeViolations(page);
   });
 });
@@ -742,7 +742,7 @@ test('two choices in a row are saved one after the other, never at the same time
       'PUT /api/auth/me/weight-unit': (route) => {
         order.push(themeSettled ? 'unit sent after theme' : 'unit sent while theme pending');
         const { unit } = route.request().postDataJSON() as { unit: string };
-        user = { ...user, preferredWeightUnit: unit };
+        user = { ...user, preferredWeightUnit: unit, weightUnitChosen: true };
         return json(route, 200, user);
       },
     },

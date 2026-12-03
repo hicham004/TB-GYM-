@@ -263,7 +263,7 @@
           @if (workout.workoutExecutionId && workout.status !== 'Completed') {
             <app-segmented-control
               class="unit-choice"
-              label="Weights in"
+              label="Your gym’s plates: kg or lb"
               i18n-label
               [options]="unitOptions"
               [selected]="workoutUnit() ?? ''"
@@ -1009,6 +1009,11 @@
     [cancelLabel]="removeCancel()"
     (answer)="dialog.close($event)"
   />
+</ng-template>
+
+<!-- kg or lb? at a set whose load names no unit, as two plates (TRN-016, CX01): the pick is the unit's tap. -->
+<ng-template #unitDialog let-dialog>
+  <app-unit-plates (answer)="dialog.close($event)" />
 </ng-template>
 
 <!-- Finish workout? for a workout of one's own while the house keeps routines: its name asked too (T10b). -->

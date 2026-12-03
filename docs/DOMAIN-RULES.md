@@ -195,6 +195,9 @@ default nobody chose is told apart from a choice. Since T4b (the lead's call L2)
 Me names the control "Weights", the player starts on a chosen unit where nothing in the workout names one, a person's
 first pick in a workout while none was chosen is saved as the account's, and a trainee of the house is asked it once
 on Today's first run, beside two intake answers (goals and training background) saved through the intake route.
+Since CX01 Me's Weights shows neither kg nor lb until the account chose one ("Not chosen yet", and to a trainee nobody
+coaches (CLI-026, not on Max) "Not chosen yet · asked at your first weighted set"), so a first tap on either is saved and marks it chosen; the
+player's control and the first run's question read "Your gym’s plates: kg or lb".
 
 **CLI-018** Coach attention v9 (`CoachAttention`; v1 in R3.1, v2 in P4c, v3 in audit A8, v4 in critique B4a, v5 in critique B10c, v6 in critique B13, v7 in notes plan N10a, v8 in notes plan N6d, v9 in notes plan N9a1) is what Coach Today asks a
 coach to act on and the status the client list shows. It covers the clients the caller may manage (CLI-013: a Coach
@@ -1111,7 +1114,11 @@ displaying a default that is absent from the draft or silently assuming a measur
 Since the trainee fix plan's T4a a database check (`CK_WorkoutSetPerformances_ActualLoadHasUnit`) refuses a set row
 holding a load with no unit, on every workout; a unit with no load is allowed, as the domain allows it. Since T4b the
 player starts on the account's unit once it was chosen (CLI-017) where nothing in the workout names a unit (TRN-029
-v3), so the unselected choice stays only for a person who never chose.
+v3), so the unselected choice stays only for a person who never chose. Since the coachless plan's CX01 (trainee fix
+plan) ✓ on a set whose load nothing names a unit for asks "kg or lb?" with two drawn plates ("20 kg", "45 lb") and
+never refuses: the pick is a tap on the workout's unit (TRN-029), typed numbers are kept and not converted, and the
+same tap then logs the set; closing the question logs nothing and starts no rest. The web's own guard and the server's
+refusal stay behind it.
 
 **TRN-017** Unsaved workout entries are client-side drafts kept separate from API DTOs and keyed
 by set-performance ID. Saving or failing one set never erases another set's unsaved values. When a
@@ -1317,7 +1324,7 @@ exercise, its load again only in the workout's unit; while its boxes hold that s
 reads "Same as set 1" instead of "Last time —", and sets not touched below a set just logged pick it up. The workout's kg or lb
 choice (v3) starts on the unit tapped in this workout, else the prescribed unit, else the unit of this
 workout's last logged load, else the unit last time's loads brought into the sets, else the account's unit
-once chosen (CLI-017), else on neither (TRN-016). The first unit a person picks in a workout while their
+once chosen (CLI-017), else on neither (TRN-016), where ✓ on a typed load asks for it (CX01). The first unit a person picks in a workout while their
 account never chose one is also saved as the account's; a workout of one's own never pins the account's
 unit, so an exercise last done in pounds still opens in pounds. Choosing a unit is not an edit (audit A4, CLIENT-1): a load the client typed keeps its
 number and takes the unit chosen, and a set not touched starts again where this rule starts it in that

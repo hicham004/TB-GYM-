@@ -20,7 +20,17 @@ import { confirmBeforeLeaving } from '../../core/forms/leave-guard';
 import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { button, field, fill, fold, press, query, settle, toggleFold } from '../../../testing/dom';
+import {
+  button,
+  click,
+  field,
+  fill,
+  fold,
+  press,
+  query,
+  settle,
+  toggleFold,
+} from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { personalRecord, programSummary } from '../../../testing/share-card-fixtures';
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
@@ -340,8 +350,11 @@ describe('TodayTraining interactions', () => {
     expect(api.completeMyWorkout).not.toHaveBeenCalled();
   });
 
-  /** A load with no unit is not a load, and the server would have to guess kg or lb. */
-  it('refuses to save a load with no unit', async () => {
+  /**
+   * A load with no unit is not a load, and the server would have to guess kg or lb: ✓ asks "kg or lb?" with
+   * two plates and never refuses (TRN-016, CX01). The pick is a tap on the unit at the top.
+   */
+  it('asks kg or lb at a load with no unit, and logs it in the plate picked', async () => {
     const noPrescribedUnit = day({
       workouts: [
         workout({
@@ -361,23 +374,29 @@ describe('TodayTraining interactions', () => {
     press(host, 'Log set');
     await settle(fixture);
 
+    // The question, before anything is sent: two plates named by their stamps, and where to change it.
+    const question = dialog()!;
+    expect(textOf(query(question, 'h2'))).toBe('kg or lb?');
+    expect(textOf(question)).toContain('Pick what your gym’s plates say.');
+    expect(textOf(question)).toContain('Change it any time on Me.');
+    expect(button(question, '20 kg')).toBeTruthy();
     expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
-    expect(query(host, '[role="alert"]').textContent).toContain(
-      'Select kg or lb before saving a load.',
-    );
+    expect(units.adopt).not.toHaveBeenCalled();
 
-    // Choosing the unit then keeps the 60 typed before it, now in pounds, and the account keeps lb.
-    field(host, 'lb').click();
+    // "45 lb" is a tap on lb: the 60 typed before it stays 60, now in pounds, the account is offered lb,
+    // and the same tap goes on to log the set.
+    press(question, '45 lb');
     await settle(fixture);
+    expect(dialog()).toBeNull();
     expect(units.adopt).toHaveBeenCalledExactlyOnceWith('Pound');
-    expect(field(host, 'Actual load').value).toBe('60');
-    press(host, 'Log set');
-    await settle(fixture);
-    expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+    expect(field(host, 'lb').checked).toBe(true);
+    expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
       'execution-1',
       'performance-1',
-      expect.objectContaining({ load: 60, loadUnit: 'Pound' }),
+      expect.objectContaining({ load: 60, loadUnit: 'Pound', isCompleted: true }),
     );
+    expect(TestBed.inject(RestClock).remaining()).toBe(120);
+    expect(document.body.textContent).not.toContain('Select kg or lb before saving a load.');
   });
 
   /** The set falls back to the prescribed unit rather than asking again for the obvious answer. */
@@ -1478,7 +1497,8 @@ describe('TodayTraining, the audit’s player fixes', () => {
         expect.objectContaining({ load: 60, loadUnit: 'Pound' }),
       );
       expect(host.textContent).not.toContain('Select kg or lb before saving a load.');
-      // Nothing was picked: the account's unit is only shown.
+      // The account's unit names it, so nothing asks (CX01); nothing was picked, it is only shown.
+      expect(dialog()).toBeNull();
       expect(units.adopt).not.toHaveBeenCalled();
     });
 
@@ -1491,6 +1511,8 @@ describe('TodayTraining, the audit’s player fixes', () => {
       press(host, 'Log set');
       await settle(fixture);
 
+      // The prescribed unit names it, so nothing asks (CX01).
+      expect(dialog()).toBeNull();
       expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
         'execution-1',
         'performance-1',
@@ -1567,19 +1589,92 @@ describe('TodayTraining, the audit’s player fixes', () => {
     });
 
     it('opens on neither for an account that never chose, and asks for a unit before a load', async () => {
-      const { fixture, host, api } = await render({}, nothingNamed(), undefined, accountUnit(null));
+      const { fixture, host, api, units } = await render(
+        {},
+        nothingNamed(),
+        undefined,
+        accountUnit(null),
+      );
 
       expect(field(host, 'kg').checked).toBe(false);
       expect(field(host, 'lb').checked).toBe(false);
       fill(host, 'Actual load', '60');
       await settle(fixture);
+      const tick = press(host, 'Log set');
+      await settle(fixture);
+      expect(textOf(query(dialog()!, 'h2'))).toBe('kg or lb?');
+
+      // Closing it (×) logs nothing: the set stays as typed and not done, no rest starts, focus is on ✓.
+      click(dialog()!, 'button[aria-label="Close"]');
+      await settle(fixture);
+      expect(dialog()).toBeNull();
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+      expect(units.adopt).not.toHaveBeenCalled();
+      expect(TestBed.inject(RestClock).remaining()).toBe(0);
+      expect(field(host, 'Actual load').value).toBe('60');
+      expect(field(host, 'kg').checked).toBe(false);
+      expect(field(host, 'lb').checked).toBe(false);
+      expect(button(host, 'Log set')).toBe(tick);
+      expect(document.activeElement).toBe(tick);
+      expect(document.body.textContent).not.toContain('Select kg or lb before saving a load.');
+
+      // Escape closes it the same way; the next ✓ asks again, and "20 kg" logs it in kilograms.
+      press(host, 'Log set');
+      await settle(fixture);
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+      );
+      await settle(fixture);
+      expect(dialog()).toBeNull();
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+      press(host, 'Log set');
+      await settle(fixture);
+      press(dialog()!, '20 kg');
+      await settle(fixture);
+      expect(units.adopt).toHaveBeenCalledExactlyOnceWith('Kilogram');
+      expect(field(host, 'kg').checked).toBe(true);
+      expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({ load: 60, loadUnit: 'Kilogram' }),
+      );
+    });
+
+    it('never asks for reps alone, and sends them with no load', async () => {
+      const { fixture, host, api } = await render({}, nothingNamed(), undefined, accountUnit(null));
+
+      fill(host, 'Actual repetitions', '8');
+      await settle(fixture);
       press(host, 'Log set');
       await settle(fixture);
 
-      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
-      expect(query(host, '[role="alert"]').textContent).toContain(
-        'Select kg or lb before saving a load.',
+      expect(dialog()).toBeNull();
+      expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({ repetitions: 8, load: null, loadUnit: null }),
       );
+    });
+
+    it('takes the question away when the space changes under it, with nothing logged', async () => {
+      const { fixture, host, api, tenant, units } = await render(
+        {},
+        nothingNamed(),
+        undefined,
+        accountUnit(null),
+      );
+      fill(host, 'Actual load', '60');
+      await settle(fixture);
+      press(host, 'Log set');
+      await settle(fixture);
+      expect(dialog()).not.toBeNull();
+
+      tenant.set('tenant-2');
+      await settle(fixture);
+
+      expect(dialog()).toBeNull();
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+      expect(units.adopt).not.toHaveBeenCalled();
     });
 
     it('follows last time’s lb once Start brings it into the sets, over the account’s kg', async () => {
@@ -1634,6 +1729,8 @@ describe('TodayTraining, the audit’s player fixes', () => {
       expect(field(host, 'Actual load').value).toBe('50');
       press(host, 'Log set');
       await settle(fixture);
+      // Last time's unit names it, so nothing asks (CX01).
+      expect(dialog()).toBeNull();
       expect(api.recordMyTrainingSet).toHaveBeenCalledWith(
         'execution-1',
         'performance-1',

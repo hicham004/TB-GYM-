@@ -33,6 +33,7 @@ import {
   startsWithoutReps,
   toRecordSetRequest,
   updateWorkoutSetDraft,
+  wantsLoadUnit,
   withWorkoutUnit,
   type WorkoutSetDrafts,
 } from './workout-set-drafts';
@@ -286,6 +287,27 @@ describe('workout set drafts', () => {
       true,
     );
     expect(hasLoadUnitForActualLoad({ ...withoutUnit, actualLoad: null }, null)).toBe(true);
+  });
+
+  /** CX01: ✓ asks "kg or lb?" exactly where the guard would refuse, and nowhere else. */
+  it('says a draft wants a unit only for a load that nothing names a unit for', () => {
+    const draft = {
+      ...reconcileWorkoutSetDrafts(trainingDay(), {})['set-1'],
+      actualLoad: 20,
+      actualLoadUnit: null,
+    };
+
+    expect(wantsLoadUnit(draft, null)).toBe(true);
+    // A load typed as text is a load too; 0 is a number typed.
+    expect(wantsLoadUnit({ ...draft, actualLoad: '20' }, null)).toBe(true);
+    expect(wantsLoadUnit({ ...draft, actualLoad: 0 }, null)).toBe(true);
+    // The prescribed unit, or the draft's own, names it.
+    expect(wantsLoadUnit(draft, 'Pound')).toBe(false);
+    expect(wantsLoadUnit({ ...draft, actualLoadUnit: 'Kilogram' }, null)).toBe(false);
+    // Reps with no load never want one, and neither does a set with no draft.
+    expect(wantsLoadUnit({ ...draft, actualLoad: null }, null)).toBe(false);
+    expect(wantsLoadUnit(null, null)).toBe(false);
+    expect(wantsLoadUnit(undefined, null)).toBe(false);
   });
 
   /**

@@ -2554,6 +2554,64 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         expect(setCards(host)[1].querySelector('.set-copied')).toBeNull();
       });
 
+      it('asks kg or lb at the first weighted set of one’s own, and the set below starts from it in that unit (CX01)', async () => {
+        const recordMyTrainingSet = vi
+          .fn()
+          .mockReturnValueOnce(
+            of(saved({ actualRepetitions: 10, actualLoad: 20, actualLoadUnit: 'Pound' })),
+          )
+          .mockReturnValueOnce(
+            of(
+              saved({
+                setPerformanceId: 'own-set-2',
+                executionVersion: 8,
+                actualRepetitions: 10,
+                actualLoad: 20,
+                actualLoadUnit: 'Pound',
+              }),
+            ),
+          );
+        const { fixture, host, units } = await render({
+          today: ownDay(gobletWorkout({ exercises: [fresh([ownSetView(), secondSet()])] })),
+          api: { recordMyTrainingSet },
+        });
+        const [first] = setCards(host);
+        fill(first, 'Actual load', '20');
+        fill(first, 'Actual repetitions', '10');
+        await settle(fixture);
+
+        press(first, 'Log set');
+        await settle(fixture);
+        const question = dialog()!;
+        expect(textOf(query(question, 'h2'))).toBe('kg or lb?');
+        expect(recordMyTrainingSet).not.toHaveBeenCalled();
+
+        press(question, '45 lb');
+        await settle(fixture);
+        expect(dialog()).toBeNull();
+        expect(units.adopt).toHaveBeenCalledExactlyOnceWith('Pound');
+        expect(recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+          'own-1',
+          'own-set-1',
+          expect.objectContaining({ repetitions: 10, load: 20, loadUnit: 'Pound' }),
+        );
+
+        // The set below picks the logged one up, in pounds, and logs with no question.
+        const second = setCards(host)[1];
+        expect(textOf(query(second, '.set-previous'))).toBe('Same as set 1');
+        expect(field(second, 'Actual load').value).toBe('20');
+        press(second, 'Log set');
+        await settle(fixture);
+        expect(dialog()).toBeNull();
+        expect(recordMyTrainingSet).toHaveBeenLastCalledWith(
+          'own-1',
+          'own-set-2',
+          expect.objectContaining({ repetitions: 10, load: 20, loadUnit: 'Pound' }),
+        );
+        expect(units.adopt).toHaveBeenCalledTimes(1);
+        expect(host.textContent).not.toContain('Select kg or lb before saving a load.');
+      });
+
       it('starts an untouched set from the set just logged above it, and keeps one typed as typed', async () => {
         const recordMyTrainingSet = vi.fn(() =>
           of(saved({ actualRepetitions: 8, actualLoad: 60 })),
@@ -2674,6 +2732,43 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
     });
 
     describe('a load far above last time', () => {
+      it('asks “Is that right?” after “kg or lb?”, in the unit picked (CX01)', async () => {
+        // Last time's best was 80 kg, but no set of it brings a unit into this one: only the pick names it.
+        const best80: PreviousExercisePerformanceView = { ...LAST_80, sets: [] };
+        const recordMyTrainingSet = vi.fn(() =>
+          of(saved({ actualRepetitions: 5, actualLoad: 800 })),
+        );
+        const { fixture, host } = await render({
+          today: ownDay(
+            gobletWorkout({ exercises: [ownExerciseView({ previousPerformance: best80 })] }),
+          ),
+          api: { recordMyTrainingSet },
+        });
+        const [card] = setCards(host);
+        expect(field(card, 'Actual load').value).toBe('');
+        fill(card, 'Actual load', '800');
+        fill(card, 'Actual repetitions', '5');
+        await settle(fixture);
+
+        press(card, 'Log set');
+        await settle(fixture);
+        press(dialog()!, '20 kg');
+        await settle(fixture);
+
+        const question = dialog()!;
+        expect(textOf(query(question, 'h2'))).toBe('Is that right?');
+        expect(textOf(question)).toContain('800 kg is far above your last 80 kg.');
+        expect(recordMyTrainingSet).not.toHaveBeenCalled();
+        press(question, 'Log it');
+        await settle(fixture);
+
+        expect(recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+          'own-1',
+          'own-set-1',
+          expect.objectContaining({ repetitions: 5, load: 800, loadUnit: 'Kilogram' }),
+        );
+      });
+
       it('asks “Is that right?” before 800 kg after last time’s 80 kg; Fix it or × sends nothing and goes back to the weight', async () => {
         const { fixture, host, api } = await render({
           today: ownDay(gobletWorkout({ exercises: [squat80()] })),
