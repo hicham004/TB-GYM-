@@ -51,10 +51,15 @@ public interface IEmailConfirmationService
 /// The account's address (CX07b), so the page names whose password is chosen and a password manager saves the pair.
 /// Only a link that checks out reaches it: whoever holds that link already holds the mailbox.
 /// </param>
+/// <param name="TraineeSignUp">
+/// True when confirming the link completes a sign-up into the house (CX08a): the page then offers to keep the person
+/// signed in on this phone (CLI-019). False for a coach's registration and any other link.
+/// </param>
 public sealed record EmailConfirmationCheck(
     bool PasswordNeeded,
     IReadOnlyList<LegalDocumentToAccept> Documents,
-    string Email);
+    string Email,
+    bool TraineeSignUp);
 
 public sealed record EmailConfirmationCommand(
     Guid UserId,

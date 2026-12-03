@@ -271,12 +271,18 @@ sets were given no weight its client logged near in those 15 days (audit BEB-2).
 
 **CLI-019** A sign-in lasts 8 hours as a browser session, or 30 days when "Keep me signed in" is ticked
 (audit A2, the owner's decision of 2026-10-19); either is renewed while it is used and ends after that
-long without use. Sign out everywhere and a password reset end every session of the account at once,
-and a password change every session but the one that made it. Five wrong passwords lock the account
-for 15 minutes, and a locked account is told so with the time left, whichever password is typed. A
-password asked again of someone signed in, to close the account (CLI-027) or to change the password,
-counts the same way: a wrong one counts towards the lock and the fifth starts it, a locked account
-answers 429 `account_locked` with the time left whatever is typed, and a right one clears the count
+long without use. The password page of a trainee's sign-up offers "Keep me signed in on this phone", ticked (the
+trainee fix plan's CX08a, Q8): the link's check says whether it completes a sign-up into the house (`traineeSignUp`),
+and confirming with `keepSignedIn` signs in for 30 days, unticked for the browser session. The server takes the flag
+as the person's own choice, as sign-in's box; no other page offers it, so a coach's registration signs in for the
+browser session. A reset link is read without being spent (`POST /api/auth/reset-password/check`: 204, or the
+reset's own 400 alike for a spent link, a made-up code and an unknown or empty account) before a new password is
+asked.
+Sign out everywhere and a password reset end every session of the account at once, and a password change every
+session but the one that made it. Five wrong passwords lock the account for 15 minutes, and a locked account is
+told so with the time left, whichever password is typed. A password asked again of someone signed in, to close the
+account (CLI-027) or to change the password, counts the same way: a wrong one counts towards the lock and the fifth
+starts it, a locked account answers 429 `account_locked` with the time left whatever is typed, and a right one clears the count
 (T2a2). A
 session that ends while the app is open takes the person to sign-in, says why in one sentence, and
 brings them back to the page and the workspace they were in. The password rule (T2a2, the lead's call
@@ -423,7 +429,8 @@ confirming it (`POST /api/auth/confirm-email` with `password` and `legalDocument
 the documents in force for a trainee (CLI-010) before anything is written, then in one transaction confirms the email,
 replaces any password with the one chosen (which rotates the security stamp, so that link and every older one are
 spent), clears the failed count and any lock, takes the name the sign-up holds, records the acceptances and gives the
-place; the person is then signed in, unless the platform blocked the account (L26). The page the link opens confirms
+place; the person is then signed in (for 30 days unless they untick the box, CLI-019, CX08a), unless the platform
+blocked the account (L26). The page the link opens confirms
 nothing by being opened (T2b, E21), so a mail scanner that runs it takes no place: it reads the link, asks the password
 and the documents, and confirms on the person's tap (a coach's registration asks the same since T2c, CLI-029). The membership and the client
 profile are created when that email is confirmed, in the confirmation's transaction, which is when the place is

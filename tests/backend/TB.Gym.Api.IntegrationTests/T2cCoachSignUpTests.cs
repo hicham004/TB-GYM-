@@ -308,6 +308,26 @@ public sealed partial class Phase3TrainingWorkflowTests
         T1aAssertLogNamesNobody(invited, known, T2cOwnersPassword);
     }
 
+    /// <summary>
+    /// The trainee fix plan's CX08a: a coach's link is no sign-up into the house, so the page offers no "Keep me signed in
+    /// on this phone", and its confirmation, sending no flag, stays the browser session it always was.
+    /// </summary>
+    [TestMethod]
+    public async Task CX08aACoachsLinkIsNoTraineeSignUpAndItsConfirmationStaysABrowserSession()
+    {
+        const string email = "cx08a-coach@example.test";
+        using var owner = CreateClient();
+        var link = await CoachSignUp.RegisterAsync(owner, email, "Hadi Farah", "CX08a Gym");
+
+        var check = await T2aCheckAsync(owner, link);
+        Assert.AreEqual((true, false), (check.PasswordNeeded, check.TraineeSignUp));
+
+        var confirmed = await CoachSignUp.ConfirmAsync(owner, link, T2cOwnersPassword);
+        await AssertStatusAsync(confirmed, HttpStatusCode.NoContent);
+        SignInCookie.AssertBrowserSession(confirmed, "A coach's confirmation must stay a browser session.");
+        Assert.AreEqual(email, (await RequiredJsonAsync<T2aMe>(await owner.GetAsync("/api/auth/me"))).Email);
+    }
+
     // ---------- helpers ----------
 
     private static async Task<T2cPublicInvitation> T2cPublicInvitationAsync(HttpClient client, string token)

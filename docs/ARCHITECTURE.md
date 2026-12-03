@@ -289,7 +289,8 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
 
 - The authentication cookie is HTTP-only, secure in production, SameSite Lax, and never
   stored in browser storage. It is a browser-session cookie with an 8-hour ticket, or a 30-day
-  cookie and ticket when "Keep me signed in" is ticked (CLI-019, set in `OnSigningIn`). The security
+  cookie and ticket when "Keep me signed in" is ticked (CLI-019, set in `OnSigningIn`), at sign-in or on the
+  password page of a trainee's sign-up (`keepSignedIn` on the confirmation, the trainee fix plan's CX08a). The security
   stamp is checked on every request and each check renews the ticket for its own span, so both
   slide with use.
 - State-changing requests validate ASP.NET Core antiforgery tokens. The framework cookie

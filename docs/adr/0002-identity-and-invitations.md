@@ -60,6 +60,12 @@ relationship.
   characters with no rule about kinds, refusing a common password (an embedded list) and one holding
   the email's name; passwords already set keep working. A change or a reset emails the account a
   notice with no token (ADR 0021).
+- **Since CX08 (2026-12-04, the owner's Q8 of 2026-12-02).** Confirming a trainee's sign-up link may
+  keep the person signed in for 30 days, as sign-in's box does: the link's check says whether it
+  completes a sign-up into the house (`traineeSignUp`), where alone the page offers the box, and the
+  confirmation carries the person's `keepSignedIn`. A coach's registration and an invitation still
+  sign in for the browser session. A reset link is read without being spent
+  (`POST /api/auth/reset-password/check`), and every refusal answers alike (CLI-019).
 
 ## Consequences
 

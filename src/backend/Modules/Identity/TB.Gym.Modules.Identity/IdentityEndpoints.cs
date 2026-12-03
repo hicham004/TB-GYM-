@@ -98,6 +98,13 @@ public static class IdentityEndpoints
             .RequireRateLimiting(RateLimitPolicies.ConfirmationLink)
             .WithName("RequestConfirmationLink")
             .Produces<EmailActionResponse>(StatusCodes.Status202Accepted);
+        // Reads a reset link without spending it (CX08a), so the page says a spent link before a password is typed.
+        group.MapPost("/reset-password/check", CheckResetLinkAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.PublicAuthentication)
+            .WithName("CheckResetLink")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapPost("/reset-password", ResetPasswordAsync)
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.PublicAuthentication)
@@ -273,8 +280,9 @@ public static class IdentityEndpoints
 
     /// <summary>
     /// What confirming a link will ask (T2a, T2c): a password, for every account still unconfirmed (a trainee's sign-up
-    /// or a coach's registration), and the documents in force for the person. Judged on the link alone, as confirming
-    /// is, and nothing is spent.
+    /// or a coach's registration), and the documents in force for the person; and whether it completes a sign-up into
+    /// the house, where the page offers to stay signed in (CX08a). Judged on the link alone, as confirming is, and
+    /// nothing is spent.
     /// </summary>
     private static async Task<IResult> CheckConfirmationLinkAsync(
         ConfirmEmailCheckRequest request,
@@ -288,7 +296,7 @@ public static class IdentityEndpoints
         var check = token is null ? null : await confirmation.CheckAsync(request.UserId, token, cancellationToken);
         return check is null
             ? InvalidConfirmationLink()
-            : Results.Ok(new ConfirmEmailCheckResponse(check.PasswordNeeded, check.Documents, check.Email));
+            : Results.Ok(new ConfirmEmailCheckResponse(check.PasswordNeeded, check.Documents, check.Email, check.TraineeSignUp));
     }
 
     private static async Task<IResult> ConfirmEmailAsync(
@@ -340,11 +348,12 @@ public static class IdentityEndpoints
         }
 
         // The person who proved the mailbox and chose the password is signed in (L26), as an invitation's
-        // acceptance does; a blocked account is confirmed and nothing more.
+        // acceptance does; a blocked account is confirmed and nothing more. For 30 days when they kept the box on
+        // the page ticked (CX08a, Q8), as sign-in's "Keep me signed in": OnSigningIn dates a persistent ticket.
         if (result.PasswordChosen &&
             await userManager.FindByIdAsync(request.UserId.ToString()) is { IsPlatformBlocked: false } user)
         {
-            await signInManager.SignInAsync(user, isPersistent: false);
+            await signInManager.SignInAsync(user, isPersistent: request.KeepSignedIn);
         }
 
         return Results.NoContent();
@@ -429,6 +438,30 @@ public static class IdentityEndpoints
                 : "Email is off on this server, so no confirmation link can be sent.",
             null,
             dispatch.EmailAvailable));
+    }
+
+    /// <summary>
+    /// Whether a reset link would reset its account's password now (CX08a), asked as the reset page opens. It verifies
+    /// the code as the reset does and writes nothing, so no stamp moves and the link still works. A spent or expired
+    /// link, a made-up code, an unknown account id and an empty one answer alike, with the reset's own sentence.
+    /// </summary>
+    private static async Task<IResult> CheckResetLinkAsync(
+        ResetPasswordCheckRequest request,
+        HttpContext context,
+        IAntiforgery antiforgery,
+        UserManager<ApplicationUser> userManager)
+    {
+        await antiforgery.ValidateRequestAsync(context);
+        var user = request.UserId == Guid.Empty
+            ? null
+            : await userManager.FindByIdAsync(request.UserId.ToString());
+        var token = DecodeToken(request.Code);
+        var resets = user is not null && token is not null && await userManager.VerifyUserTokenAsync(
+            user,
+            userManager.Options.Tokens.PasswordResetTokenProvider,
+            UserManager<ApplicationUser>.ResetPasswordTokenPurpose,
+            token);
+        return resets ? Results.NoContent() : InvalidResetLink();
     }
 
     private static async Task<IResult> ResetPasswordAsync(
@@ -661,11 +694,16 @@ public sealed record CsrfResponse(string Token);
 /// into the house waits (T2a); ignored for any other.
 /// </param>
 /// <param name="LegalDocumentIds">The documents in force the person ticked on the confirmation page (CLI-010).</param>
+/// <param name="KeepSignedIn">
+/// The person's own choice on the page (CX08a, Q8): a confirmation that chooses a password signs in for 30 days when
+/// true, else for the browser session. It changes nothing for a confirmation that signs nobody in.
+/// </param>
 public sealed record ConfirmEmailRequest(
     Guid UserId,
     string Code,
     string? Password = null,
-    IReadOnlyList<Guid>? LegalDocumentIds = null);
+    IReadOnlyList<Guid>? LegalDocumentIds = null,
+    bool KeepSignedIn = false);
 
 public sealed record ConfirmEmailCheckRequest(Guid UserId, string Code);
 
@@ -675,10 +713,15 @@ public sealed record ConfirmEmailCheckRequest(Guid UserId, string Code);
 /// The account's address, for a link that checks out alone (CX07b): the page names it and a password manager saves it
 /// with the new password. A wrong, spent or unknown link answers 400 and names nobody.
 /// </param>
+/// <param name="TraineeSignUp">
+/// True when confirming the link completes a sign-up into the house (CX08a): the page offers "Keep me signed in on this
+/// phone" then alone. False for a coach's registration and any other link.
+/// </param>
 public sealed record ConfirmEmailCheckResponse(
     bool PasswordNeeded,
     IReadOnlyList<LegalDocumentToAccept> Documents,
-    string Email);
+    string Email,
+    bool TraineeSignUp);
 
 public sealed record ForgotPasswordRequest(string Email);
 
@@ -686,6 +729,9 @@ public sealed record ForgotPasswordRequest(string Email);
 public sealed record ConfirmationLinkRequest(string? Email, Guid? UserId);
 
 public sealed record ResetPasswordRequest(Guid UserId, string Code, string NewPassword);
+
+/// <summary>A reset link read without being spent (CX08a): the account id and the code it carries.</summary>
+public sealed record ResetPasswordCheckRequest(Guid UserId, string Code);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 

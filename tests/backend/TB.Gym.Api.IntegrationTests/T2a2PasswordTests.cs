@@ -31,6 +31,13 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static readonly string[] T2a2IdentityField = ["identity"];
 
+    private const string CX08aResetCheckUrl = "/api/auth/reset-password/check";
+
+    private const string CX08aSpentResetWords = "This reset link has expired or was already used. Ask for a new one.";
+
+    /// <summary>A code no link ever carried: "AAAA", base64url.</summary>
+    private const string CX08aMadeUpCode = "QUFBQQ";
+
     // ---------- 1. wrong passwords count ----------
 
     [TestMethod]
@@ -293,6 +300,97 @@ public sealed partial class Phase3TrainingWorkflowTests
             """SELECT count(*) FROM identity."ActionMailRequests" WHERE "ActionKind" = 'PasswordChanged'"""));
     }
 
+    // ---------- 4. a reset link read first (the trainee fix plan's CX08a) ----------
+
+    [TestMethod]
+    public async Task CX08aAResetLinkIsReadWithoutBeingSpentAndEveryRefusalReadsAlike()
+    {
+        const string email = "cx08a-reset-coach@example.test";
+        using var coach = CreateClient();
+        await RegisterCoachAsync(coach, email, "Hadi Farah", "CX08a Reset Gym");
+        var userId = await N9a1UserIdAsync(coach);
+        using var visitor = CreateClient();
+        var link = await T2a2ResetLinkAsync(visitor, email);
+        var code = QueryValue(link, "code");
+        var hash = await T2a2PasswordHashAsync(userId);
+
+        // Read twice: 204 each time, with nothing written and nothing in the log.
+        var logFrom = RequiredEveryLogLine.Text.Length;
+        await AssertStatusAsync(await CX08aCheckResetAsync(visitor, userId, code), HttpStatusCode.NoContent);
+        await AssertStatusAsync(await CX08aCheckResetAsync(visitor, userId, code), HttpStatusCode.NoContent);
+        CX08aAssertLogSince(logFrom, code, userId.ToString());
+        Assert.AreEqual(hash, await T2a2PasswordHashAsync(userId));
+
+        // The link then still resets: reading it spent nothing.
+        await AssertStatusAsync(await T2a2ResetAsync(visitor, link, T2a2NewPassword), HttpStatusCode.NoContent);
+
+        // Spent now. A made-up code, an unknown account id, an empty one and an empty code answer the same 400, word for
+        // word, and so does the reset itself for the spent link.
+        logFrom = RequiredEveryLogLine.Text.Length;
+        var bodies = new List<string>();
+        foreach (var (askedFor, askedWith) in new[]
+                 {
+                     (userId, code),
+                     (userId, CX08aMadeUpCode),
+                     (Guid.NewGuid(), code),
+                     (Guid.Empty, code),
+                     (userId, string.Empty),
+                 })
+        {
+            var refused = await CX08aCheckResetAsync(visitor, askedFor, askedWith);
+            await AssertStatusAsync(refused, HttpStatusCode.BadRequest);
+            bodies.Add(await refused.Content.ReadAsStringAsync());
+        }
+
+        CX08aAssertLogSince(logFrom, code, userId.ToString());
+        Assert.HasCount(1, bodies.Distinct(), string.Join(" | ", bodies));
+        var answer = System.Text.Json.JsonSerializer.Deserialize<N9a1Answer>(bodies[0], System.Text.Json.JsonSerializerOptions.Web)!;
+        Assert.AreEqual(("invalid_or_expired_token", CX08aSpentResetWords), (answer.Code, answer.Message));
+        var spentReset = await T2a2ResetAsync(visitor, link, "another passphrase here");
+        await AssertStatusAsync(spentReset, HttpStatusCode.BadRequest);
+        Assert.AreEqual(bodies[0], await spentReset.Content.ReadAsStringAsync());
+        await AssertStatusAsync(await T2aSignInAsync(visitor, email, T2a2NewPassword), HttpStatusCode.OK);
+    }
+
+    [TestMethod]
+    public async Task CX08aTheResetLinkCheckRefusesAMissingAntiforgeryTokenAndSharesTheResetsLimit()
+    {
+        // A page elsewhere asking about somebody's link: refused before anything is read.
+        using var crossSite = CreateClient();
+        foreach (var token in new[] { (string?)null, "forged-token" })
+        {
+            crossSite.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
+            if (token is not null)
+            {
+                crossSite.DefaultRequestHeaders.Add("X-XSRF-TOKEN", token);
+            }
+
+            var refused = await crossSite.PostAsJsonAsync(CX08aResetCheckUrl, new { userId = Guid.NewGuid(), code = CX08aMadeUpCode });
+            Assert.AreEqual("antiforgery_token_invalid", (await N9a1AnswerAsync(refused, HttpStatusCode.BadRequest)).Code, token ?? "none");
+        }
+
+        // PublicAuthentication's allowance from one network, thirty a minute: thirty checks are answered, the next is
+        // refused with the time to wait, and the reset, under the same allowance, is refused alike.
+        using var visitor = T1aClient("198.51.100.81");
+        await RefreshCsrfAsync(visitor);
+        for (var attempt = 1; attempt <= 30; attempt++)
+        {
+            var response = await visitor.PostAsJsonAsync(CX08aResetCheckUrl, new { userId = Guid.NewGuid(), code = CX08aMadeUpCode });
+            Assert.AreEqual("invalid_or_expired_token", (await N9a1AnswerAsync(response, HttpStatusCode.BadRequest)).Code, $"Attempt {attempt}.");
+        }
+
+        var limited = await visitor.PostAsJsonAsync(CX08aResetCheckUrl, new { userId = Guid.NewGuid(), code = CX08aMadeUpCode });
+        Assert.AreEqual("too_many_attempts", (await N9a1AnswerAsync(limited, HttpStatusCode.TooManyRequests)).Code);
+        Assert.IsNotNull(limited.Headers.RetryAfter, "A refused check says when to try again.");
+        var reset = await visitor.PostAsJsonAsync("/api/auth/reset-password", new
+        {
+            userId = Guid.NewGuid(),
+            code = CX08aMadeUpCode,
+            newPassword = T2a2NewPassword,
+        });
+        Assert.AreEqual("too_many_attempts", (await N9a1AnswerAsync(reset, HttpStatusCode.TooManyRequests)).Code);
+    }
+
     // ---------- helpers ----------
 
     private static async Task<HttpResponseMessage> T2a2ChangeAsync(HttpClient client, string currentPassword, string newPassword)
@@ -342,6 +440,23 @@ public sealed partial class Phase3TrainingWorkflowTests
             code = QueryValue(link, "code"),
             newPassword,
         });
+    }
+
+    /// <summary>What the reset page asks as it opens (CX08a): the account and the code its link carries.</summary>
+    private static async Task<HttpResponseMessage> CX08aCheckResetAsync(HttpClient client, Guid userId, string code)
+    {
+        await RefreshCsrfAsync(client);
+        return await client.PostAsJsonAsync(CX08aResetCheckUrl, new { userId, code });
+    }
+
+    /// <summary>Nothing logged since <paramref name="from"/> holds any of <paramref name="secrets"/>.</summary>
+    private void CX08aAssertLogSince(int from, params string[] secrets)
+    {
+        var log = RequiredEveryLogLine.Text[from..];
+        foreach (var secret in secrets)
+        {
+            Assert.DoesNotContain(secret, log, StringComparison.OrdinalIgnoreCase, $"The log holds '{secret}'.");
+        }
     }
 
     /// <summary>The changed-password notices asked for the account: the flow that asked and who asked.</summary>

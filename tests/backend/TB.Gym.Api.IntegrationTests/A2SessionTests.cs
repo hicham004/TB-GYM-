@@ -1,11 +1,12 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -17,13 +18,13 @@ namespace TB.Gym.Api.IntegrationTests;
 /// Audit batch A2, the session: a locked account and a rate-limited sign-in each say what happened and
 /// when to try again (AUTH-2, AUTH-15), and "Keep me signed in" keeps the sign-in for 30 days, renewed
 /// while it is used, while an unticked sign-in stays an 8-hour browser session (AUTH-3, the owner's
-/// decision of 2026-10-19), with Sign out everywhere and a password change still ending either at once.
+/// decision of 2026-10-19), with Sign out everywhere and a password change still ending either at once. Since the
+/// trainee fix plan's CX08a a confirmation that chooses the password makes the same 30-day sign-in when the person
+/// keeps "Keep me signed in on this phone" ticked (Q8).
 /// </summary>
 [TestClass]
 public sealed class A2SessionTests
 {
-    private const string AuthCookieName = "tb-gym.auth";
-
     private static readonly string Password = $"Aa1!{Guid.NewGuid():N}";
 
     private string? adminConnection;
@@ -155,14 +156,12 @@ public sealed class A2SessionTests
 
         var keptSignIn = await SignInAsync(kept, "a2-kept@example.test", Password, rememberMe: true);
         Assert.AreEqual(HttpStatusCode.OK, keptSignIn.StatusCode);
-        AssertExpiresAbout(keptSignIn, Time.GetUtcNow().AddDays(30));
+        SignInCookie.AssertExpiresAbout(keptSignIn, Time.GetUtcNow().AddDays(30));
 
         // Unticked: a cookie the browser drops when it closes, with no date of its own.
         var sessionSignIn = await SignInAsync(session, "a2-session@example.test", Password);
         Assert.AreEqual(HttpStatusCode.OK, sessionSignIn.StatusCode);
-        Assert.IsFalse(
-            AuthCookie(sessionSignIn).Contains("expires=", StringComparison.OrdinalIgnoreCase),
-            "An unticked sign-in must stay a browser session.");
+        SignInCookie.AssertBrowserSession(sessionSignIn, "An unticked sign-in must stay a browser session.");
 
         // The 8 hours slide with use, as they always did.
         Time.Advance(TimeSpan.FromHours(7));
@@ -175,7 +174,7 @@ public sealed class A2SessionTests
         Assert.IsFalse(await SignedInAsync(session));
         var keptAfterNight = await MeAsync(kept);
         Assert.IsTrue(await NamesAnAccountAsync(keptAfterNight));
-        AssertExpiresAbout(keptAfterNight, Time.GetUtcNow().AddDays(30));
+        SignInCookie.AssertExpiresAbout(keptAfterNight, Time.GetUtcNow().AddDays(30));
 
         // Used within its 30 days it keeps going; 30 days without use end it.
         Time.Advance(TimeSpan.FromDays(29));
@@ -218,6 +217,72 @@ public sealed class A2SessionTests
         Time.Advance(TimeSpan.FromSeconds(1));
         Assert.IsFalse(await SignedInAsync(phone));
         Assert.IsFalse(await SignedInAsync(laptop));
+    }
+
+    /// <summary>
+    /// The trainee fix plan's CX08a (Q8): a confirmation that chooses the password with the box kept ticked signs in for
+    /// 30 days, as sign-in's box does, unticked for the browser session; the 30 days slide with use and end after 30
+    /// days unused, and Sign out everywhere and a password reset end such a sign-in at once.
+    /// </summary>
+    [TestMethod]
+    public async Task CX08aAThirtyDaySignInMadeByAConfirmationSlidesAndEndsUnusedOnSignOutEverywhereAndOnAReset()
+    {
+        Start();
+        using var kept = CreateClient();
+        using var session = CreateClient();
+        var keptConfirmation = await ConfirmRegistrationAsync(kept, "a2-cx08a-kept@example.test", keepSignedIn: true);
+        Assert.AreEqual(HttpStatusCode.NoContent, keptConfirmation.StatusCode, await keptConfirmation.Content.ReadAsStringAsync());
+        SignInCookie.AssertExpiresAbout(keptConfirmation, Time.GetUtcNow().AddDays(30));
+        var sessionConfirmation = await ConfirmRegistrationAsync(session, "a2-cx08a-session@example.test", keepSignedIn: false);
+        Assert.AreEqual(HttpStatusCode.NoContent, sessionConfirmation.StatusCode);
+        SignInCookie.AssertBrowserSession(sessionConfirmation, "An unticked confirmation must stay a browser session.");
+
+        // Nine hours without use end the browser session; the kept one is still there and renewed.
+        Time.Advance(TimeSpan.FromHours(9));
+        Assert.IsFalse(await SignedInAsync(session));
+        var keptAfterNight = await MeAsync(kept);
+        Assert.IsTrue(await NamesAnAccountAsync(keptAfterNight));
+        SignInCookie.AssertExpiresAbout(keptAfterNight, Time.GetUtcNow().AddDays(30));
+
+        // Used within its 30 days it keeps going; 30 days without use end it.
+        Time.Advance(TimeSpan.FromDays(29));
+        Assert.IsTrue(await SignedInAsync(kept));
+        Time.Advance(TimeSpan.FromDays(29));
+        Assert.IsTrue(await SignedInAsync(kept));
+        Time.Advance(TimeSpan.FromDays(31));
+        Assert.IsFalse(await SignedInAsync(kept));
+
+        // Sign out everywhere, from a laptop, ends a phone's kept confirmation at once.
+        using var phone = CreateClient();
+        Assert.AreEqual(
+            HttpStatusCode.NoContent,
+            (await ConfirmRegistrationAsync(phone, "a2-cx08a-everywhere@example.test", keepSignedIn: true)).StatusCode);
+        Assert.IsTrue(await SignedInAsync(phone));
+        using var laptop = CreateClient();
+        Assert.AreEqual(HttpStatusCode.OK, (await SignInAsync(laptop, "a2-cx08a-everywhere@example.test", Password)).StatusCode);
+        Time.Advance(TimeSpan.FromSeconds(1));
+        await RefreshCsrfAsync(laptop);
+        var revoked = await laptop.PostAsync("/api/auth/sessions/revoke-all", content: null, TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.NoContent, revoked.StatusCode);
+        Time.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(await SignedInAsync(phone));
+
+        // A password reset ends another phone's kept confirmation at once.
+        using var other = CreateClient();
+        Assert.AreEqual(
+            HttpStatusCode.NoContent,
+            (await ConfirmRegistrationAsync(other, "a2-cx08a-reset@example.test", keepSignedIn: true)).StatusCode);
+        Assert.IsTrue(await SignedInAsync(other));
+        Time.Advance(TimeSpan.FromSeconds(1));
+        using var visitor = CreateClient();
+        await RefreshCsrfAsync(visitor);
+        var reset = await visitor.PostAsJsonAsync(
+            "/api/auth/reset-password",
+            await ResetBodyAsync("a2-cx08a-reset@example.test", "Bb2@reset-password-2026"),
+            TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.NoContent, reset.StatusCode, await reset.Content.ReadAsStringAsync());
+        Time.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(await SignedInAsync(other));
     }
 
     // ---------- the host ----------
@@ -309,6 +374,42 @@ public sealed class A2SessionTests
         Assert.IsTrue((await users.UpdateAsync(user)).Succeeded);
     }
 
+    /// <summary>
+    /// Registers an account and confirms it on its link's page with <c>Password</c>, the box as given (CX08a). This host
+    /// sends no email, so the link's code is minted here, as the mail would carry it.
+    /// </summary>
+    private async Task<HttpResponseMessage> ConfirmRegistrationAsync(HttpClient client, string email, bool keepSignedIn)
+    {
+        var registration = await RegisterAsync(client, email);
+        Assert.AreEqual(HttpStatusCode.Accepted, registration.StatusCode, await registration.Content.ReadAsStringAsync());
+        Guid userId;
+        string code;
+        await using (var scope = RequiredFactory.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = await users.FindByEmailAsync(email) ?? throw new AssertFailedException($"{email} was not registered.");
+            userId = user.Id;
+            code = Encode(await users.GenerateEmailConfirmationTokenAsync(user));
+        }
+
+        await RefreshCsrfAsync(client);
+        return await client.PostAsJsonAsync(
+            "/api/auth/confirm-email",
+            new { userId, code, password = Password, keepSignedIn },
+            TestContext.CancellationToken);
+    }
+
+    /// <summary>What the reset page posts for the account's reset link, minted here as the mail would carry it.</summary>
+    private async Task<object> ResetBodyAsync(string email, string newPassword)
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByEmailAsync(email) ?? throw new AssertFailedException($"{email} is not registered.");
+        return new { userId = user.Id, code = Encode(await users.GeneratePasswordResetTokenAsync(user)), newPassword };
+    }
+
+    private static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+
     private async Task<HttpResponseMessage> SignInAsync(
         HttpClient client,
         string email,
@@ -387,24 +488,6 @@ public sealed class A2SessionTests
             retryAfter > TimeSpan.Zero && retryAfter <= TimeSpan.FromMinutes(1),
             $"Retry-After was {retryAfter}; the window is a minute.");
         return body;
-    }
-
-    private static string AuthCookie(HttpResponseMessage response) =>
-        response.Headers.TryGetValues("Set-Cookie", out var cookies)
-            ? cookies.FirstOrDefault(cookie => cookie.StartsWith(AuthCookieName + "=", StringComparison.Ordinal))
-                ?? throw new AssertFailedException("The answer did not set the sign-in cookie.")
-            : throw new AssertFailedException("The answer set no cookie.");
-
-    private static void AssertExpiresAbout(HttpResponseMessage response, DateTimeOffset expected)
-    {
-        var expires = AuthCookie(response)
-            .Split(';', StringSplitOptions.TrimEntries)
-            .FirstOrDefault(part => part.StartsWith("expires=", StringComparison.OrdinalIgnoreCase))
-            ?? throw new AssertFailedException("A kept sign-in must carry its own date.");
-        var date = DateTimeOffset.Parse(expires["expires=".Length..], CultureInfo.InvariantCulture);
-        Assert.IsTrue(
-            (date - expected).Duration() < TimeSpan.FromMinutes(1),
-            $"The cookie ends {date:u}; expected about {expected:u}.");
     }
 
     /// <summary>A clock that moves only when the test says so.</summary>

@@ -62,7 +62,9 @@ link. A signed-out form is answered alike whatever the address: a waiting one ta
 again, a confirmed one stores nothing and its owner gets a notice with no token. One mailbox (`TraineeMailboxRule`
 v1: Gmail without dots or tags, Proton and Fastmail without tags, every other address as typed) takes one place a
 week. T2a's `PasswordAfterTheEmailIsProven` lets an unproven waiting sign-up take new details and adds the notice
-kind; its `Down` stops with "roll forward" once a notice is queued.
+kind; its `Down` stops with "roll forward" once a notice is queued. Since the trainee fix plan's CX08a (Q8) the
+check says whether the link completes a sign-up into the house (`traineeSignUp`), and a confirmation sent with
+`keepSignedIn` signs the person in for 30 days instead of the browser session (CLI-019).
 Whoever the house itself turned away (it ended their coaching, or they left while blocked) is not let back
 in by a sign-up: that stays the house's invitation. The consumer terms are a new
 `LegalDocumentKind`, asked of the new `LegalAudience.Trainee` alone and published by the platform admin;

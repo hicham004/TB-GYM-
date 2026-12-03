@@ -425,6 +425,67 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual("Somebody", (await N9a1PersonAsync("t2a-guard-new@example.test")).Profiles.Single().FirstName);
     }
 
+    // ---------- 4. staying signed in (the trainee fix plan's CX08a, Q8) ----------
+
+    [TestMethod]
+    public async Task CX08aATraineesLinkSaysSoAndItsConfirmationSignsInForThirtyDaysOnlyWhenKept()
+    {
+        using var house = await N9a1OpenHouseAsync("cx08a-kept");
+
+        // The link of a sign-up into the house says so, read before and after a refusal alike.
+        using var kept = CreateClient();
+        var keptLink = await T1aFormAsync(kept, "cx08a-kept@example.test", "Dalia", "Mansour", N9a1BirthDate);
+        Assert.IsTrue((await T2aCheckAsync(kept, keptLink)).TraineeSignUp);
+
+        // Confirmed with the box kept ticked: a sign-in cookie with its own date, about 30 days out, and the person is in.
+        var keptConfirmation = await CX08aConfirmAsync(kept, keptLink, keepSignedIn: true);
+        await AssertStatusAsync(keptConfirmation, HttpStatusCode.NoContent);
+        SignInCookie.AssertExpiresAbout(keptConfirmation, DateTimeOffset.UtcNow.AddDays(30));
+        Assert.AreEqual("cx08a-kept@example.test", (await RequiredJsonAsync<T2aMe>(await kept.GetAsync("/api/auth/me"))).Email);
+
+        // Unticked, and as every confirmation sent before CX08a: a cookie with no date, which the browser drops on close.
+        using var session = CreateClient();
+        var sessionLink = await T1aFormAsync(session, "cx08a-session@example.test", "Rami", "Haddad", N9a1BirthDate);
+        Assert.IsTrue((await T2aCheckAsync(session, sessionLink)).TraineeSignUp);
+        var unticked = await CX08aConfirmAsync(session, sessionLink, keepSignedIn: false);
+        await AssertStatusAsync(unticked, HttpStatusCode.NoContent);
+        SignInCookie.AssertBrowserSession(unticked, "An unticked confirmation must stay a browser session.");
+        using var older = CreateClient();
+        var olderLink = await T1aFormAsync(older, "cx08a-older@example.test", "Nour", "Khalil", N9a1BirthDate);
+        var withoutTheFlag = await N9a1ConfirmAsync(older, olderLink);
+        await AssertStatusAsync(withoutTheFlag, HttpStatusCode.NoContent);
+        SignInCookie.AssertBrowserSession(withoutTheFlag, "A confirmation that sends no flag must stay a browser session.");
+        foreach (var email in new[] { "cx08a-kept@example.test", "cx08a-session@example.test", "cx08a-older@example.test" })
+        {
+            Assert.AreEqual((house.TenantId, "Client", "Active"), (await N9a1PersonAsync(email)).Memberships.Single(), email);
+        }
+    }
+
+    [TestMethod]
+    public async Task CX08aABlockedAccountsConfirmationSetsNoSignInCookieWhetherKeptOrNot()
+    {
+        using var house = await N9a1OpenHouseAsync("cx08a-blocked");
+        foreach (var keepSignedIn in new[] { true, false })
+        {
+            var email = $"cx08a-blocked-{keepSignedIn.ToString().ToLowerInvariant()}@example.test";
+            using var visitor = CreateClient();
+            var link = await T1aFormAsync(visitor, email, "Dalia", "Mansour", N9a1BirthDate);
+            Assert.IsTrue((await T2aCheckAsync(visitor, link)).TraineeSignUp);
+            await using (var scope = RequiredFactory.Services.CreateAsyncScope())
+            {
+                var context = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+                Assert.AreEqual(1, await context.Database.ExecuteSqlAsync(
+                    $"""UPDATE identity."Users" SET "IsPlatformBlocked" = true WHERE "NormalizedEmail" = {email.ToUpperInvariant()}"""));
+            }
+
+            var confirmed = await CX08aConfirmAsync(visitor, link, keepSignedIn);
+            await AssertStatusAsync(confirmed, HttpStatusCode.NoContent);
+            Assert.IsNull(SignInCookie.Find(confirmed), $"A blocked account is signed in nowhere (kept: {keepSignedIn}).");
+            Assert.AreEqual("null", await visitor.GetStringAsync("/api/auth/me"));
+            Assert.IsTrue((await N9a1PersonAsync(email)).EmailConfirmed);
+        }
+    }
+
     // ---------- helpers ----------
 
     private static async Task<T2aCheck> T2aCheckAsync(HttpClient client, string confirmationUrl)
@@ -456,6 +517,19 @@ public sealed partial class Phase3TrainingWorkflowTests
             await AssertStatusAsync(response, HttpStatusCode.BadRequest);
             Assert.AreEqual("invalid_or_expired_token", (await RequiredJsonAsync<N9a1Answer>(response)).Code);
         }
+    }
+
+    /// <summary>What the password page posts since CX08a: the link, a good password and "Keep me signed in" as it stands.</summary>
+    private static async Task<HttpResponseMessage> CX08aConfirmAsync(HttpClient client, string confirmationUrl, bool keepSignedIn)
+    {
+        await RefreshCsrfAsync(client);
+        return await client.PostAsJsonAsync("/api/auth/confirm-email", new
+        {
+            userId = Guid.Parse(QueryValue(confirmationUrl, "userId")),
+            code = QueryValue(confirmationUrl, "code"),
+            password = T2aOwnersPassword,
+            keepSignedIn,
+        });
     }
 
     private static async Task<HttpResponseMessage> T2aSignInAsync(HttpClient client, string email, string password)
@@ -519,7 +593,12 @@ public sealed partial class Phase3TrainingWorkflowTests
         return changed;
     }
 
-    private sealed record T2aCheck(bool PasswordNeeded, A16aToAccept[] Documents, string? Email = null);
+    /// <param name="TraineeSignUp">Null when the answer left it out, so a missing flag never reads as false (CX08a).</param>
+    private sealed record T2aCheck(
+        bool PasswordNeeded,
+        A16aToAccept[] Documents,
+        string? Email = null,
+        bool? TraineeSignUp = null);
 
     private sealed record T2aMe(Guid Id, string Email, string DisplayName, bool EmailConfirmed);
 }
