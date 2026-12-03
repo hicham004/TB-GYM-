@@ -37,6 +37,7 @@ import type {
   OwnWorkoutView,
   PreviousSetPerformanceView,
   TrainingLoadUnit,
+  WorkoutExecutionView,
   WorkoutFinishSummaryView,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
@@ -128,6 +129,18 @@ import {
   type WorkoutSetDrafts,
 } from './workout-set-drafts';
 import { UnitPlates } from './unit-plates';
+import {
+  holdsSet,
+  isPlayerTimeout,
+  loggedAsTicked,
+  newestOwnNote,
+  PlayerDeadline,
+  playerTimeoutWords,
+  rowsOf,
+  SAVING_SHOWN_AFTER_MS,
+  setsOf,
+  withinLimit,
+} from './player-limit';
 
 /**
  * The workout's kg or lb choice (TRN-029 v3): neither is chosen until the workout, last time or the
@@ -187,6 +200,25 @@ function sameDemos(a: readonly ClipDemo[], b: readonly ClipDemo[]): boolean {
     a.every((demo, index) => demo.id === b[index].id && demo.kind === b[index].kind)
   );
 }
+
+/**
+ * How a write queued on a workout ended (CX05a): one whose wait ran out takes those queued behind it with it,
+ * so nothing goes out after a time-out without a new tap.
+ */
+type WriteEnd = 'saved' | 'failed' | 'timed-out';
+
+/**
+ * A read of the day: whether it was shown, why not when it failed, and the sets whose ✓ ran out of time that it
+ * found logged as sent (CX05a's read before writing again).
+ */
+interface DayRead {
+  readonly read: boolean;
+  readonly failed: boolean;
+  readonly failure?: unknown;
+  readonly landed?: ReadonlySet<string>;
+}
+
+const NOT_READ: DayRead = { read: false, failed: false };
 
 @Component({
   selector: 'app-today-training',
@@ -248,7 +280,20 @@ export class TodayTraining implements HoldsUnsavedWork {
   private contextGeneration = 0;
   private loadGeneration = 0;
   private upcomingSkip = 0;
-  private readonly workoutSaveQueues = new Map<string, Promise<boolean>>();
+  private readonly workoutSaveQueues = new Map<string, Promise<WriteEnd>>();
+  /**
+   * A wait ran out (CX05a): what the page shows may be behind TB Gym, so the next write or start first reads the
+   * day again and goes out on what TB Gym holds. A read that shows the day clears it.
+   */
+  private readFirst = false;
+  /** The sets whose ✓ ran out of time since the last read: the next read shows each one logged if it landed. */
+  private readonly timedOutSetIds = new Set<string>();
+  /** The notes whose wait ran out since the last read, by workout: the next read shows whether each landed. */
+  private readonly timedOutNotes = new Map<string, string>();
+  /** The sets whose ✓ has been out a second: their line says "Saving…" (CX05a). */
+  protected readonly slowSetIds = signal<ReadonlySet<string>>(new Set());
+  private readonly slowSetTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  protected readonly savingWords = $localize`Saving…`;
   private mediaTrigger: HTMLElement | null = null;
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly injector = inject(Injector);
@@ -378,7 +423,15 @@ export class TodayTraining implements HoldsUnsavedWork {
     const text = this.notice();
     return text === null
       ? []
-      : [{ version: this.noticeVersion(), text, quiet: this.noticeQuiet() }];
+      : [
+          {
+            version: this.noticeVersion(),
+            text,
+            quiet: this.noticeQuiet(),
+            // "Saving…" holds on the pill until the write ends; the fade is for one-off sentences (CX05a).
+            held: text === this.savingWords,
+          },
+        ];
   });
   protected readonly upcoming = signal<UpcomingTraining | null>(null);
   protected readonly setErrors = signal<Readonly<Record<string, string>>>({});
@@ -645,6 +698,7 @@ export class TodayTraining implements HoldsUnsavedWork {
       this.platesRef?.close();
       this.closePickerQuietly();
       this.closeQuestionQuietly();
+      this.forgetSlowSaves();
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
     });
     document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -676,17 +730,23 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected async start(workout: ClientWorkoutView): Promise<void> {
     return this.scope.run('start', async (owner) => {
       await owner.wait(
-        this.runWrite(async (generation) => {
-          await owner.wait(firstValueFrom(this.api.startMyWorkout(workout.sessionId)));
-          if (!this.ownsContext(generation)) {
-            return;
+        this.runWrite(async (generation, limit, reread) => {
+          // A start whose wait ran out had landed: the read before it shows the workout running (CX05a).
+          const shown = reread
+            ? this.day()?.workouts.find((item) => item.sessionId === workout.sessionId)
+            : null;
+          if (!shown || shown.status === null) {
+            await owner.wait(limit.answer(this.api.startMyWorkout(workout.sessionId)));
+            if (!this.ownsContext(generation)) {
+              return;
+            }
+            await owner.wait(this.load(false));
           }
-          await owner.wait(this.load(false));
           if (this.ownsContext(generation)) {
             this.say($localize`Workout started.`, true);
             void this.keepScreenAwake();
           }
-        }),
+        }, playerTimeoutWords.start),
       );
     });
   }
@@ -700,11 +760,19 @@ export class TodayTraining implements HoldsUnsavedWork {
     if (this.busy()) return;
     return this.scope.run('startOwn', async (owner) => {
       await owner.wait(
-        this.runWrite(async (generation) => {
+        this.runWrite(async (generation, limit, reread) => {
           try {
-            const view = await owner.wait(firstValueFrom(this.ownApi.start()));
+            // A start whose wait ran out had landed: the read before it shows the workout running, which is shown
+            // as started, with no "Carry on" refusal for the page's own start (CX05a).
+            const running = reread
+              ? this.day()?.workouts.find(
+                  (item): item is OwnPlayedWorkout =>
+                    isOwnWorkout(item) && item.status === 'InProgress',
+                )
+              : undefined;
+            const played =
+              running ?? this.applyOwnWorkout(await owner.wait(limit.answer(this.ownApi.start())));
             if (!this.ownsContext(generation)) return;
-            const played = this.applyOwnWorkout(view);
             this.showOwn(played);
             this.readRoutinesFor(played);
             this.say($localize`Workout started.`, true);
@@ -713,10 +781,11 @@ export class TodayTraining implements HoldsUnsavedWork {
             this.focusSoon('[data-add-exercise]');
           } catch (error) {
             if (!owner.current || !this.ownsContext(generation)) return;
+            if (isPlayerTimeout(error)) throw error;
             if (ownRefusal(error) === 'in-progress') await owner.wait(this.load(false));
             if (this.ownsContext(generation)) this.reportError(startRefusalWords(error), true);
           }
-        }),
+        }, playerTimeoutWords.start),
       );
     });
   }
@@ -768,10 +837,12 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.pickerProblem.set(null);
     try {
       const before = new Set(workout.exercises.map((item) => item.performanceId));
+      const rows = rowsOf(workout, exercise.id);
       const added = await this.changeOwn(
         workoutId,
         (version) => this.ownApi.addExercise(workoutId, exercise.id, version),
         $localize`${exercise.name}:exercise: couldn’t be added. Try again.`,
+        (now) => rowsOf(now, exercise.id) > rows,
       );
       // This pick's own row: another pick queued before it may have answered with a new row of its own.
       const fresh = added?.exercises
@@ -790,6 +861,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           workoutId,
           (version) => this.ownApi.addSet(workoutId, performanceId, version),
           $localize`${exercise.name}:exercise: was added without a set. Add one with Add set.`,
+          (now) => (setsOf(now, performanceId) ?? 0) > 0,
         );
       }
       this.tell(
@@ -806,10 +878,12 @@ export class TodayTraining implements HoldsUnsavedWork {
     const workoutId = workout.workoutExecutionId;
     const performanceId = exercise.performanceId;
     if (!workoutId || !performanceId || !isOwnWorkout(workout)) return;
+    const sets = exercise.sets.length;
     const done = await this.changeOwn(
       workoutId,
       (version) => this.ownApi.addSet(workoutId, performanceId, version),
       $localize`The set couldn’t be added. Try again.`,
+      (now) => (setsOf(now, performanceId) ?? 0) > sets,
     );
     if (done) this.say($localize`Set added.`);
   }
@@ -841,6 +915,7 @@ export class TodayTraining implements HoldsUnsavedWork {
         workoutId,
         (version) => this.ownApi.removeSet(workoutId, setId, version),
         $localize`The set couldn’t be removed. Try again.`,
+        (now) => !holdsSet(now, setId),
       );
       if (!after) return;
       this.say($localize`Set removed.`);
@@ -890,6 +965,7 @@ export class TodayTraining implements HoldsUnsavedWork {
         workoutId,
         (version) => this.ownApi.removeExercise(workoutId, performanceId, version),
         $localize`${name}:exercise: couldn’t be removed. Try again.`,
+        (now) => setsOf(now, performanceId) === null,
       );
       if (!after) return;
       this.activeExerciseIndex.set(Math.max(0, Math.min(index, after.exercises.length - 1)));
@@ -996,31 +1072,53 @@ export class TodayTraining implements HoldsUnsavedWork {
     workoutId: string,
     send: (version: number) => Observable<OwnWorkoutView>,
     fallback: string,
+    landed: (workout: ClientWorkoutView) => boolean,
   ): Promise<OwnPlayedWorkout | null> {
     return this.scope.run(
       `own:${++this.ownChanges}`,
       async (owner) => {
         const generation = this.contextGeneration;
         let changed: OwnPlayedWorkout | null = null;
-        const previous = this.workoutSaveQueues.get(workoutId) ?? Promise.resolve(true);
-        const operation = previous.then(async () => {
-          if (!this.ownsContext(generation)) return false;
+        const previous =
+          this.workoutSaveQueues.get(workoutId) ?? Promise.resolve<WriteEnd>('saved');
+        const operation = previous.then(async (ahead): Promise<WriteEnd> => {
+          if (!this.ownsContext(generation)) return 'failed';
+          // Queued behind a write TB Gym never answered: it gives up with it, and nothing is sent (CX05a).
+          if (ahead === 'timed-out') {
+            this.reportChangeProblem(playerTimeoutWords.change());
+            return 'timed-out';
+          }
           this.busy.set(true);
           this.clearMessages();
+          const slow = this.sayWhileSlow();
           try {
-            await owner.wait(this.csrf.refresh());
+            const behind = this.readFirst ? await owner.wait(this.readDay(false)) : NOT_READ;
+            if (!this.ownsContext(generation)) return 'failed';
+            if (behind.failed) throw behind.failure;
             const current = this.day()?.workouts.find(
               (item) => item.workoutExecutionId === workoutId,
             );
             if (!current || current.status === 'Completed' || current.executionVersion == null) {
-              return false;
+              return 'failed';
             }
-            const view = await owner.wait(firstValueFrom(send(numeric(current.executionVersion))));
-            if (!this.ownsContext(generation)) return false;
+            // The change whose wait ran out had landed: shown done, and nothing is sent for it again (CX05a).
+            if (behind.read && isOwnWorkout(current) && landed(current)) {
+              changed = current;
+              return 'saved';
+            }
+            const limit = new PlayerDeadline();
+            await owner.wait(limit.settle(this.csrf.refresh()));
+            const view = await owner.wait(limit.answer(send(numeric(current.executionVersion))));
+            if (!this.ownsContext(generation)) return 'failed';
             changed = this.applyOwnWorkout(view);
-            return true;
+            return 'saved';
           } catch (error) {
-            if (!owner.current || !this.ownsContext(generation)) return false;
+            if (!owner.current || !this.ownsContext(generation)) return 'failed';
+            if (isPlayerTimeout(error)) {
+              this.readFirst = true;
+              this.reportChangeProblem(playerTimeoutWords.change());
+              return 'timed-out';
+            }
             const refusal = ownRefusal(error);
             if (refusal === 'closed') {
               await this.refreshAccess(generation);
@@ -1028,14 +1126,11 @@ export class TodayTraining implements HoldsUnsavedWork {
               await owner.wait(this.load(false));
             }
             if (this.ownsContext(generation)) {
-              const words = changeRefusalWords(error, fallback);
-              // While the picker is open its own line says why, and focus stays in it: the page's line is
-              // behind the sheet, hidden from a screen reader.
-              this.reportError(words, !this.pickerRef);
-              if (this.pickerRef) this.pickerProblem.set(words);
+              this.reportChangeProblem(changeRefusalWords(error, fallback));
             }
-            return false;
+            return 'failed';
           } finally {
+            slow();
             if (owner.current && this.ownsContext(generation)) this.busy.set(false);
           }
         });
@@ -1048,6 +1143,15 @@ export class TodayTraining implements HoldsUnsavedWork {
       },
       null,
     );
+  }
+
+  /**
+   * Why a change did not go: while the picker is open its own line says why, and focus stays in it, since the page's
+   * line is behind the sheet, hidden from a screen reader.
+   */
+  private reportChangeProblem(words: string): void {
+    this.reportError(words, !this.pickerRef);
+    if (this.pickerRef) this.pickerProblem.set(words);
   }
 
   /** The workout of one's own as the server answered it, in its place in the day, typed work kept (TRN-017). */
@@ -1107,7 +1211,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   /** Training closed meanwhile: the page says so, as it does when a set is refused for it. */
   private async refreshAccess(generation: number): Promise<void> {
     try {
-      const access = await firstValueFrom(this.api.getMyUpcomingTraining());
+      const access = await withinLimit(this.api.getMyUpcomingTraining());
       if (!this.ownsContext(generation) || access.isAllowed) return;
       this.day.update((day) =>
         day ? { ...day, isAllowed: false, accessReason: access.accessReason } : day,
@@ -1149,17 +1253,35 @@ export class TodayTraining implements HoldsUnsavedWork {
           return false;
         }
 
+        // A ✓'s eight seconds count from the tap (CX05a): its time queued behind another, its token and its set.
+        const tapLimit = new PlayerDeadline();
         this.markSaving(setId, workoutId, true);
-        const previous = this.workoutSaveQueues.get(workoutId) ?? Promise.resolve(true);
-        const operation = previous.then(async () => {
+        const previous =
+          this.workoutSaveQueues.get(workoutId) ?? Promise.resolve<WriteEnd>('saved');
+        const operation = previous.then(async (ahead): Promise<WriteEnd> => {
           if (!this.ownsContext(generation)) {
-            return false;
+            return 'failed';
           }
-          this.clearMessages();
-          this.setErrors.update((errors) => ({ ...errors, [setId]: '' }));
           try {
-            const send = async () => {
-              await owner.wait(this.csrf.refresh());
+            // Queued behind a ✓ TB Gym never answered: it gives up with it, in the same words, and nothing is sent.
+            if (ahead === 'timed-out') {
+              this.reportSetError(setId, playerTimeoutWords.set());
+              return 'timed-out';
+            }
+            this.clearMessages();
+            this.setErrors.update((errors) => ({ ...errors, [setId]: '' }));
+            // After a wait ran out the day is read first, so the set goes out on what TB Gym holds (CX05a).
+            const behind = this.readFirst ? await owner.wait(this.readDay(false)) : NOT_READ;
+            if (!this.ownsContext(generation)) return 'failed';
+            if (behind.failed) throw behind.failure;
+            // It had landed: shown logged by that read, said as saved, and sent no more.
+            if (behind.landed?.has(setId)) {
+              this.say($localize`Set saved.`);
+              return 'saved';
+            }
+            // The token and the set share the tap's limit; a resend after a conflict has eight seconds of its own.
+            const send = async (limit: PlayerDeadline) => {
+              await owner.wait(limit.settle(this.csrf.refresh()));
               if (!this.ownsContext(generation)) {
                 return null;
               }
@@ -1174,7 +1296,7 @@ export class TodayTraining implements HoldsUnsavedWork {
               }
 
               return owner.wait(
-                firstValueFrom(
+                limit.answer(
                   this.api.recordMyTrainingSet(
                     workoutId,
                     setId,
@@ -1190,7 +1312,7 @@ export class TodayTraining implements HoldsUnsavedWork {
 
             let response: WorkoutSetSaveView | null;
             try {
-              response = await send();
+              response = await send(tapLimit);
             } catch (error) {
               if (!isConflict(error) || !this.ownsContext(generation)) {
                 throw error;
@@ -1200,15 +1322,15 @@ export class TodayTraining implements HoldsUnsavedWork {
               // it was finished there.
               await owner.wait(this.load(false));
               if (!this.ownsContext(generation)) {
-                return false;
+                return 'failed';
               }
               if (this.workoutFinished(workoutId)) {
                 throw error;
               }
-              response = await send();
+              response = await send(new PlayerDeadline());
             }
             if (!response || !this.ownsContext(generation)) {
-              return false;
+              return 'failed';
             }
             const recorded = response;
             // Read before the page updates: what the answer changes is the moment (W3).
@@ -1233,17 +1355,17 @@ export class TodayTraining implements HoldsUnsavedWork {
                 injector: this.injector,
               });
             }
-            return true;
+            return 'saved';
           } catch (error) {
-            if (!owner.current) return false;
+            if (!owner.current) return 'failed';
             if (!this.ownsContext(generation)) {
-              return false;
+              return 'failed';
             }
             if (error instanceof HttpErrorResponse && error.status === 403) {
               try {
-                const access = await owner.wait(firstValueFrom(this.api.getMyUpcomingTraining()));
+                const access = await owner.wait(withinLimit(this.api.getMyUpcomingTraining()));
                 if (!this.ownsContext(generation)) {
-                  return false;
+                  return 'failed';
                 }
                 if (!access.isAllowed)
                   this.day.update((day) =>
@@ -1256,16 +1378,20 @@ export class TodayTraining implements HoldsUnsavedWork {
                       : day,
                   );
               } catch {
-                if (!owner.current) return false;
+                if (!owner.current) return 'failed';
                 /* Keep the draft and original refusal when the access refresh also fails. */
               }
             }
             if (!this.ownsContext(generation)) {
-              return false;
+              return 'failed';
             }
             if (isPlanClosed(error)) this.dropUnloggedSets(workoutId);
             this.reportSetError(setId, this.saveFailure(error, workoutId));
-            return false;
+            // TB Gym may have logged it: the next write reads first, and nothing is sent again by itself.
+            if (!isPlayerTimeout(error)) return 'failed';
+            this.readFirst = true;
+            this.timedOutSetIds.add(setId);
+            return 'timed-out';
           } finally {
             if (owner.current) {
               if (this.ownsContext(generation)) {
@@ -1280,10 +1406,57 @@ export class TodayTraining implements HoldsUnsavedWork {
         if (this.workoutSaveQueues.get(workoutId) === operation) {
           this.workoutSaveQueues.delete(workoutId);
         }
-        return saved;
+        return saved === 'saved';
       },
       false,
     );
+  }
+
+  /**
+   * After a ✓ whose wait ran out, the next read shows whether it landed (CX05a): a set TB Gym holds logged as its ✓
+   * sent it is shown logged, its words go, and nothing is sent for it again, whichever write or read came next. A
+   * number typed since keeps its draft, and its tick sends it.
+   */
+  private settleTimedOutSets(day: ClientTrainingDayResult): ReadonlySet<string> {
+    const landed = new Set<string>();
+    if (this.timedOutSetIds.size === 0) return landed;
+    for (const workout of day.workouts) {
+      if (!workout.workoutExecutionId) continue;
+      for (const held of workout.exercises.flatMap((exercise) => exercise.sets)) {
+        const setId = held.performanceId;
+        if (!setId || !this.timedOutSetIds.has(setId)) continue;
+        const snapshot = snapshotWorkoutSetDraft(this.setDrafts(), setId);
+        if (!snapshot || !loggedAsTicked(snapshot, held, held.prescribedLoadUnit)) continue;
+        this.setDrafts.update((drafts) =>
+          applyWorkoutSetSave(
+            drafts,
+            {
+              workoutExecutionId: workout.workoutExecutionId!,
+              executionVersion: workout.executionVersion ?? 0,
+              setPerformanceId: setId,
+              actualRepetitions: held.actualRepetitions,
+              actualLoad: held.actualLoad,
+              actualLoadUnit: held.actualLoadUnit,
+              actualRpe: held.actualRpe,
+              actualRir: held.actualRir,
+              isCompleted: true,
+              clientNote: held.clientNote,
+            },
+            snapshot.revision,
+          ),
+        );
+        this.followLoggedSet(workout.workoutExecutionId);
+        landed.add(setId);
+      }
+    }
+    this.timedOutSetIds.clear();
+    if (landed.size > 0) {
+      this.setErrors.update((errors) =>
+        Object.fromEntries(Object.entries(errors).filter(([id]) => !landed.has(id))),
+      );
+      this.editingSetIds.update((ids) => new Set([...ids].filter((id) => !landed.has(id))));
+    }
+    return landed;
   }
 
   /**
@@ -1333,9 +1506,12 @@ export class TodayTraining implements HoldsUnsavedWork {
         ? $localize`This workout was finished on another phone or tab, so this set wasn’t saved.`
         : $localize`This workout changed on another phone or tab, so this set wasn’t saved. Your entries are still on this page. Log the set again.`;
     }
-    // A lost connection said once, in the app's words (audit UIQ-2); a server fault adds nothing to it.
+    // A wait that ran out is told first (CX05a): TB Gym may have logged it, so the words say "may".
+    if (isPlayerTimeout(error)) return playerTimeoutWords.set();
+    // A lost connection said once, in the app's words (audit UIQ-2), naming the button that tries again (CX05a); a
+    // server fault adds nothing to it.
     if (failureKind(error) === 'connection') {
-      return $localize`Couldn’t save this set: the app couldn’t connect. Your entries are still on this page. Check your connection and retry.`;
+      return $localize`Couldn’t save this set: the app couldn’t connect. Your entries are still on this page. Tap the tick to try again once you have a signal.`;
     }
     const explanation = apiErrorMessage(error, '');
     return (
@@ -1427,6 +1603,10 @@ export class TodayTraining implements HoldsUnsavedWork {
           });
         }
         this.restoreSetFocus(set.performanceId, 'edit', trigger, restoreFocus);
+      } else if (set.performanceId) {
+        // The ✓ was disabled while it saved, which leaves focus on the page: it goes back to the ✓, whose words
+        // say to tap it again (CX05a). A refusal that took focus to the page's line keeps it there.
+        this.restoreSetFocus(set.performanceId, 'tick', trigger, restoreFocus);
       }
     });
   }
@@ -1748,13 +1928,20 @@ export class TodayTraining implements HoldsUnsavedWork {
    * "Finish workout?" in the kit's dialog (E14): focus moves into it and its question is read out, as
    * Remove exercise's is; closing it keeps training. The workout finished is the one shown once answered.
    */
-  protected async requestFinish(workout: ClientWorkoutView): Promise<void> {
+  protected async requestFinish(shownWorkout: ClientWorkoutView): Promise<void> {
     this.clearMessages();
-    if (this.hasUnsavedSets(workout) || this.isWorkoutSaving(workout)) {
-      this.reportError($localize`Save every edited set before completing the workout.`, true);
-      return;
-    }
     const generation = this.contextGeneration;
+    let workout = shownWorkout;
+    // A ✓ whose wait ran out may have landed: the day is read first, so Finish names only a set TB Gym does not
+    // hold as logged (CX05a).
+    if (this.timedOutSetIds.size > 0 && !this.isWorkoutSaving(workout)) {
+      await this.readDay(false);
+      if (!this.ownsContext(generation)) return;
+      const read = this.day()?.workouts.find((item) => item.sessionId === workout.sessionId);
+      if (!read || read.status === 'Completed') return;
+      workout = read;
+    }
+    if (this.finishWaits(workout)) return;
     const logged = this.loggedSetCount(workout);
     const total = this.totalSetCount(workout);
     // A workout of one's own with nothing logged may be finished empty or discarded (T9c). Once finished it can
@@ -1838,7 +2025,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   private loadRoutines(): Promise<void> {
     const read = this.scope.run('routines', async (owner) => {
       try {
-        const list = mapRoutines(await owner.wait(firstValueFrom(this.ownApi.routines())));
+        // Finish waits for this read, so it has the player's limit too (CX05a): none read shows none.
+        const list = mapRoutines(await owner.wait(withinLimit(this.ownApi.routines())));
         this.routines.set(list);
       } catch {
         if (owner.current) this.routines.set(null);
@@ -1913,31 +2101,50 @@ export class TodayTraining implements HoldsUnsavedWork {
       `own:${++this.ownChanges}`,
       async (owner) => {
         const generation = this.contextGeneration;
-        const previous = this.workoutSaveQueues.get(workoutId) ?? Promise.resolve(true);
-        const operation = previous.then(async () => {
-          if (!this.ownsContext(generation)) return false;
+        const previous =
+          this.workoutSaveQueues.get(workoutId) ?? Promise.resolve<WriteEnd>('saved');
+        const operation = previous.then(async (ahead): Promise<WriteEnd> => {
+          if (!this.ownsContext(generation)) return 'failed';
+          // Queued behind a write TB Gym never answered: it gives up with it (CX05a).
+          if (ahead === 'timed-out') {
+            this.reportError(playerTimeoutWords.change(), true);
+            return 'timed-out';
+          }
           this.busy.set(true);
           this.clearMessages();
+          const slow = this.sayWhileSlow();
           try {
-            await owner.wait(this.csrf.refresh());
+            const behind = this.readFirst ? await owner.wait(this.readDay(false)) : NOT_READ;
+            if (!this.ownsContext(generation)) return 'failed';
+            if (behind.failed) throw behind.failure;
             const current = this.day()?.workouts.find(
               (item) => item.workoutExecutionId === workoutId,
             );
+            // A discard whose wait ran out had landed: the read finds it gone (its own read's 404), so it is done.
+            if (behind.read && !current) return 'saved';
             if (!current || current.status === 'Completed' || current.executionVersion == null) {
-              return false;
+              return 'failed';
             }
+            const limit = new PlayerDeadline();
+            await owner.wait(limit.settle(this.csrf.refresh()));
             await owner.wait(
-              firstValueFrom(this.ownApi.discard(workoutId, numeric(current.executionVersion))),
+              limit.answer(this.ownApi.discard(workoutId, numeric(current.executionVersion))),
             );
-            return this.ownsContext(generation);
+            return this.ownsContext(generation) ? 'saved' : 'failed';
           } catch (error) {
-            if (!owner.current || !this.ownsContext(generation)) return false;
+            if (!owner.current || !this.ownsContext(generation)) return 'failed';
+            if (isPlayerTimeout(error)) {
+              this.readFirst = true;
+              this.reportError(playerTimeoutWords.change(), true);
+              return 'timed-out';
+            }
             const refusal = ownRefusal(error);
             if (refusal === 'closed') await this.refreshAccess(generation);
             else if (refusal !== null) await owner.wait(this.load(false));
             if (this.ownsContext(generation)) this.reportError(discardRefusalWords(error), true);
-            return false;
+            return 'failed';
           } finally {
+            slow();
             if (owner.current && this.ownsContext(generation)) this.busy.set(false);
           }
         });
@@ -1946,7 +2153,7 @@ export class TodayTraining implements HoldsUnsavedWork {
         if (this.workoutSaveQueues.get(workoutId) === operation) {
           this.workoutSaveQueues.delete(workoutId);
         }
-        return done;
+        return done === 'saved';
       },
       false,
     );
@@ -2193,27 +2400,38 @@ export class TodayTraining implements HoldsUnsavedWork {
         this.swapChoices(exercise).find((choice) => choice.action === exerciseId)?.label ?? '';
       const generation = this.contextGeneration;
       const workoutId = workout.workoutExecutionId;
-      await owner.wait(this.workoutSaveQueues.get(workoutId));
+      const ahead = await owner.wait(this.workoutSaveQueues.get(workoutId));
       if (!this.ownsContext(generation)) {
         return;
       }
-      const currentWorkout = this.day()?.workouts.find(
-        (item) => item.workoutExecutionId === workoutId,
-      );
-      if (
-        currentWorkout?.executionVersion === null ||
-        currentWorkout?.executionVersion === undefined
-      ) {
+      // Queued behind a ✓ TB Gym never answered: the swap gives up with it (CX05a).
+      if (ahead === 'timed-out') {
+        this.reportError(playerTimeoutWords.change());
         return;
       }
       await owner.wait(
-        this.runWrite(async (writeGeneration) => {
+        this.runWrite(async (writeGeneration, limit, reread) => {
+          // Read here, after any read before writing (CX05a): the swap goes out on the version TB Gym holds.
+          const currentWorkout = this.day()?.workouts.find(
+            (item) => item.workoutExecutionId === workoutId,
+          );
+          if (currentWorkout?.executionVersion == null) {
+            return;
+          }
+          const shown = currentWorkout.exercises.find(
+            (item) => item.performanceId === exercise.performanceId,
+          );
+          // A swap whose wait ran out had landed: the read shows the lift swapped, and nothing is sent again.
+          if (reread && shown?.actualExerciseId === exerciseId) {
+            this.say($localize`Swapped to ${name}.`);
+            return;
+          }
           try {
             await owner.wait(
-              firstValueFrom(
+              limit.answer(
                 this.api.substituteMyTrainingExercise(workoutId, exercise.performanceId!, {
                   exerciseId,
-                  version: numeric(currentWorkout.executionVersion!),
+                  version: numeric(currentWorkout.executionVersion),
                 }),
               ),
             );
@@ -2252,29 +2470,42 @@ export class TodayTraining implements HoldsUnsavedWork {
         return;
       }
       await owner.wait(
-        this.runWrite(async (generation) => {
-          await owner.wait(
-            firstValueFrom(
-              this.api.addWorkoutNote(workout.workoutExecutionId!, {
-                exercisePerformanceId: null,
-                text,
-              }),
-            ),
-          );
-          if (!this.ownsContext(generation)) {
-            return;
-          }
-          this.workoutNotes[workout.sessionId] = '';
-          // A trainee's note on a program's workout is kept, not sent (D11); one's own keeps its words.
-          const said =
-            isOwnWorkout(workout) || this.notesReachCoach(workout)
-              ? $localize`Workout note added.`
-              : $localize`Note saved.`;
-          await owner.wait(this.load(false));
-          if (this.ownsContext(generation)) {
-            this.say(said);
-          }
-        }),
+        this.runWrite(
+          async (generation, limit, reread) => {
+            // A note whose wait ran out had landed when the read shows the person's newest note in these words: it
+            // is not sent twice (CX05a).
+            const landed = reread && this.noteLanded(workout, text);
+            if (!landed) {
+              try {
+                await owner.wait(
+                  limit.answer(
+                    this.api.addWorkoutNote(workout.workoutExecutionId!, {
+                      exercisePerformanceId: null,
+                      text,
+                    }),
+                  ),
+                );
+              } catch (error) {
+                if (isPlayerTimeout(error)) this.noteTimedOut(workout.workoutExecutionId!, text);
+                throw error;
+              }
+              if (!this.ownsContext(generation)) {
+                return;
+              }
+            }
+            this.workoutNotes[workout.sessionId] = '';
+            // A trainee's note on a program's workout is kept, not sent (D11); one's own keeps its words.
+            const said =
+              isOwnWorkout(workout) || this.notesReachCoach(workout)
+                ? $localize`Workout note added.`
+                : $localize`Note saved.`;
+            if (!landed) await owner.wait(this.load(false));
+            if (this.ownsContext(generation)) {
+              this.say(said);
+            }
+          },
+          () => playerTimeoutWords.note(this.notesReachCoach(workout)),
+        ),
       );
     });
   }
@@ -2282,6 +2513,35 @@ export class TodayTraining implements HoldsUnsavedWork {
   /** The workout note typed in the box and not yet saved, trimmed; empty when there is none. */
   private typedNote(workout: ClientWorkoutView): string {
     return this.workoutNotes[workout.sessionId]?.trim() ?? '';
+  }
+
+  /** A note whose wait ran out: the next read shows whether it landed (CX05a). */
+  private noteTimedOut(workoutId: string, text: string): void {
+    this.readFirst = true;
+    this.timedOutNotes.set(workoutId, text);
+  }
+
+  /**
+   * After a note whose wait ran out, the next read, whichever write or read it came before, shows whether it landed
+   * (CX05a): when the person's newest note on the workout is those words and the box still holds them, the box empties
+   * as after Save note, so neither Save note nor Finish sends it again.
+   */
+  private settleTimedOutNotes(day: ClientTrainingDayResult): void {
+    for (const [workoutId, text] of this.timedOutNotes) {
+      const now = day.workouts.find((item) => item.workoutExecutionId === workoutId);
+      if (now && newestOwnNote(now) === text && this.typedNote(now) === text) {
+        this.workoutNotes[now.sessionId] = '';
+      }
+    }
+    this.timedOutNotes.clear();
+  }
+
+  /** Whether the day as read holds the workout's newest note of the person's own in these words (CX05a). */
+  private noteLanded(workout: ClientWorkoutView, text: string): boolean {
+    const now = this.day()?.workouts.find(
+      (item) => item.workoutExecutionId === workout.workoutExecutionId,
+    );
+    return now !== undefined && newestOwnNote(now) === text;
   }
 
   /** Why Finish stopped at the note (TRN-017): nothing is finished, then the server's own reason. */
@@ -2303,18 +2563,34 @@ export class TodayTraining implements HoldsUnsavedWork {
       if (!workout.workoutExecutionId || workout.executionVersion === null) {
         return;
       }
-      if (this.hasUnsavedSets(workout) || this.isWorkoutSaving(workout)) {
-        this.reportError($localize`Save every edited set before completing the workout.`, true);
-        return;
-      }
+      if (this.finishWaits(workout)) return;
+      const workoutId = workout.workoutExecutionId;
       await owner.wait(
-        this.runWrite(async (generation) => {
-          const note = this.typedNote(workout);
-          if (note) {
+        this.runWrite(async (generation, limit, reread) => {
+          // After a wait ran out the workout is as the read before this showed it (CX05a): its version, its notes.
+          const shown = reread
+            ? this.day()?.workouts.find((item) => item.workoutExecutionId === workoutId)
+            : workout;
+          if (!shown) return;
+          // A Finish whose wait ran out had landed: the read before this one shows it finished, so its finish opens
+          // from the workout's own read and nothing is sent (CX05a).
+          const finishedBefore = reread && shown.status === 'Completed';
+          const landed = finishedBefore ? await owner.wait(this.finishedThere(workoutId)) : null;
+          if (!this.ownsContext(generation)) return;
+          if (finishedBefore && !landed) {
+            this.say($localize`Workout completed.`);
+            return;
+          }
+          if (!landed && (shown.status === 'Completed' || shown.executionVersion == null)) return;
+          const note = landed ? '' : this.typedNote(shown);
+          // A note sent at a Finish whose wait ran out is not sent again when it landed: the person's newest note
+          // on the workout is these words (CX05a).
+          const sendNote = note !== '' && !(reread && this.noteLanded(shown, note));
+          if (sendNote) {
             try {
               await owner.wait(
-                firstValueFrom(
-                  this.api.addWorkoutNote(workout.workoutExecutionId!, {
+                limit.answer(
+                  this.api.addWorkoutNote(workoutId, {
                     exercisePerformanceId: null,
                     text: note,
                   }),
@@ -2322,31 +2598,57 @@ export class TodayTraining implements HoldsUnsavedWork {
               );
             } catch (error) {
               if (!owner.current || !this.ownsContext(generation)) throw error;
-              this.reportError(this.noteRefusal(workout, error), true);
+              if (isPlayerTimeout(error)) {
+                this.readFirst = true;
+                this.noteTimedOut(workoutId, note);
+                this.reportError(
+                  playerTimeoutWords.noteAtFinish(this.notesReachCoach(shown)),
+                  true,
+                );
+              } else {
+                this.reportError(this.noteRefusal(shown, error), true);
+              }
               return;
             }
             if (!this.ownsContext(generation)) {
               return;
             }
-            this.workoutNotes[workout.sessionId] = '';
           }
-          const response = await owner
-            .wait(
-              firstValueFrom(
-                this.api.completeMyWorkout(workout.workoutExecutionId!, {
-                  version: numeric(workout.executionVersion!),
-                  ...(name ? { name } : {}),
-                }),
-              ),
-            )
-            .catch(async (error: unknown) => {
-              // The note is in but the finish was refused: the workout shows it among its notes, and the refusal is
-              // said after that read, which clears the page's line.
-              if (note && owner.current && this.ownsContext(generation)) {
-                await owner.wait(this.load(false));
+          if (note) this.workoutNotes[shown.sessionId] = '';
+          let response: WorkoutExecutionView;
+          if (landed) {
+            response = landed;
+          } else {
+            try {
+              response = await owner.wait(
+                (sendNote ? new PlayerDeadline() : limit).answer(
+                  this.api.completeMyWorkout(workoutId, {
+                    version: numeric(shown.executionVersion!),
+                    ...(name ? { name } : {}),
+                  }),
+                ),
+              );
+            } catch (error) {
+              if (!owner.current || !this.ownsContext(generation)) throw error;
+              if (!isPlayerTimeout(error)) {
+                // The note is in but the finish was refused: the workout shows it among its notes, and the refusal is
+                // said after that read, which clears the page's line.
+                if (note) await owner.wait(this.load(false));
+                throw error;
               }
-              throw error;
-            });
+              // TB Gym may have finished it: the workout's own read says (CX05a). Finished there, the finish screen
+              // opens from that read's summary as if the answer had come; still running, Finish works again.
+              this.readFirst = true;
+              const finished = await owner.wait(this.finishedThere(workoutId));
+              if (!this.ownsContext(generation)) return;
+              if (!finished) {
+                if (note) await owner.wait(this.load(false));
+                if (this.ownsContext(generation)) this.reportError(playerTimeoutWords.finish());
+                return;
+              }
+              response = finished;
+            }
+          }
           if (!this.ownsContext(generation)) {
             return;
           }
@@ -2355,7 +2657,7 @@ export class TodayTraining implements HoldsUnsavedWork {
               ? {
                   ...day,
                   workouts: day.workouts.map((item) =>
-                    item.workoutExecutionId === workout.workoutExecutionId
+                    item.workoutExecutionId === workoutId
                       ? {
                           ...item,
                           ...(name ? { name } : {}),
@@ -2368,11 +2670,11 @@ export class TodayTraining implements HoldsUnsavedWork {
                 }
               : day,
           );
-          const own = isOwnWorkout(workout);
+          const own = isOwnWorkout(shown);
           this.finishedOwn.set(own);
-          this.finishedWorkoutName.set(name ?? workout.name);
+          this.finishedWorkoutName.set(name ?? shown.name);
           this.finishedWorkout.set(
-            isOwnWorkout(workout) ? { ...workout, name: name ?? workout.name } : null,
+            isOwnWorkout(shown) ? { ...shown, name: name ?? shown.name } : null,
           );
           this.finishSummary.set(response.finishSummary ?? null);
           this.rests.stop();
@@ -2399,6 +2701,54 @@ export class TodayTraining implements HoldsUnsavedWork {
         }),
       );
     });
+  }
+
+  /**
+   * Whether Finish has to wait, said honestly (CX05a, the coachless review's L43): a ✓ still out, or a set holding
+   * numbers not logged, named, with the player opened on its exercise.
+   */
+  private finishWaits(workout: ClientWorkoutView): boolean {
+    if (this.isWorkoutSaving(workout)) {
+      this.reportError($localize`A set is still saving. Finish once it has saved.`, true);
+      return true;
+    }
+    const drafts = this.setDrafts();
+    for (const [index, exercise] of workout.exercises.entries()) {
+      const at = exercise.sets.findIndex(
+        (set) => set.performanceId !== null && drafts[set.performanceId]?.dirty,
+      );
+      if (at < 0) continue;
+      if (this.activeWorkout()?.sessionId === workout.sessionId) this.showExercise(index);
+      this.reportError(
+        $localize`Set ${at + 1}:setNumber: of ${exercise.actualExerciseName}:exercise: has numbers you haven’t logged. Log it with its tick, then finish.`,
+        true,
+      );
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * The workout read by its own address after a Finish whose wait ran out (CX05a; T9a's read, open to any client for
+   * their own workout): its finish as the answer would have carried it, or null while it still runs or the read fails.
+   */
+  private async finishedThere(workoutId: string): Promise<WorkoutExecutionView | null> {
+    try {
+      const read = await withinLimit(this.ownApi.get(workoutId));
+      const status = read.program?.status ?? read.own?.status ?? null;
+      const version = read.program?.executionVersion ?? read.own?.version ?? null;
+      if (status !== 'Completed' || version === null || !read.summary) return null;
+      return {
+        id: workoutId,
+        status,
+        startedAtUtc: read.program?.startedAtUtc ?? read.own?.startedAtUtc ?? '',
+        completedAtUtc: read.own?.completedAtUtc ?? null,
+        version,
+        finishSummary: read.summary,
+      };
+    } catch {
+      return null;
+    }
   }
 
   /** The set being entered in this exercise, whose draft weight the Plates sheet reads; null once all are logged. */
@@ -2444,11 +2794,13 @@ export class TodayTraining implements HoldsUnsavedWork {
       this.busy.set(true);
       this.clearMessages();
       try {
-        await owner.wait(this.csrf.refresh());
+        // The token and the grant share the player's limit (CX05a); one that ran out says the media couldn't open.
+        const limit = new PlayerDeadline();
+        await owner.wait(limit.settle(this.csrf.refresh()));
         if (!this.ownsContext(generation)) {
           return;
         }
-        const access = await owner.wait(firstValueFrom(this.api.createMediaAccess(assetId)));
+        const access = await owner.wait(limit.answer(this.api.createMediaAccess(assetId)));
         if (!this.ownsContext(generation)) {
           return;
         }
@@ -2538,103 +2890,122 @@ export class TodayTraining implements HoldsUnsavedWork {
   }
 
   protected async load(showLoading = true): Promise<void> {
-    return this.scope.run('load', async (owner) => {
-      const generation = this.contextGeneration;
-      const request = ++this.loadGeneration;
-      if (showLoading) {
-        this.loading.set(true);
-      }
-      this.clearMessages();
-      try {
-        const [day, upcomingView] = await owner.wait(
-          Promise.all([
-            firstValueFrom(this.api.getMyTrainingToday()),
-            firstValueFrom(this.api.getMyUpcomingTraining(this.upcomingSkip)),
-          ]),
-        );
-        if (!this.ownsLoad(generation, request)) return;
-        const upcoming = mapUpcomingTraining(upcomingView);
-        const allowed = day.isAllowed && upcoming.isAllowed;
-        // A workout of one's own in progress comes first (TRN-033). Today's read carries only an
-        // unfinished one, so one shown here that the read no longer carries was finished on another
-        // phone or tab: it stays, read only, as a finished program's workout does. Or it was discarded
-        // there (T9c): its own read answers 404 then, and it leaves the player instead.
-        const own = day.ownWorkout ? ownWorkoutAsPlayed(day.ownWorkout) : null;
-        const vanished = (this.day()?.workouts ?? [])
-          .filter(isOwnWorkout)
-          .filter((item) => item.workoutExecutionId !== own?.workoutExecutionId);
-        const discarded = await owner.wait(this.discardedElsewhere(vanished));
-        if (!this.ownsLoad(generation, request)) return;
-        const finishedElsewhere = vanished
-          .filter((item) => !discarded.has(item.workoutExecutionId ?? ''))
-          .map((item) =>
-            item.status === 'Completed' ? item : { ...item, status: 'Completed' as const },
-          );
-        const combined: ClientTrainingDayResult = {
-          ...day,
-          ownWorkout: null,
-          isAllowed: allowed,
-          accessReason: !day.isAllowed ? day.accessReason : upcoming.accessReason,
-          workouts: allowed
-            ? [
-                ...(own ? [own] : []),
-                ...day.workouts,
-                ...upcoming.unfinishedWorkouts.map((item) => item.workout),
-                ...finishedElsewhere,
-              ]
-            : (this.day()?.workouts ?? []),
-        };
-        // Who reads the player decides its words, and with nothing to train what it offers (CLI-026):
-        // this arrival's one read, answered by now or soon after the day's reads (T3b).
-        await owner.wait(this.voiceRead);
-        if (!this.ownsLoad(generation, request)) return;
-        this.upcoming.set(upcoming);
-        this.day.set(combined);
-        this.setDrafts.update((drafts) =>
-          reconcileWorkoutSetDrafts(combined, drafts, this.chosenUnits),
-        );
-        const active =
-          combined.workouts.find((item) => item.sessionId === this.selectedSession()) ??
-          combined.workouts[0];
-        // A workout of one's own reads the trainee's routines once (T10b), before its finish asks for a name.
-        if (active) this.readRoutinesFor(active);
-        // A workout shown for the first time opens where work is left (T5a); a read again keeps the place.
-        if (active && active.sessionId !== this.landedSessionId) {
-          this.activeExerciseIndex.set(landingExerciseIndex(active, this.landingExercise));
-          if (this.landingExercise) this.forgetLandingInAddress();
-          this.landingExercise = null;
-          this.landedSessionId = active.sessionId;
-        }
-        // A unit nobody tapped is worked out again on every read: Start and a swap bring last time's loads
-        // into the sets, which outrank the account's unit (TRN-029 v3), so the label follows the drafts.
-        if (
-          active &&
-          (this.unitSessionId !== active.sessionId || !this.chosenUnits.has(active.sessionId))
-        ) {
-          this.workoutUnit.set(this.unitFor(active));
-          this.unitSessionId = active.sessionId;
-        }
-        this.settleOwnUnit(active);
-        // Every arrival at a workout in progress keeps the screen on, not only a start here (X3); a workout
-        // shown that is not running, finished on another phone say, lets it sleep again.
-        if (active?.status === 'InProgress') void this.keepScreenAwake();
-        else this.releaseScreen();
+    await this.readDay(showLoading);
+  }
+
+  /** The day's reads, each within the player's limit (CX05a), saying whether the day was shown and why not. */
+  private async readDay(showLoading: boolean): Promise<DayRead> {
+    return this.scope.run(
+      'load',
+      async (owner): Promise<DayRead> => {
+        const generation = this.contextGeneration;
+        const request = ++this.loadGeneration;
         if (showLoading) {
-          // The skeleton goes in this render; the player's parts rise in after it (W7).
-          afterNextRender(() => playPlayerMoment(this.host.nativeElement, this.motion), {
-            injector: this.injector,
-          });
+          this.loading.set(true);
         }
-      } catch (error) {
-        if (!owner.current) return;
-        if (this.ownsLoad(generation, request))
-          this.error.set(apiErrorMessage(error, $localize`Today's training could not be loaded.`));
-      } finally {
-        if (owner.current) {
-          if (this.ownsLoad(generation, request)) this.loading.set(false);
+        this.clearMessages();
+        try {
+          const [day, upcomingView] = await owner.wait(
+            Promise.all([
+              withinLimit(this.api.getMyTrainingToday()),
+              withinLimit(this.api.getMyUpcomingTraining(this.upcomingSkip)),
+            ]),
+          );
+          if (!this.ownsLoad(generation, request)) return NOT_READ;
+          const upcoming = mapUpcomingTraining(upcomingView);
+          const allowed = day.isAllowed && upcoming.isAllowed;
+          // A workout of one's own in progress comes first (TRN-033). Today's read carries only an
+          // unfinished one, so one shown here that the read no longer carries was finished on another
+          // phone or tab: it stays, read only, as a finished program's workout does. Or it was discarded
+          // there (T9c): its own read answers 404 then, and it leaves the player instead.
+          const own = day.ownWorkout ? ownWorkoutAsPlayed(day.ownWorkout) : null;
+          const vanished = (this.day()?.workouts ?? [])
+            .filter(isOwnWorkout)
+            .filter((item) => item.workoutExecutionId !== own?.workoutExecutionId);
+          const discarded = await owner.wait(this.discardedElsewhere(vanished));
+          if (!this.ownsLoad(generation, request)) return NOT_READ;
+          const finishedElsewhere = vanished
+            .filter((item) => !discarded.has(item.workoutExecutionId ?? ''))
+            .map((item) =>
+              item.status === 'Completed' ? item : { ...item, status: 'Completed' as const },
+            );
+          const combined: ClientTrainingDayResult = {
+            ...day,
+            ownWorkout: null,
+            isAllowed: allowed,
+            accessReason: !day.isAllowed ? day.accessReason : upcoming.accessReason,
+            workouts: allowed
+              ? [
+                  ...(own ? [own] : []),
+                  ...day.workouts,
+                  ...upcoming.unfinishedWorkouts.map((item) => item.workout),
+                  ...finishedElsewhere,
+                ]
+              : (this.day()?.workouts ?? []),
+          };
+          // Who reads the player decides its words, and with nothing to train what it offers (CLI-026):
+          // this arrival's one read, answered by now or soon after the day's reads (T3b).
+          await owner.wait(this.voiceRead);
+          if (!this.ownsLoad(generation, request)) return NOT_READ;
+          this.upcoming.set(upcoming);
+          this.day.set(combined);
+          this.setDrafts.update((drafts) =>
+            reconcileWorkoutSetDrafts(combined, drafts, this.chosenUnits),
+          );
+          const active =
+            combined.workouts.find((item) => item.sessionId === this.selectedSession()) ??
+            combined.workouts[0];
+          // A workout of one's own reads the trainee's routines once (T10b), before its finish asks for a name.
+          if (active) this.readRoutinesFor(active);
+          // A workout shown for the first time opens where work is left (T5a); a read again keeps the place.
+          if (active && active.sessionId !== this.landedSessionId) {
+            this.activeExerciseIndex.set(landingExerciseIndex(active, this.landingExercise));
+            if (this.landingExercise) this.forgetLandingInAddress();
+            this.landingExercise = null;
+            this.landedSessionId = active.sessionId;
+          }
+          // A unit nobody tapped is worked out again on every read: Start and a swap bring last time's loads
+          // into the sets, which outrank the account's unit (TRN-029 v3), so the label follows the drafts.
+          if (
+            active &&
+            (this.unitSessionId !== active.sessionId || !this.chosenUnits.has(active.sessionId))
+          ) {
+            this.workoutUnit.set(this.unitFor(active));
+            this.unitSessionId = active.sessionId;
+          }
+          this.settleOwnUnit(active);
+          // Every arrival at a workout in progress keeps the screen on, not only a start here (X3); a workout
+          // shown that is not running, finished on another phone say, lets it sleep again.
+          if (active?.status === 'InProgress') void this.keepScreenAwake();
+          else this.releaseScreen();
+          if (showLoading) {
+            // The skeleton goes in this render; the player's parts rise in after it (W7).
+            afterNextRender(() => playPlayerMoment(this.host.nativeElement, this.motion), {
+              injector: this.injector,
+            });
+          }
+          const landed = this.settleTimedOutSets(combined);
+          this.settleTimedOutNotes(combined);
+          // The page shows what TB Gym holds again: the next write goes out without reading first.
+          this.readFirst = false;
+          return { read: true, failed: false, landed };
+        } catch (error) {
+          if (!owner.current) return NOT_READ;
+          // A read that ran out keeps what is shown, as a failed read does; the next write reads first (CX05a).
+          if (isPlayerTimeout(error)) this.readFirst = true;
+          if (this.ownsLoad(generation, request))
+            this.error.set(
+              apiErrorMessage(error, $localize`Today's training could not be loaded.`),
+            );
+          return { read: false, failed: true, failure: error };
+        } finally {
+          if (owner.current) {
+            if (this.ownsLoad(generation, request)) this.loading.set(false);
+          }
         }
-      }
-    });
+      },
+      NOT_READ,
+    );
   }
 
   /**
@@ -2652,7 +3023,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     const gone = await Promise.all(
       running.map(async (item) => {
         try {
-          await firstValueFrom(this.ownApi.get(item.workoutExecutionId!));
+          await withinLimit(this.ownApi.get(item.workoutExecutionId!));
           return null;
         } catch (error) {
           return error instanceof HttpErrorResponse && error.status === 404
@@ -2688,9 +3059,12 @@ export class TodayTraining implements HoldsUnsavedWork {
    * Who reads the player, asked through the space's shared read (T3), whose answer every load then waits
    * for; 'unknown' when the profile could not say.
    */
-  private askVoice(): void {
+  private askVoice(again = false): void {
     const generation = this.contextGeneration;
-    this.voiceRead = this.self.refresh().then(
+    // The first read waits for it, so it has the player's limit (CX05a): one that ran out reads as unknown, whose
+    // screen says the workout couldn't be loaded and offers Try again, which sends a new read (`again`) rather
+    // than waiting on the one still out.
+    this.voiceRead = new PlayerDeadline().settle(this.self.refresh(again)).then(
       (profile) => {
         if (this.ownsContext(generation)) this.voice.set(voiceOf(profile));
       },
@@ -2705,7 +3079,7 @@ export class TodayTraining implements HoldsUnsavedWork {
    * moves to what replaced the button (Start a workout, or Try again once more).
    */
   protected async retryProfile(): Promise<void> {
-    this.askVoice();
+    this.askVoice(true);
     await this.load();
     setTimeout(() => {
       const host = this.host.nativeElement as HTMLElement;
@@ -2716,25 +3090,46 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
   }
 
-  private async runWrite(command: (generation: number) => Promise<void>): Promise<void> {
+  /**
+   * One write that holds the page (a start, a swap, the note, Finish). After a wait ran out the day is read first, and
+   * the command learns it (`reread`), so it can show what landed and send nothing for it (CX05a). The token and the
+   * command's first request share the player's limit; one that runs out says `timedOut`'s words.
+   */
+  private async runWrite(
+    command: (generation: number, limit: PlayerDeadline, reread: boolean) => Promise<void>,
+    timedOut: () => string = playerTimeoutWords.change,
+  ): Promise<void> {
     return this.scope.run('runWrite', async (owner) => {
       const generation = this.contextGeneration;
       this.busy.set(true);
       this.clearMessages();
+      const slow = this.sayWhileSlow();
       try {
-        await owner.wait(this.csrf.refresh());
+        const behind = this.readFirst ? await owner.wait(this.readDay(false)) : NOT_READ;
         if (!this.ownsContext(generation)) {
           return;
         }
-        await owner.wait(command(generation));
+        if (behind.failed) throw behind.failure;
+        const limit = new PlayerDeadline();
+        await owner.wait(limit.settle(this.csrf.refresh()));
+        if (!this.ownsContext(generation)) {
+          return;
+        }
+        await owner.wait(command(generation, limit, behind.read));
       } catch (error) {
         if (!owner.current) return;
         if (this.ownsContext(generation)) {
-          this.reportError(
-            apiErrorMessage(error, $localize`The workout change could not be saved.`),
-          );
+          if (isPlayerTimeout(error)) {
+            this.readFirst = true;
+            this.reportError(timedOut());
+          } else {
+            this.reportError(
+              apiErrorMessage(error, $localize`The workout change could not be saved.`),
+            );
+          }
         }
       } finally {
+        slow();
         if (owner.current) {
           if (this.ownsContext(generation)) {
             this.busy.set(false);
@@ -2756,6 +3151,10 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.savingSetIds.set(new Set());
     this.savingWorkoutIds.set(new Set());
     this.workoutSaveQueues.clear();
+    this.readFirst = false;
+    this.timedOutSetIds.clear();
+    this.timedOutNotes.clear();
+    this.forgetSlowSaves();
     this.finishSummary.set(null);
     this.finishedWorkoutName.set('');
     this.finishedOwn.set(false);
@@ -2819,7 +3218,7 @@ export class TodayTraining implements HoldsUnsavedWork {
 
   private restoreSetFocus(
     setId: string,
-    target: 'edit' | 'input',
+    target: 'edit' | 'input' | 'tick',
     trigger: HTMLElement | null,
     shouldRestore: boolean,
   ): void {
@@ -2884,6 +3283,64 @@ export class TodayTraining implements HoldsUnsavedWork {
       }
       return next;
     });
+    this.slowSet(setId, saving);
+  }
+
+  /**
+   * A ✓ still out after a second says "Saving…" on its set's own line, and once, politely, on the page's status line
+   * for a screen reader (CX05a); a fast save never shows it, and it goes when the save ends.
+   */
+  private slowSet(setId: string, saving: boolean): void {
+    clearTimeout(this.slowSetTimers.get(setId));
+    this.slowSetTimers.delete(setId);
+    if (saving) {
+      this.slowSetTimers.set(
+        setId,
+        setTimeout(() => {
+          this.slowSetTimers.delete(setId);
+          if (!this.savingSetIds().has(setId)) return;
+          this.slowSetIds.update((ids) => new Set(ids).add(setId));
+          if (this.notice() !== this.savingWords) this.say(this.savingWords, true);
+        }, SAVING_SHOWN_AFTER_MS),
+      );
+      return;
+    }
+    if (!this.slowSetIds().has(setId)) return;
+    const left = new Set(this.slowSetIds());
+    left.delete(setId);
+    this.slowSetIds.set(left);
+    if (left.size === 0 && this.notice() === this.savingWords) this.say(null);
+  }
+
+  /**
+   * Any other write still out after a second says "Saving…" on the page's line (CX05a); the returned call ends it,
+   * taking the words away unless the write said something since.
+   */
+  private sayWhileSlow(): () => void {
+    // With the picker open over the page, its own live line says it, as `tell` does: the page's is hidden behind it.
+    let pickerVersion: number | null = null;
+    const timer = setTimeout(() => {
+      if (this.pickerRef) {
+        pickerVersion = ++this.announcements;
+        this.pickerAnnouncement.set({ text: this.savingWords, version: pickerVersion });
+      } else if (this.notice() === null) {
+        this.say(this.savingWords);
+      }
+    }, SAVING_SHOWN_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      if (pickerVersion !== null && this.pickerAnnouncement()?.version === pickerVersion) {
+        this.pickerAnnouncement.set(null);
+      }
+      if (this.notice() === this.savingWords && this.slowSetIds().size === 0) this.say(null);
+    };
+  }
+
+  /** The timers of "Saving…" go with the page's state (a space switch, a sign-out, the page going). */
+  private forgetSlowSaves(): void {
+    for (const timer of this.slowSetTimers.values()) clearTimeout(timer);
+    this.slowSetTimers.clear();
+    this.slowSetIds.set(new Set());
   }
 
   private resetTenantState(): void {
@@ -2925,6 +3382,10 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.setDrafts.set({});
     this.savingSetIds.set(new Set());
     this.savingWorkoutIds.set(new Set());
+    this.readFirst = false;
+    this.timedOutSetIds.clear();
+    this.timedOutNotes.clear();
+    this.forgetSlowSaves();
     for (const key of Object.keys(this.workoutNotes)) delete this.workoutNotes[key];
     this.resetOwn();
   }

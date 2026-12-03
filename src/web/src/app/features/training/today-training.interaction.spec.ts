@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Component, signal } from '@angular/core';
+import { Component, signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,9 @@ import type {
   ClientExerciseView,
   ClientSetView,
   ClientTrainingDayResult,
+  ClientWorkoutDetailResult,
   ClientWorkoutView,
+  RecordSetActualRequest,
   WorkoutFinishSummaryView,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
@@ -37,6 +39,8 @@ import { personalRecord, programSummary } from '../../../testing/share-card-fixt
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
 import { standingReason, weightNote } from '../../../testing/lift-weight-fixtures';
+import { OwnWorkoutApi } from './own-workout-api';
+import { PLAYER_WAIT_MS, SAVING_SHOWN_AFTER_MS } from './player-limit';
 import { RestClock } from './rest-clock';
 import { TodayTraining } from './today-training';
 import { trainingRoutes } from './training.routes';
@@ -159,6 +163,8 @@ async function render(
   tenant = signal<string | null>('tenant-1'),
   units = accountUnit(),
   membership: TenantMembership = COACHS_SPACE,
+  /** Providers a test adds, such as a workout's own read by its address (CX05a). */
+  extra: Provider[] = [],
 ) {
   await TestBed.configureTestingModule({
     imports: [TodayTraining],
@@ -207,6 +213,7 @@ async function render(
       },
       { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
       { provide: AccountWeightUnit, useValue: units },
+      ...extra,
     ],
   }).compileComponents();
 
@@ -369,7 +376,9 @@ describe('TodayTraining interactions', () => {
     expect(button(host, 'Finish workout').disabled).toBe(false);
     press(host, 'Finish workout');
     await settle(fixture);
-    expect(query(host, '[role="alert"]').textContent).toContain('Save every edited set');
+    expect(query(host, '[role="alert"]').textContent?.trim()).toBe(
+      'Set 1 of Back squat has numbers you haven’t logged. Log it with its tick, then finish.',
+    );
     expect(api.completeMyWorkout).not.toHaveBeenCalled();
   });
 
@@ -860,7 +869,7 @@ describe('TodayTraining interactions', () => {
     press(host, 'Log set');
     await settle(fixture);
     expect(query(host, '[role="alert"]').textContent?.trim()).toBe(
-      'Couldn’t save this set: the app couldn’t connect. Your entries are still on this page. Check your connection and retry.',
+      'Couldn’t save this set: the app couldn’t connect. Your entries are still on this page. Tap the tick to try again once you have a signal.',
     );
 
     press(host, 'Log set');
@@ -910,7 +919,9 @@ describe('TodayTraining interactions', () => {
     expect(field(cards[1], 'Actual repetitions').value).toBe('9');
     press(host, 'Finish workout');
     await settle(fixture);
-    expect(host.textContent).toContain('Save every edited set');
+    expect(host.textContent).toContain(
+      'Set 2 of Back squat has numbers you haven’t logged. Log it with its tick, then finish.',
+    );
   });
 
   it('serializes clicks on two sets using the version returned by the first save', async () => {
@@ -1302,9 +1313,8 @@ describe('TodayTraining interactions', () => {
     );
 
     press(host, 'Start workout');
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(api.startMyWorkout).toHaveBeenCalledWith('session-1');
+    // The start is out (its token read and the player's limit take a few microtasks), then the space changes.
+    await vi.waitFor(() => expect(api.startMyWorkout).toHaveBeenCalledWith('session-1'));
 
     tenant.set(null);
     await settle(fixture);
@@ -1405,7 +1415,7 @@ describe('TodayTraining, the audit’s player fixes', () => {
       expect(textOf(query(host, '.unit-note'))).toBe('');
       press(host, 'Finish workout');
       await settle(fixture);
-      expect(host.textContent).not.toContain('Save every edited set');
+      expect(host.textContent).not.toContain('haven’t logged');
       expect(textOf(dialog())).toContain('0 of 1 sets logged');
       expect(await fixture.componentInstance.canLeave()).toBe(true);
       expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
@@ -2419,7 +2429,7 @@ describe('TodayTraining, a last time + step set', () => {
     expect(button(host, 'Log set').disabled).toBe(false);
     press(host, 'Finish workout');
     await settle(fixture);
-    expect(host.textContent).not.toContain('Save every edited set');
+    expect(host.textContent).not.toContain('haven’t logged');
     expect(textOf(dialog())).toContain('0 of 1 sets logged');
     expect(await fixture.componentInstance.canLeave()).toBe(true);
   });
@@ -4063,5 +4073,659 @@ describe('TodayTraining and a rest that outlives it', () => {
     await settle(fixture);
     expect(rests.remaining()).toBe(0);
     expect(rests.over()).toBe(false);
+  });
+});
+
+/** The player's limit and "Saving…" run on these clocks while an act plays out; `settle` needs real ones (CX05a). */
+function fakeClocks(): void {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
+}
+
+/** Lets `ms` pass on the faked clocks, then draws what they changed. */
+async function pass(fixture: { detectChanges(): void }, ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  fixture.detectChanges();
+}
+
+/** A set as TB Gym holds it once a ✓ that was never answered had landed: what was sent, logged. */
+function heldAsSent(sent: RecordSetActualRequest): Partial<ClientSetView> {
+  return {
+    actualRepetitions: sent.repetitions,
+    actualLoad: sent.load,
+    actualLoadUnit: sent.loadUnit,
+    actualRpe: sent.rpe,
+    actualRir: sent.rir,
+    clientNote: sent.clientNote,
+    isCompleted: true,
+  };
+}
+
+/** Back squat's two sets, the first as given, at the version given. */
+function heldDay(first: Partial<ClientSetView>, version: number): ClientTrainingDayResult {
+  return day({
+    workouts: [
+      workout({
+        executionVersion: version,
+        exercises: [
+          exercise({
+            sets: [
+              set(first),
+              set({
+                prescriptionId: 'prescription-2',
+                performanceId: 'performance-2',
+                position: 2,
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+/** The workout's own read by its address (T9a), finished with its summary or still running. */
+function readByAddress(status: 'Completed' | 'InProgress'): ClientWorkoutDetailResult {
+  const finished = status === 'Completed';
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    program: workout({ status, executionVersion: finished ? 5 : 3 }),
+    own: null,
+    programName: 'Strength block',
+    startedOn: '2026-08-25',
+    plannedOn: '2026-08-25',
+    summary: finished
+      ? {
+          durationSeconds: 3000,
+          completedSetCount: 0,
+          totalSetCount: 1,
+          volume: [],
+          personalRecords: [],
+          startingLines: [],
+        }
+      : null,
+    actions: {
+      canLog: !finished,
+      canFinish: !finished,
+      canDiscard: false,
+      canRemove: false,
+      canCorrect: finished,
+    },
+    nextNotesSkip: null,
+  };
+}
+
+const SET_TIMED_OUT =
+  'TB Gym didn’t answer in time, so this set may not be saved. Your entries are still on this page. Tap the tick to try again.';
+const errorLine = (host: HTMLElement) => textOf(query(host, '#training-error-summary'));
+
+/**
+ * A save that hangs on a gym floor (the trainee fix plan's CX05a, TRN-017): eight seconds for every wait, "Saving…"
+ * after one, words that say "may", a read before writing again, and an honest Finish. A coach's client here; the
+ * player is shared, so a trainee's workout of their own has the same (today-training.own.spec.ts).
+ */
+describe('TodayTraining, a save that hangs (trainee fix plan CX05a)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  it('says Saving… on the set after a second, and at eight seconds drops the ✓ and says it may not be saved', async () => {
+    const hung = new Subject<WorkoutSetSaveView>();
+    const record = vi
+      .fn<ApiClient['recordMyTrainingSet']>()
+      .mockReturnValueOnce(hung)
+      .mockReturnValue(of(saved({ actualRepetitions: 8 })));
+    const { fixture, host, api } = await render({ recordMyTrainingSet: record });
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+
+    fakeClocks();
+    press(host, 'Log set');
+    await pass(fixture, SAVING_SHOWN_AFTER_MS - 1);
+    expect(host.querySelector('.set-saving')).toBeNull();
+    await pass(fixture, 1);
+    // Seen on the set's own line, heard once on the page's polite line.
+    expect(textOf(query(host, '.set-card .set-saving'))).toBe('Saving…');
+    expect(textOf(query(host, '.save-status .tb-visually-hidden'))).toBe('Saving…');
+    expect(button(host, 'Log set').disabled).toBe(true);
+    // Finish says why it waits, and asks nothing.
+    press(host, 'Finish workout');
+    await pass(fixture, 0);
+    expect(errorLine(host)).toBe('A set is still saving. Finish once it has saved.');
+    expect(dialog()).toBeNull();
+    await pass(fixture, PLAYER_WAIT_MS - SAVING_SHOWN_AFTER_MS - 1);
+    expect(hung.observed).toBe(true);
+    await pass(fixture, 1);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    // Dropped, which aborts the request: an answer coming later is never read.
+    expect(hung.observed).toBe(false);
+    expect(textOf(query(host, '#set-error-performance-1'))).toBe(SET_TIMED_OUT);
+    expect(errorLine(host)).toBe(SET_TIMED_OUT);
+    expect(host.querySelector('.set-saving')).toBeNull();
+    expect(textOf(query(host, '.save-status'))).toBe('');
+    expect(field(host, 'Actual repetitions').value).toBe('8');
+    expect(button(host, 'Log set').disabled).toBe(false);
+    // Nothing goes again by itself, and nothing is read yet.
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
+
+    // The tick again reads first: TB Gym holds the set not logged, so it goes out on the version read.
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(record).toHaveBeenCalledTimes(2);
+    expect(record.mock.calls[1]).toEqual([
+      'execution-1',
+      'performance-1',
+      expect.objectContaining({ repetitions: 8, isCompleted: true, version: 3 }),
+    ]);
+    expect(host.textContent).toContain('Set saved.');
+    expect(host.textContent).not.toContain('another phone or tab');
+    expect(host.querySelector('#set-error-performance-1')).toBeNull();
+  });
+
+  it('gives focus back to the ✓ at the time-out, by keyboard, where the words say to tap it again', async () => {
+    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() => new Subject<WorkoutSetSaveView>());
+    const { fixture, host } = await render({ recordMyTrainingSet: record });
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+
+    fakeClocks();
+    const tick = button(host, 'Log set');
+    tick.focus();
+    press(host, 'Log set');
+    await pass(fixture, SAVING_SHOWN_AFTER_MS);
+    expect(tick.disabled).toBe(true);
+    // A browser moves focus off a disabled button, to the page (jsdom blurs only an enabled one).
+    tick.disabled = false;
+    tick.blur();
+    tick.disabled = true;
+    expect(document.activeElement).toBe(document.body);
+    await pass(fixture, PLAYER_WAIT_MS - SAVING_SHOWN_AFTER_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(errorLine(host)).toBe(SET_TIMED_OUT);
+    expect(document.activeElement).toBe(button(host, 'Log set'));
+  });
+
+  it('gives up a ✓ queued behind one TB Gym never answered, in the same words, sending nothing for it', async () => {
+    const hung = new Subject<WorkoutSetSaveView>();
+    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() => hung);
+    const { fixture, host } = await render({ recordMyTrainingSet: record }, twoSetDay());
+    const cards = host.querySelectorAll<HTMLElement>('.set-card');
+    fill(cards[0], 'Actual repetitions', '7');
+    fill(cards[1], 'Actual repetitions', '9');
+    await settle(fixture);
+
+    fakeClocks();
+    press(cards[0], 'Log set');
+    press(cards[1], 'Log set');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(textOf(query(host, '#set-error-performance-1'))).toBe(SET_TIMED_OUT);
+    expect(textOf(query(host, '#set-error-performance-2'))).toBe(SET_TIMED_OUT);
+    expect(field(cards[0], 'Actual repetitions').value).toBe('7');
+    expect(field(cards[1], 'Actual repetitions').value).toBe('9');
+    expect(button(cards[0], 'Log set').disabled).toBe(false);
+    expect(button(cards[1], 'Log set').disabled).toBe(false);
+  });
+
+  it('shows a ✓ that had landed as logged on the read before the tick again, and sends it no more', async () => {
+    const hung = new Subject<WorkoutSetSaveView>();
+    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() => hung);
+    const { fixture, host, api } = await render({ recordMyTrainingSet: record });
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    fakeClocks();
+    press(host, 'Log set');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+    expect(errorLine(host)).toBe(SET_TIMED_OUT);
+
+    // TB Gym had logged it as sent, which moved the workout to version 4.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(
+        day({
+          workouts: [
+            workout({
+              executionVersion: 4,
+              exercises: [exercise({ sets: [set(heldAsSent(record.mock.calls[0][2]))] })],
+            }),
+          ],
+        }),
+      ),
+    );
+    press(host, 'Log set');
+    await settle(fixture);
+
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain('Set saved.');
+    expect(host.textContent).not.toContain('another phone or tab');
+    expect(host.querySelector('#set-error-performance-1')).toBeNull();
+    expect(errorLine(host)).toBe('');
+    expect(button(host, 'Edit set')).toBeTruthy();
+    // Nothing is left to log: Finish asks its question.
+    press(host, 'Finish workout');
+    await settle(fixture);
+    expect(textOf(dialog())).toContain('1 of 1 sets logged');
+  });
+
+  it('after a ✓ that landed unanswered, sends the next set on the version TB Gym holds, with no word of another phone', async () => {
+    const hung = new Subject<WorkoutSetSaveView>();
+    const record = vi
+      .fn<ApiClient['recordMyTrainingSet']>()
+      .mockReturnValueOnce(hung)
+      .mockReturnValue(
+        of(
+          saved({
+            executionVersion: 5,
+            setPerformanceId: 'performance-2',
+            actualRepetitions: 9,
+            clientNote: null,
+          }),
+        ),
+      );
+    const { fixture, host, api } = await render({ recordMyTrainingSet: record }, twoSetDay());
+    const cards = () => host.querySelectorAll<HTMLElement>('.set-card');
+    fill(cards()[0], 'Actual repetitions', '7');
+    await settle(fixture);
+    fakeClocks();
+    press(cards()[0], 'Log set');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(heldDay(heldAsSent(record.mock.calls[0][2]), 4)),
+    );
+    fill(cards()[1], 'Actual repetitions', '9');
+    await settle(fixture);
+    press(cards()[1], 'Log set');
+    await settle(fixture);
+
+    // Read first, then sent once on the version read: no conflict, no other phone or tab.
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(record).toHaveBeenCalledTimes(2);
+    expect(record.mock.calls[1]).toEqual([
+      'execution-1',
+      'performance-2',
+      expect.objectContaining({ repetitions: 9, version: 4 }),
+    ]);
+    expect(host.textContent).toContain('Set saved.');
+    expect(host.textContent).not.toContain('another phone or tab');
+    // The first set shows logged too, its words gone, so nothing is left to log.
+    expect(host.querySelector('#set-error-performance-1')).toBeNull();
+    press(host, 'Finish workout');
+    await settle(fixture);
+    expect(textOf(dialog())).toContain('2 of 2 sets logged');
+  });
+
+  it('says a refused connection at once, in its own words, apart from a time-out', async () => {
+    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() =>
+      throwError(
+        () => new HttpErrorResponse({ status: 0, error: new TypeError('Failed to fetch') }),
+      ),
+    );
+    const { fixture, host } = await render({ recordMyTrainingSet: record });
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    press(host, 'Log set');
+    await settle(fixture);
+
+    expect(textOf(query(host, '#set-error-performance-1'))).toBe(
+      'Couldn’t save this set: the app couldn’t connect. Your entries are still on this page. Tap the tick to try again once you have a signal.',
+    );
+    expect(host.textContent).not.toContain('didn’t answer in time');
+    expect(field(host, 'Actual repetitions').value).toBe('8');
+    expect(button(host, 'Log set').disabled).toBe(false);
+  });
+
+  it('names a set holding numbers not logged at Finish, and opens the player on its exercise', async () => {
+    const twoExercises = day({
+      workouts: [
+        workout({
+          exercises: [
+            exercise(),
+            exercise({
+              prescriptionId: 'prescription-row',
+              performanceId: 'exercise-performance-2',
+              prescribedExerciseId: 'exercise-3',
+              prescribedExerciseName: 'Row',
+              actualExerciseId: 'exercise-3',
+              actualExerciseName: 'Row',
+              sets: [
+                set({ prescriptionId: 'prescription-row-1', performanceId: 'performance-row-1' }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    const { fixture, host, api } = await render({}, twoExercises);
+    document.body.append(host);
+    press(host, 'Next exercise →');
+    await settle(fixture);
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    press(host, 'Previous exercise');
+    await settle(fixture);
+    expect(textOf(host.querySelector('h2'))).toContain('Back squat');
+
+    press(host, 'Finish workout');
+    await settle(fixture);
+
+    expect(errorLine(host)).toBe(
+      'Set 1 of Row has numbers you haven’t logged. Log it with its tick, then finish.',
+    );
+    expect(textOf(host.querySelector('h2'))).toContain('Row');
+    expect(field(host, 'Actual repetitions').value).toBe('8');
+    expect(document.activeElement).toBe(query(host, '#training-error-summary'));
+    expect(dialog()).toBeNull();
+    expect(api.completeMyWorkout).not.toHaveBeenCalled();
+  });
+
+  it('reads the workout by its address when Finish runs out of time, and opens the finish TB Gym holds', async () => {
+    const hung = new Subject<never>();
+    const get = vi.fn(() => of(readByAddress('Completed')));
+    const { fixture, host } = await render(
+      { completeMyWorkout: vi.fn(() => hung) },
+      day(),
+      undefined,
+      undefined,
+      undefined,
+      [{ provide: OwnWorkoutApi, useValue: { get } }],
+    );
+    press(host, 'Finish workout');
+    await settle(fixture);
+    fakeClocks();
+    press(dialog()!, 'Confirm finish');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(hung.observed).toBe(false);
+    expect(get).toHaveBeenCalledExactlyOnceWith('execution-1');
+    expect(query(host, '.finish-summary').textContent).toContain('Workout done.');
+    expect(errorLine(host)).toBe('');
+  });
+
+  it('says the workout may not be finished while TB Gym still holds it running, and Finish works again after a read', async () => {
+    const hung = new Subject<never>();
+    const complete = vi
+      .fn<ApiClient['completeMyWorkout']>()
+      .mockReturnValueOnce(hung)
+      .mockImplementation(finishedWith());
+    const get = vi.fn(() => of(readByAddress('InProgress')));
+    const { fixture, host, api } = await render(
+      { completeMyWorkout: complete },
+      day(),
+      undefined,
+      undefined,
+      undefined,
+      [{ provide: OwnWorkoutApi, useValue: { get } }],
+    );
+    press(host, 'Finish workout');
+    await settle(fixture);
+    fakeClocks();
+    press(dialog()!, 'Confirm finish');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(errorLine(host)).toBe(
+      'TB Gym didn’t answer in time, so your workout may not be finished.',
+    );
+    expect(host.querySelector('.finish-summary')).toBeNull();
+
+    // Finish again reads first, and finishes on the version TB Gym holds.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(day({ workouts: [workout({ executionVersion: 4 })] })),
+    );
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(complete.mock.calls[1]).toEqual(['execution-1', { version: 4 }]);
+    expect(query(host, '.finish-summary').textContent).toContain('Workout done.');
+  });
+
+  it('keeps the sentence when the read by address fails too', async () => {
+    const get = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 })));
+    const { fixture, host } = await render(
+      { completeMyWorkout: vi.fn(() => new Subject<never>()) },
+      day(),
+      undefined,
+      undefined,
+      undefined,
+      [{ provide: OwnWorkoutApi, useValue: { get } }],
+    );
+    press(host, 'Finish workout');
+    await settle(fixture);
+    fakeClocks();
+    press(dialog()!, 'Confirm finish');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(errorLine(host)).toBe(
+      'TB Gym didn’t answer in time, so your workout may not be finished.',
+    );
+    expect(button(host, 'Finish workout').disabled).toBe(false);
+  });
+
+  it('finishes nothing when the note at Finish runs out of time, and sends it no more once it had landed (CX04)', async () => {
+    const hung = new Subject<never>();
+    const addWorkoutNote = vi.fn<ApiClient['addWorkoutNote']>().mockReturnValueOnce(hung);
+    const { fixture, host, api } = await render({
+      addWorkoutNote,
+      completeMyWorkout: finishedWith(),
+    });
+    await toggleFold(fixture, host, 'Note for your coach');
+    fill(host, 'Workout note', 'Knee felt fine today.');
+    await settle(fixture);
+    press(host, 'Finish workout');
+    await settle(fixture);
+    fakeClocks();
+    press(dialog()!, 'Confirm finish');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(api.completeMyWorkout).not.toHaveBeenCalled();
+    expect(errorLine(host)).toBe(
+      'TB Gym didn’t answer in time, so your note may not be sent and the workout isn’t finished yet. The note is still in the box.',
+    );
+    expect(field(host, 'Workout note').value).toBe('Knee felt fine today.');
+    expect(host.querySelector('.finish-summary')).toBeNull();
+
+    // TB Gym had it: the read before the next Finish shows it, so only the finish goes.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(
+        day({
+          workouts: [
+            workout({
+              notes: [
+                {
+                  id: 'note-1',
+                  exercisePerformanceId: null,
+                  authorUserId: 'client-1',
+                  authorRole: 'Client',
+                  text: 'Knee felt fine today.',
+                  createdAtUtc: '2026-08-25T10:40:00Z',
+                },
+              ],
+            }),
+          ],
+        }),
+      ),
+    );
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    expect(addWorkoutNote).toHaveBeenCalledTimes(1);
+    expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
+    expect(query(host, '.finish-summary').textContent).toContain('Workout done.');
+  });
+
+  it('says the workout couldn’t be loaded when the first read runs out of time, and Try again reads again', async () => {
+    // Faked from the first read, and moving with real time so that `settle` still gets through the first render.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const hung = new Subject<ClientTrainingDayResult>();
+    const getMyTrainingToday = vi
+      .fn<ApiClient['getMyTrainingToday']>()
+      .mockReturnValueOnce(hung)
+      .mockReturnValue(of(day()));
+    const { fixture, host } = await render({ getMyTrainingToday });
+    expect(host.querySelector('.workout')).toBeNull();
+    await vi.advanceTimersByTimeAsync(PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(hung.observed).toBe(false);
+    expect(errorLine(host)).toBe("Today's training could not be loaded.");
+    expect(textOf(query(host, 'app-empty-state h2'))).toBe('Your workout couldn’t be loaded');
+    press(host, 'Try again');
+    await settle(fixture);
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(errorLine(host)).toBe('');
+    expect(textOf(host.querySelector('h2'))).toContain('Back squat');
+  });
+
+  it('counts a queued ✓’s eight seconds from its tap, its time behind another included', async () => {
+    const ahead = new Subject<WorkoutSetSaveView>();
+    const hung = new Subject<WorkoutSetSaveView>();
+    const record = vi
+      .fn<ApiClient['recordMyTrainingSet']>()
+      .mockReturnValueOnce(ahead)
+      .mockReturnValueOnce(hung);
+    const { fixture, host } = await render({ recordMyTrainingSet: record }, twoSetDay());
+    const cards = host.querySelectorAll<HTMLElement>('.set-card');
+    fill(cards[0], 'Actual repetitions', '7');
+    fill(cards[1], 'Actual repetitions', '9');
+    await settle(fixture);
+
+    fakeClocks();
+    press(cards[0], 'Log set');
+    await pass(fixture, 500);
+    press(cards[1], 'Log set');
+    // The first is answered at 7 s; the second goes then, with what is left of its own eight seconds.
+    await pass(fixture, 6_500);
+    ahead.next(saved({ actualRepetitions: 7 }));
+    ahead.complete();
+    await pass(fixture, 0);
+    expect(record).toHaveBeenCalledTimes(2);
+    await pass(fixture, 1_499);
+    expect(host.querySelector('#set-error-performance-2')).toBeNull();
+    await pass(fixture, 1);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(hung.observed).toBe(false);
+    expect(textOf(query(host, '#set-error-performance-2'))).toBe(SET_TIMED_OUT);
+    expect(host.querySelector('#set-error-performance-1')).toBeNull();
+  });
+
+  it('reads first when Finish follows a ✓ that ran out of time, and asks its question once TB Gym holds the set', async () => {
+    const hung = new Subject<WorkoutSetSaveView>();
+    const record = vi.fn<ApiClient['recordMyTrainingSet']>(() => hung);
+    const { fixture, host, api } = await render({ recordMyTrainingSet: record });
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    fakeClocks();
+    press(host, 'Log set');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(
+        day({
+          workouts: [
+            workout({
+              executionVersion: 4,
+              exercises: [exercise({ sets: [set(heldAsSent(record.mock.calls[0][2]))] })],
+            }),
+          ],
+        }),
+      ),
+    );
+    press(host, 'Finish workout');
+    await settle(fixture);
+
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(host.textContent).not.toContain('haven’t logged');
+    expect(textOf(dialog())).toContain('1 of 1 sets logged');
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('empties the note box once any read shows a note that ran out of time had landed, so it is never sent twice', async () => {
+    const hung = new Subject<never>();
+    const addWorkoutNote = vi.fn<ApiClient['addWorkoutNote']>().mockReturnValueOnce(hung);
+    const { fixture, host, api } = await render({ addWorkoutNote });
+    await toggleFold(fixture, host, 'Note for your coach');
+    fill(host, 'Workout note', 'Knee felt fine today.');
+    await settle(fixture);
+    fakeClocks();
+    press(host, 'Send note');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+    expect(errorLine(host)).toBe(
+      'TB Gym didn’t answer in time, so your note may not be sent. It’s still in the box.',
+    );
+    expect(field(host, 'Workout note').value).toBe('Knee felt fine today.');
+
+    // A ✓ next: its read first shows the note in, so the box empties as after Send note.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(
+        day({
+          workouts: [
+            workout({
+              notes: [
+                {
+                  id: 'note-1',
+                  exercisePerformanceId: null,
+                  authorUserId: 'client-1',
+                  authorRole: 'Client',
+                  text: 'Knee felt fine today.',
+                  createdAtUtc: '2026-08-25T10:40:00Z',
+                },
+              ],
+            }),
+          ],
+        }),
+      ),
+    );
+    fill(host, 'Actual repetitions', '8');
+    await settle(fixture);
+    press(host, 'Log set');
+    await settle(fixture);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(field(host, 'Workout note').value).toBe('');
+
+    press(host, 'Finish workout');
+    await settle(fixture);
+    expect(textOf(dialog())).not.toContain('Your note is sent to your coach.');
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    expect(addWorkoutNote).toHaveBeenCalledTimes(1);
+    expect(api.completeMyWorkout).toHaveBeenCalledTimes(1);
   });
 });

@@ -58,6 +58,7 @@ import { ShareCardMaker } from '../share-cards/share-card-maker';
 import { ExercisePoolApi } from './exercise-pool-api';
 import { OwnExerciseApi } from './own-exercise-api';
 import { OwnWorkoutApi } from './own-workout-api';
+import { PLAYER_WAIT_MS, SAVING_SHOWN_AFTER_MS } from './player-limit';
 import { RestClock } from './rest-clock';
 import { TodayTraining } from './today-training';
 
@@ -3529,5 +3530,374 @@ describe('TodayTraining, exercises of one’s own in the picker (the trainee fix
     expect(textOf(query(sheet(), 'h2'))).toBe('Add an exercise');
     expect(textOf(pick('Add Sled push again').querySelector('.mark.added'))).toBe('Added');
     expect(pickerSaid()).toBe('Sled push added.');
+  });
+});
+
+/** The player's limit and "Saving…" run on these clocks while an act plays out; `settle` needs real ones (CX05a). */
+function fakeClocks(): void {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
+}
+
+/** Lets `ms` pass on the faked clocks, then draws what they changed. */
+async function pass(fixture: { detectChanges(): void }, ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  fixture.detectChanges();
+}
+
+const CHANGE_TIMED_OUT =
+  'TB Gym didn’t answer in time, so this may not have gone through. Check your connection and try again.';
+
+/**
+ * A save that hangs, in a workout of one's own (the trainee fix plan's CX05a, TRN-017): each change waits eight
+ * seconds, and after a time-out the next tap reads first, so nothing is added or taken away twice.
+ */
+describe('TodayTraining, a workout of one’s own when TB Gym doesn’t answer (CX05a)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  const plankRow = (sets: OwnWorkoutSetView[]) =>
+    ownExerciseView({
+      performanceId: 'own-exercise-3',
+      exerciseId: POOL_PLANK.id,
+      exerciseName: 'Plank',
+      position: 2,
+      sets,
+    });
+
+  it('says Saving… on the page after a second, and after Add set ran out of time adds nothing twice', async () => {
+    const hung = new Subject<OwnWorkoutView>();
+    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() => hung);
+    const { fixture, host, api } = await render({ own: { addSet } });
+
+    fakeClocks();
+    press(host, 'Add set');
+    await pass(fixture, SAVING_SHOWN_AFTER_MS);
+    expect(saidLine(host)).toBe('Saving…');
+    // It holds on the pill until the write ends: the pill's fade is for one-off sentences.
+    expect(query(host, '.save-status .save-status-text').classList).toContain('save-status-held');
+    await pass(fixture, PLAYER_WAIT_MS - SAVING_SHOWN_AFTER_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(hung.observed).toBe(false);
+    expect(errorLine(host)).toBe(CHANGE_TIMED_OUT);
+    expect(saidLine(host)).toBe('');
+    expect(setCards(host)).toHaveLength(1);
+    expect(button(host, 'Add set').disabled).toBe(false);
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(1);
+
+    // TB Gym had added it: the tap again reads first, shows both sets, and sends nothing.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(ownDay(gobletWorkout({ version: 6, exercises: [goblet([ownSetView(), secondSet()])] }))),
+    );
+    press(host, 'Add set');
+    await settle(fixture);
+
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(addSet).toHaveBeenCalledTimes(1);
+    expect(setCards(host)).toHaveLength(2);
+    expect(errorLine(host)).toBe('');
+    expect(saidLine(host)).toBe('Set added.');
+  });
+
+  it('after Remove last set ran out of time and had not landed, reads first and sends it on the version read', async () => {
+    const removeSet = vi
+      .fn<OwnWorkoutApi['removeSet']>()
+      .mockReturnValueOnce(new Subject<OwnWorkoutView>())
+      .mockReturnValue(of(gobletWorkout({ version: 8 })));
+    const { fixture, host, api } = await render({
+      today: ownDay(gobletWorkout({ exercises: [goblet([ownSetView(), secondSet()])] })),
+      own: { removeSet },
+    });
+
+    fakeClocks();
+    press(host, 'Remove last set');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+    expect(errorLine(host)).toBe(CHANGE_TIMED_OUT);
+    expect(setCards(host)).toHaveLength(2);
+
+    // Still there, at version 7 (a set logged on another phone meanwhile): it goes out on that.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(ownDay(gobletWorkout({ version: 7, exercises: [goblet([ownSetView(), secondSet()])] }))),
+    );
+    press(host, 'Remove last set');
+    await settle(fixture);
+
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(removeSet.mock.calls).toEqual([
+      ['own-1', 'own-set-2', 5],
+      ['own-1', 'own-set-2', 7],
+    ]);
+    expect(setCards(host)).toHaveLength(1);
+    expect(saidLine(host)).toBe('Set removed.');
+  });
+
+  it('says on the picker’s line when an exercise’s add ran out of time, and adds it once when it had landed', async () => {
+    const addExercise = vi
+      .fn<OwnWorkoutApi['addExercise']>()
+      .mockReturnValueOnce(new Subject<OwnWorkoutView>());
+    const addSet = vi.fn<OwnWorkoutApi['addSet']>(() =>
+      of(
+        gobletWorkout({
+          version: 7,
+          exercises: [goblet(), plankRow([ownSetView({ performanceId: 'own-set-9' })])],
+        }),
+      ),
+    );
+    const { fixture, host, api } = await render({ own: { addExercise, addSet } });
+    press(host, 'Add an exercise');
+    await settle(fixture);
+
+    fakeClocks();
+    pick('Add Plank').click();
+    // The picker's own line says it, since the page's is behind the sheet.
+    await pass(fixture, SAVING_SHOWN_AFTER_MS);
+    expect(pickerSaid()).toBe('Saving…');
+    expect(saidLine(host)).toBe('');
+    await pass(fixture, PLAYER_WAIT_MS - SAVING_SHOWN_AFTER_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+    expect(textOf(query(sheet(), 'p.problem[role="alert"]'))).toBe(CHANGE_TIMED_OUT);
+    expect(addSet).not.toHaveBeenCalled();
+
+    // TB Gym had added the row, with no set yet: read first, the row is not added again, and its set goes.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(ownDay(gobletWorkout({ version: 6, exercises: [goblet(), plankRow([])] }))),
+    );
+    pick('Add Plank').click();
+    await settle(fixture);
+
+    expect(addExercise).toHaveBeenCalledTimes(1);
+    expect(addSet).toHaveBeenCalledExactlyOnceWith('own-1', 'own-exercise-3', 6);
+    expect(pickerSaid()).toBe('Plank added.');
+    expect(sheet().querySelector('.problem')).toBeNull();
+  });
+
+  it('after a discard ran out of time, reads first and goes to Today once TB Gym had discarded it', async () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+    try {
+      const discard = vi
+        .fn<OwnWorkoutApi['discard']>()
+        .mockReturnValueOnce(new Subject<undefined>());
+      const { fixture, host, api, own } = await render({ own: { discard } });
+      const toast = vi.spyOn(TestBed.inject(UiToast), 'show');
+      const more = () =>
+        host.querySelector<HTMLButtonElement>(
+          '.player-top button[aria-label="More for this workout"]',
+        )!;
+      const askToDiscard = async () => {
+        more().click();
+        await settle(fixture);
+        menuChoices(more())[0].click();
+        await settle(fixture);
+      };
+
+      await askToDiscard();
+      fakeClocks();
+      press(dialog()!, 'Discard workout');
+      await pass(fixture, PLAYER_WAIT_MS);
+      vi.useRealTimers();
+      await settle(fixture);
+      expect(errorLine(host)).toBe(CHANGE_TIMED_OUT);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Goblet squat']);
+
+      // Gone from TB Gym: today's read no longer carries it and its own read answers 404.
+      vi.mocked(api.getMyTrainingToday).mockReturnValue(of(ownDay(null)));
+      vi.mocked(own.get).mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      await askToDiscard();
+      press(dialog()!, 'Discard workout');
+      await settle(fixture);
+
+      expect(discard).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/']);
+      expect(toast).toHaveBeenCalledWith('Workout discarded.', { tone: 'success' });
+    } finally {
+      navigate.mockRestore();
+    }
+  });
+
+  it('after a start ran out of time, shows the workout TB Gym started, with no “Carry on”', async () => {
+    const start = vi.fn<OwnWorkoutApi['start']>(() => new Subject<OwnWorkoutView>());
+    const { fixture, host, api } = await render({ today: ownDay(null), own: { start } });
+
+    fakeClocks();
+    press(host, 'Start a workout');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+    expect(errorLine(host)).toBe(
+      'TB Gym didn’t answer in time, so the workout may not have started. Try again.',
+    );
+    expect(button(host, 'Start a workout').disabled).toBe(false);
+
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(of(ownDay(gobletWorkout())));
+    press(host, 'Start a workout');
+    await settle(fixture);
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(eyebrow(host)).toBe('YOUR OWN WORKOUT');
+    expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Goblet squat']);
+    expect(errorLine(host)).toBe('');
+    expect(host.textContent).not.toContain('Carry on');
+    expect(saidLine(host)).toBe('Workout started.');
+  });
+
+  it('keeps the note when it ran out of time at Finish, and sends it again only when the read shows it is not in', async () => {
+    const addWorkoutNote = vi
+      .fn<ApiClient['addWorkoutNote']>()
+      .mockReturnValueOnce(new Subject<never>())
+      .mockReturnValue(of(finished()));
+    const { fixture, host, api } = await render({ api: { addWorkoutNote } });
+    await toggleFold(fixture, host, 'Workout note');
+    fill(host, 'Workout note', 'Short on time today.');
+    await settle(fixture);
+    press(host, 'Finish workout');
+    await settle(fixture);
+
+    fakeClocks();
+    press(dialog()!, 'Confirm finish');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+    expect(errorLine(host)).toBe(
+      'TB Gym didn’t answer in time, so your note may not be saved and the workout isn’t finished yet. The note is still in the box.',
+    );
+    expect(field(host, 'Workout note').value).toBe('Short on time today.');
+    expect(api.completeMyWorkout).not.toHaveBeenCalled();
+
+    // The read shows an older note of theirs only: this one is sent, then the finish.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(ownDay(gobletWorkout({ notes: [ownWorkoutNote('Warm-up felt slow.')] }))),
+    );
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    expect(addWorkoutNote).toHaveBeenCalledTimes(2);
+    expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
+    expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
+  });
+
+  it('opens the finish TB Gym holds when Finish ran out of time but the workout was finished there', async () => {
+    const hung = new Subject<WorkoutExecutionView>();
+    const get = vi.fn<OwnWorkoutApi['get']>(() =>
+      of({
+        ...stillThere(),
+        own: gobletWorkout({
+          status: 'Completed',
+          version: 6,
+          completedAtUtc: '2026-11-13T07:15:00Z',
+        }),
+        summary: finished().finishSummary!,
+      }),
+    );
+    const { fixture, host } = await render({
+      api: { completeMyWorkout: vi.fn(() => hung) },
+      own: { get },
+    });
+    press(host, 'Finish workout');
+    await settle(fixture);
+    fakeClocks();
+    press(dialog()!, 'Confirm finish');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(get).toHaveBeenCalledWith('own-1');
+    expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
+    expect(errorLine(host)).toBe('');
+  });
+
+  it('after Remove last set ran out of time and had landed, reads first, shows it gone and sends nothing', async () => {
+    const removeSet = vi.fn<OwnWorkoutApi['removeSet']>(() => new Subject<OwnWorkoutView>());
+    const { fixture, host, api } = await render({
+      today: ownDay(gobletWorkout({ exercises: [goblet([ownSetView(), secondSet()])] })),
+      own: { removeSet },
+    });
+    fakeClocks();
+    press(host, 'Remove last set');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+    expect(errorLine(host)).toBe(CHANGE_TIMED_OUT);
+
+    // TB Gym had taken it away: the tap again reads first, shows one set, and sends nothing.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(
+      of(ownDay(gobletWorkout({ version: 6, exercises: [goblet([ownSetView()])] }))),
+    );
+    press(host, 'Remove last set');
+    await settle(fixture);
+
+    expect(api.getMyTrainingToday).toHaveBeenCalledTimes(2);
+    expect(removeSet).toHaveBeenCalledTimes(1);
+    expect(setCards(host)).toHaveLength(1);
+    expect(errorLine(host)).toBe('');
+    expect(saidLine(host)).toBe('Set removed.');
+  });
+
+  it('opens the finish TB Gym holds when Finish is tapped again after one that ran out of time had landed', async () => {
+    const completed: ClientWorkoutDetailResult = {
+      ...stillThere(),
+      own: gobletWorkout({
+        status: 'Completed',
+        version: 6,
+        completedAtUtc: '2026-11-13T07:15:00Z',
+      }),
+      summary: finished().finishSummary!,
+    };
+    const get = vi
+      .fn<OwnWorkoutApi['get']>()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValue(of(completed));
+    const completeMyWorkout = vi.fn(() => new Subject<WorkoutExecutionView>());
+    const { fixture, host, api } = await render({ api: { completeMyWorkout }, own: { get } });
+    press(host, 'Finish workout');
+    await settle(fixture);
+    fakeClocks();
+    press(dialog()!, 'Confirm finish');
+    await pass(fixture, PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+    expect(errorLine(host)).toBe(
+      'TB Gym didn’t answer in time, so your workout may not be finished.',
+    );
+
+    // It had landed: today's read no longer carries it, and its own read finds it finished.
+    vi.mocked(api.getMyTrainingToday).mockReturnValue(of(ownDay(null)));
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    expect(completeMyWorkout).toHaveBeenCalledTimes(1);
+    expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
+    expect(errorLine(host)).toBe('');
+  });
+
+  it('says the workout couldn’t be loaded when who is asking is never answered, and Try again asks again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const getSelfProfile = vi
+      .fn<ApiClient['getSelfProfile']>()
+      .mockReturnValueOnce(new Subject<never>())
+      .mockReturnValue(of(finishedProfile({ selfDirected: true })));
+    const { fixture, host } = await render({ today: ownDay(null), api: { getSelfProfile } });
+    expect(host.querySelector('[data-profile-failed]')).toBeNull();
+    await vi.advanceTimersByTimeAsync(PLAYER_WAIT_MS);
+    vi.useRealTimers();
+    await settle(fixture);
+
+    expect(textOf(query(host, '[data-profile-failed] h2'))).toBe('Your workout couldn’t be loaded');
+    press(host, 'Try again');
+    await settle(fixture);
+    expect(getSelfProfile).toHaveBeenCalledTimes(2);
+    expect(textOf(query(host, 'app-empty-state h2'))).toBe('No workout in progress');
   });
 });

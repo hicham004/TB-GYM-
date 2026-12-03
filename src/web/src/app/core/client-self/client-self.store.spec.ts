@@ -133,6 +133,24 @@ describe('ClientSelfStore', () => {
     expect(store.voice()).toBe('trainee');
   });
 
+  it('sends a new read on refresh(again) while one is still out, and drops the late answer (CX05a)', async () => {
+    const hung = new Subject<ClientSelfProfile>();
+    const answers = [hung, of(profile({ selfDirected: true, coachedByTheHouse: false }))];
+    const { store, getSelfProfile } = setup(() => answers.shift());
+    void store.refresh();
+    expect(store.status()).toBe('loading');
+
+    // A screen gave up on that read: Try again asks again rather than waiting on it.
+    expect(await store.refresh(true)).toEqual(expect.objectContaining({ selfDirected: true }));
+    expect(getSelfProfile).toHaveBeenCalledTimes(2);
+    expect(store.voice()).toBe('trainee');
+
+    hung.next(profile());
+    hung.complete();
+    await Promise.resolve();
+    expect(store.voice()).toBe('trainee');
+  });
+
   it('forgets the answer when another space opens, so each space has its own voice', async () => {
     const { store, tenant, getSelfProfile } = setup(() =>
       of(

@@ -411,9 +411,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
       }
       await page.getByRole('button', { name: 'Finish workout' }).click();
       await expect(page.getByRole('dialog', { name: 'Finish workout?' })).toBeVisible();
-      await expect(page.locator('#training-error-summary')).not.toContainText(
-        'Save every edited set',
-      );
+      await expect(page.locator('#training-error-summary')).not.toContainText('haven’t logged');
       await page.getByRole('button', { name: 'Keep training' }).click();
     } finally {
       if (!account.weightUnitChosen) {

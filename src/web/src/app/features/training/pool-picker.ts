@@ -11,7 +11,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import type { PoolExerciseView } from '../../core/api/generated';
 import { Button, IconButton } from '../../ui/button';
 import { Icon } from '../../ui/icon';
@@ -33,6 +32,7 @@ import {
   type OwnExerciseList,
 } from './own-exercises.models';
 import { ownTrainingClosedWords, poolExerciseDetail } from './own-workout.models';
+import { withinLimit } from './player-limit';
 
 /** One page of the pool, as the coach's library pages its list (WEA-14). */
 const PAGE = 50;
@@ -209,7 +209,7 @@ export class PoolPicker {
   /** The trainee's own, read once as the picker opens; a 404 (switched off) or any failure shows none. */
   private async loadOwn(): Promise<void> {
     try {
-      const list = mapOwnExercises(await firstValueFrom(this.ownExercises.list()));
+      const list = mapOwnExercises(await withinLimit(this.ownExercises.list()));
       if (!this.destroyed) this.own.set(list);
     } catch {
       if (!this.destroyed) this.own.set(null);
@@ -280,7 +280,7 @@ export class PoolPicker {
    */
   protected async ownStale(): Promise<void> {
     try {
-      const list = mapOwnExercises(await firstValueFrom(this.ownExercises.list()));
+      const list = mapOwnExercises(await withinLimit(this.ownExercises.list()));
       if (!this.destroyed) this.own.set(list);
     } catch {
       // Kept as it was, see above.
@@ -328,8 +328,9 @@ export class PoolPicker {
     return { id: exercise.id, name: exercise.name };
   }
 
+  /** A page of the pool, within the player's limit (CX05a): one that runs out reads as a failed page. */
   private async page(text: string, skip: number): Promise<SearchPage<PoolExerciseView> | null> {
-    const page = await firstValueFrom(this.pool.search({ query: text, skip, take: PAGE }));
+    const page = await withinLimit(this.pool.search({ query: text, skip, take: PAGE }));
     if (this.destroyed) return null;
     if (!page.isAllowed) {
       this.closedReason.set(page.accessReason);

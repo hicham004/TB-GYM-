@@ -5095,6 +5095,21 @@ Rows add their lines here: the row, the question, what was built, the other way,
   records row breaks the lift's name inside a word ("Back squa / t") because its figures never go to a line of their
   own (`.pr-list li` in `today-training.scss`, T12b). "Your starting line" rows let the figures wrap under the name
   instead. Recommendation: give the records rows the same wrap with CX45a's crowding faults.
+- **CX05a · a note's words at a time-out.** The row gives one sentence, "…so your note may not be saved. It’s still
+  in the box.", and none for the note sent first at Finish. Built: a note that reaches a coach says "may not be
+  sent", a trainee's "may not be saved" (D11's split, as CX04 does); at Finish "TB Gym didn’t answer in time, so your
+  note may not be saved and the workout isn’t finished yet. The note is still in the box." (or "sent"). The other
+  way: "saved" for everyone, and Finish's time-out in the note's own sentence. Recommendation: keep.
+- **CX05a · what waits behind a time-out.** The row says a queued ✓ gives up with the one ahead of it, and names
+  nothing else in the queue. Built: a ✓'s eight seconds count from its tap, as the row says, its time in the queue
+  included; behind a write that ran out, a queued ✓ gives up with the row's words, and a queued Add set, removal,
+  add, swap or Discard gives up with "…may not have gone through. Check your connection and try again."; nothing
+  goes without a new tap. The other way: a queued write goes out after a read. Recommendation: keep.
+- **CX05a · left for later.** Plates asks TB Gym nothing, so it has no limit. Outside the player, the finish's routine
+  sheet (`finish-routine.ts`), the exercise pages' demos and a past workout's page wait as long as the browser does.
+  A looping clip's grant (`DemoClips`, shared with the exercise pages and the picker) has no limit either: a hung one
+  leaves its clip waiting, and Watch demo, which has the limit, still opens the demo. Recommendation: the routine sheet with CX45a; the rest when a
+  row touches those screens.
 
 ## 4. Where each finding went
 

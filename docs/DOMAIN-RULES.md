@@ -1193,6 +1193,14 @@ Finish saves a workout note typed and not yet saved before it finishes, through 
 TRN-034's refusal and a released client's refusal unchanged), and its question says where the note goes; when the note
 is refused or does not go, nothing is finished, the box keeps its words and the page says why (the trainee fix plan's
 CX04, the coachless review's B3).
+A request the player waits on gives up after 8 seconds (a ✓'s counted from its tap, its time in the queue, its token
+and its set together; a start, a change, a swap, the note, Finish, the reads and a demo's grant each); a write still
+out after 1 second says "Saving…". At the limit the typed numbers stay, the words say the write may not have landed,
+and a ✓ queued behind it gives up with it. The next write, start or Finish first reads the workout again, and any
+read that shows a timed-out set or note in shows it done: neither is sent twice. Finish says why it waits (a ✓ still
+saving; the set holding numbers not logged, named), and a Finish that ran out reads the workout by its own address;
+Try again after a read that ran out asks again rather than waiting on it. Nothing is resent by itself or kept on the phone; that is CX34 (the trainee fix plan's
+CX05a, the coachless review's B4, L42, L43).
 
 **TRN-018** The client's Today never calls a day a rest day on a guess (Step 3B). The upcoming read
 returns `todayCoverage`: the block covering the workspace's today with the same predicates as the

@@ -3008,6 +3008,12 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   Its records tile reads "1 record" or "2 records" and is gone with no record; the lines a workout started follow
   under "Your starting line" ("3 sets · best 60 kg × 8"), unmarked; a note typed at Finish is kept, and "Workout
   done." takes focus (the trainee fix plan's CX04).
+- **A save that hangs** (the trainee fix plan's CX05a): every request the player waits on gives up after 8 seconds. A ✓
+  out for a second says "Saving…" on its set's own line in the muted colour (other writes on the page's line, held
+  still, or the picker's own line while it is open); at the limit "TB Gym didn’t answer in time, so this set may not
+  be saved. … Tap the tick to try again." with the numbers kept and focus back on the ✓, and the next write reads the
+  workout first. Finish names why it waits ("A set is still saving." or "Set 2 of Bench Press has numbers you haven’t
+  logged.", opening that exercise).
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).

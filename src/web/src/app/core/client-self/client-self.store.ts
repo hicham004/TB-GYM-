@@ -74,12 +74,16 @@ export class ClientSelfStore {
     });
   }
 
-  /** Reads it again: Try again after a failure, or an answer that may have changed since. */
-  refresh(): Promise<ClientSelfProfile | null> {
+  /**
+   * Reads it again: Try again after a failure, or an answer that may have changed since. `again` sends a new read
+   * even while one is still out, for a screen that gave up waiting on it (the player's limit, CX05a): that read's
+   * late answer is dropped.
+   */
+  refresh(again = false): Promise<ClientSelfProfile | null> {
     return untracked(() => {
       this.follow();
       if (this.key === null) return Promise.resolve(null);
-      return this.pending ?? this.fetch();
+      return (again ? null : this.pending) ?? this.fetch();
     });
   }
 

@@ -809,6 +809,64 @@ test.describe('Workout player', () => {
     });
   }
 
+  // Trainee fix plan CX05a: a set's save TB Gym never answers says "Saving…" on its own line after a second
+  // and, at the player's eight-second limit, that the set may not be saved, with the tick back and the numbers
+  // kept; Finish meanwhile says a set is still saving.
+  test('a set whose save is never answered says Saving…, then that it may not be saved, at 390px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let puts = 0;
+    await session(page, {
+      'GET /api/training/me/today': (route) =>
+        json(route, 200, {
+          isAllowed: true,
+          accessReason: 'Granted',
+          localDate: '2026-09-30',
+          workouts: [workout],
+        }),
+      'GET /api/training/me/upcoming': (route) => json(route, 200, nothingUnfinished),
+      // The gym floor's signal is gone: the save is held, and never answered.
+      'PUT /api/training/me/workouts/workout-1/sets/set-squat': () => {
+        puts += 1;
+        return new Promise<void>(() => undefined);
+      },
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:30:00Z') });
+    await page.goto('/training/today');
+    await expect(page.getByRole('heading', { name: 'Back squat' })).toBeVisible();
+    const card = page.locator('.set-card').first();
+    const log = page.getByRole('button', { name: 'Log set' });
+    await log.click();
+    await expect.poll(() => puts).toBe(1);
+    await page.clock.fastForward(1_000);
+    await expect(card.locator('.set-saving')).toHaveText('Saving…');
+    await expect(log).toBeDisabled();
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await expect(page.locator('#training-error-summary')).toHaveText(
+      'A set is still saving. Finish once it has saved.',
+    );
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await accessible(page);
+
+    await page.clock.fastForward(7_000);
+    const words =
+      'TB Gym didn’t answer in time, so this set may not be saved. Your entries are still on this page. Tap the tick to try again.';
+    await expect(card.locator('.player-error')).toHaveText(words);
+    await expect(page.locator('#training-error-summary')).toHaveText(words);
+    await expect(card.locator('.set-saving')).toHaveCount(0);
+    await expect(log).toBeEnabled();
+    await expect(page.getByRole('spinbutton', { name: 'Actual load', exact: true })).toHaveValue(
+      '100',
+    );
+    await expect(
+      page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }),
+    ).toHaveValue('5');
+    // Nothing is sent again by itself.
+    expect(puts).toBe(1);
+    await accessible(page);
+  });
+
   // Notes plan N6a, TRN-029 v2: a last time + step set counts only with the reps the client did, so
   // its reps box starts empty and ✓ asks for them before anything is sent (decision 22).
   test('A last time + step set at 390px asks for the reps before it logs', async ({ page }) => {

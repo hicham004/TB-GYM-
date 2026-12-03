@@ -196,8 +196,19 @@
   font-size: 0.8rem;
 }
 .set-note,
-.set-card .player-error {
+.set-card .player-error,
+.set-card .set-saving {
   grid-column: 1 / -1;
+}
+// A ✓ still out after a second (CX05a): the set's own message slot, in the muted colour, never over the header.
+.set-card .set-saving {
+  color: #a5b8aa;
+  font-size: 0.875rem;
+  margin-block: 0.5rem;
+  padding-inline: 0.75rem;
+}
+.set-card:has(.set-step) .set-saving {
+  color: #42554a;
 }
 .set-note label {
   display: grid;
@@ -288,4 +299,13 @@
   .set-inputs {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+// "Saving…" on the pinned pill holds until the write ends (CX05a): the pill's fade, and its rise, are for one-off
+// sentences (today-training-moments.scss), and a write can be out for eight seconds.
+.save-status-pinned .save-status-text.save-status-held,
+:host-context(html:not([data-tb-motion='off']))
+  .save-status-pinned
+  .save-status-text.save-status-held {
+  animation: none;
 }

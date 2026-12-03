@@ -63,7 +63,11 @@
   >
     @for (line of noticeLines(); track line.version) {
       <!-- Some sentences are heard, not seen: a pill over the title helps nobody (V12). -->
-      <span [class]="line.quiet ? 'tb-visually-hidden' : 'save-status-text'">{{ line.text }}</span>
+      <span
+        [class]="line.quiet ? 'tb-visually-hidden' : 'save-status-text'"
+        [class.save-status-held]="line.held && !line.quiet"
+        >{{ line.text }}</span
+      >
     }
   </p>
   @if (finishSummary(); as summary) {
@@ -549,6 +553,8 @@
                           <button
                             type="button"
                             class="log-set"
+                            data-set-focus="tick"
+                            [attr.data-set-id]="set.performanceId"
                             [disabled]="
                               busy() ||
                               readOnly ||
@@ -686,7 +692,13 @@
                             </ng-template>
                           </app-disclosure>
                         }
-                        @if (set.performanceId && setErrors()[set.performanceId]; as setError) {
+                        <!-- A ✓ out for a second says so on its own line, muted; it is heard on the page's status line (CX05a). -->
+                        @if (set.performanceId && slowSetIds().has(set.performanceId)) {
+                          <p class="set-saving">{{ savingWords }}</p>
+                        } @else if (
+                          set.performanceId && setErrors()[set.performanceId];
+                          as setError
+                        ) {
                           <p class="player-error" [id]="'set-error-' + set.performanceId">
                             {{ setError }}
                           </p>
