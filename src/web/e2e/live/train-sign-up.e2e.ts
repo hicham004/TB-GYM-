@@ -129,7 +129,7 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
         response.status() === 202,
       { timeout: 30_000 },
     ),
-    page.getByRole('button', { name: 'Create account' }).click(),
+    page.getByRole('button', { name: 'Email me the link' }).click(),
   ]);
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.getByText(`We sent a message to ${email}.`)).toBeVisible();

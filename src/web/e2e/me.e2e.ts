@@ -771,6 +771,65 @@ test('Me reflows at 200% text without sideways scrolling', async ({ page }) => {
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((tabs?.y ?? 0) + 1);
 });
 
+/** A name in Arabic, as Nour signed up with it (trainee fix plan CX07a). */
+const ARABIC_NAME = 'نور خليل';
+/** What keeps two Arabic initials apart (U+200C), written by its code so it can be seen here. */
+const ZERO_WIDTH_NON_JOINER = String.fromCodePoint(0x200c);
+
+// Trainee fix plan CX07a: the card shows the name in a <bdi>, so an Arabic name keeps its reading order
+// at the card's start, beside the email, instead of at its far end; its two initials stay two letters,
+// a zero-width non-joiner between them, instead of joining into one shape.
+for (const look of [
+  { width: 390, height: 844, mode: 'system', big: false },
+  { width: 360, height: 800, mode: 'system', big: true },
+  { width: 390, height: 844, mode: 'dark', big: false },
+] as const) {
+  const what = `${look.width}px${look.big ? ' with 200% text' : ''}, ${look.mode}`;
+  test(`an Arabic name on Me’s card starts where the email does and its initials stay apart at ${what}`, async ({
+    page,
+  }) => {
+    await openMe(page, {
+      width: look.width,
+      height: look.height,
+      user: { displayName: ARABIC_NAME, email: 'nour@example.test', preferredThemeMode: look.mode },
+    });
+    if (look.big) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    if (look.mode === 'dark')
+      await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+
+    const heading = page.locator('.hero #me-name');
+    await expect(heading).not.toHaveAttribute('dir');
+    await expect(heading.locator('bdi')).toHaveText(ARABIC_NAME);
+    const avatar = page.locator('.hero app-avatar.face');
+    expect(await avatar.evaluate((element) => element.textContent?.trim())).toBe(
+      `ن${ZERO_WIDTH_NON_JOINER}خ`,
+    );
+    const card = await page.locator('.hero .who-text').evaluate((text) => {
+      const name = text.querySelector('#me-name bdi') as HTMLElement;
+      const email = text.querySelector('.email') as HTMLElement;
+      const words = document.createRange();
+      words.selectNodeContents(email);
+      return {
+        start: text.getBoundingClientRect().left,
+        name: name.getBoundingClientRect().left,
+        email: words.getBoundingClientRect().left,
+        nameReadsRightToLeft: name.matches(':dir(rtl)'),
+      };
+    });
+    expect(card.nameReadsRightToLeft).toBe(true);
+    expect(Math.abs(card.name - card.email)).toBeLessThanOrEqual(2);
+    expect(Math.abs(card.name - card.start)).toBeLessThanOrEqual(2);
+    await expectNoHorizontalOverflow(page);
+    if (!look.big) await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test
+        .info()
+        .outputPath(`cx07a-me-arabic-${look.width}${look.big ? '-200' : ''}-${look.mode}.png`),
+      fullPage: true,
+    });
+  });
+}
+
 // ---------- closing the account (notes plan N9e) ----------
 
 /**

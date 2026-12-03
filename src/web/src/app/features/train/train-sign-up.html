@@ -127,6 +127,7 @@
                   type="text"
                   formControlName="firstName"
                   autocomplete="given-name"
+                  dir="auto"
                   (blur)="attempt.touch('firstName')"
                 />
               </app-field>
@@ -141,6 +142,7 @@
                   type="text"
                   formControlName="lastName"
                   autocomplete="family-name"
+                  dir="auto"
                   (blur)="attempt.touch('lastName')"
                 />
               </app-field>
@@ -170,8 +172,12 @@
               [value]="birthDate()"
               (valueChange)="setBirthDate($event)"
               (status)="birthStatus.set($event)"
+              (missing)="birthMissing.set($event)"
               (touched)="attempt.touch('birthDate')"
             />
+            <p class="auth-hint train-near" data-lebanon i18n>
+              TB Gym’s own plans are for people who live in Lebanon.
+            </p>
 
             <!-- Only someone signed in, who joins at once, ticks them here; a visitor does on the confirm page. -->
             @if (signedIn() && legal.documents().length > 0) {
@@ -183,15 +189,21 @@
               />
             }
 
-            <!-- The honeypot: a person never sees or reaches it; a script that fills it is kept nowhere. -->
+            <!-- The honeypot: a person never sees or reaches it; a script that fills it is kept nowhere. Its name,
+                 id and label are words no browser or password manager fills (CX07a, B14); the request still
+                 carries it as `website`. -->
             <div class="train-nope" aria-hidden="true">
-              <label for="train-website">Website</label>
+              <label for="train-hollow">Hollow</label>
               <input
-                id="train-website"
+                id="train-hollow"
                 type="text"
-                name="website"
+                name="hollow"
                 tabindex="-1"
                 autocomplete="off"
+                data-1p-ignore
+                data-lpignore="true"
+                data-bwignore
+                data-form-type="other"
                 [value]="website()"
                 (input)="setWebsite($event)"
               />
@@ -260,10 +272,13 @@
               } @else if (signedIn()) {
                 <span i18n>Sign up</span>
               } @else {
-                <span i18n>Create account</span>
+                <span i18n>Email me the link</span>
               }
             </button>
             @if (!signedIn()) {
+              <p class="auth-hint train-near" data-next i18n>
+                Next: open the link and choose a password. Nothing to pay.
+              </p>
               <p class="auth-alt">
                 <span i18n>Already have an account?</span>
                 <a

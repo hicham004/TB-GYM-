@@ -25,10 +25,10 @@ import { dayInZone } from '../../core/i18n/house-dates';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
-import { type DateInputStatus, DateInput } from '../../ui/date-input';
+import { type DateInputMissing, type DateInputStatus, DateInput } from '../../ui/date-input';
 import { Control, Field } from '../../ui/field';
 import { AuthFrame } from '../auth/auth-frame';
-import { emailReasons } from '../auth/auth-reasons';
+import { newEmailAddress, newEmailReasons } from '../auth/auth-reasons';
 import { ConfirmationLinkResend } from '../auth/confirmation-link-resend';
 import { LegalAcceptance } from '../legal/legal-acceptance';
 import { LegalApi } from '../legal/legal-api';
@@ -112,6 +112,8 @@ export class TrainSignUpPage {
   protected readonly website = signal('');
   protected readonly birthDate = signal('');
   protected readonly birthStatus = signal<DateInputStatus>('empty');
+  /** Which part of the date of birth is lacking, so the form can name it (CX07a). */
+  protected readonly birthMissing = signal<DateInputMissing | null>(null);
   protected readonly birthLabel = $localize`Date of birth`;
   /** The house's age before anything is sent (T4), in the words a refusal would use. */
   protected readonly birthHelp = computed(() =>
@@ -132,7 +134,8 @@ export class TrainSignUpPage {
   protected readonly form = this.formBuilder.nonNullable.group({
     firstName: ['', [Validators.required, Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.maxLength(100)]],
-    email: ['', [Validators.required, Validators.email]],
+    // A new account's address (CX07a): a domain with a dot, as the server's rule asks.
+    email: ['', [Validators.required, Validators.email, newEmailAddress]],
   });
 
   constructor() {
@@ -186,12 +189,17 @@ export class TrainSignUpPage {
   }
 
   protected emailReasons(): string[] {
-    return emailReasons(this.form.controls.email);
+    return newEmailReasons(this.form.controls.email);
   }
 
   protected birthReasons(): string[] {
     const zone = this.signUp()?.timeZoneId ?? null;
-    return birthDateReasons(this.birthStatus(), this.birthDate(), dayInZone(new Date(), zone));
+    return birthDateReasons(
+      this.birthStatus(),
+      this.birthDate(),
+      dayInZone(new Date(), zone),
+      this.birthMissing(),
+    );
   }
 
   protected formReasons(): string[] {

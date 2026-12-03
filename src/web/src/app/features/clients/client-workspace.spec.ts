@@ -285,6 +285,15 @@ describe('ClientWorkspace', () => {
     );
   });
 
+  it('keeps an Arabic first and last name’s initials apart on the face (CX07a)', async () => {
+    const { host } = await render({
+      profile: { ...PROFILE, firstName: 'نور', lastName: 'خليل' } as CoachClientDetails,
+    });
+
+    expect(host.querySelector('h1')?.textContent?.trim()).toBe('نور خليل');
+    expect(host.querySelector('app-avatar')?.textContent?.trim()).toBe('ن‌خ');
+  });
+
   it('shows the record’s shape while it is read, said once (audit UIQ-5)', async () => {
     const client = new Subject<CoachClientDetails>();
     const { harness, host } = await render({ api: { getClient: vi.fn(() => client) } });

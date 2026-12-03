@@ -46,9 +46,10 @@ test('the form sends after the minimum time and the request is accepted', async 
 test('a filled honeypot is answered exactly as an accepted request', async ({ page }) => {
   await openForm(page);
   await fillForm(page, 'Live Honeypot', 'honeypot@audit.example');
-  // A person never sees the Website field; a script that fills it is answered as if accepted.
+  // A person never sees the trap box (named Hollow since CX07a, still sent as `website`); a script that
+  // fills it is answered as if accepted.
   await page.evaluate(() => {
-    const field = document.getElementById('talk-website') as HTMLInputElement;
+    const field = document.getElementById('talk-hollow') as HTMLInputElement;
     field.value = 'http://spam.example';
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });

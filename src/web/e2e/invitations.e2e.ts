@@ -171,8 +171,10 @@ test('inviting a client types their birth date in three boxes and shows them wai
   await sheet.getByLabel('First name').fill('Dana');
   await sheet.getByLabel('Last name').fill('Mourad');
   await sheet.getByLabel('Email').fill('dana@mail.example');
-  await sheet.getByLabel('Day').fill('9');
-  await sheet.getByLabel('Month').fill('13');
+  // A day April does not have: each box holds a part that can exist (a month of 13 can no longer be
+  // typed, its 3 goes on into Year since CX07a), and only the three together are no real day.
+  await sheet.getByLabel('Day').fill('31');
+  await sheet.getByLabel('Month').fill('4');
   await sheet.getByLabel('Year').fill('1995');
   await sheet.getByRole('button', { name: 'Send invitation' }).click();
   await expect(
@@ -193,7 +195,7 @@ test('inviting a client types their birth date in three boxes and shows them wai
       firstName: 'Dana',
       lastName: 'Mourad',
       phoneNumber: null,
-      birthDate: '1995-12-09',
+      birthDate: '1995-12-31',
     }),
   ]);
   await expect(

@@ -59,8 +59,8 @@ export function looksLikeContact(value: string): boolean {
  * server's rules are repeated here only to say them early. The form asks the server for a stamp
  * when it comes into view (or on the first touch), posts it back with the message, and answers the
  * two refusals a person can meet by waiting or by fetching a new stamp, once. A script that fills
- * the hidden "Website" field is answered as if accepted and kept nowhere. Nothing here runs at
- * build time: the page arrives with the empty form, and the stamp is asked for in the browser.
+ * the hidden trap box (sent as `website`) is answered as if accepted and kept nowhere. Nothing here
+ * runs at build time: the page arrives with the empty form, and the stamp is asked for in the browser.
  *
  * Since R6.2j the form opens the page's dark ending, and its fields are drawn as lines with their
  * labels resting inside them, which the kit's field (a label above a boxed control) cannot draw;

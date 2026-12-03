@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
@@ -332,9 +331,10 @@ internal sealed class WorkspaceApplicationService(
         var email = string.IsNullOrWhiteSpace(request.Email)
             ? string.Empty
             : request.Email.Trim().ToLowerInvariant();
-        if (!MailAddress.TryCreate(email, out _) || email.Length > 320)
+        // The rule for a new account's address (CX07a, the owner's D19: the same as the trainees' form).
+        if (!EmailAddressRule.Accepts(email))
         {
-            errors["email"] = ["A valid email address is required."];
+            errors["email"] = [EmailAddressRule.RefusedWords];
         }
 
         if (string.IsNullOrWhiteSpace(request.WorkspaceName) || request.WorkspaceName.Trim().Length > 200)

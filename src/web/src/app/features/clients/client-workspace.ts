@@ -19,6 +19,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { initialsPair } from '../../shell/initials';
 import { Avatar } from '../../ui/avatar';
 import { Button, ButtonLink } from '../../ui/button';
 import { EmptyState } from '../../ui/empty-state';
@@ -120,12 +121,12 @@ export class ClientWorkspace {
     return profile ? `${profile.firstName} ${profile.lastName}`.trim() : '';
   });
 
-  /** The first character of the first and last names; the avatar is decorative. */
+  /** The first character of the first and last names, kept apart in Arabic; the avatar is decorative. */
   protected readonly initials = computed(() => {
     const profile = this.profile();
     if (!profile) return '';
     const first = (name: string) => Array.from(name.trim())[0] ?? '';
-    return (first(profile.firstName) + first(profile.lastName)).toLocaleUpperCase();
+    return initialsPair(first(profile.firstName), first(profile.lastName));
   });
 
   protected readonly enrollment = computed(() => {

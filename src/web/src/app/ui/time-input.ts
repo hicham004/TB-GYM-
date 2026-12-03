@@ -1,16 +1,13 @@
 import { Directive, ElementRef, inject } from '@angular/core';
+import { asciiDigits } from './ascii-digits';
 
 /**
  * The digits and separators a phone's number pad may type in another script, as the ASCII the time is
- * read in: Arabic-Indic and Persian digits, full-width digits, the Arabic decimal separator (٫) and
- * comma (،) and the full-width colon.
+ * read in: any script's digits (`asciiDigits`), and the Arabic decimal separator (٫) and comma (،) and
+ * the full-width colon as a colon.
  */
-function asciiDigits(text: string): string {
-  return text
-    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
-    .replace(/[０-９]/g, (digit) => String(digit.charCodeAt(0) - 0xff10))
-    .replace(/[٫،：]/g, ':');
+function asciiTime(text: string): string {
+  return asciiDigits(text).replace(/[٫،：]/g, ':');
 }
 
 /**
@@ -20,7 +17,7 @@ function asciiDigits(text: string): string {
  * hour past 23 or a minute past 59 among them.
  */
 export function parseTime(text: string): string | null {
-  const typed = asciiDigits(text)
+  const typed = asciiTime(text)
     .toLowerCase()
     .replace(/\s+/g, '')
     .replace(/([ap])\.m\.?$/, '$1m');

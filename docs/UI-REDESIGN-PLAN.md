@@ -1739,7 +1739,14 @@ Tokens are theme-ready from R1, so this costs little later.
   date): three labelled boxes in one `fieldset` (day, month, year; GOV.UK's pattern), numeric keypad, all three
   marked invalid with the message in words (the screen's submit then focuses the first). Its `value` is `''` or a real
   `YYYY-MM-DD`; `status` says `empty`, `incomplete`, `invalid` or `valid` so the screen decides what to do with
-  a half-typed date. The browser's date input stays off every redesigned screen.
+  a half-typed date. The browser's date input stays off every redesigned screen. Since the trainee fix plan's
+  CX07a the boxes read any script's digits (Arabic-Indic, Persian, full-width; `ui/ascii-digits.ts`, which the
+  time input shares) and drop anything else at once; a box moves on once it holds all it can (a day at its second
+  digit or a first digit of 4 to 9, a month at 2 to 9), at a space, "/", "." or "-", and a digit that cannot follow
+  goes on into the next box, so a date typed straight through on a number pad lands as typed; a box moved into
+  has its digits selected, keeps them under a separator, and a digit typed in front of a full box goes on as one
+  typed at its end; deleting, Tab and autofill never move. A whole date pasted into one box spreads across the three, day first. `missing` names the
+  empty boxes and a short year beside `status`, and `touched` waits until the group is left.
 - Built in R6.1a: `UiSheet` and `UiDialog` take `mode: 'light' | 'dark'`, which starts that mode's tokens
   on the overlay pane. A sheet over a screen that is always one mode (the workout player) then matches
   it; without the option a modal follows the person's mode.

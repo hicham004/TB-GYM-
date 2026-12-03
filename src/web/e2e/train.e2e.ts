@@ -677,7 +677,7 @@ for (const width of [390, 1440]) {
     await expectAccessible(page);
     record.order.length = 0;
 
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Email me the link' }).click();
 
     const answer = page.locator('[data-registered]');
     await expect(answer.getByRole('heading', { name: 'Check your email' })).toBeFocused();
@@ -738,7 +738,7 @@ test.describe('a refused sign-up', () => {
     ]);
     await open(page, '/train/sign-up');
     await fillForm(page, { birth: ['14', '5', '2010'] });
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Email me the link' }).click();
 
     const summary = page.locator('#train-summary');
     await expect(summary).toHaveText('Sign-up is open to people aged 19 or older.');
@@ -756,7 +756,7 @@ test.describe('a refused sign-up', () => {
     // The server's sentence goes as soon as the date changes.
     await page.getByLabel('Year', { exact: true }).fill('1995');
     await expect(birth.locator('.tb-field__support--error')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Email me the link' }).click();
 
     // An address that has an account is answered as any other (T2b): the page cannot tell, and says so.
     const answer = page.locator('[data-registered]');
@@ -797,7 +797,7 @@ test.describe('a refused sign-up', () => {
       const record = await asVisitor(page, () => openStatus(), [refuse(409, turn.refusal)]);
       await open(page, '/train/sign-up');
       await fillForm(page);
-      await page.getByRole('button', { name: 'Create account' }).click();
+      await page.getByRole('button', { name: 'Email me the link' }).click();
 
       const state = page.locator(turn.state);
       await expect(state.locator('.auth-message')).toHaveText(turn.words);
@@ -1148,7 +1148,7 @@ test('at 200% text on a 360px phone /train and its form reflow, open, full, clos
   status = openStatus();
   await open(page, '/train/sign-up', 360);
   await bigText(page);
-  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('button', { name: 'Email me the link' }).click();
   await expect(page.locator('#train-summary')).toContainText("Your account can't be created yet:");
   await expectNoHorizontalOverflow(page);
   await page.screenshot({
@@ -1157,8 +1157,156 @@ test('at 200% text on a 360px phone /train and its form reflow, open, full, clos
   });
 
   await fillForm(page);
-  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('button', { name: 'Email me the link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+/** Nour's name as she types it on an Arabic keyboard (trainee fix plan CX07a). */
+const ARABIC_NAME = { first: 'نور', last: 'خليل' } as const;
+/** What comes after the visitor's button (CX07a). */
+const NEXT = 'Next: open the link and choose a password. Nothing to pay.';
+
+/** The date of birth's three boxes. */
+function dateBoxes(page: Page): { day: Locator; month: Locator; year: Locator } {
+  return {
+    day: page.getByLabel('Day', { exact: true }),
+    month: page.getByLabel('Month', { exact: true }),
+    year: page.getByLabel('Year', { exact: true }),
+  };
+}
+
+/**
+ * The visitor's form typed by keyboard alone (CX07a): from First name, the names and the email with
+ * Tab between them, then Tab into Day and the date typed straight through with no Tab, as an Arabic
+ * keyboard writes its digits. Each Tab is checked to land where a person expects.
+ */
+async function typeArabicByKeyboard(page: Page, date: string): Promise<void> {
+  await page.getByLabel('First name').focus();
+  await page.keyboard.type(ARABIC_NAME.first);
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Last name')).toBeFocused();
+  await page.keyboard.type(ARABIC_NAME.last);
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Email')).toBeFocused();
+  await page.keyboard.type(NOUR.email);
+  await page.keyboard.press('Tab');
+  await expect(dateBoxes(page).day).toBeFocused();
+  await page.keyboard.type(date);
+}
+
+/** Both name boxes hold the Arabic name as typed and read it right to left, from its first letter. */
+async function expectArabicNames(page: Page): Promise<void> {
+  for (const [label, name] of [
+    ['First name', ARABIC_NAME.first],
+    ['Last name', ARABIC_NAME.last],
+  ] as const) {
+    const box = page.getByLabel(label);
+    await expect(box).toHaveValue(name);
+    await expect(box).toHaveAttribute('dir', 'auto');
+    expect(await box.evaluate((element) => element.matches(':dir(rtl)')), label).toBe(true);
+  }
+}
+
+/** The three boxes show the date as kept, the focus ended in Year, and nothing is said against it. */
+async function expectDateTyped(page: Page, shown: [string, string, string]): Promise<void> {
+  const boxes = dateBoxes(page);
+  await expect(boxes.day).toHaveValue(shown[0]);
+  await expect(boxes.month).toHaveValue(shown[1]);
+  await expect(boxes.year).toHaveValue(shown[2]);
+  await expect(boxes.year).toBeFocused();
+  await expect(page.locator('app-date-input .tb-field__support--error')).toHaveCount(0);
+}
+
+/**
+ * The words a visitor reads around the form (CX07a): Lebanon under the date, and what comes next under
+ * the button, which now says what it does.
+ */
+async function expectVisitorLines(page: Page): Promise<void> {
+  await expect(page.locator('form app-date-input + [data-lebanon]')).toHaveText(LEBANON);
+  const send = page.getByRole('button', { name: 'Email me the link', exact: true });
+  await expect(send).toBeVisible();
+  await expect(page.locator('form button[type="submit"] + [data-next]')).toHaveText(NEXT);
+  await expect(page.locator('form [data-next] + .auth-alt')).toContainText(
+    'Already have an account?',
+  );
+  await expect(page.getByRole('button', { name: 'Create account', exact: true })).toHaveCount(0);
+}
+
+test('a visitor at 390px types an Arabic name and an Arabic-Indic date straight through by keyboard, and Email me the link sends them as typed', async ({
+  page,
+}) => {
+  const record = await asVisitor(page);
+  await open(page, '/train/sign-up');
+  await expectVisitorLines(page);
+
+  await typeArabicByKeyboard(page, '١٤٠٣١٩٩٦');
+  await expectArabicNames(page);
+  // Each box moved on once full: 14, then 03, then the year.
+  await expectDateTyped(page, ['14', '03', '1996']);
+  await expectNoHorizontalOverflow(page);
+  await expectAccessible(page);
+  await page.screenshot({
+    path: test.info().outputPath('train-arabic-390.png'),
+    fullPage: true,
+  });
+
+  // The trap box carries a name no browser or password manager fills, and stays empty; Tab from Year
+  // passes it by for the button, and Enter sends.
+  const trap = page.locator('#train-hollow');
+  await expect(trap).toHaveAttribute('name', 'hollow');
+  await expect(trap).toHaveAttribute('autocomplete', 'off');
+  await expect(trap).toHaveValue('');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Email me the link', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(
+    page.locator('[data-registered]').getByRole('heading', { name: 'Check your email' }),
+  ).toBeFocused();
+  expect(record.sent).toEqual([
+    {
+      firstName: ARABIC_NAME.first,
+      lastName: ARABIC_NAME.last,
+      email: NOUR.email,
+      birthDate: '1996-03-14',
+      website: '',
+      legalDocumentIds: null,
+      formStamp: 'e2e-form-stamp',
+    },
+  ]);
+});
+
+test('at 200% text on a 360px phone, an Arabic name and an Arabic-Indic date typed with spaces land as typed, and nothing scrolls sideways', async ({
+  page,
+}) => {
+  const record = await asVisitor(page);
+  await open(page, '/train/sign-up', 360);
+  await bigText(page);
+  await expectVisitorLines(page);
+  await expectNoHorizontalOverflow(page);
+
+  await typeArabicByKeyboard(page, '١٤ ٣ ١٩٩٦');
+  await expectArabicNames(page);
+  // A space after a day of two digits does nothing in the empty Month; the month's 3 moves on at once.
+  await expectDateTyped(page, ['14', '3', '1996']);
+  await expectNoHorizontalOverflow(page);
+  await expectNoOverlappingWords(page);
+  await page.screenshot({
+    path: test.info().outputPath('train-arabic-200-360.png'),
+    fullPage: true,
+  });
+
+  await page.getByRole('button', { name: 'Email me the link', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  expect(record.sent).toEqual([
+    expect.objectContaining({
+      firstName: ARABIC_NAME.first,
+      lastName: ARABIC_NAME.last,
+      birthDate: '1996-03-14',
+      website: '',
+    }),
+  ]);
   await expectNoHorizontalOverflow(page);
 });
 

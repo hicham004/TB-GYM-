@@ -7,6 +7,7 @@ import type {
   TraineeSignUpStatusView,
 } from '../../core/api/generated';
 import { deviceTimeZoneId, timeZoneOption } from '../../core/i18n/time-zones';
+import type { DateInputMissing, DateInputStatus } from '../../ui/date-input';
 
 /**
  * Where TB Gym's own sign-up stands for this visit (notes plan N9a2), as the server answered it: open,
@@ -263,17 +264,45 @@ export function refusalSentence(refusal: TrainRefusal, locale: string): string |
   }
 }
 
-/** The calendar day a date of birth must not be after, and the oldest one taken: the server's own bounds. */
+/**
+ * What a half-typed date of birth lacks (trainee fix plan CX07a): the part or parts left empty, then a
+ * year of one to three digits. With nothing named, the sentence for every part.
+ */
+function missingSentences(missing: DateInputMissing | null): string[] {
+  const empty = new Set(missing?.parts ?? []);
+  const reasons: string[] = [];
+  const day = empty.has('day');
+  const month = empty.has('month');
+  const year = empty.has('year');
+  if (day && month && year) return [$localize`Enter your date of birth.`];
+  if (day && month) reasons.push($localize`Enter the day and month.`);
+  else if (day && year) reasons.push($localize`Enter the day and year.`);
+  else if (month && year) reasons.push($localize`Enter the month and year.`);
+  else if (day) reasons.push($localize`Enter the day.`);
+  else if (month) reasons.push($localize`Enter the month.`);
+  else if (year) reasons.push($localize`Enter the year.`);
+  if (missing?.shortYear === true) {
+    reasons.push($localize`Use four digits for the year, for example 1990.`);
+  }
+  return reasons.length > 0 ? reasons : [$localize`Enter the day, month and year.`];
+}
+
+/**
+ * The messages under a date of birth. A half-typed one names the part it lacks (`DateInput`'s
+ * `missing`); a real day is held to the server's own bounds: not after today, nor more than 120 years
+ * before it.
+ */
 export function birthDateReasons(
-  status: 'empty' | 'incomplete' | 'invalid' | 'valid',
+  status: DateInputStatus,
   value: string,
   today: string,
+  missing: DateInputMissing | null = null,
 ): string[] {
   switch (status) {
     case 'empty':
       return [$localize`Enter your date of birth.`];
     case 'incomplete':
-      return [$localize`Enter the day, month and year.`];
+      return missingSentences(missing);
     case 'invalid':
       return [$localize`That day does not exist. Check the day and the month.`];
     case 'valid': {

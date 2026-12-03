@@ -1013,9 +1013,13 @@ internal sealed class TraineeSignUpService(
             errors["lastName"] = [LastNameMissing];
         }
 
-        if (!MailAddress.TryCreate(email, out _) || email.Length > 320)
+        // A new account's address meets the rule for a new address (CX07a); someone signed in sends the address their
+        // account already holds, which is taken as it is.
+        if (newAccount
+                ? !EmailAddressRule.Accepts(email)
+                : !MailAddress.TryCreate(email, out _) || email.Length > EmailAddressRule.MaximumLength)
         {
-            errors["email"] = ["A valid email address is required."];
+            errors["email"] = [EmailAddressRule.RefusedWords];
         }
 
         if (newAccount && request.BirthDate is null)

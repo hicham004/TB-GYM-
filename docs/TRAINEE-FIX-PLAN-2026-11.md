@@ -5179,6 +5179,22 @@ Rows add their lines here: the row, the question, what was built, the other way,
   serif italic, its arrow the sans one Talk to us has; on a phone the line is centred under the full-width pill and
   Talk to us; the Menu's item a plain centred line under the forest pill; the private pre-launch build draws the door
   too, over its photograph's dark layer. The other way for each: say which. Recommendation: keep.
+- **CX07a · the Invite a client sheet and a client profile's email.** The row gives the rule for a new address to
+  the trainees' form and the coaches' registration only. Built: the coach's Invite a client sheet and a client
+  profile's email still take what `MailAddress` reads, so a coach can still invite "rami@gmail", whose invitation
+  can never arrive. The other way: the same `EmailAddressRule` there too, a refusal the coach reads at once.
+  Recommendation: the same rule there, in CX45b with the profile's other boxes.
+- **CX07a · a half-typed date with a part missing and a short year.** The row gives one sentence for each. Built: both
+  are said, the part first ("Enter the month." then "Use four digits for the year, for example 1990."). The other way:
+  the missing part alone until it is typed. Recommendation: keep.
+- **CX07a · when the date's messages show.** Moving on by itself leaves a box, which until now showed the date's
+  messages at once ("Enter the month and year." while the person types the month). Built: the kit's date boxes say
+  they were left only when the focus leaves all three, so the trainee's form, the first run, My profile, the intake
+  and the coach's Invite a client sheet show a date's messages once the person moves past the date. The other way:
+  each box left shows them, as before. Recommendation: keep.
+- **CX07a · the Lebanon line for someone signed in.** The row puts it under the date. Built: under the date for a
+  visitor and for someone signed in, who joins the same plans; "Next: open the link…" only under a visitor's button,
+  since someone signed in joins at once. The other way: the Lebanon line for a visitor alone. Recommendation: keep.
 
 ## 4. Where each finding went
 

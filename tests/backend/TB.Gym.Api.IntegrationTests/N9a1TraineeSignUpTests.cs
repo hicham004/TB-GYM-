@@ -58,6 +58,11 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static readonly string[] N9a1BirthDateField = ["birthDate"];
 
+    private static readonly string[] N9a1EmailField = ["email"];
+
+    /// <summary>The words every refused address gets (CX07a keeps them), whatever is wrong with it.</summary>
+    private static readonly string[] N9a1EmailRefused = ["A valid email address is required."];
+
     private static readonly string[] N9a1TwoRoles = ["Client", "Owner"];
 
     private static readonly string[] N9a1ClientTwice = ["Client", "Client"];
@@ -500,6 +505,51 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         // The same form, whole: taken.
         await AssertStatusAsync(await N9a1PostAsync(visitor, N9a1Body(email, stamp)), HttpStatusCode.Accepted);
+    }
+
+    /// <summary>
+    /// Trainee fix plan CX07a (CLI-024, the rule for a new address): "rami@gmail", which <c>MailAddress</c> reads, and
+    /// "rami@gmail." can never receive the link a sign-up sends. Each is refused by the email's key in the words any
+    /// refused address gets, before an account, a sign-up or a mail is made of it. A filled trap box is still weighed
+    /// first, so a robot's dotless address is answered like a sign-up that worked and kept nowhere.
+    /// </summary>
+    [TestMethod]
+    public async Task N9a1AnAddressWithNoDotAfterTheAtIsRefusedByTheEmailKeyAndNoAccountOrMailIsMade()
+    {
+        const string decoy = "https://n9a1-dotless-decoy.example/buy";
+        using var house = await N9a1OpenHouseAsync("dotless");
+        using var visitor = CreateClient();
+        var mailBefore = await T2aRequestCountAsync();
+
+        // Each sent as a person sends the form: the page's own stamp, its three seconds waited out.
+        foreach (var address in new[] { "rami@gmail", "rami@gmail." })
+        {
+            var refused = await N9a1SignUpAsync(visitor, address);
+            await AssertStatusAsync(refused, HttpStatusCode.BadRequest);
+            var problem = await RequiredJsonAsync<N9a1Problem>(refused);
+            CollectionAssert.AreEqual(N9a1EmailField, problem.Errors.Keys.ToArray(), address);
+            CollectionAssert.AreEqual(N9a1EmailRefused, problem.Errors["email"], address);
+            Assert.AreEqual(0, await N9a1AccountsAsync(address), address);
+            Assert.AreEqual(mailBefore, await T2aRequestCountAsync(), $"No mail is asked for {address}.");
+        }
+
+        Assert.AreEqual(0, await N9a1SignUpRowsAsync());
+
+        // The trap box filled, with the same dotless address: the honeypot answers first, as for any address.
+        var stamp = (await N9a1StatusAsync(visitor)).FormStamp;
+        RequiredTestClock.Advance(TimeSpan.FromSeconds(5));
+        var trapped = await N9a1PostAsync(visitor, N9a1Body("rami@gmail", stamp, website: decoy));
+        var dropped = await N9a1AnswerAsync(trapped, HttpStatusCode.Accepted);
+        Assert.AreEqual(("rami@gmail", (bool?)false), (dropped.Email, dropped.Joined));
+        Assert.AreEqual(0, await N9a1AccountsAsync("rami@gmail"));
+        Assert.AreEqual(0, await N9a1SignUpRowsAsync());
+        Assert.AreEqual(mailBefore, await T2aRequestCountAsync(), "A trapped form asks for no mail.");
+
+        // The same form with a dot and a top-level domain after the @: taken, with its one mail.
+        await AssertStatusAsync(await N9a1SignUpAsync(visitor, "n9a1-dotless-rami@example.test"), HttpStatusCode.Accepted);
+        Assert.AreEqual(1, await N9a1AccountsAsync("n9a1-dotless-rami@example.test"));
+        Assert.AreEqual(1, await N9a1SignUpRowsAsync());
+        Assert.AreEqual(mailBefore + 1, await T2aRequestCountAsync());
     }
 
     [TestMethod]
@@ -1018,6 +1068,54 @@ public sealed partial class Phase3TrainingWorkflowTests
         SetTenant(client, house.TenantId);
         var here = await RequiredJsonAsync<N9a1Self>(await client.GetAsync("/api/client-profile/me"));
         Assert.AreEqual((own.Id, true, "Karim"), (here.Id, here.SelfDirected, here.FirstName));
+    }
+
+    /// <summary>
+    /// Trainee fix plan CX07a: the rule for a new address asks nothing of an account that exists. An invitation keeps
+    /// <c>MailAddress</c>'s reading (the plan's section 3), so an account can hold an address with no dot after the @;
+    /// signed in, its owner sends the form with that address and joins the house as anyone signed in does. Signed out,
+    /// the same address is weighed as a new account's and refused in the words any refused address gets, so the answer
+    /// tells nothing of the account and asks for no mail.
+    /// </summary>
+    [TestMethod]
+    public async Task N9a1AnAccountWhoseAddressHasNoDotAfterTheAtJoinsSignedInAndIsRefusedSignedOutLikeAnyNewAddress()
+    {
+        const string email = "n9a1-dotless-client@examplemail";
+        using var house = await N9a1OpenHouseAsync("dotless-account");
+        using var coach = CreateClient();
+        var coachesSpace = await RegisterCoachAsync(coach, "n9a1-dotless-coach@example.test", "Zeina Aoun", "N9a1 Dotless Zeina Gym");
+        using var client = CreateClient();
+        var coachedProfileId = await InviteAndAcceptAsync(coach, client, email, true);
+
+        // Signed out: refused by the email's key, and nothing is stored or mailed.
+        using var visitor = CreateClient();
+        var mailBefore = await T2aRequestCountAsync();
+        var refused = await N9a1SignUpAsync(visitor, email);
+        await AssertStatusAsync(refused, HttpStatusCode.BadRequest);
+        var problem = await RequiredJsonAsync<N9a1Problem>(refused);
+        CollectionAssert.AreEqual(N9a1EmailField, problem.Errors.Keys.ToArray());
+        CollectionAssert.AreEqual(N9a1EmailRefused, problem.Errors["email"]);
+        Assert.AreEqual(mailBefore, await T2aRequestCountAsync(), "A refused address asks for no mail, account or not.");
+        Assert.IsEmpty((await N9a1PersonAsync(email)).SignUps);
+        Assert.AreEqual(0, await N9a1SignUpRowsAsync());
+
+        // Signed in, with the address their account holds: they join at once, beside the space that invited them.
+        var response = await N9a1SignUpAsync(client, email, "Karim", "Nassar", "1990-12-05");
+        await AssertStatusAsync(response, HttpStatusCode.OK);
+        var answer = await RequiredJsonAsync<N9a1Answer>(response);
+        Assert.AreEqual((email, (bool?)true), (answer.Email, answer.Joined));
+
+        var person = await N9a1PersonAsync(email);
+        CollectionAssert.AreEquivalent(
+            new[] { (coachesSpace, "Client", "Active"), (house.TenantId, "Client", "Active") },
+            person.Memberships);
+        Assert.AreEqual(coachedProfileId, person.Profiles.Single(item => item.TenantId == coachesSpace).Id);
+        var own = person.Profiles.Single(item => item.TenantId == house.TenantId);
+        Assert.AreEqual((true, email, "Karim"), (own.IsSelfDirected, own.Email, own.FirstName));
+        var row = person.SignUps.Single();
+        Assert.AreEqual((house.TenantId, (Guid?)own.Id), (row.TenantId, row.ClientProfileId));
+        Assert.IsNotNull(row.ConfirmedAtUtc);
+        Assert.AreEqual(1, await N9a1ProfilesInAsync(house.TenantId));
     }
 
     [TestMethod]

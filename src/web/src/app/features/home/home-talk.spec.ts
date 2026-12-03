@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import { CsrfService } from '../../core/security/csrf.service';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
-import { announced, fill, leave, press, query, settle } from '../../../testing/dom';
+import { announced, fill, leave, press, query, settle, type } from '../../../testing/dom';
 import { HomeTalk, looksLikeContact, SENT_HOLD_MS, sentHold } from './home-talk';
 
 /** A browser that answers the reduced-motion question; jsdom has no `matchMedia` of its own. */
@@ -213,13 +213,50 @@ describe('HomeTalk', () => {
     expect(sentHold()).toBe(SENT_HOLD_MS);
   });
 
-  it('keeps the hidden field out of reach and sends it empty', async () => {
+  it('keeps the trap box out of reach and named in words no browser or password manager fills (CX07a)', async () => {
     const { host } = await render();
-    const honeypot = query<HTMLInputElement>(host, '#talk-website');
+    const trap = query<HTMLInputElement>(host, '#talk-hollow');
+    const label = query<HTMLLabelElement>(host, 'label[for="talk-hollow"]');
+    const box = trap.closest('.talk__nope');
 
-    expect(honeypot.tabIndex).toBe(-1);
-    expect(honeypot.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(honeypot.getAttribute('autocomplete')).toBe('off');
+    expect(box?.getAttribute('aria-hidden')).toBe('true');
+    expect(box?.contains(label)).toBe(true);
+    expect(trap.type).toBe('text');
+    expect(trap.name).toBe('hollow');
+    expect(label.textContent?.trim()).toBe('Hollow');
+    expect(trap.tabIndex).toBe(-1);
+    expect(trap.getAttribute('autocomplete')).toBe('off');
+    // The common managers' marks for a box they must leave alone.
+    expect(trap.hasAttribute('data-1p-ignore')).toBe(true);
+    expect(trap.getAttribute('data-lpignore')).toBe('true');
+    expect(trap.hasAttribute('data-bwignore')).toBe(true);
+    expect(trap.getAttribute('data-form-type')).toBe('other');
+    // None of the words a browser or a password manager maps to a field it fills.
+    for (const word of [trap.id, trap.name, label.textContent?.trim() ?? '']) {
+      expect(word).not.toMatch(/website|url|name|email|phone|company|organization|address/i);
+    }
+    expect(host.querySelector('#talk-website, [name="website"]')).toBeNull();
+  });
+
+  it('sends whatever filled the trap box as website, for the server to drop', async () => {
+    const { fixture, host, api } = await render();
+    IntersectionObserverStub.instances[0].intersect();
+    await settle(fixture);
+
+    fillTheForm(host);
+    type(host, '#talk-hollow', 'https://offers.example');
+    await settle(fixture);
+    press(host, 'Send');
+    await settle(fixture);
+
+    expect(api.submitContactRequest).toHaveBeenCalledWith({
+      name: 'Rami Tabet',
+      gymName: 'Oakline Strength',
+      contact: '+961 70 123 456',
+      message: 'Six coaches.',
+      website: 'https://offers.example',
+      formStamp: 'stamp-1',
+    });
   });
 
   it('waits out the minimum and sends again when the server says it was too fast', async () => {

@@ -33,7 +33,7 @@ import { Control, Field } from '../../ui/field';
 import { type SegmentOption, SegmentedControl } from '../../ui/segmented-control';
 import { TimeZoneField } from '../../ui/time-zone-field';
 import { AuthFrame } from './auth-frame';
-import { emailReasons } from './auth-reasons';
+import { newEmailAddress, newEmailReasons } from './auth-reasons';
 import { ConfirmationLinkResend } from './confirmation-link-resend';
 
 /** The zone a new coaching space starts in when the device cannot say its own. */
@@ -78,7 +78,8 @@ export class RegisterCoach {
   protected readonly registration = signal<RegistrationResponse | null>(null);
   protected readonly form = this.formBuilder.nonNullable.group({
     displayName: ['', [Validators.required, Validators.maxLength(200)]],
-    email: ['', [Validators.required, Validators.email]],
+    // A new account's address (CX07a, the owner's D19): a domain with a dot, as the server's rule asks.
+    email: ['', [Validators.required, Validators.email, newEmailAddress]],
     workspaceName: ['', [Validators.required, Validators.maxLength(200)]],
   });
 
@@ -113,7 +114,7 @@ export class RegisterCoach {
   }
 
   protected emailReasons(): string[] {
-    return emailReasons(this.form.controls.email);
+    return newEmailReasons(this.form.controls.email);
   }
 
   protected currencyReasons(): readonly string[] {

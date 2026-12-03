@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TenantMembership } from '../../core/api/api.models';
 import type { TraineeSignUpStatusView } from '../../core/api/generated';
+import type { DateInputMissing, DateInputPart } from '../../ui/date-input';
 import {
   ageSentence,
   birthDateReasons,
@@ -518,5 +519,50 @@ describe('birthDateReasons', () => {
     expect(birthDateReasons('valid', '2026-11-17', TODAY)).toEqual(year);
     expect(birthDateReasons('valid', '1906-11-16', TODAY)).toEqual([]);
     expect(birthDateReasons('valid', '1906-11-15', TODAY)).toEqual(year);
+  });
+
+  // Trainee fix plan CX07a: a half-typed date names the part it lacks.
+  const missing = (parts: DateInputPart[], shortYear = false): DateInputMissing => ({
+    parts,
+    shortYear,
+  });
+
+  it.each([
+    [['day'], 'Enter the day.'],
+    [['month'], 'Enter the month.'],
+    [['year'], 'Enter the year.'],
+    [['day', 'month'], 'Enter the day and month.'],
+    [['day', 'year'], 'Enter the day and year.'],
+    [['month', 'year'], 'Enter the month and year.'],
+    [['day', 'month', 'year'], 'Enter your date of birth.'],
+  ] as [DateInputPart[], string][])('asks for the empty %j with “%s”', (parts, sentence) => {
+    expect(birthDateReasons('incomplete', '', TODAY, missing(parts))).toEqual([sentence]);
+  });
+
+  it('asks for four digits for a short year', () => {
+    const fourDigits = 'Use four digits for the year, for example 1990.';
+
+    expect(birthDateReasons('incomplete', '', TODAY, missing([], true))).toEqual([fourDigits]);
+    expect(birthDateReasons('incomplete', '', TODAY, missing(['month'], true))).toEqual([
+      'Enter the month.',
+      fourDigits,
+    ]);
+  });
+
+  it('asks for every part when nothing is named', () => {
+    const everyPart = ['Enter the day, month and year.'];
+
+    expect(birthDateReasons('incomplete', '', TODAY, null)).toEqual(everyPart);
+    expect(birthDateReasons('incomplete', '', TODAY, missing([]))).toEqual(everyPart);
+  });
+
+  it('keeps the other sentences whatever is named missing', () => {
+    const all = missing(['day', 'month', 'year']);
+
+    expect(birthDateReasons('empty', '', TODAY, all)).toEqual(['Enter your date of birth.']);
+    expect(birthDateReasons('invalid', '', TODAY, missing([]))).toEqual([
+      'That day does not exist. Check the day and the month.',
+    ]);
+    expect(birthDateReasons('valid', '1990-03-27', TODAY, missing([]))).toEqual([]);
   });
 });

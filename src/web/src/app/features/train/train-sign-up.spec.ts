@@ -205,6 +205,15 @@ const lines = (host: HTMLElement) =>
 
 const submit = (host: HTMLElement) => query<HTMLButtonElement>(host, 'button[type="submit"]');
 
+/** The visitor's button (CX07a): what it does next, not "Create account". */
+const VISITOR_BUTTON = 'Email me the link';
+
+/**
+ * Words a browser or password manager maps to a field it fills (CX07a, B14): the trap box's id, name
+ * and label hold none of them, so nothing but a robot ever types into it.
+ */
+const FILLED_WORDS = /website|url|name|email|phone|company|organization|address/i;
+
 /** What a field says under it now: its error, else its help; '' when it says nothing. */
 function under(host: HTMLElement, label: string): string {
   const described = field(host, label).getAttribute('aria-describedby');
@@ -213,6 +222,10 @@ function under(host: HTMLElement, label: string): string {
 
 const underBirthDate = (host: HTMLElement) =>
   textOf(host.querySelector('app-date-input .tb-field__support--error'));
+
+/** Each sentence under the date of birth, in order. */
+const birthDateMessages = (host: HTMLElement) =>
+  Array.from(host.querySelectorAll('app-date-input .tb-field__message')).map(textOf);
 
 /** Types a date of birth into its three boxes. */
 function birthDate(host: HTMLElement, day: string, month: string, year: string): void {
@@ -446,7 +459,7 @@ describe('TrainSignUpPage', () => {
       ).toEqual(['given-name', 'family-name', 'email']);
       expect(host.querySelector('input[type="password"]')).toBeNull();
       // Eight typed fields became six: the names, the email, and the date's day, month and year.
-      expect(host.querySelectorAll('form input:not(#train-website)')).toHaveLength(6);
+      expect(host.querySelectorAll('form input:not(#train-hollow)')).toHaveLength(6);
       const birth = query(host, 'app-date-input');
       expect(textOf(birth.querySelector('legend'))).toBe('Date of birth');
       // The house's age before anything is sent (T4), in the words a refusal would use.
@@ -454,14 +467,8 @@ describe('TrainSignUpPage', () => {
         'Sign-up is open to people aged 19 or older. For example, 27 3 1990.',
       );
       expect(query(host, 'input.day').getAttribute('autocomplete')).toBe('bday-day');
-      // The honeypot: out of sight, out of reach, and named as a website field a script would fill.
-      const honeypot = query<HTMLInputElement>(host, '#train-website');
-      expect(honeypot.name).toBe('website');
-      expect(honeypot.tabIndex).toBe(-1);
-      expect(honeypot.getAttribute('autocomplete')).toBe('off');
-      expect(honeypot.closest('.train-nope')?.getAttribute('aria-hidden')).toBe('true');
       expect(host.querySelector('[data-legal]')).toBeNull();
-      expect(textOf(submit(host))).toBe('Create account');
+      expect(textOf(submit(host))).toBe(VISITOR_BUTTON);
       expect(textOf(host.querySelector('.auth-alt span'))).toBe('Already have an account?');
       expect(links(host.querySelector('.auth-alt'))).toEqual([
         ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain%2Fsign-up'],
@@ -482,10 +489,60 @@ describe('TrainSignUpPage', () => {
       expect(query(host, 'input.day').getAttribute('aria-describedby')).toContain(help.id);
     });
 
+    it('keeps the trap box off screen, out of reach and named in words no browser or password manager fills (CX07a)', async () => {
+      const { host } = await render();
+
+      const trap = query<HTMLInputElement>(host, '#train-hollow');
+      const label = query<HTMLLabelElement>(host, 'label[for="train-hollow"]');
+      const box = trap.closest('.train-nope');
+      expect(box?.getAttribute('aria-hidden')).toBe('true');
+      expect(box?.contains(label)).toBe(true);
+      expect(trap.type).toBe('text');
+      expect(trap.name).toBe('hollow');
+      expect(textOf(label)).toBe('Hollow');
+      expect(trap.tabIndex).toBe(-1);
+      expect(trap.getAttribute('autocomplete')).toBe('off');
+      // The common managers' marks for a box they must leave alone.
+      expect(trap.hasAttribute('data-1p-ignore')).toBe(true);
+      expect(trap.getAttribute('data-lpignore')).toBe('true');
+      expect(trap.hasAttribute('data-bwignore')).toBe(true);
+      expect(trap.getAttribute('data-form-type')).toBe('other');
+      for (const word of [trap.id, trap.name, textOf(label)]) {
+        expect(word).not.toMatch(FILLED_WORDS);
+      }
+      // Nothing on the form is named for a website any more.
+      expect(host.querySelector('#train-website, [name="website"]')).toBeNull();
+    });
+
+    it('lets a name typed in Arabic start at its own side of the box', async () => {
+      const { host } = await render();
+
+      expect(
+        ['First name', 'Last name'].map((label) => field(host, label).getAttribute('dir')),
+      ).toEqual(['auto', 'auto']);
+    });
+
+    it('says under the button that a link comes next and nothing is paid, then offers sign-in', async () => {
+      const { host } = await render();
+
+      const next = query(host, '[data-next]');
+      expect(textOf(next)).toBe('Next: open the link and choose a password. Nothing to pay.');
+      expect(submit(host).nextElementSibling).toBe(next);
+      expect(next.nextElementSibling).toBe(query(host, '.auth-alt'));
+    });
+
+    it('says under the date of birth that TB Gym’s own plans are for people in Lebanon', async () => {
+      const { host } = await render();
+
+      const lebanon = query(host, '[data-lebanon]');
+      expect(textOf(lebanon)).toBe('TB Gym’s own plans are for people who live in Lebanon.');
+      expect(query(host, 'app-date-input').nextElementSibling).toBe(lebanon);
+    });
+
     it('refuses an empty form without sending it, naming every missing answer in the summary', async () => {
       const { fixture, host, api, csrf } = await render();
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
 
       expect(csrf.refresh).not.toHaveBeenCalled();
@@ -510,7 +567,7 @@ describe('TrainSignUpPage', () => {
       fill(host, 'Last name', 'x'.repeat(101));
       await settle(fixture);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
       expect(api.register).not.toHaveBeenCalled();
       expect(lines(host)).toEqual([
@@ -522,7 +579,7 @@ describe('TrainSignUpPage', () => {
       fill(host, 'First name', 'Nour');
       fill(host, 'Last name', 'x'.repeat(100));
       await settle(fixture);
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
       expect(api.register).toHaveBeenCalledWith(
         expect.objectContaining({ firstName: 'Nour', lastName: 'x'.repeat(100) }),
@@ -535,7 +592,7 @@ describe('TrainSignUpPage', () => {
       fill(host, 'Email', 'nour.example.test');
       await settle(fixture);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
       expect(lines(host)).toEqual([
         "Your account can't be created yet:",
@@ -546,34 +603,85 @@ describe('TrainSignUpPage', () => {
     });
 
     it.each([
-      ['left empty', ['', '', ''], 'Enter your date of birth.'],
-      ['missing its month and year', ['27', '', ''], 'Enter the day, month and year.'],
-      ['written with a two-digit year', ['27', '3', '90'], 'Enter the day, month and year.'],
+      ['with no dot after the @', 'nour@example'],
+      ['with one letter after the last dot', 'nour@example.c'],
+    ])(
+      'refuses an address %s, which no link could reach, without sending it (CX07a)',
+      async (_case, address) => {
+        const { fixture, host, api, csrf } = await render();
+        await fillVisitor(fixture, host);
+        fill(host, 'Email', address);
+        await settle(fixture);
+
+        press(host, VISITOR_BUTTON);
+        await settle(fixture);
+
+        expect(csrf.refresh).not.toHaveBeenCalled();
+        expect(api.register).not.toHaveBeenCalled();
+        expect(lines(host)).toEqual([
+          "Your account can't be created yet:",
+          'Enter an email address in the format name@example.com.',
+        ]);
+        expect(under(host, 'Email')).toBe('Enter an email address in the format name@example.com.');
+        expect(field(host, 'Email').getAttribute('aria-invalid')).toBe('true');
+      },
+    );
+
+    it('sends an address whose domain ends in two letters after its dot', async () => {
+      const { fixture, host, api } = await render();
+      await fillVisitor(fixture, host);
+      fill(host, 'Email', 'nour@example.lb');
+      await settle(fixture);
+
+      press(host, VISITOR_BUTTON);
+      await settle(fixture);
+
+      expect(api.register.mock.calls[0][0]).toStrictEqual({
+        ...VISITOR_BODY,
+        email: 'nour@example.lb',
+      });
+    });
+
+    it.each([
+      ['left empty', ['', '', ''], ['Enter your date of birth.']],
+      // CX07a: a half-typed date names the part it lacks.
+      ['with the day alone', ['27', '', ''], ['Enter the month and year.']],
+      ['missing its day', ['', '3', '1990'], ['Enter the day.']],
+      [
+        'written with a two-digit year',
+        ['27', '3', '90'],
+        ['Use four digits for the year, for example 1990.'],
+      ],
+      [
+        'missing its month, with a two-digit year',
+        ['27', '', '90'],
+        ['Enter the month.', 'Use four digits for the year, for example 1990.'],
+      ],
       [
         'a day that does not exist',
         ['31', '2', '1990'],
-        'That day does not exist. Check the day and the month.',
+        ['That day does not exist. Check the day and the month.'],
       ],
       [
         'tomorrow on the house’s clock',
         ['17', '11', '2026'],
-        'Check the year of your date of birth.',
+        ['Check the year of your date of birth.'],
       ],
-      ['more than 120 years ago', ['15', '11', '1906'], 'Check the year of your date of birth.'],
+      ['more than 120 years ago', ['15', '11', '1906'], ['Check the year of your date of birth.']],
     ])(
       'refuses a date of birth %s without sending it',
-      async (_case, [day, month, year], reason) => {
+      async (_case, [day, month, year], reasons) => {
         const { fixture, host, api } = await render();
         await fillVisitor(fixture, host);
         birthDate(host, day, month, year);
         await settle(fixture);
 
-        press(host, 'Create account');
+        press(host, VISITOR_BUTTON);
         await settle(fixture);
 
         expect(api.register).not.toHaveBeenCalled();
-        expect(lines(host)).toEqual(["Your account can't be created yet:", reason]);
-        expect(underBirthDate(host)).toBe(reason);
+        expect(lines(host)).toEqual(["Your account can't be created yet:", ...reasons]);
+        expect(birthDateMessages(host)).toEqual(reasons);
       },
     );
 
@@ -599,7 +707,7 @@ describe('TrainSignUpPage', () => {
         birthDate(host, day, month, year);
         await settle(fixture);
 
-        press(host, 'Create account');
+        press(host, VISITOR_BUTTON);
         await settle(fixture);
 
         expect(api.register).toHaveBeenCalledWith(expect.objectContaining({ birthDate: sent }));
@@ -613,7 +721,7 @@ describe('TrainSignUpPage', () => {
       });
       await fillVisitor(fixture, host);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
       expect(csrf.refresh).toHaveBeenCalledTimes(1);
       expect(api.register).not.toHaveBeenCalled();
@@ -624,13 +732,13 @@ describe('TrainSignUpPage', () => {
       expect(api.register.mock.calls[0][0]).toStrictEqual(VISITOR_BODY);
     });
 
-    it('sends whatever filled the honeypot, for the server to drop', async () => {
+    it('sends whatever filled the trap box as website, for the server to drop', async () => {
       const { fixture, host, api } = await render();
       await fillVisitor(fixture, host);
-      type(host, '#train-website', 'https://offers.example');
+      type(host, '#train-hollow', 'https://offers.example');
       await settle(fixture);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
 
       expect(api.register.mock.calls[0][0]).toStrictEqual({
@@ -645,7 +753,7 @@ describe('TrainSignUpPage', () => {
       expect(host.querySelector('fieldset[data-legal]')).toBeNull();
       await fillVisitor(fixture, host);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
       expect(api.register.mock.calls[0][0]).toStrictEqual(VISITOR_BODY);
     });
@@ -655,7 +763,7 @@ describe('TrainSignUpPage', () => {
       const { fixture, host } = await render({ register: () => answer });
       await fillVisitor(fixture, host);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
       expect(textOf(submit(host))).toBe('Signing you up…');
       expect(submit(host).getAttribute('aria-disabled')).toBe('true');
@@ -696,6 +804,20 @@ describe('TrainSignUpPage', () => {
         legalDocumentIds: [],
         formStamp: 'stamp-1',
       });
+    });
+
+    it('keeps Sign up with no line about a link to open, and says under the date that the plans are for Lebanon', async () => {
+      const { host } = await render({ user: MEMBER });
+
+      expect(textOf(submit(host))).toBe('Sign up');
+      expect(host.querySelector('[data-next]')).toBeNull();
+      expect(host.textContent).not.toContain('Nothing to pay');
+      const lebanon = query(host, '[data-lebanon]');
+      expect(textOf(lebanon)).toBe('TB Gym’s own plans are for people who live in Lebanon.');
+      expect(query(host, 'app-date-input').nextElementSibling).toBe(lebanon);
+      expect(
+        ['First name', 'Last name'].map((label) => field(host, label).getAttribute('dir')),
+      ).toEqual(['auto', 'auto']);
     });
 
     it('asks someone signed in for each published document to be ticked, and sends the ones ticked', async () => {
@@ -747,11 +869,11 @@ describe('TrainSignUpPage', () => {
       expect(textOf(host.querySelector('h1'))).toBe('Create your account.');
       expect(host.querySelector('.train-account')).toBeNull();
       expect(host.querySelector('.auth--embedded')).toBeNull();
-      expect(textOf(submit(host))).toBe('Create account');
+      expect(textOf(submit(host))).toBe(VISITOR_BUTTON);
 
       // fillVisitor fails if Email is not drawn.
       await fillVisitor(fixture, host);
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
 
       expect(api.register).toHaveBeenCalledTimes(1);
@@ -764,7 +886,7 @@ describe('TrainSignUpPage', () => {
       const { fixture, host } = await render();
       await fillVisitor(fixture, host);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
 
       const answer = query(host, '[data-registered]');
@@ -796,7 +918,7 @@ describe('TrainSignUpPage', () => {
       confirmationLinks.mockClear();
       const { fixture, host } = await render();
       await fillVisitor(fixture, host);
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
 
       press(query(host, '[data-registered]'), 'Send the link again');
@@ -814,7 +936,7 @@ describe('TrainSignUpPage', () => {
       });
       await fillVisitor(fixture, host);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
 
       const answer = query(host, '[data-registered]');
@@ -839,7 +961,7 @@ describe('TrainSignUpPage', () => {
       });
       await fillVisitor(fixture, host);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
 
       expect(links(query(host, '[data-registered]'))).toEqual([
@@ -931,7 +1053,7 @@ describe('TrainSignUpPage', () => {
       const view = await render({ register: () => throwError(() => error), ...visit });
       if (visit.user) await fillSignedIn(view.fixture, view.host);
       else await fillVisitor(view.fixture, view.host);
-      press(view.host, visit.user ? 'Sign up' : 'Create account');
+      press(view.host, visit.user ? 'Sign up' : VISITOR_BUTTON);
       await settle(view.fixture);
       return view;
     }
@@ -1050,7 +1172,7 @@ describe('TrainSignUpPage', () => {
       expect(textOf(host.querySelector('h1'))).toBe('Create your account.');
       expect(field(host, 'Email').value).toBe('');
       expect(field(host, 'First name').value).toBe('Nour');
-      expect(textOf(submit(host))).toBe('Create account');
+      expect(textOf(submit(host))).toBe(VISITOR_BUTTON);
       expect(textOf(summary(host))).toBe('');
       expect(host.textContent).not.toContain('Sign out and continue');
     });
@@ -1172,11 +1294,11 @@ describe('TrainSignUpPage', () => {
       });
       await fillVisitor(fixture, host);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
       expect(lines(host)).toEqual(['The sign-up could not be completed. Try again.']);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
       expect(lines(host)).toEqual(['Your account could not be created. Try again.']);
       expect(host.querySelector('form')).not.toBeNull();
@@ -1217,7 +1339,7 @@ describe('TrainSignUpPage', () => {
           api.status.mock.invocationCallOrder[1],
         );
         expect(textOf(host.querySelector('h1'))).toBe('Create your account.');
-        expect(textOf(submit(host))).toBe('Create account');
+        expect(textOf(submit(host))).toBe(VISITOR_BUTTON);
         expect(field(host, 'First name').value).toBe('Nour');
         expect(field(host, 'Last name').value).toBe('Sample');
         expect(
@@ -1298,7 +1420,7 @@ describe('TrainSignUpPage', () => {
       vi.setSystemTime(NOW.getTime() + 1000);
       fakeTimeouts();
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await pass(fixture, 0);
       expect(api.register).toHaveBeenCalledTimes(1);
       expect(textOf(submit(host))).toBe('Signing you up…');
@@ -1324,7 +1446,7 @@ describe('TrainSignUpPage', () => {
       await fillVisitor(fixture, host);
       vi.setSystemTime(NOW.getTime() + 10_000);
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await settle(fixture);
 
       expect(api.register).toHaveBeenCalledTimes(2);
@@ -1336,7 +1458,7 @@ describe('TrainSignUpPage', () => {
       await fillVisitor(fixture, host);
       fakeTimeouts();
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await pass(fixture, 0);
       await pass(fixture, 3200);
       await realTimeouts(fixture);
@@ -1362,7 +1484,7 @@ describe('TrainSignUpPage', () => {
       vi.setSystemTime(NOW.getTime() + 60_000);
       fakeTimeouts();
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await pass(fixture, 0);
       expect(api.status).toHaveBeenCalledTimes(2);
       expect(api.register).toHaveBeenCalledTimes(1);
@@ -1391,7 +1513,7 @@ describe('TrainSignUpPage', () => {
       await fillVisitor(fixture, host);
       fakeTimeouts();
 
-      press(host, 'Create account');
+      press(host, VISITOR_BUTTON);
       await pass(fixture, 0);
       await pass(fixture, 3200);
       await realTimeouts(fixture);
@@ -1417,7 +1539,7 @@ describe('TrainSignUpPage', () => {
         });
         await fillVisitor(fixture, host);
 
-        press(host, 'Create account');
+        press(host, VISITOR_BUTTON);
         await settle(fixture);
 
         expect(api.register).toHaveBeenCalledTimes(1);

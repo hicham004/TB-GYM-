@@ -155,15 +155,21 @@
             </p>
           </div>
 
-          <!-- The honeypot: a person never sees or reaches it; a script that fills it is kept nowhere. -->
+          <!-- The honeypot: a person never sees or reaches it; a script that fills it is kept nowhere. Its name,
+               id and label are words no browser or password manager fills (trainee fix plan CX07a); the
+               request still carries it as `website`. -->
           <div class="talk__nope" aria-hidden="true">
-            <label for="talk-website">Website</label>
+            <label for="talk-hollow">Hollow</label>
             <input
-              id="talk-website"
+              id="talk-hollow"
               type="text"
-              name="website"
+              name="hollow"
               tabindex="-1"
               autocomplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
+              data-form-type="other"
               [value]="website()"
               (input)="write('website', $event)"
             />

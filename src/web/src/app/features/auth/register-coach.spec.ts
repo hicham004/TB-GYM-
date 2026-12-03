@@ -239,6 +239,39 @@ describe('RegisterCoach', () => {
     );
   });
 
+  /** CX07a (D19): a new coach's address takes the trainees' rule, so a link can reach it. */
+  it('refuses an address with no dot after the @ under the email and in the summary, and sends nothing', async () => {
+    const { fixture, host, api } = await render();
+
+    fillRegistration(host);
+    fill(host, 'Email', 'coach@example');
+    await settle(fixture);
+    press(host, 'Create coach account');
+    await settle(fixture);
+
+    expect(api.registerCoach).not.toHaveBeenCalled();
+    const summary = query(host, '#register-summary');
+    expect(Array.from(summary.querySelectorAll(':scope > span')).map(textOf)).toEqual([
+      "Your coaching space can't be created yet:",
+      'Enter an email address in the format name@example.com.',
+    ]);
+    expect(document.activeElement).toBe(summary);
+    const email = field(host, 'Email');
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(textOf(host.querySelector(`#${email.getAttribute('aria-describedby')}`))).toBe(
+      'Enter an email address in the format name@example.com.',
+    );
+
+    fill(host, 'Email', 'coach@example.lb');
+    await settle(fixture);
+    press(host, 'Create coach account');
+    await settle(fixture);
+    expect(api.registerCoach).toHaveBeenCalledTimes(1);
+    expect(api.registerCoach).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'coach@example.lb' }),
+    );
+  });
+
   it('marks the fields for password managers and autofill', async () => {
     const { host } = await render();
 

@@ -8,7 +8,9 @@
     <div class="who">
       <app-avatar class="face" [initials]="initials()" presentation="mobile-account" />
       <div class="who-text">
-        <h2 id="me-name" dir="auto">{{ displayName() }}</h2>
+        <h2 id="me-name">
+          <bdi>{{ displayName() }}</bdi>
+        </h2>
         <p class="email" dir="auto">{{ email() }}</p>
       </div>
     </div>

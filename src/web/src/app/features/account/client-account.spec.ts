@@ -73,10 +73,13 @@ async function render(
     updateThemeMode?: (mode: CurrentUser['preferredThemeMode']) => Promise<void>;
     /** The unit the account chose (T4a); none unless a test says so, kilograms being only the default. */
     chosenUnit?: CurrentUser['preferredWeightUnit'];
+    /** The account's name; Maya Rahman unless a test says otherwise. */
+    displayName?: string;
   } = {},
 ) {
   const user = signal<CurrentUser>({
     ...MAYA,
+    ...(options.displayName === undefined ? {} : { displayName: options.displayName }),
     roles: options.roles ?? [],
     ...(options.chosenUnit
       ? { preferredWeightUnit: options.chosenUnit, weightUnitChosen: true }
@@ -201,6 +204,28 @@ describe('ClientAccount', () => {
     );
     // The weight history is reached from Progress, not from here.
     expect(host.querySelector('a[href="/progress"]')).toBeNull();
+  });
+
+  it('shows an Arabic name at the card’s start beside the email, with its two initials apart (CX07a)', async () => {
+    const { host } = await render({ displayName: 'نور خليل' });
+
+    const name = host.querySelector('h2#me-name')!;
+    // The name keeps its own reading order in a bdi; the heading itself stays in the page's direction.
+    expect(name.hasAttribute('dir')).toBe(false);
+    expect(Array.from(name.children, (child) => child.tagName)).toEqual(['BDI']);
+    expect(name.querySelector('bdi')?.textContent?.trim()).toBe('نور خليل');
+    expect(host.querySelector('.email')?.getAttribute('dir')).toBe('auto');
+    // A zero-width non-joiner keeps ن and خ two letters, not the joined نخ.
+    expect(host.querySelector('.face')?.textContent?.trim()).toBe('ن‌خ');
+  });
+
+  it('shows a Latin name in a bdi as well, and its initials as before', async () => {
+    const { host } = await render();
+
+    const name = host.querySelector('h2#me-name')!;
+    expect(name.hasAttribute('dir')).toBe(false);
+    expect(name.querySelector('bdi')?.textContent?.trim()).toBe('Maya Rahman');
+    expect(host.querySelector('.face')?.textContent?.trim()).toBe('MR');
   });
 
   it('says only what it means: no workspace, no system words', async () => {
@@ -492,7 +517,10 @@ describe('ClientAccount', () => {
             'STRONG.',
           ]);
           expect(heard(text)).toBe('Your coach, Lea Haddad');
-          expect(host.querySelector('[data-coach-line], .coach-line, bdi')).toBeNull();
+          // The coach's card only: the account's own name above it sits in a bdi of its own (CX07a).
+          expect(
+            host.querySelector('a.coach')!.querySelector('[data-coach-line], .coach-line, bdi'),
+          ).toBeNull();
           // No class of N4b's either, so no rule of N4b's reaches the card at any text size.
           expect(Array.from(host.querySelector('a.coach')!.classList)).toEqual(['coach']);
           TestBed.resetTestingModule();

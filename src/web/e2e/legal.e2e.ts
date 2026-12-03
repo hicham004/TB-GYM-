@@ -403,7 +403,7 @@ for (const width of [1440, 390]) {
       await expect(page.locator('fieldset[data-legal]')).toHaveCount(0);
       expect(audiences).toEqual([]);
       await fillTraineeForm(page);
-      await page.getByRole('button', { name: 'Create account' }).click();
+      await page.getByRole('button', { name: 'Email me the link' }).click();
 
       await expect(page.getByText('Check your email')).toBeVisible();
       expect(sent).toEqual([expect.objectContaining({ legalDocumentIds: null })]);

@@ -396,8 +396,12 @@ writes, whatever sign-up's state, and asks nothing (the trainee fix plan's CX06b
 draws it open, with its own title and link preview, naming no house and no price, and once the app is live it settles
 on the read (full: the house's weekday more places open; closed: "Sign-up opens soon." and nothing of the house, left
 out of search; a failed read keeps the page as drawn); and the form's date help names the youngest age before anything
-is sent. It keeps Talk to
-us's guards (WEB-002): antiforgery, a honeypot answered exactly as a sign-up that worked and kept nowhere, and a
+is sent. A new account's address meets the one rule for a new address (`EmailAddressRule` v1, the trainee fix plan's
+CX07a): one `MailAddress` reads as exactly itself, at most 320 characters, whose domain holds a dot with at least two
+characters after the last one, so "rami@gmail" is refused (400 on `email`, the same words for every address, nothing
+stored); a signed-in join sends the address its account holds, which is taken as it is. It keeps Talk to
+us's guards (WEB-002): antiforgery, a honeypot answered exactly as a sign-up that worked and kept nowhere (its box
+named so no browser or password manager fills it, CX07a), and a
 server-signed stamp of its own purpose refused inside three seconds and after a day; and a limit of its own,
 twenty an hour by source address. The age is checked on the house's day before any account is stored (the birthday
 itself is old enough; 409 `trainee_sign_up_age_not_met`), and nothing of a refused request is kept. The week is the
@@ -542,7 +546,8 @@ on Max (ADR 0041; the lawyer's question).
 **CLI-029** A coach's registration goes through the trainees' door (trainee fix plan T2c, D19, L1; ADR 0002).
 `POST /api/auth/register/coach` takes the name, the email, the space's name and its region, and no password and no
 document: nothing that lets a person in is set before the mailbox is proven. The fields and the space's settings are
-judged first, so a refusal (400) reads alike for every address. Past them, every address is answered alike, 202 with
+judged first, so a refusal (400) reads alike for every address; the email meets CLI-024's rule for a new address
+(`EmailAddressRule` v1, CX07a, D19), so "coach@gmail" or an address with a display name is refused. Past them, every address is answered alike, 202 with
 one body, and each branch does one lookup, one transaction and one mail-request insert (NOT-029): a new address gets an
 account with no password, its coaching space and its Owner membership, and its confirmation link (inline, and handed
 back, by the capture adapter only); an address still waiting for its confirmation gets its link again under CLI-025's

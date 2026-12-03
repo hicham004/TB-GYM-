@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.Identity;
 
 namespace TB.Gym.Api.IntegrationTests;
@@ -25,6 +27,8 @@ public sealed class A11aSignUpTests
     private const string WrongPassword = "Not-The-Password-2026!";
 
     private static readonly string Password = $"Aa1!{Guid.NewGuid():N}";
+
+    private static readonly string[] EmailRefused = ["A valid email address is required."];
 
     private string? adminConnection;
     private string? databaseName;
@@ -208,6 +212,46 @@ public sealed class A11aSignUpTests
     }
 
     /// <summary>
+    /// Trainee fix plan CX07a (the owner's D19 gives coaches the trainees' rule for a new address): "coach@gmail", which
+    /// <c>MailAddress</c> reads, can never receive the confirmation link, and "Coach &lt;coach@example.test&gt;" is a
+    /// display name around an address, not the address alone. Each is refused by the email's key in the words any
+    /// refused address gets, and no account, coaching space, membership or mail is made of it.
+    /// </summary>
+    [TestMethod]
+    public async Task ACoachsAddressWithNoDotAfterTheAtOrWithADisplayNameIsRefusedAndNothingIsStored()
+    {
+        Start();
+        using var visitor = CreateClient();
+        var before = await StoredAsync();
+
+        foreach (var (typed, address) in new[]
+        {
+            ("coach@gmail", "coach@gmail"),
+            ("Coach <coach@example.test>", "coach@example.test"),
+        })
+        {
+            var refused = await PostRegistrationAsync(visitor, typed);
+            Assert.AreEqual(HttpStatusCode.BadRequest, refused.StatusCode, await refused.Content.ReadAsStringAsync());
+            var errors = (await BodyAsync(refused)).GetProperty("errors");
+            Assert.AreEqual("email", string.Join(", ", errors.EnumerateObject().Select(field => field.Name)), typed);
+            CollectionAssert.AreEqual(
+                EmailRefused,
+                errors.GetProperty("email").EnumerateArray().Select(item => item.GetString()).ToArray(),
+                typed);
+            Assert.IsNull(await FindUserAsync(address), typed);
+            Assert.AreEqual(before, await StoredAsync(), typed);
+        }
+
+        // The same form with the address alone and a dotted domain: taken, with its account, space, membership and mail.
+        var taken = await PostRegistrationAsync(visitor, "a11a-dotted@example.test");
+        Assert.AreEqual(HttpStatusCode.Accepted, taken.StatusCode, await taken.Content.ReadAsStringAsync());
+        Assert.IsNotNull(await FindUserAsync("a11a-dotted@example.test"));
+        Assert.AreEqual(
+            (before.Users + 1, before.Tenants + 1, before.Memberships + 1, before.MailRequests + 1),
+            await StoredAsync());
+    }
+
+    /// <summary>
     /// A confirmation link asked for again (trainee fix plan T1a) is answered alike for a waiting, a confirmed and an
     /// unknown account, by address or by id, never with a link in the answer; and asking changes nothing about the
     /// account, so the link it was first sent still confirms it.
@@ -341,6 +385,25 @@ public sealed class A11aSignUpTests
         var user = await users.FindByEmailAsync(email) ?? throw new AssertFailedException($"{email} was not registered.");
         Assert.IsTrue((await users.AddPasswordAsync(user, Password)).Succeeded);
         Assert.IsFalse(user.EmailConfirmed);
+    }
+
+    private async Task<ApplicationUser?> FindUserAsync(string email)
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByEmailAsync(email);
+    }
+
+    /// <summary>How many accounts, coaching spaces, memberships and account mail requests the database holds.</summary>
+    private async Task<(int Users, int Tenants, int Memberships, int MailRequests)> StoredAsync()
+    {
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+        var token = TestContext.CancellationToken;
+        return (
+            await context.Users.AsNoTracking().CountAsync(token),
+            await context.Tenants.IgnoreQueryFilters().AsNoTracking().CountAsync(token),
+            await context.TenantMemberships.IgnoreQueryFilters().AsNoTracking().CountAsync(token),
+            await context.AccountActionMailRequests.IgnoreQueryFilters().AsNoTracking().CountAsync(token));
     }
 
     private async Task<HttpResponseMessage> SignInAsync(HttpClient client, string email, string password)

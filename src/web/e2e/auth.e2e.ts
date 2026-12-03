@@ -214,7 +214,7 @@ const SCREENS: {
       await page.goto('/train/sign-up');
     },
     fail: async (page) => {
-      await page.getByRole('button', { name: 'Create account' }).click();
+      await page.getByRole('button', { name: 'Email me the link' }).click();
       await expect(page.getByRole('alert')).toContainText("Your account can't be created yet");
     },
   },
@@ -673,6 +673,60 @@ for (const width of [390, 1440]) {
     });
   });
 }
+
+/**
+ * Trainee fix plan CX07a (the owner's D19): a new coach's address takes the server's rule for a new
+ * address, a domain with a dot and at least two characters after the last one, so "coach@example",
+ * which no link can reach, is refused on screen in the format’s words and nothing is sent; the same
+ * address with ".com" goes.
+ */
+test('the coaches’ registration refuses an address with no dot after the @ on screen and sends nothing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const registered: Record<string, unknown>[] = [];
+  await signedOutAsking(page, {
+    'POST /api/auth/register/coach': (route) => {
+      registered.push(route.request().postDataJSON() as Record<string, unknown>);
+      return json(route, 202, {
+        email: 'coach@example.com',
+        developmentConfirmationUrl: null,
+        emailAvailable: true,
+      });
+    },
+  });
+  await page.goto('/auth/register');
+  await ready(page);
+  await page.getByLabel('Your name').fill('Karim Haddad');
+  await page.getByLabel('Coaching space name').fill('Atlas Performance');
+  const email = page.getByLabel('Email');
+  await email.fill('coach@example');
+  await page.getByRole('button', { name: 'Create coach account' }).click();
+
+  const words = 'Enter an email address in the format name@example.com.';
+  const summary = page.getByRole('alert');
+  await expect(summary).toBeFocused();
+  await expect(summary.locator('span')).toHaveText([
+    "Your coaching space can't be created yet:",
+    words,
+  ]);
+  await expect(email).toHaveAttribute('aria-invalid', 'true');
+  await expect(email).toHaveAccessibleDescription(words);
+  await expect(page.locator('[data-registered]')).toHaveCount(0);
+  expect(registered).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+  await expectAccessible(page);
+  await page.screenshot({ path: test.info().outputPath('register-dotless-email-390.png') });
+
+  // The address finished, the words go as it changes, and the form is sent.
+  await email.fill('coach@example.com');
+  await expect(email).not.toHaveAttribute('aria-invalid', 'true');
+  await page.getByRole('button', { name: 'Create coach account' }).click();
+  await expect(
+    page.locator('[data-registered]').getByRole('heading', { name: 'Check your email' }),
+  ).toBeFocused();
+  expect(registered).toEqual([expect.objectContaining({ email: 'coach@example.com' })]);
+});
 
 /**
  * Audit UIQ-9: the signed-out screens stay light like the homepage whatever the device's scheme (the
