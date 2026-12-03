@@ -28,7 +28,7 @@
         }
       </div>
       @if (result.emailAvailable) {
-        <app-confirmation-link-resend [email]="result.email" />
+        <app-confirmation-link-resend [email]="result.email" justSent />
       }
       @if (result.developmentConfirmationUrl) {
         <a

@@ -103,7 +103,6 @@ test('a client reads what is left on their pack, and their coach sees it run out
   await client.goto(invited.body.developmentActionUrl);
   await client.getByLabel('Display name').fill(clientName);
   await client.getByLabel('Password', { exact: true }).fill('Balance-Spec-2026!');
-  await client.getByLabel('Confirm password').fill('Balance-Spec-2026!');
   await acceptLegalDocuments(client);
   await client.getByRole('button', { name: 'Create account and join' }).click();
   await expect(client).toHaveURL(/\/profile/, { timeout: 30_000 });

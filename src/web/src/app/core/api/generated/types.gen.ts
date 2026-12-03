@@ -1781,6 +1781,7 @@ export type ConfirmEmailCheckRequest = {
 export type ConfirmEmailCheckResponse = {
   passwordNeeded: boolean;
   documents: Array<LegalDocumentToAccept>;
+  email: string;
 };
 
 export type ConfirmEmailRequest = {

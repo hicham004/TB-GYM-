@@ -50,16 +50,25 @@ describe('ForgotPassword', () => {
     expect(api.forgotPassword).toHaveBeenCalledWith('coach@example.test');
   });
 
-  it('replaces the form with the server’s own neutral acknowledgement', async () => {
+  it('replaces the form with its own answer, the same for every address, naming the address typed (CX07b)', async () => {
     const { fixture, host } = await render();
 
-    fill(host, 'Email', 'coach@example.test');
+    fill(host, 'Email', ' coach@example.test ');
     await settle(fixture);
     press(host, 'Send reset link');
     await settle(fixture);
 
     expect(host.textContent).toContain('Check your email');
-    expect(host.textContent).toContain('If that address has an account');
+    // The answer replaces the form and its focused button; the focus follows, so the words are read out.
+    expect(document.activeElement?.textContent?.trim()).toBe('Check your email');
+    const answer = query(host, '[data-recovery-answer]');
+    expect(answer.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'If there’s a TB Gym account for coach@example.test, a link is on its way: to choose a new password, or to finish signing up if you haven’t yet. It works for one day.',
+    );
+    expect(answer.querySelector('bdi')?.textContent).toBe('coach@example.test');
+    expect(host.textContent).toContain('Not there after a minute? Look in Spam or Promotions.');
+    // The server's sentence stays in the API; the page words its own.
+    expect(host.textContent).not.toContain('If that address has an account');
     // The wording must not confirm whether the address exists, and the form is not re-offered.
     expect(host.querySelector('button[type="submit"]')).toBeNull();
   });

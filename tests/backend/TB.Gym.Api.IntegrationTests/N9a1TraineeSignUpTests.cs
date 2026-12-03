@@ -1550,6 +1550,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         // consent, each with the sentence beside its box.
         var check = await T2aCheckAsync(visitor, link);
         Assert.IsTrue(check.PasswordNeeded);
+        // The link names its account (CX07b), so the page says whose password is chosen and a password manager saves it.
+        Assert.AreEqual(email, check.Email);
         CollectionAssert.AreEqual(new[] { terms.Id, privacy.Id, consumer.Id }, check.Documents.Select(item => item.Id).ToArray());
         Assert.IsTrue(check.Documents.All(item => !string.IsNullOrWhiteSpace(item.AcceptanceStatement)));
 

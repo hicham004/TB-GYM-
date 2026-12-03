@@ -15,7 +15,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Meta } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { RegisterTraineeRequest, TraineeRegistrationResponse } from '../../core/api/generated';
@@ -60,7 +61,9 @@ class SignUpNoLongerOpen extends Error {}
  * every address alike, so the page says one thing whatever it did. Someone signed in signs up with the
  * account they have, ticking the documents here, and joins at once (decision 34). Each refusal of
  * N9a1's API is said in words, and one that closes or fills sign-up turns the page into what `/train`
- * says then.
+ * says then. Once sent, "Check your email." says where the link went and for how long it works, lets a wrong address
+ * be fixed and rests "Send it again" two minutes; the page's address gains `?sent=1`, which holds no address, so a
+ * reload still says a link was sent (CX07b).
  */
 @Component({
   selector: 'app-train-sign-up',
@@ -73,6 +76,7 @@ class SignUpNoLongerOpen extends Error {}
     DateInput,
     Field,
     LegalAcceptance,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
   ],
@@ -86,12 +90,15 @@ export class TrainSignUpPage {
   private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(FormBuilder);
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
   private readonly answer = viewChild<ElementRef<HTMLElement>>('answer');
+  private readonly firstNameBox = viewChild<ElementRef<HTMLInputElement>>('firstNameBox');
+  private readonly emailBox = viewChild<ElementRef<HTMLInputElement>>('emailBox');
   private stampedAt = 0;
   /** The summary's sentence a field refusal put there, which goes once no field message is left (V11). */
   private fieldSummary: string | null = null;
@@ -106,6 +113,18 @@ export class TrainSignUpPage {
   /** The next step a refusal names: signing in, signing out, or Today. */
   protected readonly next = signal<'sign-in' | 'sign-out' | 'today' | null>(null);
   protected readonly registration = signal<TraineeRegistrationResponse | null>(null);
+  /**
+   * Opened with `?sent=1` and nothing in memory, as after a reload of "Check your email" (CX07b): a link was sent to
+   * an address the page no longer holds, since nothing is kept in the browser.
+   */
+  protected readonly sentEarlier = signal(this.route.snapshot.queryParamMap.get('sent') === '1');
+  /** "Check your email.": the answer to this page's own form, or the same after a reload. A visitor's alone. */
+  protected readonly checkEmail = computed(
+    () =>
+      !this.signedIn() &&
+      (this.registration()?.emailAvailable === true ||
+        (this.registration() === null && this.sentEarlier())),
+  );
   /** The server's own messages under a field, kept until that field changes. */
   protected readonly serverErrors = signal<Partial<Record<TrainField, readonly string[]>>>({});
   /** The honeypot's value, outside the form: a person never sees or reaches it. */
@@ -169,6 +188,12 @@ export class TrainSignUpPage {
       if (this.destroyRef.destroyed) return;
       this.stampedAt = Date.now();
       this.signUp.set(signUp);
+      // ?sent=1 speaks to a visitor whose form just went. Someone signed in gets their own form, and keeps it if the
+      // session later ends here: the flag goes, so the page never claims a link this form did not send.
+      if (this.signedIn() && this.sentEarlier()) {
+        this.sentEarlier.set(false);
+        void this.markSent(false);
+      }
       if (signUp.status === 'Open' && signUp.caller !== 'Joined' && this.signedIn()) {
         await this.legal.load();
       }
@@ -275,11 +300,40 @@ export class TrainSignUpPage {
       }
       this.registration.set(result);
       this.focus(this.answer);
+      // The answer outlives a reload, without the address (CX07b): the history entry is replaced, not added.
+      if (result.emailAvailable) void this.markSent(true);
     } catch (error) {
       if (!this.destroyRef.destroyed) await this.explain(error);
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  /**
+   * "Wrong address? Fix it" (CX07b): back to the form with everything typed kept, ready to send again, but for the
+   * trap box, emptied. After a reload nothing was kept, so the form is empty. Focus goes to the box most likely wrong.
+   */
+  protected async fixIt(): Promise<void> {
+    const kept = this.registration() !== null;
+    this.registration.set(null);
+    this.sentEarlier.set(false);
+    this.website.set('');
+    this.error.set(null);
+    this.next.set(null);
+    this.attempt.reset();
+    await this.markSent(false);
+    if (!this.destroyRef.destroyed) this.focus(kept ? this.emailBox : this.firstNameBox);
+  }
+
+  /** Adds or removes `?sent=1` in place: Back still leaves the page, as before the form was sent. */
+  private async markSent(sent: boolean): Promise<void> {
+    if (this.destroyRef.destroyed) return;
+    await this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { sent: sent ? '1' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** Signed in with another account than the one meant: sign out and stay, as a visitor now. */

@@ -93,7 +93,6 @@ async function newClient(
   await page.goto(invited.body.developmentActionUrl);
   await page.getByLabel('Display name').fill(name);
   await page.getByLabel('Password', { exact: true }).fill('Team-Client-2026!');
-  await page.getByLabel('Confirm password').fill('Team-Client-2026!');
   await acceptLegalDocuments(page);
   await page.getByRole('button', { name: 'Create account and join' }).click();
   await expect(page).toHaveURL(/\/profile/, { timeout: 30_000 });
@@ -167,7 +166,6 @@ async function newCoach(
   await expect(page.getByRole('heading', { name: /Join the coaching team/ })).toBeVisible();
   await page.getByLabel('Display name').fill(name);
   await page.getByLabel('Password', { exact: true }).fill('Team-Coach-2026!');
-  await page.getByLabel('Confirm password').fill('Team-Coach-2026!');
   await acceptLegalDocuments(page);
   await page.getByRole('button', { name: 'Create account and join' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(firstName, {

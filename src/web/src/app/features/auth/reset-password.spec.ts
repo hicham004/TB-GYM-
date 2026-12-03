@@ -61,7 +61,6 @@ describe('ResetPassword', () => {
     const { fixture, host, api } = await render(VALID_LINK);
 
     fill(host, 'New password', 'correct-horse-battery');
-    fill(host, 'Confirm new password', 'correct-horse-battery');
     await settle(fixture);
 
     expect(button(host, 'Update password').disabled).toBe(false);
@@ -76,24 +75,18 @@ describe('ResetPassword', () => {
     expect(host.textContent).toContain('Password updated');
   });
 
-  it('refuses two different passwords without calling the server', async () => {
-    const { fixture, host, api } = await render(VALID_LINK);
+  it('asks the new password once, with its eye (CX07b, the coachless plan’s default 13)', async () => {
+    const { host } = await render(VALID_LINK);
 
-    fill(host, 'New password', 'correct-horse-battery');
-    fill(host, 'Confirm new password', 'correct-horse-batteryy');
-    await settle(fixture);
-    press(host, 'Update password');
-    await settle(fixture);
-
-    expect(api.resetPassword).not.toHaveBeenCalled();
-    expect(query(host, '[role="alert"]').textContent).toContain('Passwords do not match.');
+    expect(passwords(host)).toHaveLength(1);
+    expect(host.querySelector('app-password-reveal button')).not.toBeNull();
+    expect(host.textContent).not.toContain('Confirm new password');
   });
 
   it('does not submit a password shorter than the policy allows', async () => {
     const { fixture, host, api } = await render(VALID_LINK);
 
     fill(host, 'New password', 'short');
-    fill(host, 'Confirm new password', 'short');
     await settle(fixture);
     press(host, 'Update password');
     await settle(fixture);
@@ -135,7 +128,6 @@ describe('ResetPassword', () => {
     });
 
     fill(host, 'New password', 'correct-horse-battery');
-    fill(host, 'Confirm new password', 'correct-horse-battery');
     await settle(fixture);
     press(host, 'Update password');
     await settle(fixture);
@@ -153,7 +145,7 @@ describe('ResetPassword', () => {
     expect(host.querySelector('button[type="submit"]')).toBeNull();
   });
 
-  it('keeps the form for a password the server refuses, which the same link can still change', async () => {
+  it('keeps a password the server refuses in its box, its words under it until it changes, and the same link works', async () => {
     const refused = new HttpErrorResponse({
       status: 400,
       error: { errors: { identity: ['Add a symbol, such as ! or #.'] } },
@@ -163,19 +155,26 @@ describe('ResetPassword', () => {
     });
 
     fill(host, 'New password', 'correct-horse-battery');
-    fill(host, 'Confirm new password', 'correct-horse-battery');
     await settle(fixture);
     press(host, 'Update password');
     await settle(fixture);
 
     expect(query(host, '[role="alert"]').textContent).toContain('Add a symbol, such as ! or #.');
     expect(host.querySelector('[data-spent-link]')).toBeNull();
-    expect(passwords(host).map((input) => input.value)).toEqual(['', '']);
+    // Kept in the box (CX07b), with the rule's words under it rather than the page's own help.
+    expect(passwords(host).map((input) => input.value)).toEqual(['correct-horse-battery']);
+    const password = query<HTMLInputElement>(host, '#reset-password');
+    expect(query(host, `#${password.getAttribute('aria-describedby')}`).textContent).toContain(
+      'Add a symbol, such as ! or #.',
+    );
 
-    // The link was not spent: a better password goes out on the same identifiers.
+    // The link was not spent: a better password goes out on the same identifiers, and the words go with the change.
     fill(host, 'New password', 'correct-horse-battery!');
-    fill(host, 'Confirm new password', 'correct-horse-battery!');
     await settle(fixture);
+    expect(query(host, '#reset-summary').textContent?.trim()).toBe('');
+    expect(query(host, `#${password.getAttribute('aria-describedby')}`).textContent?.trim()).toBe(
+      'At least 12 characters. A few words together work well.',
+    );
     press(host, 'Update password');
     await settle(fixture);
     expect(api.resetPassword).toHaveBeenLastCalledWith(
@@ -191,7 +190,6 @@ describe('ResetPassword', () => {
     });
 
     fill(host, 'New password', 'correct-horse-battery');
-    fill(host, 'Confirm new password', 'correct-horse-battery');
     await settle(fixture);
     press(host, 'Update password');
     await settle(fixture);
@@ -200,8 +198,8 @@ describe('ResetPassword', () => {
   });
 
   /**
-   * The failed exchange empties both fields, which are required. A refused submit earlier in the
-   * visit must not make that emptiness outrank the server's answer in the one summary region.
+   * A refused submit earlier in the visit must not make its reasons outrank the server's answer in the one
+   * summary region.
    */
   it('keeps the server’s answer in view after an earlier refused submit', async () => {
     const { fixture, host } = await render(VALID_LINK, {
@@ -217,7 +215,6 @@ describe('ResetPassword', () => {
     expect(query(host, '[role="alert"]').textContent).toContain("can't be updated yet");
 
     fill(host, 'New password', 'correct-horse-battery');
-    fill(host, 'Confirm new password', 'correct-horse-battery');
     await settle(fixture);
     press(host, 'Update password');
     await settle(fixture);

@@ -65,6 +65,15 @@
         }
       } @else if (error()) {
         <span>{{ error() }}</span>
+        @if (wrongPassword()) {
+          <!-- A new sign-up has no password until its link is opened (T2a1, CX07b). -->
+          <span data-just-signed-up i18n
+            >Just signed up? Open the link we emailed you to choose your password.</span
+          >
+          <span class="auth-next">
+            <a class="auth-link" routerLink="/auth/confirmation-link" i18n>Send it again</a>
+          </span>
+        }
       }
     </p>
 

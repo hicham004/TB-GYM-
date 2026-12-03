@@ -288,7 +288,7 @@ public static class IdentityEndpoints
         var check = token is null ? null : await confirmation.CheckAsync(request.UserId, token, cancellationToken);
         return check is null
             ? InvalidConfirmationLink()
-            : Results.Ok(new ConfirmEmailCheckResponse(check.PasswordNeeded, check.Documents));
+            : Results.Ok(new ConfirmEmailCheckResponse(check.PasswordNeeded, check.Documents, check.Email));
     }
 
     private static async Task<IResult> ConfirmEmailAsync(
@@ -671,7 +671,14 @@ public sealed record ConfirmEmailCheckRequest(Guid UserId, string Code);
 
 /// <param name="PasswordNeeded">Whether confirming this link asks for a password, chosen on the page.</param>
 /// <param name="Documents">The documents in force the person accepts by confirming; empty when none.</param>
-public sealed record ConfirmEmailCheckResponse(bool PasswordNeeded, IReadOnlyList<LegalDocumentToAccept> Documents);
+/// <param name="Email">
+/// The account's address, for a link that checks out alone (CX07b): the page names it and a password manager saves it
+/// with the new password. A wrong, spent or unknown link answers 400 and names nobody.
+/// </param>
+public sealed record ConfirmEmailCheckResponse(
+    bool PasswordNeeded,
+    IReadOnlyList<LegalDocumentToAccept> Documents,
+    string Email);
 
 public sealed record ForgotPasswordRequest(string Email);
 

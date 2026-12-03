@@ -71,6 +71,11 @@ export class SignIn implements OnInit {
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly needsConfirmation = signal(false);
+  /**
+   * The last refusal was a wrong email or password (401): someone who has just signed up has no password until they
+   * open their link (T2a1), so the page says so under it (CX07b). Never under a lock or a failed connection.
+   */
+  protected readonly wrongPassword = signal(false);
   /** The email a sign-in was refused for because it is not confirmed yet: "Send the link again" names it. */
   protected readonly unconfirmedEmail = signal<string | null>(null);
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -117,6 +122,7 @@ export class SignIn implements OnInit {
     this.attempt.reset();
     this.submitting.set(true);
     this.error.set(null);
+    this.wrongPassword.set(false);
     const value = this.form.getRawValue();
     // The same unconfirmed email again keeps its "Send the link again", with its answer and its rest.
     if (value.email !== this.unconfirmedEmail()) this.needsConfirmation.set(false);
@@ -128,6 +134,7 @@ export class SignIn implements OnInit {
       const code = error instanceof HttpErrorResponse ? error.error?.code : null;
       this.needsConfirmation.set(code === 'email_not_confirmed');
       this.unconfirmedEmail.set(code === 'email_not_confirmed' ? value.email : null);
+      this.wrongPassword.set(isWrongPassword(error));
       this.error.set(signInFailure(error));
     } finally {
       this.submitting.set(false);
@@ -154,6 +161,18 @@ function typedBeforeTheApp(document: Document): {
   };
 }
 
+/** A 401 for the email and password typed: not a lock, which answers 429, nor a connection that failed. */
+function isWrongPassword(error: unknown): boolean {
+  const code = error instanceof HttpErrorResponse ? error.error?.code : null;
+  return (
+    error instanceof HttpErrorResponse &&
+    error.status === 401 &&
+    code !== 'email_not_confirmed' &&
+    code !== 'account_locked' &&
+    code !== 'too_many_attempts'
+  );
+}
+
 /**
  * What a refused sign-in says (audit AUTH-2, AUTH-15). Only a 401 means a wrong email or password; a
  * locked account and a busy network say when to try again, and a failure that never reached the
@@ -166,7 +185,5 @@ function signInFailure(error: unknown): string {
   if (code === 'account_locked' || code === 'too_many_attempts') {
     return apiErrorMessage(error, unreachable);
   }
-  return error instanceof HttpErrorResponse && error.status === 401
-    ? $localize`Email or password is incorrect.`
-    : unreachable;
+  return isWrongPassword(error) ? $localize`Email or password is incorrect.` : unreachable;
 }

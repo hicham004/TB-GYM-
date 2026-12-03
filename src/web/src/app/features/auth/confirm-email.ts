@@ -27,7 +27,7 @@ import { PasswordReveal } from '../../ui/password-reveal';
 import { LegalAcceptance } from '../legal/legal-acceptance';
 import { LEGAL_ACCEPTANCE_REQUIRED, LegalChoices, toLegalToAccept } from '../legal/legal.models';
 import { AuthFrame } from './auth-frame';
-import { newPasswordReasons, requiredReason } from './auth-reasons';
+import { newPasswordReasons, passwordRefusals } from './auth-reasons';
 import { ConfirmEmailApi } from './confirm-email-api';
 import { ConfirmationLinkResend } from './confirmation-link-resend';
 
@@ -37,6 +37,8 @@ import { ConfirmationLinkResend } from './confirmation-link-resend';
  */
 const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SPENT_LINK = 'invalid_or_expired_token';
+/** A link the server refused, or one it could never read: in the page's words, not as an error (CX07b). */
+const USED_OR_OLD = $localize`This link was already used, or it’s more than a day old.`;
 
 /**
  * `/auth/confirm-email` (trainee fix plan T2b, on T2a's API). Opening the link confirms nothing (E21): a mail
@@ -44,7 +46,8 @@ const SPENT_LINK = 'invalid_or_expired_token';
  * nothing, then waits for the person. Every account still unconfirmed, a trainee's sign-up or a coach's registration
  * (T2c), chooses its password here, with the documents in force, and is signed in and taken to Today (a coach's
  * Today for a new owner); a link that asks no password, of an account already confirmed, confirms with one tap and
- * goes on to sign in.
+ * goes on to sign in. The page names the account the link is for, so a password manager saves the pair, and asks the
+ * password once, with its eye (CX07b, the coachless plan's default 13). A used link leads with Sign in.
  */
 @Component({
   selector: 'app-confirm-email',
@@ -93,6 +96,8 @@ export class ConfirmEmail implements OnInit {
   protected readonly submitting = signal(false);
   /** Whether this link asks for a password: an account a sign-up made has none until it is chosen here. */
   protected readonly passwordNeeded = signal(false);
+  /** The account's address, which the check answers for a link that checks out alone (CX07b). */
+  protected readonly email = signal('');
   protected readonly error = signal<string | null>(null);
   /** The server's own words for a refused password (the rule, T2a2), kept under the field until it changes. */
   protected readonly serverPassword = signal<readonly string[]>([]);
@@ -105,7 +110,6 @@ export class ConfirmEmail implements OnInit {
   );
   protected readonly form = this.formBuilder.nonNullable.group({
     password: ['', [Validators.required, Validators.minLength(12)]],
-    confirmPassword: ['', Validators.required],
   });
 
   constructor() {
@@ -130,7 +134,7 @@ export class ConfirmEmail implements OnInit {
       return;
     }
     if (!ACCOUNT_ID.test(this.userId)) {
-      this.spent($localize`This confirmation link is invalid or expired.`);
+      this.spent(USED_OR_OLD);
       await this.scrubber.scrub(this.route);
       return;
     }
@@ -143,6 +147,7 @@ export class ConfirmEmail implements OnInit {
       const check = await firstValueFrom(this.read((answer) => answer));
       if (this.destroyRef.destroyed) return;
       this.passwordNeeded.set(check.passwordNeeded);
+      this.email.set(check.email ?? '');
       this.legal.documents.set(check.documents.map(toLegalToAccept));
       this.error.set(null);
       this.state.set('ready');
@@ -150,10 +155,10 @@ export class ConfirmEmail implements OnInit {
     } catch (error) {
       if (this.destroyRef.destroyed) return;
       if (refusedCode(error) === SPENT_LINK) {
-        this.spent(
-          apiErrorMessage(error, $localize`This confirmation link is invalid or expired.`),
-        );
-        if (retried) this.focus(this.notice);
+        this.spent(USED_OR_OLD);
+        // The notice is a status, not an alert (CX07b), and a region drawn already filled is not read out: the focus
+        // brings it to a screen reader, as it does after a refused confirmation.
+        this.focus(this.notice);
         // A refused link is the one somebody is most likely to copy out of the bar for support.
         await this.scrubber.scrub(this.route);
         return;
@@ -174,22 +179,13 @@ export class ConfirmEmail implements OnInit {
     return this.passwordNeeded() ? newPasswordReasons(this.form.controls.password) : [];
   }
 
-  protected confirmPasswordReasons(): string[] {
-    return this.passwordNeeded()
-      ? requiredReason(
-          this.form.controls.confirmPassword,
-          $localize`Enter the same password again.`,
-        )
-      : [];
-  }
-
   protected formReasons(): string[] {
-    return [...this.passwordReasons(), ...this.confirmPasswordReasons(), ...this.legal.missing()];
+    return [...this.passwordReasons(), ...this.legal.missing()];
   }
 
   /**
-   * The password field's messages: the server's words for the last one sent while they stand (the field is emptied
-   * with them, so its own "at least 12" would say something untrue), else the page's own once earned.
+   * The password field's messages: the server's words for the one it refused, which stays in the box, until the box
+   * changes (CX07b); else the page's own once earned.
    */
   protected passwordShown(messages: readonly string[]): readonly string[] | null {
     if (this.serverPassword().length > 0) return this.serverPassword();
@@ -206,12 +202,6 @@ export class ConfirmEmail implements OnInit {
     }
 
     const value = this.form.getRawValue();
-    if (this.passwordNeeded() && value.password !== value.confirmPassword) {
-      this.error.set($localize`Passwords do not match.`);
-      this.focus(this.summary);
-      return;
-    }
-
     this.attempt.reset();
     this.submitting.set(true);
     this.error.set(null);
@@ -264,7 +254,7 @@ export class ConfirmEmail implements OnInit {
   private async refused(error: unknown): Promise<void> {
     const code = refusedCode(error);
     if (code === SPENT_LINK) {
-      this.spent(apiErrorMessage(error, $localize`This confirmation link is invalid or expired.`));
+      this.spent(USED_OR_OLD);
       this.focus(this.notice);
       return;
     }
@@ -275,10 +265,9 @@ export class ConfirmEmail implements OnInit {
       return;
     }
 
+    // A refused password stays in its box, with the rule's words under it until it changes (CX07b).
     const password = passwordRefusals(error);
     if (password.length > 0) {
-      this.form.controls.password.reset('');
-      this.form.controls.confirmPassword.reset('');
       this.serverPassword.set(password);
       this.error.set(password.join(' '));
       this.focus(this.summary);
@@ -313,17 +302,4 @@ function refusedCode(error: unknown): string | null {
   if (!(error instanceof HttpErrorResponse)) return null;
   const code = (error.error as { code?: unknown } | null)?.code;
   return typeof code === 'string' ? code : null;
-}
-
-/** The rule's words for a password the server refused (400 `errors.password`). */
-function passwordRefusals(error: unknown): string[] {
-  if (!(error instanceof HttpErrorResponse) || error.status !== 400) return [];
-  const errors = (error.error as { errors?: Record<string, unknown> } | null)?.errors;
-  const entry = errors
-    ? Object.entries(errors).find(([key]) => key.toLowerCase() === 'password')
-    : null;
-  const messages = entry?.[1];
-  return Array.isArray(messages)
-    ? messages.filter((message): message is string => typeof message === 'string' && message !== '')
-    : [];
 }

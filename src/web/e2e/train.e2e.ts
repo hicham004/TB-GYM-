@@ -679,20 +679,21 @@ for (const width of [390, 1440]) {
 
     await page.getByRole('button', { name: 'Email me the link' }).click();
 
+    // The answer is the page's heading now, and takes the focus (CX07b).
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveText('Check your email.');
+    await expect(heading).toBeFocused();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
+    // One screen whatever the server did (T2b): it answers every address alike, and a link went to each.
     const answer = page.locator('[data-registered]');
-    await expect(answer.getByRole('heading', { name: 'Check your email' })).toBeFocused();
-    // One screen whatever the server did (T2b): it answers every address alike.
-    await expect(answer).toContainText('We sent a message to nour@example.test.');
-    await expect(answer).toContainText(
-      'No email after a few minutes? You may already have an account: sign in, or send the link again.',
-    );
-    expect(await target(answer.getByRole('link', { name: 'Return to sign in' }))).toEqual({
-      path: '/auth/sign-in',
-      returnUrl: '/train/sign-up',
-    });
-    await expect(answer.getByRole('link', { name: 'Open development confirmation' })).toHaveCount(
-      0,
-    );
+    await expect(answer.locator('[role="status"] > p')).toHaveText([
+      'We sent a link to nour@example.test. It works once, for one day.',
+      'Not there after a minute? Look in Spam or Promotions.',
+    ]);
+    // A newcomer has no password yet, so nothing leads to a sign-in that cannot work.
+    await expect(answer.getByRole('link')).toHaveCount(0);
+    // A reload keeps the answer, and the address never enters the page's own.
+    await expect(page).toHaveURL(/\/train\/sign-up\?sent=1$/);
     await expect(page.locator('form')).toHaveCount(0);
     expect(record.sent).toEqual([
       {
@@ -708,17 +709,32 @@ for (const width of [390, 1440]) {
     // A fresh security token first: a mock accepts any, so the order is what is pinned.
     expect(record.order).toEqual(['token', 'sign-up']);
 
-    // The link never came, or ran out (T1b): one tap asks for another, for the address just used.
-    const resend = answer.getByRole('button', { name: 'Send the link again' });
+    // The link never came, or ran out (T1b): the form's own link went just now, so Send it again rests two
+    // minutes with the time left on itself, then one tap asks for another, for the address just used.
+    const resend = answer.getByRole('button', { name: 'Send it again' });
+    await expect(resend).toBeDisabled();
+    await expect(resend).toHaveText(/^Send it again\s+in [12]:\d\d$/);
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath(`train-sent-${width}.png`) });
+    // The page's time is held at NOW (asVisitor): two minutes on, the rest is over (CX07b).
+    await page.clock.setFixedTime(new Date(Date.parse(NOW) + 120_000));
+    await expect(resend).toHaveText('Send it again');
     await resend.click();
     const line = answer.locator('app-confirmation-link-resend [role="status"]');
     await expect(line).toHaveText(LINK_ASKED);
     await expect(line).toBeFocused();
     await expect(resend).toBeDisabled();
     expect(record.resent).toEqual([{ email: 'nour@example.test', userId: null }]);
+
+    // A wrong address goes back to the form with everything typed kept.
+    await answer.getByRole('button', { name: 'Fix it' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
+    await expect(page.getByLabel('Email')).toHaveValue('nour@example.test');
+    await expect(page.getByLabel('Email')).toBeFocused();
+    await expect(page).toHaveURL(/\/train\/sign-up$/);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
-    await page.screenshot({ path: test.info().outputPath(`train-sent-${width}.png`) });
   });
 }
 
@@ -759,10 +775,9 @@ test.describe('a refused sign-up', () => {
     await page.getByRole('button', { name: 'Email me the link' }).click();
 
     // An address that has an account is answered as any other (T2b): the page cannot tell, and says so.
-    const answer = page.locator('[data-registered]');
-    await expect(answer.getByRole('heading', { name: 'Check your email' })).toBeFocused();
-    await expect(answer).toContainText(
-      'You may already have an account: sign in, or send the link again.',
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await expect(page.locator('[data-registered] [role="status"] > p').first()).toHaveText(
+      'We sent a link to nour@example.test. It works once, for one day.',
     );
     expect(record.sent).toHaveLength(2);
     expect(record.sent[1]).toMatchObject({ birthDate: '1995-05-14', email: 'nour@example.test' });
@@ -1040,7 +1055,11 @@ for (const width of [390, 1440]) {
         'GET /api/auth/register/trainee': (route) => json(route, 200, openStatus()),
         'POST /api/auth/confirm-email/check': (route) => {
           checks.push(route.request().postDataJSON());
-          return json(route, 200, { passwordNeeded: true, documents: [CONSUMER_TERMS] });
+          return json(route, 200, {
+            passwordNeeded: true,
+            documents: [CONSUMER_TERMS],
+            email: NOUR.email,
+          });
         },
         'POST /api/auth/confirm-email': (route) => {
           sent.push(route.request().postDataJSON());
@@ -1053,9 +1072,12 @@ for (const width of [390, 1440]) {
     await open(page, `/auth/confirm-email?userId=${LINK.userId}&code=${LINK.code}`, width);
 
     // Opening the link only reads it (E21): nothing is confirmed and no place is taken.
+    // The page names whose password is chosen (CX07b), and a password manager saves the pair.
     await expect(page.locator('.auth-lead')).toHaveText(
-      'Choose a password to finish. You’ll use it to sign in.',
+      `Choose a password for ${NOUR.email}. You’ll use it to sign in.`,
     );
+    await expect(page.locator('input[autocomplete="username"]')).toHaveValue(NOUR.email);
+    await expect(page.locator('input[type="password"]')).toHaveCount(1);
     expect(checks).toEqual([LINK]);
     expect(sent).toEqual([]);
     const password = page.getByLabel('Password', { exact: true });
@@ -1074,12 +1096,11 @@ for (const width of [390, 1440]) {
     });
 
     await password.fill(CHOSEN);
-    await page.getByLabel('Confirm password').fill(CHOSEN);
     await page
       .getByLabel('Placeholder sentence for the Consumer terms, not legal wording.')
       .check();
     // Enter in the password field sends the form (T2b).
-    await page.getByLabel('Confirm password').press('Enter');
+    await password.press('Enter');
 
     await expectTodayInTheHouse(page, asked);
     expect(sent).toEqual([{ ...LINK, password: CHOSEN, legalDocumentIds: ['consumer-1'] }]);
@@ -1090,13 +1111,13 @@ for (const width of [390, 1440]) {
 test.describe('the emailed link, refused', () => {
   test.use({ allowedConsoleErrors: { patterns: [/status of 400/] } });
 
-  test('a password the rule refuses is said under the field in its words, and both fields empty', async ({
+  test('a password the rule refuses stays in the box with its words under it until it changes', async ({
     page,
   }) => {
     await page.clock.setFixedTime(new Date(NOW));
     await mockSignedOut(page, {
       'POST /api/auth/confirm-email/check': (route) =>
-        json(route, 200, { passwordNeeded: true, documents: [] }),
+        json(route, 200, { passwordNeeded: true, documents: [], email: 'nour@example.test' }),
       'POST /api/auth/confirm-email': (route) =>
         json(route, 400, {
           title: 'One or more validation errors occurred.',
@@ -1107,19 +1128,23 @@ test.describe('the emailed link, refused', () => {
         }),
     });
     await open(page, `/auth/confirm-email?userId=${LINK.userId}&code=${LINK.code}`);
-    await page.getByLabel('Password', { exact: true }).fill('passwordpassword');
-    await page.getByLabel('Confirm password').fill('passwordpassword');
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('passwordpassword');
     await page.getByRole('button', { name: 'Confirm and sign in' }).click();
 
     const words = 'This password is too common and easy to guess. Try a few words together.';
     await expect(page.locator('#confirm-email-summary')).toHaveText(words);
     await expect(page.locator('#confirm-email-summary')).toBeFocused();
-    await expect(page.getByLabel('Password', { exact: true })).toHaveAccessibleDescription(words);
-    await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
-    await expect(page.getByLabel('Confirm password')).toHaveValue('');
+    await expect(password).toHaveAccessibleDescription(words);
+    // Kept (CX07b): the reveal shows what was refused, and one change makes a better one.
+    await expect(password).toHaveValue('passwordpassword');
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath('confirm-password-refused-390.png') });
+
+    await password.press('End');
+    await password.pressSequentially(' at dawn');
+    await expect(password).not.toHaveAccessibleDescription(words);
   });
 });
 
@@ -1261,9 +1286,7 @@ test('a visitor at 390px types an Arabic name and an Arabic-Indic date straight 
   await expect(page.getByRole('button', { name: 'Email me the link', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
 
-  await expect(
-    page.locator('[data-registered]').getByRole('heading', { name: 'Check your email' }),
-  ).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your email.' })).toBeFocused();
   expect(record.sent).toEqual([
     {
       firstName: ARABIC_NAME.first,

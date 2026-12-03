@@ -110,7 +110,7 @@ function inTurn<T>(...answers: (() => Observable<T>)[]): () => Observable<T> {
 interface Visit {
   /** Each status read; sign-up is open unless a test says otherwise. */
   readonly status?: () => Observable<TrainSignUp>;
-  readonly register?: () => Observable<TraineeRegistrationResponse>;
+  readonly register?: (request: RegisterTraineeRequest) => Observable<TraineeRegistrationResponse>;
   /** The documents in force; none is published unless a test says so. */
   readonly toAccept?: () => Observable<LegalToAccept[]>;
   readonly refresh?: () => Promise<void>;
@@ -120,6 +120,8 @@ interface Visit {
   /** The memberships before the sign-up, and what reading them again gives after it. */
   readonly memberships?: TenantMembership[];
   readonly after?: TenantMembership[] | 'fails';
+  /** The address the page opens at, such as `/?sent=1` after a reload of Check your email (CX07b). */
+  readonly url?: string;
 }
 
 const confirmationLinks = vi.fn(() =>
@@ -173,6 +175,7 @@ async function render(visit: Visit = {}) {
     ],
   }).compileComponents();
 
+  if (visit.url) await TestBed.inject(Router).navigateByUrl(visit.url);
   const fixture = TestBed.createComponent(TrainSignUpPage);
   await settle(fixture);
   return {
@@ -882,51 +885,192 @@ describe('TrainSignUpPage', () => {
   });
 
   describe('the answer', () => {
-    it('replaces the form with Check your email once the account waits for its link', async () => {
-      const { fixture, host } = await render();
+    it('replaces the form with Check your email once the account waits for its link (CX07b)', async () => {
+      const { fixture, host, router } = await render();
       await fillVisitor(fixture, host);
+      const navigate = vi.spyOn(router, 'navigate');
 
       press(host, VISITOR_BUTTON);
       await settle(fixture);
+      // ?sent=1 replaces the history entry, so Back still leaves the page as before the form was sent.
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { sent: '1' }, replaceUrl: true }),
+      );
 
       const answer = query(host, '[data-registered]');
-      expect(answer.querySelector('h2')?.closest('[role="status"]')).not.toBeNull();
+      // The answer is the page's heading now, and takes the focus; no second heading under it.
+      const heading = query(host, 'h1');
+      expect(textOf(heading)).toBe('Check your email.');
+      expect(heading.querySelector('em')?.textContent).toBe('email.');
+      expect(document.activeElement).toBe(heading);
+      expect(host.querySelector('h2')).toBeNull();
       // The resend's own status line is not inside the answer's region (T1b).
       expect(
         answer
           .querySelector('app-confirmation-link-resend')
           ?.parentElement?.closest('[role="status"]'),
       ).toBeNull();
-      expect(textOf(answer.querySelector('h2'))).toBe('Check your email');
-      // One screen whatever the server did (T2b): it answers every address alike.
+      // One screen whatever the server did (T2b): it answers every address alike, and a link went to each.
       expect(
         Array.from(answer.querySelectorAll('[role="status"] > *')).map((line) => textOf(line)),
       ).toEqual([
-        'Check your email',
-        'We sent a message to nour@example.test.',
-        'No email after a few minutes? You may already have an account: sign in, or send the link again.',
+        'We sent a link to nour@example.test. It works once, for one day.',
+        'Not there after a minute? Look in Spam or Promotions.',
       ]);
-      // Signing in brings the person back to the form, to sign up with the account they have.
-      expect(links(answer)).toEqual([
-        ['Return to sign in', '/auth/sign-in?returnUrl=%2Ftrain%2Fsign-up'],
+      expect(answer.querySelector('[role="status"] bdi')?.textContent).toBe('nour@example.test');
+      // The line's two parts sit apart by the line's own gap, not by a space in the text.
+      expect(Array.from(query(answer, '[data-fix]').children).map(textOf)).toEqual([
+        'Wrong address?',
+        'Fix it',
       ]);
+      // A newcomer has no password yet, so nothing leads to a sign-in that cannot work.
+      expect(links(answer)).toEqual([]);
+      expect(textOf(answer)).not.toContain('Return to sign in');
       expect(host.querySelector('form')).toBeNull();
-      expect(document.activeElement).toBe(answer.querySelector('h2'));
+      // The answer outlives a reload without the address: the history entry is replaced.
+      expect(router.url).toBe('/?sent=1');
+      expect(router.url).not.toContain('nour');
     });
 
-    it('sends the link again for the email signed up with, once asked (T1b)', async () => {
+    it('rests Send it again for two minutes from the form’s own link, then sends one for the email signed up with', async () => {
       confirmationLinks.mockClear();
       const { fixture, host } = await render();
       await fillVisitor(fixture, host);
+      vi.useFakeTimers({
+        toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      });
       press(host, VISITOR_BUTTON);
-      await settle(fixture);
+      await pass(fixture, 0);
 
-      press(query(host, '[data-registered]'), 'Send the link again');
-      await settle(fixture);
+      const resend = () =>
+        query<HTMLButtonElement>(host, '[data-registered] app-confirmation-link-resend button');
+      expect(textOf(resend())).toBe('Send it again in 2:00');
+      expect(resend().disabled).toBe(true);
+      // A screen reader hears the button's name and that it is unavailable, not the clock each second.
+      expect(resend().querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('in 2:00');
 
+      await pass(fixture, 18_000);
+      expect(textOf(resend())).toBe('Send it again in 1:42');
+
+      await pass(fixture, 102_000);
+      expect(textOf(resend())).toBe('Send it again');
+      expect(resend().disabled).toBe(false);
+
+      press(query(host, '[data-registered]'), 'Send it again');
+      await pass(fixture, 0);
       expect(confirmationLinks).toHaveBeenCalledWith({ email: 'nour@example.test', userId: null });
       expect(textOf(query(host, '[data-registered] app-confirmation-link-resend'))).toContain(
         'If that account is still waiting to be confirmed, a new link is on its way. It works for one day.',
+      );
+      vi.useFakeTimers({ toFake: ['Date'] });
+    });
+
+    it('takes a wrong address back to the form with everything typed kept and the trap box emptied (CX07b)', async () => {
+      // The server's answer names the address it was given.
+      const { fixture, host, api, router } = await render({
+        register: (request) => of({ ...REGISTERED, email: request.email }),
+      });
+      await fillVisitor(fixture, host);
+      const trap = query<HTMLInputElement>(host, '#train-hollow');
+      trap.value = 'filled by something';
+      trap.dispatchEvent(new Event('input'));
+      press(host, VISITOR_BUTTON);
+      await settle(fixture);
+
+      press(query(host, '[data-fix]'), 'Fix it');
+      await settle(fixture);
+
+      expect(host.querySelector('[data-registered]')).toBeNull();
+      expect(textOf(query(host, 'h1'))).toBe('Create your account.');
+      expect(field(host, 'First name').value).toBe('Nour');
+      expect(field(host, 'Last name').value).toBe('Sample');
+      expect(field(host, 'Email').value).toBe('nour@example.test');
+      expect(query<HTMLInputElement>(host, 'input.day').value).toBe('27');
+      expect(query<HTMLInputElement>(host, 'input.year').value).toBe('1990');
+      expect(query<HTMLInputElement>(host, '#train-hollow').value).toBe('');
+      expect(document.activeElement).toBe(field(host, 'Email'));
+      expect(router.url).toBe('/');
+
+      fill(host, 'Email', 'nour@example.com');
+      await settle(fixture);
+      press(host, VISITOR_BUTTON);
+      await settle(fixture);
+      expect(api.register.mock.calls[1][0]).toStrictEqual({
+        ...VISITOR_BODY,
+        email: 'nour@example.com',
+        website: '',
+      });
+      expect(textOf(query(host, '[data-registered] [role="status"]'))).toContain(
+        'We sent a link to nour@example.com.',
+      );
+    });
+
+    it('still says a link was sent after a reload, naming no address, with an empty form behind Fix it (CX07b)', async () => {
+      const { fixture, host, router } = await render({ url: '/?sent=1' });
+
+      const answer = query(host, '[data-sent-earlier]');
+      expect(textOf(query(host, 'h1'))).toBe('Check your email.');
+      expect(Array.from(answer.querySelectorAll(':scope > div > p')).map(textOf)).toEqual([
+        'We sent you a link. It works once, for one day.',
+        'Not there after a minute? Look in Spam or Promotions.',
+      ]);
+      // The line's two parts sit apart by the line's own gap, not by a space in the text.
+      expect(Array.from(query(answer, '[data-fix]').children).map(textOf)).toEqual([
+        'Wrong address?',
+        'Fix it',
+      ]);
+      expect(Array.from(query(answer, '[data-resend-page]').children).map(textOf)).toEqual([
+        'Not there?',
+        'Send it again',
+      ]);
+      expect(links(answer)).toEqual([['Send it again', '/auth/confirmation-link']]);
+      expect(answer.querySelector('app-confirmation-link-resend')).toBeNull();
+
+      const navigate = vi.spyOn(router, 'navigate');
+      press(answer, 'Fix it');
+      await settle(fixture);
+
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { sent: null }, replaceUrl: true }),
+      );
+      expect(host.querySelector('[data-registered]')).toBeNull();
+      expect(field(host, 'First name').value).toBe('');
+      expect(field(host, 'Email').value).toBe('');
+      expect(document.activeElement).toBe(field(host, 'First name'));
+      expect(router.url).toBe('/');
+    });
+
+    it('shows someone signed in their own form, whatever the address says was sent', async () => {
+      const { fixture, host, router } = await render({ url: '/?sent=1', user: MEMBER });
+
+      expect(host.querySelector('[data-registered]')).toBeNull();
+      expect(textOf(query(host, 'h1'))).toBe('Sign up to train.');
+      expect(textOf(submit(host))).toBe('Sign up');
+      // The flag goes, so a session that ends here later leaves a visitor's form, not a claim of a link sent.
+      await settle(fixture);
+      expect(router.url).toBe('/');
+    });
+
+    it('still says a link was sent after a reload whose read fails, and Fix it leads to the read again (CX07b)', async () => {
+      const { fixture, host, router } = await render({
+        url: '/?sent=1',
+        status: () => throwError(() => new HttpErrorResponse({ status: 0 })),
+      });
+
+      expect(textOf(query(host, 'h1'))).toBe('Check your email.');
+      expect(textOf(query(host, '[data-sent-earlier] p'))).toBe(
+        'We sent you a link. It works once, for one day.',
+      );
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+
+      press(query(host, '[data-sent-earlier]'), 'Fix it');
+      await settle(fixture);
+      expect(router.url).toBe('/');
+      expect(textOf(query(host, 'h1'))).toBe('Create your account.');
+      expect(textOf(query(host, '[role="alert"]'))).toBe(
+        'This page couldn’t load. Check your connection and try again.',
       );
     });
 
@@ -966,7 +1110,6 @@ describe('TrainSignUpPage', () => {
 
       expect(links(query(host, '[data-registered]'))).toEqual([
         ['Open development confirmation', link],
-        ['Return to sign in', '/auth/sign-in?returnUrl=%2Ftrain%2Fsign-up'],
       ]);
     });
 
@@ -1433,7 +1576,10 @@ describe('TrainSignUpPage', () => {
       expect(api.register.mock.calls[1][0]).toStrictEqual(VISITOR_BODY);
 
       await realTimeouts(fixture);
-      expect(textOf(query(host, '[data-registered] h2'))).toBe('Check your email');
+      expect(textOf(query(host, '[data-registered] [role="status"] p'))).toBe(
+        'We sent a link to nour@example.test. It works once, for one day.',
+      );
+      expect(textOf(query(host, 'h1'))).toBe('Check your email.');
     });
 
     it('sends again at once when the form was open longer than that', async () => {

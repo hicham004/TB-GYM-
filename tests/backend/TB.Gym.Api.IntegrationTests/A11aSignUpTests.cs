@@ -153,13 +153,22 @@ public sealed class A11aSignUpTests
             Assert.AreEqual("This confirmation link has expired or was already used.", answer.RootElement.GetProperty("message").GetString());
         }
 
-        // A coach's real link asks for a password (T2c: the form took none) and, with nothing published, no document.
+        // A spent link (confirming chose the password, which rotated the stamp) reads the same, and no refusal names an
+        // address (CX07b): only a link that checks out does.
+        var spentLink = await CheckAsync(visitor, confirmed.UserId, confirmed.Code);
+        Assert.AreEqual(HttpStatusCode.BadRequest, spentLink.StatusCode);
+        Assert.AreEqual(answers[0], await spentLink.Content.ReadAsStringAsync());
+        Assert.IsFalse(answers.Any(body => body.Contains('@', StringComparison.Ordinal)), string.Join(Environment.NewLine, answers));
+
+        // A coach's real link asks for a password (T2c: the form took none) and, with nothing published, no document,
+        // and names its account (CX07b), so the page says whose password is chosen. The bad codes above spent nothing.
         var read = await CheckAsync(visitor, waiting.UserId, waiting.Code);
         Assert.AreEqual(HttpStatusCode.OK, read.StatusCode);
         using (var check = JsonDocument.Parse(await read.Content.ReadAsStringAsync()))
         {
             Assert.IsTrue(check.RootElement.GetProperty("passwordNeeded").GetBoolean());
             Assert.AreEqual(0, check.RootElement.GetProperty("documents").GetArrayLength());
+            Assert.AreEqual("a11a-confirm-waiting@example.test", check.RootElement.GetProperty("email").GetString());
         }
 
         // Without a password it is refused, nothing is spent and nobody is signed in.

@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -21,8 +22,12 @@ import { Button, ButtonLink } from '../../ui/button';
 import { Control, Field } from '../../ui/field';
 import { PasswordReveal } from '../../ui/password-reveal';
 import { AuthFrame } from './auth-frame';
-import { newPasswordReasons, requiredReason } from './auth-reasons';
+import { newPasswordReasons, passwordRefusals } from './auth-reasons';
 
+/**
+ * `/auth/reset-password`: a new password, asked once with its eye (CX07b, the coachless plan's default 13). A password
+ * the server refuses stays in the box, with the rule's words under it until it changes; a spent link replaces the form.
+ */
 @Component({
   selector: 'app-reset-password',
   imports: [
@@ -53,6 +58,8 @@ export class ResetPassword implements OnInit {
   protected readonly submitting = signal(false);
   protected readonly complete = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The server's own words for a refused password (the rule, T2a2), kept under the field until it changes. */
+  protected readonly serverPassword = signal<readonly string[]>([]);
   /**
    * The server said the link is spent or replaced (audit AUTH-7). The form could never succeed
    * again, so the page offers a new link in its place instead of leaving a dead form.
@@ -69,8 +76,17 @@ export class ResetPassword implements OnInit {
   protected readonly validLink = Boolean(this.userId) && Boolean(this.code);
   protected readonly form = this.formBuilder.nonNullable.group({
     password: ['', [Validators.required, Validators.minLength(12)]],
-    confirmPassword: ['', Validators.required],
   });
+
+  constructor() {
+    // A new password takes the server's refusal away, under the field and in the summary (V11).
+    this.form.controls.password.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      const refused = this.serverPassword();
+      if (refused.length === 0) return;
+      this.serverPassword.set([]);
+      if (this.error() === refused.join(' ')) this.error.set(null);
+    });
+  }
 
   ngOnInit(): void {
     if (!this.validLink && (this.userId || this.code)) {
@@ -82,15 +98,14 @@ export class ResetPassword implements OnInit {
     return newPasswordReasons(this.form.controls.password);
   }
 
-  protected confirmPasswordReasons(): string[] {
-    return requiredReason(
-      this.form.controls.confirmPassword,
-      $localize`Enter the same password again.`,
-    );
+  protected formReasons(): string[] {
+    return this.passwordReasons();
   }
 
-  protected formReasons(): string[] {
-    return [...this.passwordReasons(), ...this.confirmPasswordReasons()];
+  /** The server's words for the password it refused while they stand, else the page's own once earned. */
+  protected passwordShown(messages: readonly string[]): readonly string[] | null {
+    if (this.serverPassword().length > 0) return this.serverPassword();
+    return this.attempt.shows('password', messages) ? messages : null;
   }
 
   protected async submit(): Promise<void> {
@@ -102,24 +117,28 @@ export class ResetPassword implements OnInit {
     }
 
     const value = this.form.getRawValue();
-    if (value.password !== value.confirmPassword) {
-      this.error.set($localize`Passwords do not match.`);
-      this.summary()?.nativeElement.focus();
-      return;
-    }
-
     this.attempt.reset();
     this.submitting.set(true);
     this.error.set(null);
+    this.serverPassword.set([]);
     try {
       await this.csrf.refresh();
       await firstValueFrom(this.api.resetPassword(this.userId, this.code, value.password));
+      this.form.reset();
       this.complete.set(true);
     } catch (error) {
-      this.error.set(apiErrorMessage(error, $localize`Your password couldn’t be updated.`));
-      this.form.controls.password.reset('');
-      this.form.controls.confirmPassword.reset('');
+      // A refused password stays in its box, with the rule's words under it until it changes (CX07b); any other
+      // failure empties the box, as before.
+      const password = passwordRefusals(error);
+      this.serverPassword.set(password);
+      if (password.length === 0) this.form.controls.password.reset('');
+      this.error.set(
+        password.length > 0
+          ? password.join(' ')
+          : apiErrorMessage(error, $localize`Your password couldn’t be updated.`),
+      );
       if (error instanceof HttpErrorResponse && error.error?.code === 'invalid_or_expired_token') {
+        this.form.reset();
         this.linkSpent.set(true);
         // The form and its button are gone, so the sentence that replaces them takes focus.
         afterNextRender(() => this.spentNotice()?.nativeElement.focus(), {

@@ -44,7 +44,13 @@
       @if (sender.sending()) {
         <span i18n>Sending…</span>
       } @else {
-        <span i18n>Send the link again</span>
+        <!-- The clock while it rests (CX07b), hidden from screen readers as the resend's is. -->
+        <span
+          ><ng-container i18n>Send the link again</ng-container>&ngsp;
+          @if (sender.clock(); as left) {
+            <span class="auth-clock" aria-hidden="true">{{ left }}</span>
+          }
+        </span>
       }
     </button>
 

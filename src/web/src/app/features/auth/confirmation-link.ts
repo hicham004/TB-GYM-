@@ -11,7 +11,7 @@ import { ConfirmationLinkSender } from './confirmation-link-sender';
 /**
  * `/auth/confirmation-link` (trainee fix plan T1b): one email field, as Forgot password has, to ask for a
  * new confirmation link. The answer is the same for every address and stays under the form, so a mistyped
- * address can be corrected; the button rests a minute after each answer.
+ * address can be corrected; the button rests two minutes after each answer, counting them down (CX07b).
  */
 @Component({
   selector: 'app-confirmation-link',

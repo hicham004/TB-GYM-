@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import type { AbstractControl, ValidationErrors } from '@angular/forms';
 
 /**
@@ -59,4 +60,19 @@ export function newPasswordReasons(control: AbstractControl): string[] {
     return [$localize`Use at least 12 characters. A few words together work well.`];
   }
   return [];
+}
+
+/**
+ * The rule's words for a new password the server refused (400): `errors.password` from the confirmation link,
+ * `errors.newPassword` and Identity's `errors.identity` from a reset and an invitation's new account. Empty for any
+ * other answer. A page keeps the refused password in its box and these words under it until it changes (CX07b).
+ */
+export function passwordRefusals(error: unknown): string[] {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 400) return [];
+  const errors = (error.error as { errors?: Record<string, unknown> } | null)?.errors;
+  if (!errors) return [];
+  return Object.entries(errors)
+    .filter(([key]) => ['password', 'newpassword', 'identity'].includes(key.toLowerCase()))
+    .flatMap(([, messages]) => (Array.isArray(messages) ? messages : []))
+    .filter((message): message is string => typeof message === 'string' && message !== '');
 }

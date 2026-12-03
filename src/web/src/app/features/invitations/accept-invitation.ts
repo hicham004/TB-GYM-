@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -25,7 +26,7 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { InvitationHandoff } from '../../core/security/invitation-handoff';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { AuthFrame } from '../auth/auth-frame';
-import { newPasswordReasons, requiredReason } from '../auth/auth-reasons';
+import { newPasswordReasons, passwordRefusals } from '../auth/auth-reasons';
 import { ConfirmationLinkResend } from '../auth/confirmation-link-resend';
 import { LegalAcceptance } from '../legal/legal-acceptance';
 import { LegalApi } from '../legal/legal-api';
@@ -91,6 +92,8 @@ export class AcceptInvitation implements OnInit {
   protected readonly recheck = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The server's own words for a refused new password (the rule), kept under the field until it changes (CX07b). */
+  protected readonly serverPassword = signal<readonly string[]>([]);
   /** Whether the load failed because the server said the link is gone, rather than transiently. */
   protected readonly spent = signal(false);
   protected readonly token = signal('');
@@ -109,11 +112,21 @@ export class AcceptInvitation implements OnInit {
   protected readonly legal = new LegalChoices(() =>
     this.legalApi.toAccept(this.invitation()?.kind === 'Coach' ? 'Coach' : 'Client'),
   );
+  /** A new account's password is asked once, with its eye (CX07b, the coachless plan's default 13). */
   protected readonly accountForm = this.formBuilder.nonNullable.group({
     displayName: ['', [Validators.required, Validators.maxLength(200)]],
     password: ['', [Validators.required, Validators.minLength(12)]],
-    confirmPassword: ['', Validators.required],
   });
+
+  constructor() {
+    // A new password takes the server's refusal away, under the field and in the summary (V11).
+    this.accountForm.controls.password.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      const refused = this.serverPassword();
+      if (refused.length === 0) return;
+      this.serverPassword.set([]);
+      if (this.error() === refused.join(' ')) this.error.set(null);
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     await this.auth.initialize();
@@ -191,20 +204,14 @@ export class AcceptInvitation implements OnInit {
     return newPasswordReasons(this.accountForm.controls.password);
   }
 
-  protected confirmPasswordReasons(): string[] {
-    return requiredReason(
-      this.accountForm.controls.confirmPassword,
-      $localize`Enter the same password again.`,
-    );
+  protected formReasons(): string[] {
+    return [...this.displayNameReasons(), ...this.passwordReasons(), ...this.legal.missing()];
   }
 
-  protected formReasons(): string[] {
-    return [
-      ...this.displayNameReasons(),
-      ...this.passwordReasons(),
-      ...this.confirmPasswordReasons(),
-      ...this.legal.missing(),
-    ];
+  /** The server's words for the password it refused while they stand, else the page's own once earned. */
+  protected passwordShown(messages: readonly string[]): readonly string[] | null {
+    if (this.serverPassword().length > 0) return this.serverPassword();
+    return this.attempt.shows('password', messages) ? messages : null;
   }
 
   protected async accept(): Promise<void> {
@@ -225,17 +232,10 @@ export class AcceptInvitation implements OnInit {
     }
 
     const value = this.accountForm.getRawValue();
-    if (createsAccount && value.password !== value.confirmPassword) {
-      this.error.set($localize`Passwords do not match.`);
-      this.clearCredentials();
-      this.attempt.reset();
-      this.summary()?.nativeElement.focus();
-      return;
-    }
-
     this.attempt.reset();
     this.submitting.set(true);
     this.error.set(null);
+    this.serverPassword.set([]);
     try {
       await this.csrf.refresh();
       const result = await firstValueFrom(
@@ -273,13 +273,23 @@ export class AcceptInvitation implements OnInit {
         this.error.set($localize`Sign out and use the account matching the invited email.`);
       } else if (code === LEGAL_ACCEPTANCE_REQUIRED) {
         // A document was published or replaced while the page was open: show the ones in force now.
-        // Only the boxes are asked again, so the passwords typed stay.
+        // Only the boxes are asked again, so the password typed stays.
         this.error.set(await this.legal.refused());
+        this.summary()?.nativeElement.focus();
+      } else if (createsAccount && passwordRefusals(error).length > 0) {
+        // A refused password stays in its box, with the rule's words under it until it changes (CX07b).
+        const refused = passwordRefusals(error);
+        this.serverPassword.set(refused);
+        this.error.set(refused.join(' '));
         this.summary()?.nativeElement.focus();
       } else {
         this.error.set(apiErrorMessage(error, $localize`The invitation could not be accepted.`));
       }
-      if (createsAccount && code !== LEGAL_ACCEPTANCE_REQUIRED) {
+      if (
+        createsAccount &&
+        code !== LEGAL_ACCEPTANCE_REQUIRED &&
+        this.serverPassword().length === 0
+      ) {
         this.clearCredentials();
       }
       if (error instanceof HttpErrorResponse && error.status === 410) {
@@ -361,6 +371,5 @@ export class AcceptInvitation implements OnInit {
 
   private clearCredentials(): void {
     this.accountForm.controls.password.reset('');
-    this.accountForm.controls.confirmPassword.reset('');
   }
 }

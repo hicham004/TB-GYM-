@@ -53,12 +53,12 @@ async function confirmedCoach(page: Page, prefix: string): Promise<string> {
   await page.goto(registered.body.developmentConfirmationUrl as string);
   // Opening the link confirms nothing (T2b): the coach chooses the password and the documents there (T2c),
   // once the page has read the link.
+  // The page names the address (CX07b), and asks for the password once.
   await expect(
-    page.getByText('Choose a password to finish. You’ll use it to sign in.'),
+    page.getByText(`Choose a password for ${email}. You’ll use it to sign in.`),
   ).toBeVisible();
   await acceptLegalDocuments(page);
   await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
-  await page.getByLabel('Confirm password').fill(NEW_PASSWORD);
   await page.getByRole('button', { name: 'Confirm and sign in' }).click();
   await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
   expect((await api(page, 'POST', '/api/auth/logout')).status).toBeLessThan(300);
@@ -83,7 +83,16 @@ test('a wrong password is answered in plain words', async ({ page }) => {
   const login = page.waitForResponse((response) => response.url().includes('/api/auth/login'));
   await page.getByRole('button', { name: 'Sign in' }).click();
   expect((await login).status()).toBe(401);
-  await expect(page.locator('#sign-in-summary')).toHaveText('Email or password is incorrect.');
+  await expect(page.locator('#sign-in-summary > span').first()).toHaveText(
+    'Email or password is incorrect.',
+  );
+  // A new sign-up has no password until its link is opened (CX07b): the way there, under every 401.
+  await expect(page.locator('[data-just-signed-up]')).toHaveText(
+    'Just signed up? Open the link we emailed you to choose your password.',
+  );
+  await expect(
+    page.locator('#sign-in-summary').getByRole('link', { name: 'Send it again' }),
+  ).toHaveAttribute('href', '/auth/confirmation-link');
   expect(page.url()).toContain('/auth/sign-in');
 });
 
@@ -107,12 +116,18 @@ test('forgot password answers the same for a known and an unknown address', asyn
   // No link is ever returned for recovery, in any environment (NOT-029).
   expect(known.body.developmentActionUrl).toBeNull();
 
-  // The screen says the same thing for either address.
+  // The screen says the same thing for either address, in its own words naming the one typed (CX07b).
   await page.goto('/auth/forgot-password');
-  await page.getByLabel('Email').fill(uniqueEmail('nobody'));
+  const typed = uniqueEmail('nobody');
+  await page.getByLabel('Email').fill(typed);
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByText('Check your email')).toBeVisible();
-  await expect(page.getByText(known.body.message)).toBeVisible();
+  await expect(page.locator('[data-recovery-answer]')).toHaveText(
+    `If there’s a TB Gym account for ${typed}, a link is on its way: to choose a new password, or to finish signing up if you haven’t yet. It works for one day.`,
+  );
+  await expect(
+    page.getByText('Not there after a minute? Look in Spam or Promotions.'),
+  ).toBeVisible();
 });
 
 test('a bad reset token fails safely and offers a new link instead of a dead form', async ({
@@ -123,7 +138,6 @@ test('a bad reset token fails safely and offers a new link instead of a dead for
   );
   const password = 'Live-Reset-2026!';
   await page.getByLabel('New password', { exact: true }).fill(password);
-  await page.getByLabel('Confirm new password').fill(password);
   const reset = page.waitForResponse((response) =>
     response.url().includes('/api/auth/reset-password'),
   );
@@ -150,7 +164,9 @@ test('a locked account is told it is locked, even when the password is right', a
 
   for (let attempt = 1; attempt <= 4; attempt++) {
     expect(await submitSignIn(page, email, 'Not-The-Password-2026!')).toBe(401);
-    await expect(page.locator('#sign-in-summary')).toHaveText('Email or password is incorrect.');
+    await expect(page.locator('#sign-in-summary > span').first()).toHaveText(
+      'Email or password is incorrect.',
+    );
   }
 
   // The fifth wrong password locks the account for fifteen minutes, and the screen says so.
@@ -158,6 +174,8 @@ test('a locked account is told it is locked, even when the password is right', a
   await expect(page.locator('#sign-in-summary')).toHaveText(
     'This account is locked after too many wrong passwords. Try again in 15 minutes.',
   );
+  // A lock is no wrong password: nothing about a new sign-up under it (CX07b).
+  await expect(page.locator('[data-just-signed-up]')).toHaveCount(0);
 
   // The right password is not called wrong while the lock lasts.
   expect(await submitSignIn(page, email, NEW_PASSWORD)).toBe(429);

@@ -184,6 +184,8 @@ describe('SignIn', () => {
     expect(
       host.querySelector('app-confirmation-link-resend [role="status"]')?.textContent,
     ).toContain('a new link is on its way');
+    // Not a wrong password: the line for a new sign-up is not said (CX07b).
+    expect(host.querySelector('[data-just-signed-up]')).toBeNull();
   });
 
   it('keeps the answer and the rest when the same unconfirmed email is refused again', async () => {
@@ -207,7 +209,11 @@ describe('SignIn', () => {
     await settle(fixture);
 
     expect(host.querySelector('app-confirmation-link-resend')).toBe(resend);
-    expect(button(host, 'Send the link again').disabled).toBe(true);
+    // Still resting, with its clock (CX07b).
+    expect(resend?.querySelector('button')?.disabled).toBe(true);
+    expect(resend?.querySelector('button [aria-hidden="true"]')?.textContent?.trim()).toMatch(
+      /^in [12]:\d\d$/,
+    );
     expect(resend?.querySelector('[role="status"]')?.textContent).toContain(
       'a new link is on its way',
     );
@@ -294,6 +300,47 @@ describe('SignIn', () => {
     // The button is released, so a second attempt is possible.
     expect(button(host, 'Sign in').disabled).toBe(false);
   });
+
+  /** A new sign-up has no password until its link is opened (T2a1), so a 401 says how to finish (CX07b). */
+  it('says under a wrong email or password how someone who just signed up chooses theirs', async () => {
+    const host = await refusedWith(
+      new HttpErrorResponse({
+        status: 401,
+        error: { code: 'invalid_credentials', message: 'Email or password is incorrect.' },
+      }),
+    );
+
+    const lines = Array.from(query(host, '#sign-in-summary').children).map((line) =>
+      (line.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual([
+      'Email or password is incorrect.',
+      'Just signed up? Open the link we emailed you to choose your password.',
+      'Send it again',
+    ]);
+    const link = query<HTMLAnchorElement>(host, '#sign-in-summary a');
+    expect(link.getAttribute('href')).toBe('/auth/confirmation-link');
+    // A page link, not the resend: the page asks for the address, as the note below does.
+    expect(host.querySelector('app-confirmation-link-resend')).toBeNull();
+  });
+
+  it('takes the line away once a sign-in is tried again', async () => {
+    const login = vi.fn(() => Promise.reject(new HttpErrorResponse({ status: 401 })));
+    const { fixture, host } = await render({ login });
+    fill(host, 'Email', 'coach@example.test');
+    fill(host, 'Password', 'wrong');
+    press(host, 'Sign in');
+    await settle(fixture);
+    expect(host.querySelector('[data-just-signed-up]')).not.toBeNull();
+
+    login.mockImplementation(() =>
+      Promise.reject(new HttpErrorResponse({ status: 429, error: { code: 'account_locked' } })),
+    );
+    press(host, 'Sign in');
+    await settle(fixture);
+
+    expect(host.querySelector('[data-just-signed-up]')).toBeNull();
+  });
   /** Sent here because the session ended under the open app (WEB-1): one sentence says so. */
   it('says why the person is here after their session ended, and goes back where they were', async () => {
     const { fixture, host, router } = await render(
@@ -351,6 +398,7 @@ describe('SignIn', () => {
     expect(query(host, '[role="alert"]').textContent?.trim()).toBe(
       'This account is locked after too many wrong passwords. Try again in 14 minutes.',
     );
+    expect(host.querySelector('[data-just-signed-up]')).toBeNull();
   });
 
   /** A gym's phones share one address behind its Wi-Fi; a busy one is not a wrong password (AUTH-15). */
@@ -366,6 +414,7 @@ describe('SignIn', () => {
     expect(query(host, '[role="alert"]').textContent?.trim()).toBe(
       'Too many attempts from this network. Try again in a minute.',
     );
+    expect(host.querySelector('[data-just-signed-up]')).toBeNull();
   });
 
   it('does not blame the password for a failure that never reached the password check', async () => {
@@ -374,6 +423,7 @@ describe('SignIn', () => {
     expect(query(host, '[role="alert"]').textContent?.trim()).toBe(
       'You couldn’t be signed in. Check your connection and try again.',
     );
+    expect(host.querySelector('[data-just-signed-up]')).toBeNull();
   });
 });
 

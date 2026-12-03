@@ -80,6 +80,13 @@ const SCREENS: {
       await page.getByLabel('Password', { exact: true }).fill('not-the-password');
       await page.getByRole('button', { name: 'Sign in' }).click();
       await expect(page.getByRole('alert')).toContainText('Email or password is incorrect.');
+      // A new sign-up has no password until its link is opened (CX07b): the way there, under every 401.
+      await expect(page.locator('[data-just-signed-up]')).toHaveText(
+        'Just signed up? Open the link we emailed you to choose your password.',
+      );
+      await expect(
+        page.getByRole('alert').getByRole('link', { name: 'Send it again' }),
+      ).toHaveAttribute('href', '/auth/confirmation-link');
     },
   },
   {
@@ -120,8 +127,8 @@ const SCREENS: {
       await page.goto('/auth/reset-password?userId=user-1&code=reset-code');
     },
     fail: async (page) => {
+      // One box (CX07b): the reveal shows what was typed, so nothing asks for it twice.
       await page.getByLabel('New password', { exact: true }).fill('correct-horse-battery');
-      await page.getByLabel('Confirm new password', { exact: true }).fill('correct-horse-battery');
       await page.getByRole('button', { name: 'Update password' }).click();
       // The way on, in place of a form that could never succeed (AUTH-7).
       await expect(page.getByRole('alert')).toContainText('expired or was already used');
@@ -137,7 +144,7 @@ const SCREENS: {
     open: async (page) => {
       await mockSignedOut(page, {
         'POST /api/auth/confirm-email/check': (route) =>
-          json(route, 200, { passwordNeeded: true, documents: [] }),
+          json(route, 200, { passwordNeeded: true, documents: [], email: 'nour@example.test' }),
         'POST /api/auth/confirm-email': (route) =>
           json(route, 400, {
             code: 'invalid_or_expired_token',
@@ -149,9 +156,11 @@ const SCREENS: {
     },
     fail: async (page) => {
       await page.getByLabel('Password', { exact: true }).fill('cedar and sea at dawn');
-      await page.getByLabel('Confirm password').fill('cedar and sea at dawn');
       await page.getByRole('button', { name: 'Confirm and sign in' }).click();
-      await expect(page.getByRole('alert')).toContainText('expired or was already used');
+      // A used link is a notice, not an error (CX07b): most who meet it have finished, and sign in next.
+      await expect(page.locator('.auth-message--notice')).toHaveText(
+        'This link was already used, or it’s more than a day old.',
+      );
       await expect(page.getByRole('button', { name: 'Send a new link' })).toBeVisible();
     },
   },
@@ -181,7 +190,6 @@ const SCREENS: {
     },
     fail: async (page) => {
       await page.getByLabel('Password', { exact: true }).fill('correct-horse-battery');
-      await page.getByLabel('Confirm password', { exact: true }).fill('correct-horse-battery');
       await page.getByRole('button', { name: 'Create account and join' }).click();
       await expect(page.getByRole('alert')).toContainText('could not be accepted');
     },
@@ -455,9 +463,19 @@ test.describe('a confirmation link asked for again (trainee fix plan T1b)', () =
     });
     await page.goto(`/auth/confirm-email?userId=${ACCOUNT_ID}&code=confirm-code`);
     await ready(page);
-    await expect(page.locator('.auth-message--error')).toHaveText(
-      'This confirmation link has expired or was already used.',
+    // A used or old link is a notice in the page's own words, whatever the server's sentence (CX07b).
+    await expect(page.locator('.auth-message--notice')).toHaveText(
+      'This link was already used, or it’s more than a day old.',
     );
+    await expect(page.locator('.auth-message--error')).toHaveCount(0);
+    // Signing in comes first, filled: most who open an old link have already chosen their password.
+    const choices = page.locator('[data-resend] .auth-choice');
+    await expect(choices.nth(0).locator(':scope > p')).toHaveText('Already chose your password?');
+    await expect(choices.nth(0).getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/auth/sign-in',
+    );
+    await expect(choices.nth(1).locator(':scope > p')).toHaveText('Never finished signing up?');
     // The code is a secret and still leaves the address; the account id was read before.
     await expect.poll(() => new URL(page.url()).searchParams.get('code')).toBeNull();
     const resend = page.getByRole('button', { name: 'Send a new link' });
@@ -471,10 +489,7 @@ test.describe('a confirmation link asked for again (trainee fix plan T1b)', () =
     await expect(line).toBeFocused();
     await expect(resend).toBeDisabled();
     expect(asked).toEqual([{ email: null, userId: ACCOUNT_ID }]);
-    await expect(page.getByRole('link', { name: 'Return to sign in' })).toHaveAttribute(
-      'href',
-      '/auth/sign-in',
-    );
+    await expect(page.getByRole('link', { name: 'Return to sign in' })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath('confirm-email-resend-390.png') });
@@ -487,8 +502,8 @@ test.describe('a confirmation link asked for again (trainee fix plan T1b)', () =
     });
     await page.goto('/auth/confirm-email?userId=user-1&code=confirm-code');
     await ready(page);
-    await expect(page.locator('.auth-message--error')).toHaveText(
-      'This confirmation link is invalid or expired.',
+    await expect(page.locator('.auth-message--notice')).toHaveText(
+      'This link was already used, or it’s more than a day old.',
     );
     expect(checks).toEqual([]);
     await expect(page.getByRole('link', { name: 'Send a new link' })).toHaveAttribute(
@@ -547,6 +562,139 @@ async function openZoneSheet(page: Page) {
   return sheet;
 }
 
+/**
+ * Trainee fix plan CX07b: each email step says its own answer, and a password chosen from a link or an
+ * invitation has one box, which keeps a refused password with its words under it until it changes.
+ */
+test.describe('the email steps and one password box (CX07b)', () => {
+  test.use({ allowedConsoleErrors: { patterns: [/status of (400|401|429)/] } });
+
+  test('a locked sign-in or a failed connection says nothing about a new sign-up', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let answer = { status: 429, body: { code: 'account_locked', message: 'Locked for now.' } };
+    await mockSignedOut(page, {
+      'POST /api/auth/login': (route) => json(route, answer.status, answer.body),
+    });
+    await page.goto('/auth/sign-in');
+    await ready(page);
+    await page.getByLabel('Email').fill('nour@example.test');
+    await page.getByLabel('Password', { exact: true }).fill('not-the-password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('alert')).not.toBeEmpty();
+    await expect(page.locator('[data-just-signed-up]')).toHaveCount(0);
+
+    answer = { status: 401, body: { code: 'invalid_credentials', message: 'Unauthorized' } };
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.locator('[data-just-signed-up]')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('sign-in-just-signed-up-390.png') });
+  });
+
+  test('password recovery names the address and both ways its link may go', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const asked: unknown[] = [];
+    await mockSignedOut(page, {
+      'POST /api/auth/forgot-password': (route) => {
+        asked.push(route.request().postDataJSON());
+        return json(route, 202, {
+          message: 'If an account exists, password reset instructions will be sent.',
+          developmentActionUrl: null,
+          emailAvailable: true,
+        });
+      },
+    });
+    await page.goto('/auth/forgot-password');
+    await ready(page);
+    await page.getByLabel('Email').fill('nour@example.test');
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+
+    // The page's own words, whatever the server's sentence: the same for every address.
+    const said = page.locator('[data-recovery-answer]');
+    await expect(said).toHaveText(
+      'If there’s a TB Gym account for nour@example.test, a link is on its way: to choose a new password, or to finish signing up if you haven’t yet. It works for one day.',
+    );
+    await expect(said.locator('bdi')).toHaveText('nour@example.test');
+    await expect(
+      page.getByText('Not there after a minute? Look in Spam or Promotions.'),
+    ).toBeVisible();
+    await expect(page.getByText('If an account exists')).toHaveCount(0);
+    expect(asked).toEqual([expect.objectContaining({ email: 'nour@example.test' })]);
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('forgot-answer-390.png') });
+  });
+
+  test('the reset page keeps a refused password in its one box until it changes', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const words = 'Passwords must be at least 12 characters.';
+    await signedOutWith(page, 'POST', '/api/auth/reset-password', 400, {
+      title: 'One or more validation errors occurred.',
+      status: 400,
+      errors: { identity: [words] },
+    });
+    await page.goto('/auth/reset-password?userId=user-1&code=reset-code');
+    await ready(page);
+    await expect(page.locator('input[type="password"]')).toHaveCount(1);
+    await expect(page.getByLabel('Confirm new password')).toHaveCount(0);
+    const password = page.getByLabel('New password', { exact: true });
+    await password.fill('short but twelve');
+    await page.getByRole('button', { name: 'Update password' }).click();
+
+    await expect(page.locator('#reset-summary')).toContainText(words);
+    await expect(password).toHaveValue('short but twelve');
+    await expect(password).toHaveAccessibleDescription(words);
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('reset-refused-390.png') });
+
+    await password.pressSequentially(' more');
+    await expect(password).not.toHaveAccessibleDescription(words);
+  });
+
+  test('an invitation’s new account keeps a refused password in its one box until it changes', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const words = 'Passwords must be at least 12 characters.';
+    const sent: unknown[] = [];
+    await mockSignedOut(page, {
+      'GET /api/invitations/public/invite-token': (route) => json(route, 200, INVITATION),
+      'POST /api/invitations/accept': (route) => {
+        sent.push(route.request().postDataJSON());
+        return json(route, 400, {
+          title: 'One or more validation errors occurred.',
+          status: 400,
+          errors: { identity: [words] },
+        });
+      },
+    });
+    await page.goto('/invite?token=invite-token');
+    await ready(page);
+    await expect(page.locator('input[type="password"]')).toHaveCount(1);
+    await expect(page.getByLabel('Confirm password')).toHaveCount(0);
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('short but twelve');
+    await page.getByRole('button', { name: 'Create account and join' }).click();
+
+    await expect(page.locator('#invitation-summary')).toContainText(words);
+    await expect(page.locator('#invitation-summary')).toBeFocused();
+    await expect(password).toHaveValue('short but twelve');
+    await expect(password).toHaveAccessibleDescription(words);
+    expect(sent).toHaveLength(1);
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('invite-refused-390.png') });
+
+    await password.pressSequentially(' more');
+    await expect(password).not.toHaveAccessibleDescription(words);
+  });
+});
+
 for (const width of [390, 1440]) {
   /**
    * Audit AUTH-5: registration asked for "Asia/Beirut" in a text box and refused "Beirut". It picks the
@@ -599,6 +747,8 @@ for (const width of [390, 1440]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
+    // The page's clock is ours, so the resend's two-minute rest passes at once (CX07b).
+    await page.clock.install();
     const registered: unknown[] = [];
     const asked = await signedOutAsking(page, {
       'POST /api/auth/register/coach': (route) => {
@@ -631,7 +781,14 @@ for (const width of [390, 1440]) {
     expect(Object.keys(registered[0] as object)).not.toContain('password');
     expect(Object.keys(registered[0] as object)).not.toContain('legalDocumentIds');
 
-    await answer.getByRole('button', { name: 'Send the link again' }).click();
+    // The form's own link went just now, so the resend rests two minutes, with the time left on itself.
+    const resend = answer.getByRole('button', { name: 'Send the link again' });
+    await expect(resend).toBeDisabled();
+    await expect(resend).toHaveText(/^Send the link again\s+in [12]:\d\d$/);
+    await page.clock.fastForward(120_000);
+    await expect(resend).toBeEnabled();
+    await expect(resend).toHaveText('Send the link again');
+    await resend.click();
     await expect(answer.locator('[data-answer="sent"]')).toHaveText(LINK_ASKED);
     expect(asked).toEqual([{ email: 'karim@atlas.example', userId: null }]);
     await expectNoHorizontalOverflow(page);

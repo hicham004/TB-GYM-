@@ -5,27 +5,33 @@
     }
     @case ('failed') {
       <p class="auth-eyebrow" i18n>TB Gym</p>
-      @if (signedIn()) {
+      @if (checkEmail()) {
+        <!-- A reload of Check your email needs nothing from the server, so a failed read still says it (CX07b). -->
+        <h1 class="auth-title" i18n>Check your <em>email.</em></h1>
+        <ng-container [ngTemplateOutlet]="sentEarlierAnswer" />
+      } @else if (signedIn()) {
         <h1 class="auth-title" i18n>Sign up to <em>train.</em></h1>
       } @else {
         <h1 class="auth-title" i18n>Create your <em>account.</em></h1>
       }
-      <div class="auth-stack">
-        <p class="auth-message auth-message--error" role="alert" i18n>
-          This page couldn’t load. Check your connection and try again.
-        </p>
-        <button
-          appButton
-          type="button"
-          size="touch"
-          class="auth-submit"
-          [loading]="reading()"
-          (click)="load()"
-          i18n
-        >
-          Try again
-        </button>
-      </div>
+      @if (!checkEmail()) {
+        <div class="auth-stack">
+          <p class="auth-message auth-message--error" role="alert" i18n>
+            This page couldn’t load. Check your connection and try again.
+          </p>
+          <button
+            appButton
+            type="button"
+            size="touch"
+            class="auth-submit"
+            [loading]="reading()"
+            (click)="load()"
+            i18n
+          >
+            Try again
+          </button>
+        </div>
+      }
     }
     @case ('ready') {
       @if (signUp(); as view) {
@@ -36,39 +42,65 @@
             <ng-container i18n>TB Gym</ng-container>
           }
         </p>
-        @if (signedIn()) {
+        @if (checkEmail()) {
+          <!-- The answer is the page's heading now, and takes the focus (CX07b). -->
+          <h1 class="auth-title" #answer tabindex="-1" i18n>Check your <em>email.</em></h1>
+        } @else if (signedIn()) {
           <h1 class="auth-title" i18n>Sign up to <em>train.</em></h1>
         } @else {
           <h1 class="auth-title" i18n>Create your <em>account.</em></h1>
         }
 
-        @if (registration(); as result) {
-          <div class="auth-stack train-registered" data-registered>
-            <!-- The answer is its own status region; the resend below has its own line (T1b), not nested.
-                 One screen whatever the server did (T2b): it answers every address alike. -->
-            <div class="auth-stack" role="status">
-              @if (result.emailAvailable) {
-                <h2 class="auth-subtitle" #answer tabindex="-1" i18n>Check your email</h2>
-                <p i18n>We sent a message to {{ result.email }}.</p>
-                <p class="auth-muted" i18n>
-                  No email after a few minutes? You may already have an account: sign in, or send
-                  the link again.
-                </p>
-              } @else {
-                <!-- A deployment with email off (audit LOST-1): the link that finishes signing up never comes. -->
-                <h2 class="auth-subtitle" #answer tabindex="-1" i18n>
-                  Email is off on this server
-                </h2>
+        @if (checkEmail()) {
+          <!-- One screen whatever the server did (T2b): it answers every address alike, and "we sent a link" is
+               true for each (CX07b). The resend below has its own status line (T1b), not nested in this one. -->
+          @if (registration(); as result) {
+            <div class="auth-stack train-registered" data-registered>
+              <div class="auth-stack" role="status">
                 <p i18n>
-                  This server sends no email, so the link that finishes signing up can’t reach
-                  {{ result.email }}.
+                  We sent a link to <bdi>{{ result.email }}</bdi
+                  >. It works once, for one day.
                 </p>
-                <p i18n>If you were given a sign-in for this server, use that instead.</p>
+                <p class="auth-muted" i18n>Not there after a minute? Look in Spam or Promotions.</p>
+              </div>
+              <p class="auth-alt" data-fix>
+                <span i18n>Wrong address?</span>
+                <button type="button" class="auth-link-button" (click)="fixIt()" i18n>
+                  Fix it
+                </button>
+              </p>
+              <!-- The form's own link went just now: the server sends no other for two minutes. -->
+              <app-confirmation-link-resend
+                [email]="result.email"
+                label="Send it again"
+                i18n-label
+                justSent
+              />
+              @if (result.developmentConfirmationUrl) {
+                <a
+                  appButton
+                  size="touch"
+                  class="auth-submit"
+                  [href]="result.developmentConfirmationUrl"
+                  i18n
+                  >Open development confirmation</a
+                >
               }
             </div>
-            @if (result.emailAvailable) {
-              <app-confirmation-link-resend [email]="result.email" />
-            }
+          } @else {
+            <ng-container [ngTemplateOutlet]="sentEarlierAnswer" />
+          }
+        } @else if (registration(); as result) {
+          <!-- A deployment with email off (audit LOST-1): the link that finishes signing up never comes. -->
+          <div class="auth-stack train-registered" data-registered>
+            <div class="auth-stack" role="status">
+              <h2 class="auth-subtitle" #answer tabindex="-1" i18n>Email is off on this server</h2>
+              <p i18n>
+                This server sends no email, so the link that finishes signing up can’t reach
+                {{ result.email }}.
+              </p>
+              <p i18n>If you were given a sign-in for this server, use that instead.</p>
+            </div>
             @if (result.developmentConfirmationUrl) {
               <a
                 appButton
@@ -123,6 +155,7 @@
                 [errors]="shown('firstName', firstNameMessages)"
               >
                 <input
+                  #firstNameBox
                   appControl
                   type="text"
                   formControlName="firstName"
@@ -152,6 +185,7 @@
               @let emailMessages = emailReasons();
               <app-field label="Email" i18n-label [errors]="shown('email', emailMessages)">
                 <input
+                  #emailBox
                   appControl
                   type="email"
                   formControlName="email"
@@ -296,3 +330,21 @@
     }
   }
 </app-auth-frame>
+
+<!-- Opened again with ?sent=1 (a reload): the address was never kept, so these words name none. -->
+<ng-template #sentEarlierAnswer>
+  <div class="auth-stack train-registered" data-registered data-sent-earlier>
+    <div class="auth-stack">
+      <p i18n>We sent you a link. It works once, for one day.</p>
+      <p class="auth-muted" i18n>Not there after a minute? Look in Spam or Promotions.</p>
+    </div>
+    <p class="auth-alt" data-fix>
+      <span i18n>Wrong address?</span>
+      <button type="button" class="auth-link-button" (click)="fixIt()" i18n>Fix it</button>
+    </p>
+    <p class="auth-alt" data-resend-page>
+      <span i18n>Not there?</span>
+      <a class="auth-link" routerLink="/auth/confirmation-link" i18n>Send it again</a>
+    </p>
+  </div>
+</ng-template>

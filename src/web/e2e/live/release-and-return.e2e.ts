@@ -65,7 +65,6 @@ async function join(
   await guest.goto(invited.body.developmentActionUrl);
   await guest.getByLabel('Display name').fill(`${firstName} ${lastName}`);
   await guest.getByLabel('Password', { exact: true }).fill(password);
-  await guest.getByLabel('Confirm password').fill(password);
   await acceptLegalDocuments(guest);
   await guest.getByRole('button', { name: 'Create account and join' }).click();
   await expect(guest).toHaveURL(/\/profile/, { timeout: 30_000 });

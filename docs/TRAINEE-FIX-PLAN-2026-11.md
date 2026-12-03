@@ -5195,6 +5195,31 @@ Rows add their lines here: the row, the question, what was built, the other way,
 - **CX07a · the Lebanon line for someone signed in.** The row puts it under the date. Built: under the date for a
   visitor and for someone signed in, who joins the same plans; "Next: open the link…" only under a visitor's button,
   since someone signed in joins at once. The other way: the Lebanon line for a visitor alone. Recommendation: keep.
+- **CX07b · the coach's "Check your email".** The row gives the trainee's answer its new words and the coach's page
+  only the clock. Built: the coaches' registration keeps its h2, "We sent a message to {email}.", its "No email after a
+  few minutes?" line and Return to sign in, with Send the link again resting two minutes from the answer. The other
+  way: the trainee's answer there too (the h1, the one-day line, the spam line, Fix it). Recommendation: the same
+  answer for coaches, in a later words row.
+- **CX07b · the trainee's answer when the server sends no email.** The row keeps the email-off answer. Built: as
+  before, with its Return to sign in, though the account has no password yet. The other way: no Return to sign in
+  there either. Recommendation: drop it there too when go-live's email is settled.
+- **CX07b · the resend's words on the other pages.** The row names "Send it again" on the trainee's answer and "Send a
+  new link" on a used link. Built: those two; sign-in's 403, `/auth/confirmation-link`, an invitation for an
+  unconfirmed account and the coach's answer keep "Send the link again", each with the clock. The other way: "Send it
+  again" everywhere. Recommendation: keep.
+- **CX07b · a failure that is not a refused password.** The row keeps a password the server refuses for its rule.
+  Built: a reset or an invitation that fails another way (a spent link, a dropped connection, a conflict) still
+  empties the box, as ARCHITECTURE has said since the audit. The other way: keep the password on every failure.
+  Recommendation: keep.
+- **CX07b · Password recovery's heading and a signed-in password change.** The row gives recovery's answer its words
+  and takes "Confirm password" off the pages a link or an invitation opens. Built: recovery keeps its h2 "Check your
+  email" over the new words, and Me › Password and security keeps its second box, "New password again". The other
+  way: recovery's answer as the trainee's h1, and one box for a signed-in change too. Recommendation: one box for a
+  signed-in change too, in a later words row; keep recovery's heading.
+- **CX07b · a confirmation link the page cannot read.** The row words a used or old link. Built: a link whose account
+  id is no id at all reads the same notice, as the server answers a wrong code alike, while a link missing its code or
+  id keeps "This confirmation link is incomplete." The other way: a sentence of its own for a damaged link.
+  Recommendation: keep.
 
 ## 4. Where each finding went
 

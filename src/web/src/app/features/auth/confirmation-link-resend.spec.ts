@@ -7,7 +7,11 @@ import type { ConfirmationLinkRequest } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
 import { button, press, settle } from '../../../testing/dom';
 import { ConfirmationLinkResend } from './confirmation-link-resend';
-import { CONFIRMATION_LINK_REST_MS, ConfirmationLinkApi } from './confirmation-link-sender';
+import {
+  CONFIRMATION_LINK_REST_MS,
+  ConfirmationLinkApi,
+  restClock,
+} from './confirmation-link-sender';
 
 const SENT: EmailActionResponse = {
   message: 'If that account is still waiting to be confirmed, a new link is on its way.',
@@ -16,7 +20,7 @@ const SENT: EmailActionResponse = {
 };
 
 async function render(
-  inputs: { email?: string | null; userId?: string | null; label?: string },
+  inputs: { email?: string | null; userId?: string | null; label?: string; justSent?: boolean },
   answer: () => Observable<EmailActionResponse> = () => of(SENT),
 ) {
   const request = vi.fn((body: ConfirmationLinkRequest) => {
@@ -39,6 +43,14 @@ async function render(
 }
 
 const line = (host: HTMLElement) => host.querySelector<HTMLElement>('[role="status"]')!;
+const resend = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('button')!;
+const textOf = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** The clock runs on faked time: the rest is read from `Date` each second. */
+const fakeClock = () =>
+  vi.useFakeTimers({
+    toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
 
 describe('ConfirmationLinkResend', () => {
   afterEach(() => {
@@ -76,23 +88,81 @@ describe('ConfirmationLinkResend', () => {
     });
   });
 
-  it('rests a minute after an answer, then can be pressed again', async () => {
+  it('rests two minutes after an answer, the server’s spacing, counting them down on itself (CX07b)', async () => {
     const { fixture, host, request } = await render({ email: 'nour@example.test' });
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fakeClock();
 
     press(host, 'Send the link again');
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
-    expect(button(host, 'Send the link again').disabled).toBe(true);
+    expect(CONFIRMATION_LINK_REST_MS).toBe(120_000);
+    expect(resend(host).disabled).toBe(true);
+    expect(textOf(resend(host))).toBe('Send the link again in 2:00');
 
-    await vi.advanceTimersByTimeAsync(CONFIRMATION_LINK_REST_MS - 1_000);
+    await vi.advanceTimersByTimeAsync(18_000);
     fixture.detectChanges();
-    expect(button(host, 'Send the link again').disabled).toBe(true);
+    expect(textOf(resend(host))).toBe('Send the link again in 1:42');
+
+    await vi.advanceTimersByTimeAsync(CONFIRMATION_LINK_REST_MS - 18_000 - 1_000);
+    fixture.detectChanges();
+    expect(resend(host).disabled).toBe(true);
+    expect(textOf(resend(host))).toBe('Send the link again in 0:01');
 
     await vi.advanceTimersByTimeAsync(1_000);
     fixture.detectChanges();
-    expect(button(host, 'Send the link again').disabled).toBe(false);
+    expect(resend(host).disabled).toBe(false);
+    expect(button(host, 'Send the link again')).toBe(resend(host));
     expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the clock from screen readers, which hear the button’s name and that it is unavailable', async () => {
+    const { fixture, host } = await render({ email: 'nour@example.test' });
+    fakeClock();
+
+    press(host, 'Send the link again');
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    const clock = resend(host).querySelector('[aria-hidden="true"]');
+    expect(clock?.textContent?.trim()).toBe('in 2:00');
+    // What is left for a screen reader is the name alone; the button is unavailable (native disabled).
+    const named = resend(host).cloneNode(true) as HTMLElement;
+    named.querySelector('[aria-hidden="true"]')?.remove();
+    expect(textOf(named)).toBe('Send the link again');
+    expect(resend(host).disabled).toBe(true);
+    // The answer line is not touched by the clock: it says the answer once.
+    expect(line(host).textContent).not.toContain('2:00');
+  });
+
+  it('rests from the start on a page that has just sent the first link, and sends nothing meanwhile', async () => {
+    // The clock alone is faked here, so rendering can still settle on real timeouts.
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const { fixture, host, request } = await render({
+      email: 'nour@example.test',
+      label: 'Send it again',
+      justSent: true,
+    });
+
+    expect(resend(host).disabled).toBe(true);
+    expect(textOf(resend(host))).toBe('Send it again in 2:00');
+    expect(line(host).textContent?.trim()).toBe('');
+
+    await vi.advanceTimersByTimeAsync(CONFIRMATION_LINK_REST_MS);
+    fixture.detectChanges();
+    expect(textOf(resend(host))).toBe('Send it again');
+    press(host, 'Send it again');
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('writes the time left as minutes and two-digit seconds', () => {
+    expect(restClock(120)).toBe('2:00');
+    expect(restClock(102)).toBe('1:42');
+    expect(restClock(61)).toBe('1:01');
+    expect(restClock(9)).toBe('0:09');
+    expect(restClock(0.2)).toBe('0:01');
+    expect(restClock(-3)).toBe('0:00');
   });
 
   it('says plainly when the server sends no email at all', async () => {

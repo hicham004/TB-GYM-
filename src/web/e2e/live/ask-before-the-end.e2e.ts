@@ -88,7 +88,6 @@ test('a client asks to renew in the last days of a plan, on My plan and on Today
   await client.goto(invited.body.developmentActionUrl);
   await client.getByLabel('Display name').fill('Asker Spec');
   await client.getByLabel('Password', { exact: true }).fill('Asker-Spec-2026!');
-  await client.getByLabel('Confirm password').fill('Asker-Spec-2026!');
   await acceptLegalDocuments(client);
   await client.getByRole('button', { name: 'Create account and join' }).click();
   await expect(client).toHaveURL(/\/profile/, { timeout: 30_000 });

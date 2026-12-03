@@ -264,6 +264,7 @@ for (const width of [1440, 390]) {
               toAccept('terms-2', 'TermsOfService'),
               toAccept('privacy-2', 'PrivacyPolicy', 'Workspace'),
             ],
+            email: 'owner@example.test',
           }),
         'POST /api/auth/confirm-email': (route) => {
           sent.push(route.request().postDataJSON());
@@ -287,7 +288,6 @@ for (const width of [1440, 390]) {
       const block = page.locator('fieldset[data-legal]');
       await expect(block.locator('[data-legal-document]')).toHaveCount(2);
       await page.getByLabel('Password', { exact: true }).fill('cedar and sea at dawn');
-      await page.getByLabel('Confirm password').fill('cedar and sea at dawn');
       await page.getByRole('button', { name: 'Confirm and sign in' }).click();
       const summary = page.locator('#confirm-email-summary');
       await expect(summary).toContainText('Tick the box for the Terms of Service.');
@@ -329,6 +329,7 @@ for (const width of [1440, 390]) {
               toAccept('privacy-2', 'PrivacyPolicy'),
               toAccept('consumer-1', 'ConsumerTerms'),
             ],
+            email: 'nour@example.test',
           });
         },
         'POST /api/auth/confirm-email': (route) => {
@@ -353,7 +354,6 @@ for (const width of [1440, 390]) {
         block.getByRole('link', { name: /^Read the Consumer terms \(version 2026-11\)/ }),
       ).toHaveAttribute('href', '/legal/consumer-1');
       await page.getByLabel('Password', { exact: true }).fill('cedar and sea at dawn');
-      await page.getByLabel('Confirm password').fill('cedar and sea at dawn');
       await page.getByRole('button', { name: 'Confirm and sign in' }).click();
 
       const summary = page.locator('#confirm-email-summary');
@@ -453,7 +453,6 @@ for (const width of [1440, 390]) {
         const block = page.locator('fieldset[data-legal]');
         await expect(block.locator('[data-legal-document]')).toHaveCount(3);
         await page.getByLabel('Password', { exact: true }).fill('Legal-Pass-2026!x');
-        await page.getByLabel('Confirm password').fill('Legal-Pass-2026!x');
         for (const box of await block.locator('input[type="checkbox"]').all()) await box.check();
         await page.getByRole('button', { name: 'Create account and join' }).click();
 

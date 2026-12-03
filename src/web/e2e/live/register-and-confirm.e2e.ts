@@ -59,6 +59,10 @@ test('a coach registers in a zone and currency they pick, confirms, signs in and
   expect(body.email).toBe(email);
   await expect(page.getByText('Check your email')).toBeVisible();
   await expect(page.getByText(`We sent a message to ${email}.`)).toBeVisible();
+  // The form's own link went just now, so its resend rests two minutes with the time left on it (CX07b).
+  const resend = page.getByRole('button', { name: 'Send the link again' });
+  await expect(resend).toBeDisabled();
+  await expect(resend).toHaveText(/^Send the link again\s+in [12]:\d\d$/);
 
   // Signing in before confirming: the account has no password yet, so any password is just wrong, as
   // for an email nobody has, and the screen never says an account waits here (BEB-4, T2c).
@@ -66,7 +70,13 @@ test('a coach registers in a zone and currency they pick, confirms, signs in and
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('#sign-in-summary')).toHaveText('Email or password is incorrect.');
+  await expect(page.locator('#sign-in-summary > span').first()).toHaveText(
+    'Email or password is incorrect.',
+  );
+  // Under it, the way a new sign-up gets its password (CX07b), the same for every address.
+  await expect(page.locator('[data-just-signed-up]')).toHaveText(
+    'Just signed up? Open the link we emailed you to choose your password.',
+  );
 
   test.skip(
     !body.developmentConfirmationUrl,
@@ -78,12 +88,14 @@ test('a coach registers in a zone and currency they pick, confirms, signs in and
   // Opening the link confirms nothing (T2b): it asks for the password and the documents in force for a
   // new owner (T2c), then confirms, signs the coach in and leaves the address bar without the token.
   await page.goto(confirmUrl);
+  // The page names the coach's address (CLI-029, CX07b) and asks for the password once.
   await expect(
-    page.getByText('Choose a password to finish. You’ll use it to sign in.'),
+    page.getByText(`Choose a password for ${email}. You’ll use it to sign in.`),
   ).toBeVisible();
+  await expect(page.locator('input[autocomplete="username"]')).toHaveValue(email);
+  await expect(page.locator('input[type="password"]')).toHaveCount(1);
   await acceptLegalDocuments(page);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('button', { name: 'Confirm and sign in' }).click();
   await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
   expect(page.url()).not.toContain('code=');

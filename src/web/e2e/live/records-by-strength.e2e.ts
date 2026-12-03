@@ -453,7 +453,6 @@ async function newClient(browser: Browser, coach: Page, tenantId: string, firstN
   await client.goto(invited.body.developmentActionUrl);
   await client.getByLabel('Display name').fill(`${firstName} Spec`);
   await client.getByLabel('Password', { exact: true }).fill('Records-By-Strength-2026!');
-  await client.getByLabel('Confirm password').fill('Records-By-Strength-2026!');
   await acceptLegalDocuments(client);
   await client.getByRole('button', { name: 'Create account and join' }).click();
   await expect(client).toHaveURL(/\/profile/, { timeout: 30_000 });

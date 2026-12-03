@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConfirmationLinkRequest } from '../../core/api/generated';
 import { CsrfService } from '../../core/security/csrf.service';
-import { button, fill, press, settle } from '../../../testing/dom';
+import { fill, press, settle } from '../../../testing/dom';
 import { ConfirmationLink } from './confirmation-link';
 import { ConfirmationLinkApi } from './confirmation-link-sender';
 
@@ -46,7 +46,17 @@ describe('ConfirmationLink', () => {
     );
     expect(document.activeElement).toBe(line);
     expect(host.querySelector('input[type="email"]')).not.toBeNull();
-    expect(button(host, 'Send the link again').disabled).toBe(true);
+    // The button rests two minutes, the server's spacing, with the time left on itself (CX07b), hidden from a
+    // screen reader, which hears the name and that it is unavailable.
+    const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submit.disabled).toBe(true);
+    // Real timers: a second may pass before the read, so the clock is matched, not pinned.
+    expect(submit.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
+      /^Send the link again in [12]:\d\d$/,
+    );
+    expect(submit.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toMatch(
+      /^in [12]:\d\d$/,
+    );
   });
 
   it('sends nothing for an address that is not one, and says why', async () => {

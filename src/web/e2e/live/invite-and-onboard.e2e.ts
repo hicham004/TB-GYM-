@@ -213,7 +213,6 @@ test('the client joins, resumes the steps after a reload, and Lea finishes the s
   await client.goto(new URL(link).pathname + new URL(link).search);
   await client.getByLabel('Display name').fill(fullName);
   await client.getByLabel('Password', { exact: true }).fill(password);
-  await client.getByLabel('Confirm password').fill(password);
   await acceptLegalDocuments(client);
   await client.getByRole('button', { name: 'Create account and join' }).click();
   await expect(client).toHaveURL(/\/profile/, { timeout: 30_000 });
@@ -380,12 +379,13 @@ test('an invitation to an email whose account waits for its confirmation asks to
 
   // The mailbox's owner confirms with their own password, which signs them in.
   await invitee.goto(new URL(confirmLink).pathname + new URL(confirmLink).search);
+  // The page names the address (CX07b) and asks for the password once.
   await expect(
-    invitee.getByText('Choose a password to finish. You’ll use it to sign in.'),
+    invitee.getByText(`Choose a password for ${email}. You’ll use it to sign in.`),
   ).toBeVisible();
+  await expect(invitee.locator('input[type="password"]')).toHaveCount(1);
   await acceptLegalDocuments(invitee);
   await invitee.getByLabel('Password', { exact: true }).fill(password);
-  await invitee.getByLabel('Confirm password').fill(password);
   await invitee.getByRole('button', { name: 'Confirm and sign in' }).click();
   await invitee.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
 

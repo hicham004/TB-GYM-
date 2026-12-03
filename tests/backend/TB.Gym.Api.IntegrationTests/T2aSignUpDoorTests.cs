@@ -519,7 +519,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         return changed;
     }
 
-    private sealed record T2aCheck(bool PasswordNeeded, A16aToAccept[] Documents);
+    private sealed record T2aCheck(bool PasswordNeeded, A16aToAccept[] Documents, string? Email = null);
 
     private sealed record T2aMe(Guid Id, string Email, string DisplayName, bool EmailConfirmed);
 }

@@ -69,6 +69,21 @@
   overflow-wrap: anywhere;
 }
 
+// An address named in a sentence ("Choose a password for rana@example.com."), which may be long (CX07b).
+.auth-address {
+  overflow-wrap: anywhere;
+}
+
+// One question and its button, as on a used link's page: "Already chose your password?" over Sign in (CX07b).
+.auth-choice {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.auth-choice > p {
+  margin: 0;
+}
+
 // Two fields side by side where they fit, one per row on a phone or at large text sizes.
 .auth-pair {
   display: grid;
@@ -139,7 +154,28 @@
   text-decoration-thickness: 2px;
 }
 
+// A step inside a sentence that changes this page rather than opening another, drawn as `.auth-link`:
+// "Wrong address? Fix it" (CX07b).
+.auth-link-button {
+  background: none;
+  border: 0;
+  border-radius: var(--radius-4);
+  color: var(--home-forest);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--font-weight-strong);
+  padding: 0;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.auth-link-button:hover {
+  text-decoration-thickness: 2px;
+}
+
 a:focus-visible,
+.auth-link-button:focus-visible,
 .auth-summary:focus-visible,
 .auth-message:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-accent);
@@ -210,6 +246,12 @@ a:focus-visible,
 
 .auth-code input {
   text-transform: uppercase;
+}
+
+// A resting button's clock, "in 1:42" (CX07b): digits of one width, and never split from its "in".
+.auth-clock {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 // The next step a refusal names, such as signing in when the email already has an account.

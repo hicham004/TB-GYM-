@@ -29,7 +29,8 @@ public interface IAccountActionMailScheduler
 public interface IEmailConfirmationService
 {
     /// <summary>
-    /// Reads a link without spending it: whether confirming it asks for a password, and the documents to accept.
+    /// Reads a link without spending it: whether confirming it asks for a password, the documents to accept, and the
+    /// account's address.
     /// </summary>
     /// <returns>Null for an unknown account or a code that is wrong, spent by a changed stamp or expired.</returns>
     Task<EmailConfirmationCheck?> CheckAsync(Guid userId, string token, CancellationToken cancellationToken);
@@ -46,7 +47,14 @@ public interface IEmailConfirmationService
 /// with the link, and replaces any it had, so a password typed before the mailbox was proven never survives it.
 /// </param>
 /// <param name="Documents">The documents in force for the person that confirming accepts; empty when none.</param>
-public sealed record EmailConfirmationCheck(bool PasswordNeeded, IReadOnlyList<LegalDocumentToAccept> Documents);
+/// <param name="Email">
+/// The account's address (CX07b), so the page names whose password is chosen and a password manager saves the pair.
+/// Only a link that checks out reaches it: whoever holds that link already holds the mailbox.
+/// </param>
+public sealed record EmailConfirmationCheck(
+    bool PasswordNeeded,
+    IReadOnlyList<LegalDocumentToAccept> Documents,
+    string Email);
 
 public sealed record EmailConfirmationCommand(
     Guid UserId,

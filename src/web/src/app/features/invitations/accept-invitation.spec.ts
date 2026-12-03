@@ -173,7 +173,6 @@ describe('AcceptInvitation', () => {
 
     fill(host, 'Display name', 'Rana H.');
     fill(host, 'Password', 'correct-horse-battery');
-    fill(host, 'Confirm password', 'correct-horse-battery');
     await settle(fixture);
 
     expect(button(host, 'Create account and join').disabled).toBe(false);
@@ -207,7 +206,6 @@ describe('AcceptInvitation', () => {
     expect(host.textContent).toContain('Create your coach account');
 
     fill(host, 'Password', 'correct-horse-battery');
-    fill(host, 'Confirm password', 'correct-horse-battery');
     await settle(fixture);
     press(host, 'Create account and join');
     await settle(fixture);
@@ -229,17 +227,17 @@ describe('AcceptInvitation', () => {
     const username = query<HTMLInputElement>(host, 'input[autocomplete="username"]');
     expect(username.value).toBe('rana@example.test');
     expect(username.hidden).toBe(true);
+    // One box with its eye (CX07b, the coachless plan's default 13).
     expect(passwords(host).map((input) => input.getAttribute('autocomplete'))).toEqual([
       'new-password',
-      'new-password',
     ]);
+    expect(host.textContent).not.toContain('Confirm password');
   });
 
   it('explains an invalid password instead of making the submit button appear broken', async () => {
     const { fixture, host, api } = await render();
 
     fill(host, 'Password', 'TooShort1!');
-    fill(host, 'Confirm password', 'TooShort1!');
     press(host, 'Create account and join');
     await settle(fixture);
 
@@ -407,7 +405,10 @@ describe('AcceptInvitation', () => {
     // Never blanked: the same block, the same resend with its answer and its rest.
     expect(query(host, '[data-confirm-first]')).toBe(notice);
     expect(notice.querySelector('app-confirmation-link-resend')).toBe(resend);
-    expect(button(notice, 'Send the link again').disabled).toBe(true);
+    // Still resting, its clock on the button (CX07b).
+    expect(resend?.querySelector('button')?.disabled).toBe(true);
+    // Real timers: a second may pass before the read, so the clock is matched, not pinned.
+    expect(textOf(resend?.querySelector('button'))).toMatch(/^Send the link again in [12]:\d\d$/);
     const line = query(host, '[data-recheck]');
     expect(line.getAttribute('role')).toBe('status');
     expect(textOf(line)).toBe(
@@ -431,7 +432,6 @@ describe('AcceptInvitation', () => {
     });
 
     fill(host, 'Password', 'correct-horse-battery');
-    fill(host, 'Confirm password', 'correct-horse-battery');
     await settle(fixture);
     press(host, 'Create account and join');
     await settle(fixture);
@@ -465,20 +465,37 @@ describe('AcceptInvitation', () => {
     expect(TestBed.inject(InvitationHandoff).take()).toBeNull();
   });
 
-  it('refuses two different passwords without creating anything', async () => {
-    const { fixture, host, api } = await render();
+  it('keeps a password the server refuses in its box, its words under it until it changes (CX07b)', async () => {
+    const refused = new HttpErrorResponse({
+      status: 400,
+      error: {
+        errors: {
+          identity: ['This password is too common and easy to guess. Try a few words together.'],
+        },
+      },
+    });
+    const { fixture, host, api } = await render({
+      api: { acceptInvitation: vi.fn(() => throwError(() => refused)) },
+    });
 
     fill(host, 'Display name', 'Rana H.');
     fill(host, 'Password', 'correct-horse-battery');
-    fill(host, 'Confirm password', 'correct-horse-batteryy');
     await settle(fixture);
     press(host, 'Create account and join');
     await settle(fixture);
 
-    expect(api.acceptInvitation).not.toHaveBeenCalled();
-    expect(query(host, '[role="alert"]').textContent).toContain('Passwords do not match.');
+    const words = 'This password is too common and easy to guess. Try a few words together.';
+    expect(api.acceptInvitation).toHaveBeenCalledOnce();
+    expect(passwords(host).map((input) => input.value)).toEqual(['correct-horse-battery']);
     expect(field(host).value).toBe('Rana H.');
-    expect(passwords(host).map((input) => input.value)).toEqual(['', '']);
+    expect(textOf(query(host, '#invitation-password-error'))).toBe(words);
+    expect(textOf(query(host, '#invitation-summary'))).toBe(words);
+    expect(document.activeElement?.id).toBe('invitation-summary');
+
+    fill(host, 'Password', 'cedar and sea at dawn');
+    await settle(fixture);
+    expect(host.querySelector('#invitation-password-error')).toBeNull();
+    expect(textOf(query(host, '#invitation-summary'))).toBe('');
   });
 
   it('does not submit a password shorter than the policy allows', async () => {
@@ -486,7 +503,6 @@ describe('AcceptInvitation', () => {
 
     fill(host, 'Display name', 'Rana H.');
     fill(host, 'Password', 'short');
-    fill(host, 'Confirm password', 'short');
     await settle(fixture);
     press(host, 'Create account and join');
     await settle(fixture);
@@ -589,13 +605,13 @@ describe('AcceptInvitation', () => {
 
     fill(host, 'Display name', 'Rana H.');
     fill(host, 'Password', 'correct-horse-battery');
-    fill(host, 'Confirm password', 'correct-horse-battery');
     await settle(fixture);
     press(host, 'Create account and join');
     await settle(fixture);
 
     expect(field(host).value).toBe('Rana H.');
-    expect(passwords(host).map((input) => input.value)).toEqual(['', '']);
+    // Not a refusal of the password: the box is emptied, as before.
+    expect(passwords(host).map((input) => input.value)).toEqual(['']);
   });
 
   it('names the mismatched-account refusal the server sent rather than a generic failure', async () => {
@@ -633,7 +649,6 @@ describe('AcceptInvitation', () => {
     );
 
     fill(host, 'Password', 'correct-horse-battery');
-    fill(host, 'Confirm password', 'correct-horse-battery');
     await settle(fixture);
     press(host, 'Create account and join');
     await settle(fixture);
@@ -743,8 +758,8 @@ describe('AcceptInvitation', () => {
     expect(host.querySelector('[data-legal]')).toBeNull();
   });
 
-  /** Only the boxes are asked again after a refusal for the documents, so the passwords typed stay. */
-  it('keeps the passwords when only the documents changed', async () => {
+  /** Only the boxes are asked again after a refusal for the documents, so the password typed stays. */
+  it('keeps the password when only the documents changed', async () => {
     const changed = new HttpErrorResponse({
       status: 409,
       error: { code: 'legal_acceptance_required', message: 'Server wording' },
@@ -755,7 +770,6 @@ describe('AcceptInvitation', () => {
     });
 
     fill(host, 'Password', 'correct-horse-battery');
-    fill(host, 'Confirm password', 'correct-horse-battery');
     tick(host, 'Placeholder sentence for the Terms of Service.');
     await settle(fixture);
     press(host, 'Create account and join');
@@ -765,10 +779,7 @@ describe('AcceptInvitation', () => {
     expect(query(host, '#invitation-summary').textContent).toContain(
       'The documents to accept changed while this page was open.',
     );
-    expect(passwords(host).map((input) => input.value)).toEqual([
-      'correct-horse-battery',
-      'correct-horse-battery',
-    ]);
+    expect(passwords(host).map((input) => input.value)).toEqual(['correct-horse-battery']);
   });
 });
 

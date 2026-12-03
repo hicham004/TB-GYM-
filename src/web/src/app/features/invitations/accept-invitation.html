@@ -166,7 +166,7 @@
           i18n-label
           help="At least 12 characters. A few words together work well."
           i18n-help
-          [errors]="attempt.shows('password', passwordMessages) ? passwordMessages : null"
+          [errors]="passwordShown(passwordMessages)"
         >
           <app-password-reveal>
             <input
@@ -176,23 +176,6 @@
               formControlName="password"
               autocomplete="new-password"
               (blur)="attempt.touch('password')"
-            />
-          </app-password-reveal>
-        </app-field>
-        @let confirmMessages = confirmPasswordReasons();
-        <app-field
-          label="Confirm password"
-          i18n-label
-          [errors]="attempt.shows('confirmPassword', confirmMessages) ? confirmMessages : null"
-        >
-          <app-password-reveal>
-            <input
-              appControl
-              id="invitation-confirm-password"
-              type="password"
-              formControlName="confirmPassword"
-              autocomplete="new-password"
-              (blur)="attempt.touch('confirmPassword')"
             />
           </app-password-reveal>
         </app-field>

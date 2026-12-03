@@ -1157,7 +1157,7 @@ internal sealed class EmailConfirmationService(
             : ownedSpace is { } space
                 ? await legal.ToAcceptAsync(LegalAudience.Owner, user.Id, space, cancellationToken)
                 : [];
-        return new EmailConfirmationCheck(PasswordNeeded(user), documents);
+        return new EmailConfirmationCheck(PasswordNeeded(user), documents, user.Email ?? string.Empty);
     }
 
     public async Task<EmailConfirmationResult> ConfirmAsync(

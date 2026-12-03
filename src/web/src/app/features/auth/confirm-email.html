@@ -23,11 +23,26 @@
       </div>
     }
     @case ('ready') {
+      <!-- The link's own account, named (CX07b): only someone holding a working link from that mailbox sees it. -->
       @if (passwordNeeded()) {
-        <p class="auth-lead" i18n>Choose a password to finish. You’ll use it to sign in.</p>
+        @if (email()) {
+          <p class="auth-lead" data-account i18n>
+            Choose a password for <bdi class="auth-address">{{ email() }}</bdi
+            >. You’ll use it to sign in.
+          </p>
+        } @else {
+          <p class="auth-lead" i18n>Choose a password to finish. You’ll use it to sign in.</p>
+        }
+      } @else if (email()) {
+        <p class="auth-lead" data-account i18n>
+          Confirm the email <bdi class="auth-address">{{ email() }}</bdi
+          >.
+        </p>
       }
       <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         @if (passwordNeeded()) {
+          <!-- Not a form control: it tells a password manager which account the new password is for. -->
+          <input type="email" autocomplete="username" [value]="email()" readonly hidden />
           @let passwordMessages = passwordReasons();
           <app-field
             label="Password"
@@ -44,24 +59,6 @@
                 formControlName="password"
                 autocomplete="new-password"
                 (blur)="attempt.touch('password')"
-              />
-            </app-password-reveal>
-          </app-field>
-
-          @let confirmMessages = confirmPasswordReasons();
-          <app-field
-            label="Confirm password"
-            i18n-label
-            [errors]="attempt.shows('confirmPassword', confirmMessages) ? confirmMessages : null"
-          >
-            <app-password-reveal>
-              <input
-                appControl
-                id="confirm-email-password-again"
-                type="password"
-                formControlName="confirmPassword"
-                autocomplete="new-password"
-                (blur)="attempt.touch('confirmPassword')"
               />
             </app-password-reveal>
           </app-field>
@@ -114,21 +111,34 @@
       </div>
     }
     @case ('spent') {
+      <!-- A used or old link is a notice, not an error (CX07b): most who see it have finished, and sign in next. -->
       <div class="auth-stack">
-        <p class="auth-message auth-message--error" role="alert" #notice tabindex="-1">
+        <p class="auth-message auth-message--notice" role="status" #notice tabindex="-1">
           {{ error() }}
         </p>
       </div>
-      <!-- Outside the alert above: the resend's own line is the one that announces its answer. -->
+      <!-- Outside the line above: the resend's own line is the one that announces its answer. -->
       <div class="auth-stack auth-follow" data-resend>
-        @if (resendUserId(); as userId) {
-          <app-confirmation-link-resend [userId]="userId" label="Send a new link" i18n-label />
-        } @else {
-          <p>
-            <a class="auth-link" routerLink="/auth/confirmation-link" i18n>Send a new link</a>
-          </p>
-        }
-        <p><a class="auth-link" routerLink="/auth/sign-in" i18n>Return to sign in</a></p>
+        <div class="auth-choice" data-sign-in>
+          <p i18n>Already chose your password?</p>
+          <a appButton size="touch" class="auth-submit" routerLink="/auth/sign-in" i18n>Sign in</a>
+        </div>
+        <div class="auth-choice" data-new-link>
+          <p i18n>Never finished signing up?</p>
+          @if (resendUserId(); as userId) {
+            <app-confirmation-link-resend [userId]="userId" label="Send a new link" i18n-label />
+          } @else {
+            <a
+              appButton
+              variant="outlined"
+              size="touch"
+              class="auth-submit"
+              routerLink="/auth/confirmation-link"
+              i18n
+              >Send a new link</a
+            >
+          }
+        </div>
       </div>
     }
   }

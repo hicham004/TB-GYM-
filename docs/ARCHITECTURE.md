@@ -2706,7 +2706,8 @@ unknown, a waiting and a confirmed account, where a confirmed one answered 204 t
 account's link, a sign-up's (T2a) or a coach's registration's (T2c), is spent by the password chosen with it, so a
 second tap or tab answers 400 `invalid_or_expired_token`. Only once the link has been judged does confirmation ask for the password (400 validation
 `password`) and the documents (400 `legal_acceptance_required`); `POST /api/auth/confirm-email/check` reads the same
-answer without spending the link. Since T2c the coaches' registration no longer says an email is taken (its 409
+answer without spending the link, and for a link that checks out names the account's address (CX07b), which only
+the mailbox's holder could have opened. Since T2c the coaches' registration no longer says an email is taken (its 409
 `email_already_registered` is gone): it answers every address alike, as the trainees' form does (CLI-029), and a
 confirmed address's owner is told by a notice instead. An invitation's read and acceptance still tell its link's
 holder whether the email has an account, and since T2c whether that account is unconfirmed: only someone holding
@@ -2741,8 +2742,10 @@ document `<meta>` so the guarantee survives any host; they remove the exchanged 
 bar by **history replacement** rather than a new entry, so it is gone from the back stack too; and
 they never write a token to local storage, session storage, analytics or a log. The invitation screen
 states plainly that resending cancels the previous link, because that is a consequence the person
-pressing it is entitled to know about in advance. Failed password reset and account-creating
-invitation submissions clear password controls while preserving safe fields such as display name; a
+pressing it is entitled to know about in advance. A password chosen from a link or an invitation has one box with
+its reveal (CX07b); one the server refuses for its rule stays in the box with the refusal's words under it until it
+changes. Any other failed password reset or account-creating invitation submission clears the password while
+preserving safe fields such as display name; a
 reset whose link the API calls spent (`invalid_or_expired_token`) replaces its form with "Request a
 new reset link" (audit AUTH-7). An invitation's "Sign in to accept" opens sign-in with `/invite` to
 come back to and hands the token over in memory (`InvitationHandoff`, audit WEB-10), so no second

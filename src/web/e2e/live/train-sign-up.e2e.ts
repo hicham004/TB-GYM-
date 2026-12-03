@@ -71,7 +71,7 @@ async function setting(admin: Page, name: string, value: string): Promise<void> 
   expect(put.status, `${name} ${JSON.stringify(put.body)}`).toBe(200);
 }
 
-test('a visitor signs up with six fields, chooses a password on the confirm page and lands on Today', async ({
+test('a visitor signs up with six fields, fixes a wrong address, chooses a password in one box on the confirm page and lands on Today', async ({
   browser,
   page,
 }) => {
@@ -104,6 +104,8 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
   expect(((await status.json()) as { status: string }).status).toBe('Open');
 
   const email = uniqueEmail('trainee');
+  // A first try with a mistyped address, put right with Fix it (CX07b).
+  const typo = uniqueEmail('trainee-typo');
   // From the page a visitor meets first (trainee fix plan CX06a): its pill opens the form.
   await page.goto('/train');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
@@ -112,7 +114,7 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
   await expect(page).toHaveURL('/train/sign-up');
   await page.getByLabel('First name').fill('Rana');
   await page.getByLabel('Last name').fill('Live');
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Email').fill(typo);
   await page.getByLabel('Day', { exact: true }).fill('14');
   await page.getByLabel('Month', { exact: true }).fill('2');
   await page.getByLabel('Year', { exact: true }).fill('1998');
@@ -121,18 +123,41 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
   await expect(page.locator('fieldset[data-legal]')).toHaveCount(0);
 
   // The form waits out its three seconds by itself, so the answer that counts is the 202.
-  const [registered] = await Promise.all([
+  const accepted = () =>
     page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/auth/register/trainee') &&
         response.request().method() === 'POST' &&
         response.status() === 202,
       { timeout: 30_000 },
-    ),
+    );
+  await Promise.all([accepted(), page.getByRole('button', { name: 'Email me the link' }).click()]);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your email.');
+  await expect(
+    page.getByText(`We sent a link to ${typo}. It works once, for one day.`),
+  ).toBeVisible();
+  // The answer outlives a reload, and the address never enters the page's own.
+  await expect(page).toHaveURL(/\/train\/sign-up\?sent=1$/);
+  // The form's own link went just now, so Send it again rests two minutes with the time left on it.
+  const resend = page.getByRole('button', { name: 'Send it again' });
+  await expect(resend).toBeDisabled();
+  await expect(resend).toHaveText(/^Send it again\s+in [12]:\d\d$/);
+
+  // Wrong address: Fix it brings the form back with everything typed kept.
+  await page.getByRole('button', { name: 'Fix it' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
+  await expect(page.getByLabel('First name')).toHaveValue('Rana');
+  await expect(page.getByLabel('Year', { exact: true })).toHaveValue('1998');
+  await expect(page.getByLabel('Email')).toHaveValue(typo);
+  await expect(page.getByLabel('Email')).toBeFocused();
+  await page.getByLabel('Email').fill(email);
+  const [registered] = await Promise.all([
+    accepted(),
     page.getByRole('button', { name: 'Email me the link' }).click(),
   ]);
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  await expect(page.getByText(`We sent a message to ${email}.`)).toBeVisible();
+  await expect(
+    page.getByText(`We sent a link to ${email}. It works once, for one day.`),
+  ).toBeVisible();
   const body = (await registered.json()) as { developmentConfirmationUrl: string | null };
   test.skip(
     !body.developmentConfirmationUrl,
@@ -141,14 +166,16 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
 
   // Opening the link spends nothing and confirms nothing: it asks for the password.
   await page.goto(body.developmentConfirmationUrl as string);
+  // It names the address (CX07b), and asks for the password once.
   await expect(
-    page.getByText('Choose a password to finish. You’ll use it to sign in.'),
+    page.getByText(`Choose a password for ${email}. You’ll use it to sign in.`),
   ).toBeVisible();
+  await expect(page.locator('input[type="password"]')).toHaveCount(1);
   await acceptLegalDocuments(page);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByLabel('Confirm password').fill(PASSWORD);
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill(PASSWORD);
   // Enter in the password field sends the form.
-  await page.getByLabel('Confirm password').press('Enter');
+  await password.press('Enter');
 
   await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
   expect(page.url()).not.toContain('code=');

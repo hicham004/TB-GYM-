@@ -416,7 +416,9 @@ next week (a confirmation leaves it waiting, the Worker passes it over, and a si
 read and written under one lock, so the week's last place is given once. A new person gets an unconfirmed account with no
 password and a sign-up row holding the name and date of birth they typed, in one transaction, then the coach sign-up's
 confirmation email (T2a, L1). Nothing that lets a person in is set before the mailbox is proven: the link is read
-without being spent (`POST /api/auth/confirm-email/check`, which says a password is needed and which documents), and
+without being spent (`POST /api/auth/confirm-email/check`, which says a password is needed, which documents, and the
+account's address, so the page names whose password is chosen (CX07b): only a link that checks out reaches it, and
+a wrong, spent or unknown one answers 400 alike, naming nobody), and
 confirming it (`POST /api/auth/confirm-email` with `password` and `legalDocumentIds`) checks the password rule and
 the documents in force for a trainee (CLI-010) before anything is written, then in one transaction confirms the email,
 replaces any password with the one chosen (which rotates the security stamp, so that link and every older one are
@@ -440,7 +442,9 @@ for its confirmation or has an account (T2a): a waiting one's sign-up takes the 
 link goes again under CLI-025's limit, and a confirmed one stores nothing and its owner is emailed a notice with no
 token (one a day at most): "Somebody tried to sign up to train with TB Gym with this email, which already has an
 account. Sign in, then open Train with TB Gym." Only a new address's own development link comes back, and only from
-the capture adapter. The owner of an account signs in and then
+the capture adapter. The page then says so in its heading, "Check your email.": "We sent a link to {email}. It works
+once, for one day.", the spam line, Fix it (back to the form as typed) and Send it again; its address gains
+`?sent=1`, so a reload still says a link went, naming no address (CX07b). The owner of an account signs in and then
 joins at once with only the new membership and profile, as an invitation does; a current client of another coach
 joins the same way and neither space learns of the other (CLI-001). Someone who left the house may sign up again
 and gets a new profile beside the ended one (CLI-016), once in a house week (409 `trainee_sign_up_once_a_week`);
@@ -459,7 +463,9 @@ hosts. Anybody may ask for a new one (`POST /api/auth/confirmation-link`, by add
 carried; the password-recovery form sends it to an account still unconfirmed, and so does the house's sign-up form
 sent again for one, T2a, under the form's own limit): the same 202 and the same work whoever is named, ten an hour by
 source address, and one link every two minutes and five a day to an account, for
-coaches and trainees alike (T1a). Once removed, the
+coaches and trainees alike (T1a). Every Send it again on screen rests the same two minutes, the time left on itself
+("Send it again in 1:42", not read aloud each second), from its answer or, on a page that has just sent the first
+link, at once (CX07b). Once removed, the
 sign-up row goes with the name and date of birth it held, and the never-confirmed account is emptied, with no
 name, an address under a reserved domain no mail reaches, no password and every link spent, so the email can sign
 up afresh. The emptied account row stays, because the confirmation mail's history and any legal acceptance it
@@ -555,7 +561,7 @@ limit and nothing else is stored, so its first form's space and name stay (Setti
 gets nothing stored, and its owner a notice with no token, `RegistrationAttempted`, one a day at most ("Somebody tried
 to create a coaching space on TB Gym with this email, which already has an account.", linking to sign-in), since no
 account can open a second space. Confirming the link (CLI-024's `confirm-email`) asks every account still unconfirmed
-for its password, so a password typed on a form before T2c is replaced, never kept; for a coach's registration it also
+for its password, on a page that names the coach's address (CX07b), so a password typed on a form before T2c is replaced, never kept; for a coach's registration it also
 asks the documents in force for a new owner, for the platform and the space (CLI-010), records them in the same
 transaction, and signs the coach in (L26), who lands on their coaching space's Today. An invited email whose account is
 still unconfirmed (perhaps a stranger's form) is not asked to sign in, which it cannot: the invitation's read says

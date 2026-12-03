@@ -114,6 +114,7 @@ const sheet = () => {
 
 describe('RegisterCoach', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
   });
@@ -328,14 +329,31 @@ describe('RegisterCoach', () => {
     expect(host.querySelector('button[type="submit"]')).toBeNull();
   });
 
-  it('sends the link again for the email registered with, once asked (T1b)', async () => {
+  it('rests Send the link again for two minutes from the form’s own link, then sends one for the email registered with', async () => {
     confirmationLinks.mockClear();
     const { fixture, host } = await render();
 
     fillRegistration(host);
     await settle(fixture);
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
     press(host, 'Create coach account');
-    await settle(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    // The server sends no other link for two minutes, the form's own included (CX07b).
+    const resend = query<HTMLButtonElement>(
+      host,
+      '[data-registered] app-confirmation-link-resend button',
+    );
+    expect(resend.disabled).toBe(true);
+    expect(textOf(resend)).toBe('Send the link again in 2:00');
+    await vi.advanceTimersByTimeAsync(120_000);
+    fixture.detectChanges();
+    expect(textOf(resend)).toBe('Send the link again');
+    vi.useRealTimers();
+
     press(query(host, '[data-registered]'), 'Send the link again');
     await settle(fixture);
 
