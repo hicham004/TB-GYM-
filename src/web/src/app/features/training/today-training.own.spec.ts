@@ -17,9 +17,11 @@ import type {
   OwnWorkoutSetView,
   OwnWorkoutView,
   PreviousExercisePerformanceView,
+  RecordSetActualRequest,
   WorkoutExecutionView,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
+import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { LIBRARY_SEARCH_PAUSE } from '../../ui/paged-search';
@@ -61,6 +63,7 @@ import { OwnWorkoutApi } from './own-workout-api';
 import { PLAYER_WAIT_MS, SAVING_SHOWN_AFTER_MS } from './player-limit';
 import { RestClock } from './rest-clock';
 import { TodayTraining } from './today-training';
+import { WorkoutMemory } from './workout-memory';
 
 /** TB Gym's own space, the only one with workouts of one's own: the player's words are plain there (CX03b2). */
 const HOUSE: TenantMembership = {
@@ -1535,7 +1538,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         expect(navigate).toHaveBeenCalledWith(['/']);
         expect(toast).toHaveBeenCalledWith('Workout discarded.', { tone: 'success' });
         // Nothing it held is asked about on the way out.
-        expect(await fixture.componentInstance.canLeave()).toBe(true);
+        expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
       } finally {
         navigate.mockRestore();
       }
@@ -1613,7 +1616,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         await settle(fixture);
 
         expect(own.discard).toHaveBeenCalledTimes(1);
-        expect(await fixture.componentInstance.canLeave()).toBe(true);
+        expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
       } finally {
         navigate.mockRestore();
       }
@@ -1748,7 +1751,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(get).toHaveBeenCalledExactlyOnceWith('own-1');
       expect(host.querySelector('.workout-exercise')).toBeNull();
       expect(host.textContent).not.toContain('Completed · read only');
-      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
     });
   });
 
@@ -1836,7 +1839,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         expect(host.querySelector(control), control).toBeNull();
       }
       expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
-      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
     });
 
     it('says an exercise finished elsewhere with no sets had none logged, inviting nothing', async () => {
@@ -2184,6 +2187,124 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
   });
 
   describe('finishing and leaving', () => {
+    /** The router leaves the player for another page of TB Gym and comes back: a new page, the same app (CX05b2). */
+    async function leaveAndReturn(fixture: Awaited<ReturnType<typeof render>>['fixture']) {
+      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(dialog()).toBeNull();
+      fixture.destroy();
+      const again = TestBed.createComponent(TodayTraining);
+      await settle(again);
+      return { fixture: again, host: again.nativeElement as HTMLElement };
+    }
+
+    it('keeps its typed numbers and note through a route change, and a discard forgets them (CX05b2)', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, host, own, api } = await render();
+        fill(setCards(host)[0], 'Actual repetitions', '9');
+        await toggleFold(fixture, host, 'Workout note');
+        fill(host, 'Workout note', 'Short on time today.');
+        await settle(fixture);
+
+        const back = await leaveAndReturn(fixture);
+        expect(field(setCards(back.host)[0], 'Actual repetitions').value).toBe('9');
+        expect(field<HTMLTextAreaElement>(back.host, 'Workout note').value).toBe(
+          'Short on time today.',
+        );
+        expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+        expect(api.addWorkoutNote).not.toHaveBeenCalled();
+
+        // Discarded here, it is gone, and nothing typed for it waits.
+        back.host
+          .querySelector<HTMLButtonElement>(
+            '.player-top button[aria-label="More for this workout"]',
+          )!
+          .click();
+        await settle(back.fixture);
+        menuChoices(
+          back.host.querySelector<HTMLButtonElement>(
+            '.player-top button[aria-label="More for this workout"]',
+          )!,
+        )[0].click();
+        await settle(back.fixture);
+        press(dialog()!, 'Discard workout');
+        await settle(back.fixture);
+        expect(own.discard).toHaveBeenCalledExactlyOnceWith('own-1', 5);
+        expect(await back.fixture.componentInstance.canLeave()).toBe(true);
+        expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('opens where work is left when a ✓ still out as the person left went in meanwhile', async () => {
+      let sent: RecordSetActualRequest | null = null;
+      // Set 2 of Goblet squat, empty, or logged as its ✓ sent it.
+      const second = (): OwnWorkoutSetView =>
+        sent
+          ? ownSetView({
+              performanceId: 'own-set-2',
+              position: 2,
+              actualRepetitions: sent.repetitions,
+              actualLoad: sent.load,
+              actualLoadUnit: sent.loadUnit,
+              actualRpe: sent.rpe,
+              actualRir: sent.rir,
+              clientNote: sent.clientNote,
+              isCompleted: true,
+            })
+          : secondSet();
+      const read = vi.fn(() =>
+        of(
+          ownDay(
+            gobletWorkout({
+              exercises: [
+                goblet([loggedOwnSetView(), second()]),
+                deadlift([ownSetView({ performanceId: 'own-set-3' })]),
+              ],
+            }),
+          ),
+        ),
+      );
+      // The ✓ is still out when the person leaves.
+      const record = vi.fn(() => new Subject<WorkoutSetSaveView>());
+      const { fixture, host, api } = await render({
+        api: { getMyTrainingToday: read, recordMyTrainingSet: record },
+      });
+      expect(shown(host)[1]).toBe('Goblet squat');
+      fill(setCards(host)[1], 'Actual repetitions', '8');
+      await settle(fixture);
+      press(setCards(host)[1], 'Log set');
+      await settle(fixture);
+      expect(record).toHaveBeenCalledTimes(1);
+      sent = (record.mock.calls[0] as unknown[])[2] as RecordSetActualRequest;
+
+      const back = await leaveAndReturn(fixture);
+      // The read shows set 2 in as its ✓ sent it: Goblet squat holds nothing typed, so it opens on the deadlift.
+      expect(shown(back.host)[1]).toBe('Romanian deadlift');
+      expect(api.recordMyTrainingSet).toHaveBeenCalledTimes(1);
+      expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+    });
+
+    it('forgets what was kept for a workout of one’s own that today’s read no longer carries', async () => {
+      const read = vi
+        .fn()
+        .mockReturnValueOnce(of(ownDay()))
+        .mockReturnValue(of(ownDay(null)));
+      const { fixture, host } = await render({ api: { getMyTrainingToday: read } });
+      fill(setCards(host)[0], 'Actual repetitions', '9');
+      await settle(fixture);
+      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(TestBed.inject(WorkoutMemory).kept()).toHaveLength(1);
+      fixture.destroy();
+
+      // Finished or discarded on another phone: the read carries none running, so nothing waits for it.
+      const again = TestBed.createComponent(TodayTraining);
+      await settle(again);
+      expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
+    });
+
     it('asks before finishing with nothing logged: finish it empty, or discard it (T9c)', async () => {
       const { fixture, host, api } = await render();
 
@@ -2243,7 +2364,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       fill(host, 'Workout note', 'Short on time today.');
       await settle(fixture);
 
-      const answer = fixture.componentInstance.canLeave();
+      const answer = TestBed.inject(UnsavedWork).confirmLeave();
       await settle(fixture);
       expect(textOf(dialog())).toContain(
         'Your workout note isn’t saved. If you leave now, it is lost.',
@@ -2258,7 +2379,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         text: 'Short on time today.',
       });
       expect(saidLine(host)).toBe('Workout note added.');
-      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
       // A trainee's own note says nothing of who is told: nobody ever is (T3b).
       expect(host.querySelector('.note-hint')).toBeNull();
     });
@@ -2296,7 +2417,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
       expect(order).toEqual(['note', 'finish']);
       expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
-      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
     });
 
     it('asks the same with the name box while routines are kept, and sends the note before the name (CX04)', async () => {
@@ -2926,7 +3047,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         expect(reps.getAttribute('aria-describedby')).toBe(error.id);
         // The set is untouched: ✓ is still there, and leaving asks nothing.
         expect(button(card, 'Log set').disabled).toBe(false);
-        expect(await fixture.componentInstance.canLeave()).toBe(true);
+        expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
       });
 
       it('logs reps alone, with no weight', async () => {

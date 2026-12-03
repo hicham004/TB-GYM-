@@ -480,7 +480,7 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     expect(logged.isCompleted).toBe(true);
   });
 
-  await test.step('Leaving with a typed load asks first, and Stay keeps it (WEA-1)', async () => {
+  await test.step('Leaving with a typed load asks nothing, and the load waits for the way back (CX05b2)', async () => {
     await openPlayer();
     const current = await readWorkout(page, tenantId, workout.sessionId);
     const index = current.exercises.findIndex((item) => item.sets.some((set) => !set.isCompleted));
@@ -497,17 +497,22 @@ test('a client starts today’s workout, logs sets, finishes and finds it in his
     const setIndex = current.exercises[index].sets.findIndex((set) => !set.isCompleted);
     const input = setCard(setIndex).getByRole('spinbutton', { name: 'Actual load', exact: true });
     await input.fill('77.5');
-    await page.getByRole('link', { name: 'Back to Today' }).click();
-    const ask = page.getByRole('dialog', { name: 'Leave without saving?' });
-    await expect(ask).toContainText('Sets you changed aren’t logged.');
-    await ask.getByRole('button', { name: 'Stay' }).click();
-    await expect(ask).toHaveCount(0);
-    expect(new URL(page.url()).pathname).toBe('/training/today');
-    await expect(input).toHaveValue('77.5');
-
-    await page.getByRole('link', { name: 'Back to Today' }).click();
-    await ask.getByRole('button', { name: 'Leave without saving' }).click();
+    await page.locator('.player-top').getByRole('link', { name: 'Back to Today' }).click();
     await page.waitForURL((url) => url.pathname === '/');
+    await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toHaveCount(0);
+
+    // Back to the workout inside the app (a reload would end what was kept): it opens on that exercise, the
+    // load still typed and not logged.
+    await page
+      .locator('section.today-card')
+      .getByRole('link', { name: workout.name, exact: true })
+      .click();
+    await page.waitForURL((url) => url.pathname === '/training/today');
+    await expect(page.locator('.workout-exercise h2')).toHaveText(
+      current.exercises[index].actualExerciseName,
+    );
+    await expect(input).toHaveValue('77.5');
+    await expect(setCard(setIndex).locator('.logged-set')).toHaveCount(0);
     // Leaving logged nothing.
     const after = await readWorkout(page, tenantId, workout.sessionId);
     expect(after.exercises[index].sets[setIndex].isCompleted).toBe(false);

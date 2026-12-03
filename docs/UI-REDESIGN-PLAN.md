@@ -2990,6 +2990,7 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   and says "Same as set 1"; ✓ with nothing typed asks for the reps; a weight more than twice last time's heaviest
   (and 10 kg or 20 lb above it) is asked about first ("Is that right?", Log it or Fix it); the player opens on the
   first exercise with work left, or the one the exercise page added, and the picker lands on the first it added.
+  Since CX05b2 a workout opened again while the app is open opens first on the exercise holding typed numbers.
 - The exercise ends on **one accent button** (trainee fix plan T5a): Next exercise, with Finish grey before it, or
   Finish on the last exercise; an empty workout of one's own gives the accent to Add an exercise.
 - A **rest timer ring** starts automatically, keeps time while the phone is locked, and keeps the
@@ -3014,10 +3015,14 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   be saved. … Tap the tick to try again." with the numbers kept and focus back on the ✓, and the next write reads the
   workout first. Finish names why it waits ("A set is still saving." or "Set 2 of Bench Press has numbers you haven’t
   logged.", opening that exercise).
-- **Back closes the top one** (the trainee fix plan's CX05b1): the phone's Back with the picker, Plates, a sheet, a
-  question, a menu or the demo open closes that one alone, as its × does, focus going where the × sends it, and the
-  player stays: each Back closes one (a demo over the picker, then the picker). With nothing open, Back leaves the
-  player as it leaves any page, and after a refused Back the history stays whole on every page.
+- **Back closes the top one; typed numbers wait** (the trainee fix plan's CX05b1 and CX05b2): the phone's Back with
+  the picker, Plates, a sheet, a question, a menu or the demo open closes that one alone, as its × does, focus going
+  where the × sends it, and the player stays: each Back closes one (a demo over the picker, then the picker). With
+  nothing open, Back leaves the player as it leaves any page, and after a refused Back the history stays whole on every
+  page. Leaving by ×, Back or a link asks nothing: numbers typed and not logged, and the note's words, wait while the
+  app is open, and the workout opened again shows them unticked, on the first exercise holding them, the note's fold
+  open. A sign-out, a space switch or an ended session with the player on screen still asks "Leave without saving?";
+  a reload gets the browser's question.
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).

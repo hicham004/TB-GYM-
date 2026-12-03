@@ -828,7 +828,11 @@
               @if (!readOnly) {
                 <!-- A note that reaches no coach is kept with the workout (TRN-033, D11); where who is told
                      is worth saying, the line under the box says it. -->
-                <app-disclosure [label]="toCoach ? coachNoteLabel : ownNoteLabel">
+                <app-disclosure
+                  [label]="toCoach ? coachNoteLabel : ownNoteLabel"
+                  [open]="noteShown(workout)"
+                  (openChange)="noteToggled(workout, $event)"
+                >
                   <ng-template appDisclosureContent>
                     @let hint = noteHint(workout);
                     <label

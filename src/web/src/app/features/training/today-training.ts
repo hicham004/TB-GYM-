@@ -18,7 +18,13 @@ import {
   viewChildren,
 } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationError,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
@@ -29,6 +35,7 @@ import {
 } from '../../core/client-self/client-self.store';
 import { apiErrorMessage, failureKind } from '../../core/api/api-error';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
+import { AuthStore } from '../../core/auth/auth.store';
 import type {
   ClientExerciseView,
   ClientSetView,
@@ -97,6 +104,7 @@ import {
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestClock } from './rest-clock';
+import { type KeptWorkout, WorkoutMemory } from './workout-memory';
 import { RestTimer } from './rest-timer';
 import { buzzSet, planSetMoment, playSetMoment, recordToast, savedRecordKind } from './set-moment';
 import { recordMark, type RecordKind } from './record-marks';
@@ -308,6 +316,16 @@ export class TodayTraining implements HoldsUnsavedWork {
   /** The kg or lb the client chose, per workout, kept through every reload of the day (CLIENT-1). */
   private readonly chosenUnits = new Map<string, TrainingLoadUnit>();
   private readonly accountUnit = inject(AccountWeightUnit);
+  private readonly auth = inject(AuthStore);
+  /** Typed numbers and the note's words wait here while the person is on another page of TB Gym (CX05b2). */
+  private readonly memory = inject(WorkoutMemory);
+  /**
+   * The workouts this player took back from the memory, or handed to it: taken once, so a read again never brings back
+   * what this page held, even when a leave the guard let go then fails and the page stays (CX05b2).
+   */
+  private readonly takenIds = new Set<string>();
+  /** The router's guard let the player go: until the page goes, or the leave fails, nothing is taken back. */
+  private leaving = false;
   private readonly leaveDialog = viewChild.required<TemplateRef<unknown>>('leaveDialog');
   /** Each change to a workout of one's own has a lane of its own, so a second press queues, never cancels. */
   private ownChanges = 0;
@@ -570,6 +588,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   /** The sets whose More options is open; a refused effort opens it on its box (critique B2b). */
   private readonly optionsOpen = signal<ReadonlySet<string>>(new Set());
   protected readonly workoutNotes: Record<string, string> = {};
+  /** The workouts, by session, whose note fold is open: one holding words kept while the app was open opens (CX05b2). */
+  private readonly notesOpen = signal<ReadonlySet<string>>(new Set());
   private readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummary');
   protected readonly mediaDialog = viewChild<ElementRef<HTMLElement>>('mediaDialog');
   // The barbell (W11): a reading of a set's draft weight as plates, in the kit's sheet over the player.
@@ -692,7 +712,15 @@ export class TodayTraining implements HoldsUnsavedWork {
       if (workout === null || this.isOwn(workout)) return;
       this.rests.showing(workout.sessionId, exercise?.performanceId ?? null);
     });
-    const unregister = inject(UnsavedWork).register(this);
+    // A sign-out or a space switch would drop what is typed, so it asks; the router's leave keeps it (CX05b2).
+    const unregister = inject(UnsavedWork).register({ canLeave: () => this.confirmLosingWork() });
+    // A leave the guard let go that is then cancelled, or fails (a page that couldn't be fetched offline), keeps the
+    // player on screen: from then on it may take back again what waits for workouts it never held.
+    const leaves = this.router?.events.subscribe((event) => {
+      if (event instanceof NavigationCancel || event instanceof NavigationError)
+        this.leaving = false;
+    });
+    this.destroyRef.onDestroy(() => leaves?.unsubscribe());
     this.destroyRef.onDestroy(unregister);
     this.timerHandle = setInterval(() => this.now.set(Date.now()), 1000);
     this.destroyRef.onDestroy(() => {
@@ -1746,7 +1774,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     if (sessionId === this.activeWorkout()?.sessionId) return;
     this.selectedSession.set(sessionId);
     const workout = this.day()?.workouts.find((item) => item.sessionId === sessionId);
-    this.activeExerciseIndex.set(workout ? landingExerciseIndex(workout) : 0);
+    this.activeExerciseIndex.set(workout ? this.landingIndex(workout) : 0);
     this.landedSessionId = sessionId;
     this.workoutUnit.set(workout ? this.unitFor(workout) : null);
     this.unitSessionId = sessionId;
@@ -2184,6 +2212,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     }
     delete this.workoutNotes[gone.sessionId];
     this.chosenUnits.delete(gone.sessionId);
+    this.memory.forget(workoutId);
     this.rests.stop();
     this.releaseScreen();
   }
@@ -2207,11 +2236,22 @@ export class TodayTraining implements HoldsUnsavedWork {
   }
 
   /**
-   * Asks before the router, a workspace switch, a sign-out or an ended session takes the client away
-   * from sets they changed but did not log, or a note they did not send (WEA-1). Nothing is logged
-   * for them on the way out: a set is logged only by its ✓.
+   * The router takes the person to another page of TB Gym (×, Back, a link): sets changed and not logged, and the
+   * note's words, wait in memory for when the player shows the workout again, and nothing is asked (CX05b2). An
+   * ended session's way to sign-in passes here too, and there they would go, so it asks as a sign-out does.
    */
   async canLeave(): Promise<boolean> {
+    if (this.auth.ended()) return this.confirmLosingWork();
+    this.keepTypedWork();
+    return true;
+  }
+
+  /**
+   * Asks before a workspace switch, a sign-out or an ended session takes the client away from sets they changed
+   * but did not log, or a note they did not send (WEA-1): those would go with the session. Nothing is logged for
+   * them on the way out: a set is logged only by its ✓.
+   */
+  private async confirmLosingWork(): Promise<boolean> {
     const { sets, note, kept } = this.unsavedWork();
     if (!sets && !note) return true;
     // A note that reaches no coach is saved, not sent: one's own workout's (TRN-033), a trainee's (D11).
@@ -2260,6 +2300,117 @@ export class TodayTraining implements HoldsUnsavedWork {
       note: noted.length > 0,
       kept: noted.length > 0 && noted.every((workout) => !this.notesReachCoach(workout)),
     };
+  }
+
+  /**
+   * Hands the memory what this page holds of each workout it shows (CX05b2): a running one's sets changed and not
+   * logged, its note's words, its tapped unit and what was still on its way to TB Gym; a finished one, or one
+   * holding nothing typed, is forgotten. Workouts this page never read stay as they were kept.
+   */
+  private keepTypedWork(): void {
+    this.leaving = true;
+    const drafts = this.setDrafts();
+    for (const workout of this.day()?.workouts ?? []) {
+      const workoutId = workout.workoutExecutionId;
+      if (!workoutId) continue;
+      // This page holds the newest of it: should the leave fail, the copy handed over never comes back over it.
+      this.takenIds.add(workoutId);
+      if (workout.status === 'Completed') {
+        this.memory.forget(workoutId);
+        continue;
+      }
+      const held: Record<string, WorkoutSetDraft> = {};
+      for (const set of workout.exercises.flatMap((exercise) => exercise.sets)) {
+        const draft = set.performanceId ? drafts[set.performanceId] : undefined;
+        if (draft?.dirty) held[set.performanceId!] = draft;
+      }
+      const note = this.workoutNotes[workout.sessionId] ?? '';
+      const ids = Object.keys(held);
+      if (ids.length === 0 && !note.trim()) {
+        this.memory.forget(workoutId);
+        continue;
+      }
+      // A ✓ or a note still out, or out of time, may land after the page goes: the read that takes them back
+      // shows whether each did, so nothing is sent twice (CX05a).
+      const out = this.savingSetIds();
+      const noteOut = this.busy() || this.timedOutNotes.has(workoutId);
+      this.memory.keep(workoutId, {
+        workoutExecutionId: workoutId,
+        sessionId: workout.sessionId,
+        own: isOwnWorkout(workout),
+        drafts: held,
+        note,
+        unit: this.chosenUnits.get(workout.sessionId) ?? null,
+        optionsOpen: ids.filter((id) => this.optionsOpen().has(id)),
+        unsettledSetIds: ids.filter((id) => out.has(id) || this.timedOutSetIds.has(id)),
+        unsettledNote: noteOut && note.trim() ? note.trim() : null,
+      });
+    }
+  }
+
+  /**
+   * The first read showing a workout takes back what was kept for it (CX05b2): still running, its typed numbers go
+   * back in their boxes, unticked, with its note's words, its unit and its open folds, and what was on its way is
+   * settled by this read as after a time-out. A workout the read shows finished, or one of one's own today's read
+   * no longer carries (finished or discarded elsewhere), is forgotten. One this read does not show stays kept.
+   */
+  private takeKeptWork(day: ClientTrainingDayResult, ownRunning: string | null): void {
+    // A read landing while the page goes would take what waits and leave with it: the next player takes it instead.
+    if (this.leaving) return;
+    for (const { workoutExecutionId: workoutId, own } of this.memory.kept()) {
+      if (this.takenIds.has(workoutId)) continue;
+      const workout = day.workouts.find((item) => item.workoutExecutionId === workoutId);
+      // Only one's own is told ended by its absence; a program's may be on a page of workouts not read.
+      if (!workout) {
+        if (own && workoutId !== ownRunning) this.memory.forget(workoutId);
+        continue;
+      }
+      this.takenIds.add(workoutId);
+      const kept = this.memory.take(workoutId);
+      if (!kept || workout.status === 'Completed' || (own && workoutId !== ownRunning)) continue;
+      this.restoreKept(workout, kept);
+    }
+  }
+
+  private restoreKept(workout: ClientWorkoutView, kept: KeptWorkout): void {
+    const present = new Set(
+      workout.exercises.flatMap((exercise) => exercise.sets.map((set) => set.performanceId)),
+    );
+    const drafts = Object.entries(kept.drafts).filter(([id]) => present.has(id));
+    if (drafts.length > 0) {
+      this.setDrafts.update((current) => ({ ...current, ...Object.fromEntries(drafts) }));
+    }
+    if (kept.unit) this.chosenUnits.set(workout.sessionId, kept.unit);
+    for (const id of kept.unsettledSetIds) if (present.has(id)) this.timedOutSetIds.add(id);
+    if (kept.optionsOpen.length > 0) {
+      this.optionsOpen.update((ids) => new Set([...ids, ...kept.optionsOpen]));
+    }
+    if (kept.note.trim()) {
+      this.workoutNotes[workout.sessionId] = kept.note;
+      this.notesOpen.update((ids) => new Set([...ids, workout.sessionId]));
+      if (kept.unsettledNote) this.timedOutNotes.set(kept.workoutExecutionId, kept.unsettledNote);
+    }
+  }
+
+  /** Where a workout opens (T5a), after the exercise the address names, on the first holding typed numbers (CX05b2). */
+  private landingIndex(workout: ClientWorkoutView, named: string | null = null): number {
+    const drafts = this.setDrafts();
+    return landingExerciseIndex(workout, named, (set) =>
+      Boolean(set.performanceId && drafts[set.performanceId]?.dirty),
+    );
+  }
+
+  protected noteShown(workout: ClientWorkoutView): boolean {
+    return this.notesOpen().has(workout.sessionId);
+  }
+
+  protected noteToggled(workout: ClientWorkoutView, open: boolean): void {
+    this.notesOpen.update((ids) => {
+      const next = new Set(ids);
+      if (open) next.add(workout.sessionId);
+      else next.delete(workout.sessionId);
+      return next;
+    });
   }
 
   /**
@@ -2695,6 +2846,7 @@ export class TodayTraining implements HoldsUnsavedWork {
                 }
               : day,
           );
+          this.memory.forget(workoutId);
           const own = isOwnWorkout(shown);
           this.finishedOwn.set(own);
           this.finishedWorkoutName.set(name ?? shown.name);
@@ -2975,6 +3127,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           if (!this.ownsLoad(generation, request)) return NOT_READ;
           this.upcoming.set(upcoming);
           this.day.set(combined);
+          if (allowed) this.takeKeptWork(combined, own?.workoutExecutionId ?? null);
           this.setDrafts.update((drafts) =>
             reconcileWorkoutSetDrafts(combined, drafts, this.chosenUnits),
           );
@@ -2983,13 +3136,6 @@ export class TodayTraining implements HoldsUnsavedWork {
             combined.workouts[0];
           // A workout of one's own reads the trainee's routines once (T10b), before its finish asks for a name.
           if (active) this.readRoutinesFor(active);
-          // A workout shown for the first time opens where work is left (T5a); a read again keeps the place.
-          if (active && active.sessionId !== this.landedSessionId) {
-            this.activeExerciseIndex.set(landingExerciseIndex(active, this.landingExercise));
-            if (this.landingExercise) this.forgetLandingInAddress();
-            this.landingExercise = null;
-            this.landedSessionId = active.sessionId;
-          }
           // A unit nobody tapped is worked out again on every read: Start and a swap bring last time's loads
           // into the sets, which outrank the account's unit (TRN-029 v3), so the label follows the drafts.
           if (
@@ -3012,6 +3158,15 @@ export class TodayTraining implements HoldsUnsavedWork {
           }
           const landed = this.settleTimedOutSets(combined);
           this.settleTimedOutNotes(combined);
+          // A workout shown for the first time opens where work is left (T5a); a read again keeps the place. Chosen
+          // once this read has settled what landed, so a ✓ that went in while the person was away holds no typed
+          // numbers (CX05b2).
+          if (active && active.sessionId !== this.landedSessionId) {
+            this.activeExerciseIndex.set(this.landingIndex(active, this.landingExercise));
+            if (this.landingExercise) this.forgetLandingInAddress();
+            this.landingExercise = null;
+            this.landedSessionId = active.sessionId;
+          }
           // The page shows what TB Gym holds again: the next write goes out without reading first.
           this.readFirst = false;
           return { read: true, failed: false, landed };
@@ -3180,6 +3335,9 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.readFirst = false;
     this.timedOutSetIds.clear();
     this.timedOutNotes.clear();
+    this.takenIds.clear();
+    this.leaving = false;
+    this.notesOpen.set(new Set());
     this.forgetSlowSaves();
     this.finishSummary.set(null);
     this.finishedWorkoutName.set('');
@@ -3411,6 +3569,9 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.readFirst = false;
     this.timedOutSetIds.clear();
     this.timedOutNotes.clear();
+    this.takenIds.clear();
+    this.leaving = false;
+    this.notesOpen.set(new Set());
     this.forgetSlowSaves();
     for (const key of Object.keys(this.workoutNotes)) delete this.workoutNotes[key];
     this.resetOwn();

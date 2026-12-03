@@ -1,0 +1,161 @@
+import { signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TenantContext } from '../../core/tenancy/tenant-context';
+import { TenantStore } from '../../core/tenancy/tenant.store';
+import { type KeptWorkout, WorkoutMemory } from './workout-memory';
+
+/** Set 2 of a workout, 60 kg × 8 typed and not logged, and a note's words. */
+function typed(workoutId = 'execution-1', overrides: Partial<KeptWorkout> = {}): KeptWorkout {
+  return {
+    workoutExecutionId: workoutId,
+    sessionId: 'session-1',
+    own: false,
+    drafts: {
+      'performance-2': {
+        actualRepetitions: 8,
+        actualLoad: 60,
+        actualLoadUnit: 'Kilogram',
+        actualRpe: null,
+        actualRir: null,
+        isCompleted: false,
+        clientNote: null,
+        revision: 3,
+        dirty: true,
+      },
+    },
+    note: 'Knee felt fine today.',
+    unit: null,
+    optionsOpen: [],
+    unsettledSetIds: [],
+    unsettledNote: null,
+    ...overrides,
+  };
+}
+
+describe('WorkoutMemory (trainee fix plan CX05b2)', () => {
+  let memory: WorkoutMemory;
+  let tenant: WritableSignal<string | null>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    tenant = signal<string | null>('tenant-1');
+    TestBed.configureTestingModule({
+      providers: [{ provide: TenantStore, useValue: { selectedTenantId: tenant } }],
+    });
+    memory = TestBed.inject(WorkoutMemory);
+    TestBed.tick();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps typed work by workout and hands it back once', () => {
+    memory.keep('execution-1', typed());
+    memory.keep('own-1', typed('own-1', { own: true, sessionId: 'own-1' }));
+
+    expect(memory.kept().map((work) => work.workoutExecutionId)).toEqual(['execution-1', 'own-1']);
+    expect(memory.take('execution-1')).toEqual(typed());
+    // Taken, the player holds it: a second take finds nothing, and the other workout stays.
+    expect(memory.take('execution-1')).toBeNull();
+    expect(memory.kept().map((work) => work.workoutExecutionId)).toEqual(['own-1']);
+  });
+
+  it('keeps the newest of a workout, and forgets it when told nothing is typed', () => {
+    memory.keep('execution-1', typed());
+    memory.keep('execution-1', typed('execution-1', { note: 'Second thoughts.' }));
+    expect(memory.kept()).toEqual([typed('execution-1', { note: 'Second thoughts.' })]);
+
+    // Every set logged and the note sent: the player keeps nothing for it.
+    memory.keep('execution-1', null);
+    expect(memory.kept()).toEqual([]);
+  });
+
+  it('forgets a workout finished or discarded, and only that one', () => {
+    memory.keep('execution-1', typed());
+    memory.keep('execution-2', typed('execution-2'));
+
+    memory.forget('execution-1');
+    expect(memory.kept().map((work) => work.workoutExecutionId)).toEqual(['execution-2']);
+    expect(memory.take('execution-1')).toBeNull();
+  });
+
+  it('keeps nothing with no space chosen', () => {
+    tenant.set(null);
+    TestBed.tick();
+    memory.keep('execution-1', typed());
+    expect(memory.kept()).toEqual([]);
+  });
+
+  describe('forgets everything at once (Q8 (a))', () => {
+    for (const [what, leave] of [
+      [
+        'a switch to another coaching space',
+        () => {
+          tenant.set('tenant-2');
+          TestBed.tick();
+        },
+      ],
+      [
+        'a sign-out, everywhere included',
+        () => {
+          tenant.set(null);
+          TestBed.inject(TenantContext).invalidate();
+        },
+      ],
+      ['an ended session', () => TestBed.inject(TenantContext).invalidate()],
+      // Another account's sign-in unloads the spaces (`TenantStore.unload`), then chooses one: the same space's id
+      // under a new session.
+      [
+        'another account signing in',
+        () => {
+          TestBed.inject(TenantContext).invalidate();
+          TestBed.inject(TenantContext).invalidate();
+        },
+      ],
+    ] as const) {
+      it(`on ${what}`, () => {
+        memory.keep('execution-1', typed());
+        memory.keep('own-1', typed('own-1', { own: true }));
+
+        leave();
+        expect(memory.kept()).toEqual([]);
+        expect(memory.take('execution-1')).toBeNull();
+      });
+    }
+
+    it('and a space left and chosen again starts empty', () => {
+      memory.keep('execution-1', typed());
+      tenant.set('tenant-2');
+      TestBed.tick();
+      tenant.set('tenant-1');
+      TestBed.tick();
+      expect(memory.kept()).toEqual([]);
+    });
+
+    it('even when asked before the scope has heard of the change', () => {
+      memory.keep('execution-1', typed());
+      // A switch the scope's effect has not run for yet: the key read on the way in sees it.
+      tenant.set('tenant-2');
+      expect(memory.kept()).toEqual([]);
+      memory.keep('execution-2', typed('execution-2'));
+      tenant.set('tenant-1');
+      expect(memory.take('execution-2')).toBeNull();
+    });
+  });
+
+  it('writes nothing to the phone: a reload ends what is kept', () => {
+    const stored = vi.spyOn(Storage.prototype, 'setItem');
+    memory.keep('execution-1', typed());
+    memory.take('execution-1');
+    memory.keep('execution-1', typed());
+    memory.forget('execution-1');
+
+    expect(stored).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
+});

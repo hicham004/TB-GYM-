@@ -2,12 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Component, signal, type Provider } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { TenantMembership } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
+import { AuthStore } from '../../core/auth/auth.store';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import type {
   ClientExerciseView,
@@ -22,6 +23,7 @@ import type {
 import { confirmBeforeLeaving } from '../../core/forms/leave-guard';
 import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { CsrfService } from '../../core/security/csrf.service';
+import { TenantContext } from '../../core/tenancy/tenant-context';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import {
   button,
@@ -43,6 +45,7 @@ import { OwnWorkoutApi } from './own-workout-api';
 import { PLAYER_WAIT_MS, SAVING_SHOWN_AFTER_MS } from './player-limit';
 import { RestClock } from './rest-clock';
 import { TodayTraining } from './today-training';
+import { WorkoutMemory } from './workout-memory';
 import { trainingRoutes } from './training.routes';
 
 function set(overrides: Partial<ClientSetView> = {}): ClientSetView {
@@ -1417,7 +1420,7 @@ describe('TodayTraining, the audit’s player fixes', () => {
       await settle(fixture);
       expect(host.textContent).not.toContain('haven’t logged');
       expect(textOf(dialog())).toContain('0 of 1 sets logged');
-      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
       expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
     });
 
@@ -1865,7 +1868,7 @@ describe('TodayTraining, the audit’s player fixes', () => {
       );
       expect(textOf(host.querySelector('app-status-label'))).toContain('Completed · read only');
       // A finished workout takes nothing more, so leaving has nothing to ask about.
-      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
     });
   });
 
@@ -1908,7 +1911,7 @@ describe('TodayTraining, the audit’s player fixes', () => {
       expect(host.querySelectorAll('.set-card')).toHaveLength(2);
       expect(field(first, 'Actual repetitions').value).toBe('6');
       expect(field(second, 'Actual repetitions').value).toBe('6');
-      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
 
       press(host, 'Finish workout');
       await settle(fixture);
@@ -1995,13 +1998,69 @@ describe('TodayTraining, the audit’s player fixes', () => {
   });
 
   describe('leaving (WEA-1)', () => {
-    it('asks before dropping a set changed but not logged', async () => {
-      const { fixture, host } = await render();
+    /** The router leaves the player for another page of TB Gym and comes back: a new page, the same app (CX05b2). */
+    async function leaveAndReturn(fixture: ComponentFixture<TodayTraining>) {
       expect(await fixture.componentInstance.canLeave()).toBe(true);
+      expect(dialog()).toBeNull();
+      fixture.destroy();
+      const again = TestBed.createComponent(TodayTraining);
+      await settle(again);
+      return { fixture: again, host: again.nativeElement as HTMLElement };
+    }
 
+    /** Back squat, then a Row of one set. */
+    const squatThenRow = () =>
+      day({
+        workouts: [
+          workout({
+            exercises: [
+              exercise(),
+              exercise({
+                prescriptionId: 'prescription-row',
+                performanceId: 'exercise-performance-2',
+                prescribedExerciseId: 'exercise-3',
+                prescribedExerciseName: 'Row',
+                actualExerciseId: 'exercise-3',
+                actualExerciseName: 'Row',
+                sets: [
+                  set({ prescriptionId: 'prescription-row-1', performanceId: 'performance-row-1' }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+
+    it('keeps a set changed but not logged when the router takes the player away, and shows it again (CX05b2)', async () => {
+      const { fixture, host, api } = await render();
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
+      fill(host, 'Actual repetitions', '8');
+      fill(host, 'Actual load', '62.5');
+      await settle(fixture);
+
+      const back = await leaveAndReturn(fixture);
+      expect(field(back.host, 'Actual repetitions').value).toBe('8');
+      expect(field(back.host, 'Actual load').value).toBe('62.5');
+      expect(back.host.querySelector('.logged-set')).toBeNull();
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+
+      // Taken back, the player holds it again: its ✓ logs it, and then nothing waits.
+      press(back.host, 'Log set');
+      await settle(back.fixture);
+      expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({ repetitions: 8, load: 62.5, isCompleted: true }),
+      );
+      expect(await back.fixture.componentInstance.canLeave()).toBe(true);
+      expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+    });
+
+    it('asks before a sign-out or a space switch drops a set changed, and forgets it once left', async () => {
+      const { fixture, host } = await render();
       fill(host, 'Actual repetitions', '8');
       await settle(fixture);
-      const answer = fixture.componentInstance.canLeave();
+      const answer = TestBed.inject(UnsavedWork).confirmLeave();
       await settle(fixture);
       expect(textOf(dialog())).toContain('Leave without saving?');
       expect(textOf(dialog())).toContain(
@@ -2009,11 +2068,183 @@ describe('TodayTraining, the audit’s player fixes', () => {
       );
       press(dialog()!, 'Stay');
       expect(await answer).toBe(false);
+      expect(field(host, 'Actual repetitions').value).toBe('8');
 
+      const again = TestBed.inject(UnsavedWork).confirmLeave();
+      await settle(fixture);
+      press(dialog()!, 'Leave without saving');
+      expect(await again).toBe(true);
+      // The sign-out itself ends the session, and with it what the player held.
+      TestBed.inject(TenantContext).invalidate();
+      await settle(fixture);
+      const back = await leaveAndReturn(fixture);
+      expect(field(back.host, 'Actual repetitions').value).not.toBe('8');
+    });
+
+    it('asks when an ended session’s way to sign-in would drop a set changed', async () => {
+      const { fixture, host } = await render();
+      vi.spyOn(TestBed.inject(AuthStore), 'ended').mockReturnValue(true);
+      fill(host, 'Actual repetitions', '8');
+      await settle(fixture);
+
+      const answer = fixture.componentInstance.canLeave();
+      await settle(fixture);
+      expect(textOf(dialog())).toContain(
+        'Sets you changed aren’t logged. If you leave now, the changes are lost.',
+      );
+      press(dialog()!, 'Stay');
+      expect(await answer).toBe(false);
       const again = fixture.componentInstance.canLeave();
       await settle(fixture);
       press(dialog()!, 'Leave without saving');
       expect(await again).toBe(true);
+      expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+    });
+
+    it('leaves what waits for the next player when a read lands while the page goes', async () => {
+      const slow = new Subject<ClientTrainingDayResult>();
+      const read = vi
+        .fn()
+        .mockReturnValueOnce(of(day()))
+        .mockReturnValueOnce(slow)
+        .mockReturnValue(of(day()));
+      const { fixture, host } = await render({ getMyTrainingToday: read });
+      fill(host, 'Actual repetitions', '8');
+      await settle(fixture);
+      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      fixture.destroy();
+
+      // The next player is let go before its first read is answered, and the read lands while the page goes.
+      const going = TestBed.createComponent(TodayTraining);
+      await settle(going);
+      expect(await going.componentInstance.canLeave()).toBe(true);
+      slow.next(day());
+      slow.complete();
+      await settle(going);
+      expect(TestBed.inject(WorkoutMemory).kept()).toHaveLength(1);
+      going.destroy();
+
+      const back = TestBed.createComponent(TodayTraining);
+      await settle(back);
+      expect(field(back.nativeElement as HTMLElement, 'Actual repetitions').value).toBe('8');
+    });
+
+    it('drops kept numbers off the player with no question when the session ends there', async () => {
+      const { fixture, host } = await render();
+      fill(host, 'Actual repetitions', '8');
+      await settle(fixture);
+      expect(await fixture.componentInstance.canLeave()).toBe(true);
+      fixture.destroy();
+      expect(TestBed.inject(WorkoutMemory).kept()).toHaveLength(1);
+
+      // Off the player nothing asks (CX34 decides that); the session's end forgets what was kept.
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
+      expect(dialog()).toBeNull();
+      TestBed.inject(TenantContext).invalidate();
+      expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+    });
+
+    it('opens again on the first exercise holding typed numbers, after the one the address names', async () => {
+      const { fixture, host } = await render({}, squatThenRow());
+      press(host, 'Next exercise →');
+      await settle(fixture);
+      fill(host, 'Actual repetitions', '9');
+      await settle(fixture);
+
+      const back = await leaveAndReturn(fixture);
+      expect(back.host.querySelector('h2')?.textContent).toContain('Row');
+      expect(field(back.host, 'Actual repetitions').value).toBe('9');
+    });
+
+    it('keeps a draft over a set logged elsewhere meanwhile, as a read again does (TRN-017)', async () => {
+      const loggedElsewhere = day({
+        workouts: [
+          workout({
+            executionVersion: 4,
+            exercises: [
+              exercise({
+                sets: [
+                  set({
+                    actualRepetitions: 6,
+                    actualLoad: 60,
+                    actualLoadUnit: 'Kilogram',
+                    isCompleted: true,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+      const read = vi.fn().mockReturnValueOnce(of(day())).mockReturnValue(of(loggedElsewhere));
+      const { fixture, host } = await render({ getMyTrainingToday: read });
+      fill(host, 'Actual repetitions', '8');
+      await settle(fixture);
+
+      const back = await leaveAndReturn(fixture);
+      expect(field(back.host, 'Actual repetitions').value).toBe('8');
+      press(back.host, 'Finish workout');
+      await settle(back.fixture);
+      expect(back.host.textContent).toContain(
+        'Set 1 of Back squat has numbers you haven’t logged. Log it with its tick, then finish.',
+      );
+    });
+
+    it('shows a ✓ that was still out when the person left logged, once the read shows it landed', async () => {
+      const out = new Subject<WorkoutSetSaveView>();
+      const record = vi.fn(() => out);
+      let sent: RecordSetActualRequest | null = null;
+      const read = vi.fn(() => of(sent ? heldDay(heldAsSent(sent), 4) : heldDay({}, 3)));
+      const { fixture, host, api } = await render({
+        recordMyTrainingSet: record,
+        getMyTrainingToday: read,
+      });
+      const cards = host.querySelectorAll<HTMLElement>('.set-card');
+      fill(cards[0], 'Actual repetitions', '8');
+      await settle(fixture);
+      press(cards[0], 'Log set');
+      await settle(fixture);
+      expect(record).toHaveBeenCalledTimes(1);
+      sent = (record.mock.calls[0] as unknown[])[2] as RecordSetActualRequest;
+
+      const back = await leaveAndReturn(fixture);
+      const set1 = back.host.querySelectorAll<HTMLElement>('.set-card')[0];
+      expect(set1.querySelector('.logged-set')).not.toBeNull();
+      expect(api.recordMyTrainingSet).toHaveBeenCalledTimes(1);
+      expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
+    });
+
+    it('forgets what was kept for a workout a read shows finished', async () => {
+      const finished = day({ workouts: [workout({ status: 'Completed', executionVersion: 5 })] });
+      const read = vi.fn().mockReturnValueOnce(of(day())).mockReturnValue(of(finished));
+      const { fixture, host } = await render({ getMyTrainingToday: read });
+      fill(host, 'Actual repetitions', '8');
+      await settle(fixture);
+
+      const back = await leaveAndReturn(fixture);
+      expect(() => field(back.host, 'Actual repetitions')).toThrow();
+      expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+      expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
+    });
+
+    it('keeps the note’s words through a route change, with its fold open again', async () => {
+      const { fixture, host } = await render();
+      await toggleFold(fixture, host, 'Note for your coach');
+      fill(host, 'Workout note', 'Knee felt fine today.');
+      await settle(fixture);
+
+      const back = await leaveAndReturn(fixture);
+      expect(field<HTMLTextAreaElement>(back.host, 'Workout note').value).toBe(
+        'Knee felt fine today.',
+      );
+      const answer = TestBed.inject(UnsavedWork).confirmLeave();
+      await settle(back.fixture);
+      expect(textOf(dialog())).toContain(
+        'Your note to your coach isn’t sent. If you leave now, it is lost.',
+      );
+      press(dialog()!, 'Stay');
+      expect(await answer).toBe(false);
     });
 
     it('is asked by a workspace switch or a sign-out about a note not sent', async () => {
@@ -2431,7 +2662,7 @@ describe('TodayTraining, a last time + step set', () => {
     await settle(fixture);
     expect(host.textContent).not.toContain('haven’t logged');
     expect(textOf(dialog())).toContain('0 of 1 sets logged');
-    expect(await fixture.componentInstance.canLeave()).toBe(true);
+    expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
   });
 
   it('logs the set once the reps are typed, at the coach’s starting weight', async () => {
@@ -2883,7 +3114,7 @@ describe('TodayTraining, a program’s workout in the words of who reads it (T3b
     fill(host, 'Workout note', 'Knee felt fine today.');
     await settle(fixture);
 
-    const answer = fixture.componentInstance.canLeave();
+    const answer = TestBed.inject(UnsavedWork).confirmLeave();
     await settle(fixture);
     expect(textOf(dialog())).toContain(
       'Your workout note isn’t saved. If you leave now, it is lost.',
@@ -2952,7 +3183,7 @@ describe('TodayTraining, a program’s workout in the words of who reads it (T3b
     expect(host.querySelector('.note-hint')).toBeNull();
     fill(host, 'Workout note', 'Knee felt fine today.');
     await settle(fixture);
-    const answer = fixture.componentInstance.canLeave();
+    const answer = TestBed.inject(UnsavedWork).confirmLeave();
     await settle(fixture);
     expect(textOf(dialog())).toContain(
       'Your note to your coach isn’t sent. If you leave now, it is lost.',
@@ -3183,7 +3414,7 @@ describe('TodayTraining, a program’s workout through the player’s basics (tr
     expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('execution-1', { version: 3 });
     expect(order).toEqual(['note', 'finish']);
     expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
-    expect(await fixture.componentInstance.canLeave()).toBe(true);
+    expect(await TestBed.inject(UnsavedWork).confirmLeave()).toBe(true);
   });
 
   it('opens on the first exercise even when it is all logged', async () => {

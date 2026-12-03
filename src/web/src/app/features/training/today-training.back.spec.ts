@@ -23,7 +23,16 @@ import { confirmBeforeLeaving } from '../../core/forms/leave-guard';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { LIBRARY_SEARCH_PAUSE } from '../../ui/paged-search';
-import { button, fill, menuChoices, press, query, settle } from '../../../testing/dom';
+import {
+  button,
+  field,
+  fill,
+  menuChoices,
+  press,
+  query,
+  settle,
+  toggleFold,
+} from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
   loggedOwnSetView,
@@ -235,6 +244,8 @@ async function render(options: Options) {
       provideRouter(
         [
           { path: '', component: Elsewhere },
+          // A page whose file cannot be fetched, offline in a gym: the leave fails after the guard let it go.
+          { path: 'offline', loadComponent: () => Promise.reject(new Error('offline')) },
           {
             path: 'training/today',
             component: TodayTraining,
@@ -321,6 +332,47 @@ describe('the phone’s Back over the workout player (CX05b)', () => {
   });
 
   describe('a coach’s client', () => {
+    it('leaves with nothing open and asks nothing about a set typed; coming back, it is there (CX05b2)', async () => {
+      const player = await render({ today: programDay() });
+      fill(player.host(), 'Actual repetitions', '8');
+      await settle(player.fixture);
+
+      await leavesOnNextBack(player);
+      expect(top()).toBeNull();
+      await player.router.navigateByUrl('/training/today');
+      await settle(player.fixture);
+      expect(field(player.host(), 'Actual repetitions').value).toBe('8');
+      expect(player.host().querySelector('.logged-set')).toBeNull();
+      expect(player.api.recordMyTrainingSet).not.toHaveBeenCalled();
+    });
+
+    it('after a leave that fails, a read again never brings back the copy the guard kept (CX05b2)', async () => {
+      const player = await render({ today: programDay() });
+      fill(player.host(), 'Actual repetitions', '8');
+      await toggleFold(player.fixture, player.host(), 'Note for your coach');
+      fill(player.host(), 'Workout note', 'Knee ok.');
+      await settle(player.fixture);
+
+      const went = await player.router.navigateByUrl('/offline').catch(() => false);
+      await settle(player.fixture);
+      expect(went).toBe(false);
+      stayed(player);
+
+      // Newer work, then a read again (Send note's): what this page holds stays.
+      fill(player.host(), 'Actual repetitions', '9');
+      press(player.host(), 'Send note');
+      await settle(player.fixture);
+      expect(player.api.addWorkoutNote).toHaveBeenCalledTimes(1);
+      expect(field(player.host(), 'Actual repetitions').value).toBe('9');
+      expect(field<HTMLTextAreaElement>(player.host(), 'Workout note').value).toBe('');
+
+      // Leaving for real keeps the newest.
+      await leavesOnNextBack(player);
+      await player.router.navigateByUrl('/training/today');
+      await settle(player.fixture);
+      expect(field(player.host(), 'Actual repetitions').value).toBe('9');
+    });
+
     it('closes Plates and stays, then leaves on the next Back', async () => {
       const player = await render({ today: programDay() });
       press(player.host(), 'Plates');

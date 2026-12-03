@@ -826,7 +826,11 @@ end's buzz, tone and "Rest is over", a wake lock while no card is on screen, and
 Skip, a space switch, a sign-out or an ended session. It tells `ClientDayStore` the end time, the length,
 the workout and the exercise (`rest`, in memory only); the dock counts down from it on a tick of its own,
 draws the plate's resting look (a plain link to the player on the exercise left on) and says "Rest is over"
-in a hidden line of its own, so neither the dock nor the store imports the clock. Today reads training,
+in a hidden line of its own, so neither the dock nor the store imports the clock. Since CX05b2 `WorkoutMemory`
+(`features/training/workout-memory.ts`, root, imported only by the player) keeps sets typed and not logged and the
+note's words when the router takes the player away, in memory only, keyed by space and session as
+`ClientDayStore.follow()` and forgotten on its `TenantAsyncScope`'s reset; the player takes them back on the first read
+that shows the workout running. Today reads training,
 nutrition, check-ins and the latest conversation independently, each with its own retry and tenant
 scope. No schema, write contract or invariant changed.
 
@@ -1182,7 +1186,9 @@ Check-in drafts and exercise sheets join `UnsavedWork`; a sheet can keep itself 
 until its leave guard answers. The router's `canceledNavigationResolution` is `'computed'` (CX05b1): after a Back a
 guard refuses it moves the browser forward again, so the entries behind the page stay whole; a page that writes its
 own address keeps the router's history state (`ɵrouterPageId`), `keepPlaceOnRefusedBack` keeps the scroll, and a
-page may close what is on top of it first (`HoldsUnsavedWork.closeTopOnBack`, the player's). `RouteHeadingFocus` supplies a heading focus fallback after navigation
+page may close what is on top of it first (`HoldsUnsavedWork.closeTopOnBack`, the player's). The player's route guard
+keeps typed work in `WorkoutMemory` and asks nothing; it asks only where the work would go: through `UnsavedWork` (a
+sign-out, a space switch) and on an ended session's way to sign-in (`AuthStore.ended()`), CX05b2. `RouteHeadingFocus` supplies a heading focus fallback after navigation
 or a delayed read, preserves deliberate field/dialog focus, and leaves filters, anchors and router scroll alone.
 
 R5.4b marks the client's Today, Training and Check-ins `REDESIGNED` after a dark pass, so no route is

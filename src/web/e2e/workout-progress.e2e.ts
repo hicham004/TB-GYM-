@@ -1710,6 +1710,42 @@ test.describe('The phone’s Back over the player (CX05b)', () => {
     await expect(page).toHaveURL('/');
     await expect(page.locator('section.today-card')).toBeVisible();
   });
+
+  test('numbers typed and not logged wait while the app is open: ×, then the workout again shows them unticked (CX05b2)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const server = ownServer(
+      ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1, true), ownSet('goblet', 2)])], 2),
+    );
+    await traineeSession(page, { ...server.handlers, ...traineeToday });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto('/');
+    const openWorkout = () =>
+      page
+        .locator('section.today-card')
+        .getByRole('link', { name: 'Your workout', exact: true })
+        .click();
+    await openWorkout();
+    const second = page.locator('.set-card[data-set-id="set-goblet-2"]');
+    const weight = second.getByRole('spinbutton', { name: 'Actual weight', exact: true });
+    const reps = second.getByRole('spinbutton', { name: 'Actual repetitions', exact: true });
+    await weight.fill('60');
+    await reps.fill('8');
+
+    // × goes to Today and asks nothing: the numbers wait while the app is open.
+    await page.locator('.player-top').getByRole('link', { name: 'Back to Today' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('section.today-card')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toHaveCount(0);
+
+    await openWorkout();
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    await expect(weight).toHaveValue('60');
+    await expect(reps).toHaveValue('8');
+    await expect(second.locator('.logged-set')).toHaveCount(0);
+    expect(setPuts(server)).toEqual([]);
+  });
 });
 
 test.describe('A workout of one’s own (N9b3)', () => {

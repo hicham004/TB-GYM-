@@ -1187,8 +1187,18 @@ by set-performance ID. Saving or failing one set never erases another set's unsa
 set's save is refused because another tab or phone saved to the workout first (409), the player
 reads the workout again, keeping every draft, and tries that save once more on the version it has
 now; if the workout was finished there, it says so and sends nothing more (audit A4, CLIENT-3).
-Before the router, a workspace switch, a sign-out, an ended session or a reload leaves sets changed
-but not logged, or a note not sent, the player asks; nothing is logged on the way out (WEA-1).
+Leaving the player for another page of TB Gym (×, Back, a link) asks nothing: sets changed and not logged, and the
+note box's words, wait in memory while the app is open, for that workout, account and space, and nothing is written to
+the phone's storage (`WorkoutMemory`). When the player shows that workout again, still running, they are back in their
+boxes, unticked, with the note's fold open, and the player opens on the first exercise holding them (after one the
+address names). A ✓ or a note still out when the person left is settled by that read as after a time-out, so neither
+is sent twice; a kept draft over a set a read shows logged elsewhere stays over it. What is kept goes when its set is
+logged, when its workout is finished or discarded (here, or as a read shows it: one of one's own today's read no
+longer carries), and with a space switch, a sign-out (everywhere included), an ended session or another account's
+sign-in (Q8 (a)). A sign-out or a space switch with the player on screen, and an ended session's way to sign-in, ask
+first, since there the work would go; a reload gets the browser's question and ends the memory; off the player those
+drop what is kept with no question (CX34). Nothing is logged on the way out (WEA-1; the trainee fix plan's CX05b2, the
+coachless review's B24, L34 and L32's × case).
 Finish saves a workout note typed and not yet saved before it finishes, through the note's own route (its cap,
 TRN-034's refusal and a released client's refusal unchanged), and its question says where the note goes; when the note
 is refused or does not go, nothing is finished, the box keeps its words and the page says why (the trainee fix plan's
@@ -1535,7 +1545,8 @@ for every set as a chosen one does), and asks before a finish with nothing logge
 a weight says "Type your reps first." and sends nothing; a weight more than twice last time's heaviest set of the
 exercise and at least 10 kg or 20 lb above it, in its own unit, is asked about first ("Is that right?", Log it or Fix
 it), unless a set already logged on it in this workout holds as much; the player opens on the exercise the exercise
-page added, else the first with work left, else the last, the picker landing on the first it added; an empty workout
+page added, else the first holding numbers typed and kept while the app is open (CX05b2, TRN-017), else the first with
+work left, else the last, the picker landing on the first it added; an empty workout
 gives the accent to Add an exercise; and the finish summary has no "SESSION COMPLETE", no name line for "Workout"
 and counts the sets logged alone. The server answers every refusal.
 

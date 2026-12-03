@@ -5130,6 +5130,24 @@ Rows add their lines here: the row, the question, what was built, the other way,
   changed and not logged still asks "Leave without saving?"; "Stay" now keeps the history whole and the place on the
   page. An older crowding fault, seen in this row's live pass: at 360px with 200% text the kit dialog's title breaks
   inside a word ("Finish worko / ut?"). Recommendation: CX05b2 as written; the title's wrap with CX45a's crowding faults.
+- **CX05b2 · where a workout opens when it comes back.** The row opens it on the first exercise holding kept numbers,
+  "else as T5a lands", and does not say what wins over an exercise the address names (the exercise page's "Add to
+  your workout"). Built: the address's exercise first, then the first exercise holding kept numbers, then T5a,
+  chosen once the first read has settled a ✓ that went in meanwhile. The other way: kept numbers over the address.
+  Recommendation: keep.
+- **CX05b2 · what comes back beside the numbers and the note.** Built: the kg or lb tapped, the sets' More options
+  left open, and the note's fold opened when it holds kept words; a ✓ or a note still on its way as the person left
+  is settled by the first read as after a CX05a time-out (in: gone from the boxes; not in: the numbers stay, unticked,
+  and the next write reads first). The other way: the numbers and the note's words alone. Recommendation: keep.
+- **CX05b2 · a program's workout today's read does not show.** Item 4 forgets a workout finished or discarded "as a
+  read shows it elsewhere". Built: a workout of one's own that today's read no longer carries is forgotten; a
+  program's workout missing from a read stays kept (the player opens other days by their address), until a read shows
+  it finished, a sign-out, a space switch or a reload. The other way: forget any workout a read does not show.
+  Recommendation: keep.
+- **CX05b2 · left for later.** CX05b1's "until CX05b2" line is settled: ×, Back and links leave the player asking
+  nothing. Older, seen in this row's live pass: after "Stay" on an ended session, session-expiry's toast ("You were
+  signed out. Copy anything you want to keep, then sign in again.", with Sign in) stays over the player's × until
+  tapped; its Sign in asks again. Recommendation: the toast below the player's top bar with CX45a's crowding faults.
 
 ## 4. Where each finding went
 
