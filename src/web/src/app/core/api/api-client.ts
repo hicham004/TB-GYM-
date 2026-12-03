@@ -1548,6 +1548,8 @@ export function toCoachClient(value: ContractCoachClientDetails): CoachClientDet
     // The server always sends it; a missing value (an older answer or a test double) reads as the old rule.
     mayCoach: value.mayCoach !== false,
     healthStepOpen: value.healthStepOpen !== false,
+    trainee: value.trainee === true,
+    houseTier: value.houseTier ?? null,
   };
 }
 

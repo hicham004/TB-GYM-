@@ -18,6 +18,7 @@ import {
   LEAS_MAYA,
   overviewRow,
   TALA,
+  traineeListView,
   waitingClient,
 } from '../../../testing/client-list-fixtures';
 import { attentionTarget } from '../dashboard/coach-today.models';
@@ -597,6 +598,105 @@ describe('Clients', () => {
       expect(coachSpace).not.toContain('Says they’ve paid');
       expect(coachSpace).not.toContain('Asked for a plan');
       expect(coachSpace[0]).toBe('Check-ins to review');
+    });
+
+    describe('trainees shown as trainees (T15, D15)', () => {
+      const house = (url = '/clients') =>
+        render({ house: true, isOwner: true, url, getOverview: () => of(traineeListView()) });
+      const pills = (item: HTMLElement) =>
+        Array.from(item.querySelectorAll('app-status-pill')).map((pill) =>
+          squash(pill.textContent),
+        );
+
+      it('shows each trainee by their tier and on their own, and counts them apart in the lede', async () => {
+        const { host } = await house();
+
+        expect(squash(query(host, '.lede').textContent)).toBe(
+          '12 clients · 5 trainees · 6 need attention · 2 plans end soon',
+        );
+        const omar = row(host, 'Omar Fares');
+        expect(squash(omar.querySelector('.coach')?.textContent)).toBe('Trains on their own');
+        expect(pills(omar)).toEqual(['Free']);
+        expect(omar.querySelector('[data-not-set-up]')).toBeNull();
+        expect(squash(omar.querySelector('.plan-end')?.textContent)).toBe('No end date');
+        expect(omar.textContent).not.toContain('Waiting for a coach');
+        // Max keeps a coach's client's words; a blocked trainee has no tier.
+        const joe = row(host, 'Joe Karam');
+        expect(squash(joe.querySelector('.coach')?.textContent)).toBe('Coached by Lea Khoury');
+        expect(pills(joe)).toEqual(['Max']);
+        expect(joe.querySelector('[data-not-set-up]')).not.toBeNull();
+        expect(squash(row(host, 'Sami Aoun').querySelector('.coach')?.textContent)).toBe(
+          'Waiting for a coach',
+        );
+        expect(pills(row(host, 'Rana Haddad'))).toEqual(['Trainee', 'Access blocked']);
+        // A client the house invited keeps On track.
+        expect(pills(row(host, 'Rami Tabet'))).toContain('On track');
+      });
+
+      it('narrows the list to one tier from the Tier chip, kept in the address', async () => {
+        const { host, harness } = await house();
+        const trigger = query<HTMLButtonElement>(host, 'app-menu.tier-filter button');
+        expect(squash(trigger.textContent)).toBe('Tier');
+
+        trigger.click();
+        await settle(harness.fixture);
+        const choices = menuChoices(trigger);
+        expect(
+          choices.map((choice) => squash(choice.querySelector('.item-title')?.textContent)),
+        ).toEqual(['Everyone', 'Invited clients', 'Free', 'Pro', 'Max']);
+        choices[3].click();
+        await settle(harness.fixture);
+
+        expect(names(host)).toEqual(['Dana Saliba']);
+        expect(TestBed.inject(Router).url).toBe('/clients?tier=proplus');
+        expect(squash(query(host, 'app-menu.tier-filter button').textContent)).toBe('Tier: Pro');
+        expect(squash(query(host, '[role="status"]').textContent)).toBe('Showing 1 of 17 clients');
+        expect(squash(query(host, '.chips .chip').textContent)).toBe('All 1');
+        expect(squash(query(host, '.lede').textContent)).toBe('1 trainee · nobody needs attention');
+      });
+
+      it('opens on the tier its address names, and on everyone for a tier the list does not hold', async () => {
+        const max = await house('/clients?tier=max');
+        expect(names(max.host)).toEqual(['Joe Karam', 'Sami Aoun']);
+        expect(squash(query(max.host, '.lede').textContent)).toBe(
+          '2 trainees · nobody needs attention',
+        );
+
+        TestBed.resetTestingModule();
+        const unknown = await house('/clients?tier=platinum');
+        expect(names(unknown.host)).toHaveLength(17);
+        expect(squash(query(unknown.host, 'app-menu.tier-filter button').textContent)).toBe('Tier');
+      });
+
+      it('speaks for the chosen tier when a chip empties the list, and its action keeps the tier', async () => {
+        const { host, harness } = await house('/clients?tier=free&show=attention');
+
+        expect(names(host)).toEqual([]);
+        expect(squash(host.querySelector('app-empty-state h2')?.textContent)).toBe(
+          'No Free trainee needs attention right now',
+        );
+        press(host, 'Show every Free trainee');
+        await settle(harness.fixture);
+        expect(names(host)).toEqual(['Omar Fares']);
+        expect(TestBed.inject(Router).url).toBe('/clients?tier=free');
+      });
+
+      it('has no Tier chip outside the house, or on a house list with no trainee', async () => {
+        const coachSpace = await render({
+          isOwner: true,
+          url: '/clients?tier=free',
+          getOverview: () => of(traineeListView()),
+        });
+        expect(coachSpace.host.querySelector('app-menu.tier-filter')).toBeNull();
+        expect(names(coachSpace.host)).toHaveLength(17);
+
+        TestBed.resetTestingModule();
+        const noTrainee = await render({ house: true, isOwner: true });
+        expect(noTrainee.host.querySelector('app-menu.tier-filter')).toBeNull();
+        expect(squash(query(noTrainee.host, '.lede').textContent)).toBe(
+          '12 clients · 6 need attention · 2 plans end soon',
+        );
+      });
     });
   });
 

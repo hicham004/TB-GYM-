@@ -731,12 +731,18 @@ export class ClientService extends GuardedSheets {
 
   /** The owner ended coaching: the record becomes the read-only former-client record (ADR 0027). */
   protected released(profile: CoachClientDetails): void {
+    // A trainee was removed from TB Gym (T15), as the record read before the release said; the release is the same.
+    const trainee = this.context.trainee() || profile.trainee === true;
     this.context.setProfile(profile);
     this.context.error.set(null);
     this.context.notice.set(
-      this.emailDelivery.off()
-        ? $localize`Coaching with ${profile.firstName}:name: has ended. They no longer have access. Email is off on this server, so they weren’t emailed.`
-        : $localize`Coaching with ${profile.firstName}:name: has ended. They no longer have access, and we are emailing them.`,
+      trainee
+        ? this.emailDelivery.off()
+          ? $localize`${profile.firstName}:name: was removed from TB Gym. They no longer have access. Email is off on this server, so they weren’t emailed.`
+          : $localize`${profile.firstName}:name: was removed from TB Gym. They no longer have access, and we are emailing them.`
+        : this.emailDelivery.off()
+          ? $localize`Coaching with ${profile.firstName}:name: has ended. They no longer have access. Email is off on this server, so they weren’t emailed.`
+          : $localize`Coaching with ${profile.firstName}:name: has ended. They no longer have access, and we are emailing them.`,
     );
     void this.reread();
   }

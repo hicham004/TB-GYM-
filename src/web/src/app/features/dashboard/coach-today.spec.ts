@@ -382,6 +382,27 @@ describe('CoachToday', () => {
     expect(squash(month.textContent)).not.toMatch(/profit|earning|total/i);
   });
 
+  it('adds the house’s trainees by tier to This month, under the active clients they are in (D15, T15)', async () => {
+    const trainees = { total: 300, free: 280, proPlus: 15, max: 5 };
+    const { host } = await render(
+      () => of(coachTodayView({ month: coachMonth({ trainees }) })),
+      'Owner',
+      undefined,
+      { house: true },
+    );
+    const month = host.querySelector<HTMLElement>('section.month')!;
+
+    expect(squash(month.querySelector('[data-trainees]')?.textContent)).toBe(
+      'Trainees: 300 · Free 280 · Pro 15 · Max 5',
+    );
+    // The coaching numbers stay as they were, trainees included.
+    expect(squash(month.querySelector('.month-value')?.textContent)).toBe('9 of 12 clients');
+
+    TestBed.resetTestingModule();
+    const elsewhere = await render();
+    expect(elsewhere.host.querySelector('section.month [data-trainees]')).toBeNull();
+  });
+
   it('shows a coach only their own money and active clients, with no team', async () => {
     const { host } = await render(() => of(coachOwnTodayView()), 'Coach', undefined, {
       user: { id: LEA_ID, displayName: 'Lea Khoury' },

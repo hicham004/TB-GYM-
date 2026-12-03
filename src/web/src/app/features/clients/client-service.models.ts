@@ -11,6 +11,7 @@ import type {
   SessionPack,
 } from '../../core/api/api.models';
 import type { HouseTier } from '../../core/api/generated';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import type { UiMenuItem } from '../../ui/menu';
 import type { SelectOption } from '../../ui/select';
 import type { StatusPillTone } from '../../ui/status-pill';
@@ -222,6 +223,10 @@ function planState(
   if (plan.storedStatus === 'Paused') {
     return { eyebrow, pill: { label: $localize`Paused`, tone: 'warning' } };
   }
+  // The house's Free names no end, so its card counts no days: the pill the header shows (T15).
+  if (plan.houseTier === 'Free' && today >= plan.startDate) {
+    return { eyebrow, pill: { label: houseTierName('Free'), tone: 'success' } };
+  }
   return {
     eyebrow,
     pill:
@@ -257,13 +262,23 @@ export function planCard(plan: ClientEnrollment, context: ServiceContext): PlanC
       : plan.paidAmount <= 0
         ? $localize`Not paid yet`
         : $localize`${money(plan.paidAmount, plan.priceCurrency, locale)}:paid: of ${formatNumber(plan.priceAmount, locale, '1.0-2')}:price: paid`;
-  const facts: PlanFact[] = [
-    { text: dateRange(plan.startDate, plan.lastActiveDate, context), warm: false },
-    {
-      text: $localize`${plan.offerLabel}:option: · ${free ? $localize`Free` : price}:price:`,
-      warm: false,
-    },
-  ];
+  // The house's running Free names no end (T15, SUB-019): its yearly row is bookkeeping, so the card says when it
+  // began. A Free row to come or gone keeps its dates.
+  const houseFree = plan.houseTier === 'Free' && !over && today >= plan.startDate;
+  const start = formatDate(
+    plan.startDate,
+    plan.startDate.slice(0, 4) === today.slice(0, 4) ? 'EEE d MMM' : 'd MMM y',
+    locale,
+  );
+  const facts: PlanFact[] = houseFree
+    ? [{ text: $localize`Since ${start}:date: · no end date`, warm: false }]
+    : [
+        { text: dateRange(plan.startDate, plan.lastActiveDate, context), warm: false },
+        {
+          text: $localize`${plan.offerLabel}:option: · ${free ? $localize`Free` : price}:price:`,
+          warm: false,
+        },
+      ];
   if (!free) {
     facts.push({
       text: paidText,

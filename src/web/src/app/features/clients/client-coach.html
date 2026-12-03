@@ -1,11 +1,21 @@
 @if (shown()) {
   <div class="coach-line">
     <div class="coach-copy">
-      <h3 i18n>Coach</h3>
-      @if (waiting()) {
-        <p class="coach-name waiting" data-coach-waiting i18n>Waiting for a coach</p>
+      @if (trainee()) {
+        <!-- A trainee of TB Gym's own space (T15): the named coach sees, books and, on Max, coaches. -->
+        <h3 i18n>Named coach</h3>
+        @if (waiting()) {
+          <p class="coach-name waiting" data-nobody-named i18n>Nobody is named yet.</p>
+        } @else {
+          <p class="coach-name" dir="auto" data-named-coach>{{ namedCoachLine() }}</p>
+        }
       } @else {
-        <p class="coach-name" dir="auto">{{ client().assignedCoachName }}</p>
+        <h3 i18n>Coach</h3>
+        @if (waiting()) {
+          <p class="coach-name waiting" data-coach-waiting i18n>Waiting for a coach</p>
+        } @else {
+          <p class="coach-name" dir="auto">{{ client().assignedCoachName }}</p>
+        }
       }
     </div>
     @if (canChange()) {

@@ -1,5 +1,9 @@
 <button #releaseTrigger appButton [variant]="variant()" type="button" (click)="open()">
-  <ng-container i18n>End coaching</ng-container>
+  @if (trainee()) {
+    <ng-container i18n>Remove from TB Gym</ng-container>
+  } @else {
+    <ng-container i18n>End coaching</ng-container>
+  }
   @if (forWhom(); as whom) {
     <span class="tb-visually-hidden"> {{ whom }}</span>
   }
@@ -12,22 +16,45 @@
   aria-labelledby="release-dialog-title"
   (cancel)="cancel($event)"
 >
-  <h2 id="release-dialog-title" class="tb-text-section-title" dir="auto" i18n>
-    End coaching with {{ client().firstName }} {{ client().lastName }}?
-  </h2>
-  @if (emailOff()) {
-    <p class="tb-text-compact" data-email-off i18n>
-      They lose access right away. Email is off on this server, so nobody emails them that their
-      coaching has ended. Their open plans and programs are closed, with no refund. Nothing is
-      deleted: you keep their record, read-only, under Former clients. You can't undo this, but you
-      can invite them back later as a new client.
-    </p>
+  @if (trainee()) {
+    <!-- A trainee of TB Gym's own space (T15): the same release, said as leaving TB Gym. -->
+    <h2 id="release-dialog-title" class="tb-text-section-title" dir="auto" i18n>
+      Remove {{ client().firstName }} {{ client().lastName }} from TB Gym?
+    </h2>
+    @if (emailOff()) {
+      <p class="tb-text-compact" data-email-off i18n>
+        They lose access right away. Email is off on this server, so nobody emails them that their
+        access has ended. Their open plans and programs are closed, with no refund. Nothing is
+        deleted: you keep their record, read-only, under Former clients. They can't sign up again by
+        themselves, but you can invite them back later.
+      </p>
+    } @else {
+      <p class="tb-text-compact" i18n>
+        They lose access right away, and we email them that their access has ended. Their open plans
+        and programs are closed, with no refund. Nothing is deleted: you keep their record,
+        read-only, under Former clients. They can't sign up again by themselves, but you can invite
+        them back later.
+      </p>
+    }
   } @else {
-    <p class="tb-text-compact" i18n>
-      They lose access right away, and we email them that their coaching has ended. Their open plans
-      and programs are closed, with no refund. Nothing is deleted: you keep their record, read-only,
-      under Former clients. You can't undo this, but you can invite them back later as a new client.
-    </p>
+    <h2 id="release-dialog-title" class="tb-text-section-title" dir="auto" i18n>
+      End coaching with {{ client().firstName }} {{ client().lastName }}?
+    </h2>
+    @if (emailOff()) {
+      <p class="tb-text-compact" data-email-off i18n>
+        They lose access right away. Email is off on this server, so nobody emails them that their
+        coaching has ended. Their open plans and programs are closed, with no refund. Nothing is
+        deleted: you keep their record, read-only, under Former clients. You can't undo this, but
+        you can invite them back later as a new client.
+      </p>
+    } @else {
+      <p class="tb-text-compact" i18n>
+        They lose access right away, and we email them that their coaching has ended. Their open
+        plans and programs are closed, with no refund. Nothing is deleted: you keep their record,
+        read-only, under Former clients. You can't undo this, but you can invite them back later as
+        a new client.
+      </p>
+    }
   }
   <form class="release-form" [formGroup]="form" (ngSubmit)="release()" novalidate>
     <app-field label="Reason" i18n-label [help]="reasonHelp()" [errors]="reasonErrors()">
@@ -51,8 +78,12 @@
         Cancel
       </button>
       <button appButton type="submit" [loading]="saving()">
-        @if (saving()) {
+        @if (saving() && trainee()) {
+          <ng-container i18n>Removing…</ng-container>
+        } @else if (saving()) {
           <ng-container i18n>Ending…</ng-container>
+        } @else if (trainee()) {
+          <ng-container i18n>Remove permanently</ng-container>
         } @else {
           <ng-container i18n>End coaching permanently</ng-container>
         }

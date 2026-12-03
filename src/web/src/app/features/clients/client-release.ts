@@ -23,10 +23,13 @@ import { Button, type ButtonVariant } from '../../ui/button';
 import { Control, Field } from '../../ui/field';
 import { FormSummary } from '../../ui/form-summary';
 
-/** What ending a client's coaching needs: who, and the version of their record the owner saw. */
+/**
+ * What ending a client's coaching needs: who, and the version of their record the owner saw. A trainee of TB Gym's
+ * own space is removed from TB Gym instead (T15), in their own words; the server's release is the same.
+ */
 export type ReleasableClient = Pick<
   CoachClientDetails,
-  'id' | 'firstName' | 'lastName' | 'version'
+  'id' | 'firstName' | 'lastName' | 'version' | 'trainee'
 >;
 
 /**
@@ -65,6 +68,8 @@ export class ClientRelease {
 
   /** This server sends no email (audit LOST-1), so the dialog must not promise the goodbye email. */
   protected readonly emailOff = inject(EmailDelivery).off;
+  /** A trainee is removed from TB Gym, not released from coaching (T15). */
+  protected readonly trainee = computed(() => this.client().trainee === true);
   protected readonly reasonHelp = computed(() =>
     this.emailOff()
       ? $localize`Only your team sees this. Up to 500 characters.`
@@ -101,7 +106,13 @@ export class ClientRelease {
   /** What stops the reason being sent, in the words the box shows; null when it can go. */
   private reasonProblem(): readonly string[] | null {
     const reason = this.form.getRawValue().reason.trim();
-    if (!reason) return [$localize`Write why coaching ends. Only your team sees it.`];
+    if (!reason) {
+      return [
+        this.trainee()
+          ? $localize`Write why they are removed. Only your team sees it.`
+          : $localize`Write why coaching ends. Only your team sees it.`,
+      ];
+    }
     if (reason.length > 500) return [$localize`Keep it to 500 characters.`];
     return null;
   }
@@ -140,7 +151,9 @@ export class ClientRelease {
         this.error.set(
           apiErrorMessage(
             error,
-            $localize`Coaching could not be ended. Reload the page and try again.`,
+            this.trainee()
+              ? $localize`They could not be removed. Reload the page and try again.`
+              : $localize`Coaching could not be ended. Reload the page and try again.`,
           ),
         );
         this.summary().focus();

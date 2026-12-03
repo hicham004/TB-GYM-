@@ -267,6 +267,36 @@ describe('ClientIntake (the coach’s view)', () => {
     await settle(fixture);
   });
 
+  it('gives no set-up card for a trainee off Max, whose answers are optional, and keeps it on Max (T15)', async () => {
+    const free = await render({
+      ...coachView(newProfile()),
+      trainee: true,
+      houseTier: 'Free',
+    } as CoachClientDetails);
+    expect(free.host.querySelector('.setup')).toBeNull();
+    expect(free.host.querySelector('[data-finish-setup]')).toBeNull();
+    expect(free.host.textContent).not.toContain('has not finished setting up');
+
+    // A blocked trainee has no tier granting, and trains on their own too.
+    TestBed.resetTestingModule();
+    const blocked = await render({
+      ...coachView(newProfile()),
+      trainee: true,
+      houseTier: null,
+    } as CoachClientDetails);
+    expect(blocked.host.querySelector('[data-finish-setup]')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const max = await render({
+      ...coachView(newProfile()),
+      trainee: true,
+      houseTier: 'Max',
+    } as CoachClientDetails);
+    expect(textOf(max.host.querySelector('.banner-text'))).toBe(
+      'Rana has not finished setting up. Still needed: date of birth, height, a goal, and starting weight. Add what you know with Edit below.',
+    );
+  });
+
   it('corrects a date of birth that is not an adult’s before the server has to', async () => {
     const { fixture, host, api } = await render();
 

@@ -243,7 +243,7 @@ a running plan, or No active plan; a pack beside a coaching plan that ran out is
 blocked (critique B11), since a block changes no plan (SUB-010) and the row still sums theirs up. A client is new for
 14 days after joining. The list also says which clients have not
 finished setting up their profile ("Not set up yet", audit LOST-12); that is shown beside the status and is not
-an attention reason. In the house a row also says whether the client is a trainee (`trainee`, CLI-026, on Max too)
+an attention reason, and never for a trainee Max does not coach, whose answers are optional (trainee plan T15b). In the house a row also says whether the client is a trainee (`trainee`, CLI-026, on Max too)
 and the tier they are on today (`houseTier`, SUB-019: `Free`, `ProPlus` or `Max`; null when none grants, as for a
 blocked trainee), kept from the tier read the scope already makes (trainee plan T15); neither is set in a coach's space
 or for a client the house invited. While Free names the row's plan, the plan says so (`isHouseFree`) and the row names
@@ -497,7 +497,10 @@ its week), and their own profile read says `coachedByTheHouse` beside `selfDirec
 are on today (SUB-019: `Free`, `ProPlus` or `Max`; trainee plan CX02a), null for a coach's client, outside the house and
 for a blocked trainee. The staff's reads say the same (trainee plan T15): the Clients row (CLI-018) and the client's
 details carry `trainee`, on Max too, and `houseTier`, the business side the Owner reads on every client; a client the
-house invited is never a trainee, and nothing is set in a coach's space.
+house invited is never a trainee, and nothing is set in a coach's space. Staff screens name the tier Free, Pro or Max
+(Q3), and a trainee Max does not coach "trains on their own": never "Waiting for a coach" or "Coached by", no Messages,
+no set-up card, Free with no end; their panel is "TB Gym and access" with a "Named coach", and the owner's release of
+them reads "Remove from TB Gym" (T15b; UI plan §6). On Max they read as a coach's client does.
 
 **CLI-027** Closing an account (notes plan N9e; `AccountClosure`). A client closes their own TB Gym account from Me,
 or from Password and security once they have no coaching space left (`POST /api/auth/account/close`, their password

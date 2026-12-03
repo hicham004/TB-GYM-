@@ -101,6 +101,42 @@ describe('ClientRelease', () => {
     expect(text(off.fixture)).not.toContain('included in the email');
   });
 
+  it('removes a trainee from TB Gym, in their words, with email on or off (T15)', async () => {
+    const asTrainee = async (emailOff: boolean) => {
+      const rendered = await render(undefined, emailOff);
+      rendered.fixture.componentInstance.client.set({ ...client, trainee: true });
+      await settle(rendered.fixture);
+      press(rendered.host, 'Remove from TB Gym');
+      await settle(rendered.fixture);
+      return rendered;
+    };
+
+    const on = await asTrainee(false);
+    expect(on.host.querySelector('dialog')?.open).toBe(true);
+    expect(text(on.fixture)).toContain('Remove Sam Saad from TB Gym?');
+    expect(text(on.fixture)).toContain('we email them that their access has ended');
+    expect(text(on.fixture)).toContain(
+      "They can't sign up again by themselves, but you can invite them back later.",
+    );
+    expect(text(on.fixture)).not.toContain('End coaching');
+    press(on.host, 'Remove permanently');
+    await settle(on.fixture);
+    expect(text(on.fixture)).toContain('Write why they are removed. Only your team sees it.');
+    expect(on.releaseClient).not.toHaveBeenCalled();
+    fill(on.host, 'Reason', 'Asked to leave');
+    await settle(on.fixture);
+    press(on.host, 'Remove permanently');
+    await settle(on.fixture);
+    expect(on.releaseClient).toHaveBeenCalledWith('client-1', 'Asked to leave', 7);
+
+    TestBed.resetTestingModule();
+    const off = await asTrainee(true);
+    expect(text(off.fixture)).toContain(
+      'Email is off on this server, so nobody emails them that their access has ended.',
+    );
+    expect(text(off.fixture)).not.toContain('we email them');
+  });
+
   it('requires a reason, says so under the box and puts the cursor there (COACH-15)', async () => {
     const { fixture, host, releaseClient } = await render();
 

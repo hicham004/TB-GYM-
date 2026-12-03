@@ -5,6 +5,7 @@ import {
   catalog,
   catalogWithPacks,
   enrollment,
+  freePlan,
   houseProPlan,
   payment,
   SERVICE_TODAY,
@@ -734,5 +735,28 @@ describe('who the owner can say held a session', () => {
     ]);
     expect(sessionHolders(null, [owner], 'owner')).toEqual([]);
     expect(sessionHolders(null, [], 'owner')).toEqual([]);
+  });
+});
+
+describe('the house’s Free on Service & access (T15, SUB-019)', () => {
+  it('shows the pill the header shows, and names no end', () => {
+    const card = planCard(freePlan(), context);
+
+    expect(card.pill).toEqual({ label: 'Free', tone: 'success' });
+    expect(card.facts.map((fact) => fact.text)).toEqual(['Since Mon 14 Sep · no end date']);
+  });
+
+  it('keeps the dates of a Free row to come or gone, and every other plan’s days', () => {
+    const coming = planCard(
+      freePlan({ startDate: '2027-09-14', endDateExclusive: '2028-09-13' }),
+      context,
+    );
+    expect(coming.pill.label).toBe('Starts in 348 days');
+    expect(coming.facts[0].text).toContain('14 Sep 2027');
+    // A blocked Free row says the block, as every plan does.
+    expect(planCard(freePlan({ effectiveStatus: 'Blocked' }), context).pill.label).toBe(
+      'Access blocked',
+    );
+    expect(planCard(houseProPlan(), context).pill.label).not.toBe('Free');
   });
 });

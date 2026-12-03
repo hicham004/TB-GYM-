@@ -16,6 +16,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from 
 import { filter, map } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { AuthStore } from '../../core/auth/auth.store';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Avatar } from '../../ui/avatar';
@@ -148,6 +149,9 @@ export class ClientWorkspace {
     if (!enrollment) return { label: $localize`No plan yet`, tone: 'neutral' };
     switch (enrollment.effectiveStatus) {
       case 'Active': {
+        // The house's Free names no end, so its pill counts no days and never waits on the overview (T15).
+        if (enrollment.houseTier === 'Free')
+          return { label: houseTierName('Free'), tone: 'success' };
         if (this.context.overviewPending()) return 'pending';
         const daysLeft = daysBetween(workspace.currentDate, enrollment.lastActiveDate);
         if (this.ending()?.lastDay === enrollment.lastActiveDate) {
@@ -182,6 +186,14 @@ export class ClientWorkspace {
     const workspace = this.context.workspace();
     const plan = this.enrollment();
     if (this.context.isFormer() || !workspace || !plan) return '';
+    // A blocked trainee has no tier granting (T15): the pill says the block, the line who they are.
+    if (this.context.trainee() && this.profile()?.houseTier == null) {
+      return $localize`:a trainee with no plan granting, blocked:Trainee`;
+    }
+    // The house's Free names no end (T15): its yearly row is bookkeeping, not a last day.
+    if (plan.houseTier === 'Free' && plan.effectiveStatus === 'Active') {
+      return $localize`${houseTierName('Free')}:plan: · no end date`;
+    }
     const date = (day: string) =>
       formatDate(
         day,
@@ -199,12 +211,15 @@ export class ClientWorkspace {
 
   /**
    * The owner sees whose client this is when it is a team member's, and that nobody coaches them
-   * yet while the client waits for a coach (N9d1b).
+   * yet while the client waits for a coach (N9d1b). A trainee Max does not coach trains on their own
+   * (T15); an owner who is the named coach gets no line.
    */
   protected readonly coachLine = computed(() => {
     const profile = this.profile();
     const me = this.auth.user()?.id;
     if (!this.tenants.isOwner() || !profile || !me) return '';
+    if (profile.assignedCoachUserId === me) return '';
+    if (this.context.onTheirOwn()) return $localize`Trains on their own`;
     if (this.context.waitingForCoach()) return $localize`Waiting for a coach`;
     return profile.assignedCoachUserId !== null && profile.assignedCoachUserId !== me
       ? $localize`Coached by ${profile.assignedCoachName}:coach:`

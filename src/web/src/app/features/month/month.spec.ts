@@ -174,6 +174,36 @@ describe('ThisMonth', () => {
     expect(squash(host.textContent)).not.toContain('By coach');
   });
 
+  it('names the house’s trainees today by tier under the counts, and says how they count (D15, T15)', async () => {
+    const trainees = { total: 5, free: 3, proPlus: 1, max: 1 };
+    const { fixture, host } = await render(() => of(coachMonthReport({ trainees })));
+
+    expect(squash(host.querySelector('.numbers [data-trainees]')?.textContent)).toBe(
+      'Trainees: 5 · Free 3 · Pro 1 · Max 1',
+    );
+    // Today's count, not one of the month's counts beside last month's.
+    expect(host.querySelector('.counts [data-trainees]')).toBeNull();
+    await toggleFold(fixture, host, 'How these are counted');
+    expect(lines(host, '.how dt')).toContain('Trainees');
+    expect(squash(host.querySelector('.how')?.textContent)).toContain(
+      'Who trains with TB Gym today, by plan: today’s count, not the month’s.',
+    );
+
+    // With trainees and nothing else to count, the page still shows them.
+    TestBed.resetTestingModule();
+    const quiet = await render(() => of({ ...emptyMonthReport(), trainees }));
+    expect(squash(quiet.host.textContent)).not.toContain('Nothing to count yet');
+    expect(squash(quiet.host.querySelector('[data-trainees]')?.textContent)).toBe(
+      'Trainees: 5 · Free 3 · Pro 1 · Max 1',
+    );
+
+    // Outside the house the server sends none, and the page says nothing of trainees.
+    TestBed.resetTestingModule();
+    const coach = await render();
+    expect(coach.host.querySelector('[data-trainees]')).toBeNull();
+    expect(squash(coach.host.textContent)).not.toContain('Trainees');
+  });
+
   it('invites when there is nothing to count yet', async () => {
     const { host } = await render(() => of(emptyMonthReport()));
 

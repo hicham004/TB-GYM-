@@ -542,3 +542,52 @@ test('Coach Today outside the house tells no money ask in How these statuses wor
   await expect(sheet.getByText('Says they’ve paid')).toHaveCount(0);
   await expect(sheet.getByText('Asked for a plan')).toHaveCount(0);
 });
+
+/** The house's This month with Karim's trainees by tier (D15, T15), under the active clients they are in. */
+const TRAINEES = { total: 300, free: 280, proPlus: 15, max: 5 };
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`Today in TB Gym’s own space at ${width}px counts the trainees by tier on This month`, async ({
+    page,
+  }) => {
+    await openToday(
+      page,
+      width,
+      height,
+      coachTodayHouseView({ month: coachMonth({ trainees: TRAINEES }) }),
+      HOUSE_OWNER,
+    );
+
+    const line = page.locator('section.month [data-trainees]');
+    await line.scrollIntoViewIfNeeded();
+    await expect(line).toHaveText('Trainees: 300 · Free 280 · Pro 15 · Max 5');
+    await expect(page.locator('section.month .month-value').first()).toHaveText('9 of 12 clients');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/t15b-today-month-${width}.png`, fullPage: true });
+  });
+}
+
+test('Today’s trainees line reflows at 200% text at 360px and follows dark mode', async ({
+  page,
+}) => {
+  await openToday(
+    page,
+    360,
+    800,
+    coachTodayHouseView({ month: coachMonth({ trainees: TRAINEES }) }),
+    HOUSE_OWNER,
+  );
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expectNoHorizontalOverflow(page);
+  await expect(page.locator('section.month [data-trainees]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/t15b-today-month-200-360.png', fullPage: true });
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addStyleTag({ content: 'html { font-size: 100% !important; }' });
+  await expect(page.locator('main')).not.toHaveAttribute('data-mode', 'light');
+  await axe(page);
+});

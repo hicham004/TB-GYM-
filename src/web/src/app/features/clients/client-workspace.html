@@ -36,8 +36,13 @@
             </div>
           </div>
           <div class="header-actions">
-            <!-- Nobody coaches a waiting client, so nobody messages them yet (N9d1b). -->
-            @if (!context.isFormer() && !context.waitingForCoach()) {
+            <!-- Free and Pro have no Messages (T15), and a blocked trainee's block is told by the pill.
+                 Nobody coaches a waiting client, so nobody messages them yet (N9d1b). -->
+            @if (!context.isFormer() && context.onTheirOwn()) {
+              @if (client.houseTier) {
+                <p class="messaging-note" data-no-messages i18n>Free and Pro have no Messages.</p>
+              }
+            } @else if (!context.isFormer() && !context.waitingForCoach()) {
               @if (otherCoach(); as coach) {
                 <p class="messaging-note" dir="auto" i18n>Messages go through {{ coach }}.</p>
               } @else if (messagingIncluded()) {

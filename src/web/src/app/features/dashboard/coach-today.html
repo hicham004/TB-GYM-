@@ -306,6 +306,10 @@
               <h3 class="month-label" i18n>Active clients</h3>
               <p class="month-value">{{ view.month.active }}</p>
               <p class="month-note" i18n>With a plan running today</p>
+              @if (view.month.trainees; as trainees) {
+                <!-- The house's trainees by tier (D15, T15), who stay in the count above too. -->
+                <p class="month-note month-trainees" data-trainees>{{ trainees }}</p>
+              }
             </div>
             @if (view.month.sessions; as sessions) {
               <div class="month-part">

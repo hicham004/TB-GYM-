@@ -134,6 +134,19 @@
             (chosen)="setCoach($event)"
           />
         }
+        <!-- The house's Tier filter (T15), on a list that holds a trainee. -->
+        @if (tierChip(); as chip) {
+          <app-menu
+            class="tier-filter"
+            variant="chip"
+            align="start"
+            [label]="chip.name"
+            [selected]="chip.active"
+            [current]="chip.active ? tier() : ''"
+            [items]="chip.items"
+            (chosen)="setTier($event)"
+          />
+        }
         <fieldset class="chips">
           <legend class="tb-visually-hidden" i18n>Show</legend>
           @for (chip of chips(); track chip.value) {
@@ -209,6 +222,9 @@
                   @if (row.waiting) {
                     <!-- Nobody coaches them (N9d1b): the owner gives them a coach from their page. -->
                     <p class="coach waiting" data-waiting i18n>Waiting for a coach</p>
+                  } @else if (row.onOwn) {
+                    <!-- A trainee Max does not coach (T15): nobody coaches them, and nobody needs to. -->
+                    <p class="coach" data-on-own i18n>Trains on their own</p>
                   } @else if (row.coach) {
                     <p class="coach" i18n>Coached by {{ row.coach }}</p>
                   }
@@ -222,7 +238,13 @@
                         >{{ tag.label }}</app-tag
                       >
                     }
-                    <app-status-pill [label]="row.planPill.label" [tone]="row.planPill.tone" />
+                    @if (row.tierPill; as tier) {
+                      <!-- A trainee's tier in place of "On track" (T15). -->
+                      <app-status-pill [label]="tier.label" [tone]="tier.tone" data-tier />
+                    }
+                    @if (row.planPill; as pill) {
+                      <app-status-pill [label]="pill.label" [tone]="pill.tone" />
+                    }
                     @if (row.sessions; as sessions) {
                       <app-status-pill [label]="sessions.label" [tone]="sessions.tone" />
                     }

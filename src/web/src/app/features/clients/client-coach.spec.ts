@@ -213,6 +213,43 @@ describe('ClientCoach', () => {
     );
   });
 
+  describe('a trainee of TB Gym’s own space (T15)', () => {
+    const trainee = (base: CoachClientDetails) =>
+      ({ ...base, trainee: true, houseTier: 'Free' }) as CoachClientDetails;
+
+    it('names the coach and what they do for a trainee, the owner in their own words', async () => {
+      const cara = await render([owner, coach], 'owner-1', () => of([]), {
+        client: trainee(carasClient),
+      });
+      expect(squash(cara.host.querySelector('h3')?.textContent)).toBe('Named coach');
+      expect(squash(cara.host.querySelector('[data-named-coach]')?.textContent)).toBe(
+        'Cara Coach sees what Sam logs, books their plans, and coaches them on Max.',
+      );
+      expect(squash(cara.host.querySelector('button')?.textContent)).toBe('Reassign coach');
+
+      TestBed.resetTestingModule();
+      const mine = await render([owner, coach], 'owner-1', () => of([]), {
+        client: trainee(client),
+      });
+      expect(squash(mine.host.querySelector('[data-named-coach]')?.textContent)).toBe(
+        'You see what Sam logs, book their plans, and coach them on Max.',
+      );
+    });
+
+    it('says nobody is named yet, beside Choose a coach', async () => {
+      const { host } = await render([owner], 'owner-1', () => of([]), {
+        client: trainee(waiting),
+      });
+
+      expect(squash(host.querySelector('h3')?.textContent)).toBe('Named coach');
+      expect(squash(host.querySelector('[data-nobody-named]')?.textContent)).toBe(
+        'Nobody is named yet.',
+      );
+      expect(host.querySelector('[data-coach-waiting]')).toBeNull();
+      expect(squash(host.querySelector('button')?.textContent)).toBe('Choose a coach');
+    });
+  });
+
   it('shows nothing to a solo owner whose client has a coach: there is nobody to move them to', async () => {
     const { host } = await render([owner]);
 

@@ -172,3 +172,22 @@ describe('monthPage', () => {
     expect(words).not.toMatch(/profit|earned|earning|%/i);
   });
 });
+
+describe('the trainees’ line on the month page (D15, T15)', () => {
+  const trainees = { total: 5, free: 3, proPlus: 1, max: 1 };
+
+  it('names today’s trainees by tier in the house, and nothing elsewhere', () => {
+    expect(page(coachMonthReport({ trainees })).trainees).toBe(
+      'Trainees: 5 · Free 3 · Pro 1 · Max 1',
+    );
+    expect(page().trainees).toBeNull();
+    expect(page(coachOwnMonthReport()).trainees).toBeNull();
+  });
+
+  it('is not the empty page while it has trainees to count', () => {
+    expect(page(emptyMonthReport()).empty).toBe(true);
+    const quiet = page({ ...emptyMonthReport(), trainees });
+    expect(quiet.empty).toBe(false);
+    expect(quiet.trainees).toBe('Trainees: 5 · Free 3 · Pro 1 · Max 1');
+  });
+});

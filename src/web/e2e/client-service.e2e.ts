@@ -1179,3 +1179,81 @@ test.describe('a house trainee’s asks for a plan', () => {
     });
   });
 });
+
+/**
+ * Trainees shown as trainees (T15): Maya as a trainee of TB Gym's own space on Free, her record naming Lea, read by
+ * Karim, the owner. The page says Free with no end, that she trains on their own, and TB Gym's words for the panel.
+ */
+test.describe('a trainee’s Service & access (T15)', () => {
+  const TRAINEE_PROFILE = { trainee: true, houseTier: 'Free' };
+  const NO_ASKS: Handlers = {
+    [`GET /api/commercial/clients/${ID}/house-plan-asks`]: (route) => json(route, 200, []),
+  };
+  const openTrainee = (page: Page, width: number, height: number) =>
+    openService(page, width, height, {
+      plans: [plansOverview([freePlan()])],
+      profile: TRAINEE_PROFILE,
+      extra: NO_ASKS,
+    });
+
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`names Free with no end and TB Gym’s panel at ${width}px`, async ({ page }) => {
+      await openTrainee(page, width, height);
+
+      const header = page.locator('.plan-row');
+      await expect(header.locator('app-status-pill')).toHaveText('Free');
+      await expect(header.locator('.plan-line')).toHaveText([
+        'Free · no end date',
+        'Trains on their own',
+      ]);
+      await expect(page.locator('.messaging-note')).toHaveText('Free and Pro have no Messages.');
+      await expect(page.locator('#access-title')).toHaveText('TB Gym and access');
+      await expect(page.locator('app-client-coach h3')).toHaveText('Named coach');
+      await expect(page.locator('[data-named-coach]')).toHaveText(
+        'Lea Khoury sees what Maya logs, books their plans, and coaches them on Max.',
+      );
+      await expect(page.getByRole('heading', { name: 'Remove from TB Gym' })).toBeVisible();
+      await expect(page.getByText('End coaching')).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await page.screenshot({ path: `test-results/t15b-service-${width}.png`, fullPage: true });
+    });
+  }
+
+  test('removes a trainee from TB Gym through its dialog, from the keyboard', async ({ page }) => {
+    await openTrainee(page, 390, 844);
+
+    await page.getByRole('button', { name: 'Remove from TB Gym' }).focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Remove Maya Fakhoury from TB Gym?' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('we email them that their access has ended');
+    await expect(dialog.getByRole('button', { name: 'Remove permanently' })).toBeVisible();
+    await axe(page);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Remove from TB Gym' })).toBeFocused();
+  });
+
+  test('reflows at 200% text at 360px', async ({ page }) => {
+    await openTrainee(page, 360, 800);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expectNoHorizontalOverflow(page);
+    await expect(page.locator('#access-title')).toBeVisible();
+    await page.screenshot({ path: 'test-results/t15b-service-200-360.png', fullPage: true });
+  });
+
+  test('follows dark mode', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openTrainee(page, 390, 844);
+
+    await expect(page.locator('main')).not.toHaveAttribute('data-mode', 'light');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: 'test-results/t15b-service-dark-390.png', fullPage: true });
+  });
+});

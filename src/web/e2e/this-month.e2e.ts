@@ -26,16 +26,26 @@ import {
  */
 const owner = { ...SIGNED_IN_USER, id: OWNER_ID, displayName: 'Karim Haddad' };
 
+/** TB Gym's own space (`isHouse`), where the page also counts the trainees (D15, T15). */
+const HOUSE_OWNER = {
+  ...OWNER_MEMBERSHIP,
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
+};
+
 async function openMonth(
   page: Page,
   width: number,
   height: number,
   view: CoachMonthReportView = coachMonthReport(),
+  membership: typeof OWNER_MEMBERSHIP = OWNER_MEMBERSHIP,
 ) {
   await page.clock.setFixedTime(new Date(COACH_NOW));
   await page.setViewportSize({ width, height });
   await mockSession(page, {
-    memberships: [OWNER_MEMBERSHIP],
+    memberships: [membership],
     user: owner,
     extra: {
       'GET /api/coach-month': (route: Route) => json(route, 200, view),
@@ -217,4 +227,44 @@ test('Today’s This month opens the page, under Today in the sidebar', async ({
     'true',
   );
   await expect(page.getByRole('heading', { level: 1, name: 'This month' })).toBeFocused();
+});
+
+/** The house's month page with Karim's trainees today by tier (D15, T15). */
+const HOUSE_MONTH = coachMonthReport({ trainees: { total: 300, free: 280, proPlus: 15, max: 5 } });
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`This month in TB Gym’s own space at ${width}px names today’s trainees by tier`, async ({
+    page,
+  }) => {
+    await openMonth(page, width, height, HOUSE_MONTH, HOUSE_OWNER);
+
+    await expect(page.locator('.numbers [data-trainees]')).toHaveText(
+      'Trainees: 300 · Free 280 · Pro 15 · Max 5',
+    );
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/t15b-month-${width}.png`, fullPage: true });
+  });
+}
+
+test('This month’s trainees line reflows at 200% text at 360px', async ({ page }) => {
+  await openMonth(page, 360, 800, HOUSE_MONTH, HOUSE_OWNER);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  await expectNoHorizontalOverflow(page);
+  await expect(page.locator('.numbers [data-trainees]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/t15b-month-200-360.png', fullPage: true });
+});
+
+test('This month with trainees follows dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openMonth(page, 390, 844, HOUSE_MONTH, HOUSE_OWNER);
+
+  await expect(page.locator('main')).not.toHaveAttribute('data-mode', 'light');
+  await expect(page.locator('.numbers [data-trainees]')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
 });

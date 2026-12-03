@@ -9,14 +9,21 @@ import {
 } from '../../../testing/coach-today-fixtures';
 import {
   clientListView,
+  DANA,
   houseListView,
+  JOE,
   LEAS_MAYA,
   LINA,
   LINAS_ASK,
+  OMAR,
   overviewRow,
   planAskRow,
   planSummary,
+  RANA,
   recentDays,
+  SAMI,
+  traineeListView,
+  traineeRow,
   waitingClient,
 } from '../../../testing/client-list-fixtures';
 import { attentionTarget } from '../dashboard/coach-today.models';
@@ -34,8 +41,10 @@ import {
   listSummary,
   mapClientList,
   matches,
+  NOBODY_NAMED,
   planCell,
   planLabel,
+  tierChip,
   type ClientListContext,
   type ClientRow,
   WAITING_FOR_COACH,
@@ -209,7 +218,7 @@ describe('client list (C2, critique B4a)', () => {
     expect(Ziad.planPill).toEqual({ label: 'No active plan', tone: 'neutral' });
     // A plan's end keeps its own status beside a reason that needs the coach.
     expect(Sara.planPill).toEqual({ label: 'Plan ends soon', tone: 'warm' });
-    expect(Maya.planPill.label).toBe('On track');
+    expect(Maya.planPill?.label).toBe('On track');
   });
 
   it('says a blocked client’s access is blocked, beside the plan that still stands (critique B11)', () => {
@@ -927,3 +936,200 @@ describe('what is left on a client’s packs (critique B10c, SES-008)', () => {
     expect(ended.sessions).toEqual({ label: '9 sessions left', tone: 'neutral' });
   });
 });
+
+describe('trainees shown as trainees (T15, D15)', () => {
+  const trainee = (...args: Parameters<typeof traineeRow>) =>
+    clientRow(traineeRow(...args), COACH_TODAY, context);
+  const pills = (row: ClientRow) => [row.tierPill, row.planPill];
+
+  it('shows a Free trainee by their tier, on their own, with no end, length or price', () => {
+    const omar = trainee(OMAR, 'Free');
+
+    expect(pills(omar)).toEqual([{ label: 'Free', tone: 'success' }, null]);
+    expect([omar.trainee, omar.onOwn, omar.waiting, omar.notSetUp]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    // Nobody is named, and they wait for nobody (CLI-020): no Coach choice keeps them.
+    expect([omar.coach, omar.coachId, omar.tier]).toEqual([null, NOBODY_NAMED, 'free']);
+    expect(omar.plan).toEqual({
+      name: 'Free',
+      includes: null,
+      terms: null,
+      end: 'No end date',
+      soon: false,
+      more: null,
+    });
+  });
+
+  it('shows Pro beside a plan ending soon, and keeps a named coach for the Coach filter', () => {
+    const dana = trainee(DANA, 'ProPlus', { attention: ['PlanEndingSoon'] });
+
+    expect(pills(dana)).toEqual([
+      { label: 'Pro', tone: 'success' },
+      { label: 'Plan ends soon', tone: 'warm' },
+    ]);
+    // Named to the owner reading: their own, so no coach is named on the row, and still on their own.
+    expect([dana.onOwn, dana.coach, dana.coachId, dana.tier]).toEqual([
+      true,
+      null,
+      OWNER_ID,
+      'proplus',
+    ]);
+    expect(dana.plan.end).toBe('Ends Sat 31 Oct');
+    // Named to another coach, the row keeps the name for the Coach chip; the template says "Trains on their own".
+    const named = trainee(
+      { ...DANA, assignedCoachUserId: 'lea', assignedCoachName: 'Lea Khoury' },
+      'Free',
+    );
+    expect([named.onOwn, named.coach, named.coachId]).toEqual([true, 'Lea Khoury', 'lea']);
+  });
+
+  it('keeps Max as a coach’s client: coached by, waiting for a coach, not set up yet', () => {
+    const joe = trainee(JOE, 'Max');
+
+    expect(pills(joe)).toEqual([{ label: 'Max', tone: 'success' }, null]);
+    expect([joe.onOwn, joe.waiting, joe.coach, joe.notSetUp, joe.tier]).toEqual([
+      false,
+      false,
+      'Lea Khoury',
+      true,
+      'max',
+    ]);
+    const sami = trainee(SAMI, 'Max');
+    expect([sami.waiting, sami.coachId]).toEqual([true, WAITING_FOR_COACH]);
+  });
+
+  it('says Trainee and Access blocked while no tier grants', () => {
+    const rana = trainee(RANA, null);
+
+    expect(pills(rana)).toEqual([
+      { label: 'Trainee', tone: 'neutral' },
+      { label: 'Access blocked', tone: 'danger' },
+    ]);
+    expect([rana.tier, rana.onOwn, rana.waiting, rana.notSetUp]).toEqual([
+      null,
+      true,
+      false,
+      false,
+    ]);
+    expect([rana.plan.name, rana.plan.end]).toEqual(['Free', 'Access blocked']);
+  });
+
+  it('leaves a client the house invited, and every coach’s space, as they were', () => {
+    const invited = clientRow(overviewRow(KARL_TEST, { trainee: false }), COACH_TODAY, context);
+    expect([invited.trainee, invited.tierPill, invited.tier]).toEqual([false, null, 'clients']);
+    expect(invited.planPill).toEqual({ label: 'On track', tone: 'success' });
+    // A coach's space sends no trainee fields at all.
+    const elie = rows()['Elie'];
+    expect([elie.trainee, elie.onOwn, elie.tierPill]).toEqual([false, false, null]);
+    // A coach's own free plan is not the house's Free: its length and price stay.
+    const free = planCell(
+      { ...overviewRow(KARL_TEST), plan: planSummary({ priceAmount: 0, name: 'Team training' }) },
+      COACH_TODAY,
+      'en-US',
+    );
+    expect([free.name, free.terms]).toEqual(['Team training', '12 weeks · Free']);
+  });
+
+  it('offers no Coach choice for a trainee nobody is named for, and keeps Max’s wait', () => {
+    const list = mapClientList(traineeListView(), context);
+    const chip = coachChip(list.rows, '', OWNER_ID, 'en-US');
+
+    expect(chip?.items.map((item) => item.label)).toEqual([
+      'Every coach',
+      'You',
+      'Lea Khoury',
+      'Waiting for a coach',
+    ]);
+    const waiting = list.rows.filter((row) => matches(row, 'all', '', WAITING_FOR_COACH));
+    expect(waiting.map((row) => row.name)).toEqual(['Sami Aoun']);
+  });
+
+  it('offers a Tier chip on a list that holds a trainee, with only the tiers it holds', () => {
+    const list = mapClientList(traineeListView(), context);
+    const chip = tierChip(list.rows, '');
+
+    expect(chip).toEqual({
+      name: 'Tier',
+      active: false,
+      items: [
+        { label: 'Everyone', action: '' },
+        { label: 'Invited clients', action: 'clients' },
+        { label: 'Free', action: 'free' },
+        { label: 'Pro', action: 'proplus' },
+        { label: 'Max', action: 'max' },
+      ],
+    });
+    expect(tierChip(list.rows, 'proplus')).toMatchObject({ name: 'Tier: Pro', active: true });
+    expect(tierChip(list.rows, 'clients')).toMatchObject({
+      name: 'Invited clients',
+      active: true,
+    });
+    // An address naming anything else narrows nothing.
+    expect(tierChip(list.rows, 'ProPlus')?.active).toBe(false);
+    // A list with no trainee has no chip, and a tier the rows do not hold is no choice.
+    expect(tierChip(mapClientList(clientListView(), context).rows, '')).toBeNull();
+    const freeOnly = list.rows.filter((row) => row.tier === 'free');
+    expect(tierChip(freeOnly, 'max')).toEqual({
+      name: 'Tier',
+      active: false,
+      items: [
+        { label: 'Everyone', action: '' },
+        { label: 'Free', action: 'free' },
+      ],
+    });
+    // Each tier keeps its own; a blocked trainee is under Everyone alone.
+    const kept = (tier: string) =>
+      list.rows.filter((row) => matches(row, 'all', '', '', tier)).map((row) => row.name);
+    expect(kept('max')).toEqual(['Joe Karam', 'Sami Aoun']);
+    expect(kept('free')).toEqual(['Omar Fares']);
+    expect(kept('clients')).toHaveLength(12);
+    expect(kept('')).toContain('Rana Haddad');
+  });
+
+  it('counts the trainees apart in the lede, with no “0 clients”', () => {
+    const { counts } = mapClientList(traineeListView(), context);
+
+    expect(listSummary(counts, 5)).toBe(
+      '12 clients · 5 trainees · 6 need attention · 2 plans end soon',
+    );
+    const count = (all: number, trainees: number) =>
+      listSummary({ all, attention: 0, asks: 0, ending: 0, paused: 0, new: 0 }, trainees);
+    expect(count(300, 300)).toBe('300 trainees · nobody needs attention');
+    expect(count(2, 1)).toBe('1 client · 1 trainee · nobody needs attention');
+    expect(count(4, 0)).toBe('4 clients · nobody needs attention');
+  });
+
+  it('speaks for the chosen tier on an empty list, and for the chosen coach’s part of it', () => {
+    expect(emptyList('attention', '', null, 'free')).toEqual({
+      heading: 'No Free trainee needs attention right now',
+      description: 'Clients will show up here when this changes.',
+      action: 'Show every Free trainee',
+    });
+    expect(emptyList('asks', '', null, 'clients')).toMatchObject({
+      heading: 'No invited client has an ask for a plan open',
+      action: 'Show every invited client',
+    });
+    expect(emptyList('ending', '', { name: 'Lea Khoury', isYou: false }, 'proplus')).toMatchObject({
+      heading: 'No Pro trainee of Lea Khoury’s has a plan ending in the next 14 days',
+      action: 'Show every Pro trainee of Lea Khoury’s',
+    });
+    expect(emptyList('paused', '', { name: 'You', isYou: true }, 'max').heading).toBe(
+      'No Max trainee of yours has a paused plan',
+    );
+    const waiting = { name: 'Waiting for a coach', isYou: false, isWaiting: true };
+    expect(emptyList('new', '', waiting, 'max').heading).toBe(
+      'No Max trainee waiting for a coach joined in the last 14 days',
+    );
+    expect(emptyList('all', ' zzz ', null, 'free')).toEqual({
+      heading: 'No Free trainee matches “zzz”',
+      description: 'Search looks at names and goals.',
+      action: 'Clear search',
+    });
+  });
+});
+
+const KARL_TEST = coachClient('c-karl-t15', 'Karl', 'Saade');

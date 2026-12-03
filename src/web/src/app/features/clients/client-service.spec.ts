@@ -585,6 +585,49 @@ describe('a client’s Service & access', () => {
     }
   });
 
+  it('names TB Gym and removing from it for a trainee, and words the release so (T15)', async () => {
+    const uninstall = installDialogSupport();
+    try {
+      const trainee = { ...PROFILE, trainee: true, houseTier: 'Free' } as CoachClientDetails;
+      const releaseClient = vi.fn(() => of({ ...FORMER, trainee: true, version: 4 }));
+      const { harness, host, context } = await render({ profile: trainee, releaseClient });
+
+      expect(textOf(host.querySelector('#access-title'))).toBe('TB Gym and access');
+      const removal = all(host, '.setting-copy').find((copy) =>
+        textOf(copy.querySelector('h3')).startsWith('Remove'),
+      );
+      expect(textOf(removal?.querySelector('h3') ?? null)).toBe('Remove from TB Gym');
+      expect(textOf(removal?.querySelector('p') ?? null)).toBe(
+        'Only the owner can remove a trainee. Their record is kept, read-only, and they can’t sign up again by themselves.',
+      );
+      expect(host.textContent).not.toContain('End coaching');
+
+      press(host, 'Remove from TB Gym');
+      await settle(harness.fixture);
+      expect(textOf(host.querySelector('#release-dialog-title'))).toBe(
+        'Remove Maya Fakhoury from TB Gym?',
+      );
+      fill(host, 'Reason', 'Asked to leave');
+      await settle(harness.fixture);
+      press(host, 'Remove permanently');
+      await settle(harness.fixture);
+
+      expect(releaseClient).toHaveBeenCalledWith('client-1', 'Asked to leave', 3);
+      expect(context.notice()).toBe(
+        'Maya was removed from TB Gym. They no longer have access, and we are emailing them.',
+      );
+    } finally {
+      uninstall();
+    }
+  });
+
+  it('keeps a coach’s client’s panel as it was', async () => {
+    const { host } = await render();
+    expect(textOf(host.querySelector('#access-title'))).toBe('Coach and access');
+    expect(host.textContent).toContain('Only the owner can end coaching.');
+    expect(host.textContent).not.toContain('TB Gym');
+  });
+
   it('blocks access through a dialog and keeps the updated client for every tab', async () => {
     const blockClientRelationship = vi.fn(() =>
       of({ ...PROFILE, isCoachBlocked: true, version: 4 }),

@@ -68,6 +68,11 @@ export class IntakeProfile extends GuardedSheets {
   readonly weightUnit = input<BodyweightUnit>('Kilogram');
   /** False for a former client, whose record is read and not changed (ADR 0027). */
   readonly editable = input(true);
+  /**
+   * The answers are optional (a trainee of TB Gym's own space whom Max does not coach, T15), so staff get no
+   * "Setting up is not finished" card for them; on Max it stays, as for a coach's client.
+   */
+  readonly setupOptional = input(false);
   /** The coaching space's name, for the health sheet's line on who sees the answers (CLIENT-18). */
   readonly spaceName = input('');
 
@@ -94,7 +99,7 @@ export class IntakeProfile extends GuardedSheets {
   /** Only a coach reads a profile that is not finished; the client is still in the steps then. */
   protected readonly setup = computed(() => {
     const subject = this.subject();
-    if (subject.kind !== 'client') return null;
+    if (subject.kind !== 'client' || this.setupOptional()) return null;
     const missing = missingForSetup(this.profile());
     if (missing.length === 0) return null;
     const name = subject.name;

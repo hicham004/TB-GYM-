@@ -7,7 +7,7 @@ import type {
 } from '../../core/api/generated';
 import { initialsOf } from '../../shell/initials';
 import { money } from '../clients/client-service.models';
-import { moneyLine } from '../dashboard/coach-today.models';
+import { moneyLine, traineesLine } from '../dashboard/coach-today.models';
 
 /**
  * The This month page (critique B10d, SUB-018) in coach words. Every number is the server's, counted
@@ -79,7 +79,12 @@ export interface MonthPage {
   noCoach: { thisMonth: RowNumbers; lastMonth: RowNumbers } | null;
   /** The owner's Total row, the same numbers as the top of the page. */
   total: { thisMonth: RowNumbers; lastMonth: RowNumbers };
-  /** Nothing to count in either month. */
+  /**
+   * In the house, the caller's trainees today by tier (D15, T15), "Trainees: 300 · Free 280 · Pro 15 · Max 5": today's,
+   * so the month shown never changes it; null outside the house and with no trainee.
+   */
+  trainees: string | null;
+  /** Nothing to count in either month, and no trainee to count either. */
   empty: boolean;
 }
 
@@ -101,6 +106,7 @@ export function monthPage(view: CoachMonthReportView, locale: string): MonthPage
           lastMonth: rowNumbers(view.noCoach.lastMonth, locale),
         }
       : null;
+  const trainees = traineesLine(view.trainees, locale);
   return {
     soFar: $localize`${formatDate(view.thisMonthFrom, 'MMMM', locale)}:month: so far`,
     lastMonth,
@@ -119,7 +125,8 @@ export function monthPage(view: CoachMonthReportView, locale: string): MonthPage
         : null,
     noCoach,
     total: { thisMonth: rowNumbers(now, locale), lastMonth: rowNumbers(before, locale) },
-    empty: isEmpty(now) && isEmpty(before),
+    trainees,
+    empty: isEmpty(now) && isEmpty(before) && trainees === null,
   };
 }
 

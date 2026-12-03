@@ -66,6 +66,7 @@ import { ClientWorkspaceContext } from './client-workspace.context';
           [today]="today()"
           [firstDay]="firstDay()"
           [editable]="!context.isFormer() && context.mayCoach()"
+          [setupOptional]="context.onTheirOwn()"
         />
       </div>
     }

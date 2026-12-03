@@ -318,7 +318,12 @@
         @if (context.profile(); as client) {
           <section class="panel" aria-labelledby="access-title">
             <header class="panel-head">
-              <h2 id="access-title" i18n>Coach and access</h2>
+              @if (client.trainee) {
+                <!-- A trainee of TB Gym's own space, Max too (T15): TB Gym coaches, the named coach books. -->
+                <h2 id="access-title" i18n>TB Gym and access</h2>
+              } @else {
+                <h2 id="access-title" i18n>Coach and access</h2>
+              }
             </header>
             <div class="panel-body settings">
               @if (context.isOwner()) {
@@ -357,10 +362,18 @@
               @if (context.isOwner()) {
                 <div class="setting">
                   <div class="setting-copy">
-                    <h3 i18n>End coaching</h3>
-                    <p i18n>
-                      Only the owner can end coaching. The client’s record is kept, read-only.
-                    </p>
+                    @if (client.trainee) {
+                      <h3 i18n>Remove from TB Gym</h3>
+                      <p i18n>
+                        Only the owner can remove a trainee. Their record is kept, read-only, and
+                        they can’t sign up again by themselves.
+                      </p>
+                    } @else {
+                      <h3 i18n>End coaching</h3>
+                      <p i18n>
+                        Only the owner can end coaching. The client’s record is kept, read-only.
+                      </p>
+                    }
                   </div>
                   <app-client-release [client]="client" (released)="released($event)" />
                 </div>

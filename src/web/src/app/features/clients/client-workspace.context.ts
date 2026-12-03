@@ -37,11 +37,23 @@ export function otherCoachName(
  * private tab reached by address. The server already withholds and refuses all of it.
  */
 export interface ClosedSide {
-  kind: 'coached' | 'waiting' | 'former';
+  /**
+   * `onOwn`: a trainee Max does not coach whom nobody is named for (T15). Like `waiting` they need a name before
+   * anyone reads their side, but they wait for nobody, so choosing one is not the page's one filled action.
+   */
+  kind: 'coached' | 'waiting' | 'onOwn' | 'former';
   heading: string;
   text: string;
   /** Where to go about it, in the client's Service & access; `queryParams` opens a dialog there. */
   action: { label: string; queryParams: Record<string, string> | null } | null;
+}
+
+/**
+ * A trainee of TB Gym's own space whom Max does not coach (CLI-026, T15): on Free or Pro, or blocked with no tier
+ * granting. They train on their own, so they never wait for a coach (CLI-020).
+ */
+export function trainsOnTheirOwn(profile: CoachClientDetails | null): boolean {
+  return profile?.trainee === true && profile.houseTier !== 'Max';
 }
 
 export function closedSide(profile: CoachClientDetails | null): ClosedSide | null {
@@ -55,6 +67,22 @@ export function closedSide(profile: CoachClientDetails | null): ClosedSide | nul
       text: $localize`You keep ${name}:name:’s plan and payments. Their training, check-ins and progress stay closed: you did not coach them when coaching ended.`,
       action: null,
     };
+  }
+  // A trainee on their own is told in the named coach's words (T15): nobody waits, and Max alone coaches.
+  if (profile.release == null && trainsOnTheirOwn(profile)) {
+    return profile.assignedCoachUserId === null
+      ? {
+          kind: 'onOwn',
+          heading: $localize`${name}:name: trains on their own`,
+          text: $localize`Nobody sees what ${name}:name: logs until you name a coach for them, yourself included. Their plan keeps running and they can still log.`,
+          action: { label: $localize`Choose a coach`, queryParams: { action: 'coach' } },
+        }
+      : {
+          kind: 'coached',
+          heading: $localize`${name}:name: trains on their own`,
+          text: $localize`${profile.assignedCoachName}:coach: sees what ${name}:name: logs and books their plans. As the owner you see ${name}:name:’s plan and payments.`,
+          action: { label: $localize`Service & access`, queryParams: null },
+        };
   }
   if (profile.assignedCoachUserId === null) {
     return {
@@ -116,10 +144,22 @@ export class ClientWorkspaceContext {
    * only: the server withholds that side and refuses its routes (404) for anyone else.
    */
   readonly mayCoach = computed(() => this.profile()?.mayCoach !== false);
-  /** Nobody coaches this current client (N9d1b): only the owner reaches them, to give them one. */
+  /** A trainee of TB Gym's own space (CLI-026, T15), on Max too; never in a coach's space. */
+  readonly trainee = computed(() => this.profile()?.trainee === true);
+  /** A trainee Max does not coach (Free, Pro, or blocked with no tier): they train on their own (T15). */
+  readonly onTheirOwn = computed(() => trainsOnTheirOwn(this.profile()));
+  /**
+   * Nobody coaches this current client (N9d1b): only the owner reaches them, to give them one. A trainee on their own
+   * never waits (CLI-020); on Max they wait as a coach's client does.
+   */
   readonly waitingForCoach = computed(() => {
     const profile = this.profile();
-    return profile !== null && profile.release == null && profile.assignedCoachUserId === null;
+    return (
+      profile !== null &&
+      profile.release == null &&
+      profile.assignedCoachUserId === null &&
+      !trainsOnTheirOwn(profile)
+    );
   });
   /** Why the private side is closed to the caller, or null when they coach the client. */
   readonly closedSide = computed(() => closedSide(this.profile()));

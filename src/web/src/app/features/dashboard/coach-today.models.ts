@@ -8,6 +8,7 @@ import type {
   CoachClientRef,
   CoachMoneyReceivedView,
   CoachMonthView,
+  CoachTraineeCountsView,
   CoachPlanEndedView,
   CoachPlanEndingView,
   CoachTodayView,
@@ -22,6 +23,7 @@ import {
   type CoachDay,
 } from '../../core/coach-day/coach-day.models';
 import { dayInZone, houseDay } from '../../core/i18n/house-dates';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { initialsOf } from '../../shell/initials';
 import { money, sessionsLeft } from '../clients/client-service.models';
 import {
@@ -148,6 +150,11 @@ export interface CoachMonth {
    * client: "1 of 2 clients active"; null for a coach, and while every client has one.
    */
   noCoach: string | null;
+  /**
+   * In the house, the caller's trainees today by tier (D15, T15): "Trainees: 300 · Free 280 · Pro 15 · Max 5".
+   * They stay in the numbers above too; null outside the house and with no trainee, as the server sends it.
+   */
+  trainees: string | null;
 }
 
 /** What ending a client's coaching asks for (ADR 0027): who, and the version the owner saw. */
@@ -265,7 +272,34 @@ export function thisMonth(month: CoachMonthView, clientCount: number, locale: st
     sessions: sessionsHeld(month, owner, locale),
     staff: month.coaches?.map((member) => staffRow(member)) ?? null,
     noCoach: noCoach(month, clientCount),
+    trainees: traineesLine(month.trainees, locale),
   };
+}
+
+/**
+ * The trainees' own line (D15, T15): today's count, the caller's own for a Coach, by tier. A blocked trainee has no
+ * tier, so is in the total alone. A tier with nobody on it is left out, as This month shows no "0" counters (C1).
+ */
+export function traineesLine(
+  counts: CoachTraineeCountsView | null | undefined,
+  locale: string,
+): string | null {
+  if (!counts) return null;
+  const n = (value: number | string) => formatNumber(Number(value), locale, '1.0-0');
+  const tiers = [
+    [houseTierName('Free'), counts.free],
+    [houseTierName('ProPlus'), counts.proPlus],
+    [houseTierName('Max'), counts.max],
+  ] as const;
+  return [
+    $localize`Trainees: ${n(counts.total)}:count:`,
+    ...tiers
+      .filter(([, count]) => Number(count) > 0)
+      .map(
+        ([tier, count]) =>
+          $localize`:a tier's trainees, as in Free 280:${tier}:tier: ${n(count)}:count:`,
+      ),
+  ].join(' · ');
 }
 
 /**

@@ -6,6 +6,7 @@ import type {
   CoachAttentionItemView,
   CoachClientRef,
   CoachingFeature,
+  TraineeTier,
 } from '../app/core/api/generated';
 import {
   attentionItem,
@@ -13,6 +14,7 @@ import {
   COACH_TODAY,
   ELIE,
   JAD,
+  LEA_ID,
   LYNN,
   MAYA,
   NOUR,
@@ -94,6 +96,78 @@ export function houseListView(): ClientOverviewView {
       ...view.clients,
       planAskRow(LINA, 'PlanAskMoneySent', LINAS_ASK),
       planAskRow(FADI, 'PlanAskWaiting', FADIS_ASK),
+    ],
+  };
+}
+
+/** The house's Free as a row sums it up (T15, SUB-019): its yearly row is bookkeeping, so it names no end. */
+export function houseFreePlan(fields: Partial<ClientPlanSummary> = {}): ClientPlanSummary {
+  return planSummary({
+    enrollmentId: 'e-free',
+    name: 'Free',
+    features: ['Training'],
+    lengthCount: 365,
+    lengthUnit: 'Day',
+    priceAmount: 0,
+    isHouseFree: true,
+    ...fields,
+  });
+}
+
+/**
+ * Trainees of TB Gym's own space as the house's staff read them (T15): Omar trains on Free with nobody named, Dana on
+ * Pro named to Karim, Joe on Max coached by Lea, Rana blocked (no tier grants) and Sami on Max waiting for a coach.
+ */
+export const OMAR = waitingClient('c-omar', 'Omar', 'Fares');
+export const DANA = coachClient('c-dana', 'Dana', 'Saliba');
+export const JOE = coachClient('c-joe', 'Joe', 'Karam', { id: LEA_ID, name: 'Lea Khoury' }, false);
+export const RANA = waitingClient('c-rana', 'Rana', 'Haddad');
+export const SAMI = waitingClient('c-sami', 'Sami', 'Aoun');
+
+/**
+ * A trainee's row as the server sends it (T15): their tier, null while blocked; Free's plan with no end, a paid plan's
+ * with one; their answers often not finished, which no staff screen holds against them off Max.
+ */
+export function traineeRow(
+  client: CoachClientRef,
+  tier: TraineeTier | null,
+  fields: Partial<Omit<ClientOverviewRow, 'client'>> = {},
+): ClientOverviewRow {
+  const paid = tier === 'ProPlus' || tier === 'Max';
+  return overviewRow(client, {
+    trainee: true,
+    houseTier: tier,
+    onboardingStatus: 'InProgress',
+    planState: tier === null ? 'Blocked' : 'Running',
+    planEndsOn: paid ? '2026-10-31' : null,
+    plan: paid
+      ? planSummary({
+          enrollmentId: `e-${tier}`,
+          name: tier === 'Max' ? 'Max' : 'Pro',
+          features: tier === 'Max' ? ALL_FEATURES : ['Training'],
+          lengthCount: 4,
+          lengthUnit: 'Week',
+          priceAmount: tier === 'Max' ? 60 : 15,
+        })
+      : houseFreePlan(),
+    otherPlanCount: paid ? 1 : 0,
+    recentSessions: null,
+    ...fields,
+  });
+}
+
+/** The house's list with its trainees (T15): the twelve invited clients, then Omar, Dana, Joe, Rana and Sami. */
+export function traineeListView(): ClientOverviewView {
+  const view = clientListView();
+  return {
+    ...view,
+    clients: [
+      ...view.clients,
+      traineeRow(OMAR, 'Free'),
+      traineeRow(DANA, 'ProPlus'),
+      traineeRow(JOE, 'Max'),
+      traineeRow(RANA, null),
+      traineeRow(SAMI, 'Max'),
     ],
   };
 }

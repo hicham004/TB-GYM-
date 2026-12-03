@@ -202,6 +202,13 @@ export interface CoachClientDetails extends ClientIntakeProfile {
   mayCoach: boolean;
   /** Present only on a former client: the record is then read-only (ADR 0027). */
   release: ClientRelease | null;
+  /**
+   * A trainee of TB Gym's own space, on Max too (CLI-026, T15); false in a coach's space and for a client the house
+   * invited. Optional, as many test doubles build a profile without it.
+   */
+  trainee?: boolean;
+  /** Free, ProPlus or Max; null while no tier grants (a blocked trainee) and for anyone who is not a trainee. */
+  houseTier?: ContractTraineeTier | null;
 }
 
 /** Who ended a former client's relationship: the owner, or the client themselves (ADR 0027). */

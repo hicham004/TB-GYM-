@@ -41,9 +41,11 @@ import {
   listSummary,
   mapClientList,
   matches,
+  tierChip,
   type ClientFilter,
   type ClientList,
   type FormerClientRow,
+  type TierFilter,
 } from './clients.models';
 import { DayMarkView } from './day-mark';
 import { FormerClientsApi } from './former-clients-api';
@@ -154,13 +156,36 @@ export class Clients {
   );
   /** The chosen coach while the list still has them; an address naming anyone else narrows nothing. */
   private readonly chosenCoach = computed(() => (this.coachChip()?.active ? this.coach() : ''));
-
-  /** What each chip holds: narrowed to one coach, that coach's clients (critique B3a). */
-  private readonly counts = computed(() => {
+  /** The rows the chosen coach keeps: all of them while none is chosen. */
+  private readonly coachRows = computed(() => {
+    const rows = this.list()?.rows ?? [];
     const coach = this.chosenCoach();
-    return coach === ''
-      ? this.list()?.counts
-      : filterCounts((this.list()?.rows ?? []).filter((row) => row.coachId === coach));
+    return coach === '' ? rows : rows.filter((row) => row.coachId === coach);
+  });
+
+  /** The house's Tier filter (T15), kept in the address too (`?tier=free`; Pro's value is `proplus`). */
+  protected readonly tier = signal(this.route.snapshot.queryParamMap.get('tier') ?? '');
+  /**
+   * In the house, on a list that holds a trainee, from the rows the chosen coach keeps: a tier they do not hold is
+   * no choice, so the two chips together never leave the list empty.
+   */
+  protected readonly tierChip = computed(() =>
+    this.isHouse() ? tierChip(this.coachRows(), this.tier()) : null,
+  );
+  /** The chosen tier while those rows still hold it; elsewhere, or for another tier, it narrows nothing. */
+  private readonly chosenTier = computed(() => (this.tierChip()?.active ? this.tier() : ''));
+  /** The rows the chosen coach and tier keep, or null while neither is chosen. */
+  private readonly narrowedRows = computed(() => {
+    const tier = this.chosenTier();
+    if (this.chosenCoach() === '' && tier === '') return null;
+    const rows = this.coachRows();
+    return tier === '' ? rows : rows.filter((row) => row.tier === tier);
+  });
+
+  /** What each chip holds: narrowed to one coach or tier, their clients (critique B3a, T15). */
+  private readonly counts = computed(() => {
+    const rows = this.narrowedRows();
+    return rows === null ? this.list()?.counts : filterCounts(rows);
   });
 
   /**
@@ -181,7 +206,8 @@ export class Clients {
     const filter = this.filter();
     const search = this.search();
     const coach = this.chosenCoach();
-    return (this.list()?.rows ?? []).filter((row) => matches(row, filter, search, coach));
+    const tier = this.chosenTier();
+    return (this.list()?.rows ?? []).filter((row) => matches(row, filter, search, coach, tier));
   });
 
   /** Announced politely as the list narrows, since the rows change without a page load. */
@@ -189,17 +215,27 @@ export class Clients {
     const total = this.list()?.rows.length ?? 0;
     const shown = this.visible().length;
     const narrowed =
-      this.filter() !== 'all' || this.search().trim() !== '' || this.chosenCoach() !== '';
+      this.filter() !== 'all' ||
+      this.search().trim() !== '' ||
+      this.chosenCoach() !== '' ||
+      this.chosenTier() !== '';
     if (total === 0 || !narrowed) return '';
     return shown === 1
       ? $localize`Showing 1 of ${total}:total: clients`
       : $localize`Showing ${shown}:shown: of ${total}:total: clients`;
   });
 
-  /** "12 clients · 9 need attention · 1 plan ends soon": what the chips count, for the chosen coach too. */
+  /**
+   * "12 clients · 9 need attention · 1 plan ends soon": what the chips count, for the chosen coach and tier too; in
+   * the house the trainees are counted apart, "12 clients · 300 trainees · 9 need attention" (T15).
+   */
   protected readonly summary = computed(() => {
     const counts = this.counts();
-    return counts ? listSummary(counts) : '';
+    if (!counts) return '';
+    const trainees = (this.narrowedRows() ?? this.list()?.rows ?? []).filter(
+      (row) => row.trainee,
+    ).length;
+    return listSummary(counts, trainees);
   });
 
   /**
@@ -211,6 +247,7 @@ export class Clients {
       this.filter(),
       this.search(),
       this.chosenCoach() === '' ? null : (this.coachChip()?.chosen ?? null),
+      this.chosenTier() === '' ? null : (this.chosenTier() as TierFilter),
     ),
   );
 
@@ -280,6 +317,16 @@ export class Clients {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { coach: coachId === '' ? null : coachId },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  protected setTier(tier: string): void {
+    swapRows(() => this.tier.set(tier), this.document, this.motion, this.injector);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tier: tier === '' ? null : tier },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

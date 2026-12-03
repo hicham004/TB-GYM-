@@ -70,6 +70,10 @@
                 </div>
               }
             </div>
+            @if (month.trainees; as trainees) {
+              <!-- The house's trainees today by tier (D15, T15); they are in the numbers above too. -->
+              <p class="part part-trainees" data-trainees>{{ trainees }}</p>
+            }
           </section>
 
           @if (month.coaches) {
@@ -208,6 +212,15 @@
                     }
                   </dd>
                 </div>
+                @if (month.trainees) {
+                  <div>
+                    <dt i18n>Trainees</dt>
+                    <dd i18n>
+                      Who trains with TB Gym today, by plan: today’s count, not the month’s. They
+                      count in the numbers above too, as any client does.
+                    </dd>
+                  </div>
+                }
                 <div>
                   <dt i18n>Last month</dt>
                   <dd i18n>

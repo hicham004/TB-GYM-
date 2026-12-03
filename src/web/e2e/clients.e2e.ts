@@ -5,6 +5,7 @@ import {
   clientListView,
   houseListView,
   overviewRow,
+  traineeListView,
   waitingClient,
 } from '../src/testing/client-list-fixtures';
 import { attentionItem, COACH_NOW, OWNER_ID } from '../src/testing/coach-today-fixtures';
@@ -554,4 +555,104 @@ test('Clients in TB Gym’s own space follows dark mode with the asks shown', as
   await expectNoHorizontalOverflow(page);
   await axe(page);
   await page.screenshot({ path: 'test-results/cx02b-clients-asks-dark-390.png', fullPage: true });
+});
+
+/**
+ * Trainees shown as trainees (T15, D15): the house's list with Omar on Free, Dana on Pro, Joe on Max coached by Lea,
+ * Rana blocked and Sami on Max waiting for a coach, beside the twelve clients the house invited.
+ */
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`Clients in TB Gym’s own space at ${width}px shows trainees by tier and narrows to one`, async ({
+    page,
+  }) => {
+    await openClients(page, width, height, { membership: HOUSE_OWNER, view: traineeListView() });
+
+    await expect(page.locator('.lede')).toHaveText(
+      '12 clients · 5 trainees · 6 need attention · 2 plans end soon',
+    );
+    const omar = clientRow(page, 'Omar Fares');
+    await expect(omar.locator('.coach')).toHaveText('Trains on their own');
+    await expect(omar.locator('app-status-pill')).toHaveText(['Free']);
+    await expect(omar.locator('.plan-end')).toHaveText('No end date');
+    await expect(omar.locator('[data-not-set-up]')).toHaveCount(0);
+    await expect(clientRow(page, 'Joe Karam').locator('.coach')).toHaveText(
+      'Coached by Lea Khoury',
+    );
+    await expect(clientRow(page, 'Rana Haddad').locator('app-status-pill')).toHaveText([
+      'Trainee',
+      'Access blocked',
+    ]);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: `test-results/t15b-clients-trainees-${width}.png`,
+      fullPage: true,
+    });
+
+    await page.getByRole('button', { name: 'Tier', exact: true }).click();
+    await expect(page.locator('.item-title')).toHaveText([
+      'Everyone',
+      'Invited clients',
+      'Free',
+      'Pro',
+      'Max',
+    ]);
+    await page.getByRole('button', { name: 'Pro', exact: true }).click();
+    await expect(page).toHaveURL(/\/clients\?tier=proplus$/);
+    await expect(page.locator('li.client-row .name')).toHaveText(['Dana Saliba']);
+    await expect(page.getByRole('button', { name: 'Tier: Pro' })).toBeVisible();
+    await expect(page.locator('.lede')).toHaveText('1 trainee · nobody needs attention');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+  });
+}
+
+test('Clients’ Tier chip works from the keyboard and keeps its choice in the address', async ({
+  page,
+}) => {
+  await openClients(page, 390, 844, { membership: HOUSE_OWNER, view: traineeListView() });
+
+  await page.getByRole('button', { name: 'Tier', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/clients\?tier=free$/);
+  await expect(page.locator('li.client-row .name')).toHaveText(['Omar Fares']);
+  await expect(page.getByRole('button', { name: 'Tier: Free' })).toBeFocused();
+});
+
+for (const width of [360, 1440]) {
+  test(`Clients with trainees reflows at 200% text at ${width}px, the chips wrapping`, async ({
+    page,
+  }) => {
+    await openClients(page, width, 900, { membership: HOUSE_OWNER, view: traineeListView() });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expectNoHorizontalOverflow(page);
+    await expect(page.getByRole('button', { name: 'Tier', exact: true })).toBeVisible();
+    await expect(clientRow(page, 'Omar Fares').locator('.coach')).toHaveText('Trains on their own');
+    await page.screenshot({ path: `test-results/t15b-clients-200-${width}.png`, fullPage: true });
+  });
+}
+
+test('Clients with trainees follows dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openClients(page, 390, 844, { membership: HOUSE_OWNER, view: traineeListView() });
+
+  await expect(page.locator('main')).not.toHaveAttribute('data-mode', 'light');
+  await expect(clientRow(page, 'Dana Saliba').locator('app-status-pill').first()).toHaveText('Pro');
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({ path: 'test-results/t15b-clients-dark-390.png', fullPage: true });
+});
+
+test('Clients outside TB Gym’s own space has no Tier chip', async ({ page }) => {
+  await openClients(page, 1440, 900, { url: '/clients?tier=free' });
+
+  await expect(page.getByRole('button', { name: 'Tier', exact: true })).toHaveCount(0);
+  await expect(page.locator('li.client-row')).toHaveCount(12);
 });

@@ -4996,6 +4996,38 @@ Rows add their lines here: the row, the question, what was built, the other way,
   word reads "Free · {its pill}" (such as "Free · Paused"); with no open ask and no paid plan still to end, the
   contact sits after the plans; on Today the Pro card stands above the line when both show; Me's row reads My plan
   until the own profile has been read. The other way: other words or places. Recommendation: keep.
+- **T15b · "Not set up yet" and the set-up card on Max.** Item 4 drops "Not set up yet" from every trainee's row;
+  item 5 keeps the intake's card on Max. Built: both follow item 5, so off Max neither shows and on Max both stay, as
+  for a coach's client; a blocked trainee has no tier and reads as off Max. The other way: no "Not set up yet" on any
+  trainee's row, Max included. Recommendation: keep, since Max's coach needs the answers.
+- **T15b · the trainees' line, the Tier chip and Free's plan cell.** Built: a tier with nobody on it is left out of
+  the line ("Trainees: 12 · Free 12"), as This month shows no "0" counters (UI plan C1); the Tier chip offers only the
+  tiers the rows the chosen coach keeps hold, so no choice opens an empty list (one a status chip then empties says
+  "No Free trainee needs attention right now" and "Show every Free trainee", keeping the tier as the Coach chip's
+  does), and once chosen "Invited clients" reads alone, not "Tier: Invited clients"; Free's plan cell is "Free" and
+  "No end date" with no included features.
+  The other way: always three tiers ("Pro 0 · Max 0"); all five choices always; "Training" under Free.
+  Recommendation: keep.
+- **T15b · a trainee nobody coaches, on their page (CX02b1's Book plan line).** The row gives no words for the
+  closed side, which said "{name} is waiting for a coach". Built: off Max, "{name} trains on their own" and "Nobody
+  sees what {name} logs until you name a coach for them, yourself included. Their plan keeps running and they can
+  still log.", with Choose a coach outlined, so the Overview fills Book plan once the money is said sent (CX02b1's
+  recommendation taken); named to another coach, "{coach} sees what {name} logs and books their plans. As the owner
+  you see {name}'s plan and payments." The other way: keep the waiting words and the filled Choose a coach.
+  Recommendation: keep.
+- **T15b · the named Owner, the removal's other words and Free's card.** Built: an Owner who is the named coach gets
+  no line in the header (not "Trains on their own" either); the panel keeps its line in the second person, "You see
+  what {name} logs, book their plans, and coach them on Max.", so Reassign stays; removing a trainee asks "Write why
+  they are removed.", fails as "They could not be removed. …" and ends with "{name} was removed from TB Gym. …";
+  Free's card on Service & access says "Since {day} · no end date" in place of a year of dates and "Free · Free",
+  while it runs. The other way: no panel line for the named Owner; coaching words in those three places; Free's
+  dates as they were. Recommendation: keep.
+- **T15b · left for later.** "How these statuses work" does not explain the Free, Pro and Max pills, and a running
+  Free card's menu still offers Pause, Cancel and Renew, which the server refuses (`house_free_plan`). On Service &
+  access, Payments still dates Free ("Free · 3 Dec 2026 – 2 Dec 2027") and Access reads "Training: Open until Thu
+  2 Dec", a year on with no year, which reads as yesterday. All are outside the row. Recommendation: the help's
+  lines with CX03b; the Free card's menu, its Payments line and "Open" with no end on Access with CX27 (T14b's Free
+  card).
 
 ## 4. Where each finding went
 

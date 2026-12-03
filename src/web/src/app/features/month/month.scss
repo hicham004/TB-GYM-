@@ -138,6 +138,14 @@ app-disclosure.panel {
   display: none;
 }
 
+// The house's trainees by tier (T15): one line under the counts, today's.
+.part-trainees {
+  color: var(--tb-ink);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
 .part-empty {
   color: var(--tb-ink);
   font-weight: 600;

@@ -102,6 +102,19 @@ export class ClientCoach {
   private readonly me = computed(() => this.auth.user()?.id ?? null);
   /** Nobody coaches the client (N9d1b): their coach left, or they arrived with none. */
   protected readonly waiting = computed(() => this.client().assignedCoachUserId === null);
+  /** A trainee of TB Gym's own space, on Max too (T15): their coach is named, and coaches them only on Max. */
+  protected readonly trainee = computed(() => this.client().trainee === true);
+  /**
+   * What the named coach does for a trainee (T15), in the second person when it is the owner reading: an owner who
+   * is the named coach gets no line naming them to themselves.
+   */
+  protected readonly namedCoachLine = computed(() => {
+    const client = this.client();
+    const name = client.firstName;
+    return client.assignedCoachUserId === this.me()
+      ? $localize`You see what ${name}:name: logs, book their plans, and coach them on Max.`
+      : $localize`${client.assignedCoachName}:coach: sees what ${name}:name: logs, books their plans, and coaches them on Max.`;
+  });
   /** A team of one has nobody to move a client to, but a waiting client still needs a coach. */
   protected readonly canChange = computed(() => this.members().length > 1 || this.waiting());
   /**

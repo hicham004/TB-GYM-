@@ -322,3 +322,54 @@ describe('the bodyweight trend', () => {
     expect(bodyweightSummary([{ weekStart: '2026-09-14', displayMean: 72.4 }]).change).toBeNull();
   });
 });
+
+describe('the house’s Free beside another plan (T15, SUB-019)', () => {
+  const free = (overrides: Partial<ClientEnrollment> = {}) =>
+    enrollment({
+      id: 'free',
+      productName: 'Free',
+      offerLabel: 'Free',
+      priceAmount: 0,
+      paidAmount: 0,
+      startDate: '2026-09-14',
+      endDateExclusive: '2027-09-14',
+      lastActiveDate: '2027-09-13',
+      houseTier: 'Free',
+      ...overrides,
+    });
+  const pro = (overrides: Partial<ClientEnrollment> = {}) =>
+    enrollment({
+      id: 'pro',
+      productName: 'Pro',
+      startDate: '2026-09-01',
+      endDateExclusive: '2026-09-29',
+      lastActiveDate: '2026-09-28',
+      houseTier: 'ProPlus',
+      ...overrides,
+    });
+
+  it('names the page only when no other plan covers today, in either order', () => {
+    // A yearly Free row can start after the Pro did; the server lists the newest start first.
+    expect(currentEnrollment([free(), pro()], TODAY)?.id).toBe('pro');
+    expect(currentEnrollment([pro(), free()], TODAY)?.id).toBe('pro');
+    // A paused or blocked plan still stands in front of a running Free.
+    expect(currentEnrollment([free(), pro({ effectiveStatus: 'Paused' })], TODAY)?.id).toBe('pro');
+    expect(currentEnrollment([free()], TODAY)?.id).toBe('free');
+    // An ended Pro, or one still to come, leaves Free in front.
+    const ended = pro({ startDate: '2026-08-01', endDateExclusive: '2026-08-29' });
+    const coming = pro({ startDate: '2026-10-01', endDateExclusive: '2026-10-29' });
+    expect(currentEnrollment([free(), ended], TODAY)?.id).toBe('free');
+    expect(currentEnrollment([coming, free()], TODAY)?.id).toBe('free');
+  });
+
+  it('gives way to a pack that runs today, and only to one that does', () => {
+    expect(currentEnrollment([free(), sessionPack()], TODAY)?.id).toBe('e-pack');
+    const over = sessionPack({
+      id: 'over',
+      startDate: '2026-06-01',
+      endDateExclusive: '2026-07-01',
+      lastActiveDate: '2026-06-30',
+    });
+    expect(currentEnrollment([free(), over], TODAY)?.id).toBe('free');
+  });
+});

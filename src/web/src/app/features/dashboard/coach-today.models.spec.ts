@@ -40,6 +40,7 @@ import {
   planEndedRow,
   planEndingRow,
   thisMonth,
+  traineesLine,
   waitingRow,
   type CoachTodayContext,
 } from './coach-today.models';
@@ -1256,5 +1257,32 @@ describe('Coach Today view model', () => {
     expect(partOfDay(new Date('2026-10-01T12:00:00Z'), 'Asia/Beirut')).toBe('afternoon');
     expect(partOfDay(new Date('2026-10-01T16:00:00Z'), 'Asia/Beirut')).toBe('evening');
     expect(partOfDay(new Date('2026-10-01T16:00:00Z'), 'America/New_York')).toBe('afternoon');
+  });
+});
+
+describe('the trainees’ own line on This month (D15, T15)', () => {
+  it('counts the trainees today by tier, Pro by its name, as the server sends them', () => {
+    expect(traineesLine({ total: 300, free: 280, proPlus: 15, max: 5 }, 'en-US')).toBe(
+      'Trainees: 300 · Free 280 · Pro 15 · Max 5',
+    );
+    // A blocked trainee is in the total alone; numbers may come as text; a tier with nobody is left out.
+    expect(traineesLine({ total: '6', free: '3', proPlus: '1', max: '1' }, 'en-US')).toBe(
+      'Trainees: 6 · Free 3 · Pro 1 · Max 1',
+    );
+    expect(traineesLine({ total: 1200, free: 1200, proPlus: 0, max: 0 }, 'en-US')).toBe(
+      'Trainees: 1,200 · Free 1,200',
+    );
+    expect(traineesLine({ total: 1, free: 0, proPlus: 0, max: 0 }, 'en-US')).toBe('Trainees: 1');
+  });
+
+  it('says nothing outside the house or with no trainee, where the server sends none', () => {
+    expect(traineesLine(null, 'en-US')).toBeNull();
+    expect(traineesLine(undefined, 'en-US')).toBeNull();
+    expect(thisMonth(coachMonth(), 12, 'en-US').trainees).toBeNull();
+    const house = coachMonth({ trainees: { total: 5, free: 3, proPlus: 1, max: 1 } });
+    const month = thisMonth(house, 12, 'en-US');
+    expect(month.trainees).toBe('Trainees: 5 · Free 3 · Pro 1 · Max 1');
+    // The coaching numbers stay as they are, trainees included (D15).
+    expect(month.active).toBe(thisMonth(coachMonth(), 12, 'en-US').active);
   });
 });

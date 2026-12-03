@@ -63,9 +63,13 @@ function livePlan(
 ): ClientEnrollment | null {
   const live = enrollments.filter((item) => item.effectiveStatus !== 'Cancelled');
   const covering = live.filter((item) => covers(item, today));
-  const active = covering.find((item) => item.effectiveStatus === 'Active');
+  // The house's Free runs beside every other plan (SUB-004's exception), and its yearly row can start after a Pro
+  // did: it names the page only when nothing else covers today (T15), whatever order the plans came in.
+  const others = covering.filter((item) => item.houseTier !== 'Free');
+  const pool = others.length > 0 ? others : covering;
+  const active = pool.find((item) => item.effectiveStatus === 'Active');
   if (active) return active;
-  if (covering.length > 0) return covering[0];
+  if (pool.length > 0) return pool[0];
   const upcoming = live
     .filter((item) => item.startDate > today)
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -89,8 +93,17 @@ export function currentEnrollment(
   today: string,
 ): ClientEnrollment | null {
   const coaching = enrollments.filter((item) => !item.sessions);
+  const plan = livePlan(coaching, today);
+  // Free never names the page while a pack runs either (SUB-019, T15).
+  if (plan?.houseTier === 'Free') {
+    const pack = livePlan(
+      enrollments.filter((item) => item.sessions),
+      today,
+    );
+    if (pack && covers(pack, today)) return pack;
+  }
   return (
-    livePlan(coaching, today) ??
+    plan ??
     latestToEnd(
       coaching.filter(
         (item) => item.effectiveStatus !== 'Cancelled' && today >= item.endDateExclusive,

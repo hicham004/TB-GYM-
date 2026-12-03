@@ -2033,6 +2033,11 @@ limited to the coach's assigned clients.
   the booking sheet once the money was said sent, else focus on that ask under Asks for a plan, and the address loses
   the parameter. The coach's plate reads "Next: Lina's payment" and "Next: Omar's plan ask"; "How these statuses
   work" gives the two lines in the house only.
+- Trainee fix plan T15b (D15; CLI-020, SUB-018): in the house, This month adds "Trainees: 300 · Free 280 · Pro 15 ·
+  Max 5" under Active clients, the caller's own trainees for a Coach, today's count; a tier with nobody is left out
+  and a blocked trainee is in the total alone. The coaching numbers stay as they are, trainees included. `/month`
+  gives the same line under its counts, not beside last month's, says how it counts, and is not the empty page
+  while it holds trainees.
 
 **C2. Clients**
 - Job: "How is everyone doing, and who is slipping?"
@@ -2080,6 +2085,14 @@ limited to the coach's assigned clients.
     plan", opening Service & access at `?ask=`, and the chip "Asks for a plan" (`?show=asks`), after Needs attention,
     shows with its count while it holds an ask, or while it is the chip chosen, with its own empty-list headings;
     outside the house `?show=asks` reads as All. A client's page lists the same two rows and actions as Today.
+  - Trainee fix plan T15b (D15, Q3): in the house, on a list that holds a trainee, a "Tier" chip beside the Coach
+    chip (Everyone, Invited clients, Free, Pro, Max, as far as the rows the chosen coach keeps hold them;
+    `?tier=clients|free|proplus|max`; "Tier: Pro" once chosen, "Invited clients" alone), and the lede counts them
+    apart: "12 clients · 300 trainees · 9 need attention", with no "0 clients". A trainee's row has the pill Free,
+    Pro or Max in place of On track (a plan's other states keep their pill beside it), "Trains on their own" off
+    Max and "Coached by" on Max, no "Not set up yet" off Max, and Free's plan cell "Free" with "No end date". Off
+    Max nobody named is not under the Coach chip's "Waiting for a coach"; on Max they wait as a client does. A
+    blocked trainee reads "Trainee" and "Access blocked".
 - Built in R5.3a at `/invitations` (follows dark mode): **Waiting to join** with a count, then one row per
   person (face, name and email, the status pill, "Sent once · the newest link works until Oct 16", Send again
   and Cancel); **Earlier invitations (n)** closed, newest first, each Joined, Link ran out or Cancelled, the last
@@ -2222,6 +2235,15 @@ limited to the coach's assigned clients.
   Continue saved), then "You're all set" with Go to Today, and afterwards the same cards with Edit. Half-typed
   work is asked about before the router, a workspace switch or a sign-out drops it. Screenshots:
   `docs/design/r53b-*.png`, and `r53b-live-*.png` from the real API on the Atlas demo.
+- Trainee fix plan T15b (D15, Q3; CLI-026, SUB-019): a trainee's page. The header's pill reads "Free" with no
+  days and its line "Free · no end date", Free naming the page only while no other plan or pack covers today;
+  "Free and Pro have no Messages." in place of the messaging lines; the Owner's line "Trains on their own" off Max
+  (none when the Owner is the named coach); on Max the coach's client's header. Off Max nobody named: the closed
+  side reads "{name} trains on their own" with an outlined Choose a coach. Service & access: Free's card has the
+  same pill and "Since {day} · no end date"; the panel is "TB Gym and access", with "Named coach" ("{coach} sees
+  what {name} logs, books their plans, and coaches them on Max.", "You see …" to the named Owner, "Nobody is named
+  yet." beside Choose a coach) and "Remove from TB Gym" (its dialog "Remove {name} from TB Gym?", Remove
+  permanently). The intake has no set-up banner off Max.
 
 **C4. Program builder (full rebuild): the coach's main tool**
 - Job: "Build a great program fast."
@@ -3231,6 +3253,21 @@ appendix A.
 | Pass *(retired for everyone)* | Plan |
 | Note for your coach, Send note | Note (optional), Save note: "Kept with this workout. Nobody at TB Gym is told." |
 | Your coaches *(Me, for everyone)* | Where you train |
+
+**The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
+trainee as one (`trainee`, on Max too), with the tier's name from `core/i18n/house-tier-names.ts` (Q3); a Max
+trainee keeps a coach's client's words where a coach is meant. Staff keep their own verbs ("Book plan", "books").
+
+| A coach's client | A trainee (TB Gym's own space) |
+| --- | --- |
+| On track | Free, Pro or Max; "Trainee" while blocked |
+| Coached by …, Waiting for a coach | Trains on their own (Max keeps both) |
+| Active · 41 days left | Free · no end date |
+| Messages go through …, Messaging isn't part of this plan. | Free and Pro have no Messages. |
+| Coach and access, Coach | TB Gym and access, Named coach |
+| End coaching, End coaching permanently | Remove from TB Gym, Remove permanently |
+| Not set up yet, Setting up is not finished | not shown off Max |
+| Nobody needs attention right now, Show all clients (an empty list) | No Free trainee needs attention right now, Show every Free trainee (a tier chosen) |
 
 Critique B1 (2026-10-27): coach screens say "workout", never "session", for a day's training, and
 "% of training max"; the client's own screens keep their words until a later pass.

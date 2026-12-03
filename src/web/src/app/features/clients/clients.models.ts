@@ -1,6 +1,7 @@
 import { formatDate } from '@angular/common';
 import type { FormerClient } from '../../core/api/api.models';
 import { dayInZone } from '../../core/i18n/house-dates';
+import { houseTierName, type HouseTierKey } from '../../core/i18n/house-tier-names';
 import type {
   ClientOverviewRow,
   ClientOverviewStatus,
@@ -104,24 +105,41 @@ export interface ClientRow {
   coach: string | null;
   /** Nobody coaches the client (N9d1b): the row says "Waiting for a coach" where a coach is named. */
   waiting: boolean;
+  /** A trainee of TB Gym's own space (CLI-026, T15), on Max too; never in a coach's space. */
+  trainee: boolean;
   /**
-   * Who coaches the client, the caller included: what the owner's Coach filter keeps (B3a), and
-   * `WAITING_FOR_COACH` for a client waiting for one.
+   * A trainee Max does not coach (Free, Pro, or blocked with no tier): the row says "Trains on their own" where a
+   * coach is named, and they never wait for a coach (CLI-020).
+   */
+  onOwn: boolean;
+  /**
+   * Who coaches the client, the caller included: what the owner's Coach filter keeps (B3a),
+   * `WAITING_FOR_COACH` for a client waiting for one, and `NOBODY_NAMED` for a trainee nobody is named for.
    */
   coachId: string;
+  /** What the Tier chip keeps (T15): the house's invited clients, or the trainee's tier; null while blocked. */
+  tier: TierFilter | null;
   /**
    * What waits for the coach, in Today's order, each a link to where it is handled. A plan's end
    * and sessions running out have pills of their own, so neither is a tag.
    */
   tags: ReasonTag[];
-  /** The plan's own status, shown beside the tags whatever they are (CLI-018 v4). */
-  planPill: { label: string; tone: StatusPillTone };
+  /** A trainee's tier, "Free", "Pro" or "Max", or "Trainee" while blocked (T15); null for anyone else. */
+  tierPill: { label: string; tone: StatusPillTone } | null;
+  /**
+   * The plan's own status, shown beside the tags whatever they are (CLI-018 v4). Null for a trainee on track:
+   * their tier's pill stands in its place (T15).
+   */
+  planPill: { label: string; tone: StatusPillTone } | null;
   /**
    * "2 sessions left" (critique B10c), while sessions are in today's plan; warm once the server says
    * they are running out (SES-008), so its count is never this screen's own.
    */
   sessions: { label: string; tone: StatusPillTone } | null;
-  /** The client has not finished setting up their profile: "Not set up yet" (audit LOST-12). */
+  /**
+   * The client has not finished setting up their profile: "Not set up yet" (audit LOST-12). Never for a trainee Max
+   * does not coach, whose answers are optional (T15).
+   */
   notSetUp: boolean;
   /** Null when training is not in the client's plan. */
   week: ClientWeek | null;
@@ -189,7 +207,12 @@ export function clientRow(
   const goal = row.goals?.trim() || null;
   const years = ageOn(row.birthDate, today);
   const filters = new Set<ClientFilter>(['all']);
-  const waiting = client.assignedCoachUserId === null;
+  // A trainee's tier is null while none grants (a blocked trainee); Max coaches, the others train on their own.
+  const trainee = row.trainee === true;
+  const houseTier = trainee ? (row.houseTier ?? null) : null;
+  const onOwn = trainee && houseTier !== 'Max';
+  // The server keeps trainees off the waiting list (CLI-020): on Max they wait as a coach's client does.
+  const waiting = client.assignedCoachUserId === null && !onOwn;
   // A missing flag is the old rule: the caller coaches every client listed (CLI-013).
   const coaches = client.mayCoach !== false;
   if (row.status === 'NeedsAttention') filters.add('attention');
@@ -208,17 +231,24 @@ export function clientRow(
     goal,
     link: `/clients/${client.clientProfileId}`,
     coach:
-      !waiting && context.userId !== null && client.assignedCoachUserId !== context.userId
+      client.assignedCoachUserId !== null &&
+      context.userId !== null &&
+      client.assignedCoachUserId !== context.userId
         ? client.assignedCoachName
         : null,
     waiting,
-    coachId: client.assignedCoachUserId ?? WAITING_FOR_COACH,
+    trainee,
+    onOwn,
+    coachId: client.assignedCoachUserId ?? (onOwn ? NOBODY_NAMED : WAITING_FOR_COACH),
+    tier: !trainee ? 'clients' : houseTier === null ? null : TIER_FILTER_OF[houseTier],
     tags: row.attentionItems
       .filter((item) => !NOT_TAGS.has(item.kind))
       .map((item) => ({ kind: item.kind, label: attentionReason(item), ...attentionTarget(item) })),
-    planPill: planPill(row.planStatus),
+    tierPill: trainee ? tierPill(houseTier) : null,
+    planPill: trainee && row.planStatus === 'OnTrack' ? null : planPill(row.planStatus),
     sessions: sessionsChip(row),
-    notSetUp: row.onboardingStatus === 'NotStarted' || row.onboardingStatus === 'InProgress',
+    notSetUp:
+      !onOwn && (row.onboardingStatus === 'NotStarted' || row.onboardingStatus === 'InProgress'),
     week: row.recentSessions ? clientWeek(row.recentSessions, today) : null,
     plan: planCell(row, today, context.locale),
     checkIn: lastCheckIn(row, context),
@@ -230,15 +260,17 @@ export function clientRow(
   };
 }
 
-/** Whether a row answers the chosen chip and every word typed in the search box. */
+/** Whether a row answers the chosen chip, the chosen coach and tier, and every word typed in the search box. */
 export function matches(
   row: ClientRow,
   filter: ClientFilter,
   search: string,
   coachId = '',
+  tier = '',
 ): boolean {
   if (!row.filters.has(filter)) return false;
   if (coachId !== '' && row.coachId !== coachId) return false;
+  if (tier !== '' && row.tier !== tier) return false;
   const words = searchable(search).split(/\s+/).filter(Boolean);
   return words.every((word) => row.searchText.includes(word));
 }
@@ -246,10 +278,24 @@ export function matches(
 /**
  * The lede over the list, "12 clients · 9 need attention · 1 plan ends soon": what the chips count, so
  * it follows the owner's chosen coach as they do (critique B3a) and never seems to disagree with them.
+ * In the house the trainees among them are counted apart (T15): "12 clients · 300 trainees · 9 need
+ * attention", with no "0 clients" when every row is a trainee.
  */
-export function listSummary(counts: Record<ClientFilter, number>): string {
+export function listSummary(counts: Record<ClientFilter, number>, trainees = 0): string {
   if (counts.all === 0) return '';
-  const clients = counts.all === 1 ? $localize`1 client` : $localize`${counts.all}:count: clients`;
+  const invited = counts.all - trainees;
+  const clients =
+    trainees > 0 && invited <= 0
+      ? null
+      : invited === 1
+        ? $localize`1 client`
+        : $localize`${invited}:count: clients`;
+  const traineesPart =
+    trainees <= 0
+      ? null
+      : trainees === 1
+        ? $localize`1 trainee`
+        : $localize`${trainees}:count: trainees`;
   const attention =
     counts.attention === 0
       ? $localize`nobody needs attention`
@@ -262,7 +308,7 @@ export function listSummary(counts: Record<ClientFilter, number>): string {
       : counts.ending === 1
         ? $localize`1 plan ends soon`
         : $localize`${counts.ending}:count: plans end soon`;
-  return [clients, attention, ending].filter((part) => part !== null).join(' · ');
+  return [clients, traineesPart, attention, ending].filter((part) => part !== null).join(' · ');
 }
 
 /**
@@ -284,13 +330,16 @@ export interface EmptyList {
 /**
  * What an empty filtered list says, and the one action that brings rows back. With a coach chosen it
  * speaks for that coach's clients, and its action keeps the coach (review of B3a): the rest of the
- * list may well hold what this coach's clients do not.
+ * list may well hold what this coach's clients do not. With a tier chosen it speaks for that tier, and
+ * for the chosen coach's part of it, and its action keeps both (T15b's review).
  */
 export function emptyList(
   filter: ClientFilter,
   search: string,
   coach: ChosenCoach | null,
+  tier: TierFilter | null = null,
 ): EmptyList {
+  if (tier !== null) return emptyTierList(filter, search, coach, tier);
   const typed = search.trim();
   if (typed !== '') {
     return {
@@ -360,6 +409,51 @@ export function emptyList(
   };
 }
 
+/**
+ * An empty list under a chosen tier (T15b's review): "No Free trainee needs attention right now", not a
+ * claim about the whole list, and an action that keeps the tier and any chosen coach, as it says.
+ */
+function emptyTierList(
+  filter: ClientFilter,
+  search: string,
+  coach: ChosenCoach | null,
+  tier: TierFilter,
+): EmptyList {
+  const kind =
+    tier === 'clients'
+      ? $localize`:one client the house invited, as in No invited client needs attention:invited client`
+      : $localize`:one trainee on a tier, as in No Free trainee needs attention:${houseTierName(HOUSE_TIER_OF[tier])}:tier: trainee`;
+  const group =
+    coach === null
+      ? kind
+      : coach.isWaiting
+        ? $localize`${kind}:group: waiting for a coach`
+        : coach.isYou
+          ? $localize`${kind}:group: of yours`
+          : $localize`${kind}:group: of ${coach.name}:coach:’s`;
+  const typed = search.trim();
+  if (typed !== '') {
+    return {
+      heading: $localize`No ${group}:group: matches “${typed}:search:”`,
+      description: $localize`Search looks at names and goals.`,
+      action: $localize`Clear search`,
+    };
+  }
+  const headings: Record<ClientFilter, string> = {
+    all: '',
+    attention: $localize`No ${group}:group: needs attention right now`,
+    asks: $localize`No ${group}:group: has an ask for a plan open`,
+    ending: $localize`No ${group}:group: has a plan ending in the next 14 days`,
+    paused: $localize`No ${group}:group: has a paused plan`,
+    new: $localize`No ${group}:group: joined in the last 14 days`,
+  };
+  return {
+    heading: headings[filter],
+    description: $localize`Clients will show up here when this changes.`,
+    action: $localize`Show every ${group}:group:`,
+  };
+}
+
 /** The owner's Coach filter (critique B3a), a chip with a menu as the exercise library's are. */
 export interface CoachChip {
   /** "Coach", or "Coach: Lea Khoury" once one is chosen: the chip's words and its name. */
@@ -373,6 +467,12 @@ export interface CoachChip {
 
 /** The Coach filter's value for the clients waiting for a coach (N9d1b), who have no coach id. */
 export const WAITING_FOR_COACH = 'waiting';
+
+/**
+ * A trainee nobody is named for (T15): they train on their own, so no Coach choice keeps them (CLI-020); never a
+ * user id, and never offered as a choice, since such a row names no coach.
+ */
+export const NOBODY_NAMED = 'nobody';
 
 /**
  * One choice per coach with clients here: you first, then the others by name, then the clients waiting
@@ -418,6 +518,59 @@ export function coachChip(
   };
 }
 
+/** The Tier chip's values (T15), kept in the address as `?tier=`: Pro's stays `proplus`, the code's name. */
+export type TierFilter = 'clients' | 'free' | 'proplus' | 'max';
+
+const TIER_FILTER_OF: Record<HouseTierKey, TierFilter> = {
+  Free: 'free',
+  ProPlus: 'proplus',
+  Max: 'max',
+};
+
+const HOUSE_TIER_OF: Record<Exclude<TierFilter, 'clients'>, HouseTierKey> = {
+  free: 'Free',
+  proplus: 'ProPlus',
+  max: 'Max',
+};
+
+const TIER_FILTERS: readonly TierFilter[] = ['clients', 'free', 'proplus', 'max'];
+
+/** The house's Tier filter (T15), a chip with a menu as the Coach chip is. */
+export interface TierChip {
+  /** "Tier", or "Tier: Pro" once one is chosen; "Invited clients" for the house's own clients. */
+  readonly name: string;
+  /** Whether the list is narrowed to the chosen tier, one these rows still hold. */
+  readonly active: boolean;
+  readonly items: readonly UiMenuItem[];
+}
+
+/**
+ * In the house, on a list that holds a trainee (T15): Everyone, then the clients the house invited and each tier, as
+ * far as these rows hold them, so no choice opens an empty list. A blocked trainee has no tier: Everyone keeps them.
+ * An address naming a tier these rows do not hold narrows nothing, as the Coach chip's does.
+ */
+export function tierChip(rows: readonly ClientRow[], chosen: string): TierChip | null {
+  if (!rows.some((row) => row.trainee)) return null;
+  const held = new Set(rows.map((row) => row.tier));
+  const label = (tier: TierFilter) =>
+    tier === 'clients' ? $localize`Invited clients` : houseTierName(HOUSE_TIER_OF[tier]);
+  const items: UiMenuItem[] = [
+    { label: $localize`Everyone`, action: '' },
+    ...TIER_FILTERS.filter((tier) => held.has(tier)).map((tier) => ({
+      label: label(tier),
+      action: tier,
+    })),
+  ];
+  const tier = TIER_FILTERS.find((value) => value === chosen && held.has(value));
+  if (tier === undefined) return { name: $localize`Tier`, active: false, items };
+  return {
+    // "Tier: Invited clients" would read as if invited clients were a plan.
+    name: tier === 'clients' ? label(tier) : $localize`Tier: ${label(tier)}:tier:`,
+    active: true,
+    items,
+  };
+}
+
 /**
  * A former client as the list reads them. The day coaching ended is the one it was on the workspace's
  * calendar (audit WEB-17), never the device's: a browser a day ahead would otherwise move it.
@@ -457,6 +610,13 @@ export function statusPill(status: ClientOverviewStatus): { label: string; tone:
     case 'NoActivePlan':
       return { label: $localize`No active plan`, tone: 'neutral' };
   }
+}
+
+/** A trainee's tier in place of "On track" (T15); "Trainee" while blocked, when no tier grants. */
+function tierPill(tier: HouseTierKey | null): { label: string; tone: StatusPillTone } {
+  return tier === null
+    ? { label: $localize`:a trainee with no plan granting, blocked:Trainee`, tone: 'neutral' }
+    : { label: houseTierName(tier), tone: 'success' };
 }
 
 /** The plan's own status beside the reasons (CLI-018 v4: a plan's end keeps its own status). */
@@ -649,6 +809,23 @@ export function planCell(
   const plan = row.plan;
   const others = Number(row.otherPlanCount);
   const price = plan ? Number(plan.priceAmount) : 0;
+  const more =
+    others <= 0
+      ? null
+      : others === 1
+        ? $localize`+1 more plan`
+        : $localize`+${others}:count: more plans`;
+  // The house's Free names no end and no length or price: its yearly row is bookkeeping (T15, SUB-019).
+  if (plan?.isHouseFree === true) {
+    return {
+      name: houseTierName('Free'),
+      includes: null,
+      terms: null,
+      end: row.planState === 'Running' ? $localize`No end date` : planEnd(row, today, date),
+      soon: false,
+      more,
+    };
+  }
   return {
     name: plan?.name.trim() || null,
     includes: plan
@@ -664,12 +841,7 @@ export function planCell(
       : null,
     end: planEnd(row, today, date),
     soon: row.planStatus === 'EndingSoon',
-    more:
-      others <= 0
-        ? null
-        : others === 1
-          ? $localize`+1 more plan`
-          : $localize`+${others}:count: more plans`,
+    more,
   };
 }
 

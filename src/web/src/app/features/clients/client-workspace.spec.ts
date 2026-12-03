@@ -907,6 +907,151 @@ describe('ClientWorkspace', () => {
       expect(host.querySelector('app-private-stub')).not.toBeNull();
       expect(created).toEqual(['private']);
     });
+
+    describe('a trainee of TB Gym’s own space (T15)', () => {
+      const FREE = plan({
+        id: 'free',
+        productName: 'Free',
+        offerLabel: 'Free',
+        startDate: '2026-09-14',
+        endDateExclusive: '2027-09-14',
+        lastActiveDate: '2027-09-13',
+        houseTier: 'Free',
+      });
+      const PRO = plan({
+        id: 'pro',
+        productName: 'Pro',
+        offerLabel: '4 weeks',
+        startDate: '2026-09-01',
+        endDateExclusive: '2026-09-29',
+        lastActiveDate: '2026-09-28',
+        houseTier: 'ProPlus',
+      });
+      const ON_FREE = {
+        ...WAITING,
+        trainee: true,
+        houseTier: 'Free',
+      } as CoachClientDetails;
+      const header = (host: HTMLElement) =>
+        Array.from(host.querySelectorAll('.plan-row .plan-line')).map((line) =>
+          line.textContent?.trim(),
+        );
+
+      it('shows a Free trainee nobody is named for as training on their own, with no end and no Messages', async () => {
+        const { host } = await render({
+          profile: ON_FREE,
+          enrollments: [FREE],
+          featureAccess: [decision('Messaging', false)],
+          sections: SIDED_SECTIONS,
+          url: '/clients/client-1/training',
+        });
+
+        expect(pill(host)).toBe('Free');
+        expect(header(host)).toEqual(['Free · no end date', 'Trains on their own']);
+        expect(host.textContent).not.toContain('Waiting for a coach');
+        expect(host.textContent).not.toContain('Message Maya');
+        expect(host.querySelector('.messaging-note')?.textContent?.trim()).toBe(
+          'Free and Pro have no Messages.',
+        );
+        // Their side opens to nobody until a coach is named, and choosing one is not the page's filled action.
+        const closed = why(host);
+        expect(closed.heading).toBe('Maya trains on their own');
+        expect(closed.text).toBe(
+          'Nobody sees what Maya logs until you name a coach for them, yourself included. Their plan keeps running and they can still log.',
+        );
+        expect(closed.link).toEqual({
+          name: 'Choose a coach',
+          href: '/clients/client-1/service?action=coach',
+          filled: false,
+        });
+        expect(created).toEqual([]);
+      });
+
+      it('names the running Pro beside Free, in either order, and says Pro has no Messages either', async () => {
+        for (const enrollments of [
+          [FREE, PRO],
+          [PRO, FREE],
+        ]) {
+          TestBed.resetTestingModule();
+          const { host } = await render({
+            profile: { ...ON_FREE, houseTier: 'ProPlus' } as CoachClientDetails,
+            enrollments,
+            featureAccess: [decision('Messaging', false)],
+          });
+          expect(pill(host)).toBe('Active · 8 days left');
+          expect(header(host)).toEqual(['Pro · 4 weeks · until Mon 28 Sep', 'Trains on their own']);
+          expect(host.querySelector('.messaging-note')?.textContent?.trim()).toBe(
+            'Free and Pro have no Messages.',
+          );
+        }
+      });
+
+      it('names another coach’s Free trainee as on their own, in that coach’s words on the closed side', async () => {
+        const { host } = await render({
+          profile: { ...LEAS, trainee: true, houseTier: 'Free' } as CoachClientDetails,
+          enrollments: [FREE],
+          featureAccess: [decision('Messaging', false)],
+          sections: SIDED_SECTIONS,
+          url: '/clients/client-1/training',
+        });
+
+        expect(header(host)).toEqual(['Free · no end date', 'Trains on their own']);
+        expect(host.textContent).not.toContain('Coached by');
+        expect(host.textContent).not.toContain('Messages go through');
+        expect(why(host).heading).toBe('Maya trains on their own');
+        expect(why(host).text).toBe(
+          'Lea Khoury sees what Maya logs and books their plans. As the owner you see Maya’s plan and payments.',
+        );
+      });
+
+      it('keeps Max as a coach’s client: coached by, and waiting for a coach when nobody is', async () => {
+        const coached = await render({
+          profile: { ...LEAS, trainee: true, houseTier: 'Max' } as CoachClientDetails,
+        });
+        expect(coached.host.textContent).toContain('Coached by Lea Khoury');
+        expect(coached.host.textContent).not.toContain('Trains on their own');
+        expect(coached.host.querySelector('[data-no-messages]')).toBeNull();
+
+        TestBed.resetTestingModule();
+        const waiting = await render({
+          profile: { ...WAITING, trainee: true, houseTier: 'Max' } as CoachClientDetails,
+        });
+        expect(waiting.host.querySelector('.plan-row')?.textContent).toContain(
+          'Waiting for a coach',
+        );
+      });
+
+      it('says Trainee and Access blocked while no tier grants, with no line on Messages', async () => {
+        const { host } = await render({
+          profile: { ...ON_FREE, houseTier: null } as CoachClientDetails,
+          enrollments: [{ ...FREE, effectiveStatus: 'Blocked' }],
+          featureAccess: [decision('Messaging', false, 'RelationshipBlocked')],
+        });
+
+        expect(pill(host)).toBe('Access blocked');
+        expect(header(host)).toEqual(['Trainee', 'Trains on their own']);
+        expect(host.querySelector('.messaging-note')).toBeNull();
+      });
+
+      it('gives an owner who is the named coach no coach line, and a coach none either', async () => {
+        const named = { ...PROFILE, trainee: true, houseTier: 'Free' } as CoachClientDetails;
+        const owner = await render({ profile: named, enrollments: [FREE] });
+        expect(header(owner.host)).toEqual(['Free · no end date']);
+        expect(owner.host.querySelector('.messaging-note')?.textContent?.trim()).toBe(
+          'Free and Pro have no Messages.',
+        );
+
+        TestBed.resetTestingModule();
+        const coach = await render({
+          profile: named,
+          enrollments: [FREE],
+          userId: 'coach-9',
+          isOwner: false,
+        });
+        expect(header(coach.host)).toEqual(['Free · no end date']);
+        expect(coach.host.textContent).not.toContain('Message Maya');
+      });
+    });
   });
 
   it('keeps Retry for a failure that may pass, such as a server error', async () => {
