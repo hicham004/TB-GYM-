@@ -554,8 +554,10 @@ function phrasedRow(
     clientId: client.clientProfileId,
     name,
     initials: initialsOf(name),
-    coach: coachOf(client, context),
-    waiting: isWaiting(client),
+    // A trainee's ask is the house's money, which any staff member acts on (CLI-013), and a trainee trains as their
+    // own coach (CLI-026), never on the waiting list: the row names no coach and no wait.
+    coach: isPlanAsk(item.kind) ? null : coachOf(client, context),
+    waiting: !isPlanAsk(item.kind) && isWaiting(client),
     withheld: false,
     tag: attentionTag(item, today),
   };
@@ -723,7 +725,42 @@ function phrasedRow(
         tone: 'share',
         action: go($localize`Review weights`),
       };
+    case 'PlanAskMoneySent':
+      // The house's money asks (D14, Coach attention v10): the trainee says the money is on its way, so staff
+      // check TB Gym's Whish account and book the plan. Any staff member acts on it, the Owner included (CLI-013).
+      return {
+        ...base,
+        heading: $localize`${name}:name: says they’ve paid`,
+        detail: $localize`Said ${ago(item.since, context)}:ago: · asked ${askedAge(item.date, today)}:age:`,
+        tone: 'renew',
+        action: go($localize`Book plan`),
+      };
+    case 'PlanAskWaiting':
+      return {
+        ...base,
+        heading: $localize`${name}:name: asked for a plan`,
+        detail: $localize`Asked ${askedAge(item.date, today)}:age: · no money said sent yet`,
+        tone: 'renew',
+        action: go($localize`Open ask`),
+      };
   }
+}
+
+/** The house's two money asks (D14): a trainee's open ask for a plan, said paid or not yet. */
+export function isPlanAsk(kind: CoachAttentionKind): boolean {
+  return kind === 'PlanAskMoneySent' || kind === 'PlanAskWaiting';
+}
+
+/**
+ * How long ago a trainee asked for a plan, in the house's days against the view's today (D14): "today",
+ * "yesterday", "3 days ago". The server always sends the day; none says nothing.
+ */
+export function askedAge(askedOn: string | null, today: string): string {
+  if (!askedOn) return '';
+  const days = Math.max(0, -daysBetween(today, askedOn));
+  if (days === 0) return $localize`today`;
+  if (days === 1) return $localize`yesterday`;
+  return $localize`${days}:count: days ago`;
 }
 
 /**
@@ -808,6 +845,10 @@ export function attentionTarget(item: CoachAttentionItemView): {
     case 'WeightsToApply':
       // Opens the client's Training at Weights to apply (notes plan N6d), where each weight is applied.
       return { link: `${page}/training`, queryParams: { action: 'weights' } };
+    case 'PlanAskMoneySent':
+    case 'PlanAskWaiting':
+      // Opens Service & access at the ask: the booking sheet once the money was said sent, else the ask itself.
+      return { link: `${page}/service`, queryParams: subject ? { ask: subject } : null };
   }
 }
 

@@ -153,7 +153,7 @@
           }
         </fieldset>
         <!-- What each status means and when it clears (critique B4a). -->
-        <app-statuses-help class="help" />
+        <app-statuses-help class="help" [house]="isHouse()" />
       </div>
       <p class="tb-visually-hidden" role="status">{{ resultSummary() }}</p>
 

@@ -9,8 +9,12 @@ import {
 } from '../../../testing/coach-today-fixtures';
 import {
   clientListView,
+  houseListView,
   LEAS_MAYA,
+  LINA,
+  LINAS_ASK,
   overviewRow,
+  planAskRow,
   planSummary,
   recentDays,
   waitingClient,
@@ -176,7 +180,7 @@ describe('client list (C2, critique B4a)', () => {
       'Tala Rizk',
       'Ziad Chahine',
     ]);
-    expect(list.counts).toEqual({ all: 12, attention: 6, ending: 2, paused: 1, new: 2 });
+    expect(list.counts).toEqual({ all: 12, attention: 6, asks: 0, ending: 2, paused: 1, new: 2 });
   });
 
   it('says the age for the workspace’s today, and nothing without a birth date (CLI-005)', () => {
@@ -317,7 +321,7 @@ describe('client list (C2, critique B4a)', () => {
   });
 
   it('has no filter for maxes to review, which went on the owner’s word (notes plan N10a)', () => {
-    expect(CLIENT_FILTERS).toEqual(['all', 'attention', 'ending', 'paused', 'new']);
+    expect(CLIENT_FILTERS).toEqual(['all', 'attention', 'asks', 'ending', 'paused', 'new']);
     expect(Object.keys(filterCounts([]))).toEqual(CLIENT_FILTERS);
   });
 
@@ -709,6 +713,68 @@ describe('client list (C2, critique B4a)', () => {
   });
 });
 
+describe('the house’s asks for a plan (CX02b, D14)', () => {
+  const ask = (
+    kind: 'PlanAskMoneySent' | 'PlanAskWaiting',
+    fields: Parameters<typeof planAskRow>[3] = {},
+  ) => clientRow(planAskRow(LINA, kind, LINAS_ASK, fields), COACH_TODAY, context);
+
+  it('puts a trainee with either ask under Asks for a plan, and money said sent under Needs attention too', () => {
+    expect([...ask('PlanAskMoneySent').filters]).toEqual(['all', 'attention', 'asks']);
+    // An ask still waiting for the money waits on the trainee, not on the staff.
+    expect([...ask('PlanAskWaiting').filters]).toEqual(['all', 'asks']);
+    // Its status alone decides Needs attention, as the server's does.
+    expect(ask('PlanAskWaiting', { status: 'NeedsAttention' }).filters.has('attention')).toBe(true);
+    expect(matches(ask('PlanAskWaiting'), 'asks', '')).toBe(true);
+    expect(matches(ask('PlanAskWaiting'), 'attention', '')).toBe(false);
+    // A row with no ask is never under it.
+    expect(rows()['Elie'].filters.has('asks')).toBe(false);
+  });
+
+  it('counts the asks with the other chips, and leaves the lede as it was', () => {
+    const { counts } = mapClientList(houseListView(), context);
+
+    expect(counts).toEqual({ all: 14, attention: 7, asks: 2, ending: 2, paused: 1, new: 2 });
+    expect(listSummary(counts)).toBe('14 clients · 7 need attention · 2 plans end soon');
+  });
+
+  it('tags each ask in its own words, opening Service & access at the ask', () => {
+    const tags = (row: ClientRow) =>
+      row.tags.map((tag) => [tag.kind, tag.label, tag.link, tag.queryParams]);
+
+    expect(tags(ask('PlanAskMoneySent'))).toEqual([
+      ['PlanAskMoneySent', 'Says they’ve paid', '/clients/c-lina/service', { ask: 'ask-lina' }],
+    ]);
+    expect(tags(ask('PlanAskWaiting'))).toEqual([
+      ['PlanAskWaiting', 'Asked for a plan', '/clients/c-lina/service', { ask: 'ask-lina' }],
+    ]);
+    const fadi = mapClientList(houseListView(), context).rows.find((row) => row.id === 'c-fadi')!;
+    expect(tags(fadi)).toEqual([
+      ['PlanAskWaiting', 'Asked for a plan', '/clients/c-fadi/service', { ask: 'ask-fadi' }],
+    ]);
+    expect(
+      attentionReason(attentionItem('PlanAskMoneySent', LINA, { subjectId: 'ask-lina' })),
+    ).toBe('Says they’ve paid');
+  });
+
+  it('says why the asks list is empty in each voice', () => {
+    expect(emptyList('asks', '', null)).toEqual({
+      heading: 'No ask for a plan is open',
+      description: 'Clients will show up here when this changes.',
+      action: 'Show all clients',
+    });
+    expect(
+      emptyList('asks', '', { name: 'Waiting for a coach', isYou: false, isWaiting: true }).heading,
+    ).toBe('Nobody waiting for a coach has an ask for a plan open');
+    expect(emptyList('asks', '', { name: 'You', isYou: true }).heading).toBe(
+      'None of your clients has an ask for a plan open',
+    );
+    expect(emptyList('asks', '', { name: 'Lea Khoury', isYou: false }).heading).toBe(
+      'None of Lea Khoury’s clients has an ask for a plan open',
+    );
+  });
+});
+
 describe('the lede over the list (critique B4a)', () => {
   it('says what the chips count: the clients, who needs attention and the plans ending soon', () => {
     const { counts, rows: all } = mapClientList(clientListView(), context);
@@ -719,7 +785,7 @@ describe('the lede over the list (critique B4a)', () => {
       '1 client · 1 needs attention',
     );
     const count = (all: number, attention: number, ending: number) =>
-      listSummary({ all, attention, ending, paused: 0, new: 0 });
+      listSummary({ all, attention, asks: 0, ending, paused: 0, new: 0 });
     expect(count(3, 0, 1)).toBe('3 clients · nobody needs attention · 1 plan ends soon');
     expect(count(0, 0, 0)).toBe('');
   });

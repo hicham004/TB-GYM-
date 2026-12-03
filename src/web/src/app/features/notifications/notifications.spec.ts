@@ -563,6 +563,29 @@ describe('Notifications', () => {
     expect(query(host, 'a.row').getAttribute('href')).toBe('/clients/former');
   });
 
+  it('opens the house’s notices of a plan booked, an ask closed and a plan cancelled on Membership (CX02b)', async () => {
+    const at = moments(0.5);
+    const notices: NotificationItem[] = [
+      { ...item('b1', at, false, 'TB Gym booked your plan'), kind: 'HousePlanBooked' },
+      { ...item('b2', at, false, 'TB Gym closed your ask for a plan'), kind: 'HousePlanAskClosed' },
+      { ...item('b3', at, false, 'TB Gym cancelled your plan'), kind: 'HousePlanCancelled' },
+    ];
+    const { host } = await render(
+      ({ list }) => {
+        list.mockReturnValue(of(page(notices.length, notices.length, ...notices)));
+      },
+      ALPHA,
+      () => of(finishedProfile({ selfDirected: true })),
+    );
+
+    const href = (title: string) => row(host, title).querySelector('a.row')?.getAttribute('href');
+    // A trainee reads My plan as Membership, at the same address.
+    expect(href('TB Gym booked your plan')).toBe('/plan');
+    expect(href('TB Gym closed your ask for a plan')).toBe('/plan');
+    expect(href('TB Gym cancelled your plan')).toBe('/plan');
+    expect(host.querySelectorAll('button.row')).toHaveLength(0);
+  });
+
   it('marks a linked notice read as it is opened', async () => {
     const harness = await render(({ list, markRead, unreadCount }) => {
       unreadCount.mockReturnValue(of(1));

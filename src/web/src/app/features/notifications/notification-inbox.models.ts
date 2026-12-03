@@ -58,11 +58,16 @@ export function noticeTarget(item: NotificationItem, isOwner: boolean): NoticeTa
         commands: ['/training/program'],
         ...(item.workoutExecutionId ? { queryParams: { workout: item.workoutExecutionId } } : {}),
       };
-    // The client's plan: My plan, which says where it stands and offers Ask to renew (critique B14).
+    // The client's plan: My plan, which says where it stands and offers Ask to renew (critique B14); a trainee
+    // reads it as Membership, where the house's three notices of a plan booked, an ask closed and a plan
+    // cancelled send them too (D11).
     case 'PaymentRequired':
     case 'EnrollmentEndingSoon':
     case 'EnrollmentExpired':
     case 'EnrollmentRenewed':
+    case 'HousePlanBooked':
+    case 'HousePlanAskClosed':
+    case 'HousePlanCancelled':
       return { commands: ['/plan'] };
     // A plan that has started, as its words say, their coach leaving, a new coach and a change of who
     // sees a trainee's training (N9d1b): their Today, which names the coach or says they wait. Never the

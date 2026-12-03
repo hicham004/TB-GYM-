@@ -193,6 +193,8 @@ export class CoachToday {
   protected readonly joinedTeam = computed(
     () => this.tenants.selectedMembership()?.role === 'Coach',
   );
+  /** The house, where trainees' money asks are raised (D14): the statuses help tells them there only. */
+  protected readonly isHouse = computed(() => this.tenants.selectedMembership()?.isHouse === true);
   protected readonly teamWelcome = computed(() => {
     const space = this.tenants.selectedMembership()?.tenantName.trim();
     return space

@@ -79,6 +79,10 @@ export function attentionTag(item: CoachAttentionItemView, today: string): strin
         : $localize`Program`;
     case 'WeightsToApply':
       return $localize`Weights`;
+    case 'PlanAskMoneySent':
+      return $localize`Payment`;
+    case 'PlanAskWaiting':
+      return $localize`Plan ask`;
   }
 }
 

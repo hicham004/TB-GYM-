@@ -299,6 +299,8 @@ async function openProfile(
     businessOnly?: boolean;
     /** More reads and writes for the page under test, answered like the rest. */
     extra?: Handlers;
+    /** The workspace the reader is in: Atlas Performance unless a test says otherwise. */
+    membership?: typeof OWNER_MEMBERSHIP;
   } = {},
 ) {
   await page.clock.setFixedTime(new Date(COACH_NOW));
@@ -320,7 +322,11 @@ async function openProfile(
       if (url.pathname.startsWith('/api/')) options.requests!.push(url.pathname);
     });
   }
-  await mockSession(page, { memberships: [OWNER_MEMBERSHIP], user: owner, extra: reads });
+  await mockSession(page, {
+    memberships: [options.membership ?? OWNER_MEMBERSHIP],
+    user: owner,
+    extra: reads,
+  });
   await page.goto(options.path ?? `/clients/${ID}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Maya Fakhoury' })).toBeVisible();
   await waitForFonts(page);
@@ -869,6 +875,51 @@ for (const width of [390, 1440]) {
     await expectNoHorizontalOverflow(page);
     await axe(page);
     await page.screenshot({ path: `test-results/n9d2-waiting-${width}.png`, fullPage: true });
+  });
+}
+
+/** TB Gym's own coaching space, run by its owner: its trainees ask for plans there (CX02b, D14). */
+const HOUSE_OWNER = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Owner',
+  isHouse: true,
+};
+
+for (const width of [390, 1440]) {
+  test(`a trainee of TB Gym’s own space at ${width}px says they’ve paid, booked at the ask`, async ({
+    page,
+  }) => {
+    // Maya as a trainee with no coach: she asked yesterday and said two hours ago that she sent the money.
+    await openProfile(page, width, 900, {
+      membership: HOUSE_OWNER,
+      details: waitingDetails,
+      businessOnly: true,
+      overview: businessOverview(WAITING_MAYA, [
+        attentionItem('PlanAskMoneySent', WAITING_MAYA, {
+          since: '2026-10-01T10:00:00Z',
+          date: '2026-09-30',
+          subjectId: 'ask-maya',
+        }),
+      ]),
+    });
+
+    const need = page.locator('.needs li.need[data-kind="PlanAskMoneySent"]');
+    await expect(need.locator('.need-heading')).toHaveText('Maya says they’ve paid');
+    await expect(need.locator('.need-detail')).toHaveText('Said 2 hours ago · asked yesterday');
+    await expect(need.locator('.tag')).toHaveText('Payment');
+    await expect(need.getByRole('link', { name: 'Book plan' })).toHaveAttribute(
+      'href',
+      `/clients/${ID}/service?ask=ask-maya`,
+    );
+    await expect(page.locator('.needs').getByText('See client')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: `test-results/cx02b-trainee-overview-${width}.png`,
+      fullPage: true,
+    });
   });
 }
 

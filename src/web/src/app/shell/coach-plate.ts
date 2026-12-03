@@ -116,6 +116,10 @@ export function nextLine(next: CoachNext): string {
       return $localize`:The coach's plate, the queue's first row:Next: ${name}:name:’s program`;
     case 'WeightsToApply':
       return $localize`:The coach's plate, the queue's first row:Next: ${name}:name:’s weights`;
+    case 'PlanAskMoneySent':
+      return $localize`:The coach's plate, the queue's first row:Next: ${name}:name:’s payment`;
+    case 'PlanAskWaiting':
+      return $localize`:The coach's plate, the queue's first row:Next: ${name}:name:’s plan ask`;
     default:
       // A kind a later row adds: the client alone, never a guess at what.
       return $localize`:The coach's plate, the queue's first row of a kind without words:Next: ${name}:name:`;

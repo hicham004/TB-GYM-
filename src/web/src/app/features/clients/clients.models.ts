@@ -19,6 +19,7 @@ import {
   ago,
   attentionTarget,
   daysBetween,
+  isPlanAsk,
   weightsToApplyLine,
 } from '../dashboard/coach-today.models';
 import { featureLabels, money, sessionsLeft } from './client-service.models';
@@ -31,11 +32,13 @@ import { featureLabels, money, sessionsLeft } from './client-service.models';
  * the device clock.
  */
 
-export type ClientFilter = 'all' | 'attention' | 'ending' | 'paused' | 'new';
+export type ClientFilter = 'all' | 'attention' | 'asks' | 'ending' | 'paused' | 'new';
 
+/** The chips in order. "Asks for a plan" holds the house's money asks (D14) and shows only while it holds any. */
 export const CLIENT_FILTERS: readonly ClientFilter[] = [
   'all',
   'attention',
+  'asks',
   'ending',
   'paused',
   'new',
@@ -190,6 +193,7 @@ export function clientRow(
   // A missing flag is the old rule: the caller coaches every client listed (CLI-013).
   const coaches = client.mayCoach !== false;
   if (row.status === 'NeedsAttention') filters.add('attention');
+  if (row.attention.some(isPlanAsk)) filters.add('asks');
   if (row.status === 'EndingSoon' || row.attention.includes('PlanEndingSoon')) {
     filters.add('ending');
   }
@@ -307,6 +311,7 @@ export function emptyList(
     const headings: Record<ClientFilter, string> = {
       all: '',
       attention: $localize`Nobody needs attention right now`,
+      asks: $localize`No ask for a plan is open`,
       ending: $localize`No plan ends in the next 14 days`,
       paused: $localize`No plan is paused`,
       new: $localize`No new clients in the last 14 days`,
@@ -317,6 +322,7 @@ export function emptyList(
     const headings: Record<ClientFilter, string> = {
       all: '',
       attention: $localize`Nobody waiting for a coach needs attention right now`,
+      asks: $localize`Nobody waiting for a coach has an ask for a plan open`,
       ending: $localize`Nobody waiting for a coach has a plan ending in the next 14 days`,
       paused: $localize`Nobody waiting for a coach has a paused plan`,
       new: $localize`Nobody waiting for a coach joined in the last 14 days`,
@@ -331,6 +337,7 @@ export function emptyList(
     const headings: Record<ClientFilter, string> = {
       all: '',
       attention: $localize`None of your clients needs attention right now`,
+      asks: $localize`None of your clients has an ask for a plan open`,
       ending: $localize`None of your clients has a plan ending in the next 14 days`,
       paused: $localize`None of your clients has a paused plan`,
       new: $localize`None of your clients joined in the last 14 days`,
@@ -341,6 +348,7 @@ export function emptyList(
   const headings: Record<ClientFilter, string> = {
     all: '',
     attention: $localize`None of ${name}:coach:’s clients needs attention right now`,
+    asks: $localize`None of ${name}:coach:’s clients has an ask for a plan open`,
     ending: $localize`None of ${name}:coach:’s clients has a plan ending in the next 14 days`,
     paused: $localize`None of ${name}:coach:’s clients has a paused plan`,
     new: $localize`None of ${name}:coach:’s clients joined in the last 14 days`,
@@ -508,6 +516,10 @@ export function attentionReason(item: CoachAttentionItemView): string {
       return $localize`Joined, no plan yet`;
     case 'WeightsToApply':
       return weightsToApplyLine(item);
+    case 'PlanAskMoneySent':
+      return $localize`Says they’ve paid`;
+    case 'PlanAskWaiting':
+      return $localize`Asked for a plan`;
   }
 }
 

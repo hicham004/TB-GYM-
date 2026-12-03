@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   attentionItem,
+  coachTodayHouseView,
   coachTodayView,
   ELIE,
   HADI,
   HADI_BUSINESS,
+  KARL,
+  LINA,
   MAYA_BUSINESS,
   SARA,
 } from '../../../testing/coach-today-fixtures';
@@ -21,6 +24,17 @@ describe('coach day models', () => {
       ]),
     ).toBe(2);
     expect(needsCountOf([])).toBe(0);
+  });
+
+  it('counts a trainee with an ask for a plan, said paid or not, so the house is not all clear (D14)', () => {
+    expect(
+      needsCountOf([
+        attentionItem('PlanAskMoneySent', LINA, { date: '2026-09-30', subjectId: 'ask-lina' }),
+        attentionItem('PlanAskWaiting', KARL, { date: '2026-09-28', subjectId: 'ask-karl' }),
+      ]),
+    ).toBe(2);
+    expect(needsCountOf([attentionItem('PlanAskWaiting', KARL)])).toBe(1);
+    expect(coachDayOf(coachTodayHouseView()).needsCount).toBe(9);
   });
 
   it('sums the check-ins waiting for the reader’s review, an item with no count being one', () => {
@@ -57,6 +71,12 @@ describe('coach day models', () => {
     expect(attentionTag(attentionItem('CheckInOverdue', SARA), today)).toBe('Overdue');
     expect(attentionTag(attentionItem('NoPlan', SARA), today)).toBe('New');
     expect(attentionTag(attentionItem('WeightsToApply', SARA), today)).toBe('Weights');
+    // The house's money asks (D14), whenever the trainee asked.
+    expect(attentionTag(attentionItem('PlanAskMoneySent', LINA), today)).toBe('Payment');
+    expect(attentionTag(attentionItem('PlanAskWaiting', LINA), today)).toBe('Plan ask');
+    expect(attentionTag(attentionItem('PlanAskWaiting', LINA, { date: '2026-09-01' }), today)).toBe(
+      'Plan ask',
+    );
     expect(attentionTag(attentionItem('NoProgram', SARA, { date: '2026-09-18' }), today)).toBe(
       'New',
     );
@@ -81,6 +101,19 @@ describe('coach day models', () => {
       firstName: 'Sara',
       tag: 'Message',
       count: 2,
+      withheld: false,
+    });
+  });
+
+  it('takes the house’s money said sent as the first row, never withheld from the Owner (D14)', () => {
+    expect(coachDayOf(coachTodayHouseView()).next).toEqual({
+      key: 'PlanAskMoneySent:c-lina',
+      kind: 'PlanAskMoneySent',
+      clientId: 'c-lina',
+      name: 'Lina Saab',
+      firstName: 'Lina',
+      tag: 'Payment',
+      count: 0,
       withheld: false,
     });
   });

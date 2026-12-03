@@ -7,6 +7,8 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { button, field, fill, leave, press, settle } from '../../../testing/dom';
 import {
   emptyHouse,
+  HOUSE_WHATSAPP_HOURS,
+  HOUSE_WHATSAPP_NUMBER,
   HOUSE_WHISH_NUMBER,
   houseAdmin,
   houseSetting,
@@ -47,6 +49,32 @@ const WHISH = toHouseSetting(
 const WHISH_LABEL = 'Whish number for plans';
 const WHISH_REASON =
   'Enter 6 to 20 digits, with a + in front if you like and spaces between groups, or leave it empty.';
+
+/** The WhatsApp number trainees see: +96170123456 at version 1, set on Thu 12 Nov (the trainee fix plan's CX02a). */
+const WHATSAPP = toHouseSetting(
+  houseSetting({
+    setting: 'ContactWhatsApp',
+    value: HOUSE_WHATSAPP_NUMBER,
+    version: 1,
+    changedAtUtc: '2026-11-12T08:00:00Z',
+  }),
+);
+const WHATSAPP_LABEL = 'WhatsApp number for trainees';
+const WHATSAPP_REASON =
+  'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.';
+
+/** When TB Gym answers there: "Mon to Sat, 9:00 to 18:00" at version 1, set on Thu 12 Nov (CX02a). */
+const HOURS = toHouseSetting(
+  houseSetting({
+    setting: 'ContactWhatsAppHours',
+    value: HOUSE_WHATSAPP_HOURS,
+    version: 1,
+    changedAtUtc: '2026-11-12T08:00:00Z',
+  }),
+);
+const HOURS_LABEL = 'WhatsApp hours';
+const HOURS_REASON =
+  'Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.';
 
 async function render(
   inputs: { start?: HouseSettingRow; current?: HouseSettingRow } = {},
@@ -829,6 +857,127 @@ describe('Changing one of the house’s settings (notes plan N9a2)', () => {
       expect(box(host).value).toBe('+961 71 234 567');
       expect(host.querySelector('[role="alert"]')).toBeNull();
       expect(closed).toEqual([]);
+    });
+  });
+
+  describe('the WhatsApp number trainees see (the trainee fix plan’s CX02b, D11)', () => {
+    it('edits it in a text box for a phone’s number pad, left to right, with room for spaces', async () => {
+      const { host, dirty } = await render({ start: WHATSAPP });
+
+      expect(textOf(host.querySelector('[data-in-force]'))).toBe(
+        'In force now: +96170123456 · Changed by Samir Aoun on Thu 12 Nov',
+      );
+      const input = field(host, WHATSAPP_LABEL);
+      expect(input).toBe(box(host));
+      expect(input.value).toBe(HOUSE_WHATSAPP_NUMBER);
+      expect(input.type).toBe('text');
+      expect(input.getAttribute('inputmode')).toBe('tel');
+      expect(input.getAttribute('dir')).toBe('ltr');
+      expect(input.getAttribute('maxlength')).toBe('24');
+      expect(support(host)).toBe(
+        'The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none.',
+      );
+      expect(dirty.at(-1)).toBe(false);
+    });
+
+    it('sends a number in international form, with spaces the server drops, at the version in force', async () => {
+      const { fixture, host, api, closed } = await render({ start: WHATSAPP });
+
+      fill(host, WHATSAPP_LABEL, ' +961 71 234 567 ');
+      await settle(fixture);
+      press(host, 'Save');
+      await settle(fixture);
+
+      expect(api.changeSetting).toHaveBeenCalledWith('ContactWhatsApp', '+961 71 234 567', 1);
+      expect(errorUnder(host)).toBe('');
+      expect(closed).toHaveLength(1);
+    });
+
+    it('refuses a number with no +, a leading 0, a dash or too few digits, and says why before sending', async () => {
+      for (const typed of ['96170123456', '+0961 70 123 456', '+961-70-123456', '+123456']) {
+        const { fixture, host, api, closed } = await render({ start: WHATSAPP });
+
+        fill(host, WHATSAPP_LABEL, typed);
+        await settle(fixture);
+        press(host, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).not.toHaveBeenCalled();
+        expect(errorUnder(host)).toBe(WHATSAPP_REASON);
+        expect(box(host).getAttribute('aria-invalid')).toBe('true');
+        expect(document.activeElement).toBe(box(host));
+        expect(closed).toEqual([]);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('sends null for an emptied box, which shows trainees no number', async () => {
+      const { fixture, host, api, closed } = await render({ start: WHATSAPP });
+
+      fill(host, WHATSAPP_LABEL, '');
+      await settle(fixture);
+      press(host, 'Save');
+      await settle(fixture);
+
+      expect(api.changeSetting).toHaveBeenCalledWith('ContactWhatsApp', null, 1);
+      expect(closed[0]).toMatchObject({ setting: 'ContactWhatsApp', value: null, version: 2 });
+    });
+  });
+
+  describe('the WhatsApp hours (the trainee fix plan’s CX02b, D11)', () => {
+    it('edits them in a box of letters, read the way they are typed, of 80 characters', async () => {
+      const { host } = await render({ start: HOURS });
+
+      expect(textOf(host.querySelector('[data-in-force]'))).toBe(
+        'In force now: Mon to Sat, 9:00 to 18:00 · Changed by Samir Aoun on Thu 12 Nov',
+      );
+      const input = field(host, HOURS_LABEL);
+      expect(input).toBe(box(host));
+      expect(input.value).toBe(HOUSE_WHATSAPP_HOURS);
+      expect(input.type).toBe('text');
+      expect(input.getAttribute('inputmode')).toBe('text');
+      expect(input.getAttribute('dir')).toBe('auto');
+      expect(input.getAttribute('maxlength')).toBe('80');
+      expect(support(host)).toBe(
+        'When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.',
+      );
+    });
+
+    it('takes words the numbers would refuse, at version 0 while never set', async () => {
+      const never = toHouseSetting({ setting: 'ContactWhatsAppHours', value: null, version: 0 });
+      const { fixture, host, api, closed } = await render({ start: never });
+
+      expect(textOf(host.querySelector('[data-in-force]'))).toBe('In force now: Empty · Never set');
+      fill(host, HOURS_LABEL, 'Mon to Sat, 9:00 to 18:00');
+      await settle(fixture);
+      press(host, 'Save');
+      await settle(fixture);
+
+      expect(api.changeSetting).toHaveBeenCalledWith(
+        'ContactWhatsAppHours',
+        'Mon to Sat, 9:00 to 18:00',
+        0,
+      );
+      expect(errorUnder(host)).toBe('');
+      expect(closed).toHaveLength(1);
+    });
+
+    it('refuses more than 80 characters or a tab or line separator inside, and says why before sending', async () => {
+      const separator = String.fromCharCode(0x2028);
+      for (const typed of ['a'.repeat(81), 'Mon to Sat\t9:00', `Mon to Sat${separator}9:00`]) {
+        const { fixture, host, api, closed } = await render({ start: HOURS });
+
+        fill(host, HOURS_LABEL, typed);
+        await settle(fixture);
+        press(host, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).not.toHaveBeenCalled();
+        expect(errorUnder(host)).toBe(HOURS_REASON);
+        expect(box(host).getAttribute('aria-invalid')).toBe('true');
+        expect(closed).toEqual([]);
+        TestBed.resetTestingModule();
+      }
     });
   });
 });

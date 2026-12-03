@@ -13,6 +13,7 @@ import { WorkspaceCalendar } from '../../core/tenancy/workspace-calendar';
 import { attentionItem, COACH_NOW, LEA_ID, OWNER_ID } from '../../../testing/coach-today-fixtures';
 import {
   clientListView,
+  houseListView,
   KARL,
   LEAS_MAYA,
   overviewRow,
@@ -46,6 +47,8 @@ async function render(
     timeZone?: string;
     calendar?: unknown;
     motion?: FakeMotion;
+    /** TB Gym's own space (the membership's `isHouse`), where trainees ask for plans (D14). */
+    house?: boolean;
   } = {},
 ) {
   vi.useFakeTimers({ now: new Date(COACH_NOW), toFake: ['Date'] });
@@ -63,7 +66,11 @@ async function render(
       { provide: AuthStore, useValue: { user: signal({ id: OWNER_ID }) } },
       {
         provide: TenantStore,
-        useValue: { selectedTenantId: tenantId, isOwner: signal(options.isOwner ?? false) },
+        useValue: {
+          selectedTenantId: tenantId,
+          isOwner: signal(options.isOwner ?? false),
+          selectedMembership: signal({ isHouse: options.house ?? false }),
+        },
       },
       {
         provide: WorkspaceCalendar,
@@ -439,6 +446,157 @@ describe('Clients', () => {
 
       expect(names(host)).toHaveLength(12);
       expect(squash(query(host, 'app-menu.coach-filter button').textContent)).toBe('Coach');
+    });
+  });
+
+  describe('the house’s asks for a plan (CX02b, D14)', () => {
+    const chips = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('.chips .chip')).map((chip) => squash(chip.textContent));
+
+    it('offers no Asks for a plan chip while none is open', async () => {
+      const { host } = await render({ house: true });
+
+      expect(chips(host)).toEqual([
+        'All 12',
+        'Needs attention 6',
+        'Ending soon 2',
+        'Paused 1',
+        'New 2',
+      ]);
+      expect(host.querySelector('input[value="asks"]')).toBeNull();
+    });
+
+    it('counts the asks on a chip of their own, which lists only the trainees asking', async () => {
+      const { host, harness } = await render({
+        house: true,
+        isOwner: true,
+        getOverview: () => of(houseListView()),
+      });
+
+      expect(chips(host)).toEqual([
+        'All 14',
+        'Needs attention 7',
+        'Asks for a plan 2',
+        'Ending soon 2',
+        'Paused 1',
+        'New 2',
+      ]);
+      tick(host, 'Asks for a plan');
+      await settle(harness.fixture);
+
+      expect(names(host)).toEqual(['Lina Saleh', 'Fadi Nader']);
+      expect(TestBed.inject(Router).url).toBe('/clients?show=asks');
+      expect(squash(query(host, '[role="status"]').textContent)).toBe('Showing 2 of 14 clients');
+    });
+
+    it('opens on the asks from the address, each tag opening Service & access at its ask', async () => {
+      const { host } = await render({
+        house: true,
+        isOwner: true,
+        url: '/clients?show=asks',
+        getOverview: () => of(houseListView()),
+      });
+
+      expect(names(host)).toEqual(['Lina Saleh', 'Fadi Nader']);
+      expect(query<HTMLInputElement>(host, 'input[value="asks"]').checked).toBe(true);
+      const tags = (name: string) =>
+        Array.from(row(host, name).querySelectorAll<HTMLAnchorElement>('.reason-tag a')).map(
+          (tag) => [squash(tag.textContent), tag.getAttribute('href')],
+        );
+      expect(tags('Lina Saleh')).toEqual([
+        ['Lina Saleh: Says they’ve paid', '/clients/c-lina/service?ask=ask-lina'],
+      ]);
+      expect(tags('Fadi Nader')).toEqual([
+        ['Fadi Nader: Asked for a plan', '/clients/c-fadi/service?ask=ask-fadi'],
+      ]);
+    });
+
+    it('keeps the chosen chip at 0 when no ask is left, says so, and drops it once left', async () => {
+      const { host, harness } = await render({ house: true, url: '/clients?show=asks' });
+
+      expect(chips(host)).toContain('Asks for a plan 0');
+      const chosen = query<HTMLInputElement>(host, 'input[value="asks"]');
+      expect(chosen.checked).toBe(true);
+      expect(chosen.closest('.chip')?.classList).toContain('is-empty');
+      expect(names(host)).toEqual([]);
+      expect(squash(host.querySelector('app-empty-state h2')?.textContent)).toBe(
+        'No ask for a plan is open',
+      );
+
+      press(host, 'Show all clients');
+      await settle(harness.fixture);
+      expect(names(host)).toHaveLength(12);
+      expect(TestBed.inject(Router).url).toBe('/clients');
+      expect(host.querySelector('input[value="asks"]')).toBeNull();
+    });
+
+    it('reads ?show=asks as All in a coach’s space, where no ask is ever raised', async () => {
+      const { host } = await render({ house: false, url: '/clients?show=asks' });
+
+      expect(chips(host)).toEqual([
+        'All 12',
+        'Needs attention 6',
+        'Ending soon 2',
+        'Paused 1',
+        'New 2',
+      ]);
+      expect(query<HTMLInputElement>(host, 'input[value="all"]').checked).toBe(true);
+      expect(names(host)).toHaveLength(12);
+      expect(host.querySelector('app-empty-state')).toBeNull();
+    });
+
+    it('counts the chosen coach’s asks, keeping the chosen chip for them at 0 (review of B3a)', async () => {
+      const { host } = await render({
+        house: true,
+        isOwner: true,
+        url: `/clients?coach=${LEA_ID}&show=asks`,
+        getOverview: () => of(houseListView()),
+      });
+
+      expect(chips(host)).toContain('Asks for a plan 0');
+      expect(query<HTMLInputElement>(host, 'input[value="asks"]').checked).toBe(true);
+      expect(squash(host.querySelector('app-empty-state h2')?.textContent)).toBe(
+        'None of Lea Khoury’s clients has an ask for a plan open',
+      );
+      TestBed.resetTestingModule();
+
+      // Lea's clients have no ask, so her list offers no such chip unless it is the chosen one.
+      const leas = await render({
+        house: true,
+        isOwner: true,
+        url: `/clients?coach=${LEA_ID}`,
+        getOverview: () => of(houseListView()),
+      });
+      expect(chips(leas.host)).toEqual([
+        'All 1',
+        'Needs attention 1',
+        'Ending soon 0',
+        'Paused 0',
+        'New 0',
+      ]);
+    });
+
+    it('tells how the two asks work in the house alone', async () => {
+      const terms = async (house: boolean) => {
+        const { host, harness } = await render({ house });
+        press(host, 'How these statuses work');
+        await settle(harness.fixture);
+        const sheet = document.querySelector<HTMLElement>('[role="dialog"]');
+        const listed = Array.from(sheet?.querySelector('.defs')?.querySelectorAll('dt') ?? []).map(
+          (term) => squash(term.textContent),
+        );
+        document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+        TestBed.resetTestingModule();
+        return listed;
+      };
+
+      const house = await terms(true);
+      expect(house[0]).toBe('Says they’ve paid');
+      expect(house.slice(4, 6)).toEqual(['Joined, no plan yet', 'Asked for a plan']);
+      const coachSpace = await terms(false);
+      expect(coachSpace).not.toContain('Says they’ve paid');
+      expect(coachSpace).not.toContain('Asked for a plan');
+      expect(coachSpace[0]).toBe('Check-ins to review');
     });
   });
 

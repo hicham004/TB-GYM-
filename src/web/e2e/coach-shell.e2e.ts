@@ -5,6 +5,7 @@ import { contrast } from '../src/app/core/theme/color';
 import {
   COACH_NOW,
   coachOwnTodayView,
+  coachTodayHouseView,
   coachTodayView,
   emptyCoachTodayView,
 } from '../src/testing/coach-today-fixtures';
@@ -43,6 +44,20 @@ const LEAS_DAY = {
 /** Karim's day: seven clients in Needs you, Maya's check-in (Lea's to review) first. */
 const KARIMS_DAY = {
   'GET /api/coach-today': (route: Route) => json(route, 200, coachTodayView()),
+};
+
+/** Karim's day in the house (D14): Lina says she has paid for a plan, first of all, and Karl's ask waits. */
+const HOUSE_DAY = {
+  'GET /api/coach-today': (route: Route) => json(route, 200, coachTodayHouseView()),
+};
+
+/** TB Gym's own space, as the server marks it (`isHouse`); Karim owns it here. */
+const HOUSE_OWNER = {
+  ...OWNER_MEMBERSHIP,
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
 };
 
 async function openShell(
@@ -1762,6 +1777,23 @@ test.describe('the coach’s plate', () => {
     // Its next line is the list's first row.
     await expect(page.locator('li.need').first()).toHaveAttribute('data-kind', 'CheckInToReview');
     await expect(plate(page).locator('.next')).toHaveText('Next: Maya’s check-in');
+  });
+
+  test('in the house its next line is a trainee’s payment, which leads Needs you, the trainees counted (D14)', async ({
+    page,
+  }) => {
+    await openShell(page, {
+      width: 1440,
+      height: 900,
+      memberships: [HOUSE_OWNER],
+      extra: HOUSE_DAY,
+    });
+    await expect(page.locator('li.need').first()).toHaveAttribute('data-kind', 'PlanAskMoneySent');
+
+    await expect(plate(page)).toHaveAccessibleName('Today: 9 clients need you');
+    await expect(plate(page)).toHaveAccessibleDescription('Next: Lina’s payment');
+    await expect(plate(page).locator('.next')).toHaveText('Next: Lina’s payment');
+    await expect(plate(page).locator('text.p-figure')).toHaveText('9');
   });
 
   test('all clear: the tick on the night and nobody waiting, named for it', async ({ page }) => {

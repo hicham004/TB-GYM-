@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, Subject, throwError, type Observable } from 'rxjs';
+import { config, of, Subject, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type {
@@ -1361,6 +1361,174 @@ describe('a client’s Service & access', () => {
         expect(textOf(rows(host)[0].querySelector('[data-place]'))).toContain('Number 2 in line');
         expect(document.activeElement?.id).toBe('asks-title');
         expect(context.notice()).toBeNull();
+      });
+    });
+
+    describe('arriving from Needs you (D14)', () => {
+      const ASKED = () => housePlanAsk({ state: 'Asked', moneySent: null });
+      const row = (host: HTMLElement, id = 'ask-1') =>
+        host.querySelector<HTMLElement>(`li[data-ask="${id}"]`);
+
+      it('opens the booking sheet for an ask whose money was said sent, then takes it out of the address', async () => {
+        const { host, harness, houseAsks, router } = await render({
+          plans: trainee(),
+          url: '/clients/client-1/service?ask=ask-1',
+          houseAsks: { list: asked(housePlanAsk()) },
+        });
+        await settle(harness.fixture);
+
+        expect(textOf(dialog()?.querySelector('h2'))).toBe('Book the plan');
+        expect(textOf(dialog()?.querySelector('.plan-line'))).toBe('Pro+ Programs, 4 weeks');
+        expect(field(dialog()!, 'Amount received').value).toBe('47.50');
+        expect(router.url).toBe('/clients/client-1/service');
+        // Opening books nothing: the coach checks the Whish account first, and Not now leaves the ask as it was.
+        press(dialog()!, 'Not now');
+        await settle(harness.fixture);
+        expect(houseAsks.book).not.toHaveBeenCalled();
+        expect(textOf(rows(host)[0].querySelector('app-status-pill'))).toBe('Says it’s sent');
+      });
+
+      it('takes the sheet opened from the address away quietly when the page goes', async () => {
+        // An error thrown in a sheet's closing is reported a tick later, through RxJS.
+        const unhandled: unknown[] = [];
+        const previous = config.onUnhandledError;
+        config.onUnhandledError = (error) => unhandled.push(error);
+        try {
+          const { harness } = await render({
+            plans: trainee(),
+            url: '/clients/client-1/service?ask=ask-1',
+            houseAsks: { list: asked(housePlanAsk()) },
+          });
+          await settle(harness.fixture);
+          expect(textOf(dialog()?.querySelector('h2'))).toBe('Book the plan');
+
+          harness.fixture.destroy();
+          await new Promise((resolve) => setTimeout(resolve));
+
+          expect(dialog()).toBeNull();
+          expect(unhandled).toEqual([]);
+        } finally {
+          config.onUnhandledError = previous;
+        }
+      });
+
+      it('moves focus to an ask still waiting for the money, with no sheet, and cleans the address', async () => {
+        const { host, harness, router } = await render({
+          plans: trainee(),
+          url: '/clients/client-1/service?ask=ask-1',
+          houseAsks: { list: asked(ASKED()) },
+        });
+        await settle(harness.fixture);
+
+        expect(dialog()).toBeNull();
+        expect(row(host)?.getAttribute('tabindex')).toBe('-1');
+        expect(document.activeElement).toBe(row(host));
+        expect(textOf(row(host)?.querySelector('app-status-pill'))).toBe('Waiting for the money');
+        expect(router.url).toBe('/clients/client-1/service');
+      });
+
+      it('reaches an ask booked or closed meanwhile on its own row, with no sheet', async () => {
+        const { host, harness, router } = await render({
+          plans: trainee(),
+          url: '/clients/client-1/service?ask=ask-0',
+          houseAsks: { list: asked(closedAsk(), bookedAsk()) },
+        });
+        await settle(harness.fixture);
+
+        expect(dialog()).toBeNull();
+        expect(document.activeElement).toBe(row(host, 'ask-0'));
+        expect(textOf(row(host, 'ask-0')?.querySelector('app-status-pill'))).toBe('Booked');
+        expect(router.url).toBe('/clients/client-1/service');
+      });
+
+      it('puts focus on the asks’ heading for an ask no longer listed, or when the asks could not be read', async () => {
+        const stale = await render({
+          plans: trainee(),
+          url: '/clients/client-1/service?ask=ask-gone',
+          houseAsks: { list: asked(housePlanAsk()) },
+        });
+        await settle(stale.harness.fixture);
+        expect(dialog()).toBeNull();
+        expect(document.activeElement?.id).toBe('asks-title');
+        expect(stale.router.url).toBe('/clients/client-1/service');
+
+        TestBed.resetTestingModule();
+        const failed = await render({
+          plans: trainee(),
+          url: '/clients/client-1/service?ask=ask-1',
+          houseAsks: {
+            list: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+          },
+        });
+        await settle(failed.harness.fixture);
+        expect(dialog()).toBeNull();
+        expect(textOf(panel(failed.host)!.querySelector('[role="alert"]'))).toBe(
+          'The asks could not be loaded.',
+        );
+        expect(document.activeElement?.id).toBe('asks-title');
+        expect(failed.router.url).toBe('/clients/client-1/service');
+      });
+
+      it('hands focus to the ask once its sheet, opened from the address, is left without booking', async () => {
+        const { host, harness, houseAsks, context } = await render({
+          plans: trainee(),
+          url: '/clients/client-1/service?ask=ask-1',
+          houseAsks: { list: asked(housePlanAsk()) },
+        });
+        await settle(harness.fixture);
+
+        press(dialog()!, 'Not now');
+        await settle(harness.fixture);
+        expect(dialog()).toBeNull();
+        expect(document.activeElement).toBe(row(host));
+        // Nothing changed, so nothing is read again or said.
+        expect(houseAsks.list).toHaveBeenCalledTimes(1);
+        expect(context.notice()).toBeNull();
+
+        // The sheet's own close button does the same, and so does the next arrival.
+        await harness.navigateByUrl('/clients/client-1/service?ask=ask-1');
+        await settle(harness.fixture);
+        expect(textOf(dialog()?.querySelector('h2'))).toBe('Book the plan');
+        dialog()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+        await settle(harness.fixture);
+        expect(dialog()).toBeNull();
+        expect(document.activeElement).toBe(row(host));
+      });
+
+      it('opens nothing for a former client, and still cleans the address', async () => {
+        const { host, harness, router } = await render({
+          plans: trainee(),
+          profile: FORMER,
+          url: '/clients/client-1/service?ask=ask-1',
+          houseAsks: { list: asked(housePlanAsk()) },
+        });
+        await settle(harness.fixture);
+
+        expect(dialog()).toBeNull();
+        expect(rows(host).length).toBe(1);
+        expect(document.activeElement).not.toBe(row(host));
+        expect(router.url).toBe('/clients/client-1/service');
+      });
+
+      it('does no harm for a client with no asks, and still cleans the address', async () => {
+        // Not the house's trainee: nothing is read, so nothing is opened or focused.
+        const coached = await render({ url: '/clients/client-1/service?ask=ask-1' });
+        await settle(coached.harness.fixture);
+        expect(coached.houseAsks.list).not.toHaveBeenCalled();
+        expect(dialog()).toBeNull();
+        expect(panel(coached.host)).toBeNull();
+        expect(document.activeElement?.closest('app-client-service')).toBeFalsy();
+        expect(coached.router.url).toBe('/clients/client-1/service');
+        expect(textOf(coached.host.querySelector('#plan-title'))).toBe('Online Coaching');
+
+        TestBed.resetTestingModule();
+        // The house's trainee who has asked for nothing.
+        const none = await render({ plans: trainee(), url: '/clients/client-1/service?ask=ask-1' });
+        await settle(none.harness.fixture);
+        expect(dialog()).toBeNull();
+        expect(panel(none.host)).toBeNull();
+        expect(none.router.url).toBe('/clients/client-1/service');
+        expect(textOf(none.host.querySelector('#plan-title'))).toBe('Free');
       });
     });
 

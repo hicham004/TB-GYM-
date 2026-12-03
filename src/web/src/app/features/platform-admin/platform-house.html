@@ -101,7 +101,7 @@
                   <span
                     class="value"
                     [class.empty]="item.row.value === null"
-                    [attr.dir]="item.asStored ? 'ltr' : null"
+                    [attr.dir]="item.asStored ? 'ltr' : item.asTyped ? 'auto' : null"
                     [attr.translate]="item.asStored ? 'no' : null"
                     data-value
                     >{{ item.shown }}</span

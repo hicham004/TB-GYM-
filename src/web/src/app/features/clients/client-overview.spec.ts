@@ -23,6 +23,7 @@ import {
   record,
 } from '../../../testing/client-profile-fixtures';
 import { attentionItem, COACH_NOW, COACH_TODAY, MAYA } from '../../../testing/coach-today-fixtures';
+import { LINA } from '../../../testing/client-list-fixtures';
 import { field, press, settle } from '../../../testing/dom';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../../ui/drawn-together';
 import { ConversationStarter } from '../messaging/conversation-starter';
@@ -96,6 +97,8 @@ async function render(
     profile?: CoachClientDetails;
     plans?: ClientCommercialOverview;
     starter?: { open: ReturnType<typeof vi.fn> };
+    /** Whose record it is: Maya's unless a test says otherwise. */
+    clientId?: string;
   } = {},
 ) {
   vi.useFakeTimers({ now: new Date(COACH_NOW), toFake: ['Date'] });
@@ -143,7 +146,7 @@ async function render(
     ],
   }).compileComponents();
   const context = TestBed.inject(ClientWorkspaceContext);
-  context.clientId.set(MAYA.clientProfileId);
+  context.clientId.set(options.clientId ?? MAYA.clientProfileId);
   context.profile.set(options.profile ?? PROFILE);
   context.workspace.set(WORKSPACE);
   context.plans.set(commercial);
@@ -273,6 +276,55 @@ describe('ClientOverview', () => {
     expect(needs.querySelectorAll('.tb-button--filled')).toHaveLength(1);
     expect(link(needs, 'Review').classList.contains('tb-button--filled')).toBe(true);
     expect(said(host)).not.toContain('Nothing needs you right now.');
+  });
+
+  it('lists a trainee’s ask whose money was said sent, booking the plan at the ask (CX02b, D14)', async () => {
+    // Lina, a trainee of TB Gym's own space: nobody coaches her, and any staff member books her plan.
+    const { host } = await render({
+      clientId: LINA.clientProfileId,
+      profile: {
+        ...PROFILE,
+        id: LINA.clientProfileId,
+        firstName: 'Lina',
+        lastName: 'Saleh',
+        assignedCoachUserId: null,
+        assignedCoachName: '',
+        mayCoach: false,
+      },
+      api: {
+        getClientOverview: vi.fn(() =>
+          of(
+            profileOverview({
+              client: LINA,
+              status: 'NeedsAttention',
+              planState: 'None',
+              planEndsOn: null,
+              planName: null,
+              lastActivityKind: null,
+              lastActivityAtUtc: null,
+              lastWorkout: null,
+              attention: [
+                attentionItem('PlanAskMoneySent', LINA, {
+                  since: '2026-10-01T10:00:00Z',
+                  date: '2026-09-30',
+                  subjectId: 'ask-lina',
+                }),
+              ],
+            }),
+          ),
+        ),
+      },
+    });
+
+    const need = host.querySelector<HTMLElement>('li.need[data-kind="PlanAskMoneySent"]')!;
+    expect(said(need)).toBe(
+      'Lina says they’ve paid Said 2 hours ago · asked yesterday Payment Book plan',
+    );
+    expect(need.querySelector('.tag')?.getAttribute('data-tone')).toBe('renew');
+    expect(link(need, 'Book plan').getAttribute('href')).toBe(
+      '/clients/c-lina/service?ask=ask-lina',
+    );
+    expect(said(host)).not.toContain('See client');
   });
 
   it('reminds about an overdue check-in from Needs you, starting the chat when there is none (critique B4a)', async () => {

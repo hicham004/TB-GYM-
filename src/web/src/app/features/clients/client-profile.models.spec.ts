@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CoachAttentionKind } from '../../core/api/generated';
 import { attentionItem, COACH_NOW, COACH_TODAY, MAYA } from '../../../testing/coach-today-fixtures';
+import { LINA } from '../../../testing/client-list-fixtures';
 import {
   checkInItem,
   MAYA_WEEK,
@@ -334,6 +335,83 @@ describe('what needs the coach on a client’s page', () => {
     ]);
   });
 
+  describe('the house’s asks for a plan (CX02b, D14)', () => {
+    // Lina, a trainee of TB Gym's own space: nobody coaches her, and any staff member books her plan.
+    const lina: ProfileContext = { ...context, clientId: LINA.clientProfileId, firstName: 'Lina' };
+    const ask = (
+      kind: 'PlanAskMoneySent' | 'PlanAskWaiting',
+      fields: Parameters<typeof attentionItem>[2] = {},
+      client = LINA,
+    ) =>
+      needRows(
+        [attentionItem(kind, client, { subjectId: 'ask-lina', ...fields })],
+        COACH_TODAY,
+        lina,
+      )[0];
+
+    it('says a trainee says they’ve paid, when, and books the plan at the ask', () => {
+      expect(
+        ask('PlanAskMoneySent', { since: '2026-10-01T10:00:00Z', date: '2026-09-30' }),
+      ).toEqual({
+        key: 'PlanAskMoneySent',
+        kind: 'PlanAskMoneySent',
+        tone: 'renew',
+        tag: 'Payment',
+        heading: 'Lina says they’ve paid',
+        detail: 'Said 2 hours ago · asked yesterday',
+        action: {
+          label: 'Book plan',
+          link: '/clients/c-lina/service',
+          queryParams: { ask: 'ask-lina' },
+        },
+      });
+    });
+
+    it('says a trainee asked for a plan with no money said sent, and opens the ask', () => {
+      expect(ask('PlanAskWaiting', { since: '2026-10-01T08:30:00Z', date: COACH_TODAY })).toEqual({
+        key: 'PlanAskWaiting',
+        kind: 'PlanAskWaiting',
+        tone: 'renew',
+        tag: 'Plan ask',
+        heading: 'Lina asked for a plan',
+        detail: 'Asked today · no money said sent yet',
+        action: {
+          label: 'Open ask',
+          link: '/clients/c-lina/service',
+          queryParams: { ask: 'ask-lina' },
+        },
+      });
+    });
+
+    it('counts the ask’s age in the house’s days against the view’s today', () => {
+      const detail = (date: string) =>
+        ask('PlanAskWaiting', { since: '2026-09-28T21:30:00Z', date }).detail;
+
+      expect(detail('2026-09-28')).toBe('Asked 3 days ago · no money said sent yet');
+      expect(detail('2026-09-30')).toBe('Asked yesterday · no money said sent yet');
+      expect(
+        ask('PlanAskMoneySent', { since: '2026-10-01T11:59:30Z', date: '2026-09-28' }).detail,
+      ).toBe('Said just now · asked 3 days ago');
+    });
+
+    it('offers the action to a reader who coaches nobody here, never “See client”', () => {
+      for (const kind of ['PlanAskMoneySent', 'PlanAskWaiting'] as const) {
+        for (const client of [LINA, { ...MAYA, mayCoach: false }]) {
+          const row = ask(kind, { since: COACH_NOW, date: COACH_TODAY }, client);
+          expect(row.elsewhere).toBeUndefined();
+          expect(row.action.label).toBe(kind === 'PlanAskMoneySent' ? 'Book plan' : 'Open ask');
+          expect(row.action.queryParams).toEqual({ ask: 'ask-lina' });
+        }
+      }
+      // With no ask to name, it opens Service & access alone.
+      expect(ask('PlanAskMoneySent', { subjectId: null }).action).toEqual({
+        label: 'Book plan',
+        link: '/clients/c-lina/service',
+        queryParams: null,
+      });
+    });
+  });
+
   it('lets no row of any kind say that logged sets suggest a max, or offer Review maxes (N10a)', () => {
     // One item of every kind the server sends, keyed by kind: leaving one out, or naming one the
     // server no longer sends, does not compile. The chat's client panel draws these rows too.
@@ -349,6 +427,8 @@ describe('what needs the coach on a client’s page', () => {
       CheckInOverdue: { count: 1, date: '2026-09-28', canMessage: true },
       NoProgram: { date: '2026-03-01', subjectId: 'block-ended' },
       WeightsToApply: { count: 2, stepUps: 2, date: '2026-10-02' },
+      PlanAskMoneySent: { since: COACH_NOW, date: '2026-09-30', subjectId: 'ask-1' },
+      PlanAskWaiting: { since: COACH_NOW, date: COACH_TODAY, subjectId: 'ask-1' },
     } satisfies Record<CoachAttentionKind, Parameters<typeof attentionItem>[2]>;
     const list = needRows(
       (Object.keys(every) as CoachAttentionKind[]).map((kind) =>
@@ -359,7 +439,7 @@ describe('what needs the coach on a client’s page', () => {
     );
     const words = list.flatMap((row) => [row.heading, row.detail, row.tag, row.action.label]);
 
-    expect(list).toHaveLength(11);
+    expect(list).toHaveLength(13);
     expect(words.filter((text) => /suggest|review maxes|\bmax(es)?\b/i.test(text))).toEqual([]);
     expect(list.filter((row) => row.action.queryParams?.['action'] === 'maxes')).toEqual([]);
   });

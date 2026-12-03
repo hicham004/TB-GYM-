@@ -123,6 +123,14 @@ export function isOpenAsk(ask: Pick<HousePlanAsk, 'state'>): boolean {
 }
 
 /**
+ * What Needs you's "Book plan" or "Open ask" (`?ask=`, D14) does on Service & access: the booking sheet for an ask
+ * whose money was said sent, else focus on the ask itself, which also stands for an ask no longer listed.
+ */
+export function askArrival(ask: Pick<HousePlanAsk, 'state'> | null): 'book' | 'focus' {
+  return ask?.state === 'MoneySent' ? 'book' : 'focus';
+}
+
+/**
  * A Max ask still open while no place is open for it: the trainee's page says not to send money yet, so it
  * waits for a place rather than for the money (N9c5a).
  */

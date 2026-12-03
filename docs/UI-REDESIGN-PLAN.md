@@ -2025,6 +2025,14 @@ limited to the coach's assigned clients.
   waiting for a coach first, each with Choose a coach (the client's Service & access, `?action=coach`); an item about a
   client the owner does not coach names who follows up and opens the client's page; a client the owner does not coach
   shows Overview and Service & access only, with a line on why the rest is their coach's.
+- Trainee fix plan CX02b1 (D14; CLI-018 v10, CLI-020): in the house alone, a trainee's open ask for a plan joins Needs
+  you. "Lina Haddad says they've paid" · "Said 2 hours ago · asked yesterday" · Book plan, first of all, with the tag
+  Payment; "Omar Nassar asked for a plan" · "Asked 3 days ago · no money said sent yet" · Open ask, after a new client
+  with no plan, with the tag Plan ask; both in the renewal's tone, naming no coach and never "Waiting for a coach",
+  and any staff member acts on them, the Owner on a team member's trainee too. Both open Service & access at `?ask=`:
+  the booking sheet once the money was said sent, else focus on that ask under Asks for a plan, and the address loses
+  the parameter. The coach's plate reads "Next: Lina's payment" and "Next: Omar's plan ask"; "How these statuses
+  work" gives the two lines in the house only.
 
 **C2. Clients**
 - Job: "How is everyone doing, and who is slipping?"
@@ -2068,6 +2076,10 @@ limited to the coach's assigned clients.
     chips count, for a chosen coach too, and with a coach chosen an empty list speaks for that coach's clients
     and keeps the coach. "How these statuses work" (a sheet, beside the chips and under Today's Needs you)
     explains each reason, the pills and the marks.
+  - Trainee fix plan CX02b1 (D14): in the house a trainee's open ask is a tag, "Says they've paid" or "Asked for a
+    plan", opening Service & access at `?ask=`, and the chip "Asks for a plan" (`?show=asks`), after Needs attention,
+    shows with its count while it holds an ask, or while it is the chip chosen, with its own empty-list headings;
+    outside the house `?show=asks` reads as All. A client's page lists the same two rows and actions as Today.
 - Built in R5.3a at `/invitations` (follows dark mode): **Waiting to join** with a count, then one row per
   person (face, name and email, the status pill, "Sent once · the newest link works until Oct 16", Send again
   and Cancel); **Earlier invitations (n)** closed, newest first, each Joined, Link ran out or Cancelled, the last

@@ -62,6 +62,12 @@ export const HADI_BUSINESS: CoachClientRef = { ...HADI, mayCoach: false };
  */
 export const ZIAD = coachClient('c-ziad', 'Ziad', 'Khalil', null, false);
 export const DANA = coachClient('c-dana', 'Dana', 'Aoun', null, false);
+/**
+ * Trainees of TB Gym's own space (the house, D14) as its staff read them: nobody coaches them, so no coach and
+ * `mayCoach` false, the shape of a client waiting for a coach, though a trainee never waits for one (CLI-026).
+ */
+export const LINA = coachClient('c-lina', 'Lina', 'Saab', null, false);
+export const KARL = coachClient('c-karl', 'Karl', 'Daou', null, false);
 
 export function attentionItem(
   kind: CoachAttentionKind,
@@ -182,6 +188,32 @@ export function coachTodayView(overrides: Partial<CoachTodayView> = {}): CoachTo
     waitingForCoach: [],
     ...overrides,
   };
+}
+
+/**
+ * Karim's Today in the house (D14, Coach attention v10), where trainees ask for plans. Lina asked on Wed 30 Sep and
+ * said she sent the money at 13:00 in Beirut today, two hours ago, so her ask leads the queue; Karl asked on Mon 28 Sep
+ * and has said nothing of money, so his ask follows the renewal request. Each item's subject is the ask.
+ */
+export function coachTodayHouseView(overrides: Partial<CoachTodayView> = {}): CoachTodayView {
+  const attention = [...coachTodayView().attention];
+  attention.unshift(
+    attentionItem('PlanAskMoneySent', LINA, {
+      since: '2026-10-01T10:00:00Z',
+      date: '2026-09-30',
+      subjectId: 'ask-lina',
+    }),
+  );
+  attention.splice(
+    4,
+    0,
+    attentionItem('PlanAskWaiting', KARL, {
+      since: '2026-09-28T07:00:00Z',
+      date: '2026-09-28',
+      subjectId: 'ask-karl',
+    }),
+  );
+  return coachTodayView({ attention, ...overrides });
 }
 
 /**

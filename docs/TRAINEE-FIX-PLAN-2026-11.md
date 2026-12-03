@@ -75,7 +75,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX01 | The first set is never refused | The coachless plan's default 11: kg or lb is asked at the first weighted set, as two drawn plates. L35: "Your gym's plates: kg or lb" for every client. Left out: nothing. | Done · 2026-12-03 · 6484c02; no lines added to section 3 |
 | CX02a1 | The payer and staff are told · the server: the trainee's notices in TB Gym's words, email, the checks at sending, the migration | Default 13: the notices say Membership. Q3: no notice names a tier. Left out: the meal-plan notice (CX41). | Done · 2026-12-03 · 187bd48; no lines added to section 3 |
 | CX02a2 | The payer and staff are told · the server: the contact, three facts for the screens, money asks under Needs you | D11: the WhatsApp number and its hours are house settings; the contact shows while an ask is open or a Pro or Max plan waits, runs or is to come, never to a blocked trainee (Q2 is not answered, so nothing wider). D14: money asks under Needs you. Left out: T14a items 2 to 4 (CX27). | Done · 2026-12-03 · 4c3aa93; no lines added to Waiting for the owner, one row added to the numbers the admin enters (WhatsApp hours) |
-| CX02b | The payer and staff are told · on screen | Q3: Free · Pro · Max from one source, made here. Default 13: My plan reads Membership to a self-directed reader. D11 and D14 on screen. Left out: T14b's booking sheets (CX27); the asking words (CX27, CX28); prices while asks are closed (CX16b); Training's programs button (CX16b). | Open |
+| CX02b1 | The payer and staff are told · on screen: the client regenerated, the tiers' names, the three notices, Needs you, the House page's two settings | Split from CX02b by its chat (2026-12-03): items 1, 5, 6 and 7. Q3: Free · Pro · Max from one source, made here. D14: money asks under Needs you. D11: the WhatsApp number and its hours on the House page. Left out: Membership, Today's line and the Pro card (CX02b2). | Open |
+| CX02b2 | The payer and staff are told · on screen: Membership, Today's line, the Pro card | Split from CX02b by its chat (2026-12-03): items 2 to 4. Default 13: My plan reads Membership to a self-directed reader. D11: the contact on Membership. Left out: T14b's booking sheets (CX27); the asking words (CX27, CX28); prices while asks are closed (CX16b); Training's programs button (CX16b). | Open |
 | T15 | Trainees shown as trainees | D15: trainees stay in the coaching numbers, with a line of their own. Q3: Free · Pro · Max on staff screens too. Left out: the starter line under CLI-013 (CX14). | Open |
 | CX03a | Words for a person with no coach · the plans' names, server and screens: Pro from one source, two scans that keep it so | Q3: Free · Pro · Max, "TB Gym's programs" under Pro and "coached by TB Gym" under Max, `ProPlus` in code, one source on screens and in the server's sentences. Left out: Membership (CX02b), the asking words (CX27, CX28), Max's waiting words (CX40). | Open |
 | CX03b | Words for a person with no coach · on screen: no dead ends, Today and Me, the leaving words, the player's words | Q3's names. Q2 is not answered and Food waits for the owner's question on what each plan holds (section 3): no Food, WhatsApp or coach's name, and the who-can-see sentence waits for Q2 and for Q9's yes (phase B). L35: the player's plain words in TB Gym's own space only. Left out: links to Max (switched off, default 20), `/about` and `/account`. | Open |
@@ -2669,6 +2670,13 @@ asks exist, in the house, and a coach's client keeps "My plan".
 settings have words (`attentionTag` and the Clients' tag switch name every kind with no default, and
 `houseSettingWords` is a typed map), so the first part is items 1, 6 and 7, with item 5; then items 2 to 4.
 
+Split so by its chat (2026-12-03), two rows of section 0, each committed on its own:
+- CX02b1 builds items 1, 5, 6 and 7 with their tests, and the UI plan's C1 and C2.
+- CX02b2 builds items 2 to 4 with theirs, the UI plan's My plan paragraph, and section 3's two lines (Membership for a
+  self-directed reader only; the contact's sentences). It finds `house-tier-names.ts`, the regenerated client
+  (`houseTier` on the own profile and on each own plan, `contact` on the house's plans read) and the three notices
+  already opening `/plan`.
+
 **Small details.**
 
 - One filled button a page (rule 5 of §2): the Pro card holds Today's, and the plate stays quiet (§5 M0, a trainee's
@@ -4954,6 +4962,24 @@ Rows add their lines here: the row, the question, what was built, the other way,
   one a coach's space may get). Built: nothing; the sheet already offers no "replaced it" link then. The other
   way: "voided, nothing to pay" when no invoice replaced it. Recommendation: a one-line fix with the next Billing
   page row.
+- **CX02b1 · the chip "Asks for a plan" while chosen.** The row shows it only while above zero. Built: in the house
+  it also shows while it is the chosen chip at zero, so a list left on `?show=asks` after the last ask is booked still
+  names its filter over "No ask for a plan is open"; it sits after Needs attention; outside the house it never shows
+  and `?show=asks` reads as All. The other way: hide it at zero even when chosen, leaving that empty list under no
+  chosen chip. Recommendation: keep.
+- **CX02b1 · Book plan on the page of a trainee nobody coaches.** A client's page fills its "Choose a coach" while the
+  client waits for a coach (N9d1a), so there "Book plan" is outlined, where Today fills it; the list and the page also
+  still say "Waiting for a coach", or "Coached by" the Coach their record names, of a trainee (Today's money rows say
+  neither). Built: as the page already was. The other way: fill "Book plan" while the money is said sent and outline
+  "Choose a coach". Recommendation: the other way, decided with T15's words for trainees.
+- **CX02b1 · words and boxes the row did not give.** Built: the statuses help's two lines in the house ("Says they've
+  paid": "They asked for a plan and told TB Gym they sent the money. Check TB Gym's Whish account, then book the plan
+  from their ask. It clears once the plan is booked or the ask is closed."; "Asked for a plan": "They asked for a plan
+  and haven't said they sent the money yet. It doesn't count as needing attention. …"); the chip's empty headings
+  ("No ask for a plan is open" and three narrower ones); the House page's notes when either setting is emptied ("…
+  so trainees see no WhatsApp number", "… so trainees see the number alone"); the number's box at 24 characters with
+  the phone keypad, left to right, the hours' box with the letter keyboard, either direction. The other way: other
+  words. Recommendation: keep.
 
 ## 4. Where each finding went
 

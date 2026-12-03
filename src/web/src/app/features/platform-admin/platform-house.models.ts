@@ -104,6 +104,15 @@ export type HouseSettingUnit = 'count' | 'days' | 'gigabytes';
 /** The longest Whish number the house keeps, as the server allows (CLI-023). */
 export const WHISH_NUMBER_MAXIMUM_LENGTH = 40;
 
+/**
+ * The WhatsApp number's box (the trainee fix plan's CX02a, D11): 15 digits after the + at most, with room for the
+ * spaces typed between groups, which the server drops.
+ */
+export const WHATSAPP_NUMBER_BOX_LENGTH = 24;
+
+/** The longest the WhatsApp hours may be, as the server allows: one line beside the number. */
+export const WHATSAPP_HOURS_MAXIMUM_LENGTH = 80;
+
 interface HouseSettingWordsBase {
   readonly label: string;
   /** The label inside a sentence: "Change new sign-ups a week". */
@@ -121,9 +130,16 @@ export interface HouseNumberSettingWords extends HouseSettingWordsBase {
   readonly unit: HouseSettingUnit;
 }
 
-/** Text the page shows exactly as the server keeps it: the house's Whish number (notes plan N9c1). */
+/**
+ * How a text setting is kept, each by the server's own rule: the house's Whish number (notes plan N9c1), the
+ * WhatsApp number trainees see, in international form, or a line of words (the trainee fix plan's CX02a).
+ */
+export type HouseTextForm = 'whish' | 'whatsApp' | 'line';
+
+/** Text the page shows exactly as the server keeps it. */
 export interface HouseTextSettingWords extends HouseSettingWordsBase {
   readonly kind: 'text';
+  readonly form: HouseTextForm;
   readonly maxLength: number;
 }
 
@@ -178,6 +194,7 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
     },
     WhishNumber: {
       kind: 'text',
+      form: 'whish',
       label: $localize`Whish number for plans`,
       inSentence: $localize`the Whish number for plans`,
       help: $localize`The number trainees send a plan’s money to by Whish: 6 to 20 digits, with a + in front if you like and spaces between groups. Empty keeps asks for a paid plan closed.`,
@@ -217,7 +234,62 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
       max: 50,
       unit: 'count',
     },
+    // The trainee fix plan's CX02a and CX02b (D11): how a trainee waiting on money or holding a paid plan reaches
+    // TB Gym, shown on their Membership page.
+    ContactWhatsApp: {
+      kind: 'text',
+      form: 'whatsApp',
+      label: $localize`WhatsApp number for trainees`,
+      inSentence: $localize`the WhatsApp number for trainees`,
+      help: $localize`The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none.`,
+      reason: $localize`Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.`,
+      maxLength: WHATSAPP_NUMBER_BOX_LENGTH,
+    },
+    ContactWhatsAppHours: {
+      kind: 'text',
+      form: 'line',
+      label: $localize`WhatsApp hours`,
+      inSentence: $localize`the WhatsApp hours`,
+      help: $localize`When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.`,
+      reason: $localize`Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.`,
+      maxLength: WHATSAPP_HOURS_MAXIMUM_LENGTH,
+    },
   };
+}
+
+/**
+ * A text setting as typed, in the form the server keeps it by its own rule, empty for an empty box, or null for
+ * what the server would refuse. The server's rule decides; this only spares a round trip.
+ */
+export function textSettingForm(words: HouseTextSettingWords, typed: string): string | null {
+  switch (words.form) {
+    case 'whish':
+      return whishNumberForm(typed);
+    case 'whatsApp':
+      return whatsAppNumberForm(typed);
+    case 'line':
+      return lineForm(typed, words.maxLength);
+  }
+}
+
+/**
+ * A typed WhatsApp number in the form the server keeps (CLI-023, the website's own rule): every space dropped, then
+ * a + and 7 to 15 digits, the first not 0. A dash, a bracket or a digit of another script is refused.
+ */
+export function whatsAppNumberForm(typed: string): string | null {
+  const joined = typed.replace(/\s+/g, '');
+  if (joined === '') return '';
+  return /^\+[1-9][0-9]{6,14}$/.test(joined) ? joined : null;
+}
+
+/**
+ * Words kept as typed once trimmed: one line, with no line break, tab or other control character, of the setting's
+ * length at most.
+ */
+export function lineForm(typed: string, maxLength: number): string | null {
+  const text = typed.trim();
+  if (text === '') return '';
+  return text.length <= maxLength && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(text) ? text : null;
 }
 
 /**

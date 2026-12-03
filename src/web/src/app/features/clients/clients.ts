@@ -53,6 +53,7 @@ import { StatusesHelp } from './statuses-help';
 const FILTER_LABELS: Record<ClientFilter, string> = {
   all: $localize`All`,
   attention: $localize`Needs attention`,
+  asks: $localize`Asks for a plan`,
   ending: $localize`Ending soon`,
   paused: $localize`Paused`,
   new: $localize`New`,
@@ -113,6 +114,8 @@ export class Clients {
   protected readonly showingFormer = this.route.snapshot.data['view'] === 'former';
   /** Presentation only: the API decides who may list former clients. */
   protected readonly isOwner = this.tenants.isOwner;
+  /** The house, where trainees' money asks are raised (D14): the statuses help tells them there only. */
+  protected readonly isHouse = computed(() => this.tenants.selectedMembership()?.isHouse === true);
   protected readonly sections: SectionLink[] = [
     { label: $localize`Current clients`, link: '/clients' },
     { label: $localize`Former clients`, link: '/clients/former' },
@@ -128,7 +131,15 @@ export class Clients {
    * The chip is kept in the address (`?show=attention`), so Back returns to the same list. An old
    * `?show=maxes` opens on All: Maxes to review went on the owner's word (notes plan N10a).
    */
-  protected readonly filter = signal<ClientFilter>(initialFilter(this.route));
+  private readonly chosenFilter = signal<ClientFilter>(initialFilter(this.route));
+  /**
+   * The chip in force. Asks exist only in the house (D14), so elsewhere `?show=asks` (a Back after a switch of
+   * workspace, a bookmark) reads as All; computed, since the membership may resolve after the page is built.
+   */
+  protected readonly filter = computed<ClientFilter>(() => {
+    const chosen = this.chosenFilter();
+    return chosen === 'asks' && !this.isHouse() ? 'all' : chosen;
+  });
   protected readonly search = signal('');
   /**
    * The owner's Coach filter (critique B3a), kept in the address too (`?coach=<user id>`, or
@@ -152,13 +163,18 @@ export class Clients {
       : filterCounts((this.list()?.rows ?? []).filter((row) => row.coachId === coach));
   });
 
+  /**
+   * The chips with their counts. "Asks for a plan" (D14) shows only while it holds an ask, or while it is the one
+   * chosen, so a chosen chip never goes from under the reader and its empty list keeps its heading.
+   */
   protected readonly chips = computed(() => {
     const counts = this.counts();
+    const filter = this.filter();
     return CLIENT_FILTERS.map((value) => ({
       value,
       label: FILTER_LABELS[value],
       count: counts?.[value] ?? 0,
-    }));
+    })).filter((chip) => chip.value !== 'asks' || chip.count > 0 || filter === 'asks');
   });
 
   protected readonly visible = computed(() => {
@@ -250,7 +266,7 @@ export class Clients {
 
   /** The rows crossfade from one set to the next (motion plan W14) where the browser and motion allow. */
   protected setFilter(filter: ClientFilter): void {
-    swapRows(() => this.filter.set(filter), this.document, this.motion, this.injector);
+    swapRows(() => this.chosenFilter.set(filter), this.document, this.motion, this.injector);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { show: filter === 'all' ? null : filter },

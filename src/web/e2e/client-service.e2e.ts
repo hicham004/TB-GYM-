@@ -182,7 +182,10 @@ async function openService(page: Page, width: number, height: number, options: O
   }
   await mockSession(page, { memberships: [OWNER_MEMBERSHIP], user: owner, extra: handlers });
   await page.goto(`/clients/${ID}/service${options.query ?? ''}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Maya Fakhoury' })).toBeVisible();
+  // A sheet opened on arrival (`?ask=`) may already hide the page from assistive technology.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Maya Fakhoury', includeHidden: true }),
+  ).toBeVisible();
   await expect(page.locator('.service .panel').first()).toBeVisible();
   await waitForFonts(page);
 }
@@ -879,6 +882,59 @@ test.describe('a house trainee’s asks for a plan', () => {
     await expect(panel(page).locator('app-status-pill')).toHaveText(['Booked']);
     await expect(page.locator('#asks-title')).toBeFocused();
   });
+
+  // Needs you's "Book plan" and "Open ask" (D14) arrive as `?ask=<ask id>`.
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`Book plan from Needs you opens the booking sheet at ${width}px, once`, async ({
+      page,
+    }) => {
+      await openService(page, width, height, {
+        plans: [TRAINEE],
+        query: '?ask=ask-1',
+        extra: asksRead([housePlanAsk()]),
+      });
+
+      const sheet = page.getByRole('dialog', { name: 'Book the plan' });
+      await expect(sheet).toBeVisible();
+      await expect(sheet.locator('.plan-line')).toHaveText('Pro+ Programs, 4 weeks');
+      await expect(sheet.getByLabel('Amount received')).toHaveValue('47.50');
+      // The arrival is not kept: Back and a reload do not open it again.
+      await expect(page).toHaveURL(new RegExp(`/clients/${ID}/service$`));
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+
+      // Left without booking, the sheet hands focus to the ask it was opened for.
+      await sheet.getByRole('button', { name: 'Not now' }).click();
+      await expect(sheet).toBeHidden();
+      const ask = panel(page).locator('li[data-ask="ask-1"]');
+      await expect(ask).toBeFocused();
+      await expect(ask.locator('app-status-pill')).toHaveText('Says it’s sent');
+    });
+
+    test(`Open ask from Needs you moves focus to the ask at ${width}px, once`, async ({ page }) => {
+      await openService(page, width, height, {
+        plans: [TRAINEE],
+        query: '?ask=ask-1',
+        extra: asksRead([housePlanAsk({ state: 'Asked', moneySent: null })]),
+      });
+
+      const ask = panel(page).locator('li[data-ask="ask-1"]');
+      await expect(ask).toBeFocused();
+      await expect(ask).toBeInViewport();
+      await expect(ask.locator('app-status-pill')).toHaveText('Waiting for the money');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/clients/${ID}/service$`));
+      await expectNoHorizontalOverflow(page);
+      // Centred on the ask, the phone's dock covers part of a later button (axe's target-size): read
+      // the page from its top, the focus kept on the ask.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await axe(page);
+      await expect(ask).toBeFocused();
+    });
+  }
 
   test('a former trainee’s asks read the same, with nothing to change', async ({ page }) => {
     await openService(page, 1440, 900, {

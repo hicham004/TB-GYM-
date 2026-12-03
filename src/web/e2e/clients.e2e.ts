@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import type { ClientOverviewView } from '../src/app/core/api/generated';
-import { clientListView, overviewRow, waitingClient } from '../src/testing/client-list-fixtures';
+import {
+  clientListView,
+  houseListView,
+  overviewRow,
+  waitingClient,
+} from '../src/testing/client-list-fixtures';
 import { attentionItem, COACH_NOW, OWNER_ID } from '../src/testing/coach-today-fixtures';
 import {
   expect,
@@ -37,6 +42,15 @@ const WORKSPACE = {
   logoAssetId: null,
 };
 
+/** TB Gym's own coaching space, run by its owner: its trainees ask for plans there (CX02b, D14). */
+const HOUSE_OWNER = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Owner',
+  isHouse: true,
+};
+
 const FORMER = [
   {
     id: 'c-omar',
@@ -53,12 +67,12 @@ async function openClients(
   page: Page,
   width: number,
   height: number,
-  options: { url?: string; view?: ClientOverviewView } = {},
+  options: { url?: string; view?: ClientOverviewView; membership?: typeof OWNER_MEMBERSHIP } = {},
 ) {
   await page.clock.setFixedTime(new Date(COACH_NOW));
   await page.setViewportSize({ width, height });
   await mockSession(page, {
-    memberships: [OWNER_MEMBERSHIP],
+    memberships: [options.membership ?? OWNER_MEMBERSHIP],
     user: owner,
     extra: {
       'GET /api/clients/overview': (route: Route) =>
@@ -418,4 +432,126 @@ test('the owner sees former clients in the same layout', async ({ page }) => {
   await expect(omar).toContainText('Moved to Dubai for work.');
   await axe(page);
   await page.screenshot({ path: 'test-results/r33a-former-clients-1440.png', fullPage: true });
+});
+
+// ---------- TB Gym's own space: the trainees' asks for a plan (CX02b, D14) ----------
+
+/** The chip's label as drawn: its name, then its count. */
+function asksChip(page: Page) {
+  return page.locator('.chips .chip').filter({ hasText: 'Asks for a plan' });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`Clients in TB Gym’s own space at ${width}px counts the asks for a plan and lists them alone`, async ({
+    page,
+  }) => {
+    await openClients(page, width, height, { membership: HOUSE_OWNER, view: houseListView() });
+
+    await expect(asksChip(page)).toHaveText('Asks for a plan 2');
+    // Each tag opens Service & access at the ask: the booking sheet, or the ask itself.
+    await expect(
+      clientRow(page, 'Lina Saleh').getByRole('link', { name: 'Lina Saleh: Says they’ve paid' }),
+    ).toHaveAttribute('href', '/clients/c-lina/service?ask=ask-lina');
+    await expect(
+      clientRow(page, 'Fadi Nader').getByRole('link', { name: 'Fadi Nader: Asked for a plan' }),
+    ).toHaveAttribute('href', '/clients/c-fadi/service?ask=ask-fadi');
+
+    await page.getByText('Asks for a plan', { exact: true }).click();
+    await expect(page).toHaveURL(/\/clients\?show=asks$/);
+    await expect(page.getByRole('radio', { name: /Asks for a plan/ })).toBeChecked();
+    await expect(page.locator('li.client-row .name')).toHaveText(['Lina Saleh', 'Fadi Nader']);
+    await expect(page.getByRole('status')).toHaveText('Showing 2 of 14 clients');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/cx02b-clients-asks-${width}.png`, fullPage: true });
+  });
+}
+
+test('Clients opens on the asks for a plan from its address', async ({ page }) => {
+  await openClients(page, 1440, 900, {
+    membership: HOUSE_OWNER,
+    url: '/clients?show=asks',
+    view: houseListView(),
+  });
+
+  await expect(page.locator('li.client-row')).toHaveCount(2);
+  await expect(page.getByRole('radio', { name: /Asks for a plan/ })).toBeChecked();
+});
+
+test('Clients in TB Gym’s own space has no Asks for a plan chip while none is open', async ({
+  page,
+}) => {
+  await openClients(page, 1440, 900, { membership: HOUSE_OWNER });
+
+  await expect(page.locator('.chips .chip')).toHaveText([
+    'All 12',
+    'Needs attention 6',
+    'Ending soon 2',
+    'Paused 1',
+    'New 2',
+  ]);
+  // So the arrows still move from Needs attention to Ending soon.
+  await page.getByRole('radio', { name: /Needs attention/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: /Ending soon/ })).toBeChecked();
+});
+
+/** The reasons the help's first list names, as drawn. */
+function helpTerms(page: Page) {
+  return page.locator('[role="dialog"] .defs').first().locator('dt');
+}
+
+test('How these statuses work names the asks in TB Gym’s own space', async ({ page }) => {
+  await openClients(page, 390, 844, { membership: HOUSE_OWNER, view: houseListView() });
+  await page.getByRole('button', { name: 'How these statuses work' }).click();
+
+  const terms = helpTerms(page);
+  await expect(terms).toHaveCount(11);
+  await expect(terms.first()).toHaveText('Says they’ve paid');
+  await expect(terms.nth(4)).toHaveText('Joined, no plan yet');
+  await expect(terms.nth(5)).toHaveText('Asked for a plan');
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+});
+
+test('How these statuses work leaves the asks out of a coach’s space', async ({ page }) => {
+  await openClients(page, 1440, 900);
+  await page.getByRole('button', { name: 'How these statuses work' }).click();
+
+  const terms = helpTerms(page);
+  await expect(terms).toHaveCount(9);
+  await expect(terms.first()).toHaveText('Check-ins to review');
+  await expect(page.getByRole('dialog')).not.toContainText('Says they’ve paid');
+  await expect(page.getByRole('dialog')).not.toContainText('Asked for a plan');
+});
+
+for (const width of [390, 1440]) {
+  test(`Clients in TB Gym’s own space reflows at 200% text at ${width}px`, async ({ page }) => {
+    await openClients(page, width, 900, { membership: HOUSE_OWNER, view: houseListView() });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expectNoHorizontalOverflow(page);
+    await expect(asksChip(page)).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Lina Saleh: Says they’ve paid', exact: true }),
+    ).toBeVisible();
+  });
+}
+
+test('Clients in TB Gym’s own space follows dark mode with the asks shown', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openClients(page, 390, 844, {
+    membership: HOUSE_OWNER,
+    url: '/clients?show=asks',
+    view: houseListView(),
+  });
+
+  await expect(page.locator('main')).not.toHaveAttribute('data-mode', 'light');
+  await expect(page.locator('li.client-row')).toHaveCount(2);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({ path: 'test-results/cx02b-clients-asks-dark-390.png', fullPage: true });
 });

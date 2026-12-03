@@ -11,9 +11,12 @@ import {
   emptyHouse,
   HOUSE_ID,
   HOUSE_NAME,
+  HOUSE_WHATSAPP_HOURS,
+  HOUSE_WHATSAPP_NUMBER,
   HOUSE_WHISH_NUMBER,
   houseAdmin,
   houseSetting,
+  houseWithContact,
   houseWithEverySetting,
   noHouse,
 } from '../../../testing/platform-admin-fixtures';
@@ -845,6 +848,137 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
         expect(toast()).toContain(
           'Exercises of one’s own is now empty, so no trainee can add or pick one.',
         );
+      });
+    });
+
+    describe('the WhatsApp number trainees see and its hours (the trainee fix plan’s CX02b, D11)', () => {
+      const NUMBER_LABEL = 'WhatsApp number for trainees';
+      const HOURS_LABEL = 'WhatsApp hours';
+      /** The server keeps the number with every space dropped, and the hours trimmed, as typed. */
+      const storing = () =>
+        vi.fn((setting: HouseSetting, value: string | null, version: number) =>
+          of(
+            toHouseSetting(
+              houseSetting({
+                setting,
+                value: setting === 'ContactWhatsApp' ? (value?.replace(/\s+/g, '') ?? null) : value,
+                version: version + 1,
+                changedAtUtc: '2026-11-12T10:00:00Z',
+              }),
+            ),
+          ),
+        );
+
+      it('lists both last, in the server’s order, with who set them and a Change named for each', async () => {
+        const { host } = await render({}, () => houseWithContact());
+
+        expect(settingRows(host)).toHaveLength(10);
+        expect(settingRows(host).slice(-2)).toEqual([
+          [
+            'ContactWhatsApp',
+            NUMBER_LABEL,
+            HOUSE_WHATSAPP_NUMBER,
+            'Changed by Samir Aoun on Thu 12 Nov',
+            'Change the WhatsApp number for trainees',
+          ],
+          [
+            'ContactWhatsAppHours',
+            HOURS_LABEL,
+            HOUSE_WHATSAPP_HOURS,
+            'Changed by Samir Aoun on Thu 12 Nov',
+            'Change the WhatsApp hours',
+          ],
+        ]);
+      });
+
+      it('shows the number left to right and untranslated, and the hours the way they were typed', async () => {
+        const { host } = await render({}, () => houseWithContact());
+
+        const number = query<HTMLElement>(host, 'li[data-setting="ContactWhatsApp"] [data-value]');
+        expect(number.getAttribute('dir')).toBe('ltr');
+        expect(number.getAttribute('translate')).toBe('no');
+        const hours = query<HTMLElement>(
+          host,
+          'li[data-setting="ContactWhatsAppHours"] [data-value]',
+        );
+        expect(hours.getAttribute('dir')).toBe('auto');
+        expect(hours.hasAttribute('translate')).toBe(false);
+        expect(hours.classList.contains('empty')).toBe(false);
+      });
+
+      it('says Empty and Never set in the page’s own direction while neither was set', async () => {
+        const { host } = await render({}, () => houseWithContact(null, null));
+
+        expect(settingRows(host).slice(-2)).toEqual([
+          [
+            'ContactWhatsApp',
+            NUMBER_LABEL,
+            'Empty',
+            'Never set',
+            'Change the WhatsApp number for trainees',
+          ],
+          ['ContactWhatsAppHours', HOURS_LABEL, 'Empty', 'Never set', 'Change the WhatsApp hours'],
+        ]);
+        for (const setting of ['ContactWhatsApp', 'ContactWhatsAppHours']) {
+          const value = query<HTMLElement>(host, `li[data-setting="${setting}"] [data-value]`);
+          expect(value.classList.contains('empty')).toBe(true);
+          expect(value.hasAttribute('dir')).toBe(false);
+          expect(value.hasAttribute('translate')).toBe(false);
+        }
+      });
+
+      it('saves a new number, and the toast and the row show it as the server keeps it', async () => {
+        const { fixture, host, api } = await render({ changeSetting: storing() }, () =>
+          houseWithContact(),
+        );
+
+        const sheet = await openChange(fixture, host, 'ContactWhatsApp');
+        expect(titleOf(sheet)).toBe('Change the WhatsApp number for trainees');
+        fill(sheet, NUMBER_LABEL, '+961 71 234 567');
+        api.getHouse.mockReturnValue(of(toHouseAdmin(houseWithContact('+96171234567'))));
+        await settle(fixture);
+        press(sheet, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).toHaveBeenCalledWith('ContactWhatsApp', '+961 71 234 567', 1);
+        expect(overlays()).toEqual([]);
+        expect(toast()).toContain('WhatsApp number for trainees is now +96171234567.');
+        expect(textOf(query(host, 'li[data-setting="ContactWhatsApp"] [data-value]'))).toBe(
+          '+96171234567',
+        );
+      });
+
+      it('says trainees see no number when the number is emptied', async () => {
+        const { fixture, host, api } = await render({}, () => houseWithContact());
+
+        const sheet = await openChange(fixture, host, 'ContactWhatsApp');
+        fill(sheet, NUMBER_LABEL, '');
+        api.getHouse.mockReturnValue(of(toHouseAdmin(houseWithContact(null))));
+        await settle(fixture);
+        press(sheet, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).toHaveBeenCalledWith('ContactWhatsApp', null, 1);
+        expect(toast()).toContain(
+          'WhatsApp number for trainees is now empty, so trainees see no WhatsApp number.',
+        );
+      });
+
+      it('says trainees see the number alone when the hours are emptied', async () => {
+        const { fixture, host, api } = await render({}, () => houseWithContact());
+
+        const sheet = await openChange(fixture, host, 'ContactWhatsAppHours');
+        expect(titleOf(sheet)).toBe('Change the WhatsApp hours');
+        fill(sheet, HOURS_LABEL, '');
+        api.getHouse.mockReturnValue(
+          of(toHouseAdmin(houseWithContact(HOUSE_WHATSAPP_NUMBER, null))),
+        );
+        await settle(fixture);
+        press(sheet, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).toHaveBeenCalledWith('ContactWhatsAppHours', null, 1);
+        expect(toast()).toContain('WhatsApp hours is now empty, so trainees see the number alone.');
       });
     });
 

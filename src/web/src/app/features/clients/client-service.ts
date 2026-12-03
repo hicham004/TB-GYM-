@@ -4,6 +4,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -65,7 +66,7 @@ import {
 import { planEnding } from './client-overview.models';
 import { ClientWorkspaceContext } from './client-workspace.context';
 import { HousePlanAsksApi } from './house-plan-asks-api';
-import { askRows, isHouseTrainee, type HousePlanAsk } from './house-plan-asks.models';
+import { askArrival, askRows, isHouseTrainee, type HousePlanAsk } from './house-plan-asks.models';
 import { HousePlanBook } from './house-plan-book';
 import { HousePlanClose } from './house-plan-close';
 import { AccessChange, PlanStatusChange } from './plan-dialogs';
@@ -110,6 +111,8 @@ export class ClientService extends GuardedSheets {
   private readonly team = inject(TeamApi);
   private readonly houseAsks = inject(HousePlanAsksApi);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthStore);
   private readonly csrf = inject(CsrfService);
   private readonly emailDelivery = inject(EmailDelivery);
@@ -337,24 +340,29 @@ export class ClientService extends GuardedSheets {
 
     // The Overview's and the header's "Renew plan" arrive as `?renew=<plan id>`, Coach Today's "Record
     // payment" for a renewal still unpaid (BEB-7) as `?pay=<plan id>`, and its "Start a plan" for a new
-    // client with none (COACH-9) as `?action=start`, and its and the Overview's "Choose a coach" for a
-    // client waiting for one (N9d2) as `?action=coach`: open that sheet or dialog once the page has
-    // loaded, then take it out of the address so Back and a reload do not reopen it.
+    // client with none (COACH-9) as `?action=start`, its and the Overview's "Choose a coach" for a
+    // client waiting for one (N9d2) as `?action=coach`, and their "Book plan" and "Open ask" for a house
+    // trainee's ask (D14) as `?ask=<ask id>`: open that sheet or dialog, or reach that ask, once the page
+    // has loaded, then take it out of the address so Back and a reload do not reopen it.
     effect(() => {
       const renew = this.query().get('renew');
       const pay = this.query().get('pay');
+      const ask = this.query().get('ask');
       const start = this.query().get('action') === 'start';
       const coach = this.query().get('action') === 'coach';
-      if ((!renew && !pay && !start && !coach) || this.state() !== 'ready') return;
+      if ((!renew && !pay && !ask && !start && !coach) || this.state() !== 'ready') return;
       // Untracked: picking the plan changes what the page reads, which must not run this again.
       untracked(() => {
         void this.router.navigate([], {
           relativeTo: this.route,
-          queryParams: { renew: null, pay: null, action: null },
+          queryParams: { renew: null, pay: null, ask: null, action: null },
           queryParamsHandling: 'merge',
           replaceUrl: true,
+          // Reaching an ask scrolls to it; the router must not scroll back up after.
+          scroll: 'manual',
         });
         if (this.context.isFormer()) return;
+        if (ask) return this.arriveAtAsk(ask);
         if (start) return this.openStart();
         // The owner's alone; the coach panel opens it once it is drawn, if it is shown at all.
         if (coach) return this.coachAsked.set(this.context.isOwner());
@@ -470,16 +478,50 @@ export class ClientService extends GuardedSheets {
     return read.kind === 'ready' ? (read.asks.find((ask) => ask.id === id) ?? null) : null;
   }
 
-  protected openBook(id: string): void {
+  /**
+   * Needs you's "Book plan" or "Open ask" (D14): the booking sheet for an ask whose money was said sent, else focus
+   * on that ask under Asks for a plan, or on the asks' heading once it is no longer listed. A sheet opened this way
+   * and left without booking hands focus to its ask, not to the page's top.
+   */
+  private arriveAtAsk(id: string): void {
+    const ask = this.askOf(id);
+    if (ask && askArrival(ask) === 'book') {
+      this.openBook(id, () => this.focusAsk(id));
+      return;
+    }
+    this.focusAsk(id);
+  }
+
+  private focusAsk(id: string): void {
+    // A sheet opened on arrival closes with the page when the reader leaves: nothing is left to focus.
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(
+      () => {
+        const rows = this.host.nativeElement.querySelectorAll<HTMLElement>('[data-ask]');
+        const target =
+          Array.from(rows).find((row) => row.dataset['ask'] === id) ??
+          this.asksHeading()?.nativeElement;
+        target?.scrollIntoView?.({ block: 'center' });
+        target?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected openBook(id: string, notBooked?: () => void): void {
     const ask = this.askOf(id);
     if (!ask || this.context.isFormer()) return;
     this.askSubject.set(ask);
     this.clearAskWork();
     this.show<boolean | null>(this.bookSheet(), $localize`Book the plan`).closed.subscribe(
-      (booked) =>
+      (booked) => {
+        // Read before the closing clears it: an ask ended meanwhile gets the asks read again and their heading.
+        const stale = this.asksStale;
         this.askSurfaceClosed(
           booked ? $localize`The plan is booked and its payment recorded.` : null,
-        ),
+        );
+        if (!booked && !stale) notBooked?.();
+      },
     );
   }
 

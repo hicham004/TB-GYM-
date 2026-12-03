@@ -4,9 +4,12 @@ import {
   emptyHouse,
   HOUSE_ID,
   HOUSE_NAME,
+  HOUSE_WHATSAPP_HOURS,
+  HOUSE_WHATSAPP_NUMBER,
   HOUSE_WHISH_NUMBER,
   houseAdmin,
   houseSetting,
+  houseWithContact,
   houseWithEverySetting,
   noHouse,
 } from '../../../testing/platform-admin-fixtures';
@@ -17,14 +20,17 @@ import {
   type HouseWorkspace,
   houseSettingWords,
   houseZoneLabel,
+  lineForm,
   placesContext,
   settingValueText,
   signUpLine,
   signUpPill,
   signUpSettingsFilled,
+  textSettingForm,
   toHouseAdmin,
   toHouseSetting,
   weekRange,
+  whatsAppNumberForm,
   whishNumberForm,
 } from './platform-house.models';
 
@@ -188,6 +194,27 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       });
     });
 
+    it('keeps the WhatsApp number and its hours last, in the server’s order, now that the page has words for them (CX02b)', () => {
+      const read = toHouseAdmin(houseWithContact());
+
+      expect(read.settings.map((row) => row.setting)).toEqual([
+        'SignUpsPerWeek',
+        'MinimumSignUpAge',
+        'FreeProgressDays',
+        'MediaStorageGigabytes',
+        'WhishNumber',
+        'MaxPlaces',
+        'RoutinesOnFree',
+        'OwnExercisesPerTrainee',
+        'ContactWhatsApp',
+        'ContactWhatsAppHours',
+      ]);
+      expect(read.settings.slice(-2).map((row) => [row.setting, row.value, row.version])).toEqual([
+        ['ContactWhatsApp', HOUSE_WHATSAPP_NUMBER, 1],
+        ['ContactWhatsAppHours', HOUSE_WHATSAPP_HOURS, 1],
+      ]);
+    });
+
     it('has no house, no settings and no sign-up while no space is marked', () => {
       expect(toHouseAdmin(noHouse())).toEqual({ house: null, settings: [], signUp: null });
     });
@@ -198,6 +225,8 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       const words = houseSettingWords();
 
       expect(Object.keys(words).sort()).toEqual([
+        'ContactWhatsApp',
+        'ContactWhatsAppHours',
         'FreeProgressDays',
         'MaxPlaces',
         'MediaStorageGigabytes',
@@ -251,6 +280,7 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       // Notes plan N9c2: the house's Whish number is text, with the server's longest form and no bounds.
       expect(words.WhishNumber).toEqual({
         kind: 'text',
+        form: 'whish',
         label: 'Whish number for plans',
         inSentence: 'the Whish number for plans',
         help: 'The number trainees send a plan’s money to by Whish: 6 to 20 digits, with a + in front if you like and spaces between groups. Empty keeps asks for a paid plan closed.',
@@ -292,11 +322,35 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
         max: 50,
         unit: 'count',
       });
+      // The trainee fix plan's CX02a and CX02b (D11): the number trainees reach TB Gym on, in the website's
+      // international form, with room in its box for the spaces the server drops; and its hours, one line of 80.
+      expect(words.ContactWhatsApp).toEqual({
+        kind: 'text',
+        form: 'whatsApp',
+        label: 'WhatsApp number for trainees',
+        inSentence: 'the WhatsApp number for trainees',
+        help: 'The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none.',
+        reason:
+          'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.',
+        maxLength: 24,
+      });
+      expect(words.ContactWhatsAppHours).toEqual({
+        kind: 'text',
+        form: 'line',
+        label: 'WhatsApp hours',
+        inSentence: 'the WhatsApp hours',
+        help: 'When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.',
+        reason:
+          'Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.',
+        maxLength: 80,
+      });
     });
 
-    it('keeps a number setting’s bounds and unit, and a text setting’s longest form, by its kind', () => {
+    it('keeps a number setting’s bounds and unit, and a text setting’s form and longest form, by its kind', () => {
       const bounds = Object.values(houseSettingWords()).map((words) =>
-        words.kind === 'number' ? [words.min, words.max, words.unit] : [words.maxLength],
+        words.kind === 'number'
+          ? [words.min, words.max, words.unit]
+          : [words.form, words.maxLength],
       );
 
       expect(bounds).toEqual([
@@ -304,10 +358,12 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
         [18, 100, 'count'],
         [1, 3_650, 'days'],
         [1, 10_240, 'gigabytes'],
-        [40],
+        ['whish', 40],
         [0, 1_000, 'count'],
         [1, 50, 'count'],
         [1, 50, 'count'],
+        ['whatsApp', 24],
+        ['line', 80],
       ]);
     });
 
@@ -359,6 +415,19 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       expect(settingValueText(null, LOCALE, whish)).toBe('Empty');
       expect(settingValueText('  ', LOCALE, whish)).toBe('Empty');
     });
+
+    it('shows the WhatsApp number and its hours exactly as the server keeps them (CX02b)', () => {
+      const { ContactWhatsApp: number, ContactWhatsAppHours: hours } = houseSettingWords();
+
+      // As a number this would read "96,170,123,456".
+      expect(settingValueText(HOUSE_WHATSAPP_NUMBER, LOCALE, number)).toBe('+96170123456');
+      expect(settingValueText(HOUSE_WHATSAPP_HOURS, LOCALE, hours)).toBe(
+        'Mon to Sat, 9:00 to 18:00',
+      );
+      expect(settingValueText('24', LOCALE, hours)).toBe('24');
+      expect(settingValueText(null, LOCALE, number)).toBe('Empty');
+      expect(settingValueText(null, LOCALE, hours)).toBe('Empty');
+    });
   });
 
   describe('a typed Whish number, in the server’s one form (N9c2, CLI-023)', () => {
@@ -398,6 +467,97 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
     it('reads an empty box as empty, which clears the number', () => {
       expect(whishNumberForm('')).toBe('');
       expect(whishNumberForm('   ')).toBe('');
+    });
+  });
+
+  describe('a typed WhatsApp number, in the website’s international form (CX02a, D11)', () => {
+    it('drops every space, tab and line break, and keeps a + and 7 to 15 digits', () => {
+      expect(whatsAppNumberForm('+961 70 123 456')).toBe('+96170123456');
+      expect(whatsAppNumberForm('  +961\t70\n123 456 ')).toBe('+96170123456');
+      expect(whatsAppNumberForm('+ 961 70 123 456')).toBe('+96170123456');
+      // 7 and 15 digits, the bounds themselves.
+      expect(whatsAppNumberForm('+1234567')).toBe('+1234567');
+      expect(whatsAppNumberForm(`+${'1'.repeat(15)}`)).toBe(`+${'1'.repeat(15)}`);
+    });
+
+    it('refuses a number with no +, a first digit of 0, too few or too many digits, or anything but digits', () => {
+      expect(whatsAppNumberForm('96170123456')).toBeNull();
+      expect(whatsAppNumberForm('+0961 70 123 456')).toBeNull();
+      expect(whatsAppNumberForm('+123456')).toBeNull();
+      expect(whatsAppNumberForm(`+${'1'.repeat(16)}`)).toBeNull();
+      expect(whatsAppNumberForm('+961-70-123456')).toBeNull();
+      expect(whatsAppNumberForm('+961 (70) 123 456')).toBeNull();
+      expect(whatsAppNumberForm('++96170123456')).toBeNull();
+      expect(whatsAppNumberForm('+')).toBeNull();
+      // Only the digits 0 to 9, as the server: not Arabic-Indic ones.
+      expect(whatsAppNumberForm('+٩٦١٧٠١٢٣٤٥٦')).toBeNull();
+    });
+
+    it('reads an empty box as empty, which shows trainees no number', () => {
+      expect(whatsAppNumberForm('')).toBe('');
+      expect(whatsAppNumberForm('   ')).toBe('');
+    });
+  });
+
+  describe('a typed line of words, such as the WhatsApp hours (CX02a)', () => {
+    it('keeps the words as typed once trimmed', () => {
+      expect(lineForm('  Mon to Sat, 9:00 to 18:00  ', 80)).toBe('Mon to Sat, 9:00 to 18:00');
+      // A line break at either end is trimmed away, as the server trims.
+      expect(lineForm('Mon to Sat\n', 80)).toBe('Mon to Sat');
+      expect(lineForm('من الاثنين إلى السبت', 80)).toBe('من الاثنين إلى السبت');
+    });
+
+    it('takes the setting’s length once trimmed, and no more', () => {
+      expect(lineForm('a'.repeat(80), 80)).toBe('a'.repeat(80));
+      expect(lineForm(` ${'a'.repeat(80)} `, 80)).toBe('a'.repeat(80));
+      expect(lineForm('a'.repeat(81), 80)).toBeNull();
+    });
+
+    it('refuses a line break, a tab, another control character or a line or paragraph separator inside', () => {
+      expect(lineForm('Mon to Sat\n9:00 to 18:00', 80)).toBeNull();
+      expect(lineForm('Mon to Sat\t9:00 to 18:00', 80)).toBeNull();
+      expect(lineForm(`Mon to Sat${String.fromCharCode(0x7)}`, 80)).toBeNull();
+      expect(lineForm(`Mon to Sat${String.fromCharCode(0x2028)}9:00 to 18:00`, 80)).toBeNull();
+      expect(lineForm(`Mon to Sat${String.fromCharCode(0x2029)}9:00 to 18:00`, 80)).toBeNull();
+    });
+
+    it('reads an empty box as empty, which shows the number alone', () => {
+      expect(lineForm('', 80)).toBe('');
+      expect(lineForm('  ', 80)).toBe('');
+    });
+  });
+
+  describe('a text setting, each by its own rule (CX02b)', () => {
+    const text = (setting: 'WhishNumber' | 'ContactWhatsApp' | 'ContactWhatsAppHours') => {
+      const words = houseSettingWords()[setting];
+      if (words.kind !== 'text') throw new Error(`${setting} is not a text setting.`);
+      return words;
+    };
+
+    it('keeps the Whish number’s groups, as its own rule always has', () => {
+      expect(textSettingForm(text('WhishNumber'), '  +961   70 123 456 ')).toBe('+961 70 123 456');
+      expect(textSettingForm(text('WhishNumber'), '70123456')).toBe('70123456');
+      expect(textSettingForm(text('WhishNumber'), '70-123-456')).toBeNull();
+    });
+
+    it('joins the WhatsApp number’s groups, and asks for its +', () => {
+      expect(textSettingForm(text('ContactWhatsApp'), '+961 70 123 456')).toBe('+96170123456');
+      expect(textSettingForm(text('ContactWhatsApp'), '70123456')).toBeNull();
+    });
+
+    it('takes the hours as words, which neither number would', () => {
+      expect(textSettingForm(text('ContactWhatsAppHours'), 'Mon to Sat, 9:00 to 18:00')).toBe(
+        'Mon to Sat, 9:00 to 18:00',
+      );
+      expect(textSettingForm(text('ContactWhatsAppHours'), 'a'.repeat(81))).toBeNull();
+      expect(textSettingForm(text('ContactWhatsApp'), 'Mon to Sat')).toBeNull();
+      expect(textSettingForm(text('WhishNumber'), 'Mon to Sat')).toBeNull();
+    });
+
+    it('reads an empty box as empty, whatever the setting', () => {
+      expect(textSettingForm(text('WhishNumber'), '')).toBe('');
+      expect(textSettingForm(text('ContactWhatsApp'), '')).toBe('');
+      expect(textSettingForm(text('ContactWhatsAppHours'), '')).toBe('');
     });
   });
 

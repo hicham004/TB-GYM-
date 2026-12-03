@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   attentionItem,
   coachOwnTodayView,
+  coachTodayHouseView,
   coachTodayView,
   emptyCoachTodayView,
   JAD,
+  LINA,
   MAYA,
   SARA,
 } from '../../testing/coach-today-fixtures';
@@ -101,6 +103,16 @@ describe('the coach’s plate, as the day stands', () => {
     expect(plate.count).toBe(7);
     expect(plate.next).toBe('Next: Maya’s check-in');
   });
+
+  it('leads with a trainee’s payment in the house, where it ranks first, the trainees counted (D14)', () => {
+    const plate = plateOf('known', coachDayOf(coachTodayHouseView()));
+
+    expect([plate.count, plate.title, plate.next]).toEqual([
+      9,
+      '9 clients need you',
+      'Next: Lina’s payment',
+    ]);
+  });
 });
 
 describe('the plate’s next line, in Today’s words for each kind', () => {
@@ -122,6 +134,9 @@ describe('the plate’s next line, in Today’s words for each kind', () => {
     expect(line('NoPlan')).toBe('Next: Sara’s first plan');
     expect(line('NoProgram')).toBe('Next: Sara’s program');
     expect(line('WeightsToApply', 2)).toBe('Next: Sara’s weights');
+    // The house's money asks (D14).
+    expect(line('PlanAskMoneySent', null, LINA)).toBe('Next: Lina’s payment');
+    expect(line('PlanAskWaiting', null, LINA)).toBe('Next: Lina’s plan ask');
   });
 
   it('names the client alone for a kind it has no words for', () => {

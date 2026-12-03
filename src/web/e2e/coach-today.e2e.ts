@@ -5,6 +5,7 @@ import {
   attentionItem,
   COACH_NOW,
   coachMonth,
+  coachTodayHouseView,
   coachTodayView,
   coachTodayWaitingView,
   emptyCoachTodayView,
@@ -31,16 +32,26 @@ import { personFacing } from './axe-target-size';
  */
 const owner = { ...SIGNED_IN_USER, id: OWNER_ID, displayName: 'Karim Haddad' };
 
+/** TB Gym's own space, as the server marks it (`isHouse`), where trainees ask for plans (D14); Karim owns it here. */
+const HOUSE_OWNER = {
+  ...OWNER_MEMBERSHIP,
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
+};
+
 async function openToday(
   page: Page,
   width: number,
   height: number,
   view: CoachTodayView = coachTodayView(),
+  membership: typeof OWNER_MEMBERSHIP = OWNER_MEMBERSHIP,
 ) {
   await page.clock.setFixedTime(new Date(COACH_NOW));
   await page.setViewportSize({ width, height });
   await mockSession(page, {
-    memberships: [OWNER_MEMBERSHIP],
+    memberships: [membership],
     user: owner,
     extra: { 'GET /api/coach-today': (route: Route) => json(route, 200, view) },
   });
@@ -438,3 +449,96 @@ for (const [width, height] of [
     await page.screenshot({ path: `test-results/n9d2-coach-today-waiting-200-${width}.png` });
   });
 }
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`Coach Today at ${width}px in the house leads with a trainee’s payment, dark and light (D14)`, async ({
+    page,
+  }) => {
+    // Lina said she sent the money two hours ago, so her ask leads; Karl asked three days ago and has said nothing,
+    // so his follows the renewal request (Coach attention v10). Nobody coaches either, and neither waits for a coach.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openToday(page, width, height, coachTodayHouseView(), HOUSE_OWNER);
+
+    await expect(page.locator('.needs')).toHaveText(
+      '9 clients have something for you today, listed under Needs you.',
+    );
+    const rows = page.locator('li.need');
+    await expect(rows).toHaveCount(9);
+    const lina = rows.first();
+    await expect(lina).toHaveAttribute('data-key', 'PlanAskMoneySent:c-lina');
+    await expect(lina.locator('.need-heading')).toHaveText('Lina Saab says they’ve paid');
+    await expect(lina.locator('.need-detail')).toHaveText('Said 2 hours ago · asked yesterday');
+    await expect(lina.locator('.tag')).toHaveText('Payment');
+    await expect(lina.getByRole('link', { name: 'Book plan for Lina Saab' })).toHaveAttribute(
+      'href',
+      '/clients/c-lina/service?ask=ask-lina',
+    );
+    const karl = rows.nth(4);
+    await expect(karl).toHaveAttribute('data-key', 'PlanAskWaiting:c-karl');
+    await expect(karl.locator('.need-heading')).toHaveText('Karl Daou asked for a plan');
+    await expect(karl.locator('.need-detail')).toHaveText(
+      'Asked 3 days ago · no money said sent yet',
+    );
+    await expect(karl.locator('.tag')).toHaveText('Plan ask');
+    await expect(karl.getByRole('link', { name: 'Open ask for Karl Daou' })).toHaveAttribute(
+      'href',
+      '/clients/c-karl/service?ask=ask-karl',
+    );
+    // Book plan is Today's one filled button: the money said sent is the first row the Owner acts on.
+    await expect(page.locator('.coach-today .tb-button--filled:visible')).toHaveText([
+      /Book plan\s*for Lina Saab/,
+    ]);
+    await expect(rows.filter({ hasText: 'Waiting for a coach' })).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/cx02b1-coach-today-house-dark-${width}.png` });
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await karl.scrollIntoViewIfNeeded();
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/cx02b1-coach-today-house-${width}.png` });
+
+    // How these statuses work tells the two asks here, in the house.
+    await page
+      .locator('.queue-foot')
+      .getByRole('button', { name: 'How these statuses work' })
+      .click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.locator('dt').filter({ hasText: 'Says they’ve paid' })).toHaveCount(1);
+    await expect(sheet.locator('dt').filter({ hasText: 'Asked for a plan' })).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+  });
+
+  test(`Coach Today's house asks reflow at 200% text at ${width}px (D14)`, async ({ page }) => {
+    await openToday(page, width, height, coachTodayHouseView(), HOUSE_OWNER);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expectNoHorizontalOverflow(page);
+    await expect(page.getByRole('link', { name: 'Book plan for Lina Saab' })).toBeVisible();
+    const karl = page.getByRole('link', { name: 'Open ask for Karl Daou' });
+    await karl.scrollIntoViewIfNeeded();
+    await expect(karl).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: `test-results/cx02b1-coach-today-house-200-${width}.png` });
+  });
+}
+
+test('Coach Today outside the house tells no money ask in How these statuses work (D14)', async ({
+  page,
+}) => {
+  await openToday(page, 390, 844);
+
+  await page
+    .locator('.queue-foot')
+    .getByRole('button', { name: 'How these statuses work' })
+    .click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('heading', { name: 'How these statuses work' })).toBeVisible();
+  await expect(sheet.getByText('Says they’ve paid')).toHaveCount(0);
+  await expect(sheet.getByText('Asked for a plan')).toHaveCount(0);
+});

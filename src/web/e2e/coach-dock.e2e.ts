@@ -1,7 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { contrast } from '../src/app/core/theme/color';
-import { COACH_NOW, coachOwnTodayView, coachTodayView } from '../src/testing/coach-today-fixtures';
+import {
+  attentionItem,
+  COACH_NOW,
+  coachOwnTodayView,
+  coachTodayView,
+  KARL,
+} from '../src/testing/coach-today-fixtures';
 import {
   COACH_MEMBERSHIP,
   expect,
@@ -33,6 +39,15 @@ const LEAS_DAY = {
   'GET /api/coach-today': (route: Route) => json(route, 200, coachOwnTodayView()),
 };
 
+/** TB Gym's own space, as the server marks it (`isHouse`), where trainees ask for plans (D14); Karim owns it here. */
+const HOUSE_OWNER = {
+  ...OWNER_MEMBERSHIP,
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
+};
+
 async function openDock(
   page: Page,
   options: {
@@ -47,6 +62,8 @@ async function openDock(
     twoSpaces?: boolean;
     /** The platform admin (R9.3b: their pages in the account). */
     admin?: boolean;
+    /** Karim as the Owner of TB Gym's own space (D14). */
+    house?: boolean;
     extra?: NonNullable<Parameters<typeof mockSession>[1]>['extra'];
   } = {},
 ) {
@@ -57,7 +74,9 @@ async function openDock(
       ? [COACH_MEMBERSHIP]
       : options.twoSpaces
         ? [OWNER_MEMBERSHIP, COACH_MEMBERSHIP]
-        : undefined,
+        : options.house
+          ? [HOUSE_OWNER]
+          : undefined,
     user: options.admin ? { ...SIGNED_IN_USER, roles: ['PlatformAdmin'] } : undefined,
     unreadMessages: options.unreadMessages,
     unreadNotifications: options.unreadNotifications,
@@ -349,6 +368,30 @@ test.describe('the phone dock', () => {
     await expect(
       page.locator('app-coach-dock .places a[data-destination="clients"] .dot'),
     ).toHaveCount(0);
+  });
+
+  test('in the house the plate counts a trainee’s ask for a plan, never all clear while it waits (D14)', async ({
+    page,
+  }) => {
+    // Karl asked for a plan and has said nothing of money: that is never Needs attention on Clients, but the ask is
+    // in Needs you, so the plate counts him (the coachless review's B10).
+    const asked = coachTodayView({
+      attention: [
+        attentionItem('PlanAskWaiting', KARL, {
+          since: '2026-09-28T07:00:00Z',
+          date: '2026-09-28',
+          subjectId: 'ask-karl',
+        }),
+      ],
+    });
+    await openDock(page, {
+      house: true,
+      extra: { 'GET /api/coach-today': (route: Route) => json(route, 200, asked) },
+    });
+
+    await expect(plate(page)).toHaveAttribute('aria-label', 'Today: 1 client needs you');
+    await expect(plate(page).locator('.round text.p-figure')).toHaveText('1');
+    await expect(page.locator('li.need')).toHaveText([/Karl Daou asked for a plan/]);
   });
 
   test('a place opens its page and carries the bar; More carries it for one of its tiles', async ({

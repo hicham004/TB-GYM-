@@ -24,6 +24,7 @@ import {
   attentionItem,
   coachMonth,
   coachOwnTodayView,
+  coachTodayHouseView,
   coachTodayView,
   coachTodayWaitingView,
   ELIE,
@@ -45,6 +46,8 @@ interface RenderOptions {
   user?: { id: string; displayName: string };
   /** A browser that moves (W6): the moment's moves are asked for rather than landed at once. */
   motionAllowed?: boolean;
+  /** TB Gym's own space (the membership's `isHouse`), where trainees ask for plans (D14). */
+  house?: boolean;
 }
 
 async function render(
@@ -54,7 +57,12 @@ async function render(
   options: RenderOptions = {},
 ) {
   const tenant = signal<string | null>('tenant-1');
-  const membership = signal({ tenantId: 'tenant-1', tenantName: 'Atlas Performance', role });
+  const membership = signal({
+    tenantId: 'tenant-1',
+    tenantName: options.house ? 'TB Gym coaching space' : 'Atlas Performance',
+    role,
+    ...(options.house ? { isHouse: true } : {}),
+  });
   const api = { getCoachToday: vi.fn(getCoachToday) };
   /** The chat hub's "a conversation changed" count, which bumps the quiet re-read (W6). */
   const bumps = signal(0);
@@ -666,6 +674,60 @@ describe('CoachToday', () => {
         'Reply for Sara Mansour',
       );
     });
+
+    it('fills a trainee’s Book plan in the house, where money said sent ranks first (D14)', async () => {
+      const { host } = await render(() => of(coachTodayHouseView()), 'Owner', undefined, {
+        house: true,
+      });
+
+      const rows = [...host.querySelectorAll<HTMLElement>('li.need')];
+      expect(rows.map((row) => row.dataset['kind'])).toEqual([
+        'PlanAskMoneySent',
+        'CheckInToReview',
+        'UnreadMessages',
+        'RenewalRequested',
+        'PlanAskWaiting',
+        'PlanEndingSoon',
+        'WeekNotShared',
+        'MissedSessions',
+        'NoProgram',
+      ]);
+      expect(variants(host)).toEqual(['filled', ...Array<string>(8).fill('outlined')]);
+      const book = host.querySelector<HTMLAnchorElement>('a.need-action.tb-button--filled')!;
+      expect(squash(book.textContent)).toBe('Book plan for Lina Saab');
+      expect(book.getAttribute('href')).toBe('/clients/c-lina/service?ask=ask-lina');
+      const open = rows[4].querySelector<HTMLAnchorElement>('a.need-action')!;
+      expect(squash(open.textContent)).toBe('Open ask for Karl Daou');
+      expect(open.getAttribute('href')).toBe('/clients/c-karl/service?ask=ask-karl');
+
+      // The words, the tags, and no "Waiting for a coach" on a trainee's money row (CLI-026).
+      const [lina, karl] = [rows[0], rows[4]];
+      expect(squash(lina.querySelector('.need-heading')?.textContent)).toBe(
+        'Lina Saab says they’ve paid',
+      );
+      // The device's clock measures "Said … ago"; the ask's day is the view's.
+      expect(squash(lina.querySelector('.need-detail')?.textContent)).toMatch(
+        /^Said .+ ago · asked yesterday$/,
+      );
+      expect(squash(karl.querySelector('.need-heading')?.textContent)).toBe(
+        'Karl Daou asked for a plan',
+      );
+      expect(squash(karl.querySelector('.need-detail')?.textContent)).toBe(
+        'Asked 3 days ago · no money said sent yet',
+      );
+      expect([lina, karl].map((row) => squash(row.querySelector('.tag')?.textContent))).toEqual([
+        'Payment',
+        'Plan ask',
+      ]);
+      expect(
+        [lina, karl].map((row) => row.querySelector('.tag')?.getAttribute('data-tone')),
+      ).toEqual(['renew', 'renew']);
+      for (const row of [lina, karl]) {
+        expect(row.querySelector('.need-coach')).toBeNull();
+        expect(squash(row.textContent)).not.toContain('Waiting for a coach');
+      }
+      expect(host.querySelector('#needs-heading .badge')?.textContent?.trim()).toBe('9');
+    });
   });
 
   it('opens the check-in itself for the client’s own coach', async () => {
@@ -775,6 +837,26 @@ describe('CoachToday', () => {
     // What an owner reads for a client they do not coach, or one waiting for a coach (C8, notes plan N9d2).
     expect(squash(sheet?.textContent)).toContain(
       'For a client you don’t coach, their coach follows up check-ins, missed workouts and overdue check-ins, or the coach you choose for a client waiting for one, so those tags open the client’s page. Week not shared, No program yet and Lifts ready to step up show only for clients you coach.',
+    );
+    // The house's money asks are told only in the house (D14).
+    expect(squash(sheet?.textContent)).not.toContain('Says they’ve paid');
+    expect(squash(sheet?.textContent)).not.toContain('Asked for a plan');
+  });
+
+  it('tells the house’s two money asks in the statuses help, in the house alone (D14)', async () => {
+    const { fixture, host } = await render(() => of(coachTodayHouseView()), 'Owner', undefined, {
+      house: true,
+    });
+
+    press(host, 'How these statuses work');
+    await settle(fixture);
+
+    const sheet = document.querySelector<HTMLElement>('[role="dialog"]');
+    const tags = [...(sheet?.querySelectorAll('dt') ?? [])].map((term) => squash(term.textContent));
+    expect(tags).toContain('Says they’ve paid');
+    expect(tags).toContain('Asked for a plan');
+    expect(squash(sheet?.textContent)).toContain(
+      'They asked for a plan and told TB Gym they sent the money.',
     );
   });
 

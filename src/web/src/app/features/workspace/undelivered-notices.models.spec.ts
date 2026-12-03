@@ -117,6 +117,9 @@ describe('Undelivered notices, as the owner reads them (audit INV-4)', () => {
       'HousePlanMoneySent',
       'CoachAssigned',
       'TraineeStaffChanged',
+      'HousePlanBooked',
+      'HousePlanAskClosed',
+      'HousePlanCancelled',
     ];
     expect(kinds.map((kind) => [noticeAbout(kind), noticeAudience(kind)])).toEqual([
       ['A plan waiting for payment', 'For a client'],
@@ -137,6 +140,10 @@ describe('Undelivered notices, as the owner reads them (audit INV-4)', () => {
       ['A trainee saying they paid', 'For you or a coach'],
       ['A new coach for a client', 'For a client'],
       ['A change of who sees a trainee’s training', 'For a client'],
+      // The house's own notices to a trainee (CX02b): never a price, a plan or a reason in the owner's list.
+      ['A plan booked from an ask', 'For a client'],
+      ['An ask for a plan closed', 'For a client'],
+      ['A plan cancelled', 'For a client'],
     ]);
     // A kind this build does not know yet still reads as a notice, for nobody it can name.
     expect(noticeAbout('SomethingNew' as CommercialNotificationKind)).toBe('A notice');

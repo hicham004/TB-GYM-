@@ -186,6 +186,46 @@ for (const width of [390, 1440]) {
   });
 }
 
+test('words the house’s plan booked, ask closed and plan cancelled as notices for a client (CX02b)', async ({
+  page,
+}) => {
+  const house = [
+    deadLetter('01a16216-0000-7000-8000-000000000001', { kind: 'HousePlanBooked' }),
+    deadLetter('01a16216-0000-7000-8000-000000000002', {
+      kind: 'HousePlanAskClosed',
+      channel: 'InApp',
+    }),
+    deadLetter('01a16216-0000-7000-8000-000000000003', { kind: 'HousePlanCancelled' }),
+  ];
+  await open(page, {
+    width: 390,
+    deadLetters: (route) => json(route, 200, { total: house.length, items: house }),
+  });
+
+  await expect(page.locator('.notice')).toHaveCount(3);
+  const facts = 'For a client · Due Mon 12 Oct, 9:00 AM · Given up Mon 12 Oct, 3:12 PM';
+  const reason = 'Tried 6 times without getting through.';
+  expect(await rows(page)).toEqual([
+    [
+      'A plan booked from an ask',
+      'Email',
+      reason,
+      facts,
+      'Reference 01a16216-0000-7000-8000-000000000001',
+    ],
+    [
+      'An ask for a plan closed',
+      'In the app',
+      reason,
+      facts,
+      'Reference 01a16216-0000-7000-8000-000000000002',
+    ],
+    ['A plan cancelled', 'Email', reason, facts, 'Reference 01a16216-0000-7000-8000-000000000003'],
+  ]);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+});
+
 test('says every notice got through while none was given up', async ({ page }) => {
   await open(page, { deadLetters: (route) => json(route, 200, { total: 0, items: [] }) });
 

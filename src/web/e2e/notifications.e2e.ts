@@ -443,6 +443,75 @@ test('an empty inbox tells a trainee of TB Gym’s own space what will arrive, w
   await axe(page);
 });
 
+test('a house trainee’s plan booked, ask closed and plan cancelled each open Membership (CX02b)', async ({
+  page,
+}) => {
+  // TB Gym's own words to its trainee (CX02a1): each leads to My plan, which a trainee reads as Membership.
+  const notices = [
+    notice(
+      'b1',
+      'HousePlanBooked',
+      'TB Gym booked your plan',
+      'Your payment is recorded. Open Membership to see the days it runs.',
+      at(0, 9, 30),
+      false,
+    ),
+    notice(
+      'b2',
+      'HousePlanAskClosed',
+      'TB Gym closed your ask for a plan',
+      'Open Membership to read why. Nothing you have changes.',
+      at(0, 9, 10),
+      false,
+    ),
+    notice(
+      'b3',
+      'HousePlanCancelled',
+      'TB Gym cancelled your plan',
+      'Your own workouts keep going, and everything you logged stays yours. Open Membership.',
+      at(0, 8, 45),
+      true,
+    ),
+  ];
+  await page.setViewportSize({ width: 390, height: 900 });
+  await mockSession(page, {
+    memberships: [HOUSE_CLIENT],
+    user: MAYA,
+    unreadNotifications: 2,
+    extra: {
+      ...inboxHandlers(notices).handlers,
+      'GET /api/client-access/me': (route) =>
+        json(
+          route,
+          200,
+          FEATURES.map((feature) => ({
+            feature,
+            isAllowed: feature === 'Training',
+            reason: feature === 'Training' ? 'Granted' : 'NoEntitlement',
+          })),
+        ),
+      'GET /api/client-profile/me': (route) =>
+        json(route, 200, finishedProfile({ selfDirected: true })),
+    },
+  });
+  await page.goto('/notifications');
+
+  await expect(page.locator('.rows li')).toHaveCount(3);
+  for (const title of [
+    'TB Gym booked your plan',
+    'TB Gym closed your ask for a plan',
+    'TB Gym cancelled your plan',
+  ]) {
+    await expect(page.getByRole('link', { name: new RegExp(title) })).toHaveAttribute(
+      'href',
+      '/plan',
+    );
+  }
+  await expect(page.locator('.lede')).toHaveText('2 unread');
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+});
+
 test('a coach’s empty inbox never asks for a client’s profile', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (request) => {

@@ -97,8 +97,10 @@ export class PlatformHouse extends GuardedSheets {
         row,
         words,
         shown,
-        // The Whish number as the server keeps it, left to right and never translated; Empty is a word.
-        asStored: words.kind === 'text' && shown === row.value,
+        // A number to reach as the server keeps it, left to right and never translated; Empty is a word, and so
+        // are the WhatsApp hours, read the way they were typed.
+        asStored: words.kind === 'text' && words.form !== 'line' && shown === row.value,
+        asTyped: words.kind === 'text' && words.form === 'line' && shown === row.value,
         changed: changedLine(row, house, this.locale),
       };
     });
@@ -204,8 +206,9 @@ export class PlatformHouse extends GuardedSheets {
 
 /**
  * What emptying a setting does, in the toast: sign-up closes, Free's Progress has no limit, the platform's
- * room, asks for a paid plan close, Max closes (N9c5a), routines are switched off (T10b), or exercises of one's own are (T11b). A case for every setting, so a new one does not
- * compile without its own.
+ * room, asks for a paid plan close, Max closes (N9c5a), routines are switched off (T10b), exercises of one's own
+ * are (T11b), or trainees see no WhatsApp number or the number alone (CX02b). A case for every setting, so a new
+ * one does not compile without its own.
  */
 function emptiedWords(setting: HouseSetting, label: string): string {
   switch (setting) {
@@ -224,5 +227,9 @@ function emptiedWords(setting: HouseSetting, label: string): string {
       return $localize`${label}:setting: is now empty, so routines are switched off.`;
     case 'OwnExercisesPerTrainee':
       return $localize`${label}:setting: is now empty, so no trainee can add or pick one.`;
+    case 'ContactWhatsApp':
+      return $localize`${label}:setting: is now empty, so trainees see no WhatsApp number.`;
+    case 'ContactWhatsAppHours':
+      return $localize`${label}:setting: is now empty, so trainees see the number alone.`;
   }
 }

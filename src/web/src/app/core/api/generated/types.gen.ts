@@ -1107,6 +1107,7 @@ export type ClientSelfProfile = {
   selfDirected?: boolean;
   coachedByTheHouse?: boolean;
   healthStepOpen?: boolean;
+  houseTier?: null | TraineeTier;
 };
 
 export type ClientSessionState = 'Completed' | 'InProgress' | 'Missed' | 'Today' | 'Upcoming';
@@ -1356,7 +1357,9 @@ export type CoachAttentionKind =
   | 'NoPlan'
   | 'CheckInOverdue'
   | 'SessionsRunningOut'
-  | 'WeightsToApply';
+  | 'WeightsToApply'
+  | 'PlanAskMoneySent'
+  | 'PlanAskWaiting';
 
 export type CoachCertificateCoachView = {
   userId: string;
@@ -1721,7 +1724,10 @@ export type CommercialNotificationKind =
   | 'HousePlanAsked'
   | 'HousePlanMoneySent'
   | 'CoachAssigned'
-  | 'TraineeStaffChanged';
+  | 'TraineeStaffChanged'
+  | 'HousePlanBooked'
+  | 'HousePlanAskClosed'
+  | 'HousePlanCancelled';
 
 export type CompleteClientOnboardingRequest = {
   intake: UpdateClientIntakeRequest;
@@ -2654,6 +2660,11 @@ export type HouseAdminView = {
   signUp: null | HouseSignUpView;
 };
 
+export type HouseContactView = {
+  whatsAppNumber: string;
+  hours: null | string;
+};
+
 export type HousePlanAskOutcomeKind = 'Booked' | 'Closed';
 
 export type HousePlanAskOutcomeView = {
@@ -2712,6 +2723,7 @@ export type HousePlansView = {
   whishNumber: null | string;
   plans: Array<HousePlanOfferView>;
   asks: Array<HousePlanAskView>;
+  contact?: null | HouseContactView;
 };
 
 export type HousePlanTransferView = {
@@ -2821,7 +2833,9 @@ export type HouseSetting =
   | 'WhishNumber'
   | 'MaxPlaces'
   | 'RoutinesOnFree'
-  | 'OwnExercisesPerTrainee';
+  | 'OwnExercisesPerTrainee'
+  | 'ContactWhatsApp'
+  | 'ContactWhatsAppHours';
 
 export type HouseSettingView = {
   setting: HouseSetting;
@@ -3648,6 +3662,7 @@ export type OwnPlanView = {
   status: EffectiveEnrollmentStatus;
   features: Array<CoachingFeature>;
   sessions?: null | OwnSessionsView;
+  houseTier?: null | HouseTier;
 };
 
 export type OwnSessionsView = {
@@ -4996,6 +5011,8 @@ export type TraineeSignUpStatusView = {
   callerSignUp?: null | TraineeCallerSignUp;
   waitingUntil?: null | string;
 };
+
+export type TraineeTier = 'Free' | 'ProPlus' | 'Max';
 
 export type TrainingLoadRoundingMode = 'Nearest' | 'Down' | 'Up';
 

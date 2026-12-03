@@ -144,6 +144,16 @@ describe('noticeTarget', () => {
     }
   });
 
+  it('opens the house’s notices of a plan booked, an ask closed and a plan cancelled on Membership (CX02b)', () => {
+    for (const kind of ['HousePlanBooked', 'HousePlanAskClosed', 'HousePlanCancelled'] as const) {
+      // A trainee reads My plan as Membership; the address is the same, and no client page is theirs.
+      expect(noticeTarget(notice(kind, at, { kind }), false)).toEqual({ commands: ['/plan'] });
+      expect(noticeTarget(notice(kind, at, { kind, clientProfileId: 'c-1' }), false)).toEqual({
+        commands: ['/plan'],
+      });
+    }
+  });
+
   it('opens “Your plan has started” and a coach leaving on the client’s Today', () => {
     for (const kind of ['EnrollmentActivated', 'CoachDeparted'] as const) {
       expect(noticeTarget(notice(kind, at, { kind }), false)).toEqual({ commands: ['/'] });
@@ -190,5 +200,9 @@ describe('noticeIcon', () => {
     expect(noticeIcon('TraineeStaffChanged')).toBe('clients');
     expect(noticeIcon('EnrollmentEndingSoon')).toBe('products');
     expect(noticeIcon('HousePlanMoneySent')).toBe('products');
+    // The house's own plan notices wear the plan's picture too (CX02b).
+    expect(noticeIcon('HousePlanBooked')).toBe('products');
+    expect(noticeIcon('HousePlanAskClosed')).toBe('products');
+    expect(noticeIcon('HousePlanCancelled')).toBe('products');
   });
 });

@@ -5,9 +5,10 @@ import { StatusesHelp } from './statuses-help';
 
 const squash = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ').trim();
 
-async function open() {
+async function open(house?: boolean) {
   TestBed.configureTestingModule({ imports: [StatusesHelp] });
   const fixture = TestBed.createComponent(StatusesHelp);
+  if (house !== undefined) fixture.componentRef.setInput('house', house);
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
   press(host, 'How these statuses work');
@@ -83,6 +84,48 @@ describe('How these statuses work (critique B4a)', () => {
     expect(text).toContain(
       'Two or more workouts were due and not started since the last day they started one, counting back up to 14 days.',
     );
+  });
+
+  it('tells the house’s two asks for a plan in the house alone, each in its place in Today’s order (CX02b, D14)', async () => {
+    const terms = (sheet: HTMLElement) =>
+      Array.from(Array.from(sheet.querySelectorAll('.defs'))[0].querySelectorAll('dt')).map(
+        (term) => squash(term.textContent),
+      );
+
+    const { sheet } = await open(true);
+    expect(terms(sheet)).toEqual([
+      'Says they’ve paid',
+      'Check-ins to review',
+      'Unread messages',
+      'Asked to renew',
+      'Joined, no plan yet',
+      'Asked for a plan',
+      'Week not shared',
+      'Missed workouts',
+      'Check-ins overdue',
+      'No program yet',
+      'Lifts ready to step up',
+    ]);
+    const text = squash(sheet.textContent);
+    // Money said sent needs the staff; an ask still waiting for it does not.
+    expect(text).toContain(
+      'They asked for a plan and told TB Gym they sent the money. Check TB Gym’s Whish account, then book the plan from their ask. It clears once the plan is booked or the ask is closed.',
+    );
+    expect(text).toContain(
+      'They asked for a plan and haven’t said they sent the money yet. It doesn’t count as needing attention.',
+    );
+    document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+    TestBed.resetTestingModule();
+
+    // A coach's space, said so or left unsaid, never names them.
+    for (const house of [false, undefined]) {
+      const other = await open(house);
+      expect(terms(other.sheet)).not.toContain('Says they’ve paid');
+      expect(terms(other.sheet)).not.toContain('Asked for a plan');
+      expect(squash(other.sheet.textContent)).not.toContain('Whish');
+      document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+      TestBed.resetTestingModule();
+    }
   });
 
   it('explains the plan’s pills, the 14-day boundary on one side, and the strip’s marks', async () => {

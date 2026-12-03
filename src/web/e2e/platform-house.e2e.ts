@@ -39,7 +39,9 @@ type Setting =
   | 'WhishNumber'
   | 'MaxPlaces'
   | 'RoutinesOnFree'
-  | 'OwnExercisesPerTrainee';
+  | 'OwnExercisesPerTrainee'
+  | 'ContactWhatsApp'
+  | 'ContactWhatsAppHours';
 
 /** A Whish number in the one form the server keeps (CLI-023): each run of spaces one, none after the +. */
 function whishForm(value: string | null): string | null {
@@ -197,8 +199,14 @@ class HouseRecord {
     }
     const saved: SettingView = {
       ...row,
-      // The server keeps the Whish number in its one form, and answers with it.
-      value: row.setting === 'WhishNumber' ? whishForm(body.value) : body.value,
+      // The server keeps the Whish number in its one form, and the WhatsApp number with every space dropped
+      // (the trainee fix plan's CX02a), and answers with it.
+      value:
+        row.setting === 'WhishNumber'
+          ? whishForm(body.value)
+          : row.setting === 'ContactWhatsApp'
+            ? (body.value?.replace(/\s+/g, '') ?? null)
+            : body.value,
       version: row.version + 1,
       changedAtUtc: NOW,
       changedByUserId: ADMIN.id,
@@ -547,7 +555,8 @@ test('emptying a setting sends no value, and the toast says sign-up is closed', 
 /**
  * Every setting the house has since notes plan N9c5a: sign-up's two, Free's window, the house's storage, its
  * Whish number for plans, never set yet, so asks for a paid plan are closed, Max's places and Free's routines
- * (T10a), last as the server lists them, never set either, so Max is closed and routines are switched off.
+ * (T10a), never set either, so Max is closed and routines are switched off, exercises of one's own (T11a), and
+ * the WhatsApp number and its hours (the trainee fix plan's CX02a), last as the server lists them, never set.
  */
 function allSettings(): SettingView[] {
   return [
@@ -593,9 +602,26 @@ function allSettings(): SettingView[] {
       changedByUserId: null,
       changedByName: null,
     },
-    // The trainee fix plan's T11a: exercises of one's own, last, never set, so they are switched off.
+    // The trainee fix plan's T11a: exercises of one's own, never set, so they are switched off.
     {
       setting: 'OwnExercisesPerTrainee',
+      value: null,
+      version: 0,
+      changedAtUtc: null,
+      changedByUserId: null,
+      changedByName: null,
+    },
+    // The trainee fix plan's CX02a: the WhatsApp number and its hours, last, never set, so trainees see none.
+    {
+      setting: 'ContactWhatsApp',
+      value: null,
+      version: 0,
+      changedAtUtc: null,
+      changedByUserId: null,
+      changedByName: null,
+    },
+    {
+      setting: 'ContactWhatsAppHours',
       value: null,
       version: 0,
       changedAtUtc: null,
@@ -787,19 +813,27 @@ for (const [width, dark] of [
     });
     const max = settingRow(page, 'MaxPlaces');
     const value = max.locator('[data-value]');
-    // Just before Free's routines (T10a) and exercises of one's own (T11a), as the server lists it, and never
-    // named for this week's sign-up places.
-    await expect(page.locator('[data-settings] li[data-setting]').nth(-3)).toHaveAttribute(
+    // Just before Free's routines (T10a), exercises of one's own (T11a) and the WhatsApp number and its hours
+    // (CX02a), as the server lists it, and never named for this week's sign-up places.
+    await expect(page.locator('[data-settings] li[data-setting]').nth(-5)).toHaveAttribute(
       'data-setting',
       'MaxPlaces',
     );
-    await expect(page.locator('[data-settings] li[data-setting]').nth(-2)).toHaveAttribute(
+    await expect(page.locator('[data-settings] li[data-setting]').nth(-4)).toHaveAttribute(
       'data-setting',
       'RoutinesOnFree',
     );
-    await expect(page.locator('[data-settings] li[data-setting]').last()).toHaveAttribute(
+    await expect(page.locator('[data-settings] li[data-setting]').nth(-3)).toHaveAttribute(
       'data-setting',
       'OwnExercisesPerTrainee',
+    );
+    await expect(page.locator('[data-settings] li[data-setting]').nth(-2)).toHaveAttribute(
+      'data-setting',
+      'ContactWhatsApp',
+    );
+    await expect(page.locator('[data-settings] li[data-setting]').last()).toHaveAttribute(
+      'data-setting',
+      'ContactWhatsAppHours',
     );
     await expect(max.locator('strong')).toHaveText(MAX_LABEL);
     await expect(value).toHaveText('Empty');
@@ -1044,6 +1078,129 @@ test('exercises of one’s own and its sheet reflow at 200% text on a phone (T11
   await expectNoHorizontalOverflow(page);
   await page.screenshot({ path: test.info().outputPath('t11b-house-own-sheet-200.png') });
 });
+
+// The trainee fix plan's CX02b (D11): how a trainee waiting on money or holding a paid plan reaches TB Gym.
+const WHATSAPP_LABEL = 'WhatsApp number for trainees';
+const WHATSAPP_CHANGE = 'Change the WhatsApp number for trainees';
+const WHATSAPP_HELP =
+  'The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none.';
+const WHATSAPP_REASON =
+  'Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows trainees none.';
+const HOURS_LABEL = 'WhatsApp hours';
+const HOURS_CHANGE = 'Change the WhatsApp hours';
+const HOURS_HELP =
+  'When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.';
+const whatsAppSheet = (page: Page) =>
+  page.getByRole('dialog', { name: WHATSAPP_CHANGE, exact: true });
+const hoursSheet = (page: Page) => page.getByRole('dialog', { name: HOURS_CHANGE, exact: true });
+
+for (const width of [390, 1440]) {
+  test(`the WhatsApp number and its hours at ${width}px are set in their sheets, the number in international form, and emptied with what trainees then see (CX02b)`, async ({
+    page,
+  }) => {
+    const record = await openHouse(page, width, {
+      record: new HouseRecord({ settings: allSettings() }),
+    });
+    const whatsApp = settingRow(page, 'ContactWhatsApp');
+    const hours = settingRow(page, 'ContactWhatsAppHours');
+    const number = whatsApp.locator('[data-value]');
+    const when = hours.locator('[data-value]');
+    await expect(whatsApp.locator('strong')).toHaveText(WHATSAPP_LABEL);
+    await expect(hours.locator('strong')).toHaveText(HOURS_LABEL);
+    await expect(number).toHaveText('Empty');
+    await expect(when).toHaveText('Empty');
+    await expect(whatsApp.locator('[data-changed]')).toHaveText('Never set');
+    await expect(hours.locator('[data-changed]')).toHaveText('Never set');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+
+    // The number: a phone's number pad, read left to right, with room for the spaces the server drops.
+    await whatsApp.getByRole('button', { name: WHATSAPP_CHANGE }).click();
+    const sheet = whatsAppSheet(page);
+    const numberBox = sheet.getByLabel(WHATSAPP_LABEL);
+    await expect(sheet.locator('[data-in-force]')).toHaveText('In force now: Empty · Never set');
+    await expect(sheet).toContainText(WHATSAPP_HELP);
+    await expect(numberBox).toHaveAttribute('type', 'text');
+    await expect(numberBox).toHaveAttribute('inputmode', 'tel');
+    await expect(numberBox).toHaveAttribute('dir', 'ltr');
+    await expect(numberBox).toHaveAttribute('maxlength', '24');
+
+    // With no +, it is not in international form: the sheet says so under the box and sends nothing.
+    await numberBox.fill('96170123456');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(sheet.getByText(WHATSAPP_REASON)).toBeVisible();
+    await expect(numberBox).toHaveAttribute('aria-invalid', 'true');
+    await expect(numberBox).toBeFocused();
+    expect(record.puts).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+
+    await numberBox.fill('+961 70 123 456');
+    await expect(sheet.getByText(WHATSAPP_REASON)).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('WhatsApp number for trainees is now +96170123456.')).toBeVisible();
+    await expect(number).toHaveText('+96170123456');
+    await expect(number).toHaveAttribute('dir', 'ltr');
+    await expect(number).toHaveAttribute('translate', 'no');
+    await expect(whatsApp.locator('[data-changed]')).toHaveText(
+      'Changed by Ziad Matar on Thu 12 Nov',
+    );
+
+    // The hours: a keyboard of letters, one line read the way it is typed.
+    await hours.getByRole('button', { name: HOURS_CHANGE }).click();
+    const hoursBox = hoursSheet(page).getByLabel(HOURS_LABEL);
+    await expect(hoursSheet(page)).toContainText(HOURS_HELP);
+    await expect(hoursBox).toHaveAttribute('type', 'text');
+    await expect(hoursBox).toHaveAttribute('inputmode', 'text');
+    await expect(hoursBox).toHaveAttribute('dir', 'auto');
+    await expect(hoursBox).toHaveAttribute('maxlength', '80');
+    await hoursBox.fill('Mon to Sat, 9:00 to 18:00');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await hoursSheet(page).getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('WhatsApp hours is now Mon to Sat, 9:00 to 18:00.')).toBeVisible();
+    await expect(when).toHaveText('Mon to Sat, 9:00 to 18:00');
+    await expect(when).toHaveAttribute('dir', 'auto');
+    await expect(when).not.toHaveAttribute('translate');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+
+    // Emptied, each says what trainees then see.
+    await hours.getByRole('button', { name: HOURS_CHANGE }).click();
+    await hoursSheet(page).getByLabel(HOURS_LABEL).fill('');
+    await hoursSheet(page).getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByText('WhatsApp hours is now empty, so trainees see the number alone.'),
+    ).toBeVisible();
+    await expect(when).toHaveText('Empty');
+    await expect(when).not.toHaveAttribute('dir');
+
+    await whatsApp.getByRole('button', { name: WHATSAPP_CHANGE }).click();
+    await expect(whatsAppSheet(page).getByLabel(WHATSAPP_LABEL)).toHaveValue('+96170123456');
+    await whatsAppSheet(page).getByLabel(WHATSAPP_LABEL).fill('');
+    await whatsAppSheet(page).getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByText(
+        'WhatsApp number for trainees is now empty, so trainees see no WhatsApp number.',
+      ),
+    ).toBeVisible();
+    await expect(number).toHaveText('Empty');
+    await expect(number).not.toHaveAttribute('dir');
+    expect(record.puts).toEqual([
+      { setting: 'ContactWhatsApp', body: { value: '+961 70 123 456', expectedVersion: 0 } },
+      {
+        setting: 'ContactWhatsAppHours',
+        body: { value: 'Mon to Sat, 9:00 to 18:00', expectedVersion: 0 },
+      },
+      { setting: 'ContactWhatsAppHours', body: { value: null, expectedVersion: 1 } },
+      { setting: 'ContactWhatsApp', body: { value: null, expectedVersion: 1 } },
+    ]);
+  });
+}
 
 test('Platform billing’s House link opens the page, and its own link leads back', async ({
   page,

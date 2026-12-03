@@ -11,6 +11,7 @@ import type {
 import type { StatusPillTone } from '../../ui/status-pill';
 import {
   ago,
+  askedAge,
   overdueDetail,
   weightsDetail,
   weightsToApplyLine,
@@ -314,7 +315,31 @@ function needRow(item: CoachAttentionItemView, today: string, context: ProfileCo
           queryParams: { action: 'weights' },
         },
       };
+    case 'PlanAskMoneySent':
+      // The house's money asks (D14): any staff member books it, whoever the trainee's record names (CLI-013).
+      return {
+        ...base,
+        tone: 'renew',
+        tag: $localize`Payment`,
+        heading: $localize`${name}:name: says they’ve paid`,
+        detail: $localize`Said ${since}:ago: · asked ${askedAge(item.date, today)}:age:`,
+        action: askAction($localize`Book plan`, page, item.subjectId),
+      };
+    case 'PlanAskWaiting':
+      return {
+        ...base,
+        tone: 'renew',
+        tag: $localize`Plan ask`,
+        heading: $localize`${name}:name: asked for a plan`,
+        detail: $localize`Asked ${askedAge(item.date, today)}:age: · no money said sent yet`,
+        action: askAction($localize`Open ask`, page, item.subjectId),
+      };
   }
+}
+
+/** Service & access at the ask (D14): the booking sheet once the money was said sent, else the ask itself. */
+function askAction(label: string, page: string, askId: string | null): PageAction {
+  return { label, link: `${page}/service`, queryParams: askId ? { ask: askId } : null };
 }
 
 /**

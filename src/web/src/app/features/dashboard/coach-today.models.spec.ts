@@ -5,13 +5,16 @@ import {
   COACH_NOW,
   COACH_TODAY,
   coachMonth,
+  coachClient,
   coachOwnTodayView,
+  coachTodayHouseView,
   coachTodayView,
   coachTodayWaitingView,
   DANA,
   ELIE,
   HADI_BUSINESS,
   LEA_ID,
+  LINA,
   MAYA,
   MAYA_BUSINESS,
   OWNER_ID,
@@ -26,9 +29,11 @@ import {
   activeClients,
   activityRow,
   ago,
+  askedAge,
   attentionRow,
   attentionTarget,
   daysBetween,
+  isPlanAsk,
   mapCoachToday,
   moneyLine,
   partOfDay,
@@ -324,7 +329,7 @@ describe('Coach Today view model', () => {
 
   it('phrases each kind in coach words, with the action that answers it', () => {
     const rows = mapCoachToday(coachTodayView(), context).attention;
-    const read = rows.map((row) => [
+    const readRow = (row: (typeof rows)[number]) => [
       row.heading,
       row.detail,
       row.tag,
@@ -332,7 +337,8 @@ describe('Coach Today view model', () => {
       row.action.label,
       row.action.link,
       row.action.queryParams,
-    ]);
+    ];
+    const read = rows.map(readRow);
 
     expect(read).toEqual([
       // Lea coaches Maya: the check-in is withheld, so the owner reads who reviews it and opens her page (N9d2).
@@ -403,6 +409,46 @@ describe('Coach Today view model', () => {
     expect(rows[1].action.forWhom).toBe('for Sara Mansour');
     expect(rows[0].action.forWhom).toBe('Maya Fakhoury');
     expect(rows[0].initials).toBe('MF');
+
+    // The house's money asks (D14): money said sent two hours ago leads, an ask with none said sent follows the
+    // renewal request; both open Service & access at the ask, in the renewal's tone.
+    const house = mapCoachToday(coachTodayHouseView(), context).attention;
+    expect(house.map((row) => row.kind)).toEqual([
+      'PlanAskMoneySent',
+      'CheckInToReview',
+      'UnreadMessages',
+      'RenewalRequested',
+      'PlanAskWaiting',
+      'PlanEndingSoon',
+      'WeekNotShared',
+      'MissedSessions',
+      'NoProgram',
+    ]);
+    expect([readRow(house[0]), readRow(house[4])]).toEqual([
+      [
+        'Lina Saab says they’ve paid',
+        'Said 2 hours ago · asked yesterday',
+        'Payment',
+        'renew',
+        'Book plan',
+        '/clients/c-lina/service',
+        { ask: 'ask-lina' },
+      ],
+      [
+        'Karl Daou asked for a plan',
+        'Asked 3 days ago · no money said sent yet',
+        'Plan ask',
+        'renew',
+        'Open ask',
+        '/clients/c-karl/service',
+        { ask: 'ask-karl' },
+      ],
+    ]);
+    expect([house[0].action.forWhom, house[0].initials, house[0].key]).toEqual([
+      'for Lina Saab',
+      'LS',
+      'PlanAskMoneySent:c-lina',
+    ]);
   });
 
   it("names the coach only on a team member's client", () => {
@@ -619,13 +665,15 @@ describe('Coach Today view model', () => {
       CheckInOverdue: { count: 1, date: '2026-09-28', canMessage: true },
       NoProgram: { date: '2026-03-01', subjectId: 'block-ended' },
       WeightsToApply: { count: 3, stepUps: 3, date: '2026-10-02' },
+      PlanAskMoneySent: { since: COACH_NOW, date: COACH_TODAY, subjectId: 'ask-1' },
+      PlanAskWaiting: { since: COACH_NOW, date: COACH_TODAY, subjectId: 'ask-1' },
     } satisfies Record<CoachAttentionKind, Parameters<typeof attentionItem>[2]>;
     const rows = (Object.keys(every) as CoachAttentionKind[]).map((kind) =>
       attentionRow(attentionItem(kind, SARA, every[kind]), COACH_TODAY, context),
     );
     const words = rows.flatMap((row) => [row.heading, row.detail, row.tag, row.action.label]);
 
-    expect(rows).toHaveLength(11);
+    expect(rows).toHaveLength(13);
     expect(words.filter((text) => /suggest|review maxes|\bmax(es)?\b/i.test(text))).toEqual([]);
     expect(rows.filter((row) => row.action.queryParams?.['action'] === 'maxes')).toEqual([]);
   });
@@ -728,6 +776,8 @@ describe('Coach Today view model', () => {
       target('NoProgram'),
       target('NoPlan'),
       target('WeightsToApply', { count: 2, stepUps: 2 }),
+      target('PlanAskMoneySent', { subjectId: 'ask-1' }),
+      target('PlanAskWaiting', { subjectId: 'ask-2' }),
     ]).toEqual([
       { link: `${page}/checkins/a-1`, queryParams: null },
       { link: `${page}/checkins`, queryParams: null },
@@ -742,6 +792,9 @@ describe('Coach Today view model', () => {
       { link: `${page}/training`, queryParams: { action: 'assign' } },
       { link: `${page}/service`, queryParams: { action: 'start' } },
       { link: `${page}/training`, queryParams: { action: 'weights' } },
+      // The house's money asks (D14): Service & access at the ask, which opens the booking sheet or the ask itself.
+      { link: `${page}/service`, queryParams: { ask: 'ask-1' } },
+      { link: `${page}/service`, queryParams: { ask: 'ask-2' } },
     ]);
   });
 
@@ -962,6 +1015,121 @@ describe('Coach Today view model', () => {
       );
       // A coach has no team rows, so nothing to add up.
       expect(thisMonth(coachMonth({ coaches: null }), 5, 'en-US').noCoach).toBeNull();
+    });
+  });
+
+  describe('the house’s money asks (D14, Coach attention v10)', () => {
+    const ask = (
+      kind: 'PlanAskMoneySent' | 'PlanAskWaiting' | 'NoPlan',
+      client = LINA,
+      fields: Parameters<typeof attentionItem>[2] = {},
+    ) =>
+      attentionRow(
+        attentionItem(kind, client, {
+          since: '2026-10-01T10:00:00Z',
+          date: '2026-09-30',
+          subjectId: 'ask-lina',
+          ...fields,
+        }),
+        COACH_TODAY,
+        context,
+      );
+
+    it('never says a trainee nobody coaches waits for a coach, nor withholds the ask, where No plan still waits', () => {
+      // A trainee arrives as a client waiting for a coach would (no coach, mayCoach false), but is never on the
+      // waiting list (CLI-026), and neither kind is private: the Owner books a trainee's plan (CLI-013).
+      for (const kind of ['PlanAskMoneySent', 'PlanAskWaiting'] as const) {
+        const row = ask(kind);
+        expect([row.waiting, row.withheld, row.coach, row.action.link]).toEqual([
+          false,
+          false,
+          null,
+          '/clients/c-lina/service',
+        ]);
+        expect(row.action.queryParams).toEqual({ ask: 'ask-lina' });
+      }
+      // The same client shape on a No plan row still waits for a coach: the kind decides, not the client.
+      expect(ask('NoPlan', LINA, { subjectId: null }).waiting).toBe(true);
+      expect(ask('NoPlan', DANA, { date: COACH_TODAY, subjectId: null }).waiting).toBe(true);
+    });
+
+    it('names no coach on a trainee’s money row, whoever the record names, and still opens the ask itself', () => {
+      const coached = coachClient(
+        'c-lina',
+        'Lina',
+        'Saab',
+        { id: LEA_ID, name: 'Lea Khoury' },
+        false,
+      );
+      const row = ask('PlanAskMoneySent', coached);
+
+      expect([row.coach, row.waiting, row.withheld, row.action.label]).toEqual([
+        null,
+        false,
+        false,
+        'Book plan',
+      ]);
+      expect(
+        attentionTarget(attentionItem('PlanAskWaiting', MAYA_BUSINESS, { subjectId: 'ask-2' })),
+      ).toEqual({
+        link: '/clients/c-maya/service',
+        queryParams: { ask: 'ask-2' },
+      });
+      expect(
+        attentionTarget(attentionItem('PlanAskWaiting', ZIAD, { subjectId: 'ask-3' })),
+      ).toEqual({
+        link: '/clients/c-ziad/service',
+        queryParams: { ask: 'ask-3' },
+      });
+    });
+
+    it('opens Service & access with no ask to open when the item names none', () => {
+      expect(attentionTarget(attentionItem('PlanAskMoneySent', LINA))).toEqual({
+        link: '/clients/c-lina/service',
+        queryParams: null,
+      });
+    });
+
+    it('says how long ago the trainee asked, in the house’s days against the view’s today', () => {
+      expect([
+        askedAge(COACH_TODAY, COACH_TODAY),
+        askedAge('2026-09-30', COACH_TODAY),
+        askedAge('2026-09-28', COACH_TODAY),
+        askedAge('2026-09-01', COACH_TODAY),
+      ]).toEqual(['today', 'yesterday', '3 days ago', '30 days ago']);
+      // A day past the view's today (the house's calendar ahead of the read) is still today, never "in 1 day".
+      expect(askedAge('2026-10-02', COACH_TODAY)).toBe('today');
+      expect(askedAge(null, COACH_TODAY)).toBe('');
+      expect([
+        ask('PlanAskMoneySent', LINA, { since: '2026-10-01T11:55:00Z', date: COACH_TODAY }).detail,
+        ask('PlanAskWaiting', LINA, { date: '2026-09-21' }).detail,
+      ]).toEqual([
+        'Said 5 minutes ago · asked today',
+        'Asked 10 days ago · no money said sent yet',
+      ]);
+    });
+
+    it('counts each trainee with an ask once in Needs you', () => {
+      expect(mapCoachToday(coachTodayHouseView(), context).needsCount).toBe(9);
+      const asksAlone = coachTodayHouseView({
+        attention: coachTodayHouseView().attention.filter((item) => isPlanAsk(item.kind)),
+      });
+      expect(mapCoachToday(asksAlone, context).needsCount).toBe(2);
+    });
+
+    it('tells the two kinds apart from every other', () => {
+      expect(
+        (
+          [
+            'PlanAskMoneySent',
+            'PlanAskWaiting',
+            'NoPlan',
+            'RenewalRequested',
+            'PlanEndingSoon',
+            'CheckInToReview',
+          ] as const
+        ).map(isPlanAsk),
+      ).toEqual([true, true, false, false, false, false]);
     });
   });
 

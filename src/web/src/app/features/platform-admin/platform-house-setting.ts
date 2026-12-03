@@ -27,7 +27,7 @@ import {
   type HouseSettingRow,
   type HouseWorkspace,
   settingValueText,
-  whishNumberForm,
+  textSettingForm,
 } from './platform-house.models';
 import { focusFirstProblem, SHEET_STYLES } from './platform-sheets';
 
@@ -70,10 +70,15 @@ export class PlatformHouseSetting {
     const words = this.words();
     return words.kind === 'number' ? words : null;
   });
-  /** The longest Whish number the server keeps, as its box's own limit; null for a number setting. */
+  /** The longest text the server keeps, as its box's own limit; null for a number setting. */
   protected readonly maxLength = computed(() => {
     const words = this.words();
     return words.kind === 'text' ? words.maxLength : null;
+  });
+  /** Words, such as the WhatsApp hours, rather than a number of digits: a keyboard of letters, read either way. */
+  protected readonly isLine = computed(() => {
+    const words = this.words();
+    return words.kind === 'text' && words.form === 'line';
   });
   protected readonly typed = linkedSignal(() => this.start().value ?? '');
   /** The box holds something the browser cannot read as a number: it is marked, never sent as empty. */
@@ -95,7 +100,7 @@ export class PlatformHouseSetting {
     const typed = this.typed().trim();
     if (this.unreadable()) return [words.reason];
     if (typed === '') return [];
-    if (words.kind === 'text') return whishNumberForm(typed) === null ? [words.reason] : [];
+    if (words.kind === 'text') return textSettingForm(words, typed) === null ? [words.reason] : [];
     const number = Number(typed);
     return /^\d+$/.test(typed) && number >= words.min && number <= words.max ? [] : [words.reason];
   });

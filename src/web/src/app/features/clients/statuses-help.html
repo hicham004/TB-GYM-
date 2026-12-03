@@ -38,6 +38,16 @@
       up show only for clients you coach.
     </p>
     <dl class="defs">
+      @if (house()) {
+        <div>
+          <dt><app-tag i18n>Says they’ve paid</app-tag></dt>
+          <dd i18n>
+            They asked for a plan and told TB Gym they sent the money. Check TB Gym’s Whish account,
+            then book the plan from their ask. It clears once the plan is booked or the ask is
+            closed.
+          </dd>
+        </div>
+      }
       <div>
         <dt><app-tag i18n>Check-ins to review</app-tag></dt>
         <dd i18n>They sent a check-in you haven’t reviewed. It clears once you review it.</dd>
@@ -62,6 +72,16 @@
           They joined in the last 14 days and have no plan at all. It clears once you start one.
         </dd>
       </div>
+      @if (house()) {
+        <div>
+          <dt><app-tag i18n>Asked for a plan</app-tag></dt>
+          <dd i18n>
+            They asked for a plan and haven’t said they sent the money yet. It doesn’t count as
+            needing attention. Once they say they’ve paid, it reads Says they’ve paid; it clears
+            once the ask is booked or closed.
+          </dd>
+        </div>
+      }
       <div>
         <dt><app-tag i18n>Week not shared</app-tag></dt>
         <dd i18n>

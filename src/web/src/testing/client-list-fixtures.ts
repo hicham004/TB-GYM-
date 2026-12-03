@@ -48,6 +48,56 @@ export function waitingClient(id: string, firstName: string, lastName: string): 
   };
 }
 
+/**
+ * Trainees of TB Gym's own space with an ask for a plan open (CX02b, D14), as the house's staff read them: nobody
+ * coaches them. Lina asked yesterday and said two hours ago that she sent the money; Fadi asked today and has said
+ * nothing of money yet.
+ */
+export const LINA = waitingClient('c-lina', 'Lina', 'Saleh');
+export const FADI = waitingClient('c-fadi', 'Fadi', 'Nader');
+
+/**
+ * A trainee's row with their open ask, as the server sends it (Coach attention v10): the item's `since` is when the
+ * money was said sent, else when they asked, its `date` the house day they asked, its subject the ask. Money said
+ * sent makes the trainee Needs attention; an ask still waiting for it does not.
+ */
+export function planAskRow(
+  client: CoachClientRef,
+  kind: 'PlanAskMoneySent' | 'PlanAskWaiting',
+  ask: { id: string; since: string; date: string },
+  fields: Partial<Omit<ClientOverviewRow, 'client'>> = {},
+): ClientOverviewRow {
+  return overviewRow(client, {
+    status: kind === 'PlanAskMoneySent' ? 'NeedsAttention' : 'NoActivePlan',
+    planState: 'None',
+    planEndsOn: null,
+    plan: null,
+    recentSessions: null,
+    attention: [kind],
+    attentionItems: [
+      attentionItem(kind, client, { since: ask.since, date: ask.date, subjectId: ask.id }),
+    ],
+    ...fields,
+  });
+}
+
+/** Lina's ask, money said sent, and Fadi's, still waiting for it. */
+export const LINAS_ASK = { id: 'ask-lina', since: '2026-10-01T10:00:00Z', date: '2026-09-30' };
+export const FADIS_ASK = { id: 'ask-fadi', since: '2026-10-01T08:30:00Z', date: COACH_TODAY };
+
+/** The house's list: the twelve clients, then Lina and Fadi with their asks open. */
+export function houseListView(): ClientOverviewView {
+  const view = clientListView();
+  return {
+    ...view,
+    clients: [
+      ...view.clients,
+      planAskRow(LINA, 'PlanAskMoneySent', LINAS_ASK),
+      planAskRow(FADI, 'PlanAskWaiting', FADIS_ASK),
+    ],
+  };
+}
+
 /** Every feature, in the order the plans list them. */
 export const ALL_FEATURES: CoachingFeature[] = ['Training', 'Nutrition', 'CheckIns', 'Messaging'];
 

@@ -785,6 +785,46 @@ export function houseWithEverySetting(): HouseAdminView {
   };
 }
 
+/** The WhatsApp number trainees see (the trainee fix plan's CX02a, D11) as the server keeps it; made up. */
+export const HOUSE_WHATSAPP_NUMBER = '+96170123456';
+
+/** When TB Gym answers on WhatsApp, one line as the admin typed it (CX02a). */
+export const HOUSE_WHATSAPP_HOURS = 'Mon to Sat, 9:00 to 18:00';
+
+/**
+ * The house with all ten settings in the server's order (the trainee fix plan's CX02a): every setting above,
+ * Max's places, Free's routines and exercises of one's own never set, then the WhatsApp number and its hours,
+ * each set by Samir Aoun on Thu 12 Nov, or never set when given as null.
+ */
+export function houseWithContact(
+  number: string | null = HOUSE_WHATSAPP_NUMBER,
+  hours: string | null = HOUSE_WHATSAPP_HOURS,
+): HouseAdminView {
+  const house = houseWithEverySetting();
+  const neverSet = {
+    value: null,
+    version: 0,
+    changedAtUtc: null,
+    changedByUserId: null,
+    changedByName: null,
+  };
+  const contact = (setting: HouseSettingView['setting'], value: string | null): HouseSettingView =>
+    value === null
+      ? houseSetting({ setting, ...neverSet })
+      : houseSetting({ setting, value, version: 1, changedAtUtc: '2026-11-12T08:00:00Z' });
+  return {
+    ...house,
+    settings: [
+      ...house.settings,
+      houseSetting({ setting: 'MaxPlaces', ...neverSet }),
+      houseSetting({ setting: 'RoutinesOnFree', ...neverSet }),
+      houseSetting({ setting: 'OwnExercisesPerTrainee', ...neverSet }),
+      contact('ContactWhatsApp', number),
+      contact('ContactWhatsAppHours', hours),
+    ],
+  };
+}
+
 /** The house before anyone filled its settings: each empty at version 0, so sign-up is closed. */
 export function emptyHouse(): HouseAdminView {
   const house = houseAdmin();

@@ -17,14 +17,15 @@
         (blur)="attempt.touch('value')"
       />
     } @else {
-      <!-- The Whish number: digits and spaces with an optional +, read left to right in every language. -->
+      <!-- A number to reach (the Whish and WhatsApp numbers): digits and spaces with a +, read left to right in
+           every language. Words, such as the WhatsApp hours: a keyboard of letters, read the way they are typed. -->
       <input
         appControl
         name="value"
         type="text"
-        inputmode="tel"
+        [attr.inputmode]="isLine() ? 'text' : 'tel'"
         autocomplete="off"
-        dir="ltr"
+        [attr.dir]="isLine() ? 'auto' : 'ltr'"
         [attr.maxlength]="maxLength()"
         [value]="typed()"
         (input)="setTyped($any($event.target))"

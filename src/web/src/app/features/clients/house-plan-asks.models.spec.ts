@@ -11,6 +11,7 @@ import {
 import { maxAsk } from '../../../testing/max-staff-fixtures';
 import {
   amountInput,
+  askArrival,
   askedPlan,
   askEnded,
   askPill,
@@ -92,6 +93,17 @@ describe('a house trainee’s asks for a plan (SUB-020)', () => {
       [false, { label: 'Booked', tone: 'success' }],
       [false, { label: 'Closed', tone: 'neutral' }],
     ]);
+  });
+
+  it('books an ask whose money was said sent on arrival from Needs you, and reaches any other (D14)', () => {
+    expect(
+      (['MoneySent', 'Asked', 'Booked', 'Closed'] as const).map((state) => askArrival({ state })),
+    ).toEqual(['book', 'focus', 'focus', 'focus']);
+    // A Max ask said sent books too; one no longer listed is reached by the asks' heading.
+    expect(askArrival(toHousePlanAsk(maxAsk({ state: 'MoneySent', placeInLine: null })))).toBe(
+      'book',
+    );
+    expect(askArrival(null)).toBe('focus');
   });
 
   it('says a Max ask waits for a place while none is open for it, and for the money once one is', () => {

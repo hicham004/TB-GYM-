@@ -111,7 +111,8 @@
           <div class="panel-body">
             <ul class="rows asks">
               @for (ask of askRows(); track ask.id) {
-                <li class="ask">
+                <!-- Reached from Needs you (`?ask=`, D14): focus lands on the ask itself. -->
+                <li class="ask" [attr.data-ask]="ask.id" tabindex="-1">
                   <div class="ask-head">
                     <span class="row-main">
                       <span class="row-name" dir="auto">{{ ask.name }}</span>

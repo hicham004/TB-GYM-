@@ -123,6 +123,12 @@ export function noticeAbout(kind: CommercialNotificationKind): string {
       return $localize`A new coach for a client`;
     case 'TraineeStaffChanged':
       return $localize`A change of who sees a trainee’s training`;
+    case 'HousePlanBooked':
+      return $localize`A plan booked from an ask`;
+    case 'HousePlanAskClosed':
+      return $localize`An ask for a plan closed`;
+    case 'HousePlanCancelled':
+      return $localize`A plan cancelled`;
     default:
       return $localize`A notice`;
   }
@@ -147,6 +153,9 @@ export function noticeAudience(kind: CommercialNotificationKind): string | null 
     case 'CoachWorkoutNote':
     case 'CoachAssigned':
     case 'TraineeStaffChanged':
+    case 'HousePlanBooked':
+    case 'HousePlanAskClosed':
+    case 'HousePlanCancelled':
       return $localize`For a client`;
     case 'CoachResigned':
       return $localize`For you`;
