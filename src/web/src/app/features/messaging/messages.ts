@@ -13,20 +13,30 @@ import {
   LOCALE_ID,
   signal,
   TemplateRef,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
+import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, featureAccessReason } from '../../core/api/api-error';
 import type { FeatureAccessReason } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
-import { FormAttempt } from '../../core/forms/form-attempt';
 import {
-  clientMessagingDenialMessage,
+  type ClientVoice,
+  ClientSelfStore,
+  voiceOf,
+} from '../../core/client-self/client-self.store';
+import {
+  maxFeatureHeading,
+  maxFeatureLine,
   ownMessagingDenialMessage,
-} from '../../core/i18n/display-labels';
+  showsMaxCard,
+} from '../../core/client-self/closed-words';
+import { FormAttempt } from '../../core/forms/form-attempt';
+import { clientMessagingDenialMessage } from '../../core/i18n/display-labels';
 import { MessageUnreadStore } from '../../core/messaging/message-unread.store';
 import {
   MessagingRealtimeService,
@@ -146,6 +156,8 @@ export class Messages {
   private readonly auth = inject(AuthStore);
   private readonly tenants = inject(TenantStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
+  private readonly self = inject(ClientSelfStore);
+  private readonly access = inject(ClientAccessStore);
   private readonly unreadStore = inject(MessageUnreadStore);
   private readonly realtime = inject(MessagingRealtimeService);
   private readonly conversationLaunch = inject(ConversationLaunch);
@@ -334,13 +346,34 @@ export class Messages {
   /** The conversation list has answered once in this workspace. */
   private readonly listAnswered = signal(false);
   /**
+   * Who reads a client's Messages (T3b, CX03b), asked once in each space and role; staff are never asked. Until it
+   * answers, closed words are held back, and so is a client's empty list.
+   */
+  private readonly voice = signal<ClientVoice>('unknown');
+  private readonly voiceAnswered = signal(false);
+  private voiceContext: string | null = null;
+  /** A client's empty list waits for who reads it and their plan's answer, so its words never change under them. */
+  private readonly emptyWordsKnown = computed(() => {
+    if (!this.forClient()) return true;
+    const access = this.access.status();
+    return this.voiceAnswered() && (access === 'loaded' || access === 'failed');
+  });
+  /**
    * The screen's layout: a client's starts as that one thread while the list is read, as it is for
    * nearly every client, so the thread does not jump into place when the list answers (audit UIQ-5).
    */
   protected readonly singleLayout = computed(
     () =>
       this.singleThread() ||
-      (this.forClient() && !this.listAnswered() && this.conversations().length === 0),
+      (this.forClient() &&
+        this.conversations().length === 0 &&
+        (!this.listAnswered() || !this.emptyWordsKnown())),
+  );
+  /** A trainee whose plan (Free or Pro) holds no Messages reads what Max holds on the empty list (CX03b). */
+  private readonly messagesWithMax = computed(
+    () =>
+      this.forClient() &&
+      showsMaxCard(this.voice(), this.access.decision('Messaging')?.reason ?? null),
   );
 
   protected readonly timeline = computed(() =>
@@ -353,15 +386,33 @@ export class Messages {
     return state === 'reconnecting' || state === 'offline';
   });
 
-  protected readonly emptyHeading = computed(() =>
-    this.forClient() ? $localize`No messages yet` : $localize`No conversations yet`,
-  );
+  /**
+   * A trainee has no coach to start a conversation (CX03b): Messages closed for another reason than their plan say
+   * why on the empty list, and an open or unknown answer names no coach.
+   */
+  private readonly traineeClosedReason = computed(() => {
+    if (!this.forClient() || this.voice() !== 'trainee' || this.messagesWithMax()) return null;
+    const decision = this.access.decision('Messaging');
+    return decision && !decision.isAllowed ? decision.reason : null;
+  });
 
-  protected readonly emptyDescription = computed(() =>
-    this.forClient()
+  protected readonly emptyHeading = computed(() => {
+    if (this.messagesWithMax()) return maxFeatureHeading('Messaging');
+    if (this.traineeClosedReason() !== null) return $localize`Messages are closed`;
+    return this.forClient() ? $localize`No messages yet` : $localize`No conversations yet`;
+  });
+
+  protected readonly emptyDescription = computed(() => {
+    if (this.messagesWithMax()) return maxFeatureLine();
+    const closed = this.traineeClosedReason();
+    if (closed !== null) return ownMessagingDenialMessage(closed, 'trainee');
+    if (this.forClient() && this.voice() === 'trainee') {
+      return $localize`:A trainee's empty Messages list; they have no coach:Your messages show here.`;
+    }
+    return this.forClient()
       ? $localize`Your coach starts the conversation. When they write, you can reply here.`
-      : $localize`Open a client and choose Message to start a conversation.`,
-  );
+      : $localize`Open a client and choose Message to start a conversation.`;
+  });
 
   /** What the list is asked for. A client has one or two threads and no filters. */
   private readonly query = computed<InboxQuery>(() =>
@@ -456,6 +507,21 @@ export class Messages {
       if (key !== null) {
         void this.loadConversations(generation);
       }
+    });
+    // Who reads, for a client only: keyed on the role too, since a person can be staff in one space and a client in
+    // another under the same key's shape.
+    effect(() => {
+      this.scope.epoch();
+      const key = this.contextKey();
+      const client = this.forClient();
+      const voiceKey = key === null ? null : `${key}|${client ? 'client' : 'staff'}`;
+      if (voiceKey === this.voiceContext) return;
+      this.voiceContext = voiceKey;
+      untracked(() => {
+        this.voice.set('unknown');
+        this.voiceAnswered.set(!client);
+        if (client && key !== null) void this.readVoice();
+      });
     });
 
     // A compact invalidation means something changed in a conversation this member is in. The
@@ -567,16 +633,23 @@ export class Messages {
     void this.readThrough(newest);
   }
 
-  /** Why this conversation is closed, in the audience's own words. */
+  /** Why this conversation is closed, in the audience's own words; a client's wait for who reads them (CX03b). */
   protected denialMessage(): string {
     const reason = this.deniedReason() ?? this.selected()?.accessReason ?? null;
     if (reason === null) {
       return '';
     }
 
-    return this.isCoachSide()
-      ? clientMessagingDenialMessage(reason)
-      : ownMessagingDenialMessage(reason);
+    if (this.isCoachSide()) return clientMessagingDenialMessage(reason);
+    return this.voiceAnswered() ? ownMessagingDenialMessage(reason, this.voice()) : '';
+  }
+
+  private readVoice(): Promise<void> {
+    return this.scope.run('voice', async (owner) => {
+      const voice = voiceOf(await owner.wait(this.self.refresh()));
+      this.voice.set(voice);
+      this.voiceAnswered.set(true);
+    });
   }
 
   /** Dynamic action labels, built from localizable templates rather than concatenated prose. */
@@ -1873,6 +1946,9 @@ export class Messages {
     this.landing = [];
     this.risen.clear();
     this.context = null;
+    this.voiceContext = null;
+    this.voice.set('unknown');
+    this.voiceAnswered.set(false);
     this.conversations.set([]);
     this.listAnswered.set(false);
     this.counts.set(null);

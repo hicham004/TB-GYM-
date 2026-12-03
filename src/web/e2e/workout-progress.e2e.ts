@@ -382,6 +382,14 @@ for (const width of [390, 1440]) {
     await expect(own).toContainText('3 workouts finished in the last 7 days');
     await expect(own).toContainText('14 workouts finished in this period');
     await expect(page.locator('app-bar-chart')).toHaveCount(0);
+    // Free holds no meal plans: the last panel is "Meal plans" and says where they come from (CX03b, M5).
+    const meals = page.locator('section[aria-labelledby="nutrition-heading"]');
+    await expect(meals.locator('.eyebrow')).toHaveText('DAILY RHYTHM');
+    await expect(meals.getByRole('heading', { level: 2 })).toHaveText('Meal plans');
+    await expect(meals.locator('.empty')).toHaveText(
+      'Meal plans come with Max, coached by TB Gym.',
+    );
+    await expect(page.getByText('Nutrition logging')).toHaveCount(0);
     // Under All the sentence stays, where "Showing all recorded weight entries" would be untrue.
     await page.getByRole('button', { name: 'All', exact: true }).click();
     await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute(

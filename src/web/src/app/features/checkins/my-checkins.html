@@ -2,15 +2,19 @@
   <header class="page-head">
     <p class="kicker" i18n>Your week</p>
     <h1 #heading tabindex="-1" i18n>Check-ins</h1>
-    <p class="page-lede" i18n>
-      Your coach's questions, one at a time. Your answers save as you go.
-    </p>
+    @if (!withoutCheckIns()) {
+      <p class="page-lede" i18n>
+        Your coach's questions, one at a time. Your answers save as you go.
+      </p>
+    }
   </header>
 
   @if (!drawn()) {
     <div class="hero hero-skeleton">
       <app-skeleton label="Loading your check-ins" i18n-label [lines]="3" />
     </div>
+  } @else if (maxCard()) {
+    <app-max-feature-card feature="CheckIns" />
   } @else if (denial(); as message) {
     <section class="state-card" role="status">
       <h2 i18n>Check-ins are closed</h2>

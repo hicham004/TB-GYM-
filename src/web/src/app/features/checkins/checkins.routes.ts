@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanDeactivateFn, Router, Routes, type Params, type UrlTree } from '@angular/router';
 import { clientGuard, coachGuard } from '../../core/auth/auth.guards';
+import { ownPage } from '../../core/auth/own-page';
 import { confirmBeforeLeaving } from '../../core/forms/leave-guard';
 import { REDESIGNED } from '../../core/theme/redesigned-route';
 
@@ -30,6 +31,11 @@ export function clientCheckInsMoved({ queryParams }: { queryParams: Params }): U
       : ['/clients', clientId, 'checkins'],
   );
 }
+
+/** `/checkins` typed (trainee fix plan CX03b): a client opens their Check-ins; the staff keep Check-ins to review. */
+export const ownCheckInsPage = ownPage('/checkins', (tenants) =>
+  tenants.isClient() ? 'me' : 'review',
+);
 
 export const checkInRoutes: Routes = [
   {
@@ -75,5 +81,5 @@ export const checkInRoutes: Routes = [
     title: $localize`Check-in | TB Gym`,
     loadComponent: () => import('./checkin-flow').then((module) => module.CheckInFlow),
   },
-  { path: '', redirectTo: 'review', pathMatch: 'full' },
+  { path: '', redirectTo: ownCheckInsPage, pathMatch: 'full' },
 ];

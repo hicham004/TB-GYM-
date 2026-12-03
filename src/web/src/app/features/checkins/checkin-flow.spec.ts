@@ -16,6 +16,7 @@ import { ClientAccessStore } from '../../core/access/client-access.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { announced, button, focusedId, press, query, settle, type } from '../../../testing/dom';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import { provideMediaUploads } from '../../../testing/media-uploads';
 import { fakeClientAccess } from '../../../testing/today-fixtures';
 import type { ProgressPhotos } from '../progress/progress.models';
@@ -188,6 +189,8 @@ async function render(
       ),
     ),
     recordMyProgressPhoto: vi.fn(() => of({})),
+    // Who reads closed check-ins (CX03b): a coach's client, unless a test says otherwise.
+    getSelfProfile: vi.fn(() => of(finishedProfile())),
     ...api,
   };
   TestBed.configureTestingModule({
@@ -471,6 +474,70 @@ describe('CheckInFlow', () => {
     expect(read()).toContain('Check-ins are closed');
     expect(read()).toContain('Your coaching has ended, so check-ins are closed.');
     expect(document.activeElement?.textContent).toContain('Check-ins are closed');
+  });
+
+  it('keeps “Check-ins are closed” for a coach’s client whose plan holds none, its heading focused', async () => {
+    const { host, read } = await render({}, fakeClientAccess({ CheckIns: 'NoEntitlement' }));
+
+    const heading = query<HTMLElement>(host, 'h1');
+    expect(heading.textContent?.trim()).toBe('Check-ins are closed');
+    expect(read()).toContain('Check-ins are not in your plan. Ask your coach.');
+    expect(read()).not.toContain('Check-ins come with Max');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('shows a Free trainee whose plan holds no check-ins what Max holds, its heading focused (CX03b)', async () => {
+    const { host, client, read } = await render(
+      { getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))) },
+      fakeClientAccess({ CheckIns: 'NoEntitlement' }),
+    );
+
+    expect(client.getOwnCheckInResponse).not.toHaveBeenCalled();
+    const heading = query<HTMLElement>(host, 'h1');
+    expect(heading.textContent?.trim()).toBe('Check-ins come with Max');
+    expect(read()).toContain(
+      'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.',
+    );
+    const back = query<HTMLAnchorElement>(host, '.state-card a');
+    expect(back.textContent?.trim()).toBe('Back to Today');
+    expect(back.getAttribute('href')).toBe('/');
+    expect(read()).not.toContain('Check-ins are closed');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('shows a trainee what Max holds when the server’s refusal says their plan holds no check-ins', async () => {
+    // The plan's answer could not be read, so the check-in is asked for and its refusal says why.
+    const { host, read } = await render(
+      {
+        getOwnCheckInResponse: vi.fn(() =>
+          throwError(
+            () => new HttpErrorResponse({ status: 403, error: { accessReason: 'NoEntitlement' } }),
+          ),
+        ),
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))),
+      },
+      fakeClientAccess({}, 'failed'),
+    );
+
+    const heading = query<HTMLElement>(host, 'h1');
+    expect(heading.textContent?.trim()).toBe('Check-ins come with Max');
+    expect(read()).not.toContain('Check-ins are closed');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('tells a Max trainee whose plan holds no check-ins what a coach’s client is told', async () => {
+    const { host, read } = await render(
+      {
+        getSelfProfile: vi.fn(() =>
+          of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+        ),
+      },
+      fakeClientAccess({ CheckIns: 'NoEntitlement' }),
+    );
+
+    expect(query(host, 'h1').textContent?.trim()).toBe('Check-ins are closed');
+    expect(read()).toContain('Check-ins are not in your plan. Ask your coach.');
+    expect(read()).not.toContain('Check-ins come with Max');
   });
 
   it('adds photos as progress photos dated by the server, and knows the ones already added', async () => {

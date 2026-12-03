@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
+import type { ClientSelfProfile } from '../../core/api/api.models';
 import type {
   CheckInAssignmentListItem,
   CheckInAssignmentResponseSummary,
@@ -13,6 +14,7 @@ import type {
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { announced, button, focusedId, press, settle } from '../../../testing/dom';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeClientAccess } from '../../../testing/today-fixtures';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../../ui/drawn-together';
 import { MyCheckIns } from './my-checkins';
@@ -108,15 +110,25 @@ function nextDetail(answered: number): CheckInResponseDetail {
   };
 }
 
+/** TB Gym's own space, as the server marks a trainee's membership (T3). */
+const HOUSE = { isHouse: true };
+/** A trainee of TB Gym's own space whom Max does not coach (Free or Pro). */
+const TRAINEE = finishedProfile({ selfDirected: true });
+/** A trainee whom Max coaches today. */
+const MAX_TRAINEE = finishedProfile({ selfDirected: true, coachedByTheHouse: true });
+
 async function render(
   api: Partial<Record<keyof ApiClient, unknown>> = {},
   access = fakeClientAccess(),
+  membership: { isHouse?: boolean } = {},
 ) {
   const selectedTenantId = signal<string | null>('tenant-1');
   const client = {
     listOwnCheckInAssignments: vi.fn(() => page(1, item('due', '2026-09-27'))),
     getOwnCheckInResponse: vi.fn(() => of(nextDetail(0))),
     getOwnCoach: vi.fn(() => of({ name: 'Lea Haddad' })),
+    // Who reads closed check-ins (CX03b): a coach's client, unless a test says otherwise.
+    getSelfProfile: vi.fn(() => of(finishedProfile())),
     ...api,
   };
   await TestBed.configureTestingModule({
@@ -124,7 +136,13 @@ async function render(
     providers: [
       provideRouter([]),
       { provide: ApiClient, useValue: client },
-      { provide: TenantStore, useValue: { selectedTenantId } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId,
+          selectedMembership: signal({ tenantName: 'Atlas Performance', ...membership }),
+        },
+      },
       { provide: ClientAccessStore, useValue: access },
     ],
   }).compileComponents();
@@ -341,6 +359,155 @@ describe('MyCheckIns', () => {
     expect(read()).toContain('Check-ins are closed');
     expect(read()).toContain('Your coaching has ended, so check-ins are closed.');
     expect(host.querySelector('app-empty-state')).toBeNull();
+  });
+
+  it('keeps the coach’s line and words for a coach’s client whose plan holds no check-ins', async () => {
+    const { host, client, read } = await render(
+      {},
+      fakeClientAccess({ CheckIns: 'NoEntitlement' }),
+    );
+
+    expect(client.listOwnCheckInAssignments).not.toHaveBeenCalled();
+    expect(host.querySelector('app-max-feature-card')).toBeNull();
+    expect(read()).toContain("Your coach's questions, one at a time.");
+    expect(read()).toContain('Check-ins are closed');
+    expect(read()).toContain('Check-ins are not in your plan. Ask your coach.');
+  });
+
+  it('shows a Free trainee whose plan holds no check-ins what Max holds, with no coach’s line (CX03b)', async () => {
+    const { host, client, read } = await render(
+      { getSelfProfile: vi.fn(() => of(TRAINEE)) },
+      fakeClientAccess({ CheckIns: 'NoEntitlement' }),
+      HOUSE,
+    );
+
+    expect(client.listOwnCheckInAssignments).not.toHaveBeenCalled();
+    expect(client.getOwnCheckInResponse).not.toHaveBeenCalled();
+    const card = host.querySelector('app-max-feature-card')!;
+    expect(card.querySelector('h2')?.textContent?.trim()).toBe('Check-ins come with Max');
+    expect(card.textContent?.replace(/\s+/g, ' ')).toContain(
+      'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.',
+    );
+    const back = card.querySelector('a')!;
+    expect(back.textContent?.trim()).toBe('Back to Today');
+    expect(back.getAttribute('href')).toBe('/');
+    expect(host.querySelector('.page-lede')).toBeNull();
+    expect(read()).not.toContain("Your coach's questions");
+    expect(read()).not.toContain('Check-ins are closed');
+    expect(host.querySelector('.state-card')).toBeNull();
+  });
+
+  it('leaves the coach’s line out while a trainee’s profile is read, so it never comes and goes', async () => {
+    const profile = new Subject<ClientSelfProfile>();
+    const { host, settle } = await render(
+      { getSelfProfile: vi.fn(() => profile) },
+      fakeClientAccess({ CheckIns: 'NoEntitlement' }),
+      HOUSE,
+    );
+
+    expect(host.querySelector('.hero-skeleton')).not.toBeNull();
+    expect(host.querySelector('.page-lede')).toBeNull();
+
+    profile.next(TRAINEE);
+    profile.complete();
+    await settle();
+    expect(host.querySelector('app-max-feature-card')).not.toBeNull();
+    expect(host.querySelector('.page-lede')).toBeNull();
+  });
+
+  it('in TB Gym’s space leaves the coach’s line out while the plan’s answer is read, and brings it in for Max', async () => {
+    const access = fakeClientAccess({}, 'loading');
+    const { host, settle } = await render(
+      { getSelfProfile: vi.fn(() => of(MAX_TRAINEE)) },
+      access,
+      HOUSE,
+    );
+
+    expect(host.querySelector('.page-lede')).toBeNull();
+
+    access.set({});
+    await settle();
+    expect(host.querySelector('.page-lede')).not.toBeNull();
+  });
+
+  it('never shows a trainee the coach’s line on a cold arrival, whatever closes their check-ins', async () => {
+    for (const reason of ['NoEntitlement', 'RelationshipBlocked'] as const) {
+      const access = fakeClientAccess({}, 'loading');
+      const profile = new Subject<ClientSelfProfile>();
+      const { host, settle } = await render(
+        { getSelfProfile: vi.fn(() => profile) },
+        access,
+        HOUSE,
+      );
+      expect(host.querySelector('.page-lede'), reason).toBeNull();
+
+      access.set({ CheckIns: reason });
+      await settle();
+      expect(host.querySelector('.page-lede'), reason).toBeNull();
+
+      profile.next(TRAINEE);
+      profile.complete();
+      await settle();
+      expect(host.querySelector('.page-lede'), reason).toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('keeps a coach’s client’s line while the plan’s answer is read, as before', async () => {
+    const { host } = await render({}, fakeClientAccess({}, 'loading'));
+
+    expect(host.querySelector('.page-lede')).not.toBeNull();
+  });
+
+  it('tells a Max trainee whose plan holds no check-ins what a coach’s client is told', async () => {
+    const { host, read } = await render(
+      { getSelfProfile: vi.fn(() => of(MAX_TRAINEE)) },
+      fakeClientAccess({ CheckIns: 'NoEntitlement' }),
+      HOUSE,
+    );
+
+    expect(host.querySelector('app-max-feature-card')).toBeNull();
+    expect(read()).toContain('Check-ins are closed');
+    expect(read()).toContain('Check-ins are not in your plan. Ask your coach.');
+  });
+
+  for (const [reason, words, clientWords] of [
+    [
+      'RelationshipBlocked',
+      'TB Gym has paused your access, so check-ins are closed.',
+      'Your coach has paused your access, so check-ins are closed.',
+    ],
+    [
+      'MembershipInactive',
+      'You no longer train with TB Gym, so check-ins are closed.',
+      'Your coaching has ended, so check-ins are closed.',
+    ],
+  ] as const) {
+    it(`says in TB Gym’s words why a trainee’s check-ins are closed (${reason})`, async () => {
+      const { host, read } = await render(
+        { getSelfProfile: vi.fn(() => of(TRAINEE)) },
+        fakeClientAccess({ CheckIns: reason }),
+        HOUSE,
+      );
+
+      expect(host.querySelector('app-max-feature-card')).toBeNull();
+      expect(read()).toContain('Check-ins are closed');
+      expect(read()).toContain(words);
+      expect(read()).not.toContain(clientWords);
+    });
+  }
+
+  it('names no coach in the closed sentence when who reads it could not be read', async () => {
+    const { host, read } = await render(
+      { getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))) },
+      fakeClientAccess({ CheckIns: 'NoEntitlement' }),
+      HOUSE,
+    );
+
+    expect(host.querySelector('app-max-feature-card')).toBeNull();
+    expect(read()).toContain('Check-ins are closed');
+    expect(read()).toContain('Check-ins aren’t part of your plan.');
+    expect(read()).not.toContain('Ask your coach');
   });
 
   it('waits for the plan’s answer before it asks for the list', async () => {

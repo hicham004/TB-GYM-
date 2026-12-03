@@ -3038,6 +3038,11 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   after an amount ("170 g cooked") unless the food's name says it. A meal card leads with its recipe's
   photo when it has one. The day now follows the person's light or dark setting (checked in dark), so it
   and its sheet always share one mode; paper is always light.
+- Trainee fix plan CX03b: a trainee on Free or Pro, whose plan holds no meal plan, reads one card, "Meal plans come
+  with Max", "With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and
+  Pro you train on your own." and Back to Today (`MaxFeatureCard`), with no coach's lede and no week of days. A
+  closed sentence follows who reads it: "TB Gym has paused your access, so meals are closed." to a trainee, words
+  that name no coach while who reads is not known, a coach's client's as before.
 
 **M5. Progress**
 - A hero **weight trend chart** with a weekly-average band and a range switch (4 w / 12 w / All).
@@ -3071,6 +3076,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   the entries link, and the entries' row menus, are 44 px targets; and the client's pages keep scroll padding
   the height of the tab bar, so a control reached by keyboard stops above it (since R7.1b the dock's host:
   the dock and the gap under it).
+- Trainee fix plan CX03b: a trainee's last panel reads "Meal plans" over "Meal plans come with Max, coached by TB
+  Gym." (the eyebrow stays); a block of the whole platform and every other reader keep "Nutrition logging".
 
 **M6. Check-in**
 - A step-by-step form (one question per screen, a progress bar), photo capture, and a
@@ -3083,6 +3090,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   window), and Edit is a touch-size button (after the R2.5a audit). Since R7.1b the pinned bar draws the
   page's tone from its foot to the window's foot, so nothing of the answers shows under the floating dock.
   Since R7.2b it ends at or above the plate's top while the plate is round (the published height has its rise).
+- Trainee fix plan CX03b: a trainee whose plan holds no check-ins reads "Check-ins come with Max", Max's line and
+  Back to Today on the check-ins page (no coach's lede) and in a check-in's closed card; the closed sentences
+  follow who reads them, as on M4.
 
 **M7. Messages**
 - The same chat components as C6.
@@ -3100,6 +3110,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   (`--tb-topbar-block-size`, published by `CoachShell`).
   The pieces (`ConversationList`, `ChatBubble`, `ChatComposer`, `chat-timeline.ts`) live in
   `features/messaging`, the one screen that uses them.
+- Trainee fix plan CX03b: a trainee whose plan holds no Messages reads "Messages come with Max" and Max's line over
+  Back to Today in place of "No messages yet"; a client's empty list waits for who reads it and the plan's answer,
+  and a closed thread's sentence follows who reads it, as on M4. Staff are never asked who they are.
 
 **M8. Me**
 - Profile, units, notifications, switching workspace and sign-out.
@@ -3255,6 +3268,7 @@ appendix A.
 | Your coaches *(Me, for everyone)* | Where you train |
 | *(no tier)* | Free, Pro, Max, from `core/i18n/house-tier-names.ts` (Q3, trainee fix plan CX03a); never "Pro+", the code's `ProPlus` |
 | Ask for Pro+ *(retired)* | Get Pro; "Paying for Pro opens soon." while it can't be asked for |
+| Not in your plan. Ask your coach. *(Meals, Check-ins, Messages)* | Meal plans, Check-ins, Messages "come with Max", with Max's line (trainee fix plan CX03b); "TB Gym has paused your access, so … closed." |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
 trainee as one (`trainee`, on Max too), with the tier's name from `core/i18n/house-tier-names.ts` (Q3); a Max

@@ -19,18 +19,29 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ClientCoachStore } from '../../core/client-self/client-coach.store';
+import {
+  type ClientVoice,
+  ClientSelfStore,
+  voiceOf,
+} from '../../core/client-self/client-self.store';
+import {
+  maxFeatureHeading,
+  maxFeatureLine,
+  ownCheckInDenialMessage,
+  showsMaxCard,
+} from '../../core/client-self/closed-words';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, featureAccessReason } from '../../core/api/api-error';
 import type {
   CheckInQuestionView,
   CheckInResponseDetail,
+  FeatureAccessReason,
   ProgressPhotoPose,
 } from '../../core/api/generated';
 import { FormAttempt } from '../../core/forms/form-attempt';
-import { ownCheckInDenialMessage } from '../../core/i18n/display-labels';
 import { CsrfService } from '../../core/security/csrf.service';
 import { MediaUploads } from '../../core/system/media-uploads';
-import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
+import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink, IconButton } from '../../ui/button';
 import { Icon } from '../../ui/icon';
@@ -106,6 +117,7 @@ export class CheckInFlow {
   private readonly router = inject(Router);
   private readonly tenants = inject(TenantStore);
   private readonly access = inject(ClientAccessStore);
+  private readonly self = inject(ClientSelfStore);
   private readonly injector = inject(Injector);
   protected readonly uploadsOff = inject(MediaUploads).off;
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
@@ -131,7 +143,23 @@ export class CheckInFlow {
   );
   protected readonly saveState = signal<SaveState>('idle');
   protected readonly loadError = signal<string | null>(null);
-  protected readonly denial = signal<string | null>(null);
+  /** Why check-ins are closed, with who reads it (CX03b): read on the closed path only, before the page draws. */
+  private readonly closed = signal<{ reason: FeatureAccessReason; voice: ClientVoice } | null>(
+    null,
+  );
+  /** A trainee whose plan holds no check-ins reads what Max holds in the closed card's place (CX03b). */
+  protected readonly maxCard = computed(() => {
+    const closed = this.closed();
+    return closed !== null && showsMaxCard(closed.voice, closed.reason);
+  });
+  protected readonly deniedHeading = computed(() =>
+    this.maxCard() ? maxFeatureHeading('CheckIns') : $localize`Check-ins are closed`,
+  );
+  protected readonly denial = computed(() => {
+    const closed = this.closed();
+    if (closed === null) return null;
+    return this.maxCard() ? maxFeatureLine() : ownCheckInDenialMessage(closed.reason, closed.voice);
+  });
   protected readonly sendError = signal<string | null>(null);
   protected readonly serverIssues = signal<SubmissionIssue[]>([]);
   protected readonly sending = signal(false);
@@ -410,7 +438,7 @@ export class CheckInFlow {
       const access = this.access.decision('CheckIns');
       if (access?.isAllowed === false) {
         // Closed check-ins say why without the reads the API would refuse (audit AUTH-12).
-        this.denial.set(ownCheckInDenialMessage(access.reason));
+        await this.closeWith(owner, access.reason);
         this.phase.set('denied');
         this.focus(() => this.pageHeading());
         return;
@@ -426,7 +454,7 @@ export class CheckInFlow {
       if (detail.status === 'rejected') {
         const reason = featureAccessReason(detail.reason);
         if (reason !== null) {
-          this.denial.set(ownCheckInDenialMessage(reason));
+          await this.closeWith(owner, reason);
           this.phase.set('denied');
         } else if (detail.reason instanceof HttpErrorResponse && detail.reason.status === 404) {
           this.phase.set('missing');
@@ -637,6 +665,12 @@ export class CheckInFlow {
     }
   }
 
+  /** Check-ins are closed: who reads is asked first (T3b); a read that fails leaves words true for anyone. */
+  private async closeWith(owner: TenantOperation, reason: FeatureAccessReason): Promise<void> {
+    const voice = voiceOf(await owner.wait(this.self.refresh()));
+    this.closed.set({ reason, voice });
+  }
+
   private resetState(): void {
     this.clearAutosave();
     this.phase.set('loading');
@@ -648,7 +682,7 @@ export class CheckInFlow {
     this.photoNotice.set('');
     this.saveState.set('idle');
     this.loadError.set(null);
-    this.denial.set(null);
+    this.closed.set(null);
     this.sendError.set(null);
     this.serverIssues.set([]);
     this.returnToReview.set(false);

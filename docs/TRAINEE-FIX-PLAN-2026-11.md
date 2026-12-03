@@ -80,7 +80,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | T15a | Trainees shown as trainees · the server: who is a trainee and on which tier on the row and a client's details, Free with no end, the trainees' counts on This month and the month page | Split from T15 by its chat (2026-12-03): item 1, with its tests and the regenerated client. D15: trainees stay in the coaching numbers, with a line of their own. Left out: every screen (T15b) and the starter line under CLI-013 (CX14). | Done · 2026-12-03 · 7b70dae; no lines added to Waiting for the owner |
 | T15b | Trainees shown as trainees · on screen: the Tier chip and the lede, a trainee's row, page, Service & access and intake, the trainees' line | Split from T15 by its chat (2026-12-03): items 2 to 7. D15. Q3: Free · Pro · Max on staff screens too. Left out: the starter line under CLI-013 (CX14). | Done · 2026-12-03 · 6c08470; five lines added to Waiting for the owner |
 | CX03a | Words for a person with no coach · the plans' names, server and screens: Pro from one source, two scans that keep it so | Q3: Free · Pro · Max, "TB Gym's programs" under Pro and "coached by TB Gym" under Max, `ProPlus` in code, one source on screens and in the server's sentences. Left out: Membership (CX02b), the asking words (CX27, CX28), Max's waiting words (CX40). | Done · 2026-12-03 · 4319e50; no lines added to Waiting for the owner |
-| CX03b | Words for a person with no coach · on screen: no dead ends, Today and Me, the leaving words, the player's words | Q3's names. Q2 is not answered and Food waits for the owner's question on what each plan holds (section 3): no Food, WhatsApp or coach's name, and the who-can-see sentence waits for Q2 and for Q9's yes (phase B). L35: the player's plain words in TB Gym's own space only. Left out: links to Max (switched off, default 20), `/about` and `/account`. | Open |
+| CX03b1 | Words for a person with no coach · on screen: no dead ends, the closed words in the reader's voice, what Max holds | Split from CX03b by its chat (2026-12-03): items 1 to 3. Q3's names. Q2 is not answered and Food waits for the owner's question on what each plan holds (section 3): no Food, WhatsApp or coach's name. Left out: links to Max (switched off, default 20); Today and Me, the leaving words and the player's words (CX03b2). | Open |
+| CX03b2 | Words for a person with no coach · on screen: Today and Me, the leaving words, the player's words | Split from CX03b by its chat (2026-12-03): items 4 to 6. Q3's names. No Food, WhatsApp or coach's name, and the who-can-see sentence waits for Q2 and for Q9's yes (phase B). L35: the player's plain words in TB Gym's own space only. Left out: links to Max (switched off, default 20), `/about` and `/account`. | Open |
 | CX04 | An honest finish, the note kept | No owner decision: the plan's words ("Your starting line", "1 record"). Left out: the next session's line (CX14), and the coachless review's B21 (its plate half to CX14, its trend line to CX42). | Open |
 | CX05a | Nothing lost on the gym floor · a save that hangs | No owner decision: honest words that hold under either answer to Q13. Left out: keeping and resending sets with no signal (CX34, Q13). | Open |
 | CX05b | Nothing lost on the gym floor · Back and typed numbers | Q8 (a): what is kept follows the account and goes at sign-out, Sign out everywhere, an ended session and another account's sign-in. Left out: typed numbers kept across a reload or a sign-out (CX34, Q13). | Open |
@@ -2818,7 +2819,7 @@ and `month.models.spec.ts` where they name a tier. Playwright: `house-programs.e
 name), as the house's Owner on the listings and Clients, and as a coach's client (nothing names a tier); stills for
 its own check only (390 px, 360 px at 200% text, dark).
 
-### CX03b · Words for a person with no coach, on screen
+### CX03b · Words for a person with no coach, on screen (rows CX03b1 and CX03b2)
 
 **Fixes** the coachless review's B23, L40, and parts of its L6, L9, L23, L28, L29, L33 and L41. The owner's
 Q3, through CX03a's source of names. Q2 is not answered and Food waits for the owner's question on what each plan holds (section 3), so nothing here uses Food, WhatsApp or {Coach}'s name,
@@ -2944,7 +2945,10 @@ is in TB Gym's own space.
   9 kB of source, so the closed cards use the kit's empty state (`app-empty-state`) or a lazy component of their own,
   and every touched stylesheet is measured before and after against the 8 kB limit.
 
-**Split, if the session runs short.** First items 1 to 3; then items 4 to 6.
+**Split, if the session runs short.** First items 1 to 3; then items 4 to 6. Its chat split it so (2026-12-03):
+CX03b1 builds items 1 to 3, their Vitest and Playwright files, the UI plan's M4 to M7 lines, §6's "… come with Max",
+ARCHITECTURE.md's line and the live pass; CX03b2 builds items 4 to 6 with M1, M2 and M8, the rest of §6 and its own
+live pass.
 
 **Rules and docs.** UI plan §5: M1 (a trainee's header), M2 (the house's plain set words), M4, M6 and M7 (what a
 trainee reads where the feature is not theirs), M5 (Progress's last panel), M8 (Me's card names the tier); §6, the
@@ -5030,6 +5034,25 @@ Rows add their lines here: the row, the question, what was built, the other way,
   2 Dec", a year on with no year, which reads as yesterday. All are outside the row. Recommendation: the help's
   lines with CX03b; the Free card's menu, its Payments line and "Open" with no end on Access with CX27 (T14b's Free
   card).
+- **CX03b1 · where "… come with Max" shows.** The row says a trainee whose plan (Free or Pro) does not hold the
+  feature. Built: the card shows for a trainee whose Meals, Check-ins or Messages answer `NoEntitlement` (no plan
+  holds it, as the dock's hidden places read it); a trainee whose Max ended, was cancelled, is paused or unpaid reads
+  that plan's sentence instead ("Your plan has ended, so its meals are closed."). It also shows in a check-in's own
+  closed card (`/checkins/me/{id}`), which the row does not name, and the date line under the meals' week goes with
+  the week. The coach's ledes (and the meals' week) also go for a trainee who reads a closed sentence (blocked, or a
+  Max that ended), so no trainee reads "your coach"; in TB Gym's own space they wait for the plan's answer on a cold
+  arrival, so they may come in (a Max trainee) but never go. Progress keeps its eyebrow "DAILY RHYTHM" over "Meal plans". `/training/programs` sends a Max trainee to
+  TB Gym's programs too (the row's "self-directed"), whose page says their coach picks the program. The other ways:
+  the card for an ended or cancelled Max as well; the check-in page's closed words as they were; Max to Training.
+  Recommendation: keep, and look again when CX40 and CX41 switch Max on.
+- **CX03b1 · the closed words the row does not spell out.** Built: while who reads is not known, a client whose place
+  ended reads "Your place here has ended, so … closed." (Training's words since T3b), not "Your coaching has ended";
+  a trainee whose plan holds the feature not at all, where no card shows (an old thread of a Max that ended), reads
+  "Messages aren’t part of your plan."; a Max trainee keeps "… is not in your plan. Ask your coach.", since TB Gym's
+  coach coaches them. A trainee's empty Messages list closed for another reason reads "Messages are closed" with the
+  plan's sentence (an ended plan's still says "this conversation"), and an open one or one whose plan could not be
+  read says "No messages yet. Your messages show here.", not "Your coach starts the conversation." The other way:
+  today's coaching words in those places. Recommendation: keep.
 
 ## 4. Where each finding went
 
@@ -5219,7 +5242,9 @@ true for all.
 | `features/intake/intake.models.ts:260, 262, 264`; `intake-fields.ts:312` | "So your coach knows who they are working with."; "What do you want out of coaching? Your coach builds your plan around it."; "So your plan fits the way you live and eat. …"; "So your coach can reach you." | "So TB Gym knows who you are."; "What do you want out of training?"; "All of this is optional."; "So TB Gym can reach you about your plan." | as today |
 | `features/progress/photo-sheets.ts:230, 395, 494`; `entry-sheets.ts:412`; `progress-entries.html:337` | "Your coach can see these photos. …"; "… your coach cannot see it."; "It leaves your coach's view. …"; "Photo removed. Your coach can no longer see it."; "Your coach cannot see these. …" | "TB Gym's coach can see these photos. …"; "… TB Gym's coach cannot see it."; "It leaves TB Gym's coach's view. …"; "Photo removed. TB Gym's coach can no longer see it."; "TB Gym's coach cannot see these. …" | as today |
 | `features/progress/progress-entries.models.ts:55` | "Added by your coach" | "Added by TB Gym" | as today |
-| `features/progress/progress-dashboard.ts:253` | "This is not part of the current plan." | "Meal plans come with Max." | not shown |
+| `features/progress/progress-dashboard.html:442-450` | "Nutrition logging" / "This is not part of the current plan." | CX03b: "Meal plans" / "Meal plans come with Max, coached by TB Gym." | not shown |
+| `features/nutrition/today-nutrition.html:3-45`; `features/checkins/my-checkins.html:5-7`, `checkin-flow.html:8`; `features/messaging/messages.ts` (empty list) | "See what your coach planned, then log what you ate." and the week of days; "Your coach's questions, one at a time. …"; "Check-ins are closed"; "No messages yet" / "Your coach starts the conversation. …" | CX03b, where the plan holds none: "Meal plans come with Max", "Check-ins come with Max", "Messages come with Max", each over "With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own." and Back to Today; no lede, no week. Closed for another reason, Messages' empty list says "Messages are closed" over the plan's sentence, and an open one "Your messages show here." | as today |
+| `core/client-self/closed-words.ts` (was `core/i18n/display-labels.ts`) | "Your coach has paused your access, so check-ins are closed." (and meals', messaging's); "Your coaching has ended, so … closed."; "… is not in your plan. Ask your coach." | CX03b: "TB Gym has paused your access, so … closed."; "You no longer train with TB Gym, so … closed."; "Meals aren’t part of your plan." where no card shows. While who reads is not known, for anyone: "Your access is paused, so … closed."; "Your place here has ended, so … closed."; "… aren’t part of your plan." | TB Gym's two sentences; "… Ask your coach." kept |
 | `features/training/training-read.models.ts:86-104`; `features/dashboard/today.models.ts:405-419` | "Your coach has paused your access."; "Your coaching plan has ended. Contact your coach."; "Training is not available. Contact your coach." | "TB Gym has paused your access."; "Training is closed for now. Check back soon."; "Training isn't available right now." | as a trainee |
 | `features/training/training-program.html:3, 309`; `training-program.ts:273` | "Your program"; "Train on your own"; "… it counts as done late." | "Your workouts" (T10b); as today; as today | "No program yet" / "Your coach will put your program here. Until then, start a workout of your own."; and ", and your coach sees that" |
 | `features/training/today-training.html:581, 737, 745`; `today-training.ts:243, 1322, 378, 1211` | "Note for your coach"; "Send note"; "Coach"; "Your note to your coach isn't sent. …"; "Your coach set these loads in …"; "The one your coach prescribed" | "Note (optional)"; "Save note"; "TB Gym"; "Your workout note isn't saved. …"; "This program's loads are in …"; "The one the program lists" | as today |

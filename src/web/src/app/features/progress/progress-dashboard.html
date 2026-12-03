@@ -439,11 +439,17 @@
           <div class="section-top">
             <div>
               <p class="eyebrow" i18n>DAILY RHYTHM</p>
-              <h2 id="nutrition-heading" i18n>Nutrition logging</h2>
+              @if (mealPlansWithMax(view.nutrition)) {
+                <h2 id="nutrition-heading" i18n>Meal plans</h2>
+              } @else {
+                <h2 id="nutrition-heading" i18n>Nutrition logging</h2>
+              }
             </div>
           </div>
-          @if (!view.nutrition.available) {
-            <p class="empty">{{ nutritionUnavailable(view.nutrition.reason) }}</p>
+          @if (mealPlansWithMax(view.nutrition)) {
+            <p class="empty">{{ mealPlansLine }}</p>
+          } @else if (!view.nutrition.available) {
+            <p class="empty">{{ unavailableReason(view.nutrition.reason) }}</p>
           } @else if (view.nutrition.context; as nutrition) {
             <strong>{{ nutrition.recentLoggedDayCount }} of {{ nutrition.recentDayCount }}</strong
             ><span i18n> days logged recently</span>

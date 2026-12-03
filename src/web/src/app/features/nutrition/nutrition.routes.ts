@@ -1,7 +1,13 @@
 import { Routes } from '@angular/router';
 import { clientGuard, coachGuard } from '../../core/auth/auth.guards';
+import { ownPage } from '../../core/auth/own-page';
 import { confirmBeforeLeaving } from '../../core/forms/leave-guard';
 import { REDESIGNED } from '../../core/theme/redesigned-route';
+
+/** `/nutrition` typed (trainee fix plan CX03b): a client opens Meals; the staff keep Meal plans. */
+export const ownNutritionPage = ownPage('/nutrition', (tenants) =>
+  tenants.isClient() ? 'today' : 'plans',
+);
 
 export const nutritionRoutes: Routes = [
   {
@@ -54,5 +60,5 @@ export const nutritionRoutes: Routes = [
     data: REDESIGNED,
     loadComponent: () => import('./today-nutrition').then((module) => module.TodayNutrition),
   },
-  { path: '', redirectTo: 'plans', pathMatch: 'full' },
+  { path: '', redirectTo: ownNutritionPage, pathMatch: 'full' },
 ];

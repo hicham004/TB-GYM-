@@ -19,6 +19,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
+import { mealPlansWithMaxLine } from '../../core/client-self/closed-words';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
   ClientPersonalRecordsResult,
@@ -299,14 +300,20 @@ export class ProgressDashboardView {
   }
 
   /**
-   * The nutrition card's own words: a trainee's plan never holds meal plans, whatever ended, so it says where they
-   * come from. Only a block of the whole platform keeps the plain sentence. Everyone else reads the shared one.
+   * The nutrition card for a trainee: their plan never holds meal plans, whatever ended, so the card is "Meal plans"
+   * and says where they come from (CX03b, M5). Only a block of the whole platform keeps the plain card and sentence;
+   * everyone else reads the shared ones.
    */
-  protected nutritionUnavailable(reason: FeatureAccessReason): string {
-    return this.voice() === 'trainee' && reason !== 'PlatformBlocked'
-      ? $localize`Meal plans come with ${houseTierName('Max')}:tier:.`
-      : this.unavailableReason(reason);
+  protected mealPlansWithMax(nutrition: {
+    available: boolean;
+    reason: FeatureAccessReason;
+  }): boolean {
+    return (
+      this.voice() === 'trainee' && !nutrition.available && nutrition.reason !== 'PlatformBlocked'
+    );
   }
+
+  protected readonly mealPlansLine = mealPlansWithMaxLine();
 
   protected retry(): void {
     void this.load();

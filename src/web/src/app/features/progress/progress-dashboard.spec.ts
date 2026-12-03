@@ -567,15 +567,23 @@ describe('ProgressDashboardView, by who reads it (T3)', () => {
   const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
   const nutritionText = (host: HTMLElement) =>
     host.querySelector('.nutrition-panel .empty')?.textContent?.trim();
+  const nutritionHeading = (host: HTMLElement) =>
+    host.querySelector('.nutrition-panel #nutrition-heading')?.textContent?.trim();
   const trainingText = (host: HTMLElement) =>
     host.querySelector('[aria-labelledby="training-heading"] .empty')?.textContent?.trim();
 
-  it('tells a trainee meal plans come with Max, whatever closed them, and keeps Training’s words', async () => {
+  it('titles a trainee’s last panel Meal plans and says they come with Max, whatever closed them, and keeps Training’s words', async () => {
     for (const reason of ['NoEntitlement', 'Expired', 'PaymentRequired']) {
       const { host } = await renderWith(of(unavailable(reason)), {
         getSelfProfile: trainee() as never,
       });
-      expect(nutritionText(host)).toBe('Meal plans come with Max.');
+      expect(nutritionHeading(host)).toBe('Meal plans');
+      expect(nutritionText(host)).toBe('Meal plans come with Max, coached by TB Gym.');
+      // The eyebrow stays, and the panel is still named by its own heading.
+      expect(host.querySelector('.nutrition-panel .eyebrow')?.textContent?.trim()).toBe(
+        'DAILY RHYTHM',
+      );
+      expect(host.querySelectorAll('.nutrition-panel h2')).toHaveLength(1);
       TestBed.resetTestingModule();
     }
 
@@ -589,11 +597,12 @@ describe('ProgressDashboardView, by who reads it (T3)', () => {
     ).toBe('This is not part of the current plan.');
   });
 
-  it('keeps the plain sentence for a trainee when the whole platform is blocked', async () => {
+  it('keeps the plain panel and sentence for a trainee when the whole platform is blocked', async () => {
     const { host } = await renderWith(of(unavailable('PlatformBlocked')), {
       getSelfProfile: trainee() as never,
     });
 
+    expect(nutritionHeading(host)).toBe('Nutrition logging');
     expect(nutritionText(host)).toBe('This section is not available.');
   });
 
@@ -607,9 +616,23 @@ describe('ProgressDashboardView, by who reads it (T3)', () => {
       const { host } = await renderWith(of(unavailable('NoEntitlement')), {
         getSelfProfile: getSelfProfile as never,
       });
+      expect(nutritionHeading(host)).toBe('Nutrition logging');
       expect(nutritionText(host)).toBe('This is not part of the current plan.');
       TestBed.resetTestingModule();
     }
+  });
+
+  it('keeps Nutrition logging and its days for a trainee whose plan holds meals', async () => {
+    const { host } = await renderWith(of(contract()), {
+      getSelfProfile: trainee() as never,
+    });
+
+    expect(nutritionHeading(host)).toBe('Nutrition logging');
+    expect(nutritionText(host)).toBeUndefined();
+    expect(host.querySelector('.nutrition-panel')?.textContent).toContain(
+      '6 of 7 days logged recently',
+    );
+    expect(host.textContent).not.toContain('Meal plans come with Max');
   });
 
   it('asks who reads once on arrival, never again on a range tap', async () => {
@@ -624,12 +647,13 @@ describe('ProgressDashboardView, by who reads it (T3)', () => {
     await settle(fixture);
 
     expect(getSelfProfile).toHaveBeenCalledTimes(1);
-    expect(nutritionText(host)).toBe('Meal plans come with Max.');
+    expect(nutritionHeading(host)).toBe('Meal plans');
+    expect(nutritionText(host)).toBe('Meal plans come with Max, coached by TB Gym.');
   });
 
-  it('never asks on a coach’s read', async () => {
+  it('never asks on a coach’s read, whose panel keeps Nutrition logging', async () => {
     const getSelfProfile = trainee();
-    await renderWith(
+    const { host } = await renderWith(
       of(unavailable('NoEntitlement')),
       {
         getClientProgressDashboard: vi.fn(() => of(unavailable('NoEntitlement'))) as never,
@@ -643,6 +667,8 @@ describe('ProgressDashboardView, by who reads it (T3)', () => {
     );
 
     expect(getSelfProfile).not.toHaveBeenCalled();
+    expect(nutritionHeading(host)).toBe('Nutrition logging');
+    expect(nutritionText(host)).toBe('This is not part of the current plan.');
   });
 });
 

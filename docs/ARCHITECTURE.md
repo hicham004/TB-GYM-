@@ -787,7 +787,13 @@ queries (at most eight open blocks, then the published week numbers of the ones 
 feed the pure `TodayCoveragePolicy`, only when a client has an open block. The client shell has no
 top bar: bottom tabs after `<main>`, hidden per feature only for `NoEntitlement` from
 `GET /api/client-access/me` (`ClientAccessStore`, presentation only), and workspace switching and
-sign-out on `/me` through the same `SessionActions` the coach shell uses. Since UI plan R7.1b the tabs are
+sign-out on `/me` through the same `SessionActions` the coach shell uses. The empty paths open the
+reader's own page (trainee fix plan CX03b): `/training`, `/nutrition` and `/checkins` are async redirect
+functions in their lazy route files, after `auth.initialize()`, to a client's Training, Meals or Check-ins
+and the staff's Programs, Meal plans or Check-ins to review; `/training/programs` sends a self-directed
+trainee of the house to TB Gym's programs and any other client to Training. The redirects run before the sign-in
+guard, so `core/auth/own-page.ts` sends a visitor signed out to sign-in with the bare address to come back to.
+Since UI plan R7.1b the tabs are
 a floating dock: the host stays the sticky last row of the page's column, see-through and taking no taps,
 the night dock inset inside it; its places wait for the plan's answer (all five after 1.5 s or a failure),
 and unread is a dot whose count is in words. Since R7.1c its Messages place shows the coach (initials over

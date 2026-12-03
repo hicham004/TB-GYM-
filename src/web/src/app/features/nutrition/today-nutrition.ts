@@ -16,8 +16,17 @@ import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, featureAccessReason } from '../../core/api/api-error';
 import type { FeatureAccessDecision } from '../../core/api/api.models';
-import type { ClientNutritionDayView, FoodQuantityUnit } from '../../core/api/generated';
-import { ownNutritionDenialMessage } from '../../core/i18n/display-labels';
+import type {
+  ClientNutritionDayView,
+  FeatureAccessReason,
+  FoodQuantityUnit,
+} from '../../core/api/generated';
+import {
+  type ClientVoice,
+  ClientSelfStore,
+  voiceOf,
+} from '../../core/client-self/client-self.store';
+import { ownNutritionDenialMessage, showsMaxCard } from '../../core/client-self/closed-words';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WorkspaceCalendar } from '../../core/tenancy/workspace-calendar';
@@ -25,6 +34,7 @@ import { Icon } from '../../ui/icon';
 import { ProgressRing } from '../../ui/progress-ring';
 import { UiSelect, type SelectOption } from '../../ui/select';
 import { UiSheet } from '../../ui/sheet';
+import { MaxFeatureCard } from '../account/max-feature-card';
 import { addDays } from '../clients/client-overview.models';
 import { ClientRecipeSheet } from './client-recipe';
 import { NutritionChoiceDrafts } from './nutrition-choice-drafts';
@@ -45,7 +55,16 @@ function dayOf(answer: Observable<ClientNutritionDayView>): Promise<NutritionDay
 
 @Component({
   selector: 'app-today-nutrition',
-  imports: [ClientRecipeSheet, DatePipe, DecimalPipe, FormsModule, Icon, ProgressRing, UiSelect],
+  imports: [
+    ClientRecipeSheet,
+    DatePipe,
+    DecimalPipe,
+    FormsModule,
+    Icon,
+    MaxFeatureCard,
+    ProgressRing,
+    UiSelect,
+  ],
   templateUrl: './today-nutrition.html',
   styleUrls: ['./today-nutrition.scss', './today-nutrition-options.scss'],
 })
@@ -54,6 +73,7 @@ export class TodayNutrition {
   private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
   private readonly access = inject(ClientAccessStore);
+  private readonly self = inject(ClientSelfStore);
   private readonly calendar = inject(WorkspaceCalendar);
   private readonly sheets = inject(UiSheet);
   private readonly recipeSheet = viewChild.required<TemplateRef<unknown>>('recipeSheet');
@@ -68,7 +88,34 @@ export class TodayNutrition {
   protected readonly completing = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
-  protected readonly denial = signal<string | null>(null);
+  /** Why meals are closed, with who reads it (CX03b): read on the closed path only, before the skeleton goes. */
+  private readonly closed = signal<{ reason: FeatureAccessReason; voice: ClientVoice } | null>(
+    null,
+  );
+  /** A trainee whose plan holds no meal plan reads what Max holds, not a closed sentence (CX03b). */
+  protected readonly maxCard = computed(() => {
+    const closed = this.closed();
+    return closed !== null && showsMaxCard(closed.voice, closed.reason);
+  });
+  protected readonly denial = computed(() => {
+    const closed = this.closed();
+    return closed === null || this.maxCard()
+      ? null
+      : ownNutritionDenialMessage(closed.reason, closed.voice);
+  });
+  /**
+   * The coach's lede and the week of days are left out for a trainee whose meals are closed (Max's card, or a closed
+   * sentence: a trainee never reads "your coach"). In TB Gym's own space they also wait for the plan's answer, and
+   * for who reads a closed one, so they may come in but never go.
+   */
+  protected readonly withoutMeals = computed(() => {
+    const closed = this.closed();
+    if (closed !== null) return closed.voice === 'trainee';
+    if (this.tenants.selectedMembership()?.isHouse !== true) return false;
+    const access = this.access.status();
+    if (access === 'idle' || access === 'loading') return true;
+    return this.loading() && this.access.decision('Nutrition')?.isAllowed === false;
+  });
   protected readonly missing = signal(false);
   protected readonly editingSlotIds = signal<Set<string>>(new Set());
   protected readonly customOpen = signal(false);
@@ -411,7 +458,7 @@ export class TodayNutrition {
       this.loading.set(true);
       this.error.set(null);
       this.notice.set(null);
-      this.denial.set(null);
+      this.closed.set(null);
       this.missing.set(false);
       try {
         const access = this.access.decision('Nutrition');
@@ -419,7 +466,7 @@ export class TodayNutrition {
           // The plan has closed meals (ended, paused or never in it): the page says why without
           // asking for a day the client may not see (audit AUTH-12).
           this.day.set(null);
-          this.denial.set(ownNutritionDenialMessage(access.reason));
+          await this.closeWith(owner, dateOwner, access.reason);
           return;
         }
         const answer = await owner.wait(
@@ -434,7 +481,7 @@ export class TodayNutrition {
           const decision = access ?? (await this.readAccess(owner));
           if (!this.ownsDate(dateOwner)) return;
           if (decision?.isAllowed === false) {
-            this.denial.set(ownNutritionDenialMessage(decision.reason));
+            await this.closeWith(owner, dateOwner, decision.reason);
           } else {
             this.missing.set(true);
           }
@@ -450,7 +497,7 @@ export class TodayNutrition {
         this.day.set(null);
         const reason = featureAccessReason(error);
         if (reason !== null) {
-          this.denial.set(ownNutritionDenialMessage(reason));
+          await this.closeWith(owner, dateOwner, reason);
         } else {
           this.error.set(apiErrorMessage(error, $localize`Your meals could not be loaded.`));
         }
@@ -460,6 +507,20 @@ export class TodayNutrition {
         }
       }
     });
+  }
+
+  /**
+   * Meals are closed: who reads is asked first (T3b), so the words fit them; a read that fails leaves words true for
+   * anyone. A newer date or space drops the answer.
+   */
+  private async closeWith(
+    owner: TenantOperation,
+    dateOwner: NutritionDateOwner,
+    reason: FeatureAccessReason,
+  ): Promise<void> {
+    const voice = voiceOf(await owner.wait(this.self.refresh()));
+    if (!this.ownsDate(dateOwner)) return;
+    this.closed.set({ reason, voice });
   }
 
   /** The nutrition decision read straight from the API, or null when it cannot be read either. */
@@ -529,7 +590,7 @@ export class TodayNutrition {
     this.completing.set(false);
     this.error.set(null);
     this.notice.set(null);
-    this.denial.set(null);
+    this.closed.set(null);
     this.missing.set(false);
     this.editingSlotIds.set(new Set());
     this.customOpen.set(false);

@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
+import { finishedProfile } from '../src/testing/intake-fixtures';
+import { STATES, trainingWeek } from './client-day-fixtures';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -25,6 +27,32 @@ const user = {
 const decisions = ['Training', 'Nutrition', 'CheckIns', 'Messaging', 'ResourceLibrary'].map(
   (feature) => ({ feature, isAllowed: true, reason: 'Granted' }),
 );
+/** TB Gym's own coaching space, whose trainees train with no coach (notes plan N9a2). */
+const HOUSE = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
+const trainee = {
+  ...SIGNED_IN_USER,
+  id: '00000000-0000-4000-8000-0000000000cc',
+  displayName: 'Nour Khalil',
+};
+/** Free holds Training alone. */
+const freeDecisions = [
+  'Training',
+  'Nutrition',
+  'CheckIns',
+  'Messaging',
+  'ResourceLibrary',
+  'Sessions',
+].map((feature) => ({
+  feature,
+  isAllowed: feature === 'Training',
+  reason: feature === 'Training' ? 'Granted' : 'NoEntitlement',
+}));
 /** A 4×3 image, standing in for a coach's recipe photo. */
 const PHOTO = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGM4siAPjhhwcgCuMhXZQnoZuwAAAABJRU5ErkJggg==',
@@ -341,4 +369,89 @@ test('A meal’s recipe opens in a sheet at 390px, in light and dark, and reflow
     document.documentElement.style.fontSize = '200%';
   });
   await expectNoHorizontalOverflow(page);
+});
+
+test.describe('a Free trainee of the house, whose plan holds no meal plan (trainee fix plan CX03b)', () => {
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ] as const) {
+    test(`Meals at ${width}px say what Max holds, with no week of days or coach’s lede, and lead back to Today`, async ({
+      page,
+    }) => {
+      const dayReads: string[] = [];
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname === '/api/nutrition/me/day') {
+          dayReads.push(request.url());
+        }
+      });
+      const nothing = STATES['nothing assigned'];
+      await page.setViewportSize({ width, height });
+      await mockSession(page, {
+        memberships: [HOUSE],
+        user: trainee,
+        extra: {
+          'GET /api/client-access/me': (route: Route) => json(route, 200, freeDecisions),
+          'GET /api/client-profile/me': (route: Route) =>
+            json(route, 200, finishedProfile({ selfDirected: true })),
+          // Today's reads once Back to Today is followed, as client-today.e2e.ts answers a trainee's: nothing in
+          // Training yet, no meal plan and no check-in due.
+          'GET /api/training/me/today': (route: Route) => json(route, 200, nothing.day),
+          'GET /api/training/me/upcoming': (route: Route) => json(route, 200, nothing.upcoming),
+          'GET /api/training/me/week': (route: Route) =>
+            json(route, 200, {
+              ...trainingWeek,
+              days: trainingWeek.days.map((one) => ({ ...one, scheduled: 0, completed: 0 })),
+            }),
+          'GET /api/client-renewal/me': (route: Route) =>
+            json(route, 200, {
+              planEnded: false,
+              endedOn: null,
+              coachName: null,
+              lastRequest: null,
+              canAsk: false,
+            }),
+          'GET /api/nutrition/me/day': (route: Route) => json(route, 200, null),
+          'GET /api/checkins/me/assignments': (route: Route) =>
+            json(route, 200, { clientProfileId: 'nour', total: 0, items: [] }),
+          'GET /api/messaging/conversations': (route: Route) =>
+            json(route, 200, {
+              items: [],
+              hasMore: false,
+              nextBeforeActivityAtUtc: null,
+              nextBeforeConversationId: null,
+            }),
+        },
+      });
+      // The dock leaves Meals out of a plan without them, so the trainee types the address.
+      await page.goto('/nutrition/today');
+      await expect(
+        page.getByRole('heading', { name: 'Meals for the day', level: 1 }),
+      ).toBeVisible();
+      const card = page.locator('app-max-feature-card');
+      await expect(
+        card.getByRole('heading', { name: 'Meal plans come with Max', level: 2 }),
+      ).toBeVisible();
+      await expect(card).toContainText(
+        'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.',
+      );
+      await waitForFonts(page);
+
+      await expect(page.getByRole('navigation', { name: 'Choose a day' })).toHaveCount(0);
+      await expect(page.locator('.selected-date')).toHaveCount(0);
+      await expect(
+        page.getByText('See what your coach planned, then log what you ate.'),
+      ).toHaveCount(0);
+      await expect(page.getByText('Meals are closed for now')).toHaveCount(0);
+      expect(dayReads).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await axe(page);
+
+      await card.getByRole('link', { name: 'Back to Today' }).click();
+      await expect(page).toHaveURL('/');
+      await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
+    });
+  }
 });

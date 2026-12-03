@@ -1,15 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
-import type { FeatureAccessDecision } from '../../core/api/api.models';
+import type {
+  ClientSelfProfile,
+  FeatureAccessDecision,
+  TenantMembership,
+} from '../../core/api/api.models';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantContext } from '../../core/tenancy/tenant-context';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { planRecipeView } from '../../../testing/client-recipe-fixtures';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
   button,
   chooseOption,
@@ -147,11 +153,31 @@ function served(view: NutritionDay): ClientNutritionDayView {
   };
 }
 
+/** A coach's own space, the one every test here opens unless it says otherwise. */
+const COACHS_SPACE: TenantMembership = {
+  tenantId: 'tenant-1',
+  tenantName: 'Atlas Performance',
+  tenantSlug: 'atlas-performance',
+  role: 'Client',
+};
+/** TB Gym's own space, where a trainee coaches themselves (notes plan N9a2). */
+const HOUSE: TenantMembership = {
+  tenantId: 'tenant-1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
+/** A trainee of the house on Free or Pro, whom Max does not coach (T3). */
+const trainee = () => finishedProfile({ selfDirected: true });
+
 interface RenderOptions {
   readonly selectedTenantId?: WritableSignal<string | null>;
   readonly csrfRefresh?: () => Promise<void>;
   /** The client's plan as the access answer gives it; every feature open unless said otherwise. */
   readonly access?: ReturnType<typeof fakeClientAccess>;
+  /** The space that is open; a coach's own unless said otherwise. */
+  readonly membership?: TenantMembership;
 }
 
 async function render(
@@ -200,6 +226,8 @@ async function render(
           getMyPlanRecipe: vi.fn(() =>
             of(planRecipeView({ name: 'Oats and whey', photoMediaAssetId: null })),
           ),
+          // Who reads, asked only where meals are closed (CX03b): a coach's client unless a test says otherwise.
+          getSelfProfile: vi.fn(() => of(finishedProfile())),
           ...api,
         },
       },
@@ -207,7 +235,17 @@ async function render(
         provide: CsrfService,
         useValue: { refresh: vi.fn(options.csrfRefresh ?? (() => Promise.resolve())) },
       },
-      { provide: TenantStore, useValue: { selectedTenantId } },
+      // Max's card leads Back to Today.
+      provideRouter([]),
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId,
+          selectedMembership: signal<TenantMembership | undefined>(
+            options.membership ?? COACHS_SPACE,
+          ),
+        },
+      },
       { provide: ClientAccessStore, useValue: options.access ?? fakeClientAccess() },
     ],
   }).compileComponents();
@@ -766,6 +804,198 @@ describe('TodayNutrition', () => {
     expect(getOwnFeatureAccess).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain('Your plan is paused, so meals are closed for now.');
     expect(host.textContent).not.toContain("Your coach hasn't set a meal plan");
+  });
+
+  describe('who reads where meals are closed (CX03b)', () => {
+    it('never asks who reads while meals are open', async () => {
+      const { host, api } = await render({}, day(), { membership: HOUSE });
+
+      expect(host.querySelectorAll('.meal-card').length).toBeGreaterThan(0);
+      expect(api.getSelfProfile).not.toHaveBeenCalled();
+    });
+
+    it('a coach’s client whose plan holds no meal plan keeps the closed sentence that sends them to their coach', async () => {
+      const { host, api } = await render({}, day(), {
+        access: fakeClientAccess({ Nutrition: 'NoEntitlement' }),
+      });
+
+      expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
+      expect(host.textContent).toContain('Meals are closed for now');
+      expect(host.textContent).toContain('Nutrition is not in your plan. Ask your coach.');
+      expect(host.textContent).toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).not.toBeNull();
+      expect(host.querySelector('app-max-feature-card')).toBeNull();
+    });
+
+    it('a Free trainee whose plan holds no meal plan reads what Max holds, with no coach’s lede, no week and no day asked for', async () => {
+      const { host, api } = await render({ getSelfProfile: vi.fn(() => of(trainee())) }, day(), {
+        access: fakeClientAccess({ Nutrition: 'NoEntitlement' }),
+        membership: HOUSE,
+      });
+
+      const card = query(host, 'app-max-feature-card');
+      expect(query(card, 'h2').textContent?.trim()).toBe('Meal plans come with Max');
+      expect(card.textContent).toContain(
+        'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.',
+      );
+      const back = query<HTMLAnchorElement>(card, 'a');
+      expect(back.textContent?.trim()).toBe('Back to Today');
+      expect(back.getAttribute('href')).toBe('/');
+      // The page's own heading stays; the coach's lede, the week and the closed card do not.
+      expect(query(host, 'h1').textContent?.trim()).toBe('Meals for the day');
+      expect(host.textContent).not.toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).toBeNull();
+      expect(host.querySelector('.selected-date')).toBeNull();
+      expect(host.textContent).not.toContain('Meals are closed for now');
+      expect(host.textContent).not.toContain('Ask your coach');
+      expect(api.getMyNutritionDay).not.toHaveBeenCalled();
+    });
+
+    it('while a trainee of the house is still being read, the skeleton shows without the coach’s lede or the week', async () => {
+      const profile = new Subject<ClientSelfProfile>();
+      const { fixture, host } = await render({ getSelfProfile: vi.fn(() => profile) }, day(), {
+        access: fakeClientAccess({ Nutrition: 'NoEntitlement' }),
+        membership: HOUSE,
+      });
+
+      expect(host.querySelector('.skeleton')).not.toBeNull();
+      expect(host.textContent).not.toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).toBeNull();
+      expect(host.querySelector('.selected-date')).toBeNull();
+
+      profile.next(trainee());
+      profile.complete();
+      await settle(fixture);
+      expect(host.querySelector('.skeleton')).toBeNull();
+      expect(host.querySelector('app-max-feature-card')).not.toBeNull();
+      expect(host.textContent).not.toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).toBeNull();
+    });
+
+    it('in TB Gym’s space leaves the lede and the week out while the plan’s answer is read, and brings them in for Max', async () => {
+      const access = fakeClientAccess({}, 'loading');
+      const { fixture, host } = await render(
+        {
+          getSelfProfile: vi.fn(() =>
+            of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+          ),
+        },
+        day(),
+        { access, membership: HOUSE },
+      );
+
+      expect(host.textContent).not.toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).toBeNull();
+
+      access.set({});
+      await settle(fixture);
+      expect(host.textContent).toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).not.toBeNull();
+    });
+
+    it('never shows a trainee the lede or the week on a cold arrival, whatever closes their meals', async () => {
+      for (const reason of ['NoEntitlement', 'RelationshipBlocked'] as const) {
+        const access = fakeClientAccess({}, 'loading');
+        const profile = new Subject<ClientSelfProfile>();
+        const { fixture, host } = await render({ getSelfProfile: vi.fn(() => profile) }, day(), {
+          access,
+          membership: HOUSE,
+        });
+        const coachLine = () =>
+          host.textContent?.includes('See what your coach planned, then log what you ate.') ||
+          host.querySelector('.day-nav') !== null;
+        expect(coachLine(), reason).toBe(false);
+
+        access.set({ Nutrition: reason });
+        await settle(fixture);
+        expect(coachLine(), reason).toBe(false);
+
+        profile.next(trainee());
+        profile.complete();
+        await settle(fixture);
+        expect(coachLine(), reason).toBe(false);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('keeps a coach’s client’s lede and week while the plan’s answer is read, as before', async () => {
+      const { host } = await render({}, day(), { access: fakeClientAccess({}, 'loading') });
+
+      expect(host.textContent).toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).not.toBeNull();
+    });
+
+    it('a day refused as outside a Free trainee’s plan shows Max’s card too', async () => {
+      const { host } = await render(
+        {
+          getMyNutritionDay: vi.fn(() =>
+            throwError(
+              () =>
+                new HttpErrorResponse({
+                  status: 403,
+                  error: { accessReason: 'NoEntitlement' },
+                }),
+            ),
+          ),
+          getSelfProfile: vi.fn(() => of(trainee())),
+        },
+        day(),
+        { access: fakeClientAccess({}, 'failed'), membership: HOUSE },
+      );
+
+      expect(query(host, 'app-max-feature-card h2').textContent?.trim()).toBe(
+        'Meal plans come with Max',
+      );
+      expect(host.textContent).not.toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).toBeNull();
+      expect(host.textContent).not.toContain('Meals are closed for now');
+    });
+
+    it('a Max trainee whose plan holds no meal plan keeps the closed sentence, the coach’s lede and the week', async () => {
+      const { host, api } = await render(
+        {
+          getSelfProfile: vi.fn(() =>
+            of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+          ),
+        },
+        day(),
+        { access: fakeClientAccess({ Nutrition: 'NoEntitlement' }), membership: HOUSE },
+      );
+
+      expect(host.querySelector('app-max-feature-card')).toBeNull();
+      expect(host.textContent).toContain('Meals are closed for now');
+      expect(host.textContent).toContain('Nutrition is not in your plan. Ask your coach.');
+      expect(host.textContent).toContain('See what your coach planned, then log what you ate.');
+      expect(host.querySelector('.day-nav')).not.toBeNull();
+      expect(host.querySelector('.selected-date')).not.toBeNull();
+      expect(api.getMyNutritionDay).not.toHaveBeenCalled();
+    });
+
+    it('a trainee whose access TB Gym paused reads TB Gym as the one who paused it, with no card', async () => {
+      const { host } = await render({ getSelfProfile: vi.fn(() => of(trainee())) }, day(), {
+        access: fakeClientAccess({ Nutrition: 'RelationshipBlocked' }),
+        membership: HOUSE,
+      });
+
+      expect(host.querySelector('app-max-feature-card')).toBeNull();
+      expect(host.textContent).toContain('Meals are closed for now');
+      expect(host.textContent).toContain('TB Gym has paused your access, so meals are closed.');
+      expect(host.textContent).not.toContain('Your coach has paused');
+    });
+
+    it('when who reads cannot be read, a plan without meals says so in words true for anyone', async () => {
+      const { host, api } = await render(
+        { getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))) },
+        day(),
+        { access: fakeClientAccess({ Nutrition: 'NoEntitlement' }), membership: HOUSE },
+      );
+
+      expect(api.getSelfProfile).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('app-max-feature-card')).toBeNull();
+      expect(host.textContent).toContain('Meals are closed for now');
+      expect(host.textContent).toContain('Meals aren’t part of your plan.');
+      expect(host.textContent).not.toContain('Ask your coach');
+    });
   });
 
   it('reloads the plan for a different date', async () => {

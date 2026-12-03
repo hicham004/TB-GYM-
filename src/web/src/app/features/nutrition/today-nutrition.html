@@ -2,44 +2,48 @@
   <header class="page-head">
     <p class="eyebrow" i18n>YOUR DAILY PLAN</p>
     <h1 i18n>Meals for the day</h1>
-    <p i18n>See what your coach planned, then log what you ate.</p>
+    @if (!withoutMeals()) {
+      <p i18n>See what your coach planned, then log what you ate.</p>
+    }
   </header>
 
-  <nav class="day-nav" aria-label="Choose a day" i18n-aria-label>
-    <button
-      type="button"
-      class="week-arrow"
-      (click)="shiftWeek(-7)"
-      aria-label="Previous week"
-      i18n-aria-label
-    >
-      ‹
-    </button>
-    <div class="day-strip">
-      @for (date of dates(); track $index) {
-        <button
-          type="button"
-          class="day"
-          [attr.aria-current]="activeDate() === date ? 'date' : null"
-          [attr.aria-label]="date | date: 'fullDate'"
-          (click)="changeDate(date)"
-        >
-          <span>{{ date | date: 'EEE' }}</span>
-          <strong>{{ date | date: 'd' }}</strong>
-        </button>
-      }
-    </div>
-    <button
-      type="button"
-      class="week-arrow"
-      (click)="shiftWeek(7)"
-      aria-label="Next week"
-      i18n-aria-label
-    >
-      ›
-    </button>
-  </nav>
-  <p class="selected-date">{{ activeDate() | date: 'fullDate' }}</p>
+  @if (!withoutMeals()) {
+    <nav class="day-nav" aria-label="Choose a day" i18n-aria-label>
+      <button
+        type="button"
+        class="week-arrow"
+        (click)="shiftWeek(-7)"
+        aria-label="Previous week"
+        i18n-aria-label
+      >
+        ‹
+      </button>
+      <div class="day-strip">
+        @for (date of dates(); track $index) {
+          <button
+            type="button"
+            class="day"
+            [attr.aria-current]="activeDate() === date ? 'date' : null"
+            [attr.aria-label]="date | date: 'fullDate'"
+            (click)="changeDate(date)"
+          >
+            <span>{{ date | date: 'EEE' }}</span>
+            <strong>{{ date | date: 'd' }}</strong>
+          </button>
+        }
+      </div>
+      <button
+        type="button"
+        class="week-arrow"
+        (click)="shiftWeek(7)"
+        aria-label="Next week"
+        i18n-aria-label
+      >
+        ›
+      </button>
+    </nav>
+    <p class="selected-date">{{ activeDate() | date: 'fullDate' }}</p>
+  }
 
   @if (notice(); as message) {
     <p class="notice" role="status">{{ message }}</p>
@@ -60,6 +64,8 @@
     <div class="skeleton" role="status" aria-label="Loading meals" i18n-aria-label>
       <span></span><span></span><span></span>
     </div>
+  } @else if (maxCard()) {
+    <app-max-feature-card feature="Nutrition" />
   } @else if (denial(); as reason) {
     <section class="state-card" role="status">
       <h2 i18n>Meals are closed for now</h2>

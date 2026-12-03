@@ -16,9 +16,18 @@ import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage, featureAccessReason } from '../../core/api/api-error';
-import type { CheckInAssignmentListItem, CheckInResponseDetail } from '../../core/api/generated';
-import { ownCheckInDenialMessage } from '../../core/i18n/display-labels';
-import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
+import type {
+  CheckInAssignmentListItem,
+  CheckInResponseDetail,
+  FeatureAccessReason,
+} from '../../core/api/generated';
+import {
+  type ClientVoice,
+  ClientSelfStore,
+  voiceOf,
+} from '../../core/client-self/client-self.store';
+import { ownCheckInDenialMessage, showsMaxCard } from '../../core/client-self/closed-words';
+import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { initialsOf } from '../../shell/initials';
 import { Avatar } from '../../ui/avatar';
@@ -28,6 +37,7 @@ import { EmptyState } from '../../ui/empty-state';
 import { Icon } from '../../ui/icon';
 import { Skeleton } from '../../ui/skeleton';
 import { StatusPill } from '../../ui/status-pill';
+import { MaxFeatureCard } from '../account/max-feature-card';
 import { answeredCount, homeLists } from './checkin-flow.models';
 import { responseDraftFromDetail } from './checkin-response.models';
 
@@ -48,6 +58,7 @@ const SENT_PREVIEW = 3;
     ButtonLink,
     EmptyState,
     Icon,
+    MaxFeatureCard,
     Skeleton,
     StatusPill,
   ],
@@ -60,6 +71,7 @@ export class MyCheckIns {
   private readonly coaches = inject(ClientCoachStore);
   private readonly tenants = inject(TenantStore);
   private readonly access = inject(ClientAccessStore);
+  private readonly self = inject(ClientSelfStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private loadedTenantId: string | null = null;
@@ -71,10 +83,37 @@ export class MyCheckIns {
   protected readonly loadingMore = signal(false);
   protected readonly error = signal<string | null>(null);
   /**
-   * Set when the server closed check-ins and said why. It replaces the lists rather than sitting
-   * above them: "you may not read these" must never be shown as "you have none" (CHK-011).
+   * Set when the server closed check-ins and said why, with who reads it (CX03b: read on the closed path only, before
+   * the page draws). It replaces the lists rather than sitting above them: "you may not read these" must never be
+   * shown as "you have none" (CHK-011).
    */
-  protected readonly denial = signal<string | null>(null);
+  private readonly closed = signal<{ reason: FeatureAccessReason; voice: ClientVoice } | null>(
+    null,
+  );
+  /** A trainee whose plan holds no check-ins reads what Max holds, not a closed sentence (CX03b). */
+  protected readonly maxCard = computed(() => {
+    const closed = this.closed();
+    return closed !== null && showsMaxCard(closed.voice, closed.reason);
+  });
+  protected readonly denial = computed(() => {
+    const closed = this.closed();
+    return closed === null || this.maxCard()
+      ? null
+      : ownCheckInDenialMessage(closed.reason, closed.voice);
+  });
+  /**
+   * The coach's lede is left out for a trainee whose check-ins are closed (Max's card, or a closed sentence: a trainee
+   * never reads "your coach"). In TB Gym's own space it also waits for the plan's answer, and for who reads a closed
+   * one, so it may come in but never go.
+   */
+  protected readonly withoutCheckIns = computed(() => {
+    const closed = this.closed();
+    if (closed !== null) return closed.voice === 'trainee';
+    if (this.tenants.selectedMembership()?.isHouse !== true) return false;
+    const access = this.access.status();
+    if (access === 'idle' || access === 'loading') return true;
+    return this.loading() && this.access.decision('CheckIns')?.isAllowed === false;
+  });
   protected readonly nextDetail = signal<CheckInResponseDetail | null>(null);
   /** The check-in comes from a person: their name and face sit on the card. */
   protected readonly coachName = signal<string | null>(null);
@@ -172,7 +211,7 @@ export class MyCheckIns {
       this.loading.set(true);
       this.cardRead.set(false);
       this.error.set(null);
-      this.denial.set(null);
+      this.closed.set(null);
       const access = this.access.decision('CheckIns');
       if (access?.isAllowed === false) {
         // The plan has closed check-ins (ended, paused or never in it): the page says why without
@@ -180,7 +219,7 @@ export class MyCheckIns {
         // answer could not be read, the list is asked for and a refusal explains itself.
         this.items.set([]);
         this.total.set(0);
-        this.denial.set(ownCheckInDenialMessage(access.reason));
+        await this.closeWith(owner, access.reason);
         this.loading.set(false);
         return;
       }
@@ -199,7 +238,7 @@ export class MyCheckIns {
         if (reason === null) {
           this.error.set(apiErrorMessage(error, $localize`Your check-ins could not be loaded.`));
         } else {
-          this.denial.set(ownCheckInDenialMessage(reason));
+          await this.closeWith(owner, reason);
         }
         this.loading.set(false);
         return;
@@ -221,6 +260,12 @@ export class MyCheckIns {
     });
   }
 
+  /** Check-ins are closed: who reads is asked first (T3b); a read that fails leaves words true for anyone. */
+  private async closeWith(owner: TenantOperation, reason: FeatureAccessReason): Promise<void> {
+    const voice = voiceOf(await owner.wait(this.self.refresh()));
+    this.closed.set({ reason, voice });
+  }
+
   private reset(): void {
     this.items.set([]);
     this.total.set(0);
@@ -228,7 +273,7 @@ export class MyCheckIns {
     this.cardRead.set(false);
     this.loadingMore.set(false);
     this.error.set(null);
-    this.denial.set(null);
+    this.closed.set(null);
     this.nextDetail.set(null);
     this.coachName.set(null);
     this.showAllSent.set(false);

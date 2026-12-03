@@ -5,7 +5,7 @@
     }
     @case ('denied') {
       <section class="state-card" role="status">
-        <h1 #pageHeading tabindex="-1" i18n>Check-ins are closed</h1>
+        <h1 #pageHeading tabindex="-1">{{ deniedHeading() }}</h1>
         <p>{{ denial() }}</p>
         <a appButton variant="outlined" routerLink="/" i18n>Back to Today</a>
       </section>

@@ -1,12 +1,41 @@
-import { Routes } from '@angular/router';
+import { inject, Injector } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { clientGuard, coachGuard } from '../../core/auth/auth.guards';
+import { AuthStore } from '../../core/auth/auth.store';
+import { ownPage } from '../../core/auth/own-page';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { confirmBeforeLeaving, confirmSheetLeave } from '../../core/forms/leave-guard';
+import { TenantStore } from '../../core/tenancy/tenant.store';
 import { FULL_SCREEN, REDESIGNED } from '../../core/theme/redesigned-route';
+
+/** `/training` typed (trainee fix plan CX03b): a client opens their own Training; the staff keep Programs. */
+export const ownTrainingPage = ownPage('/training', (tenants) =>
+  tenants.isClient() ? 'program' : 'programs',
+);
+
+/**
+ * Programs is the staff's (CX03b). A client who types it opens TB Gym's programs as a self-directed trainee of
+ * TB Gym's own space, and Training otherwise, a profile that could not be read included; someone with no role
+ * goes to Today, as before. A coach's client is never asked for a profile.
+ */
+export const programsOrOwnTraining: CanActivateFn = async () => {
+  const auth = inject(AuthStore);
+  const tenants = inject(TenantStore);
+  const router = inject(Router);
+  const injector = inject(Injector);
+  await auth.initialize();
+  if (tenants.canCoach()) return true;
+  if (!tenants.isClient()) return router.createUrlTree(['/']);
+  const trainee =
+    tenants.selectedMembership()?.isHouse === true &&
+    (await injector.get(ClientSelfStore).read())?.selfDirected === true;
+  return router.createUrlTree(['/training', trainee ? 'house-programs' : 'program']);
+};
 
 export const trainingRoutes: Routes = [
   {
     path: 'programs',
-    canActivate: [coachGuard],
+    canActivate: [programsOrOwnTraining],
     // The house's list of programs for trainees edits in sheets (notes plan N9c4).
     canDeactivate: [confirmSheetLeave],
     title: $localize`Programs | TB Gym`,
@@ -94,5 +123,5 @@ export const trainingRoutes: Routes = [
     data: REDESIGNED,
     loadComponent: () => import('./house-programs').then((module) => module.HousePrograms),
   },
-  { path: '', redirectTo: 'programs', pathMatch: 'full' },
+  { path: '', redirectTo: ownTrainingPage, pathMatch: 'full' },
 ];

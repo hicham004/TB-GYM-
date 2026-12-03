@@ -2,6 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { profileOverview } from '../src/testing/client-profile-fixtures';
 import { MAYA } from '../src/testing/coach-today-fixtures';
+import { finishedProfile } from '../src/testing/intake-fixtures';
+import { personFacing } from './axe-target-size';
 import {
   COACH_MEMBERSHIP,
   expect,
@@ -661,3 +663,93 @@ test('a coach on a phone drops a saved reply into the message and keeps a new on
   ]);
   expect(sent).toEqual([]);
 });
+
+// CX03b: a trainee of TB Gym's own space on Free or Pro, whose plan holds no Messages, reads what Max holds where a
+// coach's client reads that their coach writes first. The dock leaves Messages out for them, so the address is typed.
+const HOUSE = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  role: 'Client',
+  isHouse: true,
+};
+
+/**
+ * Axe as a person meets a client's page: a target the client's tab bar covers at the first scroll is judged where a
+ * person reaches it (CLIENT-7), as on Me. Anything else still fails.
+ */
+async function expectNoAxeViolationsWhereReached(page: Page) {
+  const result = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  expect(
+    (await personFacing(page, result.violations)).map(
+      (violation) =>
+        `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
+    ),
+  ).toEqual([]);
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`a Free trainee of TB Gym at ${width}px reads that Messages come with Max, and no coach`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(NOW);
+    await page.setViewportSize({ width, height });
+    await mockSession(page, {
+      memberships: [HOUSE],
+      user: { ...SIGNED_IN_USER, id: MAYA_ID, displayName: 'Maya Fakhoury' },
+      extra: {
+        // Free holds Training alone.
+        'GET /api/client-access/me': (route: Route) =>
+          json(
+            route,
+            200,
+            ['Training', 'Nutrition', 'CheckIns', 'Messaging', 'ResourceLibrary'].map(
+              (feature) => ({
+                feature,
+                isAllowed: feature === 'Training',
+                reason: feature === 'Training' ? 'Granted' : 'NoEntitlement',
+              }),
+            ),
+          ),
+        'GET /api/client-profile/me': (route: Route) =>
+          json(route, 200, finishedProfile({ selfDirected: true })),
+        'GET /api/messaging/conversations': (route: Route) =>
+          json(route, 200, {
+            items: [],
+            hasMore: false,
+            nextBeforeActivityAtUtc: null,
+            nextBeforeConversationId: null,
+            counts: { all: 0, unread: 0 },
+          }),
+      },
+    });
+    await page.goto('/messages');
+    await expect(page.getByRole('heading', { name: 'Messages', level: 1 })).toBeAttached();
+    await waitForFonts(page);
+
+    const inbox = page.getByRole('navigation', { name: 'Conversations' });
+    await expect(
+      inbox.getByRole('heading', { name: 'Messages come with Max', level: 2 }),
+    ).toBeVisible();
+    await expect(
+      inbox.getByText(
+        'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.',
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(inbox.getByRole('link', { name: 'Back to Today' })).toHaveAttribute('href', '/');
+    await expect(page.locator('.chat')).not.toContainText('No messages yet');
+    await expect(page.locator('.chat')).not.toContainText('Your coach');
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolationsWhereReached(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx03b-messages-max-${width}.png`),
+      fullPage: width < 900,
+    });
+  });
+}

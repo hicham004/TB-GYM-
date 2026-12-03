@@ -2,11 +2,18 @@ import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiClient } from '../../core/api/api-client';
-import type { CurrentUser, TenantMembership } from '../../core/api/api.models';
+import type {
+  ClientSelfProfile,
+  CoachingFeature,
+  CurrentUser,
+  FeatureAccessDecision,
+  FeatureAccessReason,
+  TenantMembership,
+} from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import { MessageUnreadStore } from '../../core/messaging/message-unread.store';
 import {
@@ -18,6 +25,8 @@ import { TenantStore } from '../../core/tenancy/tenant.store';
 import { profileOverview } from '../../../testing/client-profile-fixtures';
 import { MAYA } from '../../../testing/coach-today-fixtures';
 import { button, field, menuChoices, press, query, settle } from '../../../testing/dom';
+import { finishedProfile } from '../../../testing/intake-fixtures';
+import { decision } from '../../../testing/today-fixtures';
 import { ConversationLaunch } from './conversation-launch';
 import { MessagesApi } from './messages-api';
 import { SavedRepliesApi } from './saved-replies-api';
@@ -154,6 +163,21 @@ function denied(reason = 'Expired'): HttpErrorResponse {
   return new HttpErrorResponse({ status: 403, error: { accessReason: reason } });
 }
 
+/** A client's own access (`GET /api/client-access/me`): every feature granted, unless `reasons` says otherwise. */
+function featureAccess(
+  reasons: Partial<Record<CoachingFeature, FeatureAccessReason>> = {},
+): FeatureAccessDecision[] {
+  const features: CoachingFeature[] = [
+    'Training',
+    'Nutrition',
+    'CheckIns',
+    'Messaging',
+    'ResourceLibrary',
+    'Sessions',
+  ];
+  return features.map((feature) => decision(feature, reasons[feature] ?? 'Granted'));
+}
+
 /** The server's answer when a command carried a version the message has since moved past. */
 function stale(): HttpErrorResponse {
   return new HttpErrorResponse({
@@ -199,6 +223,8 @@ interface ApiMocks {
   moderateConversationMessage: ReturnType<typeof vi.fn>;
   advanceConversationReadCursor: ReturnType<typeof vi.fn>;
   getClientOverview: ReturnType<typeof vi.fn>;
+  getSelfProfile: ReturnType<typeof vi.fn>;
+  getOwnFeatureAccess: ReturnType<typeof vi.fn>;
 }
 
 interface Harness extends ApiMocks {
@@ -292,6 +318,9 @@ async function render(
         }),
       ),
     ),
+    // Who reads a client's Messages and what their plan holds (CX03b): a coach's client, every feature granted.
+    getSelfProfile: vi.fn(() => of(finishedProfile())),
+    getOwnFeatureAccess: vi.fn(() => of(featureAccess())),
   };
   configure?.(api);
   const markUnread = vi.fn(() => of(readState({ isMarkedUnread: true })));
@@ -2840,6 +2869,204 @@ describe('Messages', () => {
       const empty = query(harness.host, '.inbox .empty');
       expect(empty.textContent).toContain('Your coach starts the conversation');
       expect(query(empty, 'a').getAttribute('href')).toBe('/');
+    });
+
+    describe('in the words of who reads it (CX03b)', () => {
+      const MAX_LINE =
+        'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.';
+
+      /** A client's empty list, read by whoever `profile` answers, with what `reasons` says their plan holds. */
+      async function emptyFor(
+        profile: () => Observable<ClientSelfProfile>,
+        reasons: Partial<Record<CoachingFeature, FeatureAccessReason>> = {},
+      ): Promise<Harness> {
+        const harness = await render(({ getSelfProfile, getOwnFeatureAccess }) => {
+          getSelfProfile.mockImplementation(profile);
+          getOwnFeatureAccess.mockReturnValue(of(featureAccess(reasons)));
+        });
+        harness.membership.set({ ...ALPHA, role: 'Client' });
+        await settle(harness.fixture);
+        return harness;
+      }
+
+      /** A client's one thread, closed because the relationship is blocked, read by whoever `profile` answers. */
+      async function blockedFor(profile: () => Observable<ClientSelfProfile>): Promise<Harness> {
+        const harness = await render(
+          ({ listConversations, listConversationMessages, getSelfProfile }) => {
+            listConversations.mockReturnValue(of(conversationPage([withCoach])));
+            listConversationMessages.mockReturnValue(
+              throwError(() => denied('RelationshipBlocked')),
+            );
+            getSelfProfile.mockImplementation(profile);
+          },
+        );
+        harness.membership.set({ ...ALPHA, role: 'Client' });
+        await settle(harness.fixture);
+        return harness;
+      }
+
+      /** The empty list a coach's client reads: their coach writes first, and the way back to Today. */
+      function expectCoachWritesFirst(harness: Harness): void {
+        const empty = query(harness.host, '.inbox .empty');
+        expect(query(empty, 'h2').textContent?.trim()).toBe('No messages yet');
+        expect(query(empty, 'p').textContent?.trim()).toBe(
+          'Your coach starts the conversation. When they write, you can reply here.',
+        );
+        expect(query(empty, 'a').getAttribute('href')).toBe('/');
+        expect(harness.host.textContent).not.toContain('come with Max');
+      }
+
+      it('tells a trainee whose plan holds no Messages that they come with Max, and names no coach', async () => {
+        const harness = await emptyFor(() => of(finishedProfile({ selfDirected: true })), {
+          Messaging: 'NoEntitlement',
+        });
+
+        const empty = query(harness.host, '.inbox .empty');
+        expect(query(empty, 'h2').textContent?.trim()).toBe('Messages come with Max');
+        expect(query(empty, 'p').textContent?.trim()).toBe(MAX_LINE);
+        const back = query(empty, 'a');
+        expect(back.textContent?.trim()).toBe('Back to Today');
+        expect(back.getAttribute('href')).toBe('/');
+        expect(harness.host.textContent).not.toContain('No messages yet');
+        expect(harness.host.textContent).not.toContain('Your coach');
+      });
+
+      it('keeps the coach’s words for a Max trainee, whom TB Gym coaches, even where the plan’s answer holds no Messages', async () => {
+        const harness = await emptyFor(
+          () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+          { Messaging: 'NoEntitlement' },
+        );
+
+        expectCoachWritesFirst(harness);
+      });
+
+      it('keeps the coach’s words for a coach’s client whose plan holds no Messages', async () => {
+        const harness = await emptyFor(() => of(finishedProfile()), {
+          Messaging: 'NoEntitlement',
+        });
+
+        expectCoachWritesFirst(harness);
+      });
+
+      it('keeps the coach’s words when the profile could not be read, since nobody knows a trainee reads them', async () => {
+        const harness = await emptyFor(
+          () => throwError(() => new HttpErrorResponse({ status: 503 })),
+          { Messaging: 'NoEntitlement' },
+        );
+
+        expectCoachWritesFirst(harness);
+      });
+
+      it('tells a trainee why Messages are closed when TB Gym paused them or their plan ended, and names no coach', async () => {
+        const cases = [
+          ['RelationshipBlocked', 'TB Gym has paused your access, so messaging is closed.'],
+          [
+            'Expired',
+            'Your plan has ended, so this conversation is closed. Nothing has been deleted.',
+          ],
+          ['Paused', 'Your plan is paused, so messaging is closed for now.'],
+        ] as const;
+        for (const [reason, words] of cases) {
+          const harness = await emptyFor(() => of(finishedProfile({ selfDirected: true })), {
+            Messaging: reason,
+          });
+
+          const empty = query(harness.host, '.inbox .empty');
+          expect(query(empty, 'h2').textContent?.trim(), reason).toBe('Messages are closed');
+          expect(query(empty, 'p').textContent?.trim(), reason).toBe(words);
+          expect(query(empty, 'a').getAttribute('href'), reason).toBe('/');
+          expect(harness.host.textContent, reason).not.toContain('Your coach');
+          expect(harness.host.textContent, reason).not.toContain('come with Max');
+          harness.fixture.destroy();
+          TestBed.resetTestingModule();
+        }
+      });
+
+      it('names no coach to a trainee whose plan holds Messages, or whose plan could not be read', async () => {
+        const open = await emptyFor(() => of(finishedProfile({ selfDirected: true })));
+        const empty = query(open.host, '.inbox .empty');
+        expect(query(empty, 'h2').textContent?.trim()).toBe('No messages yet');
+        expect(query(empty, 'p').textContent?.trim()).toBe('Your messages show here.');
+        expect(open.host.textContent).not.toContain('Your coach');
+        open.fixture.destroy();
+        TestBed.resetTestingModule();
+
+        const unread = await render(({ getSelfProfile, getOwnFeatureAccess }) => {
+          getSelfProfile.mockReturnValue(of(finishedProfile({ selfDirected: true })));
+          getOwnFeatureAccess.mockReturnValue(
+            throwError(() => new HttpErrorResponse({ status: 503 })),
+          );
+        });
+        unread.membership.set({ ...ALPHA, role: 'Client' });
+        await settle(unread.fixture);
+        expect(query(unread.host, '.inbox .empty h2').textContent?.trim()).toBe('No messages yet');
+        expect(query(unread.host, '.inbox .empty p').textContent?.trim()).toBe(
+          'Your messages show here.',
+        );
+        expect(unread.host.textContent).not.toContain('Your coach');
+      });
+
+      it('draws no empty list for a client before their profile answers, so its words never change under them', async () => {
+        const self = new Subject<ClientSelfProfile>();
+        const harness = await emptyFor(() => self, { Messaging: 'NoEntitlement' });
+
+        expect(harness.host.textContent).not.toContain('No messages yet');
+        expect(harness.host.textContent).not.toContain('Messages come with Max');
+        expect(harness.host.querySelector('.inbox')).toBeNull();
+        // The one thread's shape stands in while who reads it is asked.
+        expect(query(harness.host, '.chat').classList).toContain('single');
+        expect(query(harness.host, '.thread .thread-skeleton').getAttribute('aria-hidden')).toBe(
+          'true',
+        );
+
+        self.next(finishedProfile({ selfDirected: true }));
+        self.complete();
+        await settle(harness.fixture);
+
+        expect(query(harness.host, '.inbox .empty h2').textContent?.trim()).toBe(
+          'Messages come with Max',
+        );
+        expect(harness.host.textContent).not.toContain('No messages yet');
+      });
+
+      it('never asks who reads a member of staff’s Messages, and closes their thread in the coach’s words at once', async () => {
+        const harness = await render(({ listConversations, listConversationMessages }) => {
+          listConversations.mockReturnValue(of(conversationPage([conversation()])));
+          listConversationMessages.mockReturnValue(throwError(() => denied('RelationshipBlocked')));
+        });
+
+        await open(harness);
+
+        expect(query(harness.host, '.denied').textContent?.trim()).toBe(
+          'You have blocked this client, so this conversation is closed until you unblock them.',
+        );
+        expect(harness.getSelfProfile).not.toHaveBeenCalled();
+        expect(harness.getOwnFeatureAccess).not.toHaveBeenCalled();
+      });
+
+      it('tells a trainee that TB Gym paused their access when their thread is closed, once it knows who reads it', async () => {
+        const self = new Subject<ClientSelfProfile>();
+        const harness = await blockedFor(() => self);
+
+        // No closed words until who reads them is known, so a trainee never reads a coach's.
+        expect(query(harness.host, '.denied').textContent?.trim()).toBe('');
+
+        self.next(finishedProfile({ selfDirected: true }));
+        self.complete();
+        await settle(harness.fixture);
+
+        expect(query(harness.host, '.denied').textContent?.trim()).toBe(
+          'TB Gym has paused your access, so messaging is closed.',
+        );
+      });
+
+      it('tells a coach’s client that their coach paused their access when their thread is closed', async () => {
+        const harness = await blockedFor(() => of(finishedProfile()));
+
+        expect(query(harness.host, '.denied').textContent?.trim()).toBe(
+          'Your coach has paused your access, so messaging is closed.',
+        );
+      });
     });
 
     it('groups the thread by day and keeps the new-messages line where it was after reading', async () => {

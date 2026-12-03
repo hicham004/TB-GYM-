@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
+import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -24,6 +25,14 @@ const user = {
 const decisions = ['Training', 'Nutrition', 'CheckIns', 'Messaging', 'ResourceLibrary'].map(
   (feature) => ({ feature, isAllowed: true, reason: 'Granted' }),
 );
+/** TB Gym's own space, as the server marks it (T3). */
+const house = {
+  ...membership,
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
+};
 
 const question = (
   id: string,
@@ -323,4 +332,70 @@ test('an unanswered required question says why instead of moving on', async ({ p
   await expect(page.getByText('This question has to be answered.')).toBeVisible();
   await expect(page.getByRole('radiogroup')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText('Question 1 of 3')).toBeVisible();
+});
+
+/**
+ * A trainee of TB Gym's own space on Free (the trainee fix plan's CX03b): training alone, so no check-ins. The dock
+ * leaves Check-ins out, so the address is typed. Any read the page makes beyond these answers 404 and fails the test.
+ */
+async function openAsFreeTrainee(page: Page, path: string) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockSession(page, {
+    memberships: [house],
+    user,
+    extra: {
+      'GET /api/client-access/me': (route: Route) =>
+        json(
+          route,
+          200,
+          decisions.map((decision) =>
+            decision.feature === 'Training'
+              ? decision
+              : { ...decision, isAllowed: false, reason: 'NoEntitlement' },
+          ),
+        ),
+      'GET /api/client-profile/me': (route: Route) =>
+        json(route, 200, finishedProfile({ selfDirected: true })),
+    },
+  });
+  await page.goto(path);
+  await waitForFonts(page);
+}
+
+const MAX_LINE =
+  'With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own.';
+
+test('a Free trainee of the house opening Check-ins reads what Max holds, with no coach’s line', async ({
+  page,
+}) => {
+  await openAsFreeTrainee(page, '/checkins/me');
+
+  await expect(page.getByRole('heading', { name: 'Check-ins', level: 1 })).toBeVisible();
+  const card = page.locator('app-max-feature-card');
+  await expect(
+    card.getByRole('heading', { name: 'Check-ins come with Max', level: 2 }),
+  ).toBeVisible();
+  await expect(card).toContainText(MAX_LINE);
+  await expect(card.getByRole('link', { name: 'Back to Today' })).toHaveAttribute('href', '/');
+  await expect(page.getByText("Your coach's questions, one at a time.")).toHaveCount(0);
+  await expect(page.getByText('Check-ins are closed')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({ path: 'test-results/cx03b-checkins-trainee-390.png', fullPage: true });
+});
+
+test('a Free trainee of the house opening a check-in reads that check-ins come with Max', async ({
+  page,
+}) => {
+  await openAsFreeTrainee(page, '/checkins/me/due');
+
+  await expect(
+    page.getByRole('heading', { name: 'Check-ins come with Max', level: 1 }),
+  ).toBeFocused();
+  const card = page.locator('app-checkin-flow .state-card');
+  await expect(card).toContainText(MAX_LINE);
+  await expect(card.getByRole('link', { name: 'Back to Today' })).toHaveAttribute('href', '/');
+  await expect(page.getByText('Check-ins are closed')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
 });

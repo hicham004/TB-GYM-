@@ -225,43 +225,6 @@ export function featureUnavailableLabel(reason: FeatureAccessReason): string {
   return labels[reason];
 }
 
-/**
- * Why check-ins are closed, said to the client themselves. "Access is denied" and "there is
- * nothing here" are different facts, so a refused list must never fall through to an empty one.
- */
-export function ownCheckInDenialMessage(reason: FeatureAccessReason): string {
-  const labels: Record<FeatureAccessReason, string> = {
-    Granted: $localize`Check-ins aren't available right now.`,
-    MembershipInactive: $localize`Your coaching has ended, so check-ins are closed.`,
-    RelationshipBlocked: $localize`Your coach has paused your access, so check-ins are closed.`,
-    NoEntitlement: $localize`Check-ins are not in your plan. Ask your coach.`,
-    PaymentRequired: $localize`Your plan is waiting for payment, so check-ins are closed for now.`,
-    NotStarted: $localize`Your plan hasn't started yet. Check-ins open when it does.`,
-    Expired: $localize`Your plan has ended, so its check-ins are closed, including the ones you sent.`,
-    Paused: $localize`Your plan is paused, so check-ins are closed for now.`,
-    Cancelled: $localize`Your plan was cancelled, so its check-ins are closed, including the ones you sent.`,
-    PlatformBlocked: $localize`Your account access is blocked, so check-ins are closed.`,
-  };
-  return labels[reason];
-}
-
-/** A refused nutrition read is different from a day with no assigned meals. */
-export function ownNutritionDenialMessage(reason: FeatureAccessReason): string {
-  const labels: Record<FeatureAccessReason, string> = {
-    Granted: $localize`Your meals aren't available right now. Please try again.`,
-    MembershipInactive: $localize`Your coaching has ended, so meals are closed.`,
-    RelationshipBlocked: $localize`Your coach has paused your access to meals.`,
-    NoEntitlement: $localize`Nutrition is not in your plan. Ask your coach.`,
-    PaymentRequired: $localize`Your plan is waiting for payment, so meals are closed for now.`,
-    NotStarted: $localize`Your plan hasn't started yet. Meals open when it does.`,
-    Expired: $localize`Your plan has ended, so its meals are closed.`,
-    Paused: $localize`Your plan is paused, so meals are closed for now.`,
-    Cancelled: $localize`Your plan was cancelled, so its meals are closed.`,
-    PlatformBlocked: $localize`Your account access is blocked, so meals are closed.`,
-  };
-  return labels[reason];
-}
-
 /** The same decision as the coach reads it, about one named client. */
 export function clientCheckInDenialMessage(reason: FeatureAccessReason): string {
   const labels: Record<FeatureAccessReason, string> = {
@@ -275,26 +238,6 @@ export function clientCheckInDenialMessage(reason: FeatureAccessReason): string 
     Paused: $localize`This client's plan is paused, so their check-ins cannot be read.`,
     Cancelled: $localize`This client's plan was cancelled, so their check-ins can no longer be read.`,
     PlatformBlocked: $localize`This client's account access is blocked, so their check-ins cannot be read.`,
-  };
-  return labels[reason];
-}
-
-/**
- * Why a conversation is closed, said to the client themselves. A denial and an empty thread are
- * different facts, so a refused conversation must never render as one with nothing in it.
- */
-export function ownMessagingDenialMessage(reason: FeatureAccessReason): string {
-  const labels: Record<FeatureAccessReason, string> = {
-    Granted: $localize`Messaging isn't available right now.`,
-    MembershipInactive: $localize`Your coaching has ended, so messages are closed.`,
-    RelationshipBlocked: $localize`Your coach has paused your access, so messaging is closed.`,
-    NoEntitlement: $localize`Messaging is not in your plan. Ask your coach.`,
-    PaymentRequired: $localize`Your plan is waiting for payment, so messaging is closed for now.`,
-    NotStarted: $localize`Your plan hasn't started yet. Messaging opens when it does.`,
-    Expired: $localize`Your plan has ended, so this conversation is closed. Nothing has been deleted.`,
-    Paused: $localize`Your plan is paused, so messaging is closed for now.`,
-    Cancelled: $localize`Your plan was cancelled, so this conversation is closed. Nothing has been deleted.`,
-    PlatformBlocked: $localize`Your account access is blocked, so messaging is closed.`,
   };
   return labels[reason];
 }
