@@ -928,6 +928,8 @@ export type ClientOverviewRow = {
   lastCheckInSentAtUtc: null | string;
   sessionsLeft?: null | number | string;
   selfDirected?: boolean;
+  trainee?: boolean;
+  houseTier?: null | TraineeTier;
 };
 
 export type ClientOverviewStatus =
@@ -997,6 +999,7 @@ export type ClientPlanSummary = {
   lengthUnit: ClientPlanLengthUnit;
   priceAmount: number | string;
   priceCurrency: string;
+  isHouseFree?: boolean;
 };
 
 export type ClientProfileOverviewView = {
@@ -1495,6 +1498,8 @@ export type CoachClientDetails = {
   release?: null | ClientReleaseView;
   mayCoach?: boolean;
   healthStepOpen?: boolean;
+  trainee?: boolean;
+  houseTier?: null | TraineeTier;
 };
 
 export type CoachClientProgramView = {
@@ -1564,6 +1569,7 @@ export type CoachMonthReportView = {
   moneyRuleKey: string;
   moneyRuleVersion: number | string;
   noCoach?: null | CoachMonthNoCoachView;
+  trainees?: null | CoachTraineeCountsView;
 };
 
 export type CoachMonthRowView = {
@@ -1584,6 +1590,7 @@ export type CoachMonthView = {
   moneyRuleKey: string;
   moneyRuleVersion: number | string;
   sessionsHeld?: null | number | string;
+  trainees?: null | CoachTraineeCountsView;
 };
 
 export type CoachPalPick = {
@@ -1681,6 +1688,13 @@ export type CoachTodayView = {
   trainingRuleKey: string;
   trainingRuleVersion: number | string;
   waitingForCoach?: null | Array<CoachWaitingClientView>;
+};
+
+export type CoachTraineeCountsView = {
+  total: number | string;
+  free: number | string;
+  proPlus: number | string;
+  max: number | string;
 };
 
 export type CoachWaitingClientView = {

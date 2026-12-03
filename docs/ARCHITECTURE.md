@@ -488,8 +488,9 @@ two-step staff routes. The account closing erases the Whish details through the 
 (SUB-021, notes plan N9c5) are the Subscriptions module's rule (`MaxPlacesRule`) fed by the same service from the
 house's setting and the commercial records; a Max booking takes a house-wide advisory lock after the trainee's row
 lock. Whether the house coaches a trainee today (CLI-026, a Max plan granting) is `HouseTierReader`'s answer, one
-tagged query for a whole Coach Today scope, and the Clients module sees only the resulting flag, or, on the trainee's
-own profile, the tier mapped to its own `TraineeTier` (CX02a), named apart from Subscriptions' `HouseTier` so the
+tagged query for a whole Coach Today scope, and the Clients module sees only the resulting flag, or the tier mapped to
+its own `TraineeTier`, on the trainee's own profile (CX02a) and on the staff's Clients row, client details and This
+month (T15), named apart from Subscriptions' `HouseTier` so the
 files composing both modules and the API document never meet two types of one name. A plan's notices
 (SUB-012, SUB-020) are queued and withdrawn by one Infrastructure helper, `PlanNotices`, inside the caller's
 transaction: the staff's commercial routes, the house's bookings and closings, and release all use it, and it decides
@@ -1048,6 +1049,10 @@ The trainee fix plan's CX02a (Coach attention v10, the house's money asks) adds 
 asks (`CoachOverviewReader.OpenPlanAsksTag`), in the house alone and only with a self-directed trainee in scope, mapped
 into the Clients module's signals as two flags: the house's Today, list and a trainee's page cost one command more,
 however many trainees, and a coach's space nothing, so the pins above stand.
+The trainee fix plan's T15 adds no read there: the scope keeps the tier `HouseTierReader` already read for each
+trainee, which the row (`trainee`, `houseTier`) and This month's trainees' line take in memory, `isHouseFree` comes in
+the plan summaries' read, and a client's details carry the tier their read already made. The house's Today, list, a
+trainee's page and their details cost what they did before it (`T15CTheHousesReadsCostNoCommandMore` pins each).
 
 Critique B10d adds the This month page's one read, `GET /api/coach-month` (`ICoachMonthService` in Clients,
 `CoachMonthReader` in Infrastructure), again with no schema change. Month numbers v2 (`MonthNumbersPolicy` in
@@ -1056,7 +1061,11 @@ and the rule decides what counts, in which month and for whom. The receipts and 
 `MonthReads`, which Today's This month calls too, so a number never differs between them; the plans booked or
 covering days come each with its client's coach history. The owner's rows are two reads more, the team and the
 names, a former coach's included. The page costs 11 commands whatever the client count, pinned exactly
-(`B10dMonthQueryPin`). On the web the read stays out of `ApiClient` (`MonthApi`), so it loads with its lazy page.
+(`B10dMonthQueryPin`). In the house alone (the calendar read says so, so nothing more elsewhere) the trainee fix plan's
+T15 adds the caller's current trainees by tier: one tagged read of who they are (`CoachMonthReader.TraineesTag`),
+their access decisions in one batch (`EvaluateManyAsync`, up to five commands) and `HouseTierReader`'s one read (none
+when no trainee is entitled), so the house's page costs at most 18 commands for the Owner however many trainees: 18
+once one is entitled (`T15HouseMonthOwnerPin`), 12 with none. On the web the read stays out of `ApiClient` (`MonthApi`), so it loads with its lazy page.
 
 On the web (B4a) every screen shows the server's ending-soon flag and counts no days of its own: the list
 reads `planStatus`, the chat panel and the client's record the `PlanEndingSoon` item. The record's header

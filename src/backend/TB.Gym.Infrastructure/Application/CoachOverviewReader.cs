@@ -175,6 +175,7 @@ internal sealed class CoachOverviewReader(
             // own clients alone.
             var mayCoach = state.Client.MayCoach;
             var last = mayCoach ? lastActivity.GetValueOrDefault(state.Client.Id) : null;
+            var plan = state.PlanEnrollmentId is { } enrollmentId ? plans.GetValueOrDefault(enrollmentId) : null;
             return new ClientOverviewRow(
                 state.Client.Ref,
                 mayCoach ? state.Client.Goals : null,
@@ -183,14 +184,15 @@ internal sealed class CoachOverviewReader(
                 state.Client.OnboardingStatus,
                 CoachAttentionPolicy.Status(state.Flags, state.PlanState),
                 state.PlanState,
-                state.PlanEndsOn,
+                // Free names no end on staff screens (SUB-019, T15), though it runs a year and renews.
+                plan is { IsHouseFree: true } ? null : state.PlanEndsOn,
                 state.Flags,
                 last?.Kind,
                 last?.AtUtc,
                 state.TrainingIncluded ? Days(state.Sessions, recentFrom, CoachAttentionPolicy.RecentDays) : null,
                 mayCoach ? state.Client.BirthDate : null,
                 CoachAttentionPolicy.PlanStatus(state.Flags, state.PlanState),
-                state.PlanEnrollmentId is { } enrollmentId ? plans.GetValueOrDefault(enrollmentId) : null,
+                plan,
                 state.OtherPlanCount,
                 state.PlanPausedSince,
                 scope.FeaturesToday(state.Client.Id),
@@ -198,7 +200,9 @@ internal sealed class CoachOverviewReader(
                 last?.Title,
                 lastCheckIns.TryGetValue(state.Client.Id, out var sentAtUtc) ? sentAtUtc : null,
                 state.Signals.SessionsLeft,
-                state.Client.OwnCoachToday);
+                state.Client.OwnCoachToday,
+                state.Client.Trainee,
+                HouseTierReader.ToTraineeTier(state.Client.Tier));
         }).ToArray();
         return new ClientOverviewView(
             today,
@@ -333,17 +337,22 @@ internal sealed class CoachOverviewReader(
             cancellationToken);
         // A trainee on Max is coached while Max grants (CLI-026 as notes plan N9c5 amends it), and their own coach again
         // the house's day it stops: one read of the house's plans for every trainee in scope, from the decisions just
-        // made, and none outside the house or with no trainee in scope.
+        // made, and none outside the house or with no trainee in scope. Each trainee keeps the tier read (T15), which
+        // the list row and This month's trainees' line say.
         Guid[] trainees = calendar.IsHouse
             ? [.. clients.Where(client => client.IsSelfDirected).Select(client => client.Id)]
             : [];
         if (trainees.Length > 0)
         {
             var tiers = await houseTiers.TiersAsync(trainees, access, calendar.Today, cancellationToken);
-            clients = [.. clients.Select(client =>
-                client.IsSelfDirected && HouseTierRule.CoachesTheTrainee(tiers.GetValueOrDefault(client.Id))
-                    ? client with { OwnCoachToday = false }
-                    : client)];
+            clients = [.. clients.Select(client => client.IsSelfDirected
+                ? client with
+                {
+                    Trainee = true,
+                    Tier = tiers.GetValueOrDefault(client.Id),
+                    OwnCoachToday = !HouseTierRule.CoachesTheTrainee(tiers.GetValueOrDefault(client.Id)),
+                }
+                : client)];
         }
 
         return new Scope(
@@ -747,7 +756,9 @@ internal sealed class CoachOverviewReader(
             scope.IsOwner ? await ReadCoachesAsync(scope, active, cancellationToken) : null,
             MoneyReceivedPolicy.Key,
             MoneyReceivedPolicy.Version,
-            held > 0 || scope.Allowed(CoachingFeature.Sessions).Length > 0 ? held : null);
+            held > 0 || scope.Allowed(CoachingFeature.Sessions).Length > 0 ? held : null,
+            CoachTraineeCountsView.Of(
+                [.. scope.Clients.Where(client => client.Trainee).Select(client => HouseTierReader.ToTraineeTier(client.Tier))]));
     }
 
     /// <summary>
@@ -1367,6 +1378,7 @@ internal sealed class CoachOverviewReader(
                 offer.DurationUnit,
                 enrollment.PriceAmount,
                 enrollment.PriceCurrency,
+                IsHouseFree = enrollment.HouseTier == HouseTier.Free,
             })
             .ToListAsync(cancellationToken);
         return plans.ToDictionary(
@@ -1378,7 +1390,8 @@ internal sealed class CoachOverviewReader(
                 plan.DurationCount,
                 Length(plan.DurationUnit),
                 plan.PriceAmount,
-                plan.PriceCurrency));
+                plan.PriceCurrency,
+                plan.IsHouseFree));
     }
 
     /// <summary>The name a plan was sold under, kept on the enrollment when it was booked.</summary>
@@ -1559,6 +1572,15 @@ internal sealed class CoachOverviewReader(
         /// scope reads the house's tiers it is the stored mark.
         /// </summary>
         public bool OwnCoachToday { get; init; } = IsSelfDirected;
+
+        /// <summary>
+        /// A trainee of the house (CLI-026), on Max too, once the scope has read the house's tiers (T15): false in a
+        /// coach's space, where the read is never made.
+        /// </summary>
+        public bool Trainee { get; init; }
+
+        /// <summary>The tier the house's read found today; null when none grants, as for a blocked trainee.</summary>
+        public HouseTier? Tier { get; init; }
 
         public CoachClientRef Ref => new(
             Id,

@@ -99,6 +99,14 @@ public sealed record ClientSummary(
 /// coach's notes are null, and only the business side is filled. While the client waits for a coach (CLI-012) the
 /// coach is null and their name empty, and nobody may coach them.
 /// </summary>
+/// <param name="Trainee">
+/// The client signed up into the house by themselves (CLI-026, ADR 0041), on Max too (trainee fix plan T15); false in a
+/// coach's space and for a client the house invited. The business side, as <paramref name="HouseTier"/> is.
+/// </param>
+/// <param name="HouseTier">
+/// The house's tier the trainee is on today (SUB-019); null when no tier grants, as for a blocked or former trainee,
+/// and for anyone who is not a trainee.
+/// </param>
 public sealed record CoachClientDetails(
     Guid Id,
     Guid? UserId,
@@ -128,7 +136,9 @@ public sealed record CoachClientDetails(
     string AssignedCoachName,
     ClientReleaseView? Release = null,
     bool MayCoach = true,
-    bool HealthStepOpen = true);
+    bool HealthStepOpen = true,
+    bool Trainee = false,
+    TraineeTier? HouseTier = null);
 
 /// <summary>
 /// When, why and by whom a client's relationship ended: released by the owner or left by the client.

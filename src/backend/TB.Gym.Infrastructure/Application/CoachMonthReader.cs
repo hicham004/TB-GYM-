@@ -17,7 +17,9 @@ internal sealed class CoachMonthReader(
     IClock clock,
     ICurrentUser currentUser,
     ITenantContext tenantContext,
-    CoachClientScope coachClientScope)
+    CoachClientScope coachClientScope,
+    ICoachingFeatureAccessService featureAccessService,
+    HouseTierReader houseTiers)
     : ICoachMonthService
 {
     /// <summary>Names the page's reads in the SQL they send, for logs and for the test that counts them.</summary>
@@ -30,6 +32,8 @@ internal sealed class CoachMonthReader(
     internal const string StaffTag = "Coach month: the owner's team";
 
     internal const string NamesTag = "Coach month: the names on the owner's rows";
+
+    internal const string TraineesTag = "Coach month: the caller's current trainees";
 
     public async Task<CoachMonthReportView> GetAsync(CancellationToken cancellationToken)
     {
@@ -65,7 +69,33 @@ internal sealed class CoachMonthReader(
             MonthNumbersPolicy.Version,
             MoneyReceivedPolicy.Key,
             MoneyReceivedPolicy.Version,
-            isOwner ? NoCoach(facts, thisFrom, toExclusive, lastFrom, today, zone) : null);
+            isOwner ? NoCoach(facts, thisFrom, toExclusive, lastFrom, today, zone) : null,
+            calendar.IsHouse ? await ReadTraineesAsync(today, cancellationToken) : null);
+    }
+
+    /// <summary>
+    /// The house's trainees today by tier (SUB-018, CLI-020, decision D15), as This month on Coach Today counts them: the
+    /// Owner's every current trainee, a Coach's those whose record names them (CLI-013). One tagged read of who they are,
+    /// their access decisions in one batch and the house's tier read, whatever their number; null with none.
+    /// </summary>
+    private async Task<CoachTraineeCountsView?> ReadTraineesAsync(DateOnly houseToday, CancellationToken cancellationToken)
+    {
+        var query = dbContext.ClientProfiles.AsNoTracking()
+            .Where(client => client.ReleasedAtUtc == null && client.IsSelfDirected);
+        if (await coachClientScope.RestrictedCoachUserIdAsync(cancellationToken) is { } coachUserId)
+        {
+            query = query.Where(client => client.AssignedCoachUserId == coachUserId);
+        }
+
+        Guid[] trainees = [.. await query.Select(client => client.Id).TagWith(TraineesTag).ToListAsync(cancellationToken)];
+        if (trainees.Length == 0)
+        {
+            return null;
+        }
+
+        var access = await featureAccessService.EvaluateManyAsync(tenantContext.TenantId, trainees, cancellationToken);
+        var tiers = await houseTiers.TiersAsync(trainees, access, houseToday, cancellationToken);
+        return CoachTraineeCountsView.Of([.. trainees.Select(id => HouseTierReader.ToTraineeTier(tiers.GetValueOrDefault(id)))]);
     }
 
     /// <summary>

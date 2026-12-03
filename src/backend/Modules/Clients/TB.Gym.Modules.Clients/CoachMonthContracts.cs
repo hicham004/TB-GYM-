@@ -27,6 +27,11 @@ public interface ICoachMonthService
 /// The Owner's alone, null for a Coach (SUB-018 v3, notes plan N9d1b): what counted for nobody, this month and last,
 /// because the client was waiting for a coach when it happened (CLI-012); null when nothing did in either month.
 /// </param>
+/// <param name="Trainees">
+/// The house's alone (SUB-018, decision D15): the caller's current trainees by tier today, as This month on Coach Today
+/// counts them (<see cref="CoachMonthView.Trainees"/>), not a month's number. Null outside the house and when the caller
+/// has no trainee.
+/// </param>
 public sealed record CoachMonthReportView(
     DateOnly Today,
     DateOnly ThisMonthFrom,
@@ -38,7 +43,8 @@ public sealed record CoachMonthReportView(
     int MonthRuleVersion,
     string MoneyRuleKey,
     int MoneyRuleVersion,
-    CoachMonthNoCoachView? NoCoach = null);
+    CoachMonthNoCoachView? NoCoach = null,
+    CoachTraineeCountsView? Trainees = null);
 
 /// <summary>What counted for nobody while clients waited for a coach, on the Owner's page (SUB-018 v3).</summary>
 public sealed record CoachMonthNoCoachView(CoachMonthNumbersView ThisMonth, CoachMonthNumbersView LastMonth);

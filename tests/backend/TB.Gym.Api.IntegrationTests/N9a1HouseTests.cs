@@ -1168,9 +1168,15 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.IsEmpty(traineeRow.AttentionItems, who);
             Assert.AreEqual((ClientOverviewStatus.OnTrack, ClientPlanState.Running), (traineeRow.Status, traineeRow.PlanState), who);
             Assert.AreEqual(("Free", 0m), (traineeRow.Plan!.Name, traineeRow.Plan.PriceAmount), who);
+            // A trainee on Free, which names no end (T15).
+            Assert.AreEqual(
+                (true, (TraineeTier?)TraineeTier.Free, true, (DateOnly?)null),
+                (traineeRow.Trainee, traineeRow.HouseTier, traineeRow.Plan.IsHouseFree, traineeRow.PlanEndsOn),
+                who);
             Assert.AreEqual(house.CoachUserId, traineeRow.Client.AssignedCoachUserId, who);
             var ritaRow = list.Clients.Single(row => row.Client.ClientProfileId == ritaId);
             Assert.IsFalse(ritaRow.SelfDirected, who);
+            Assert.AreEqual((false, (TraineeTier?)null), (ritaRow.Trainee, ritaRow.HouseTier), who);
             Assert.AreEqual(ClientOverviewStatus.NeedsAttention, ritaRow.Status, who);
             CollectionAssert.AreEqual(N9a1NoPlanAlone, ritaRow.Attention.ToArray(), who);
 
@@ -1210,6 +1216,11 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.IsEmpty(traineeRow.Attention, who);
             Assert.IsEmpty(traineeRow.AttentionItems, who);
             Assert.AreEqual((ClientOverviewStatus.OnTrack, ClientPlanState.Running, true), (traineeRow.Status, traineeRow.PlanState, traineeRow.SelfDirected), who);
+            // The paid plan names the row, with its end; the trainee is still on Free, the one tier it grants (T15).
+            Assert.AreEqual(
+                ("N9a1 Week Pass", false, (DateOnly?)today.AddDays(6), (TraineeTier?)TraineeTier.Free),
+                (traineeRow.Plan!.Name, traineeRow.Plan.IsHouseFree, traineeRow.PlanEndsOn, traineeRow.HouseTier),
+                who);
             var ritaRow = list.Clients.Single(row => row.Client.ClientProfileId == ritaId);
             CollectionAssert.Contains(ritaRow.Attention.ToArray(), CoachAttentionKind.PlanEndingSoon, who);
             Assert.AreEqual(ClientOverviewStatus.EndingSoon, ritaRow.Status, who);

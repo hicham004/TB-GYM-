@@ -1412,8 +1412,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         var row = await B4aRowAsync(staff, clientProfileId);
         Assert.IsNotNull(row.Plan, "The row names a plan.");
         Assert.AreEqual(
-            (enrollmentId, name, (DateOnly?)lastDay, 0),
-            (row.Plan.EnrollmentId, row.Plan.Name, row.PlanEndsOn, row.OtherPlanCount),
+            (enrollmentId, name, (DateOnly?)lastDay, 0, false),
+            (row.Plan.EnrollmentId, row.Plan.Name, row.PlanEndsOn, row.OtherPlanCount, row.Plan.IsHouseFree),
             "The Clients row.");
         var page = await ReadSliceAsync<ClientProfileOverviewView>(staff, R33bOverviewUrl(clientProfileId));
         Assert.AreEqual((name, (DateOnly?)lastDay), (page.PlanName, page.PlanEndsOn), "The client's page.");

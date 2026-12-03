@@ -331,6 +331,11 @@ public sealed record CoachWaitingClientView(
 /// every one of the workspace, a Coach's those they held. Null while there is nothing to count from: none held this
 /// month and no client the caller coaches with sessions in today's plan.
 /// </param>
+/// <param name="Trainees">
+/// The house's alone (CLI-020, decision D15): the caller's current trainees by tier today, counted from the clients
+/// already in scope; <see cref="ActiveClientCount"/> still counts a trainee whose plan grants today, as it counts anyone.
+/// Null outside the house and when the caller has no trainee.
+/// </param>
 public sealed record CoachMonthView(
     DateOnly From,
     DateOnly ToExclusive,
@@ -339,7 +344,30 @@ public sealed record CoachMonthView(
     IReadOnlyList<CoachClientCountView>? Coaches,
     string MoneyRuleKey,
     int MoneyRuleVersion,
-    int? SessionsHeld = null);
+    int? SessionsHeld = null,
+    CoachTraineeCountsView? Trainees = null);
+
+/// <summary>
+/// The house's trainees on This month and the month page (CLI-020, SUB-018, decision D15): the Owner's every current
+/// trainee, a Coach's those whose record names them (CLI-013), today, so a former trainee is not counted and one who
+/// came back counts once. <see cref="Total"/> counts every one; a trainee on no tier today, such as a blocked one,
+/// counts in it alone.
+/// </summary>
+public sealed record CoachTraineeCountsView(int Total, int Free, int ProPlus, int Max)
+{
+    /// <summary>The counts of these trainees' tiers, one entry a trainee; null with no trainee.</summary>
+    public static CoachTraineeCountsView? Of(IReadOnlyCollection<TraineeTier?> tiers)
+    {
+        ArgumentNullException.ThrowIfNull(tiers);
+        return tiers.Count == 0
+            ? null
+            : new CoachTraineeCountsView(
+                tiers.Count,
+                tiers.Count(tier => tier == TraineeTier.Free),
+                tiers.Count(tier => tier == TraineeTier.ProPlus),
+                tiers.Count(tier => tier == TraineeTier.Max));
+    }
+}
 
 /// <summary>Money received in one currency, exact, with how many payments (part payments included) made it up.</summary>
 public sealed record CoachMoneyReceivedView(string Currency, decimal Amount, int PaymentCount);
@@ -446,6 +474,14 @@ public sealed record CoachPlanEndedView(
 /// nothing but their money ask (CX02a). False for a trainee on Max while Max grants (notes plan N9c5): the house coaches them, and their row raises
 /// what a coach's client's does, a plan ending soon aside.
 /// </param>
+/// <param name="Trainee">
+/// The client signed up into the house by themselves (CLI-026, ADR 0041), on Max too, unlike
+/// <see cref="SelfDirected"/> (trainee fix plan T15). False in a coach's space and for a client the house invited.
+/// </param>
+/// <param name="HouseTier">
+/// The house's tier the trainee is on today (SUB-019: Free, Pro+ or Max), kept from the tier read the scope already
+/// makes; null when no tier grants, as for a blocked trainee, and for anyone who is not a trainee.
+/// </param>
 public sealed record ClientOverviewRow(
     CoachClientRef Client,
     string? Goals,
@@ -469,13 +505,19 @@ public sealed record ClientOverviewRow(
     string? LastActivityTitle,
     DateTimeOffset? LastCheckInSentAtUtc,
     int? SessionsLeft = null,
-    bool SelfDirected = false);
+    bool SelfDirected = false,
+    bool Trainee = false,
+    TraineeTier? HouseTier = null);
 
 /// <summary>
 /// One enrollment as a client's row sums it up (critique B4a): its name, what it includes, its length as it was
 /// sold and its price, exact, in its own currency, all from what was booked (SUB-002, SUB-003). Never a total of
 /// several plans, and never converted between currencies.
 /// </summary>
+/// <param name="IsHouseFree">
+/// The house's own Free plan (SUB-019), which staff read as Free with no end date, never by its length or price
+/// (trainee fix plan T15); the row's <see cref="ClientOverviewRow.PlanEndsOn"/> is null while it names the plan.
+/// </param>
 public sealed record ClientPlanSummary(
     Guid EnrollmentId,
     string Name,
@@ -483,7 +525,8 @@ public sealed record ClientPlanSummary(
     int LengthCount,
     ClientPlanLengthUnit LengthUnit,
     decimal PriceAmount,
-    string PriceCurrency);
+    string PriceCurrency,
+    bool IsHouseFree = false);
 
 /// <summary>The unit a plan's length was sold in.</summary>
 public enum ClientPlanLengthUnit

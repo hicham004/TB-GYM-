@@ -329,6 +329,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         var (coach, _) = await B4aMeasureAsync<CoachMonthReportView>(lea, CoachMonthUrl, "B10d This month, a coach");
         Assert.IsLessThan(B10dMonthQueryPin, coach);
         Assert.AreEqual(0, RequiredTodayQueryCounter.ReadsTagged(CoachMonthReader.StaffTag).Commands);
+        // Outside the house the page reads no trainee (T15).
+        Assert.AreEqual(0, RequiredTodayQueryCounter.ReadsTagged(CoachMonthReader.TraineesTag).Commands);
     }
 
     // ---------- B10d helpers ----------

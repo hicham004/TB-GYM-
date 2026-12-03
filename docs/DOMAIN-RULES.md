@@ -243,7 +243,11 @@ a running plan, or No active plan; a pack beside a coaching plan that ran out is
 blocked (critique B11), since a block changes no plan (SUB-010) and the row still sums theirs up. A client is new for
 14 days after joining. The list also says which clients have not
 finished setting up their profile ("Not set up yet", audit LOST-12); that is shown beside the status and is not
-an attention reason. Each row also carries (critique B4a) the current profile's date of birth, the age worked out on
+an attention reason. In the house a row also says whether the client is a trainee (`trainee`, CLI-026, on Max too)
+and the tier they are on today (`houseTier`, SUB-019: `Free`, `ProPlus` or `Max`; null when none grants, as for a
+blocked trainee), kept from the tier read the scope already makes (trainee plan T15); neither is set in a coach's space
+or for a client the house invited. While Free names the row's plan, the plan says so (`isHouseFree`) and the row names
+no end (`planEndsOn` null), as SUB-019 says. Each row also carries (critique B4a) the current profile's date of birth, the age worked out on
 screen for the workspace's today (CLI-005; a returning client's new profile never takes the old one's, CLI-016); the
 plan whose last day the row shows, which the client's page names (R3.5b), as what it includes, its length as sold
 and its price, exact, in its own currency, with how many other plans run or are booked beside it, their prices never
@@ -293,7 +297,12 @@ their own, the Owner all) and never a former client. The feed (finished workouts
 Owner's lists their own clients alone. **This month**: the money received by SUB-016; the active clients, current clients whose plan runs
 today (any feature granted, a pack's too, SES-010 changing no one's count), out of all their current clients; the 1-on-1 sessions held (SES-008); and for the owner
 alone every active member of staff,
-the owner first as You, then by name, each with their current clients and how many are active. A coach's Today
+the owner first as You, then by name, each with their current clients and how many are active. In the house, This
+month also counts the caller's current trainees by tier today (decision D15, trainee plan T15: `trainees`, a total and
+Free, Pro+ and Max), the Owner every one and a Coach those whose record names them (CLI-013), from the clients already
+in scope, so a former trainee is not counted and one who came back counts once; a trainee on no tier, such as a
+blocked one, counts in the total alone, and the active clients count trainees as they count anyone (D15), so a blocked
+trainee is in the trainees' total but not among the active. It is null outside the house and with no trainee. A coach's Today
 carries no other coach's name, money or count. This month opens the page of its numbers, beside last month's
 (SUB-018). **Plans ending soon**: each client whose running plan raises CLI-018's
 ending-soon flag, with the plan's name and last paid day, the soonest first; a renewal booked after it and not paid
@@ -486,7 +495,9 @@ unpaid) they are their own coach again, with nothing written. The mark itself ne
 the house's trainee (the pool, workouts of their own, the programs page, the house's asks, a session started early in
 its week), and their own profile read says `coachedByTheHouse` beside `selfDirected`, and `houseTier`, the tier they
 are on today (SUB-019: `Free`, `ProPlus` or `Max`; trainee plan CX02a), null for a coach's client, outside the house and
-for a blocked trainee.
+for a blocked trainee. The staff's reads say the same (trainee plan T15): the Clients row (CLI-018) and the client's
+details carry `trainee`, on Max too, and `houseTier`, the business side the Owner reads on every client; a client the
+house invited is never a trainee, and nothing is set in a coach's space.
 
 **CLI-027** Closing an account (notes plan N9e; `AccountClosure`). A client closes their own TB Gym account from Me,
 or from Password and security once they have no coaching space left (`POST /api/auth/account/close`, their password
@@ -711,7 +722,9 @@ coaching, which moves them to the owner first, counts for the coach who had them
 A coach reads what counts for them. The owner reads the workspace's and each coach's: every active member of staff,
 the owner first as You, then by name, then anyone who left the team with a number in either month, and a No coach
 line of what counted for nobody because the client was waiting for a coach (CLI-012), shown when either month has
-one, so the rows and it add up to the totals. A session always counts for who held it, never for nobody. Last month can still move, as money and sessions recorded late count on their own day. It decides
+one, so the rows and it add up to the totals. A session always counts for who held it, never for nobody. In the house the page also carries the caller's current
+trainees by tier today (CLI-020's line, decision D15, trainee plan T15), not a month's number, from one read of who they
+are, their access decisions in one batch and the house's tier read; null elsewhere and with none. Last month can still move, as money and sessions recorded late count on their own day. It decides
 no access.
 
 **SUB-019** Free and the house's tiers (notes plan N9b1; decisions 26 and 30 as the owner changed them on 11 Nov
@@ -728,7 +741,8 @@ constraint keeps; a row that ended while the Worker was down is renewed from its
 for a self-directed trainee who has none, and renews on the hourly house tick that `TraineeSignUps:SweepEnabled` does
 not stop. The trainee's plan read names Free apart, with the day it started and no end (the access read still
 carries the covering row's dates). Free raises no plan notice, is never the plan to renew (SUB-014), never names the
-client's plan on the Clients row or page reads while another plan or a pack runs, and never covers a program
+client's plan on the Clients row or page reads while another plan or a pack runs (when it does name the row's plan,
+the row says so, `isHouseFree`, and names no end, trainee plan T15), and never covers a program
 (TRN-011): a program needs another plan of the house, which it sells as Pro+ or Max. Since notes plan N9c3 a program's
 sessions in the house open only while the plan it sits under grants (TRN-034), not whenever Training is open. Nobody books, renews, pauses, resumes, cancels, edits or
 reprices Free by hand (409 `house_free_plan`); it ends only with the relationship (ADR 0027), and someone who comes

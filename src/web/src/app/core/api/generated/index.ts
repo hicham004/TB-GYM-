@@ -382,6 +382,7 @@ export type {
   CoachRegistrationResponse,
   CoachRemovalResponse,
   CoachTodayView,
+  CoachTraineeCountsView,
   CoachWaitingClientView,
   CoachWeekView,
   CoachWorkoutDetailResult,

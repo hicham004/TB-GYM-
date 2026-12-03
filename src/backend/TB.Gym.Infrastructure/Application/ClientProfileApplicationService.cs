@@ -101,9 +101,10 @@ internal sealed class ClientProfileApplicationService(
                 }
 
                 dbContext.Entry(profile).Property(client => client.Version).OriginalValue = request.Version;
-                // Whether the house coaches this trainee today (CLI-026, SUB-021), read before anything changes; no read
-                // for anyone who is not self-directed.
-                var coachedOnMax = await houseTiers.CoachedOnMaxAsync(profile.Id, profile.IsSelfDirected, cancellationToken);
+                // The trainee's tier and so whether the house coaches them today (CLI-026, SUB-021), read before anything
+                // changes; no read for anyone who is not self-directed.
+                var tier = new TierRead(await houseTiers.TraineeTierAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
+                var coachedOnMax = tier.CoachedOnMax;
                 // Null while the client waits for a coach: the owner gives them one here, themselves included.
                 var previousCoachUserId = profile.AssignedCoachUserId;
                 if (profile.AssignCoach(request.CoachUserId))
@@ -155,7 +156,7 @@ internal sealed class ClientProfileApplicationService(
                 await transaction.CommitAsync(cancellationToken);
                 return new ClientCommandResult(
                     ClientCommandStatus.Success,
-                    CoachDetails: await ToCoachDetailsAsync(profile, coachedOnMax, cancellationToken));
+                    CoachDetails: await ToCoachDetailsAsync(profile, tier, cancellationToken));
             });
         }
         catch (ArgumentException exception)
@@ -959,7 +960,7 @@ internal sealed class ClientProfileApplicationService(
                 SelfProfile: await ToSelfProfileAsync(profile, tier, cancellationToken))
             : new ClientCommandResult(
                 ClientCommandStatus.Success,
-                CoachDetails: await ToCoachDetailsAsync(profile, tier?.CoachedOnMax, cancellationToken));
+                CoachDetails: await ToCoachDetailsAsync(profile, tier, cancellationToken));
 
     /// <summary>
     /// A tier a request already read for a self-directed trainee (null for anyone else), told apart from no read at
@@ -1002,16 +1003,16 @@ internal sealed class ClientProfileApplicationService(
     private Task<CoachClientDetails> ToCoachDetailsAsync(
         ClientProfile client,
         CancellationToken cancellationToken) =>
-        ToCoachDetailsAsync(client, coachedOnMax: null, cancellationToken);
+        ToCoachDetailsAsync(client, read: null, cancellationToken);
 
     /// <summary>
     /// The staff's view of a client: the business side to whoever may manage them, the private side to their coach
-    /// alone, and whether the Health step is open, a fact of the plan the house reads for a self-directed trainee alone
-    /// (unless the caller read it), so a coach's client costs nothing more.
+    /// alone, and the trainee's tier with whether the Health step is open, facts of the plans the house reads for a
+    /// self-directed trainee alone (unless the caller read them), so a coach's client costs nothing more.
     /// </summary>
     private async Task<CoachClientDetails> ToCoachDetailsAsync(
         ClientProfile client,
-        bool? coachedOnMax,
+        TierRead? read,
         CancellationToken cancellationToken)
     {
         // A client waiting for a coach (CLI-012) names nobody: an empty name, as the screens already read one.
@@ -1022,11 +1023,15 @@ internal sealed class ClientProfileApplicationService(
                 .Select(user => user.DisplayName)
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
-        var coached = coachedOnMax ??
-            await houseTiers.CoachedOnMaxAsync(client.Id, client.IsSelfDirected, cancellationToken);
+        var tier = read is { } known
+            ? known.Tier
+            : await houseTiers.TraineeTierAsync(client.Id, client.IsSelfDirected, cancellationToken);
+        // The trainee and their tier are the business side (T15), which the Owner reads on every client.
         var details = ToCoachDetails(client, coachName ?? string.Empty, await ReleaseViewAsync(client, cancellationToken)) with
         {
-            HealthStepOpen = HealthStepOpen(client, coached),
+            HealthStepOpen = HealthStepOpen(client, HouseTierRule.CoachesTheTrainee(tier)),
+            Trainee = client.IsSelfDirected,
+            HouseTier = HouseTierReader.ToTraineeTier(tier),
         };
 
         // The business side to whoever may manage the client; the intake answers, the health fields and the coach's

@@ -103,6 +103,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(coachSaved, HttpStatusCode.OK);
         var coachView = await ReadSlicePayloadAsync<CoachClientDetails>(coachSaved);
         Assert.AreEqual(("Run a 10k", false), (coachView.Goals, coachView.HealthStepOpen));
+        // The staff's save answers with the trainee and the tier it read (T15).
+        Assert.AreEqual((true, (TraineeTier?)TraineeTier.Free), (coachView.Trainee, coachView.HouseTier));
 
         var setUp = await N9a1CompleteOnboardingAsync(trainee.Client, N9c5HBorn, coachView.Version, today, N9c5HNoHealth);
         await AssertStatusAsync(setUp, HttpStatusCode.OK);
@@ -174,7 +176,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         var coachSaved = await N9c5HSaveAsync(
             house.Coach!, N9c5HStaffIntakeUrl(trainee.ProfileId), byCoach.Version, coachChange, "Build strength");
         await AssertStatusAsync(coachSaved, HttpStatusCode.OK);
-        Assert.IsTrue((await ReadSlicePayloadAsync<CoachClientDetails>(coachSaved)).HealthStepOpen);
+        var onMax = await ReadSlicePayloadAsync<CoachClientDetails>(coachSaved);
+        Assert.AreEqual((true, true, (TraineeTier?)TraineeTier.Max), (onMax.HealthStepOpen, onMax.Trainee, onMax.HouseTier));
         Assert.AreEqual(coachChange, (await N9c5HSelfAsync(trainee.Client)).Health);
 
         // The Owner pauses Max: closed again, with the answers kept and read as before.
