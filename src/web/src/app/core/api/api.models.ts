@@ -31,6 +31,7 @@ import type {
   SetOfferAvailabilityRequest as ContractSetOfferAvailabilityRequest,
   TenantMembershipSummary,
   TenantRole as ContractTenantRole,
+  TraineeTier as ContractTraineeTier,
   UpdateClientIntakeRequest as ContractUpdateClientIntakeRequest,
   UpdateCoachingProductRequest as ContractUpdateCoachingProductRequest,
   UpdateWorkspaceRequest as ContractUpdateWorkspaceRequest,
@@ -233,6 +234,11 @@ export interface ClientSelfProfile extends ClientIntakeProfile {
    * read as a coach's client's do, while `selfDirected` still says they are the house's.
    */
   coachedByTheHouse?: boolean;
+  /**
+   * The house's plan a self-directed trainee is on today (CLI-026, SUB-019): `Free`, `ProPlus` or `Max`; null for a
+   * coach's client, outside the house and for a blocked trainee.
+   */
+  houseTier?: ContractTraineeTier | null;
 }
 
 export interface ProductCatalog {

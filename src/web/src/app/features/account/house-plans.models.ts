@@ -10,6 +10,7 @@ import type {
   HouseTier,
   OfferDurationUnit,
 } from '../../core/api/generated';
+import { whatsAppLink } from '../../core/website/website-settings';
 import type { StatusPillTone } from '../../ui/status-pill';
 import { dateRange, shortDate } from '../clients/client-service.models';
 import {
@@ -86,6 +87,20 @@ export interface HouseAsk {
   readonly placeOpen: boolean | null;
 }
 
+/**
+ * TB Gym's WhatsApp, which the server sends only while the trainee may need it (D11, SUB-020): an ask open, or a
+ * Pro+ or Max plan not cancelled that is still to end. The page shows it where the server sends it and never works
+ * the rule out itself.
+ */
+export interface HouseContact {
+  /** "+96170123456", in international form as the admin entered it. */
+  readonly number: string;
+  /** Its wa.me address, which the number links to. */
+  readonly href: string;
+  /** When TB Gym answers there, as typed; null shows the number alone. */
+  readonly hours: string | null;
+}
+
 /** What `GET /api/house-plans/me` says: whether asks are open, where to send the money, the plans, the asks. */
 export interface HousePlans {
   readonly today: string;
@@ -94,6 +109,7 @@ export interface HousePlans {
   readonly plans: readonly HouseOffer[];
   /** Newest first, as the server sends them. */
   readonly asks: readonly HouseAsk[];
+  readonly contact: HouseContact | null;
 }
 
 export function toHouseOffer(view: HousePlanOfferView): HouseOffer {
@@ -146,6 +162,14 @@ export function toHouseAsk(view: HousePlanAskView): HouseAsk {
   };
 }
 
+/** The contact as the page shows it; none for a number with no wa.me address (the server never sends one). */
+export function toHouseContact(view: HousePlansView['contact']): HouseContact | null {
+  const number = view?.whatsAppNumber?.trim();
+  const href = number ? whatsAppLink(number) : null;
+  if (!view || !number || !href) return null;
+  return { number, href, hours: view.hours?.trim() || null };
+}
+
 export function toHousePlans(view: HousePlansView): HousePlans {
   return {
     today: view.today,
@@ -153,6 +177,7 @@ export function toHousePlans(view: HousePlansView): HousePlans {
     whishNumber: view.whishNumber?.trim() || null,
     plans: view.plans.map(toHouseOffer),
     asks: view.asks.map(toHouseAsk),
+    contact: toHouseContact(view.contact),
   };
 }
 
@@ -184,17 +209,26 @@ export interface HouseOption {
    * starting with the words on the button so voice control finds it (WCAG 2.5.3).
    */
   readonly askName: string;
-  /** What this option includes, only when the plan's options do not all include the same. */
-  readonly includes: readonly FeatureChip[] | null;
+  /**
+   * "Also includes Check-ins.": what this option adds past its plan's line, only when the plan's options do not
+   * all include the same; null otherwise.
+   */
+  readonly extras: string | null;
 }
 
-/** One of the house's paid plans and its options on sale, in the server's order. */
+/** One of the house's paid plans and its options on sale, in the server's order (Pro+ before Max). */
 export interface HousePlanGroup {
   readonly productId: string;
+  readonly tier: HouseTier;
   readonly name: string;
   readonly description: string | null;
-  /** What every option includes, said once; null when the options differ. */
-  readonly includes: readonly FeatureChip[] | null;
+  /**
+   * What the plan adds to Free, in TB Gym's words (CX02b): "Adds to Free: TB Gym's programs, one at a time.", then
+   * what every option includes besides ("Also includes Check-ins.").
+   */
+  readonly adds: string;
+  /** Pro's card links to TB Gym's programs (CX02b). */
+  readonly programs: boolean;
   readonly options: readonly HouseOption[];
   /**
    * Said under what the plan includes while every place on Max is taken (N9c5a): an ask still waits in line,
@@ -228,10 +262,33 @@ function sameLength(label: string, length: string, locale: string): boolean {
   return label.trim().toLocaleLowerCase(locale) === length.toLocaleLowerCase(locale);
 }
 
+/** What each tier's line already says it adds: Pro's programs; Max's program, meals, check-ins and messages. */
+const SAID_BY_TIER: Readonly<Record<HouseTier, readonly CoachingFeature[]>> = {
+  Free: [],
+  ProPlus: ['Training'],
+  Max: ['Training', 'Nutrition', 'CheckIns', 'Messaging'],
+};
+
+/** "Adds to Free: …", the two sentences the house's own models keep (CX02b, item 2). */
+export function addsToFree(tier: HouseTier): string {
+  return tier === 'Max'
+    ? $localize`Adds to Free: coached by TB Gym, with your program, meals, check-ins and messages.`
+    : $localize`Adds to Free: TB Gym’s programs, one at a time.`;
+}
+
+/** "Also includes Check-ins and Resources.", for the features a line has not named; null when there are none. */
+function alsoIncludes(features: readonly CoachingFeature[], locale: string): string | null {
+  if (features.length === 0) return null;
+  const names = chips(features).map((chip) => chip.label);
+  const list = new Intl.ListFormat(locale, { type: 'conjunction' }).format(names);
+  return $localize`Also includes ${list}:features:.`;
+}
+
 /**
- * The options on sale, one group per plan in the order the server sends them (by plan name, then length,
- * then price). What is included is said once for a plan whose options all include the same, as Plans you
- * sell does, and on each option otherwise.
+ * The options on sale, one group per plan in the order the server sends them (Pro+ before Max, then by name,
+ * length and price). Each plan says what it adds to Free in TB Gym's words, and names besides any feature its
+ * options include that those words do not: once for the plan when its options all include the same, and on each
+ * option otherwise.
  */
 export function planGroups(plans: readonly HouseOffer[], locale: string): HousePlanGroup[] {
   const byPlan = new Map<string, HouseOffer[]>();
@@ -242,19 +299,23 @@ export function planGroups(plans: readonly HouseOffer[], locale: string): HouseP
   }
   return [...byPlan.values()].map((offers) => {
     const first = offers[0];
-    const sets = new Set(
-      offers.map((offer) =>
-        chips(offer.features)
-          .map((chip) => chip.feature)
-          .join(','),
-      ),
+    const said = SAID_BY_TIER[first.tier];
+    const unsaid = (offer: HouseOffer) =>
+      LISTED_FEATURES.filter(
+        (feature) => offer.features.includes(feature) && !said.includes(feature),
+      );
+    // Named once for the plan: what every option includes past its line; each option then names the rest.
+    const shared = unsaid(first).filter((feature) =>
+      offers.every((offer) => offer.features.includes(feature)),
     );
-    const shared = sets.size === 1;
+    const planExtras = alsoIncludes(shared, locale);
     return {
       productId: first.productId,
+      tier: first.tier,
       name: first.name,
       description: first.description,
-      includes: shared ? chips(first.features) : null,
+      adds: planExtras ? `${addsToFree(first.tier)} ${planExtras}` : addsToFree(first.tier),
+      programs: first.tier === 'ProPlus',
       // The same on every Max option: it is this trainee's chance of a place, not the option's.
       placeLine: offers.some((offer) => offer.placeOpen === false) ? MAX_FULL_LINE : null,
       options: offers.map((offer) => {
@@ -265,7 +326,10 @@ export function planGroups(plans: readonly HouseOffer[], locale: string): HouseP
           length: sameLength(offer.optionLabel, length, locale) ? null : length,
           price: price(offer.priceAmount, offer.priceCurrency, locale),
           askName: $localize`Ask for ${offer.optionLabel}:option:, ${first.name}:plan:`,
-          includes: shared ? null : chips(offer.features),
+          extras: alsoIncludes(
+            unsaid(offer).filter((feature) => !shared.includes(feature)),
+            locale,
+          ),
         };
       }),
     };

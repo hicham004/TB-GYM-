@@ -1,0 +1,63 @@
+// Today's word on a trainee's plan (trainee fix plan CX02b): the Pro card, a plain card like the first run's, and
+// one quiet line that opens Membership. Nothing at all when there is nothing to say.
+:host {
+  display: grid;
+  gap: 1.5rem;
+}
+
+:host(.today-plan-none) {
+  display: none;
+}
+
+.pro {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 16px;
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+  padding: clamp(1.25rem, 5vw, 2rem);
+}
+
+.pro > * {
+  margin: 0;
+}
+
+.pro h2 {
+  font-size: var(--text-section-title-size);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--text-section-title-line-height);
+  overflow-wrap: anywhere;
+}
+
+.pro-line {
+  color: var(--tb-muted);
+  overflow-wrap: anywhere;
+}
+
+.pro-action {
+  margin-block-start: var(--space-8);
+}
+
+.plan-line {
+  margin: 0;
+}
+
+.plan-line a {
+  color: var(--color-accent);
+  display: inline-block;
+  font-size: var(--text-compact-size);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--text-compact-line-height);
+  // A 44px target without moving the line away from the card above it.
+  margin-block: calc((var(--text-compact-line-height) - 44px) / 2);
+  overflow-wrap: anywhere;
+  padding-block: calc((44px - var(--text-compact-line-height)) / 2);
+  text-underline-offset: 3px;
+}
+
+.plan-line a:focus-visible {
+  border-radius: var(--radius-4);
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-separation-gap);
+}

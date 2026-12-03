@@ -193,6 +193,17 @@ export async function mockSession(
             json(route, 200, STATES['rest day'].upcoming),
         }
       : {}),
+    // A trainee of the house's Today reads their plans and the house's for its plan line (the trainee fix plan's
+    // CX02b): Free alone, asks switched off and nothing asked, unless the spec answers otherwise.
+    ...((options.memberships ?? []).some(
+      (membership) =>
+        membership.role === 'Client' && (membership as { isHouse?: boolean }).isHouse === true,
+    )
+      ? {
+          'GET /api/client-plan/me': (route: Route) => json(route, 200, HOUSE_FREE_PLANS),
+          'GET /api/house-plans/me': (route: Route) => json(route, 200, HOUSE_PLANS_OFF),
+        }
+      : {}),
     // The coach's plate reads the day off Today (UI plan R9.2b): a coaching space with nobody waiting,
     // unless the spec answers otherwise.
     ...((options.memberships ?? [OWNER_MEMBERSHIP]).some(
@@ -204,6 +215,26 @@ export async function mockSession(
     ...(options.extra ?? {}),
   });
 }
+
+/** A trainee of the house's plans when a spec does not say (CX02b): Free alone. */
+export const HOUSE_FREE_PLANS = {
+  today: '2026-09-21',
+  plans: [],
+  coachName: null,
+  renewal: null,
+  tier: 'Free',
+  free: { name: 'Free', since: '2026-09-01', status: 'Active', features: ['Training'] },
+};
+
+/** What the house sells, when a spec does not say (CX02b): asks switched off, nothing on sale or asked. */
+export const HOUSE_PLANS_OFF = {
+  today: '2026-09-21',
+  asksOpen: false,
+  whishNumber: null,
+  plans: [],
+  asks: [],
+  contact: null,
+};
 
 /** The coach a mocked client session's dock names when a spec does not say (UI plan R7.1c). */
 export const DEFAULT_CLIENT_COACH = { name: 'Nadia Saleh', foundingCoach: false, lines: [] };

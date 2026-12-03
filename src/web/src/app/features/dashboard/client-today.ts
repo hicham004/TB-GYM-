@@ -70,6 +70,7 @@ import { TodayAlso } from './today-also';
 import { TodayCoachMessage } from './today-coach-message';
 import { firstRunClosedHere, TodayFirstRun } from './today-first-run';
 import { riseTodaySteps, type TodayStep } from './today-moment';
+import { TodayPlanLine } from './today-plan-line';
 import { TodayRenewal } from './today-renewal';
 import {
   mapTrainingWeek,
@@ -109,6 +110,7 @@ export const TODAY_ROUTINES = 3;
     TodayAlso,
     TodayCoachMessage,
     TodayFirstRun,
+    TodayPlanLine,
     TodayRenewal,
   ],
   templateUrl: './client-today.html',
@@ -325,6 +327,19 @@ export class ClientToday {
       this.upcoming()?.isAllowed === true,
   );
 
+  /**
+   * A trainee on Pro by their own profile whose day's card is the start card (CX02b): the line below offers TB
+   * Gym's programs in a card while a Pro plan runs. Never on Max, for a coach's client or while unknown.
+   */
+  protected readonly proCandidate = computed(
+    () =>
+      this.voice() === 'trainee' && this.ownProfile()?.houseTier === 'ProPlus' && this.startCard(),
+  );
+  /** The plan line has read what it says, or could not (CX02b): what is below the day's card waits for it. */
+  protected readonly planLineSettled = signal(false);
+  /** The Pro card shows, holding the page's filled button: Start a workout steps back to an outline. */
+  protected readonly proCardShown = signal(false);
+
   /** The week and the day's card, drawn in one frame once both have answered. */
   protected readonly coreDrawn = drawnTogether(
     () => this.trainingAnswered(),
@@ -345,6 +360,8 @@ export class ClientToday {
       this.coreDrawn() &&
       !this.renewalLoading() &&
       this.profileAnswered() &&
+      // A trainee's plan line too (CX02b), so its card never pushes Also today down after it lands.
+      (!this.houseTrainee() || this.planLineSettled()) &&
       (this.also()?.settled() ?? false) &&
       (this.coachMessage()?.settled() ?? false),
   );
@@ -415,6 +432,8 @@ export class ClientToday {
       this.routines.set(null);
       this.routinesSettled.set(false);
       this.startingRoutine.set(null);
+      this.planLineSettled.set(false);
+      this.proCardShown.set(false);
       this.risen.clear();
       if (tenant) {
         void this.load();
@@ -891,5 +910,7 @@ export class ClientToday {
     this.routines.set(null);
     this.routinesSettled.set(false);
     this.startingRoutine.set(null);
+    this.planLineSettled.set(false);
+    this.proCardShown.set(false);
   }
 }

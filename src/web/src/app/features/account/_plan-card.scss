@@ -1,0 +1,125 @@
+// A plan's card in the language of Me (critique B10a): the brand header with its accent glow and dot texture,
+// then what the plan holds. Shared by a plan's own card and Membership's open ask, each `@use`s it. Brand v2
+// tokens only, so a card follows the person's light or dark mode.
+
+.plan {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: 26px;
+  overflow: hidden;
+}
+
+.plan-head {
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--tb-brand) 86%, #ffffff),
+    var(--tb-brand) 55%,
+    color-mix(in srgb, var(--tb-brand) 80%, #000000)
+  );
+  color: var(--tb-on-brand);
+  display: grid;
+  gap: var(--space-8);
+  isolation: isolate;
+  justify-items: start;
+  overflow: hidden;
+  padding: clamp(1.25rem, 5vw, 1.75rem);
+  position: relative;
+}
+
+// The prototype's glow and dot texture, as on Me: decoration only, under the content.
+.plan-head::before,
+.plan-head::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+
+.plan-head::before {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--tb-accent) 60%, transparent),
+    transparent 66%
+  );
+  block-size: 21rem;
+  border-radius: 50%;
+  inline-size: 21rem;
+  inset-block-start: -10rem;
+  inset-inline-end: -8rem;
+  opacity: 0.55;
+}
+
+.plan-head::after {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--tb-accent) 30%, transparent) 1px,
+    transparent 1.4px
+  );
+  background-size: 14px 14px;
+  inset: 0;
+  mask-image: linear-gradient(205deg, #000000 5%, transparent 55%);
+}
+
+.plan-head h2 {
+  color: inherit;
+  font-size: clamp(1.4rem, 5.5vw, 1.7rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+  margin: var(--space-4) 0 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.plan-when,
+.plan-note,
+.plan-sessions {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.plan-when {
+  color: var(--tb-on-brand-soft);
+  font-size: 0.9375rem;
+}
+
+// A date range wraps as one unit, so the option's name and the dates break where the dot is.
+.plan-dates {
+  display: inline-block;
+}
+
+.plan-note,
+.plan-sessions {
+  color: var(--tb-on-brand);
+  font-size: 0.9375rem;
+  max-inline-size: 34rem;
+}
+
+.plan-action {
+  margin-block-start: var(--space-8);
+}
+
+// On the brand colour the kit's focus ring (the brand ink) would not show: the accent does.
+.plan-head .tb-button:focus-visible {
+  outline-color: var(--tb-accent);
+}
+
+// An outlined button that reads on the brand colour: Copy, Choose a program.
+.plan-head .on-brand {
+  border-color: color-mix(in srgb, var(--tb-on-brand) 55%, transparent);
+  color: var(--tb-on-brand);
+}
+
+.plan-head .on-brand:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--tb-on-brand) 14%, transparent);
+}
+
+.plan-head .on-brand:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--tb-on-brand) 22%, transparent);
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .plan {
+    border-color: CanvasText;
+  }
+}

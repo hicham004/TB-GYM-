@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +31,9 @@ import { dayWithOwn, ownWorkout, trainingWeek } from '../../../testing/own-worko
 import { routinesView, routineView } from '../../../testing/own-workout-fixtures';
 import { HOUSE_NAME } from '../../../testing/platform-admin-fixtures';
 import { day, fakeClientAccess, TODAY, upcoming, workout } from '../../../testing/today-fixtures';
+import { HousePlansApi } from '../account/house-plans-api';
+import { toHousePlans } from '../account/house-plans.models';
+import type { HousePlansView } from '../../core/api/generated';
 import { ClientToday } from './client-today';
 import { PLAYER_PRELOAD, REVEAL_CLASS } from './open-moment';
 import { firstRunClosedHere } from './today-first-run';
@@ -54,6 +57,14 @@ const ended: RenewalStatus = {
   canAsk: true,
 };
 const preload = vi.fn(() => Promise.resolve());
+/** The house's read with asks switched off and nothing asked (CX02b's plan line). */
+const NO_HOUSE_PLANS: HousePlansView = {
+  today: '2026-09-21',
+  asksOpen: false,
+  whishNumber: null,
+  plans: [],
+  asks: [],
+};
 const asked: RenewalStatus = {
   ...ended,
   lastRequest: { id: 'request-1', requestedOn: '2026-10-05', askAgainFrom: '2026-10-12' },
@@ -74,6 +85,8 @@ async function render(
     spaceName?: string;
     /** The selected space's mark, as the brand store works it out from the membership (V3). */
     mark?: string;
+    /** What the house sells and the trainee's asks (CX02b's plan line): asks off and none, unless said. */
+    housePlans?: ReturnType<typeof vi.fn>;
     providers?: unknown[];
   } = {},
 ) {
@@ -148,12 +161,19 @@ async function render(
         useValue: { unread: signal(options.unread ?? 0), isAvailable: signal(true) },
       },
       { provide: MessagingRealtimeService, useValue: { listRefreshRequests: signal(0) } },
+      {
+        provide: HousePlansApi,
+        useValue: { plans: options.housePlans ?? vi.fn(() => of(toHousePlans(NO_HOUSE_PLANS))) },
+      },
       // The player's chunks are not loaded into these tests; the asks for them are counted (W7).
       { provide: PLAYER_PRELOAD, useValue: preload },
       ...((options.providers ?? []) as never[]),
     ],
+    // A trainee's plan line is deferred (CX02b): drawn as in the app, once its chunk has loaded.
+    deferBlockBehavior: DeferBlockBehavior.Playthrough,
   }).compileComponents();
   const fixture = TestBed.createComponent(ClientToday);
+  await settle(fixture);
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
   return {
@@ -3385,5 +3405,202 @@ describe('ClientToday and the plate’s arrival (UI plan R7.2b)', () => {
     await settle(fixture);
     expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
     expect(getMyUpcomingTraining).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---------- a self-directed trainee's plan on Today (trainee fix plan CX02b, items 3 and 4) ----------
+
+describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const ownPlan = (fields: Record<string, unknown> = {}) => ({
+    id: 'pro',
+    name: 'Pro+ Programs',
+    optionLabel: '4 weeks',
+    description: null,
+    startDate: '2026-09-14',
+    lastDay: '2026-10-11',
+    cancelledOn: null,
+    status: 'Active',
+    features: ['Training'],
+    houseTier: 'ProPlus',
+    ...fields,
+  });
+  const plans = (...items: ReturnType<typeof ownPlan>[]) =>
+    vi.fn(() => of({ today: '2026-09-21', plans: items, coachName: null }));
+  const onPro = (api: Record<string, unknown> = {}) =>
+    trainee({
+      getSelfProfile: vi.fn(() =>
+        of(finishedProfile({ selfDirected: true, houseTier: 'ProPlus' })),
+      ),
+      ...api,
+    });
+  const line = (host: HTMLElement) => host.querySelector('.today-below [data-plan-line]');
+  const start = (host: HTMLElement) =>
+    host.querySelector<HTMLButtonElement>('.today-card button[data-start-own]')!;
+
+  it('says a trainee’s running plan in a line under the day’s card that opens Membership', async () => {
+    const { host } = await render({ ...trainee({ getOwnPlans: plans(ownPlan()) }) });
+
+    expect(textOf(line(host))).toBe('Pro runs until Sun 11 Oct.');
+    expect(line(host)!.querySelector('a')!.getAttribute('href')).toBe('/plan');
+    expect(host.querySelector('[data-pro-card]')).toBeNull();
+  });
+
+  it('says an open ask before any plan, as Membership says it', async () => {
+    const asked = (state: 'Asked' | 'MoneySent', placeOpen: boolean | null = null) =>
+      vi.fn(() =>
+        of(
+          toHousePlans({
+            ...NO_HOUSE_PLANS,
+            asks: [
+              {
+                id: 'ask-1',
+                offerId: 'offer-max',
+                tier: state === 'Asked' && placeOpen === false ? 'Max' : 'ProPlus',
+                planName: 'Pro+ Programs',
+                optionLabel: '4 weeks',
+                priceAmount: 47.5,
+                priceCurrency: 'USD',
+                durationCount: 4,
+                durationUnit: 'Week',
+                askedOn: '2026-09-20',
+                state,
+                moneySent: null,
+                outcome: null,
+                placeOpen,
+              },
+            ],
+          }),
+        ),
+      );
+    const waiting = await render({
+      ...trainee({ getOwnPlans: plans(ownPlan()) }),
+      housePlans: asked('Asked'),
+    });
+    expect(textOf(line(waiting.host))).toBe('Your ask for Pro is waiting for your payment.');
+    TestBed.resetTestingModule();
+
+    const sent = await render({ ...trainee(), housePlans: asked('MoneySent') });
+    expect(textOf(line(sent.host))).toBe(
+      'You told TB Gym you paid for Pro. It’s booked once the money is there.',
+    );
+    TestBed.resetTestingModule();
+
+    const inLine = await render({ ...maxTrainee(), housePlans: asked('Asked', false) });
+    expect(textOf(line(inLine.host))).toBe('Your ask for Max is waiting for a place.');
+  });
+
+  it('says when the next plan starts, and nothing once the plans have ended or while one is paused', async () => {
+    const next = await render({
+      ...trainee({ getOwnPlans: plans(ownPlan({ status: 'Upcoming', startDate: '2026-10-02' })) }),
+    });
+    expect(textOf(line(next.host))).toBe('Your next plan starts Fri 2 Oct.');
+    TestBed.resetTestingModule();
+
+    const over = await render({
+      ...trainee({ getOwnPlans: plans(ownPlan({ status: 'Expired', lastDay: '2026-09-10' })) }),
+    });
+    expect(line(over.host)).toBeNull();
+    expect(over.host.querySelector('app-today-plan-line')!.classList).toContain('today-plan-none');
+    TestBed.resetTestingModule();
+
+    const paused = await render({
+      ...trainee({
+        getOwnPlans: plans(
+          ownPlan({ status: 'Paused' }),
+          ownPlan({ id: 'next', status: 'Upcoming', startDate: '2026-10-12' }),
+        ),
+      }),
+    });
+    expect(line(paused.host)).toBeNull();
+  });
+
+  it('shows nothing when a read fails', async () => {
+    const { host } = await render({
+      ...trainee({ getOwnPlans: plans(ownPlan()) }),
+      housePlans: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+    });
+
+    expect(line(host)).toBeNull();
+    // Below the card still draws.
+    expect(host.querySelector('.today-below--waiting')).toBeNull();
+  });
+
+  it('never reads either for a coach’s client', async () => {
+    const housePlans = vi.fn(() => of(toHousePlans(NO_HOUSE_PLANS)));
+    const { host, api } = await render({ housePlans });
+
+    expect(host.querySelector('app-today-plan-line')).toBeNull();
+    expect(housePlans).not.toHaveBeenCalled();
+    expect(api.getOwnPlans).not.toHaveBeenCalled();
+  });
+
+  it('offers TB Gym’s programs on Pro with no program, holding the filled button while Start steps back', async () => {
+    const { host } = await render({
+      ...onPro({ getOwnPlans: plans(ownPlan()) }),
+      day: day(),
+      upcoming: nothingAssigned(),
+    });
+
+    const card = host.querySelector('[data-pro-card]')!;
+    expect(textOf(card.querySelector('h2'))).toBe('You’re on Pro until Sun 11 Oct.');
+    expect(textOf(card.querySelector('.pro-line'))).toBe('Choose a program to follow.');
+    const choose = card.querySelector<HTMLAnchorElement>('a[data-choose-program]')!;
+    expect(textOf(choose)).toBe('Choose a program');
+    expect(choose.getAttribute('href')).toBe('/training/house-programs');
+    expect(choose.classList).toContain('tb-button--filled');
+    // One filled button a page: Start a workout is outlined while the card shows.
+    expect(start(host).classList).toContain('tb-button--outlined');
+    expect(start(host).classList).not.toContain('tb-button--filled');
+    // The line names only an ask or a next plan beside the card: no "runs until".
+    expect(line(host)).toBeNull();
+  });
+
+  it('names a next plan beside the Pro card', async () => {
+    const { host } = await render({
+      ...onPro({
+        getOwnPlans: plans(
+          ownPlan(),
+          ownPlan({ id: 'max', houseTier: 'Max', status: 'Upcoming', startDate: '2026-10-12' }),
+        ),
+      }),
+      day: day(),
+      upcoming: nothingAssigned(),
+    });
+
+    expect(host.querySelector('[data-pro-card]')).not.toBeNull();
+    expect(textOf(line(host))).toBe('Your next plan starts Mon 12 Oct.');
+  });
+
+  it('keeps Start a workout filled with no Pro card: on Free, on Max, or with a program', async () => {
+    const free = await render({
+      ...trainee({ getOwnPlans: plans() }),
+      day: day(),
+      upcoming: nothingAssigned(),
+    });
+    expect(free.host.querySelector('[data-pro-card]')).toBeNull();
+    expect(start(free.host).classList).toContain('tb-button--filled');
+    TestBed.resetTestingModule();
+
+    const max = await render({
+      ...maxTrainee({
+        getSelfProfile: vi.fn(() =>
+          of(
+            finishedProfile({ selfDirected: true, coachedByTheHouse: true, houseTier: 'ProPlus' }),
+          ),
+        ),
+        getOwnPlans: plans(ownPlan()),
+      }),
+      day: day(),
+      upcoming: nothingAssigned(),
+    });
+    expect(max.host.querySelector('[data-pro-card]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    // A Pro trainee with a workout to do today has no start card, so no Pro card.
+    const busy = await render({ ...onPro({ getOwnPlans: plans(ownPlan()) }) });
+    expect(busy.host.querySelector('[data-pro-card]')).toBeNull();
+    expect(textOf(line(busy.host))).toBe('Pro runs until Sun 11 Oct.');
   });
 });

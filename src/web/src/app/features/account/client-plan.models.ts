@@ -1,10 +1,13 @@
 import { formatDate } from '@angular/common';
 import type {
+  EffectiveEnrollmentStatus,
+  HouseTier,
   OwnFreePlanView,
   OwnPlansView,
   OwnPlanView,
   OwnSessionView,
 } from '../../core/api/generated';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import type { StatusPillTone } from '../../ui/status-pill';
 import { daysBetween } from '../clients/client-overview.models';
 import { dateRange, shortDate } from '../clients/client-service.models';
@@ -52,6 +55,12 @@ export interface OwnPlan {
   readonly description: string | null;
   /** A session pack's sessions; null on a coaching plan. */
   readonly sessions: OwnPackSessions | null;
+  /** The server's status, which Membership reads to place TB Gym's WhatsApp under a plan still to end. */
+  readonly status: EffectiveEnrollmentStatus;
+  /** The house's tier the plan was sold as (its enrollment's copy); null for a plan of no tier. */
+  readonly houseTier: HouseTier | null;
+  /** A running Pro plan of a self-directed trainee offers TB Gym's programs (CX02b). */
+  readonly programs: boolean;
 }
 
 /** The days left in a running plan, its last two by name. */
@@ -113,7 +122,11 @@ function status(
             : $localize`Cancelled`,
           tone: 'neutral',
         },
-        note: null,
+        // TB Gym's own words for a trainee's plan it cancelled (CX02b, as its notice says); a coach's client's
+        // pill alone, as before.
+        note: trainee
+          ? $localize`TB Gym cancelled this plan. You’re on ${houseTierName('Free')}:plan:, and everything you logged stays yours.`
+          : null,
       };
     case 'Expired':
       return {
@@ -158,6 +171,9 @@ export function ownPlan(
           ),
         }
       : null,
+    status: plan.status,
+    houseTier: plan.houseTier ?? null,
+    programs: trainee && plan.status === 'Active' && plan.houseTier === 'ProPlus',
   };
 }
 
@@ -175,37 +191,41 @@ export function ownPlans(
   );
 }
 
-/** Free, TB Gym's own plan under every trainee's paid ones (N9b1): it never ends, so it has no end date. */
+/**
+ * Free, TB Gym's own plan under every trainee's paid ones (N9b1), as one row of Membership (CX02b): it never ends,
+ * so it has no end date, and what it holds is said in a sentence, not a list.
+ */
 export interface FreePlan {
-  /** "Free", as the house names it. */
-  readonly name: string;
-  /** "Since Thu 1 Oct" */
-  readonly since: string;
-  readonly pill: { readonly label: string; readonly tone: StatusPillTone };
-  /** What the pill leaves to say, in order: a pause of access, then that it never ends. */
-  readonly notes: readonly string[];
-  readonly includes: readonly FeatureChip[];
+  /** "Free · no end date · since Thu 1 Oct", or "Free · access paused". */
+  readonly line: string;
+  /** "Your own workouts from TB Gym's exercises. It keeps running beside any plan you add." */
+  readonly note: string;
+  readonly blocked: boolean;
 }
 
 export function freePlan(free: OwnFreePlanView, today: string, locale: string): FreePlan {
+  const name = houseTierName('Free');
   const since =
     free.since.slice(0, 4) === today.slice(0, 4)
       ? shortDate(free.since, locale)
       : formatDate(free.since, 'd MMM y', locale);
-  const never = $localize`It never ends, and it keeps running beside any plan you add.`;
-  let pill: FreePlan['pill'];
-  let notes: string[] = [never];
+  const note = $localize`Your own workouts from TB Gym’s exercises. It keeps running beside any plan you add.`;
   switch (free.status) {
     case 'Active':
-      pill = { label: $localize`No end date`, tone: 'success' };
-      break;
+      return {
+        line: $localize`${name}:plan: · no end date · since ${since}:date:`,
+        note,
+        blocked: false,
+      };
     case 'Blocked':
-      pill = { label: $localize`Access paused`, tone: 'warning' };
-      notes = [$localize`TB Gym has paused your access.`, never];
-      break;
-    default:
+      return {
+        line: $localize`${name}:plan: · access paused`,
+        note: $localize`TB Gym has paused your access.`,
+        blocked: true,
+      };
+    default: {
       // Never a last day: the plan's own pill, read as if Free ended the day it began, says none.
-      pill = status(
+      const pill = status(
         {
           id: 'free',
           name: free.name,
@@ -221,12 +241,7 @@ export function freePlan(free: OwnFreePlanView, today: string, locale: string): 
         locale,
         true,
       ).pill;
+      return { line: `${name} · ${pill.label}`, note, blocked: false };
+    }
   }
-  return {
-    name: free.name,
-    since: $localize`Since ${since}:date:`,
-    pill,
-    notes,
-    includes: LISTED_FEATURES.filter((feature) => free.features.includes(feature)).map(featureChip),
-  };
 }

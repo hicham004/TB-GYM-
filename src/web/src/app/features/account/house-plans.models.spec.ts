@@ -122,6 +122,32 @@ describe('toHousePlans', () => {
     expect(house.asks[0]).toMatchObject({ priceAmount: 47.5, durationCount: 4, state: 'Asked' });
   });
 
+  it('reads TB Gym’s WhatsApp only with a number, trimmed, linked, its hours or none (D11)', () => {
+    const read = (contact: HousePlansView['contact']) =>
+      toHousePlans({
+        today: TODAY,
+        asksOpen: true,
+        whishNumber: null,
+        plans: [],
+        asks: [],
+        contact,
+      }).contact;
+
+    expect(
+      read({ whatsAppNumber: ' +96170123456 ', hours: ' Mon to Sat, 9:00 to 18:00 ' }),
+    ).toEqual({
+      number: '+96170123456',
+      href: 'https://wa.me/96170123456',
+      hours: 'Mon to Sat, 9:00 to 18:00',
+    });
+    expect(read({ whatsAppNumber: '+96170123456', hours: '  ' })?.hours).toBeNull();
+    expect(read(null)).toBeNull();
+    expect(read(undefined)).toBeNull();
+    expect(read({ whatsAppNumber: '  ', hours: 'Mon' })).toBeNull();
+    // Too short for a wa.me address: never shown as a number nobody can reach.
+    expect(read({ whatsAppNumber: '+961', hours: null })).toBeNull();
+  });
+
   it('reads whether Max has a place for the trainee, on its options and its open asks alone (N9c5a)', () => {
     const house = toHousePlans({
       today: TODAY,
@@ -193,7 +219,11 @@ describe('planGroups', () => {
 
     expect(groups.map((group) => group.name)).toEqual(['Pro+', 'Strength block']);
     expect(groups[0].description).toBe('Your own program, written by TB Gym.');
-    expect(groups[0].includes?.map((chip) => chip.label)).toEqual(['Training', 'Check-ins']);
+    // What it adds to Free in TB Gym's words, then what else every option includes (CX02b).
+    expect(groups[0].adds).toBe(
+      'Adds to Free: TB Gym’s programs, one at a time. Also includes Check-ins.',
+    );
+    expect(groups[0]).toMatchObject({ tier: 'ProPlus', programs: true });
     expect(groups[0].options).toEqual([
       {
         offerId: 'offer-4w',
@@ -201,7 +231,7 @@ describe('planGroups', () => {
         length: null,
         price: 'USD 47.50',
         askName: 'Ask for 4 weeks, Pro+',
-        includes: null,
+        extras: null,
       },
       {
         offerId: 'offer-8w',
@@ -209,7 +239,7 @@ describe('planGroups', () => {
         length: '8 weeks',
         price: 'USD 89.75',
         askName: 'Ask for Two blocks, Pro+',
-        includes: null,
+        extras: null,
       },
     ]);
     expect(groups[1].options[0]).toMatchObject({ length: null, price: 'USD 60' });
@@ -231,10 +261,32 @@ describe('planGroups', () => {
       LOCALE,
     );
 
-    expect(group.includes).toBeNull();
-    expect(group.options.map((option) => option.includes?.map((chip) => chip.label))).toEqual([
-      ['Training', 'Check-ins'],
-      ['Training'],
+    expect(group.adds).toBe('Adds to Free: TB Gym’s programs, one at a time.');
+    expect(group.options.map((option) => option.extras)).toEqual([
+      'Also includes Check-ins.',
+      null,
+    ]);
+  });
+
+  it('names on each option only what the plan’s line has not, in a list', () => {
+    const [group] = planGroups(
+      offers(
+        offerView({ features: ['Training', 'CheckIns', 'ResourceLibrary', 'Messaging'] }),
+        offerView({
+          offerId: 'offer-8w',
+          durationCount: 8,
+          features: ['Training', 'CheckIns'],
+        }),
+      ),
+      LOCALE,
+    );
+
+    expect(group.adds).toBe(
+      'Adds to Free: TB Gym’s programs, one at a time. Also includes Check-ins.',
+    );
+    expect(group.options.map((option) => option.extras)).toEqual([
+      'Also includes Messaging and Resources.',
+      null,
     ]);
   });
 
@@ -261,12 +313,12 @@ describe('planGroups', () => {
       ['Max', MAX_FULL],
       ['Pro+', null],
     ]);
-    expect(groups[0].includes?.map((chip) => chip.label)).toEqual([
-      'Training',
-      'Nutrition',
-      'Check-ins',
-      'Messaging',
-    ]);
+    // Max's line names its program, meals, check-ins and messages; nothing is said twice.
+    expect(groups[0].adds).toBe(
+      'Adds to Free: coached by TB Gym, with your program, meals, check-ins and messages.',
+    );
+    expect(groups[0]).toMatchObject({ tier: 'Max', programs: false });
+    expect(groups[0].options.map((option) => option.extras)).toEqual([null, null]);
     // Every option keeps its Ask for, named as before.
     expect(groups[0].options.map((option) => option.askName)).toEqual([
       'Ask for A month, Max',

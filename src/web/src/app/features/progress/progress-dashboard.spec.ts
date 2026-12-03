@@ -1248,7 +1248,7 @@ describe('Free’s reach and workouts of one’s own (notes plan N9b5)', () => {
     ).toMatchObject({ ownWorkoutsCounted: false });
   });
 
-  it('says how far back Progress reaches on Free, under every range it offers, and links to My plan', async () => {
+  it('says how far back Progress reaches on Free, under every range it offers, and links to Membership', async () => {
     const { fixture, host } = await renderWith(of(contract({ reach: REACH })), {
       getMyBodyweightSpan: vi.fn(() =>
         of({ firstDate: '2026-06-01', lastDate: '2026-08-22', reach: REACH }),
@@ -1256,11 +1256,11 @@ describe('Free’s reach and workouts of one’s own (notes plan N9b5)', () => {
     });
 
     expect(textOf(host.querySelector('[data-reach]'))).toBe(
-      'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan. See My plan.',
+      'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan. See Membership.',
     );
     // The sentence's end is the way to a paid plan (T6, V9).
     const link = host.querySelector<HTMLAnchorElement>('[data-reach] a[data-my-plan]')!;
-    expect(textOf(link)).toBe('My plan');
+    expect(textOf(link)).toBe('Membership');
     expect(link.getAttribute('href')).toBe('/plan');
     press(host, 'All');
     await settle(fixture);

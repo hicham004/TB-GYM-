@@ -1,0 +1,114 @@
+// One of a client's own plans (critique B10a): the shared brand header, then what the plan holds.
+@use 'plan-card';
+
+:host {
+  display: block;
+}
+
+// What is left on a pack: the card's news, so it reads ahead of the note under it.
+.plan-sessions {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  margin-block-start: var(--space-4);
+}
+
+.plan-body {
+  display: grid;
+  gap: var(--space-24);
+  padding: clamp(1.25rem, 5vw, 1.75rem);
+}
+
+.plan-part {
+  display: grid;
+  gap: var(--space-12);
+  min-inline-size: 0;
+}
+
+// A part's small label.
+.plan-part > h3 {
+  color: var(--tb-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.includes,
+.sessions {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+// One column until two names fit side by side, however large the person's text is.
+.includes {
+  gap: var(--space-8) var(--space-16);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+}
+
+.includes li {
+  align-items: center;
+  color: var(--tb-ink);
+  display: flex;
+  font-weight: 600;
+  gap: var(--space-12);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.include-icon {
+  background: var(--tb-surface-2);
+  block-size: 2.25rem;
+  border-radius: 12px;
+  color: var(--tb-accent-ink);
+  display: grid;
+  flex: none;
+  inline-size: 2.25rem;
+  place-items: center;
+}
+
+// Each session on a line of its own: the day, what happened, and under a charge the coach's reason.
+.sessions {
+  gap: var(--space-8);
+}
+
+.sessions li {
+  align-items: baseline;
+  column-gap: var(--space-12);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.sessions li + li {
+  border-block-start: 1px solid var(--tb-line);
+  padding-block-start: var(--space-8);
+}
+
+.session-day {
+  font-weight: 600;
+}
+
+.session-what,
+.session-reason {
+  color: var(--tb-muted);
+}
+
+.session-reason {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.sessions-toggle {
+  justify-self: start;
+}
+
+// The coach's own words, in the lines they wrote them.
+.description {
+  color: var(--tb-ink);
+  margin: 0;
+  max-inline-size: 38rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

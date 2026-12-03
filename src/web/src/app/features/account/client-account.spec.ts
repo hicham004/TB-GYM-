@@ -912,6 +912,38 @@ describe('ClientAccount', () => {
       expect(profileHint(unreadable.host)).toBe('Your goals, health details and contact info');
     });
 
+    it('names the plan page Membership for a self-directed person, Max included, and My plan otherwise (CX02b)', async () => {
+      const planRow = (host: HTMLElement) =>
+        host.querySelector('a[href="/plan"] strong')?.textContent?.trim();
+      const trainee = await render({ self: 'trainee' });
+      expect(planRow(trainee.host)).toBe('Membership');
+      expect(trainee.host.querySelector('a[href="/plan"] small')?.textContent?.trim()).toBe(
+        'What’s included and your dates',
+      );
+      TestBed.resetTestingModule();
+
+      const max = await render({ self: 'max' });
+      expect(planRow(max.host)).toBe('Membership');
+      TestBed.resetTestingModule();
+
+      const client = await render();
+      expect(planRow(client.host)).toBe('My plan');
+      TestBed.resetTestingModule();
+
+      // While the profile is read, or when it cannot be, the row says what is true for anyone.
+      const self = new Subject<ClientSelfProfile>();
+      const reading = await render({ self });
+      expect(planRow(reading.host)).toBe('My plan');
+      self.next(finishedProfile({ selfDirected: true }));
+      self.complete();
+      await settle(reading.fixture);
+      expect(planRow(reading.host)).toBe('Membership');
+      TestBed.resetTestingModule();
+
+      const unreadable = await render({ self: 'unreadable' });
+      expect(planRow(unreadable.host)).toBe('My plan');
+    });
+
     it('names health details again in another space, once the house’s closed step is left', async () => {
       const { fixture, host, api, selectedTenantId } = await render({
         self: 'trainee',

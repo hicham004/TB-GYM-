@@ -2940,6 +2940,12 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   waits for a planned time, see Follow-ups); the coach card shows the coach's newest message even after
   the client replied, read again when the live channel says a conversation changed, its day judged on
   the workspace's calendar; a sent check-in reads "Sent today · Waiting for your coach", as on Check-ins.
+- Trainee fix plan CX02b (2026-12-03): a self-directed trainee, Max included, reads one line under the day's card
+  that opens Membership (an open ask, then a plan running or to come, by the tier's name; none once plans end, while
+  one is paused or on a failed read). On Pro with no program the brand start card is followed by a plain card (the
+  first run's look), "You're on Pro until {day}." with a filled "Choose a program" (`/training/house-programs`); Start
+  a workout is outlined while it shows. Both are one lazy part, and what is below waits for it so nothing is pushed
+  down.
 
 **M2. Workout player (full rebuild of the logger)**
 - One exercise at a time, with a swipe or Next.
@@ -3091,6 +3097,24 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
 - Built in notes plan N4b (CLI-021): under Your coach and the coach's name, the certificate lines the server
   sends, each its sentence on its own row in a `<bdi>`, in quiet text and nothing else (no pill, icon or count),
   inside the card, which stays the link to Messages; with no lines the card is exactly as before.
+
+**My plan and Membership (`/plan`; critique B10a, notes plan N9c2, trainee fix plan CX02b)**
+- A coach's client reads My plan: each plan's brand card (its name, dates, what's included, Sessions so far for a
+  pack, Ask to renew in its last days). A self-directed person of TB Gym's own space, Max included, reads the same
+  page as Membership: its heading, the tab's title, Me's row, Progress's Free line and the programs page's ask line,
+  named once from the own profile so it never changes under them; the route stays `/plan`.
+- Membership, in order: the open ask (Whish number with Copy, "Send {price} from your own Whish account.", I've paid;
+  once said sent, "TB Gym checks its Whish account by hand…"), the paid plans (a running Pro adds an outlined
+  "Choose a program"; a cancelled one says TB Gym cancelled it and they are on Free), then Free as one quiet row,
+  "Free · no end date · since {day}". Plans you can add follows, Pro before Max, each with "Adds to Free: …" in place
+  of chips and each option's length and price on one line; Pro adds "See the programs".
+- TB Gym's WhatsApp (D11), while the house sends it, once on the page: on the open ask, else under the first paid plan
+  still to end, else after the plans; "Something wrong, or it's taking long?" once the money was said sent, else
+  "Questions about your plan?", then the hours and "Please don't send health details on WhatsApp." The number is a
+  `wa.me` link that opens outside the app.
+- The page reads again, quietly, when it is shown again and when a notice arrives while it is open, so a booked or
+  closed ask never still offers I've paid; a quiet read that fails keeps what is shown, and a new ask reads the house
+  again for the contact. The trainee's part is a lazy component, downloaded by trainees alone.
 
 **Notifications (coach and client, R5.1c)**
 - Reached from the bell in the coach's top bar and on the client's Today. One screen for both, in

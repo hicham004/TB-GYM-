@@ -359,10 +359,10 @@ for (const width of [390, 1440]) {
     await page.goto('/progress/dashboard');
     const reach = page.locator('[data-reach]');
     await expect(reach).toHaveText(
-      'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan. See My plan.',
+      'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan. See Membership.',
     );
     // The sentence ends on the way to a paid plan (T6, V9), and 90 days offer every range.
-    await expect(reach.getByRole('link', { name: 'My plan' })).toHaveAttribute('href', '/plan');
+    await expect(reach.getByRole('link', { name: 'Membership' })).toHaveAttribute('href', '/plan');
     await expect(page.getByRole('group', { name: 'Chart range' }).getByRole('button')).toHaveText([
       '4 w',
       '12 w',
@@ -414,7 +414,7 @@ test('a Free trainee whose Progress reaches 30 days is offered no range, and Log
   await page.goto('/progress/dashboard');
   const reach = page.locator('[data-reach]');
   await expect(reach).toHaveText(
-    'On Free, Progress shows your last 30 days. Everything you log is kept, and all of it shows here again on a paid plan. See My plan.',
+    'On Free, Progress shows your last 30 days. Everything you log is kept, and all of it shows here again on a paid plan. See Membership.',
   );
   await expect(page.getByRole('group', { name: 'Chart range' })).toHaveCount(0);
   await expect(
@@ -431,7 +431,7 @@ test('a Free trainee whose Progress reaches 30 days is offered no range, and Log
   });
   expect(room.end, 'room for the ring beside Log weight').toBeGreaterThanOrEqual(6);
   expect(room.start, 'room for a ring at the content’s start').toBeGreaterThanOrEqual(6);
-  const link = reach.getByRole('link', { name: 'My plan' });
+  const link = reach.getByRole('link', { name: 'Membership' });
   await link.focus();
   await expect(link).toBeFocused();
   await waitForFonts(page);

@@ -4980,6 +4980,21 @@ Rows add their lines here: the row, the question, what was built, the other way,
   so trainees see no WhatsApp number", "… so trainees see the number alone"); the number's box at 24 characters with
   the phone keypad, left to right, the hours' box with the letter keyboard, either direction. The other way: other
   words. Recommendation: keep.
+- **CX02b2 · Membership for a self-directed reader only.** Built: `/plan` reads Membership to a person whose own
+  profile says `selfDirected`, Max included (default 13), named once from that profile so it never changes under
+  them; a coach's client keeps My plan, in a coach's space and in the house alike, and so do Me's row, Progress's
+  Free line and the programs page's ask line. The other way: every client of the house (the membership's
+  `isHouse`), whoever coaches them. Recommendation: keep, as only TB Gym sells and books a self-directed person's plans.
+- **CX02b2 · the contact's two sentences beyond T13b's after-paid one.** Built as section 2 words them: on the open
+  ask once the money was said sent, "Something wrong, or it's taking long? Message TB Gym on WhatsApp at {number}.";
+  otherwise "Questions about your plan? Message TB Gym on WhatsApp at {number}."; each with " · {hours}" when set, then
+  "Please don't send health details on WhatsApp." The other way: one sentence for both. Recommendation: keep.
+- **CX02b2 · looks and words the row did not give.** Built: Membership's "Choose a program" on a running Pro plan is
+  outlined on the brand card (one filled button a page; I've paid keeps the accent); a feature an offer adds beyond
+  its tier's line reads "Also includes {features}." after the Adds to Free line; Free's row in a state the row did not
+  word reads "Free · {its pill}" (such as "Free · Paused"); with no open ask and no paid plan still to end, the
+  contact sits after the plans; on Today the Pro card stands above the line when both show; Me's row reads My plan
+  until the own profile has been read. The other way: other words or places. Recommendation: keep.
 
 ## 4. Where each finding went
 

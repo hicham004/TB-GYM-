@@ -1,0 +1,114 @@
+@let card = plan();
+<!-- Named with its dates too: two packs of one plan share a name. -->
+<section class="plan" [attr.aria-labelledby]="'plan-' + card.id + ' when-' + card.id">
+  <div class="plan-head">
+    <app-status-pill [label]="card.pill.label" [tone]="card.pill.tone" />
+    <h2 [id]="'plan-' + card.id" dir="auto">{{ card.name }}</h2>
+    <p class="plan-when" [id]="'when-' + card.id">
+      <bdi>{{ card.option }}</bdi> · <span class="plan-dates">{{ card.dates }}</span>
+    </p>
+    @if (card.sessions?.line; as line) {
+      <p class="plan-sessions">{{ line }}</p>
+    }
+    <!-- Asked, the answer below replaces the invitation. -->
+    @if (card.note && (renewal()?.canAsk ?? true)) {
+      <p class="plan-note">{{ card.note }}</p>
+    }
+    @if (renewal(); as status) {
+      <!-- A pack's own line already says when it ends and with whom. -->
+      @if (status.endsOn && !card.sessions) {
+        <p class="plan-note">
+          @if (firstName(status.coachName); as coach) {
+            <ng-container i18n
+              >Your coaching plan with <bdi dir="auto">{{ coach }}</bdi> ends on
+              <span class="plan-dates">{{ status.endsOn | date: 'EEE d MMM' }}.</span>
+            </ng-container>
+          } @else {
+            <ng-container i18n
+              >Your coaching plan ends on
+              <span class="plan-dates">{{ status.endsOn | date: 'EEE d MMM' }}.</span>
+            </ng-container>
+          }
+        </p>
+      }
+      <app-renewal-ask
+        class="plan-action"
+        surface="brand"
+        [status]="status"
+        (statusChange)="renewalChange.emit($event)"
+      />
+    } @else if (card.ended && !renewing()) {
+      <a appButton routerLink="/" variant="accent" size="touch" class="plan-action" i18n
+        >Go to Today</a
+      >
+    }
+    @if (card.programs) {
+      <!-- A running Pro plan (CX02b): Today's card holds the filled one, so this stays outlined. -->
+      <a
+        appButton
+        routerLink="/training/house-programs"
+        variant="outlined"
+        size="touch"
+        class="plan-action on-brand"
+        data-choose-program
+        i18n
+        >Choose a program</a
+      >
+    }
+  </div>
+  <div class="plan-body">
+    <div class="plan-part">
+      <h3 i18n>What’s included</h3>
+      <ul class="includes" role="list">
+        @for (item of card.includes; track item.feature) {
+          <li>
+            <span class="include-icon"><app-icon [name]="item.icon" /></span>
+            {{ item.label }}
+          </li>
+        }
+      </ul>
+    </div>
+    @if (card.sessions?.history; as history) {
+      @if (history.length > 0) {
+        <div class="plan-part">
+          <h3 i18n>Sessions so far</h3>
+          <ul class="sessions" role="list" [id]="'sessions-' + card.id">
+            @for (session of shown(history); track session.key) {
+              <!-- The kept spaces read "Fri 9 Oct Held" aloud, never "Fri 9 OctHeld". -->
+              <li>
+                <span class="session-day">{{ session.day }}</span
+                >&ngsp;<span class="session-what">{{ session.what }}</span>
+                @if (session.reason; as reason) {
+                  &ngsp;<span class="session-reason" dir="auto">{{ reason }}</span>
+                }
+              </li>
+            }
+          </ul>
+          @if (history.length > preview) {
+            <button
+              appButton
+              type="button"
+              variant="text"
+              class="sessions-toggle"
+              [attr.aria-controls]="'sessions-' + card.id"
+              [attr.aria-expanded]="opened()"
+              (click)="opened.set(!opened())"
+            >
+              @if (opened()) {
+                <ng-container i18n>Show less</ng-container>
+              } @else {
+                <ng-container i18n>Show all {{ history.length }}</ng-container>
+              }
+            </button>
+          }
+        </div>
+      }
+    }
+    @if (card.description; as description) {
+      <div class="plan-part">
+        <h3 i18n>About this plan</h3>
+        <p class="description" dir="auto">{{ description }}</p>
+      </div>
+    }
+  </div>
+</section>

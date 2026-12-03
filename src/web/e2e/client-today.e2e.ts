@@ -610,6 +610,8 @@ interface TraineeToday {
    * while they wait for one.
    */
   readonly max?: 'coached' | 'waiting';
+  /** The house's tier their own profile names (CX02a2); none by default. */
+  readonly tier?: 'Free' | 'ProPlus' | 'Max';
   readonly extra?: Record<string, (route: Route) => Promise<void> | void>;
 }
 
@@ -665,6 +667,7 @@ async function openTraineeToday(
           finishedProfile({
             selfDirected: true,
             ...(options.max ? { coachedByTheHouse: true } : {}),
+            ...(options.tier ? { houseTier: options.tier } : {}),
           }),
         ),
       // Answered as for anyone, so only the count can tell it was asked.
@@ -1875,4 +1878,141 @@ test('with motion, a workout of one’s own finished from the plate: the tick dr
   });
   await expect(page.locator('app-client-tabs g.turn')).not.toHaveClass(/m-finish/);
   await expect.poll(moves).toEqual([]);
+});
+
+// ---------- a trainee's plan on Today: one line, and on Pro the programs card (trainee fix plan CX02b) ----------
+
+/** A trainee's own plans as `GET /api/client-plan/me` gives them on 15 Oct, with Free beside them. */
+function ownPlans(plans: object[]) {
+  return {
+    today: '2026-10-15',
+    plans,
+    coachName: null,
+    renewal: null,
+    tier: 'Free',
+    free: { name: 'Free', since: '2026-09-01', status: 'Active', features: ['Training'] },
+  };
+}
+
+/** A Pro plan running until Thu 29 Oct, sold under the house's own product name. */
+const RUNNING_PRO = {
+  id: '00000000-0000-4000-8000-0000000000c9',
+  name: 'Pro+ Programs',
+  optionLabel: '4 weeks',
+  description: null,
+  startDate: '2026-10-02',
+  lastDay: '2026-10-29',
+  cancelledOn: null,
+  status: 'Active',
+  features: ['Training'],
+  houseTier: 'ProPlus',
+};
+
+/** What the house sells on 15 Oct, with the asks given. */
+function housePlans(asks: object[] = []) {
+  return { today: '2026-10-15', asksOpen: true, whishNumber: null, plans: [], asks, contact: null };
+}
+
+/** A Pro ask the trainee said they paid for. */
+const MONEY_SENT_ASK = {
+  id: '00000000-0000-4000-8000-0000000000a1',
+  offerId: '00000000-0000-4000-8000-0000000000e1',
+  tier: 'ProPlus',
+  planName: 'Pro+ Programs',
+  optionLabel: '4 weeks',
+  priceAmount: '47.5',
+  priceCurrency: 'USD',
+  durationCount: 4,
+  durationUnit: 'Week',
+  askedOn: '2026-10-14',
+  state: 'MoneySent',
+  moneySent: { whishName: 'Maya Haddad', whishNumber: '+961 71 234567', sentOn: '2026-10-14' },
+  outcome: null,
+};
+
+for (const [width, height, mode] of [
+  [390, 844, 'system'],
+  [1440, 900, 'system'],
+  [390, 844, 'dark'],
+] as const) {
+  test(`at ${width}px, ${mode}, a trainee on Pro with no program reads the Pro card, which holds the filled button`, async ({
+    page,
+  }) => {
+    await openTraineeToday(page, width, height, {
+      tier: 'ProPlus',
+      extra: {
+        'GET /api/auth/me': (route: Route) =>
+          json(route, 200, { ...MAYA, preferredThemeMode: mode }),
+        'GET /api/client-plan/me': (route: Route) => json(route, 200, ownPlans([RUNNING_PRO])),
+        'GET /api/house-plans/me': (route: Route) => json(route, 200, housePlans()),
+      },
+    });
+
+    const card = page.locator('[data-pro-card]');
+    // The tier's name (Q3), never the product's.
+    await expect(card.getByRole('heading', { level: 2 })).toHaveText(
+      'You’re on Pro until Thu 29 Oct.',
+    );
+    await expect(card).toContainText('Choose a program to follow.');
+    const choose = card.getByRole('link', { name: 'Choose a program' });
+    await expect(choose).toHaveAttribute('href', '/training/house-programs');
+    await expect(choose).toHaveClass(/tb-button--filled/);
+    // One filled button on the page: Start a workout steps back to an outline.
+    await expect(page.locator('[data-start-own]')).toHaveClass(/tb-button--outlined/);
+    // The card says the plan already, so no line repeats it.
+    await expect(page.locator('[data-plan-line]')).toHaveCount(0);
+    if (mode === 'dark') await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx02b-today-pro-${width}-${mode}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('a trainee who said they paid reads one line on Today, which opens Membership', async ({
+  page,
+}) => {
+  await openTraineeToday(page, 390, 844, {
+    tier: 'Free',
+    extra: {
+      'GET /api/client-plan/me': (route: Route) => json(route, 200, ownPlans([])),
+      'GET /api/house-plans/me': (route: Route) => json(route, 200, housePlans([MONEY_SENT_ASK])),
+    },
+  });
+
+  const line = page.locator('[data-plan-line]');
+  await expect(line).toHaveText(
+    'You told TB Gym you paid for Pro. It’s booked once the money is there.',
+  );
+  await expect(page.locator('[data-pro-card]')).toHaveCount(0);
+  await expect(page.locator('[data-start-own]')).toHaveClass(/tb-button--filled/);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx02b-today-line-390.png'),
+    fullPage: true,
+  });
+  await line.getByRole('link').click();
+  await expect(page).toHaveURL(/\/plan$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Membership' })).toBeVisible();
+});
+
+test('a trainee’s Today keeps the Pro card inside the screen at 200% text', async ({ page }) => {
+  await openTraineeToday(page, 360, 780, {
+    tier: 'ProPlus',
+    extra: {
+      'GET /api/client-plan/me': (route: Route) => json(route, 200, ownPlans([RUNNING_PRO])),
+      'GET /api/house-plans/me': (route: Route) => json(route, 200, housePlans()),
+    },
+  });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  await expect(page.locator('[data-pro-card]')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx02b-today-pro-200-percent-360.png'),
+    fullPage: true,
+  });
 });

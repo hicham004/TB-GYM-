@@ -1,0 +1,22 @@
+@let said = news();
+@if (said.pro; as heading) {
+  <!-- On Pro with no program (CX02b): this card holds Today's filled button, Start a workout an outline. -->
+  <section class="pro" aria-labelledby="today-pro-heading" data-pro-card>
+    <h2 id="today-pro-heading">{{ heading }}</h2>
+    <p class="pro-line" i18n>Choose a program to follow.</p>
+    <a
+      appButton
+      size="touch"
+      class="pro-action"
+      routerLink="/training/house-programs"
+      data-choose-program
+      i18n
+      >Choose a program</a
+    >
+  </section>
+}
+@if (said.line; as line) {
+  <p class="plan-line" data-plan-line>
+    <a routerLink="/plan">{{ line }}</a>
+  </p>
+}

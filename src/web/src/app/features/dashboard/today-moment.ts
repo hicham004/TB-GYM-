@@ -20,7 +20,7 @@ export const TODAY_PARTS: Record<TodayStep, string> = {
   greeting: '.today-header',
   core: '.today-week, .today-week-failed, .today > app-today-first-run, .today > .today-card, .today > app-today-renewal > .today-card',
   below:
-    '.today-below > app-today-renewal > .today-card, .today-below > app-today-also, .today-below > app-today-coach-message',
+    '.today-below > app-today-plan-line, .today-below > app-today-renewal > .today-card, .today-below > app-today-also, .today-below > app-today-coach-message',
 };
 
 /** Rises the parts of `steps` in one stagger; call it after the render that drew them. */

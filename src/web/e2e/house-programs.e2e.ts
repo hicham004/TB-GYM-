@@ -170,7 +170,7 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
       if (answer.status === 200 && body.exerciseId === SQUAT_ID) scene.squat = body.value;
       return json(route, answer.status, answer.body);
     },
-    // Where Start and the way back lead: Training with the started program, and My plan on Free.
+    // Where Start and the way back lead: Training with the started program, and Membership on Free.
     'GET /api/training/me/program': (route) => json(route, 200, programView()),
     'GET /api/training/me/history': (route) => json(route, 200, historyPage()),
     'GET /api/training/me/upcoming': (route) =>
@@ -261,7 +261,7 @@ function forgetLoadCalls(scene: Scene): void {
 }
 
 for (const [width, height] of SIZES) {
-  test(`on Free at ${width}px the programs show whom each suits and its week 1, with Ask for Pro+ leading to My plan`, async ({
+  test(`on Free at ${width}px the programs show whom each suits and its week 1, with Ask for Pro+ leading to Membership`, async ({
     page,
   }) => {
     const scene = await openPrograms(page, width, height);
@@ -306,11 +306,11 @@ for (const [width, height] of SIZES) {
     await expect(ask).toHaveAttribute('href', '/plan');
     await ask.click();
     await expect(page).toHaveURL(/\/plan$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'My plan' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Membership' })).toBeVisible();
   });
 }
 
-test('on Free with an ask waiting, the page sends the trainee to My plan', async ({ page }) => {
+test('on Free with an ask waiting, the page sends the trainee to Membership', async ({ page }) => {
   await openPrograms(page, 390, 844, {
     plans: housePlansView({
       asks: [
@@ -334,8 +334,9 @@ test('on Free with an ask waiting, the page sends the trainee to My plan', async
   });
 
   const pass = page.locator('[data-pass]');
-  await expect(pass).toContainText('You asked for Pro+ Programs. My plan shows where it stands.');
-  await expect(pass.getByRole('link', { name: 'My plan' })).toHaveAttribute('href', '/plan');
+  // The tier's name, never the product's (Q3, CX02b).
+  await expect(pass).toContainText('You asked for Pro. Membership shows where it stands.');
+  await expect(pass.getByRole('link', { name: 'Membership' })).toHaveAttribute('href', '/plan');
   await expect(pass.getByRole('link', { name: 'Ask for Pro+' })).toHaveCount(0);
 });
 

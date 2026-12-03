@@ -1529,6 +1529,12 @@ test.describe('a self-directed trainee of TB Gym’s own space (notes plan N9a2)
 
       const card = page.locator('.hero .coach[data-self-directed]');
       await expect(card.locator('.coach-text')).toHaveText('Self-directed · TB Gym coaching space');
+      // A self-directed reader's plans are Membership (CX02b); a coach's client keeps My plan.
+      await expect(page.getByRole('link', { name: /^Membership/ })).toHaveAttribute(
+        'href',
+        '/plan',
+      );
+      await expect(page.getByRole('link', { name: /My plan/ })).toHaveCount(0);
       await expect(card.locator('.coach-label')).toHaveText('Self-directed');
       await expect(card.locator('strong')).toHaveText('TB Gym coaching space');
       await expect(card.locator('app-avatar')).toHaveText('TB');
@@ -1640,6 +1646,10 @@ test.describe('a trainee of the house whom Max coaches, on Me (notes plan N9c5b)
       await expect(coach.locator('.coach-label')).toHaveText('Your coach');
       await expect(coach.locator('.coach-text strong')).toHaveText(HOUSE_COACH);
       await expect(coach.locator('.coach-action')).toHaveText('Message');
+      await expect(page.getByRole('link', { name: /^Membership/ })).toHaveAttribute(
+        'href',
+        '/plan',
+      );
       await expect(page.locator('[data-self-directed]')).toHaveCount(0);
       await expect(page.getByText('Self-directed')).toHaveCount(0);
       expect(coachReads).toHaveLength(1);
@@ -1700,6 +1710,12 @@ test.describe('a trainee of the house whom Max coaches, on Me (notes plan N9c5b)
 
       const card = page.locator('.hero .coach[data-self-directed]');
       await expect(card.locator('.coach-text')).toHaveText('Self-directed · TB Gym coaching space');
+      // A self-directed reader's plans are Membership (CX02b); a coach's client keeps My plan.
+      await expect(page.getByRole('link', { name: /^Membership/ })).toHaveAttribute(
+        'href',
+        '/plan',
+      );
+      await expect(page.getByRole('link', { name: /My plan/ })).toHaveCount(0);
       await expect(page.locator('a.coach')).toHaveCount(0);
       expect(coachReads).toEqual([]);
       const profile = page.getByRole('link', { name: /My profile/ });
@@ -1816,6 +1832,8 @@ interface HouseRead {
   whishNumber: string | null;
   plans: object[];
   asks: object[];
+  /** TB Gym's WhatsApp (CX02a2); absent reads as none. */
+  contact?: { whatsAppNumber: string; hours: string | null } | null;
 }
 
 const ASKS_OFF: HouseRead = { asksOpen: false, whishNumber: null, plans: [], asks: [] };
@@ -1826,7 +1844,10 @@ const ASKS_ON: HouseRead = {
   asks: [],
 };
 
-/** A trainee of the house on My plan: their plans with Free, and what the house sells, read from `house`. */
+/** Free's row on Membership, as FREE reads on 15 Oct (CX02b). */
+const FREE_LINE = 'Free · no end date · since Thu 1 Oct';
+
+/** A trainee of the house on Membership: their plans with Free, and what the house sells, read from `house`. */
 async function openTraineePlan(
   page: Page,
   options: {
@@ -1864,8 +1885,8 @@ async function openTraineePlan(
     },
   });
   await page.goto('/plan');
-  await expect(page.getByRole('heading', { name: 'My plan', level: 1 })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Free Since Thu 1 Oct' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Membership', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: FREE_LINE })).toBeVisible();
   await waitForFonts(page);
 }
 
@@ -1884,7 +1905,7 @@ test('a coach’s client never reads what TB Gym sells on My plan', async ({ pag
   expect(houseReads).toEqual([]);
 });
 
-test.describe('a self-directed trainee’s My plan (notes plan N9c2)', () => {
+test.describe('a self-directed trainee’s Membership (notes plan N9c2, CX02b)', () => {
   for (const [width, height] of [
     [390, 844],
     [1440, 900],
@@ -1897,14 +1918,17 @@ test.describe('a self-directed trainee’s My plan (notes plan N9c2)', () => {
       await expect(
         page.getByText('What you train on with TB Gym, and the dates each plan runs.'),
       ).toBeVisible();
-      const free = page.getByRole('region', { name: 'Free Since Thu 1 Oct' });
-      await expect(free.getByRole('heading', { name: 'Free', level: 2 })).toBeVisible();
-      await expect(free.getByText('No end date', { exact: true })).toBeVisible();
+      // Free is one row (CX02b): its name, no end and since when, then what it holds in a sentence.
+      const free = page.getByRole('region', { name: FREE_LINE });
+      await expect(free.getByRole('heading', { name: FREE_LINE, level: 2 })).toBeVisible();
       await expect(
-        free.getByText('It never ends, and it keeps running beside any plan you add.'),
+        free.getByText(
+          'Your own workouts from TB Gym’s exercises. It keeps running beside any plan you add.',
+        ),
       ).toBeVisible();
-      await expect(free.getByRole('listitem')).toHaveText(['Training']);
       await expect(free).not.toContainText(/days left|Ends /);
+      await expect(page).toHaveTitle('Membership | TB Gym');
+      await expect(page.getByRole('heading', { name: 'Membership', level: 1 })).toBeFocused();
       await expect(page.locator('[data-plans-to-add]')).toHaveCount(0);
       await expect(page.getByText('Pay by Whish.', { exact: false })).toHaveCount(0);
       await expect(page.getByText('No plan yet')).toHaveCount(0);
@@ -1931,7 +1955,13 @@ test.describe('a self-directed trainee’s My plan (notes plan N9c2)', () => {
       const offer = add.getByRole('article', { name: 'Pro+' });
       await expect(offer.getByRole('heading', { name: 'Pro+', level: 3 })).toBeVisible();
       await expect(offer.getByText(PRO_4_WEEKS.description)).toBeVisible();
-      await expect(offer.locator('.includes li')).toHaveText(['Training', 'Check-ins']);
+      await expect(offer.locator('[data-adds]')).toHaveText(
+        'Adds to Free: TB Gym’s programs, one at a time. Also includes Check-ins.',
+      );
+      await expect(offer.getByRole('link', { name: 'See the programs' })).toHaveAttribute(
+        'href',
+        '/training/house-programs',
+      );
       await expect(offer.locator('.option-text')).toHaveText([
         '4 weeks USD 47.50',
         'Two blocks 8 weeks USD 89.75',
@@ -1950,7 +1980,8 @@ test.describe('a self-directed trainee’s My plan (notes plan N9c2)', () => {
         .evaluateAll((nodes) => nodes.map((node) => node.hasAttribute('data-free')));
       expect(order).toEqual([true, false]);
       await expectNoHorizontalOverflow(page);
-      await expectNoAxeViolations(page);
+      // The last Ask for may sit under the dock at the first scroll: checked where a person reaches it.
+      await expectNoAxeViolationsWhereReached(page);
       await page.screenshot({
         path: test.info().outputPath(`n9c2-plan-asks-on-${width}.png`),
         fullPage: true,
@@ -1986,7 +2017,7 @@ test.describe('a self-directed trainee’s My plan (notes plan N9c2)', () => {
       );
       // The paid plan, Free, what can be added, then the asks of before.
       const order = await page
-        .locator('section.plan, [data-plans-to-add], [data-earlier-asks]')
+        .locator('section.plan, [data-free], [data-plans-to-add], [data-earlier-asks]')
         .evaluateAll((nodes) =>
           nodes.map((node) =>
             node.hasAttribute('data-free')
@@ -2076,8 +2107,9 @@ test.describe('a self-directed trainee’s My plan (notes plan N9c2)', () => {
     ).toBeVisible();
     // One ask at a time: nothing more to ask for until TB Gym books or closes this one.
     await expect(page.locator('[data-plans-to-add]')).toHaveCount(0);
+    // The ask, then Free's row.
     const order = await page
-      .locator('section.plan')
+      .locator('section.plan, [data-free]')
       .evaluateAll((nodes) => nodes.map((node) => node.hasAttribute('data-open-ask')));
     expect(order).toEqual([true, false]);
 
@@ -2121,7 +2153,7 @@ test.describe('a self-directed trainee’s My plan (notes plan N9c2)', () => {
     await expect(news).toBeFocused();
     await expect(
       card.getByText(
-        'TB Gym books your plan once the money is there. Free keeps running underneath.',
+        'TB Gym checks its Whish account by hand and books your plan once the money is there. You’ll get a notification when it does.',
       ),
     ).toBeVisible();
     await expect(card.getByRole('button')).toHaveCount(0);
@@ -2327,6 +2359,116 @@ test.describe('a self-directed trainee’s My plan (notes plan N9c2)', () => {
   });
 });
 
+// ---------- a trainee's Membership: Pro's programs and TB Gym's WhatsApp (trainee fix plan CX02b) ----------
+
+/** TB Gym's WhatsApp, as the house's read carries it while a trainee may need it (CX02a2). */
+const CONTACT = { whatsAppNumber: '+961 70 555111', hours: 'Mon to Sat, 9:00 to 18:00' };
+
+/** BOOKED_PLAN as Pro, the tier its enrollment was sold as. */
+const PRO_PLAN = { ...BOOKED_PLAN, houseTier: 'ProPlus' };
+
+test.describe('a trainee’s Membership (trainee fix plan CX02b)', () => {
+  for (const [width, mode] of [
+    [320, 'system'],
+    [390, 'system'],
+    [390, 'dark'],
+  ] as const) {
+    test(`at ${width}px, ${mode}, a running Pro plan offers TB Gym’s programs, with TB Gym’s WhatsApp under it`, async ({
+      page,
+    }) => {
+      await openTraineePlan(page, {
+        width,
+        plans: [PRO_PLAN],
+        house: { ...ASKS_ON, contact: CONTACT },
+        user: { preferredThemeMode: mode },
+      });
+
+      const plan = page.getByRole('region', { name: /^Pro\+ 4 weeks/ });
+      await expect(plan.getByRole('link', { name: 'Choose a program' })).toHaveAttribute(
+        'href',
+        '/training/house-programs',
+      );
+      // The contact follows the plan still to end, once on the page, its number a WhatsApp link.
+      const contact = page.locator('[data-contact]');
+      await expect(contact).toHaveCount(1);
+      await expect(contact).toContainText(
+        'Questions about your plan? Message TB Gym on WhatsApp at +961 70 555111 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.',
+      );
+      await expect(contact).toContainText('Please don’t send health details on WhatsApp.');
+      await expect(contact.getByRole('link')).toHaveAttribute('href', 'https://wa.me/96170555111');
+      const order = await page
+        .locator('section.plan, [data-contact], [data-free], [data-plans-to-add]')
+        .evaluateAll((nodes) =>
+          nodes.map((node) =>
+            node.matches('[data-contact]')
+              ? 'contact'
+              : node.matches('[data-free]')
+                ? 'free'
+                : node.matches('[data-plans-to-add]')
+                  ? 'add'
+                  : 'plan',
+          ),
+        );
+      expect(order).toEqual(['plan', 'contact', 'free', 'add']);
+      if (mode === 'dark') await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx02b-membership-pro-${width}-${mode}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('the money sent, the contact moves onto the ask and asks what is wrong', async ({
+    page,
+  }) => {
+    await openTraineePlan(page, {
+      plans: [PRO_PLAN],
+      house: {
+        ...ASKS_ON,
+        contact: { ...CONTACT, hours: null },
+        asks: [
+          askOf(PRO_4_WEEKS, {
+            state: 'MoneySent',
+            moneySent: {
+              whishName: 'Rima Aboud',
+              whishNumber: '+961 71 234567',
+              sentOn: '2026-10-15',
+            },
+          }),
+        ],
+      },
+    });
+
+    const card = page.getByRole('region', { name: /^Your ask/ });
+    await expect(card.locator('[data-contact]')).toContainText(
+      'Something wrong, or it’s taking long? Message TB Gym on WhatsApp at +961 70 555111 (opens in a new tab).',
+    );
+    await expect(page.locator('[data-contact]')).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+  });
+
+  test('Membership keeps inside the screen at 200% text', async ({ page }) => {
+    await openTraineePlan(page, {
+      width: 360,
+      height: 780,
+      plans: [PRO_PLAN],
+      house: { ...ASKS_ON, contact: CONTACT },
+    });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expect(page.getByRole('link', { name: 'Choose a program' })).toBeVisible();
+    await expect(page.locator('[data-contact]')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx02b-membership-200-percent-360.png'),
+      fullPage: true,
+    });
+  });
+});
+
 // ---------- a trainee's My plan while every place on Max is taken (notes plan N9c5b) ----------
 
 /** A month of Max, as `GET /api/house-plans/me` lists it while Max is open and every place is taken. */
@@ -2364,7 +2506,7 @@ const NOT_OPEN =
 const maxCard = (page: Page) =>
   page.getByRole('region', { name: 'Your ask Max, A month · USD 120 for 4 weeks', exact: true });
 
-test.describe('a trainee’s My plan while every place on Max is taken (notes plan N9c5b)', () => {
+test.describe('a trainee’s Membership while every place on Max is taken (notes plan N9c5b)', () => {
   for (const [width, height, mode] of [
     [390, 844, 'system'],
     [1440, 900, 'system'],
@@ -2382,12 +2524,9 @@ test.describe('a trainee’s My plan while every place on Max is taken (notes pl
 
       const add = page.getByRole('region', { name: 'Plans you can add' });
       const max = add.getByRole('article', { name: 'Max', exact: true });
-      await expect(max.locator('.includes li')).toHaveText([
-        'Training',
-        'Nutrition',
-        'Check-ins',
-        'Messaging',
-      ]);
+      await expect(max.locator('[data-adds]')).toHaveText(
+        'Adds to Free: coached by TB Gym, with your program, meals, check-ins and messages.',
+      );
       const line = max.locator('[data-place-line]');
       await expect(line).toHaveText(FULL_LINE);
       const ask = max.getByRole('button', { name: 'Ask for A month, Max', exact: true });
@@ -2401,7 +2540,8 @@ test.describe('a trainee’s My plan while every place on Max is taken (notes pl
       ).toHaveAccessibleDescription('');
       if (mode === 'dark') await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
       await expectNoHorizontalOverflow(page);
-      await expectNoAxeViolations(page);
+      // The last Ask for may sit under the dock at the first scroll: checked where a person reaches it.
+      await expectNoAxeViolationsWhereReached(page);
       await page.screenshot({
         path: test.info().outputPath(`n9c5b-plan-max-full-${width}-${mode}.png`),
         fullPage: true,

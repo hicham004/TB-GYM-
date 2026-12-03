@@ -1533,6 +1533,7 @@ function toSelfProfile(value: ContractClientSelfProfile): ClientSelfProfile {
     // The server always sends both; a missing value (an older answer or a test double) reads as before N9c5a.
     healthStepOpen: value.healthStepOpen !== false,
     coachedByTheHouse: value.coachedByTheHouse === true,
+    houseTier: value.houseTier ?? null,
   };
 }
 

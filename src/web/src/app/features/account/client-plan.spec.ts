@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
+import { By, Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,11 +16,16 @@ import type {
   OwnSessionsView,
   RenewalStatusView,
 } from '../../core/api/generated';
+import type { ClientSelfProfile } from '../../core/api/api.models';
+import { ClientSelfStore } from '../../core/client-self/client-self.store';
+import { NotificationStore } from '../../core/notifications/notification.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UiToast } from '../../ui/toast';
 import { button, click, fill, formSummary, press, settle } from '../../../testing/dom';
+import { finishedProfile } from '../../../testing/intake-fixtures';
 import { ClientPlanPage } from './client-plan';
+import { HouseMembership } from './house-membership';
 import { HousePlansApi } from './house-plans-api';
 import { toHouseAsk, toHousePlans, type HouseAsk } from './house-plans.models';
 
@@ -91,10 +97,20 @@ const sentRequest = {
   askAgainFrom: '2026-10-22',
 };
 
+/**
+ * Who reads the page, as the reader's own profile says: kept already (arriving from Me or Today), read as the
+ * page opens, or unreadable (then Free names the page). Unreadable unless a test says.
+ */
+interface Reader {
+  readonly kept?: ClientSelfProfile;
+  readonly read?: ClientSelfProfile | null;
+}
+
 async function render(
   answer: () => ReturnType<ApiClient['getOwnPlans']>,
   more: Partial<Record<'requestRenewal' | 'getOwnRenewalStatus', ReturnType<typeof vi.fn>>> = {},
   house: Partial<Record<'plans' | 'ask' | 'moneySent', ReturnType<typeof vi.fn>>> = {},
+  reader: Reader = {},
 ) {
   const api = {
     getOwnPlans: vi.fn(answer),
@@ -112,6 +128,12 @@ async function render(
   const csrf = { refresh: vi.fn().mockResolvedValue(undefined) };
   const toast = { show: vi.fn() };
   const selectedTenantId = signal<string | null>('tenant-atlas');
+  const unread = signal(0);
+  const self = {
+    profile: signal<ClientSelfProfile | null>(reader.kept ?? null),
+    status: signal(reader.kept ? 'loaded' : 'idle'),
+    read: vi.fn(() => Promise.resolve(reader.kept ?? reader.read ?? null)),
+  };
   await TestBed.configureTestingModule({
     imports: [ClientPlanPage],
     providers: [
@@ -121,9 +143,14 @@ async function render(
       { provide: CsrfService, useValue: csrf },
       { provide: UiToast, useValue: toast },
       { provide: TenantStore, useValue: { selectedTenantId } },
+      { provide: ClientSelfStore, useValue: self },
+      { provide: NotificationStore, useValue: { unread } },
     ],
+    // A trainee's part is deferred (CX02b): drawn as in the app, once its chunk has loaded.
+    deferBlockBehavior: DeferBlockBehavior.Playthrough,
   }).compileComponents();
   const fixture = TestBed.createComponent(ClientPlanPage);
+  await settle(fixture);
   await settle(fixture);
   return {
     fixture,
@@ -133,6 +160,8 @@ async function render(
     csrf,
     toast,
     selectedTenantId,
+    unread,
+    self,
   };
 }
 
@@ -638,6 +667,7 @@ async function renderTrainee(
     () => of(traineeView(...plans)),
     {},
     { plans: vi.fn(() => of(houseRead())), ...house },
+    { read: finishedProfile({ selfDirected: true, houseTier: 'Free' }) },
   );
 }
 
@@ -656,16 +686,14 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
     expect(text(host.querySelector('.lede')!)).toBe(
       'What you train on with TB Gym, and the dates each plan runs.',
     );
-    const free = host.querySelector('section.plan[data-free]')!;
-    expect(free.getAttribute('aria-labelledby')).toBe('free-name free-when');
-    expect(text(free.querySelector('h2')!)).toBe('Free');
-    expect(free.querySelector('h2')!.getAttribute('dir')).toBe('auto');
-    expect(text(free.querySelector('app-status-pill')!)).toBe('No end date');
-    expect(text(free.querySelector('.plan-when')!)).toBe('Since Thu 1 Oct');
-    expect([...free.querySelectorAll('.plan-note')].map(text)).toEqual([
-      'It never ends, and it keeps running beside any plan you add.',
-    ]);
-    expect([...free.querySelectorAll('.includes li')].map(text)).toEqual(['Training']);
+    // Free as one row (CX02b): its line and what it holds in a sentence, with no list and no pill.
+    const free = host.querySelector('section.free[data-free]')!;
+    expect(free.getAttribute('aria-labelledby')).toBe('free-line');
+    expect(text(free.querySelector('h2#free-line')!)).toBe('Free · no end date · since Thu 1 Oct');
+    expect(text(free.querySelector('.free-note')!)).toBe(
+      'Your own workouts from TB Gym’s exercises. It keeps running beside any plan you add.',
+    );
+    expect(free.querySelector('.includes, app-status-pill')).toBeNull();
     expect(host.querySelector('[data-plans-to-add]')).toBeNull();
     expect(host.querySelector('[data-open-ask], [data-earlier-asks]')).toBeNull();
     expect(text(host)).not.toContain('Plans you can add');
@@ -687,14 +715,24 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
     expect(text(offers[0].querySelector('.description')!)).toBe(
       'A program written for you by TB Gym, changed each block.',
     );
-    expect([...offers[0].querySelectorAll('.includes li')].map(text)).toEqual([
-      'Training',
-      'Check-ins',
-    ]);
+    // What it adds to Free in TB Gym's words, then what else every option includes (CX02b); no chips.
+    expect(text(offers[0].querySelector('[data-adds]')!)).toBe(
+      'Adds to Free: TB Gym’s programs, one at a time. Also includes Check-ins.',
+    );
+    expect(offers[0].querySelector('.includes')).toBeNull();
     expect([...offers[0].querySelectorAll('.option-text')].map(text)).toEqual([
       '4 weeks USD 47.50',
       'Two blocks 8 weeks USD 89.75',
     ]);
+    // An option's length and price wrap together, never apart.
+    expect([...offers[0].querySelectorAll('.option-cost')].map(text)).toEqual([
+      'USD 47.50',
+      '8 weeks USD 89.75',
+    ]);
+    // Pro's card leads to TB Gym's programs.
+    expect(offers[0].querySelector('a[data-see-programs]')?.getAttribute('href')).toBe(
+      '/training/house-programs',
+    );
     const buttons = [...offers[0].querySelectorAll<HTMLButtonElement>('.option button')];
     expect(buttons.map(text)).toEqual(['Ask for 4 weeks', 'Ask for Two blocks']);
     // The name starts with the words on the button, so voice control finds it (WCAG 2.5.3).
@@ -709,8 +747,14 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
 
   it('asks for an option after a confirmation, then shows the ask at the top with focus', async () => {
     const asked = toHouseAsk(askView());
+    // The server's read lists the ask once it is made.
+    const asks: HousePlanAskView[] = [];
     const { fixture, host, housePlans, csrf } = await renderTrainee({
-      ask: vi.fn(() => of(asked)),
+      plans: vi.fn(() => of(houseRead({ asks }))),
+      ask: vi.fn(() => {
+        asks.push(askView());
+        return of(asked);
+      }),
     });
 
     press(host, 'Ask for Two blocks');
@@ -778,7 +822,11 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
 
   it('keeps the ask sheet open while the ask is on its way, so its answer lands in it', async () => {
     const answer = new Subject<HouseAsk>();
-    const { fixture, host, housePlans } = await renderTrainee({ ask: vi.fn(() => answer) });
+    const asks: HousePlanAskView[] = [];
+    const { fixture, host, housePlans } = await renderTrainee({
+      plans: vi.fn(() => of(houseRead({ asks }))),
+      ask: vi.fn(() => answer),
+    });
 
     press(host, 'Ask for Two blocks');
     await settle(fixture);
@@ -803,6 +851,7 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
     expect(sheet()).not.toBeNull();
     expect(text(sheet()!)).toContain('Asking…');
 
+    asks.push(askView());
     answer.next(toHouseAsk(askView()));
     answer.complete();
     await settle(fixture);
@@ -918,7 +967,7 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
     expect(text(news)).toBe('You said you sent it on Thu 15 Oct from Rima Aboud, +961 71 234567.');
     expect(document.activeElement).toBe(news);
     expect(text(card)).toContain(
-      'TB Gym books your plan once the money is there. Free keeps running underneath.',
+      'TB Gym checks its Whish account by hand and books your plan once the money is there. You’ll get a notification when it does.',
     );
     expect(card.querySelector('[data-paid], [data-copy-whish]')).toBeNull();
   });
@@ -1171,11 +1220,8 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
     );
 
     const free = host.querySelector('[data-free]')!;
-    expect(text(free.querySelector('app-status-pill')!)).toBe('Access paused');
-    expect([...free.querySelectorAll('.plan-note')].map(text)).toEqual([
-      'TB Gym has paused your access.',
-      'It never ends, and it keeps running beside any plan you add.',
-    ]);
+    expect(text(free.querySelector('h2')!)).toBe('Free · access paused');
+    expect(text(free.querySelector('.free-note')!)).toBe('TB Gym has paused your access.');
   });
 
   it('says only the plans for sale failed to load, and reads them again on Try again', async () => {
@@ -1281,8 +1327,11 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
     const line = max.querySelector<HTMLElement>('[data-place-line]')!;
     expect(text(line)).toBe(FULL_LINE);
     expect(line.classList).toContain('quiet');
-    // Under what it includes, before its options.
-    expect(line.previousElementSibling?.matches('ul.includes')).toBe(true);
+    // Under what it adds to Free, before its options.
+    expect(line.previousElementSibling?.matches('p[data-adds]')).toBe(true);
+    expect(text(line.previousElementSibling!)).toBe(
+      'Adds to Free: coached by TB Gym, with your program, meals, check-ins and messages.',
+    );
     expect(line.nextElementSibling?.matches('ul.options')).toBe(true);
     const asks = [...max.querySelectorAll<HTMLButtonElement>('.option button')];
     expect(asks.map(text)).toEqual(['Ask for A month', 'Ask for Three months']);
@@ -1321,9 +1370,13 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
 
   it('asks for Max in line: the sheet says not to send money, and the card shows nothing to pay', async () => {
     const asked = toHouseAsk(maxAskView());
+    const asks: HousePlanAskView[] = [];
     const { fixture, host, housePlans } = await renderTrainee({
-      plans: vi.fn(() => of(withMax())),
-      ask: vi.fn(() => of(asked)),
+      plans: vi.fn(() => of(withMax({ asks }))),
+      ask: vi.fn(() => {
+        asks.push(maxAskView());
+        return of(asked);
+      }),
     });
 
     press(host, 'Ask for A month');
@@ -1421,6 +1474,7 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
     expect(notes).toEqual([
       'A place on Max is open for you now.',
       'Send USD 120 by Whish to +961 70 123456, then tell TB Gym you sent it.',
+      'Send USD 120 from your own Whish account.',
       'Nothing changes until TB Gym books it. Free keeps running.',
     ]);
     expect(text(card.querySelector('.ask-news')!)).toBe('');
@@ -1455,7 +1509,7 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
       'You said you sent it on Thu 15 Oct from Rima Aboud, +961 71 234567.',
     );
     expect(text(card)).toContain(
-      'TB Gym books your plan once the money is there. Free keeps running underneath.',
+      'TB Gym checks its Whish account by hand and books your plan once the money is there. You’ll get a notification when it does.',
     );
     expect(card.querySelector('[data-place-open], [data-paid], [data-copy-whish]')).toBeNull();
   });
@@ -1509,7 +1563,9 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
     const { fixture, housePlans } = await renderTrainee({
       plans: vi.fn(() => of(withMax({ asks: [maxAskView()] }))),
     });
-    const page = fixture.componentInstance as unknown as {
+    // The trainee's part of the page (CX02b), where the ask and its sheets live.
+    const page = fixture.debugElement.query(By.directive(HouseMembership))
+      .componentInstance as unknown as {
       openAsk(): { waitingForPlace: boolean } | null;
       openPaidSheet(ask: unknown): void;
     };
@@ -1523,7 +1579,12 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
   });
 
   it('never leaves "send the money" on an ask whose Max place went before I’ve paid', async () => {
-    const reads = [withMax(), withMax({ asks: [maxAskView()] })];
+    // As it opens, once asked (the place open), and once I've paid is refused (the place gone).
+    const reads = [
+      withMax(),
+      withMax({ asks: [maxAskView({ placeOpen: true })] }),
+      withMax({ asks: [maxAskView()] }),
+    ];
     const { fixture, host, housePlans } = await renderTrainee({
       plans: vi.fn(() => of(reads.shift()!)),
       // A place was open when the trainee asked.
@@ -1561,11 +1622,424 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
     press(sheet()!, 'Not now');
     await settle(fixture);
 
-    expect(housePlans.plans).toHaveBeenCalledTimes(2);
+    expect(housePlans.plans).toHaveBeenCalledTimes(3);
     const news = card().querySelector<HTMLElement>('.ask-news')!;
     expect(text(news)).toBe(NOT_OPEN);
     expect(text(card())).not.toContain('Send the money');
     expect(card().querySelector('[data-paid], .whish, [data-place-open]')).toBeNull();
     expect(document.activeElement).toBe(news);
+  });
+});
+
+// ---------- Membership (trainee fix plan CX02b, items 2: the coachless plan's default 13, D11, E10) ----------
+
+describe('ClientPlanPage as Membership (trainee fix plan CX02b)', () => {
+  afterEach(() => {
+    document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+    TestBed.resetTestingModule();
+  });
+
+  const traineeProfile = finishedProfile({ selfDirected: true, houseTier: 'Free' });
+  const maxProfile = finishedProfile({
+    selfDirected: true,
+    coachedByTheHouse: true,
+    houseTier: 'Max',
+  });
+  const contact = (hours: string | null = null) => ({ whatsAppNumber: '+96170123456', hours });
+  const PRO_RUNNING = plan({
+    id: 'pro',
+    name: 'Pro+ Programs',
+    optionLabel: '4 weeks',
+    status: 'Active',
+    startDate: '2026-10-10',
+    lastDay: '2026-11-06',
+    features: ['Training'],
+    houseTier: 'ProPlus',
+  });
+
+  async function renderMembership(
+    reader: Reader,
+    houseView: Partial<HousePlansView> = {},
+    ...plans: OwnPlanView[]
+  ) {
+    return render(
+      () => of(traineeView(...plans)),
+      {},
+      { plans: vi.fn(() => of(houseRead(houseView))) },
+      reader,
+    );
+  }
+
+  it('is Membership to a self-directed reader, in its heading and its tab, and My plan to a coach’s client', async () => {
+    const trainee = await renderMembership({ kept: traineeProfile });
+    expect(text(trainee.host.querySelector('h1')!)).toBe('Membership');
+    expect(TestBed.inject(Title).getTitle()).toBe('Membership | TB Gym');
+    // Named from the kept profile at once: nothing read again to name it.
+    expect(trainee.self.read).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+
+    const max = await renderMembership({ kept: maxProfile });
+    expect(text(max.host.querySelector('h1')!)).toBe('Membership');
+    TestBed.resetTestingModule();
+
+    // The route's own title stands for a coach's client (one jsdom document serves every test).
+    document.title = 'My plan | TB Gym';
+    const client = await render(() => of(view(plan())), {}, {}, { kept: finishedProfile() });
+    expect(text(client.host.querySelector('h1')!)).toBe('My plan');
+    expect(TestBed.inject(Title).getTitle()).toBe('My plan | TB Gym');
+  });
+
+  it('names itself from the profile read as it opens, and from Free when the profile cannot be read', async () => {
+    const read = await renderMembership({ read: traineeProfile });
+    expect(read.self.read).toHaveBeenCalledTimes(1);
+    expect(text(read.host.querySelector('h1')!)).toBe('Membership');
+    expect(document.activeElement).toBe(read.host.querySelector('h1'));
+    TestBed.resetTestingModule();
+
+    // Only a trainee of the house has Free, so it names the page when the profile fails.
+    const unread = await renderMembership({ read: null });
+    expect(text(unread.host.querySelector('h1')!)).toBe('Membership');
+    TestBed.resetTestingModule();
+
+    const client = await render(() => of(view(plan())), {}, {}, { read: null });
+    expect(text(client.host.querySelector('h1')!)).toBe('My plan');
+  });
+
+  it('never renames itself on a later read', async () => {
+    const { host, fixture, unread, api } = await renderMembership({ kept: traineeProfile });
+    // A later read that no longer carries Free keeps the name the page opened with.
+    api.getOwnPlans.mockImplementation(() => of({ ...traineeView(), free: null }));
+    unread.set(1);
+    await settle(fixture);
+
+    expect(api.getOwnPlans).toHaveBeenCalledTimes(2);
+    expect(text(host.querySelector('h1')!)).toBe('Membership');
+  });
+
+  it('offers TB Gym’s programs on a running Pro plan alone', async () => {
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      {},
+      PRO_RUNNING,
+      plan({ id: 'max-next', name: 'Max', status: 'Upcoming', houseTier: 'Max' }),
+    );
+
+    const cards = [...host.querySelectorAll<HTMLElement>('app-own-plan-card')];
+    const choose = cards[0].querySelector<HTMLAnchorElement>('a[data-choose-program]')!;
+    expect(text(choose)).toBe('Choose a program');
+    expect(choose.getAttribute('href')).toBe('/training/house-programs');
+    expect(choose.classList).toContain('tb-button--outlined');
+    expect(cards[1].querySelector('[data-choose-program]')).toBeNull();
+  });
+
+  it('says TB Gym cancelled a trainee’s plan, and leaves a coach’s client the pill alone', async () => {
+    const cancelled = plan({
+      id: 'gone',
+      status: 'Cancelled',
+      cancelledOn: '2026-10-12',
+      houseTier: 'ProPlus',
+    });
+    const trainee = await renderMembership({ kept: traineeProfile }, {}, cancelled);
+    expect([...trainee.host.querySelectorAll('app-own-plan-card .plan-note')].map(text)).toEqual([
+      'TB Gym cancelled this plan. You’re on Free, and everything you logged stays yours.',
+    ]);
+    TestBed.resetTestingModule();
+
+    const client = await render(() => of(view(cancelled)), {}, {}, { kept: finishedProfile() });
+    expect(client.host.querySelector('.plan-note')).toBeNull();
+  });
+
+  it('puts Free after the paid plans, and lists the open ask before both', async () => {
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      { asks: [askView()] },
+      PRO_RUNNING,
+    );
+
+    const order = [...host.querySelectorAll('[data-open-ask], app-own-plan-card, [data-free]')];
+    expect(order.map((node) => node.tagName.toLowerCase())).toEqual([
+      'section',
+      'app-own-plan-card',
+      'section',
+    ]);
+    expect(order[0].hasAttribute('data-open-ask')).toBe(true);
+    expect(order[2].hasAttribute('data-free')).toBe(true);
+  });
+
+  it('shows TB Gym’s WhatsApp on the open ask, asking about questions before the money is said sent', async () => {
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      { asks: [askView()], contact: contact() },
+    );
+
+    const lines = host.querySelectorAll('[data-contact]');
+    expect(lines).toHaveLength(1);
+    const line = lines[0];
+    expect(line.closest('[data-open-ask]')).not.toBeNull();
+    expect([...line.querySelectorAll('p')].map(text)).toEqual([
+      'Questions about your plan? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab).',
+      'Please don’t send health details on WhatsApp.',
+    ]);
+    const link = line.querySelector<HTMLAnchorElement>('a.contact-number')!;
+    expect(link.getAttribute('href')).toBe('https://wa.me/96170123456');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    const number = link.querySelector('span[dir="ltr"]')!;
+    expect(number.getAttribute('translate')).toBe('no');
+    // Before paying, under the Whish number and Copy: the money comes from their own account.
+    expect(text(host.querySelector('[data-own-whish]')!)).toBe(
+      'Send USD 89.75 from your own Whish account.',
+    );
+  });
+
+  it('asks whether something went wrong once the money is said sent, with TB Gym’s hours', async () => {
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      {
+        asks: [
+          askView({
+            state: 'MoneySent',
+            moneySent: { whishName: 'Lina', whishNumber: '+961 3 555 111', sentOn: TODAY },
+          }),
+        ],
+        contact: contact('Mon to Sat, 9:00 to 18:00'),
+      },
+    );
+
+    const line = host.querySelector('[data-open-ask] [data-contact]')!;
+    expect(text(line.querySelector('p')!)).toBe(
+      'Something wrong, or it’s taking long? Message TB Gym on WhatsApp at +96170123456 (opens in a new tab) · Mon to Sat, 9:00 to 18:00.',
+    );
+    expect(line.querySelector('bdi')!.getAttribute('dir')).toBe('auto');
+    expect(text(host.querySelector('[data-after-paid]')!)).toBe(
+      'TB Gym checks its Whish account by hand and books your plan once the money is there. You’ll get a notification when it does.',
+    );
+  });
+
+  it('puts TB Gym’s WhatsApp under the plan still to end when no ask is open', async () => {
+    const ended = plan({
+      id: 'old',
+      status: 'Expired',
+      lastDay: '2026-10-01',
+      houseTier: 'ProPlus',
+    });
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      { contact: contact() },
+      ended,
+      PRO_RUNNING,
+    );
+
+    const line = host.querySelector('[data-contact]')!;
+    expect(line.closest('[data-open-ask]')).toBeNull();
+    // Right under the running plan's card, not the ended one's.
+    expect(line.previousElementSibling?.querySelector('h2')?.id).toBe('plan-pro');
+    expect(text(line.querySelector('p')!)).toContain('Questions about your plan?');
+    expect(host.querySelectorAll('[data-contact]')).toHaveLength(1);
+  });
+
+  it('shows no WhatsApp while the read sends none', async () => {
+    const { host } = await renderMembership(
+      { kept: traineeProfile },
+      { asks: [askView()], contact: null },
+      PRO_RUNNING,
+    );
+
+    expect(host.querySelector('[data-contact]')).toBeNull();
+    expect(text(host)).not.toContain('WhatsApp');
+  });
+
+  it('reads both again when the page is shown again, so a booked ask offers no I’ve paid', async () => {
+    const { host, fixture, api, housePlans } = await renderMembership(
+      { kept: traineeProfile },
+      { asks: [askView()] },
+    );
+    expect(host.querySelector('[data-paid]')).not.toBeNull();
+
+    housePlans.plans.mockImplementation(() => of(houseRead({ asks: [BOOKED] })));
+    api.getOwnPlans.mockImplementation(() =>
+      of(traineeView(plan({ id: 'plan-1', name: 'Pro+', houseTier: 'ProPlus' }))),
+    );
+    // The tab's visibility through the getter every page reads, restored after (one jsdom document serves
+    // every spec file).
+    const visibility = vi.spyOn(Document.prototype, 'visibilityState', 'get');
+    try {
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle(fixture);
+      expect(api.getOwnPlans).toHaveBeenCalledTimes(1);
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle(fixture);
+      await settle(fixture);
+    } finally {
+      visibility.mockRestore();
+    }
+
+    expect(api.getOwnPlans).toHaveBeenCalledTimes(2);
+    expect(housePlans.plans).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[data-paid], [data-open-ask]')).toBeNull();
+    expect(host.querySelector('app-own-plan-card')).not.toBeNull();
+    // Read quietly: no skeleton came back.
+    expect(host.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('reads both again when a notice arrives while it is open, and not when the count falls', async () => {
+    const { fixture, api, housePlans, unread } = await renderMembership({ kept: traineeProfile });
+
+    unread.set(2);
+    await settle(fixture);
+    expect(api.getOwnPlans).toHaveBeenCalledTimes(2);
+    expect(housePlans.plans).toHaveBeenCalledTimes(2);
+
+    unread.set(0);
+    await settle(fixture);
+    expect(api.getOwnPlans).toHaveBeenCalledTimes(2);
+    expect(housePlans.plans).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps what it shows when a read again fails', async () => {
+    const { host, fixture, api, unread } = await renderMembership(
+      { kept: traineeProfile },
+      {},
+      PRO_RUNNING,
+    );
+    api.getOwnPlans.mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    unread.set(1);
+    await settle(fixture);
+
+    expect(host.querySelector('app-own-plan-card')).not.toBeNull();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('keeps the open ask, I’ve paid and the contact when the house’s read again fails', async () => {
+    const { host, fixture, housePlans, unread } = await renderMembership(
+      { kept: traineeProfile },
+      { asks: [askView()], contact: contact() },
+    );
+    expect(host.querySelector('[data-paid]')).not.toBeNull();
+    housePlans.plans.mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 502 })),
+    );
+
+    unread.set(1);
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(housePlans.plans).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[data-open-ask] [data-paid]')).not.toBeNull();
+    expect(host.querySelector('[data-open-ask] [data-contact]')).not.toBeNull();
+    expect(
+      host.querySelector('[data-house-failed], [role="alert"], [aria-busy="true"]'),
+    ).toBeNull();
+  });
+
+  it('leaves a failed house part as it is on a quiet read that fails, the plans and Free in place', async () => {
+    let down = true;
+    const { host, fixture, housePlans, unread } = await render(
+      () => of(traineeView(PRO_RUNNING)),
+      {},
+      {
+        plans: vi.fn(() =>
+          down ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(houseRead()),
+        ),
+      },
+      { kept: traineeProfile },
+    );
+    expect(host.querySelector('[data-house-failed]')).not.toBeNull();
+
+    unread.set(1);
+    await settle(fixture);
+    await settle(fixture);
+    expect(housePlans.plans).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[data-house-failed]')).not.toBeNull();
+    expect(host.querySelector('app-own-plan-card')).not.toBeNull();
+    expect(host.querySelector('[data-free]')).not.toBeNull();
+    expect(host.querySelector('[aria-busy="true"]')).toBeNull();
+
+    down = false;
+    unread.set(2);
+    await settle(fixture);
+    await settle(fixture);
+    expect(host.querySelector('[data-house-failed]')).toBeNull();
+    expect(host.querySelector('[data-plans-to-add]')).not.toBeNull();
+  });
+
+  it('brings TB Gym’s WhatsApp onto the new ask, which the read sends once an ask is open', async () => {
+    const asks: HousePlanAskView[] = [];
+    const { fixture, host, housePlans } = await renderTrainee({
+      plans: vi.fn(() => of(houseRead(asks.length ? { asks, contact: contact() } : {}))),
+      ask: vi.fn(() => {
+        asks.push(askView());
+        return of(toHouseAsk(askView()));
+      }),
+    });
+    expect(host.querySelector('[data-contact]')).toBeNull();
+
+    press(host, 'Ask for Two blocks');
+    await settle(fixture);
+    press(sheet()!, 'Ask for it');
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(housePlans.plans).toHaveBeenCalledTimes(2);
+    expect(text(host.querySelector('[data-open-ask] [data-contact]')!)).toContain(
+      'Questions about your plan? Message TB Gym on WhatsApp at +96170123456',
+    );
+    // The quiet read keeps what was said of the ask, and its focus.
+    const news = host.querySelector<HTMLElement>('[data-open-ask] .ask-news')!;
+    expect(text(news)).toBe('Asked. Send the money by Whish, then tell TB Gym here.');
+    expect(document.activeElement).toBe(news);
+  });
+
+  it('keeps "Asked" with focus when a read held back while the ask sheet was open answers', async () => {
+    const { host, fixture, housePlans, unread } = await renderTrainee({
+      ask: vi.fn(() => of(toHouseAsk(askView()))),
+    });
+
+    press(host, 'Ask for Two blocks');
+    await settle(fixture);
+    // A notice arrives while the sheet is open: the house is read once it closes, with the ask in it.
+    unread.set(1);
+    await settle(fixture);
+    expect(housePlans.plans).toHaveBeenCalledTimes(1);
+    housePlans.plans.mockImplementation(() => of(houseRead({ asks: [askView()] })));
+
+    press(sheet()!, 'Ask for it');
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(housePlans.plans).toHaveBeenCalledTimes(2);
+    const news = host.querySelector<HTMLElement>('[data-open-ask] .ask-news')!;
+    expect(text(news)).toBe('Asked. Send the money by Whish, then tell TB Gym here.');
+    expect(document.activeElement).toBe(news);
+  });
+
+  it('is named from the profile when the plans cannot be read, and has a heading when neither can', async () => {
+    const named = await render(
+      () => throwError(() => new HttpErrorResponse({ status: 500 })),
+      {},
+      {},
+      { read: traineeProfile },
+    );
+    expect(text(named.host.querySelector('[role="alert"]')!)).toBe('Your plan couldn’t be loaded.');
+    expect(text(named.host.querySelector('h1')!)).toBe('Membership');
+    expect(TestBed.inject(Title).getTitle()).toBe('Membership | TB Gym');
+    expect(document.activeElement).toBe(named.host.querySelector('h1'));
+    TestBed.resetTestingModule();
+
+    const neither = await render(
+      () => throwError(() => new HttpErrorResponse({ status: 500 })),
+      {},
+      {},
+      { read: null },
+    );
+    const heading = neither.host.querySelector('h1')!;
+    expect(text(heading)).toBe('My plan');
+    expect(heading.classList).toContain('tb-visually-hidden');
+    expect(document.activeElement).toBe(heading);
   });
 });

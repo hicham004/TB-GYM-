@@ -42,3 +42,29 @@
 .today-card--hero .today-routine:focus-visible {
   outline-color: var(--tb-on-brand);
 }
+
+// Start a workout steps back to an outline while the Pro card under the day's card holds the page's filled
+// button (the trainee fix plan's CX02b): the hero's own outline, as the routines' starts take it. Start a
+// workout alone: the hero's other outlined actions (View workout) keep the accent the card gives them.
+.today-card--hero .today-action[data-start-own].tb-button--outlined {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--tb-on-brand) 55%, transparent);
+  color: var(--tb-on-brand);
+}
+
+.today-card--hero
+  .today-action[data-start-own].tb-button--outlined:active:not(:disabled, [aria-disabled='true']) {
+  background-color: color-mix(in srgb, var(--tb-on-brand) 22%, transparent);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .today-card--hero
+    .today-action[data-start-own].tb-button--outlined:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(in srgb, var(--tb-on-brand) 14%, transparent);
+  }
+}
+
+.today-card--hero .today-action[data-start-own].tb-button--outlined:focus-visible {
+  outline-color: var(--tb-on-brand);
+}

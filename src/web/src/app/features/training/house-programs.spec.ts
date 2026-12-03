@@ -272,7 +272,7 @@ describe('HousePrograms', () => {
       expect(textOf(host)).not.toContain('Started');
     });
 
-    it('sends an open ask to My plan instead of asking again', async () => {
+    it('sends an open ask to Membership instead of asking again, naming the plan as the house does', async () => {
       const { host } = await render({
         plans: () =>
           of(toHousePlans(housePlansView({ asks: [proPlusAsk({ state: 'MoneySent' })] }))),
@@ -280,9 +280,10 @@ describe('HousePrograms', () => {
 
       const pass = host.querySelector('[data-pass]')!;
       expect(textOf(pass.querySelector('[data-asked]'))).toBe(
-        'You asked for Pro+ Programs. My plan shows where it stands.',
+        'You asked for Pro. Membership shows where it stands.',
       );
       expect(pass.querySelector('[data-my-plan]')!.getAttribute('href')).toBe('/plan');
+      expect(textOf(pass.querySelector('[data-my-plan]'))).toBe('Membership');
       expect(pass.querySelector('[data-ask-pro]')).toBeNull();
     });
 

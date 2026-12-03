@@ -439,12 +439,14 @@
                 <p class="summary" data-self-directed i18n>
                   Pick exercises from TB Gym’s exercise library and log each set as you go.
                 </p>
+                <!-- Outlined while the Pro card below holds the page's filled button (CX02b). -->
                 <button
                   appButton
                   type="button"
                   size="touch"
                   class="today-action"
                   data-start-own
+                  [variant]="proCardShown() ? 'outlined' : 'filled'"
                   [loading]="startingOwn()"
                   [disabled]="startingRoutine() !== null"
                   (click)="startOwn()"
@@ -575,6 +577,16 @@
 
   <!-- Drawn once they and everything above have answered, so nothing above pushes them down. -->
   <div class="today-below" [class.today-below--waiting]="!belowDrawn()">
+    @if (houseTrainee() && coreDrawn()) {
+      <!-- A self-directed trainee's plan in a line, and on Pro with no program its card (CX02b): lazy. -->
+      @defer (on immediate) {
+        <app-today-plan-line
+          [proCandidate]="proCandidate()"
+          (settled)="planLineSettled.set(true)"
+          (proCard)="proCardShown.set($event)"
+        />
+      }
+    }
     @if (planEnding()) {
       <app-today-renewal [status]="renewal()!" (statusChange)="renewal.set($event)" />
     }

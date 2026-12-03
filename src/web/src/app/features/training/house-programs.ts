@@ -20,6 +20,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { ClientCoachStore } from '../../core/client-self/client-coach.store';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { GuardedSheets, type Closable } from '../../core/forms/guarded-sheets';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
@@ -193,7 +194,8 @@ export class HousePrograms extends GuardedSheets {
     const plans = this.plans();
     if (!plans) return { kind: 'alone', planName: null };
     const asked = openAskOf(plans.asks);
-    if (asked) return { kind: 'asked', planName: asked.planName };
+    // Named as the house names its plans (Q3), not as its staff typed the plan on sale.
+    if (asked) return { kind: 'asked', planName: houseTierName(asked.tier) };
     if (plans.asksOpen && plans.plans.some((offer) => offer.tier === 'ProPlus')) {
       return { kind: 'ask', planName: null };
     }

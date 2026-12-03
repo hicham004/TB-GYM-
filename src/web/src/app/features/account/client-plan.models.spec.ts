@@ -164,28 +164,27 @@ describe('a self-directed trainee of the house (notes plan N9c2)', () => {
     );
   });
 
-  it('draws Free with the day it began and no end date', () => {
+  it('draws Free as one row: the day it began and no end date, and what it holds in a sentence (CX02b)', () => {
     expect(freePlan(FREE, TODAY, 'en-GB')).toEqual({
-      name: 'Free',
-      since: 'Since Thu 1 Oct',
-      pill: { label: 'No end date', tone: 'success' },
-      notes: ['It never ends, and it keeps running beside any plan you add.'],
-      includes: [{ feature: 'Training', label: 'Training', icon: 'training' }],
+      line: 'Free · no end date · since Thu 1 Oct',
+      note: 'Your own workouts from TB Gym’s exercises. It keeps running beside any plan you add.',
+      blocked: false,
     });
-    expect(freePlan({ ...FREE, since: '2025-11-30' }, TODAY, 'en-GB').since).toBe(
-      'Since 30 Nov 2025',
+    expect(freePlan({ ...FREE, since: '2025-11-30' }, TODAY, 'en-GB').line).toBe(
+      'Free · no end date · since 30 Nov 2025',
     );
+    // Named as the house names its plans (Q3), whatever the staff called it.
+    expect(freePlan({ ...FREE, name: 'Free plan' }, TODAY, 'en-GB').line).toMatch(/^Free · /);
   });
 
   it('says TB Gym paused Free’s access, and otherwise takes a plan’s own pill', () => {
-    const blocked = freePlan({ ...FREE, status: 'Blocked' }, TODAY, 'en-GB');
-    expect(blocked.pill).toEqual({ label: 'Access paused', tone: 'warning' });
-    expect(blocked.notes).toEqual([
-      'TB Gym has paused your access.',
-      'It never ends, and it keeps running beside any plan you add.',
-    ]);
+    expect(freePlan({ ...FREE, status: 'Blocked' }, TODAY, 'en-GB')).toEqual({
+      line: 'Free · access paused',
+      note: 'TB Gym has paused your access.',
+      blocked: true,
+    });
     const waiting = freePlan({ ...FREE, status: 'PendingPayment' }, TODAY, 'en-GB');
-    expect(waiting.pill).toEqual({ label: 'Waiting for payment', tone: 'warm' });
+    expect(waiting.line).toBe('Free · Waiting for payment');
     expect(JSON.stringify(freePlan({ ...FREE, status: 'Expired' }, TODAY, 'en-GB'))).not.toMatch(
       /days left|Ends /,
     );

@@ -101,6 +101,11 @@ export class ClientAccount {
    * not: their card reads their coach as a coach's client's does.
    */
   protected readonly selfDirected = signal(false);
+  /**
+   * A self-directed person of the house, Max included, whose plan page is Membership (trainee fix plan CX02b);
+   * from the kept profile, which a re-read leaves in place, so the row never flickers back to My plan.
+   */
+  protected readonly membership = computed(() => this.self.profile()?.selfDirected === true);
   /** Who at TB Gym can see what a trainee logs (D6), on their card. */
   protected readonly coachSees = TB_GYM_COACH_SEES;
   /**
