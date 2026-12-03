@@ -1,6 +1,4 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Npgsql;
 using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.Clients;
@@ -16,16 +14,12 @@ internal sealed partial class CommercialApplicationService(
     ICurrentUser currentUser,
     ITenantContext tenantContext,
     ICoachingFeatureAccessService featureAccessService,
-    IOptions<NotificationEmailOptions> notificationEmailOptions,
+    PlanNotices planNotices,
     CoachClientScope coachClientScope,
     IClientRenewalService clientRenewal,
     HouseTierReader houseTiers)
     : ICommercialApplicationService
 {
-    private static readonly JsonSerializerOptions PayloadJsonOptions = new(JsonSerializerDefaults.Web);
-
-    private readonly NotificationEmailOptions notificationEmail = notificationEmailOptions.Value;
-
     public async Task<ProductCatalog> ListProductsAsync(CancellationToken cancellationToken)
     {
         var currency = await dbContext.Tenants
@@ -595,17 +589,21 @@ internal sealed partial class CommercialApplicationService(
         {
             enrollment.Activate(clock.UtcNow);
             IssueSessions(enrollment, tenantToday);
-            await CancelScheduledNotificationsAsync(
+            await PlanNotices.CancelScheduledAsync(
+                dbContext,
                 enrollment.Id,
                 CommercialNotificationKind.PaymentRequired,
+                clock.UtcNow,
                 cancellationToken);
 
-            var context = await GetNotificationContextAsync(enrollment.ClientProfileId, cancellationToken);
-            ScheduleImmediate(
+            var (recipient, voice) = await PlanNoticeRecipientAsync(enrollment, cancellationToken);
+            planNotices.Schedule(
                 enrollment,
-                context,
+                recipient,
                 CommercialNotificationKind.EnrollmentActivated,
-                "activated");
+                "activated",
+                clock.UtcNow,
+                voice);
         }
 
         return null;
@@ -880,20 +878,18 @@ internal sealed partial class CommercialApplicationService(
                 IssueSessions(enrollment, tenantToday);
             }
 
-            var notificationContext = await GetNotificationContextAsync(clientProfileId, cancellationToken);
-            // A trainee whom nobody coaches waits for TB Gym, not a coach, to have the payment (CLI-026, NOT-006); read
-            // only for a plan that waits for one, since a session pack keeps its own words (SES-009).
-            var paymentToTrainee = enrollment.Status == EnrollmentStatus.PendingPayment &&
-                enrollment.SessionCountSnapshot is null &&
-                await houseTiers.UncoachedTraineeAsync(clientProfileId, client.IsSelfDirected, cancellationToken);
-            ScheduleEnrollmentNotifications(enrollment, notificationContext, paymentToTrainee);
+            var recipient = await planNotices.RecipientAsync(clientProfileId, tenantContext.TenantId, cancellationToken);
+            var voice = await PlanVoiceAsync(enrollment, client.IsSelfDirected, cancellationToken);
+            ScheduleEnrollmentNotifications(enrollment, recipient, voice);
             if (renewedFromEnrollmentId is not null)
             {
-                ScheduleImmediate(
+                planNotices.Schedule(
                     enrollment,
-                    notificationContext,
+                    recipient,
                     CommercialNotificationKind.EnrollmentRenewed,
-                    "renewed");
+                    "renewed",
+                    clock.UtcNow,
+                    voice);
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -997,7 +993,9 @@ internal sealed partial class CommercialApplicationService(
 
         try
         {
-            if (await GetTenantTodayAsync(cancellationToken) >= enrollment.EndDateExclusive)
+            // The same one read of the workspace as its today, which also says whether it is the house.
+            var calendar = await WorkspaceCalendarReader.ReadAsync(dbContext, clock, tenantContext.TenantId, cancellationToken);
+            if (calendar.Today >= enrollment.EndDateExclusive)
             {
                 return Invalid("enrollment", "An expired enrollment cannot change to the requested status.");
             }
@@ -1006,7 +1004,8 @@ internal sealed partial class CommercialApplicationService(
             transition(enrollment);
             if (cancelNotifications)
             {
-                await CancelScheduledNotificationsAsync(enrollment.Id, kind: null, cancellationToken);
+                await PlanNotices.CancelScheduledAsync(dbContext, enrollment.Id, kind: null, clock.UtcNow, cancellationToken);
+                await TellCancelledTraineeAsync(enrollment, calendar, cancellationToken);
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -1022,6 +1021,12 @@ internal sealed partial class CommercialApplicationService(
         }
         catch (DbUpdateConcurrencyException)
         {
+            return Conflict("concurrency_conflict", "The enrollment was changed by another request.");
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            // A cancel racing another of the same plan can meet the winner's notice to the trainee before the
+            // enrollment's version: the same conflict, never a server error (trainee plan CX02a).
             return Conflict("concurrency_conflict", "The enrollment was changed by another request.");
         }
     }
@@ -1412,199 +1417,98 @@ internal sealed partial class CommercialApplicationService(
     private static DateOnly WorkspaceDay(DateTimeOffset instant, TimeZoneInfo zone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
 
-    private async Task<NotificationContext> GetNotificationContextAsync(
-        Guid clientProfileId,
+    /// <summary>
+    /// The recipient of a plan's notices, and the words a plan started on a payment is told in: TB Gym's to a trainee
+    /// whom nobody coaches (CLI-026, NOT-006), a session pack's own (SES-009).
+    /// </summary>
+    private async Task<(PlanNoticeRecipient Recipient, PlanVoice Voice)> PlanNoticeRecipientAsync(
+        ClientEnrollment enrollment,
         CancellationToken cancellationToken)
     {
-        var userId = await dbContext.ClientProfiles
-            .Where(item => item.Id == clientProfileId)
-            .Select(item => item.UserId)
-            .SingleAsync(cancellationToken)
-            ?? throw new InvalidOperationException("The client profile is not linked to an account.");
-        var timeZoneId = await dbContext.Tenants
-            .Where(item => item.Id == tenantContext.TenantId)
+        var client = await dbContext.ClientProfiles.AsNoTracking()
+            .Where(item => item.Id == enrollment.ClientProfileId)
+            .Select(item => new { item.UserId, item.IsSelfDirected })
+            .SingleAsync(cancellationToken);
+        var userId = client.UserId ?? throw new InvalidOperationException("The client profile is not linked to an account.");
+        var timeZoneId = await dbContext.Tenants.AsNoTracking()
+            .Where(item => item.Id == enrollment.TenantId)
             .Select(item => item.TimeZoneId)
             .SingleAsync(cancellationToken);
-
-        // The recipient's own current preference, read once inside the scheduling transaction. Channel
-        // selection is a decision made when the notification is created and snapshotted on the rows it
-        // creates, so opting in later cannot resurrect notifications that were never selected for
-        // email — and opting out later is still honoured, by the dispatcher's recheck rather than here.
-        var preference = await dbContext.NotificationChannelPreferences
-            .AsNoTracking()
-            .Where(item => item.UserId == userId)
-            .Select(item => new { item.EmailServiceEnabled, item.EmailMarketingEnabled })
-            .SingleOrDefaultAsync(cancellationToken);
-        return new NotificationContext(
-            userId,
-            timeZoneId,
-            new NotificationChannelPlanInputs(
-                preference?.EmailServiceEnabled ?? false,
-                preference?.EmailMarketingEnabled ?? false,
-                notificationEmail.IsAvailable));
+        return (
+            await planNotices.RecipientAsync(userId, timeZoneId, cancellationToken),
+            await PlanVoiceAsync(enrollment, client.IsSelfDirected, cancellationToken));
     }
+
+    /// <summary>
+    /// Which of a plan's notices are said in TB Gym's words (<see cref="PlanVoice"/>): read for a self-directed trainee
+    /// alone, so a coach's client costs nothing more, and never for a session pack, which keeps its own words (SES-009).
+    /// A plan of Max is never one nobody coaches.
+    /// </summary>
+    private async Task<PlanVoice> PlanVoiceAsync(
+        ClientEnrollment enrollment,
+        bool isSelfDirected,
+        CancellationToken cancellationToken) =>
+        !isSelfDirected || enrollment.IsSessionPack
+            ? default
+            : new PlanVoice(
+                SelfDirected: true,
+                NobodyCoaches: enrollment.HouseTier != HouseTier.Max &&
+                    await houseTiers.UncoachedTraineeAsync(enrollment.ClientProfileId, isSelfDirected: true, cancellationToken));
 
     private void ScheduleEnrollmentNotifications(
         ClientEnrollment enrollment,
-        NotificationContext context,
-        bool paymentToTrainee)
+        PlanNoticeRecipient recipient,
+        PlanVoice voice)
     {
         if (enrollment.Status == EnrollmentStatus.PendingPayment)
         {
-            Schedule(
+            planNotices.Schedule(
                 enrollment,
-                context,
+                recipient,
                 CommercialNotificationKind.PaymentRequired,
                 "payment-required",
                 clock.UtcNow,
-                paymentToTrainee);
+                voice);
         }
         else
         {
-            ScheduleImmediate(
+            planNotices.Schedule(
                 enrollment,
-                context,
+                recipient,
                 CommercialNotificationKind.EnrollmentActivated,
-                "activated");
+                "activated",
+                clock.UtcNow,
+                voice);
         }
 
-        // Three days before the end, and never before the plan's first day: a plan of one or two days,
-        // which the sheets sell since audit A16b, is not told it ends soon before it begins.
-        var endingDay = RenewalEligibility.EndingSoonDay(enrollment.EndDateExclusive);
-        var endingAtUtc = ToUtc(endingDay, new TimeOnly(9, 0), context.TimeZoneId);
-        if (endingDay >= enrollment.StartDate && endingAtUtc > clock.UtcNow)
-        {
-            Schedule(
-                enrollment,
-                context,
-                CommercialNotificationKind.EnrollmentEndingSoon,
-                "ending-soon",
-                endingAtUtc);
-        }
-
-        var expiredAtUtc = ToUtc(enrollment.EndDateExclusive, new TimeOnly(9, 0), context.TimeZoneId);
-        Schedule(
-            enrollment,
-            context,
-            CommercialNotificationKind.EnrollmentExpired,
-            "expired",
-            expiredAtUtc);
+        planNotices.ScheduleEnding(enrollment, recipient, voice);
     }
 
-    private void ScheduleImmediate(
-        ClientEnrollment enrollment,
-        NotificationContext context,
-        CommercialNotificationKind kind,
-        string eventKey) =>
-        Schedule(enrollment, context, kind, eventKey, clock.UtcNow);
-
-    private Task CancelScheduledNotificationsAsync(
-        Guid enrollmentId,
-        CommercialNotificationKind? kind,
-        CancellationToken cancellationToken) =>
-        CancelScheduledNotificationsAsync(dbContext, enrollmentId, kind, clock.UtcNow, cancellationToken);
-
     /// <summary>
-    /// The business withdrew one or more scheduled notifications for an enrollment.
+    /// A self-directed trainee whose plan the staff cancelled is told so in TB Gym's words (SUB-020, trainee plan CX02a),
+    /// after the plan's other notices were withdrawn. Read in the house alone, so a coach's cancel costs nothing more;
+    /// never a session pack (SES-009). Release ends a relationship without passing here, so it tells nobody.
     /// </summary>
-    /// <remarks>
-    /// The intent is marked cancelled, and every still-pending channel delivery is suppressed with a
-    /// stable code. A delivery a worker currently holds is deliberately left alone rather than pulled
-    /// out from under it: the dispatcher re-establishes eligibility before it materializes anything,
-    /// sees the cancelled intent, and closes its own claimed row honestly with the attempt it already
-    /// started. Terminal deliveries — an inbox row already written — are historical facts and are
-    /// never rewritten. Shared with client release, which closes enrollments the same way.
-    /// </remarks>
-    internal static async Task CancelScheduledNotificationsAsync(
-        GymDbContext dbContext,
-        Guid enrollmentId,
-        CommercialNotificationKind? kind,
-        DateTimeOffset now,
+    private async Task TellCancelledTraineeAsync(
+        ClientEnrollment enrollment,
+        WorkspaceCalendar calendar,
         CancellationToken cancellationToken)
     {
-        var intents = await dbContext.NotificationOutboxItems
-            .Where(item =>
-                item.AggregateId == enrollmentId &&
-                item.Status == NotificationIntentStatus.Scheduled &&
-                (kind == null || item.Kind == kind))
-            .ToListAsync(cancellationToken);
-        if (intents.Count == 0)
+        if (!calendar.IsHouse || enrollment.IsSessionPack || enrollment.Status != EnrollmentStatus.Cancelled)
         {
             return;
         }
 
-        var intentIds = intents.Select(item => item.Id).ToList();
-        var nonTerminalDeliveries = await dbContext.NotificationChannelDeliveries
-            .Where(delivery =>
-                intentIds.Contains(delivery.OutboxItemId) &&
-                (delivery.Status == NotificationDeliveryStatus.Pending ||
-                 delivery.Status == NotificationDeliveryStatus.Processing))
-            .ToListAsync(cancellationToken);
-
-        // An active claim is still outstanding work. Marking the intent cancelled lets that claimant's
-        // mandatory final recheck see the withdrawal; only intents whose channels are already entirely
-        // terminal remain historical scheduled facts.
-        var withOutstandingWork = nonTerminalDeliveries.Select(delivery => delivery.OutboxItemId).ToHashSet();
-        foreach (var intent in intents.Where(item => withOutstandingWork.Contains(item.Id)))
+        var trainee = await dbContext.ClientProfiles.AsNoTracking()
+            .Where(item => item.Id == enrollment.ClientProfileId)
+            .Select(item => new { item.UserId, item.IsSelfDirected })
+            .SingleAsync(cancellationToken);
+        if (trainee is { IsSelfDirected: true, UserId: { } userId })
         {
-            intent.Cancel(now);
+            planNotices.ScheduleCancelled(
+                enrollment,
+                await planNotices.RecipientAsync(userId, calendar.TimeZoneId, cancellationToken));
         }
-
-        foreach (var delivery in nonTerminalDeliveries)
-        {
-            delivery.CancelIfPending(now);
-        }
-    }
-
-    private void Schedule(
-        ClientEnrollment enrollment,
-        NotificationContext context,
-        CommercialNotificationKind kind,
-        string eventKey,
-        DateTimeOffset scheduledAtUtc,
-        bool toTrainee = false)
-    {
-        // Identifiers and a schema version, and nothing else. Every fact the dispatcher needs is
-        // re-read from the authoritative rows when the item comes due, because a payload written days
-        // earlier describes a world that may have moved; and no token, address, name, amount or
-        // health-adjacent value belongs in a durable, replayable, operator-visible queue row. The one
-        // flag says the notice goes to a trainee whom nobody coaches, who hears it in TB Gym's words.
-        var payload = JsonSerializer.Serialize(
-            new CommercialNotificationPayload(enrollment.Id, enrollment.ClientProfileId, TraineeWording: toTrainee),
-            PayloadJsonOptions);
-        var item = NotificationOutboxItem.Schedule(
-            enrollment.TenantId,
-            context.RecipientUserId,
-            enrollment.Id,
-            kind,
-            $"enrollment:{enrollment.Id:N}:{eventKey}:v1",
-            payload,
-            scheduledAtUtc,
-            context.TimeZoneId);
-        dbContext.NotificationOutboxItems.Add(item);
-
-        // The channels are selected here and written in this same transaction, so a notification never
-        // exists without the deliveries that answer for it. Each row snapshots why it was created,
-        // which is what lets historical behaviour be explained later without re-reading a preference
-        // that has since changed.
-        foreach (var selection in NotificationChannelPlanner.Plan(item.Purpose, context.ChannelPlan))
-        {
-            dbContext.NotificationChannelDeliveries.Add(NotificationChannelDelivery.Select(
-                enrollment.TenantId,
-                item.Id,
-                selection.Channel,
-                selection.Purpose,
-                selection.Reason,
-                NotificationChannelPlanner.PolicyVersion,
-                scheduledAtUtc));
-        }
-    }
-
-    private static DateTimeOffset ToUtc(DateOnly date, TimeOnly time, string timeZoneId)
-    {
-        var local = DateTime.SpecifyKind(date.ToDateTime(time), DateTimeKind.Unspecified);
-        var utc = TimeZoneInfo.ConvertTimeToUtc(local, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId));
-        return new DateTimeOffset(utc, TimeSpan.Zero);
     }
 
     private static bool IsUniqueViolation(DbUpdateException exception) =>
@@ -1689,9 +1593,4 @@ internal sealed partial class CommercialApplicationService(
 
     private static CommercialCommandResult Conflict(string code, string message) =>
         new(CommercialCommandStatus.Conflict, Code: code, Message: message);
-
-    private sealed record NotificationContext(
-        Guid RecipientUserId,
-        string TimeZoneId,
-        NotificationChannelPlanInputs ChannelPlan);
 }

@@ -487,7 +487,10 @@ two-step staff routes. The account closing erases the Whish details through the 
 (SUB-021, notes plan N9c5) are the Subscriptions module's rule (`MaxPlacesRule`) fed by the same service from the
 house's setting and the commercial records; a Max booking takes a house-wide advisory lock after the trainee's row
 lock. Whether the house coaches a trainee today (CLI-026, a Max plan granting) is `HouseTierReader`'s answer, one
-tagged query for a whole Coach Today scope, and the Clients module sees only the resulting flag.
+tagged query for a whole Coach Today scope, and the Clients module sees only the resulting flag. A plan's notices
+(SUB-012, SUB-020) are queued and withdrawn by one Infrastructure helper, `PlanNotices`, inside the caller's
+transaction: the staff's commercial routes, the house's bookings and closings, and release all use it, and it decides
+when a notice is queued whether it is said in TB Gym's words (`PlanVoice`, NOT-006).
 
 The house's programs for trainees (TRN-034, notes plan N9c3) are the Training module's: its records (`HouseProgramListing`,
 the staff's entry for a published program; `HouseProgramStart`, append-only, a trainee's start), its rule

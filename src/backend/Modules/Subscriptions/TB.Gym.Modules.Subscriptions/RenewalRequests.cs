@@ -95,7 +95,8 @@ public static class RenewalEligibility
 
     /// <summary>
     /// The day a plan's ending-soon notice goes out (SUB-012) and its client may first ask to renew (SUB-014), one rule
-    /// for both, so the notice's "ask your coach" always finds the button.
+    /// for both, so a coach's client's "ask your coach" always finds the button (a self-directed trainee's notice points
+    /// at Membership instead, trainee plan CX02a).
     /// </summary>
     public static DateOnly EndingSoonDay(DateOnly endDateExclusive) => endDateExclusive.AddDays(-EndingSoonDays);
 

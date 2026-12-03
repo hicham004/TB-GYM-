@@ -56,9 +56,12 @@ public sealed record NotificationTemplate(string Key, int Version, string Cultur
 /// </para>
 /// <para>
 /// A trainee whom nobody coaches (CLI-026: self-directed, and not on Max today) has no coach to name, so three notices
-/// reach them in TB Gym's words (trainee plan T3). Whether they are such a trainee is decided when the notice is queued
-/// and recorded on its payload; each wording has a key of its own, so the snapshotted key says which words were sent.
-/// A Max trainee and every coach's client keep the coach's words. The kind stays the same; only the wording differs.
+/// reach them in TB Gym's words (trainee plan T3), and a plan started too (CX02a). Every self-directed trainee, Max
+/// included, reads Membership, not My plan, and never asks to renew the coach's way (SUB-014), so a plan ending soon,
+/// ended or renewed reaches them in TB Gym's words as well (CX02a). Whether a notice is said that way is decided when it
+/// is queued and recorded on its payload; each wording has a key of its own, so the snapshotted key says which words
+/// were sent. Every coach's client keeps the coach's words. The kind stays the same; only the wording differs. The
+/// house's three plan kinds (booked, an ask closed, cancelled) have TB Gym's words alone.
 /// </para>
 /// </remarks>
 public static class NotificationTemplateCatalog
@@ -239,11 +242,35 @@ public static class NotificationTemplateCatalog
             DefaultCulture,
             "Who can see your training changed",
             "Someone else on TB Gym's team can now see your training and progress. Your plan and history stay as they are."),
+        // The house's plan notices (SUB-020, trainee plan CX02a), to a self-directed trainee of the house, in TB Gym's
+        // words alone: each opens Membership, the page that says where the plan stands. None names a tier, a price or a
+        // day (NOT-006), and none promises a time.
+        [CommercialNotificationKind.HousePlanBooked] = new NotificationTemplate(
+            "commercial.house-plan-booked",
+            FirstVersion,
+            DefaultCulture,
+            "TB Gym booked your plan",
+            "Your payment is recorded. Open Membership to see the days it runs."),
+        // Never the reason, which Membership shows to the trainee alone.
+        [CommercialNotificationKind.HousePlanAskClosed] = new NotificationTemplate(
+            "commercial.house-plan-ask-closed",
+            FirstVersion,
+            DefaultCulture,
+            "TB Gym closed your ask for a plan",
+            "Open Membership to read why. Nothing you have changes."),
+        [CommercialNotificationKind.HousePlanCancelled] = new NotificationTemplate(
+            "commercial.house-plan-cancelled",
+            FirstVersion,
+            DefaultCulture,
+            "TB Gym cancelled your plan",
+            "Your own workouts keep going, and everything you logged stays yours. Open Membership."),
     };
 
     /// <summary>
-    /// The notices as a trainee whom nobody coaches hears them (CLI-026, trainee plan T3): TB Gym, not a coach, set up the
-    /// program, left the note and takes the payment. Each key is the coach's with "trainee-" in front of its name.
+    /// The notices in TB Gym's words (CLI-026, trainee plans T3 and CX02a): TB Gym, not a coach, set up the program, left
+    /// the note, takes the payment and set up the next plan, and the plan notices send the trainee to Membership, never to
+    /// a coach. Each key is the coach's with "trainee-" in front of its name. Which notice a trainee hears this way is
+    /// decided when it is queued (<see cref="CommercialNotificationPayload.TraineeWording"/>).
     /// </summary>
     private static readonly Dictionary<CommercialNotificationKind, NotificationTemplate> TraineeEnglish = new()
     {
@@ -253,6 +280,33 @@ public static class NotificationTemplateCatalog
             DefaultCulture,
             "Your new plan is waiting for payment",
             "It starts once TB Gym has your payment."),
+        // To a trainee whom nobody coaches; a Max trainee keeps the coach's words.
+        [CommercialNotificationKind.EnrollmentActivated] = new NotificationTemplate(
+            "commercial.trainee-enrollment-activated",
+            FirstVersion,
+            DefaultCulture,
+            "Your plan has started",
+            "Open Today to start using it."),
+        // To every self-directed trainee, Max included: their own workouts go on after a plan, on Free (SUB-019).
+        [CommercialNotificationKind.EnrollmentEndingSoon] = new NotificationTemplate(
+            "commercial.trainee-enrollment-ending-soon",
+            FirstVersion,
+            DefaultCulture,
+            "Your plan ends soon",
+            "Your own workouts keep going after it. To carry on, open Membership."),
+        [CommercialNotificationKind.EnrollmentExpired] = new NotificationTemplate(
+            "commercial.trainee-enrollment-expired",
+            FirstVersion,
+            DefaultCulture,
+            "Your plan has ended",
+            "Your own workouts keep going, and everything you logged stays yours. To add a plan again, open Membership."),
+        // Careful wording, as the coach's: a renewal may still be waiting for payment.
+        [CommercialNotificationKind.EnrollmentRenewed] = new NotificationTemplate(
+            "commercial.trainee-enrollment-renewed",
+            FirstVersion,
+            DefaultCulture,
+            "TB Gym set up your next plan",
+            "It follows on from this one. Open Membership to see where your plan stands."),
         [CommercialNotificationKind.ProgramAssigned] = new NotificationTemplate(
             "training.trainee-program-assigned",
             FirstVersion,
@@ -459,8 +513,8 @@ public static class NotificationTemplateCatalog
         TryResolveForEnrollment(kind, culture, isSessionPack, toTrainee: false, out template);
 
     /// <summary>
-    /// A plan notice for an enrollment: a session pack's own words first (SES-009), then a trainee's whom nobody coaches
-    /// (<see cref="TryResolveForTrainee"/>), then the coach's.
+    /// A plan notice for an enrollment: a session pack's own words first (SES-009), then TB Gym's when it was queued in
+    /// them (<see cref="TryResolveForTrainee"/>), then the coach's.
     /// </summary>
     public static bool TryResolveForEnrollment(
         CommercialNotificationKind kind,
@@ -472,9 +526,9 @@ public static class NotificationTemplateCatalog
         TryResolveForTrainee(kind, culture, toTrainee, out template);
 
     /// <summary>
-    /// A notice in TB Gym's words when it goes to a trainee whom nobody coaches (CLI-026) and has a wording for them;
-    /// otherwise, and for everyone else, as <see cref="TryResolve(CommercialNotificationKind, string, out NotificationTemplate)"/>
-    /// answers it. <paramref name="toTrainee"/> is what the notice's payload recorded when it was queued.
+    /// A notice in TB Gym's words when it was queued in them (CLI-026, NOT-006) and has such a wording; otherwise, and for
+    /// everyone else, as <see cref="TryResolve(CommercialNotificationKind, string, out NotificationTemplate)"/> answers it.
+    /// <paramref name="toTrainee"/> is what the notice's payload recorded when it was queued.
     /// </summary>
     public static bool TryResolveForTrainee(
         CommercialNotificationKind kind,

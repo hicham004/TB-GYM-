@@ -168,7 +168,8 @@ internal static class WorkspaceRelationshipNotices
 
     /// <summary>
     /// Tells the house's Owner and the trainee's coach, in-app only, that a trainee asked for a plan (SUB-020). One
-    /// row per recipient, the recipient in its key; the payload holds only the trainee's id.
+    /// row per recipient, the recipient in its key; the payload holds only the trainee's id and the ask's, so the notice
+    /// is dropped once the ask is booked or closed (trainee plan CX02a's E9).
     /// </summary>
     public static void HousePlanAsked(
         GymDbContext dbContext,
@@ -184,13 +185,14 @@ internal static class WorkspaceRelationshipNotices
             tenantTimeZoneId,
             staffUserIds,
             clientProfileId,
+            askId,
             CommercialNotificationKind.HousePlanAsked,
             $"house-plan-asked:{askId:N}",
             now);
 
     /// <summary>
     /// Tells the house's Owner and the trainee's coach, in-app only, that a trainee said an ask's money was sent
-    /// (SUB-020). Never the Whish name or number: the payload holds only the trainee's id.
+    /// (SUB-020). Never the Whish name or number: the payload holds only the trainee's id and the ask's.
     /// </summary>
     public static void HousePlanMoneySent(
         GymDbContext dbContext,
@@ -206,6 +208,7 @@ internal static class WorkspaceRelationshipNotices
             tenantTimeZoneId,
             staffUserIds,
             clientProfileId,
+            askId,
             CommercialNotificationKind.HousePlanMoneySent,
             $"house-plan-money-sent:{askId:N}",
             now);
@@ -216,6 +219,7 @@ internal static class WorkspaceRelationshipNotices
         string tenantTimeZoneId,
         IEnumerable<Guid> staffUserIds,
         Guid clientProfileId,
+        Guid askId,
         CommercialNotificationKind kind,
         string keyPrefix,
         DateTimeOffset now)
@@ -229,7 +233,7 @@ internal static class WorkspaceRelationshipNotices
                 staffUserId,
                 clientProfileId,
                 kind,
-                Payload(new WorkspaceNotificationPayload(clientProfileId)),
+                Payload(new WorkspaceNotificationPayload(clientProfileId, AskId: askId)),
                 $"{keyPrefix}:{staffUserId:N}:v1",
                 now);
         }

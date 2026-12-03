@@ -125,6 +125,15 @@ public sealed partial class Phase3TrainingWorkflowTests
                 builder.UseSetting("Nutrition:EnergyModel:Version", energyModelVersion);
             }
 
+            // Email is off in this fixture; the house's plan notices' email test (trainee plan CX02a) switches on the
+            // captured adapter, which contacts nothing, as host settings too: the transport is chosen at registration.
+            var captureEmail = TestContext.TestName?.StartsWith("CX02a1Email", StringComparison.Ordinal) == true;
+            if (captureEmail)
+            {
+                builder.UseSetting("Notifications:Email:Enabled", "true");
+                builder.UseSetting("Notifications:Email:Adapter", "Captured");
+            }
+
             builder.ConfigureAppConfiguration((_, configuration) =>
             {
                 // The provider harness, when one is running, has the last word on the media
@@ -182,6 +191,15 @@ public sealed partial class Phase3TrainingWorkflowTests
                     configuration.AddInMemoryCollection(new Dictionary<string, string?>
                     {
                         ["Nutrition:EnergyModel:Version"] = energyModelVersion,
+                    });
+                }
+
+                if (captureEmail)
+                {
+                    configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["Notifications:Email:Enabled"] = "true",
+                        ["Notifications:Email:Adapter"] = "Captured",
                     });
                 }
             });

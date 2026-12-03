@@ -215,7 +215,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(((HouseTier?)HouseTier.Free, EffectiveEnrollmentStatus.Active), (plans.Tier, plans.Free!.Status));
         await N9b1FAssertTrainingAsync(trainee.Client, free.Id);
 
-        // Queued once for the Owner and once for the trainee's coach, each carrying the trainee's id alone.
+        // Queued once for the Owner and once for the trainee's coach, each carrying the trainee's id and the ask's alone
+        // (the ask's since trainee plan CX02a, so a notice of an ask decided meanwhile is dropped).
         CollectionAssert.AreEquivalent(
             new[] { house.OwnerUserId, house.CoachUserId!.Value },
             await N9c1RecipientsAsync("HousePlanAsked", trainee.ProfileId));
@@ -223,9 +224,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         {
             using var document = JsonDocument.Parse(payload);
             Assert.AreEqual(
-                "clientProfileId,schemaVersion",
+                "askId,clientProfileId,schemaVersion",
                 string.Join(',', document.RootElement.EnumerateObject().Select(property => property.Name).Order()));
             Assert.AreEqual(trainee.ProfileId, document.RootElement.GetProperty("clientProfileId").GetGuid());
+            Assert.AreEqual(ask.Id, document.RootElement.GetProperty("askId").GetGuid());
         }
 
         // Delivered, each reads the trainee's name and opens the trainee's page.
@@ -445,6 +447,15 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(1L, await N9a1QueuedAsync("HousePlanMoneySent", "AggregateId", talia.ProfileId));
         Assert.AreEqual(sent, (await N9c1OwnAsync(talia.Client)).Asks.Single());
 
+        // Delivered, the notice names the trainee and nothing of the money. It goes out before the booking: once the ask
+        // is decided, the staff's notices of it are dropped (CX02a, E9).
+        await Step3SweepNotificationsAsync();
+        var notice = (await RequiredJsonAsync<RenewalInbox>(await house.Owner.GetAsync("/api/notifications"))).Items
+            .Single(item => item.Kind == nameof(CommercialNotificationKind.HousePlanMoneySent));
+        Assert.AreEqual(
+            ("Talia Wexford says the money is sent", N9c1SentBody, (Guid?)talia.ProfileId),
+            (notice.Title, notice.Body, notice.ClientProfileId));
+
         // The staff read the details to find the money, book it, and close Corin's ask.
         Assert.AreEqual(sent, (await N9c1StaffListAsync(house.Owner, talia.ProfileId)).Single());
         var booked = await N9c1BookedAsync(house.Owner, talia.ProfileId, ask.Id, Guid.NewGuid(), reference);
@@ -460,13 +471,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(1L, await N9c1TransfersOfAsync(talia.ProfileId));
         Assert.AreEqual(1L, await N9a1QueuedAsync("HousePlanMoneySent", "AggregateId", talia.ProfileId));
 
-        // Delivered, the notice names the trainee and nothing of the money.
+        // The trainees' own notices go out too: Talia's booking and Corin's closed ask, in TB Gym's words.
         await Step3SweepNotificationsAsync();
-        var notice = (await RequiredJsonAsync<RenewalInbox>(await house.Owner.GetAsync("/api/notifications"))).Items
-            .Single(item => item.Kind == nameof(CommercialNotificationKind.HousePlanMoneySent));
-        Assert.AreEqual(
-            ("Talia Wexford says the money is sent", N9c1SentBody, (Guid?)talia.ProfileId),
-            (notice.Title, notice.Body, notice.ClientProfileId));
 
         // The Whish name and number, the reference and the reason are in no log line, no intent's payload and no notice.
         var log = RequiredEveryLogLine.Text;
@@ -477,6 +483,8 @@ public sealed partial class Phase3TrainingWorkflowTests
             """SELECT "Title" || ' ' || "Body" FROM notifications."Notifications" WHERE "TenantId" = @id""",
             house.TenantId));
         Assert.Contains("Talia Wexford says the money is sent", delivered);
+        Assert.Contains("TB Gym booked your plan", delivered);
+        Assert.Contains("TB Gym closed your ask for a plan", delivered);
         foreach (var secret in new[] { "Zephyrine", "Quillfeather", N9c1TraineeWhish, "71 234 567", "71234567", "71 234   567", "71-234-567", reference, "Vantablack" })
         {
             Assert.DoesNotContain(secret, log, StringComparison.OrdinalIgnoreCase, $"The log holds '{secret}'.");
@@ -530,11 +538,13 @@ public sealed partial class Phase3TrainingWorkflowTests
             (PaymentOperation.Receipt, PaymentSource.Manual, ManualPaymentMethod.MobileWallet, N9c1Price, "USD", "WH-1113-7", key, house.OwnerUserId, RequiredTestClock.UtcNow),
             (receipt.Operation, receipt.Source, receipt.Method, receipt.Amount, receipt.CurrencyCode, receipt.Reference, receipt.IdempotencyKey, receipt.RecordedByUserId, receipt.ReceivedAtUtc));
 
-        // The trainee is on Pro+ with Free still under it, Training granted, and told nothing of the plan's own notices.
+        // The trainee is on Pro+ with Free still under it, Training granted, and told of it in TB Gym's words: booked
+        // now, ending soon and ended at 09:00 on the house's clock, and no "Your plan has started" (CX02a).
         var mine = await ReadSliceAsync<OwnPlansView>(talia.Client, N9b1FPlanUrl);
         Assert.AreEqual(((HouseTier?)HouseTier.ProPlus, EffectiveEnrollmentStatus.Active), (mine.Tier, mine.Free!.Status));
         Assert.IsTrue((await N9b1FTrainingAsync(talia.Client)).IsAllowed);
-        await N9b1FAssertToldNothingAsync(enrollmentId);
+        var told = CX02a1BookedNotices(talia.UserId, enrollmentId, RequiredTestClock.UtcNow, today.AddDays(28));
+        Assert.AreEqual(told, await CX02a1NoticesAboutAsync(enrollmentId));
 
         // The trainee reads the booking but not who made it.
         Assert.AreEqual(booked with { Outcome = outcome with { DecidedByName = null } }, (await N9c1OwnAsync(talia.Client)).Asks.Single());
@@ -556,6 +566,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.HasCount(2, await N9b1FRowsAsync(talia.ProfileId));
         Assert.HasCount(1, await N9c1ReceiptsAsync(enrollmentId));
         Assert.AreEqual(1L, await N9c1ReceiptsOfAsync(talia.ProfileId));
+        Assert.AreEqual(told, await CX02a1NoticesAboutAsync(enrollmentId), "The replay, the refusals and the ended ask told nothing more.");
+        Assert.AreEqual(3, await CX02a1PlanNoticesToAsync(talia.UserId), "Nothing else of a plan was queued to the trainee.");
 
         // Corin's ask: a key a plan, a booking or a staff plan already carries is refused, and so is anything but the
         // exact price in the plan's currency. Nothing is stored.
@@ -649,6 +661,11 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(booked.Outcome!.EnrollmentId, paid.Single().Id);
         Assert.AreEqual(1L, await N9c1ReceiptsOfAsync(talia.ProfileId));
         Assert.AreEqual(1L, await N9c1OutcomesOfAsync(talia.ProfileId));
+        // The trainee is told once, by the booking that stood (CX02a).
+        Assert.AreEqual(
+            CX02a1BookedNotices(talia.UserId, paid.Single().Id, RequiredTestClock.UtcNow, paid.Single().EndDateExclusive),
+            await CX02a1NoticesAboutAsync(paid.Single().Id));
+        Assert.AreEqual(3, await CX02a1PlanNoticesToAsync(talia.UserId));
     }
 
     // ---------- 7. the next pass, and one paid plan at a time ----------
@@ -785,15 +802,17 @@ public sealed partial class Phase3TrainingWorkflowTests
             ("entitlement_overlap", "Another plan already covers some of these days. Reload the client to check their plans."),
             await A7ConflictAsync(refused));
 
-        // Nothing of it stands: no plan, no receipt, no outcome, and the key unused.
+        // Nothing of it stands: no plan, no receipt, no outcome, no notice to the trainee, and the key unused.
         Assert.IsFalse((await N9b1FRowsAsync(talia.ProfileId)).Any(item => item.Tier == HouseTier.ProPlus));
         Assert.AreEqual(0L, await N9c1ReceiptsOfAsync(talia.ProfileId));
         Assert.AreEqual(0L, await N9c1OutcomesOfAsync(talia.ProfileId));
+        Assert.AreEqual(0, await CX02a1PlanNoticesToAsync(talia.UserId), "The lost booking queued nothing.");
         Assert.AreEqual(0L, await N9c1CountAsync("""SELECT count(*) FROM subscriptions."PaymentRecords" WHERE "IdempotencyKey" = @id""", key));
         Assert.AreEqual(HousePlanAskState.Asked, (await N9c1StaffListAsync(house.Owner, talia.ProfileId)).Single().State);
 
-        // Once nothing stands in the way, the same key books it.
+        // Once nothing stands in the way, the same key books it, and the trainee is told.
         Assert.AreEqual(HousePlanAskState.Booked, (await N9c1BookedAsync(house.Owner, talia.ProfileId, ask.Id, key)).State);
+        Assert.AreEqual(3, await CX02a1PlanNoticesToAsync(talia.UserId));
     }
 
     [TestMethod]
@@ -842,6 +861,11 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(once.Outcome!.EnrollmentId, paid.Single().Id);
         Assert.AreEqual(1L, await N9c1ReceiptsOfAsync(talia.ProfileId));
         Assert.AreEqual(1L, await N9c1OutcomesOfAsync(talia.ProfileId));
+        Assert.AreEqual(
+            CX02a1BookedNotices(talia.UserId, paid.Single().Id, RequiredTestClock.UtcNow, paid.Single().EndDateExclusive),
+            await CX02a1NoticesAboutAsync(paid.Single().Id),
+            "The double tap told the trainee once.");
+        Assert.AreEqual(3, await CX02a1PlanNoticesToAsync(talia.UserId));
     }
 
     // ---------- 8. closing an ask ----------
@@ -879,6 +903,8 @@ public sealed partial class Phase3TrainingWorkflowTests
             closed with { Outcome = closed.Outcome! with { DecidedByName = null } },
             (await N9c1OwnAsync(talia.Client)).Asks.Single(),
             "The trainee reads why, never who.");
+        var toldClosed = $"HousePlanAskClosed {talia.UserId} {CX02a1Local(RequiredTestClock.UtcNow)} house-plan-ask-closed:{ask.Id:N}:v1 askId,clientProfileId,schemaVersion";
+        Assert.AreEqual(toldClosed, await CX02a1NoticesAboutAsync(ask.Id), "The trainee is told, about the ask and nothing of its reason (CX02a).");
 
         // The same closing again answers it; another reason, a booking or the money said sent find it ended.
         var twice = await N9c1CloseAsync(house.Owner, talia.ProfileId, ask.Id, reason);
@@ -890,6 +916,28 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(1L, await N9c1OutcomesOfAsync(talia.ProfileId));
         Assert.AreEqual(0L, await N9c1TransfersOfAsync(talia.ProfileId));
         Assert.HasCount(1, await N9b1FRowsAsync(talia.ProfileId), "Nothing but Free.");
+        Assert.AreEqual(toldClosed, await CX02a1NoticesAboutAsync(ask.Id), "The second tap told nothing more.");
+        Assert.AreEqual(1, await CX02a1PlanNoticesToAsync(talia.UserId));
+
+        // Delivered, the trainee reads TB Gym's words and nothing of the reason; the staff's two notices of the ask,
+        // not yet out when it was closed, are dropped (CX02a, E9).
+        await Step3SweepNotificationsAsync();
+        var closedNotice = (await RequiredJsonAsync<RenewalInbox>(await talia.Client.GetAsync("/api/notifications"))).Items
+            .Single(item => item.Kind == nameof(CommercialNotificationKind.HousePlanAskClosed));
+        Assert.AreEqual(
+            ("TB Gym closed your ask for a plan", "Open Membership to read why. Nothing you have changes."),
+            (closedNotice.Title, closedNotice.Body));
+        Assert.AreEqual("commercial.house-plan-ask-closed v1", (await N9d1bTemplatesAsync("HousePlanAskClosed", talia.UserId)).Single());
+        foreach (var staff in new[] { house.Owner, house.Coach! })
+        {
+            var inbox = await RequiredJsonAsync<RenewalInbox>(await staff.GetAsync("/api/notifications"));
+            Assert.IsFalse(inbox.Items.Any(item => N9c1HouseKinds.Contains(item.Kind)), "An ask already decided is not news.");
+        }
+
+        foreach (var notice in await N9d1bOutboxIdsAsync("HousePlanAsked", talia.ProfileId))
+        {
+            Assert.AreEqual("InApp Suppressed notification-state-changed", (await N9d1bDeliveriesAsync(notice)).Single());
+        }
 
         // The trainee may ask again: a new ask, read first.
         RequiredTestClock.Advance(TimeSpan.FromMinutes(3));

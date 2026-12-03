@@ -432,9 +432,10 @@ internal sealed class ClientProfileApplicationService(
             .ToListAsync(cancellationToken);
         foreach (var enrollment in enrollments)
         {
-            // The relationship ended, so the house's Free ends with it (SUB-019), as nothing else may end it.
+            // The relationship ended, so the house's Free ends with it (SUB-019), as nothing else may end it. Its notices
+            // are withdrawn, and no notice says the plan was cancelled (trainee plan CX02a): the relationship ended.
             enrollment.Cancel(now, closureReason, relationshipEnded: true);
-            await CommercialApplicationService.CancelScheduledNotificationsAsync(
+            await PlanNotices.CancelScheduledAsync(
                 dbContext,
                 enrollment.Id,
                 kind: null,

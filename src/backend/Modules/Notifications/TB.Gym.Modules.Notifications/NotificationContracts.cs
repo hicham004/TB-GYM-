@@ -18,10 +18,12 @@ namespace TB.Gym.Modules.Notifications;
 /// read a payload will not learn to by waiting.
 /// </para>
 /// <para>
-/// <see cref="TraineeWording"/> records, when the notice was queued, that it goes to a trainee whom nobody coaches
-/// (CLI-026), who hears it in TB Gym's words (NOT-006). It is written only when true, so every other payload keeps its
-/// shape, and a payload without it, including any queued before it existed, is read as false: the schema version
-/// stays 1.
+/// <see cref="TraineeWording"/> records, when the notice was queued, that it is said in TB Gym's words (NOT-006). Who
+/// hears which notice that way is decided per kind when it is queued: a plan waiting for payment and a plan started, to
+/// a trainee whom nobody coaches (CLI-026); a plan ending soon, ended or renewed, to every self-directed trainee, Max
+/// included, whose page is Membership and who never asks to renew the coach's way (SUB-014); never a session pack
+/// (SES-009). It is written only when true, so every other payload keeps its shape, and a payload without it, including
+/// any queued before it existed, is read as false: the schema version stays 1.
 /// </para>
 /// </remarks>
 public sealed record CommercialNotificationPayload(
@@ -37,9 +39,28 @@ public sealed record CommercialNotificationPayload(
 /// The versioned payload of a workspace-relationship notification (ADR 0027): the client it is about,
 /// and nothing else. Every fact is re-read at dispatch, like the commercial payload.
 /// </summary>
+/// <remarks>
+/// <see cref="AskId"/> names the house's ask a staff money notice is about (SUB-020, trainee plan CX02a's E9), so the
+/// notice is dropped once that ask is booked or closed. It is written only when set, so every other payload keeps its
+/// shape, and one queued before it existed carries none and goes out as it always did: the schema version stays 1.
+/// </remarks>
 public sealed record WorkspaceNotificationPayload(
     Guid ClientProfileId,
-    int SchemaVersion = WorkspaceNotificationPayload.CurrentSchemaVersion)
+    int SchemaVersion = WorkspaceNotificationPayload.CurrentSchemaVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Guid? AskId = null)
+{
+    public const int CurrentSchemaVersion = 1;
+}
+
+/// <summary>
+/// The versioned payload of a notice about one of the house's asks for a plan (SUB-020, trainee plan CX02a): the
+/// trainee's record and the ask, nothing else; never the plan, a price, a Whish detail or the closing's reason. The
+/// outbox aggregate is the ask. Every fact is re-read at dispatch, like the commercial payload.
+/// </summary>
+public sealed record HousePlanAskNotificationPayload(
+    Guid ClientProfileId,
+    Guid AskId,
+    int SchemaVersion = HousePlanAskNotificationPayload.CurrentSchemaVersion)
 {
     public const int CurrentSchemaVersion = 1;
 }

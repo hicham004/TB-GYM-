@@ -198,6 +198,8 @@ public static class DependencyInjection
         services.AddScoped<ICoachingFeatureAccessService, CoachingFeatureAccessService>();
         // Which of the house's tiers a client is on today (SUB-019, notes plan N9b1).
         services.AddScoped<HouseTierReader>();
+        // The plan notices, queued in the caller's own transaction (SUB-012, SUB-020, trainee plan CX02a).
+        services.AddScoped<PlanNotices>();
         services.AddScoped<ICommercialApplicationService, CommercialApplicationService>();
         services.AddScoped<IClientRenewalService, ClientRenewalService>();
         services.AddScoped<IHousePlanAskService, HousePlanAskService>();

@@ -136,6 +136,9 @@ public static class NotificationPurposeCatalog
         CommercialNotificationKind.HousePlanMoneySent => NotificationPurpose.ServiceTransactional,
         CommercialNotificationKind.CoachAssigned => NotificationPurpose.ServiceTransactional,
         CommercialNotificationKind.TraineeStaffChanged => NotificationPurpose.ServiceTransactional,
+        CommercialNotificationKind.HousePlanBooked => NotificationPurpose.ServiceTransactional,
+        CommercialNotificationKind.HousePlanAskClosed => NotificationPurpose.ServiceTransactional,
+        CommercialNotificationKind.HousePlanCancelled => NotificationPurpose.ServiceTransactional,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), "An unclassified notification kind cannot be planned."),
     };
 

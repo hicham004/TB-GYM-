@@ -237,6 +237,29 @@ public enum CommercialNotificationKind
     /// their own coach, so CoachAssigned's words would not be true for them. In-app only, like CoachAssigned.
     /// </summary>
     TraineeStaffChanged = 18,
+
+    // The house's plan kinds (SUB-020, trainee plan CX02a): to a self-directed trainee of the house, in TB Gym's words,
+    // service notices like the plan kinds above (NOT-010), so they follow the trainee's own email switch (NOT-009). None
+    // names a tier, a price or a day (NOT-006).
+
+    /// <summary>
+    /// To a self-directed trainee: the house's staff booked a plan from their ask and recorded its payment. Carries the
+    /// enrollment's payload, its aggregate the plan; dropped once the plan is cancelled.
+    /// </summary>
+    HousePlanBooked = 19,
+
+    /// <summary>
+    /// To a self-directed trainee: the house's staff closed their ask for a plan. Carries a
+    /// <see cref="HousePlanAskNotificationPayload"/>, its aggregate the ask; goes only while the ask stays closed. Never
+    /// the closing's reason, which the trainee reads on Membership.
+    /// </summary>
+    HousePlanAskClosed = 20,
+
+    /// <summary>
+    /// To a self-directed trainee: the house's staff cancelled their plan (never a session pack, SES-009, and never when
+    /// the relationship ends). Carries the enrollment's payload; goes only while the plan stays cancelled.
+    /// </summary>
+    HousePlanCancelled = 21,
 }
 
 /// <summary>

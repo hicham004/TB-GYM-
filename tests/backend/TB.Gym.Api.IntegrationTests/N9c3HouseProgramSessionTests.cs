@@ -1004,7 +1004,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var space = await N9c1OpenAsync("n9c3s-revert", withCoach: true);
         var house = space.House;
         using var talia = await N9a1TraineeAsync(house.TenantId, "n9c3s-revert-talia@example.test", "Talia", "Wexford");
-        await N9c1AskAndBookAsync(space, talia);
+        // Pro+ the staff's own way, paid in full, not booked from an ask: a booking tells the trainee in the house's own
+        // notices, and their migration (CX02a1's HousePlanNotices, after this one) refuses the way back once one is queued.
+        await N9c1PaidPlanAsync(house.Owner, talia.ProfileId, space.OfferId, today, N9c1Price);
         var squat = await CreateExerciseAsync(house.Owner, "N9c3S Revert Squat", [], []);
         var version = await PublishProgramAsync(
             house.Owner,

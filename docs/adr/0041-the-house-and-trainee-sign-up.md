@@ -81,8 +81,11 @@ Since N9c5, while a trainee's Max plan grants the house coaches them as a coach'
 the house's plans on each request (`HouseTierReader`, `HouseTierRule.CoachesTheTrainee`), never by clearing the mark,
 which four triggers and the asks keep, so the trainee is their own coach again the day Max stops granting with nothing
 written. Their Health step opens only then (CLI-028). Otherwise nobody is their coach (trainee plan T3): their own
-coach read answers 404, four of the notices a coach would have sent speak as TB Gym (NOT-006), and only their own list of spaces
-marks the house (`isHouse`). Their screens speak as TB Gym from one read of their own profile (T3b), and tell them
+coach read answers 404, the plan, program and note notices a coach would have sent speak as TB Gym (NOT-006; the week
+notices and a session pack's own do not), and only their own list of spaces
+marks the house (`isHouse`). Since trainee plan CX02a the house tells a trainee of its bookings, closed asks and
+cancels (SUB-020) through `PlanNotices`, the one helper the staff's commercial routes, the house's asks and release
+share to queue and withdraw a plan's notices inside the caller's transaction. Their screens speak as TB Gym from one read of their own profile (T3b), and tell them
 that TB Gym's coach can see what they log (decision D6, 15 Nov 2026, against the recommendation that nobody on Free and
 Pro+ could): the house's staff keep the access every coaching space's staff have, and the trainee is told.
 
@@ -151,4 +154,6 @@ adds the two routine tables, a workout's `OwnName` and `SourceRoutineId` and T9b
 forward" once one is, since both are what a person typed. T11a's `OwnExercises` adds the owner's column, its key and
 check, the trainee's name index and the library's name index narrowed to the library's rows; its `Down` restores the
 index across the table and drops the rest while no trainee has added an exercise, and stops with "roll forward" once
-one has, since dropping the owner would put a trainee's private exercise in the library.
+one has, since dropping the owner would put a trainee's private exercise in the library. CX02a's `HousePlanNotices`
+widens the outbox's kinds by the house's three plan notices; its `Down` narrows them back while none is queued and
+stops with "roll forward" once one is.

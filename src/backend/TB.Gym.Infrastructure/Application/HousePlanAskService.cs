@@ -18,12 +18,14 @@ namespace TB.Gym.Infrastructure.Application;
 /// trainee's asks takes the trainee's record's row lock first, so two taps, two staff or a tap and a booking are told
 /// apart one after the other; a Max booking or "I've paid" then takes the house's Max lock, so two of them never both
 /// count the last place as theirs. Asks are closed while the house's Whish number is empty (switched off, 12 Nov 2026).
+/// A booking and a closing tell the trainee in TB Gym's words, in the same transaction (trainee plan CX02a).
 /// </summary>
 internal sealed class HousePlanAskService(
     GymDbContext dbContext,
     IClock clock,
     ICurrentUser currentUser,
     ITenantContext tenantContext,
+    PlanNotices planNotices,
     ILogger<HousePlanAskService> logger)
     : IHousePlanAskService
 {
@@ -511,6 +513,17 @@ internal sealed class HousePlanAskService(
                     userId,
                     today,
                     now));
+
+                // The trainee is told, with the plan's two ending notices (SUB-020, SUB-012), in this transaction: a
+                // lost race rolls them back with the rest, and a replay returned above before any write. Only plain
+                // inserts and a read here, so nothing takes a row lock after the house's Max lock.
+                if (trainee is { IsSelfDirected: true, UserId: { } traineeUserId })
+                {
+                    planNotices.ScheduleBooked(
+                        enrollment,
+                        await planNotices.RecipientAsync(traineeUserId, calendar.TimeZoneId, cancellationToken));
+                }
+
                 await dbContext.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 LogBooked(logger, ask.Id, enrollment.Id, null);
@@ -598,6 +611,20 @@ internal sealed class HousePlanAskService(
                 userId,
                 calendar.Today,
                 clock.UtcNow));
+
+            // The trainee is told in the same transaction, about the ask and never its reason (SUB-020). A second tap of
+            // the same closing answered above, before any write, so the notice is queued once.
+            var trainee = await dbContext.ClientProfiles.AsNoTracking()
+                .Where(item => item.Id == clientProfileId && item.ReleasedAtUtc == null)
+                .Select(item => new { item.UserId, item.IsSelfDirected })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (trainee is { IsSelfDirected: true, UserId: { } traineeUserId })
+            {
+                planNotices.ScheduleAskClosed(
+                    ask,
+                    await planNotices.RecipientAsync(traineeUserId, calendar.TimeZoneId, cancellationToken));
+            }
+
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             LogClosed(logger, ask.Id, null);

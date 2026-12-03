@@ -82,11 +82,16 @@ public sealed class T3TraineeNoticeWordsDomainTests
     [TestMethod]
     public void EveryOtherKindIsSaidAsEverToATrainee()
     {
+        // Trainee plan CX02a added four plan notices in TB Gym's words (A12NoticeWordsDomainTests pins them).
         var reworded = new[]
         {
             CommercialNotificationKind.PaymentRequired,
             CommercialNotificationKind.ProgramAssigned,
             CommercialNotificationKind.CoachWorkoutNote,
+            CommercialNotificationKind.EnrollmentActivated,
+            CommercialNotificationKind.EnrollmentEndingSoon,
+            CommercialNotificationKind.EnrollmentExpired,
+            CommercialNotificationKind.EnrollmentRenewed,
         };
         foreach (var kind in Enum.GetValues<CommercialNotificationKind>().Except(reworded))
         {

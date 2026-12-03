@@ -99,6 +99,136 @@ public sealed class A12NoticeWordsDomainTests
         StringAssert.StartsWith(longest, new string('M', 120) + " left a note on ");
     }
 
+    /// <summary>
+    /// Trainee plan CX02a (SUB-020, NOT-006): the house's three plan notices and the four plan notices a self-directed
+    /// trainee hears in TB Gym's words, each at version 1 under a key of its own, pointing at Membership and naming no
+    /// tier, price, day or person.
+    /// </summary>
+    [TestMethod]
+    public void CX02a1TheHousesPlanNoticesNameNoTierPriceDayOrPerson()
+    {
+        var houseKinds = new (CommercialNotificationKind Kind, NotificationTemplate Words)[]
+        {
+            (CommercialNotificationKind.HousePlanBooked, new NotificationTemplate(
+                "commercial.house-plan-booked", 1, "en",
+                "TB Gym booked your plan", "Your payment is recorded. Open Membership to see the days it runs.")),
+            (CommercialNotificationKind.HousePlanAskClosed, new NotificationTemplate(
+                "commercial.house-plan-ask-closed", 1, "en",
+                "TB Gym closed your ask for a plan", "Open Membership to read why. Nothing you have changes.")),
+            (CommercialNotificationKind.HousePlanCancelled, new NotificationTemplate(
+                "commercial.house-plan-cancelled", 1, "en",
+                "TB Gym cancelled your plan",
+                "Your own workouts keep going, and everything you logged stays yours. Open Membership.")),
+        };
+        var traineeWords = new (CommercialNotificationKind Kind, NotificationTemplate Words)[]
+        {
+            (CommercialNotificationKind.EnrollmentActivated, new NotificationTemplate(
+                "commercial.trainee-enrollment-activated", 1, "en", "Your plan has started", "Open Today to start using it.")),
+            (CommercialNotificationKind.EnrollmentEndingSoon, new NotificationTemplate(
+                "commercial.trainee-enrollment-ending-soon", 1, "en",
+                "Your plan ends soon", "Your own workouts keep going after it. To carry on, open Membership.")),
+            (CommercialNotificationKind.EnrollmentExpired, new NotificationTemplate(
+                "commercial.trainee-enrollment-expired", 1, "en",
+                "Your plan has ended",
+                "Your own workouts keep going, and everything you logged stays yours. To add a plan again, open Membership.")),
+            (CommercialNotificationKind.EnrollmentRenewed, new NotificationTemplate(
+                "commercial.trainee-enrollment-renewed", 1, "en",
+                "TB Gym set up your next plan", "It follows on from this one. Open Membership to see where your plan stands.")),
+        };
+
+        foreach (var (kind, words) in houseKinds)
+        {
+            // TB Gym's words alone, whatever the payload says: the kind has no coach's wording.
+            Assert.IsTrue(NotificationTemplateCatalog.TryResolve(kind, "en", out var template), kind.ToString());
+            Assert.AreEqual(words, template, kind.ToString());
+            Assert.IsTrue(NotificationTemplateCatalog.TryResolveForEnrollment(kind, "ar-LB", false, true, out var flagged));
+            Assert.AreSame(template, flagged, kind.ToString());
+        }
+
+        foreach (var (kind, words) in traineeWords)
+        {
+            Assert.IsTrue(NotificationTemplateCatalog.TryResolveForEnrollment(kind, "en", false, true, out var toTrainee));
+            Assert.AreEqual(words, toTrainee, kind.ToString());
+            // Without the flag, the coach's words every coach's client always read; a session pack keeps its own.
+            Assert.IsTrue(NotificationTemplateCatalog.TryResolveForEnrollment(kind, "en", false, false, out var coach));
+            Assert.IsTrue(NotificationTemplateCatalog.TryResolve(kind, "en", out var asEver));
+            Assert.AreSame(asEver, coach, kind.ToString());
+            Assert.IsTrue(NotificationTemplateCatalog.TryResolveForEnrollment(kind, "en", true, true, out var pack));
+            StringAssert.StartsWith(pack.Key, "commercial.pack-", kind.ToString());
+            Assert.Contains(words, NotificationTemplateCatalog.Published, kind.ToString());
+        }
+
+        string[] forbidden =
+        [
+            "coach", "price", "paid", "$", "USD", "LBP", "amount", "receipt", "invoice", "Whish", "reason",
+            "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "tomorrow", "week", "month",
+            "workspace", "service", "access", "enrollment", "activated", "pass", "My plan",
+        ];
+        foreach (var (kind, words) in houseKinds.Concat(traineeWords))
+        {
+            var said = words.Title + " " + words.Body;
+            Assert.DoesNotContain("{", said, kind.ToString());
+            Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(said, @"\d"), $"{kind} names a number.");
+            // No tier (the owner's Q3 of 2 December 2026): Free, Pro and Max are named on the screens, never here.
+            Assert.IsFalse(
+                System.Text.RegularExpressions.Regex.IsMatch(said, @"\b(Free|Pro\+?|ProPlus|Max)\b"),
+                $"{kind} names a tier: {said}");
+            foreach (var term in forbidden)
+            {
+                Assert.DoesNotContain(term, said, StringComparison.OrdinalIgnoreCase, $"The {kind} notice says '{term}'.");
+            }
+        }
+
+        // Every key is published once, and only the started plan's words send the trainee to Today rather than Membership.
+        var keys = NotificationTemplateCatalog.Published.Select(template => template.Key).ToList();
+        Assert.HasCount(keys.Count, keys.Distinct());
+        foreach (var (kind, words) in houseKinds.Concat(traineeWords).Where(item => item.Kind != CommercialNotificationKind.EnrollmentActivated))
+        {
+            Assert.Contains("Membership", words.Body, kind.ToString());
+        }
+    }
+
+    /// <summary>
+    /// Trainee plan CX02a (NOT-009, NOT-010): every kind has a purpose; the house's three plan kinds are service notices
+    /// like the plan kinds, neither workspace nor training kinds, so email is planned for them from the trainee's own
+    /// switch where the deployment has email, and never otherwise.
+    /// </summary>
+    [TestMethod]
+    public void CX02a1EveryKindHasAPurposeAndTheHousesPlanNoticesMayBeEmailed()
+    {
+        foreach (var kind in Enum.GetValues<CommercialNotificationKind>())
+        {
+            Assert.AreEqual(NotificationPurpose.ServiceTransactional, NotificationPurposeCatalog.For(kind), kind.ToString());
+        }
+
+        foreach (var kind in new[]
+        {
+            CommercialNotificationKind.HousePlanBooked,
+            CommercialNotificationKind.HousePlanAskClosed,
+            CommercialNotificationKind.HousePlanCancelled,
+        })
+        {
+            Assert.IsFalse(NotificationPurposeCatalog.IsWorkspaceKind(kind), kind.ToString());
+            Assert.IsFalse(NotificationPurposeCatalog.IsTrainingKind(kind), kind.ToString());
+            var purpose = NotificationPurposeCatalog.For(kind);
+            Assert.AreEqual(
+                "InApp Email",
+                string.Join(' ', NotificationChannelPlanner.Plan(purpose, new NotificationChannelPlanInputs(true, false, true))
+                    .Select(selection => selection.Channel)),
+                kind.ToString());
+            Assert.AreEqual(
+                "InApp",
+                string.Join(' ', NotificationChannelPlanner.Plan(purpose, new NotificationChannelPlanInputs(false, true, true))
+                    .Select(selection => selection.Channel)),
+                $"{kind}: the switch off.");
+            Assert.AreEqual(
+                "InApp",
+                string.Join(' ', NotificationChannelPlanner.Plan(purpose, new NotificationChannelPlanInputs(true, true, false))
+                    .Select(selection => selection.Channel)),
+                $"{kind}: no email in this deployment.");
+        }
+    }
+
     [TestMethod]
     public void NeitherNameIsReadForTheOthersToken()
     {

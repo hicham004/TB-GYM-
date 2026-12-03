@@ -456,9 +456,11 @@ sees every one, and the Coach those whose record names them (CLI-013), which is 
 Coach joined the house's team (decision 33; the Coach therefore joins before sign-up is opened). The trainee's own
 profile read says so too, so their screens name the coaching space, not a coach, and their own coach read
 (`GET /api/client-profile/me/coach`) answers 404 while Max does not coach them, as it does for a client waiting for a
-coach, so the staff member named on their record is never given to them as their coach (trainee plan T3). Four notices
-reach them in TB Gym's words: a program set up, a staff note on a workout, a plan waiting for payment and the team
-notice (NOT-006). The week notices and the other plan notices still say "your coach" (the plan's section 3).
+coach, so the staff member named on their record is never given to them as their coach (trainee plan T3). These
+notices reach them in TB Gym's words: while nobody coaches them, a program set up, a staff note on a workout, a plan
+waiting for payment or started, and the team notice; whatever their tier, Max included, a plan renewed, ending soon or
+ended, and the house's own plan notices (SUB-020, NOT-006; trainee plan CX02a). Only the week notices and a session
+pack's own notices (SES-009) still say "your coach" (the plan's section 3).
 Their screens take TB Gym's words from that one read (trainee plan T3b; words true for anyone while it is not
 known, never a coach's): they are told "TB Gym's coach can see what you log" on `/train`, on Me and on the photo
 sheets (decision D6: the house's staff may open what a trainee logs), and a note in a program's workout is a note
@@ -613,7 +615,10 @@ outbox jobs; it does not claim email delivery. A dispatcher must re-check state 
 delayed send. Full payment cancels any still-pending payment-required job, and terminal
 outbox items cannot be dispatched again. A plan's ending-soon day is three days before its
 exclusive end, one rule for that notice and for asking to renew (SUB-014), so the notice's
-"ask your coach" always finds the button.
+"ask your coach" always finds the button; a self-directed trainee's words send them to Membership instead (NOT-006).
+Both ending notices are due at 09:00 on the workspace's clock; ending soon is never queued before the plan's first
+day nor once its moment has passed. A plan the house books from an ask queues its booked notice instead of
+payment-required or activation (SUB-020, trainee plan CX02a).
 
 **SUB-013** One-time fixed-duration offers are implemented. The recurring billing-model name
 is reserved, but invoice schedules, automatic charging, retries, dunning, grace periods, and
@@ -739,8 +744,22 @@ the last plan it cannot run beside ends on when that is later (the trainee's oth
 one of its features alone, as the database weighs them; SUB-003: no gap, no overlap), its receipt of the
 exact price in the plan's currency (a mobile-wallet receipt with the staff's optional reference; SUB-007, SUB-008: a
 part books nothing and is refused, as is another currency), and the ask's outcome; plan and receipt carry the
-staff's idempotency key, bound to the ask, the amount, the currency and the reference (SUB-011). The booked plan
-raises no plan notice to the trainee. The staff may instead close an ask with a reason the trainee reads. Asks, their
+staff's idempotency key, bound to the ask, the amount, the currency and the reference (SUB-011). The staff may
+instead close an ask with a reason the trainee reads. Since trainee plan CX02a the trainee is told in-app, in TB Gym's
+words and in the same transaction: a booking queues `HousePlanBooked` now ("TB Gym booked your plan") and the plan's
+ending-soon and ended notices at 09:00 on the house's clock (SUB-012), never "Your plan has started"; a closing queues
+`HousePlanAskClosed` about the ask, nothing of its reason; and the staff's cancel of a self-directed trainee's plan
+(never a session pack) queues `HousePlanCancelled` after the plan's other notices are withdrawn, while a relationship
+ending tells nothing. Each has one key (`house-plan-booked:{enrollmentId}:v1`, `house-plan-ask-closed:{askId}:v1`,
+`enrollment:{id}:cancelled:v1`), so a double tap, a replay or two staff tell once, and a lost race tells nothing (a cancel that loses one is
+answered 409 `concurrency_conflict`, as a stale version is). At
+dispatch each goes only to a trainee still current, linked and unblocked in the house: a booked notice is dropped once
+its plan is cancelled, a cancelled one goes only while the plan stays cancelled, a closed one only while the ask's
+outcome is Closed. A plan of a tier here means Pro+ or Max (Free has no end to tell): its ending-soon notice is
+dropped while another Pro+ or Max plan, active or paused, ends later, and its ended notice when one grants that day
+(active and paid in full); a trainee who left hears nothing more of it. The staff's two ask notices carry the ask's
+id (written only when set, with no new payload version) and are dropped once the ask has an outcome; a row queued
+before it goes out as before. Asks, their
 "money sent" and their outcomes are append-only, an outcome at most one an ask, a booking checked by the database to
 name the trainee's own plan of the option asked for and a receipt of its whole price; the Whish details are erased
 when the account closes (CLI-027). One paid plan of the house at a time: an exclusion constraint keeps a trainee's
@@ -2493,7 +2512,15 @@ TB Gym's team can now see your training and progress."), and three notices have 
 each at version 1: `training.trainee-program-assigned` "TB Gym set up a new program",
 `training.trainee-coach-workout-note` "TB Gym left a note on {workout}" and `commercial.trainee-payment-required` "It
 starts once TB Gym has your payment." (a session pack keeps its own words). A Max trainee and every coach's client keep
-the coach's. The client-removal email (`workspace-notice.client-released`) is at version 2, its last line for everyone
+the coach's. Trainee plan CX02a adds the house's three plan kinds, in TB Gym's words alone, each at version 1 and each
+sending the trainee to Membership in its words (the inbox opens them once CX02b links them): `commercial.house-plan-booked` "TB Gym booked your plan", `commercial.house-plan-ask-closed`
+"TB Gym closed your ask for a plan" and `commercial.house-plan-cancelled` "TB Gym cancelled your plan"; and four
+trainee wordings at version 1: `commercial.trainee-enrollment-activated` "Your plan has started" / "Open Today to start
+using it." to a trainee nobody coaches (Start a plan, or a payment completing a plan; Max keeps the coach's), and to
+every self-directed trainee, Max included, `commercial.trainee-enrollment-renewed` "TB Gym set up your next plan",
+`commercial.trainee-enrollment-ending-soon` "Your plan ends soon" and `commercial.trainee-enrollment-expired` "Your
+plan has ended", which point at Membership; the ending-soon and ended bodies say their own workouts keep going. None
+names a tier, a price or a day. The client-removal email (`workspace-notice.client-released`) is at version 2, its last line for everyone
 "If you think this is a mistake, contact the people who run that coaching space."; the other workspace notice emails
 stay at version 1.
 
@@ -2522,7 +2549,8 @@ notifications scheduled before the decision have no email delivery row and never
 out **still stops work already scheduled**: selection is what creates the row, and the recheck
 before materialization is what refuses to act on it. Because the selection reason, its policy
 version and the purpose are snapshotted, why a delivery exists can be explained later without
-consulting a preference that has since changed.
+consulting a preference that has since changed. The house's three plan notices (SUB-020) are service notices like the
+plan's own: email follows the trainee's own switch with the one generic wording; the staff's ask notices stay in-app.
 
 **NOT-010** Every notification carries an explicit owned purpose — `ServiceTransactional` or
 `Marketing` — decided from its kind by a code-owned catalogue, never inferred from the wording of a

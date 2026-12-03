@@ -422,6 +422,12 @@ internal sealed class NotificationDispatchService(
             return await EvaluateTrainingKindAsync(context, item, delivery, now, cancellationToken);
         }
 
+        // Its aggregate is the house's ask, not a plan.
+        if (item.Kind == CommercialNotificationKind.HousePlanAskClosed)
+        {
+            return await EvaluateHousePlanAskClosedAsync(context, item, delivery, now, cancellationToken);
+        }
+
         if (!TryReadPayload(item.PayloadJson, out var payload) || payload.EnrollmentId != item.AggregateId)
         {
             return Eligibility.Permanent(NotificationFailureCodes.PayloadInvalid);
@@ -430,7 +436,7 @@ internal sealed class NotificationDispatchService(
         var tenant = await context.Tenants
             .AsNoTracking()
             .Where(candidate => candidate.Id == item.TenantId)
-            .Select(candidate => new { candidate.IsActive, candidate.TimeZoneId, candidate.DefaultCulture })
+            .Select(candidate => new { candidate.IsActive, candidate.TimeZoneId, candidate.DefaultCulture, candidate.IsHouse })
             .SingleOrDefaultAsync(cancellationToken);
         if (tenant is null)
         {
@@ -440,6 +446,13 @@ internal sealed class NotificationDispatchService(
         if (!tenant.IsActive)
         {
             return Eligibility.Suppress(NotificationSuppressionCodes.TenantInactive);
+        }
+
+        // The house's own plan kinds tell a trainee of the house and nobody outside it (SUB-020).
+        var houseKind = item.Kind is CommercialNotificationKind.HousePlanBooked or CommercialNotificationKind.HousePlanCancelled;
+        if (houseKind && !tenant.IsHouse)
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.StateChanged);
         }
 
         var recipient = await context.Users
@@ -476,7 +489,7 @@ internal sealed class NotificationDispatchService(
         var client = await context.ClientProfiles
             .AsNoTracking()
             .Where(profile => profile.Id == payload.ClientProfileId)
-            .Select(profile => new { profile.UserId, profile.IsCoachBlocked })
+            .Select(profile => new { profile.UserId, profile.IsCoachBlocked, profile.ReleasedAtUtc })
             .SingleOrDefaultAsync(cancellationToken);
         if (client is null)
         {
@@ -502,6 +515,7 @@ internal sealed class NotificationDispatchService(
                 candidate.Status,
                 candidate.EndDateExclusive,
                 candidate.RenewedFromEnrollmentId,
+                candidate.HouseTier,
                 IsSessionPack = candidate.SessionCountSnapshot != null,
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -510,7 +524,17 @@ internal sealed class NotificationDispatchService(
             return Eligibility.Permanent(NotificationFailureCodes.AggregateMismatch);
         }
 
-        if (enrollment.Status == EnrollmentStatus.Cancelled)
+        // A notice of the house's own kinds, or about a plan of Pro+ or Max, is said only to a trainee still there: one
+        // who left is told nothing more about it (trainee plan CX02a). Leaving withdraws the running plans' notices; this
+        // also stops a cancel told just before leaving, and an ended plan's last word.
+        var tieredPlan = enrollment.HouseTier is HouseTier.ProPlus or HouseTier.Max;
+        if ((houseKind || tieredPlan) && client.ReleasedAtUtc is not null)
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.StateChanged);
+        }
+
+        // Every notice of a cancelled plan is dropped, but the one that says it was cancelled.
+        if (enrollment.Status == EnrollmentStatus.Cancelled && item.Kind != CommercialNotificationKind.HousePlanCancelled)
         {
             return Eligibility.Suppress(NotificationSuppressionCodes.EnrollmentCancelled);
         }
@@ -540,12 +564,21 @@ internal sealed class NotificationDispatchService(
                  await context.SessionLedgerEntries
                      .AsNoTracking()
                      .Where(entry => entry.EnrollmentId == item.AggregateId)
-                     .SumAsync(SessionLedger.SignedCount, cancellationToken) > 0),
+                     .SumAsync(SessionLedger.SignedCount, cancellationToken) > 0) &&
+                (!tieredPlan || !await TieredPlanEndsLaterAsync(
+                    context, enrollment.ClientProfileId, item.AggregateId, enrollment.EndDateExclusive, cancellationToken)),
             CommercialNotificationKind.EnrollmentExpired =>
-                tenantToday >= enrollment.EndDateExclusive,
+                tenantToday >= enrollment.EndDateExclusive &&
+                (!tieredPlan || !await TieredPlanGrantsAsync(
+                    context, enrollment.ClientProfileId, item.AggregateId, enrollment.EndDateExclusive, cancellationToken)),
             CommercialNotificationKind.EnrollmentRenewed =>
                 enrollment.RenewedFromEnrollmentId is not null &&
                 tenantToday < enrollment.EndDateExclusive,
+            // Told while the plan it booked still runs or is to come; a cancelled one was dropped above.
+            CommercialNotificationKind.HousePlanBooked =>
+                tenantToday < enrollment.EndDateExclusive,
+            CommercialNotificationKind.HousePlanCancelled =>
+                enrollment.Status == EnrollmentStatus.Cancelled,
             _ => false,
         };
         if (!stillHolds)
@@ -790,6 +823,14 @@ internal sealed class NotificationDispatchService(
             return Eligibility.Suppress(NotificationSuppressionCodes.StateChanged);
         }
 
+        // Nothing to act on once the ask was booked or closed (trainee plan CX02a's E9). A notice queued before the
+        // payload named its ask goes out as it always did.
+        if (payload.AskId is { } askId &&
+            await context.HousePlanAskOutcomes.AsNoTracking().AnyAsync(outcome => outcome.AskId == askId, cancellationToken))
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.StateChanged);
+        }
+
         if (delivery.Channel != NotificationChannel.InApp)
         {
             return Eligibility.Suppress(NotificationSuppressionCodes.EmailChannelUnavailable);
@@ -799,6 +840,138 @@ internal sealed class NotificationDispatchService(
             ? Eligibility.InApp(NotificationTemplateCatalog.NameClient(template, $"{client.FirstName} {client.LastName}"))
             : Eligibility.Permanent(NotificationFailureCodes.TemplateMissing);
     }
+
+    /// <summary>
+    /// To a self-directed trainee of the house whose ask for a plan the staff closed (SUB-020, trainee plan CX02a), while
+    /// they are still the house's client with that record, unblocked, and the ask stays closed. Its aggregate is the ask.
+    /// In-app, and by email where the trainee turned it on (NOT-009).
+    /// </summary>
+    private async Task<Eligibility> EvaluateHousePlanAskClosedAsync(
+        GymDbContext context,
+        NotificationOutboxItem item,
+        NotificationChannelDelivery delivery,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadWorkspacePayload(item.PayloadJson, out HousePlanAskNotificationPayload? payload) ||
+            payload.ClientProfileId == Guid.Empty ||
+            payload.AskId != item.AggregateId ||
+            payload.SchemaVersion != HousePlanAskNotificationPayload.CurrentSchemaVersion)
+        {
+            return Eligibility.Permanent(NotificationFailureCodes.PayloadInvalid);
+        }
+
+        var audience = await ResolveWorkspaceAudienceAsync(context, item, cancellationToken);
+        if (audience.Refusal is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (!audience.IsHouse)
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.StateChanged);
+        }
+
+        if (audience.RecipientRole != TenantRole.Client)
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.MembershipInactive);
+        }
+
+        // Tenant-filtered, as every read here: another workspace's record or ask is simply not visible.
+        var client = await context.ClientProfiles
+            .AsNoTracking()
+            .Where(profile => profile.Id == payload.ClientProfileId)
+            .Select(profile => new { profile.UserId, profile.IsCoachBlocked, profile.ReleasedAtUtc })
+            .SingleOrDefaultAsync(cancellationToken);
+        var askIsTheirs = await context.HousePlanAsks.AsNoTracking().AnyAsync(
+            ask => ask.Id == payload.AskId && ask.ClientProfileId == payload.ClientProfileId,
+            cancellationToken);
+        if (client is null || !askIsTheirs)
+        {
+            return Eligibility.Permanent(NotificationFailureCodes.AggregateMismatch);
+        }
+
+        if (client.UserId != item.RecipientUserId)
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.RecipientUnlinked);
+        }
+
+        if (client.ReleasedAtUtc is not null)
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.StateChanged);
+        }
+
+        if (client.IsCoachBlocked)
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.RelationshipBlocked);
+        }
+
+        var outcome = await context.HousePlanAskOutcomes.AsNoTracking()
+            .Where(candidate => candidate.AskId == payload.AskId)
+            .Select(candidate => (HousePlanAskOutcomeKind?)candidate.Kind)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (outcome != HousePlanAskOutcomeKind.Closed)
+        {
+            return Eligibility.Suppress(NotificationSuppressionCodes.StateChanged);
+        }
+
+        if (!NotificationQuietHoursPolicy.TryResolveZone(audience.TimeZoneId, out var zone))
+        {
+            return Eligibility.Permanent(NotificationFailureCodes.AggregateMismatch);
+        }
+
+        return delivery.Channel switch
+        {
+            NotificationChannel.InApp => NotificationTemplateCatalog.TryResolve(item.Kind, audience.Culture, out var template)
+                ? Eligibility.InApp(template)
+                : Eligibility.Permanent(NotificationFailureCodes.TemplateMissing),
+            NotificationChannel.Email => await EvaluateEmailAsync(context, item, zone, now, cancellationToken),
+            _ => Eligibility.Permanent(NotificationFailureCodes.AggregateMismatch),
+        };
+    }
+
+    /// <summary>
+    /// Whether another plan of Pro+ or Max of the client ends after this one and still runs or is paused (not cancelled,
+    /// not waiting for its money): then "Your plan ends soon" would not be true of what they have (trainee plan CX02a).
+    /// </summary>
+    private static Task<bool> TieredPlanEndsLaterAsync(
+        GymDbContext context,
+        Guid clientProfileId,
+        Guid enrollmentId,
+        DateOnly endDateExclusive,
+        CancellationToken cancellationToken) =>
+        context.ClientEnrollments.AsNoTracking().AnyAsync(
+            other =>
+                other.ClientProfileId == clientProfileId &&
+                other.Id != enrollmentId &&
+                (other.HouseTier == HouseTier.ProPlus || other.HouseTier == HouseTier.Max) &&
+                (other.Status == EnrollmentStatus.Active || other.Status == EnrollmentStatus.Paused) &&
+                other.EndDateExclusive > endDateExclusive,
+            cancellationToken);
+
+    /// <summary>
+    /// Whether another plan of Pro+ or Max grants the client <paramref name="day"/>, read as the tier read reads a plan
+    /// (SUB-019: active and paid in full, receipts against the price): then their plan has not ended in any way they feel
+    /// (trainee plan CX02a).
+    /// </summary>
+    private static Task<bool> TieredPlanGrantsAsync(
+        GymDbContext context,
+        Guid clientProfileId,
+        Guid enrollmentId,
+        DateOnly day,
+        CancellationToken cancellationToken) =>
+        context.ClientEnrollments.AsNoTracking().AnyAsync(
+            other =>
+                other.ClientProfileId == clientProfileId &&
+                other.Id != enrollmentId &&
+                (other.HouseTier == HouseTier.ProPlus || other.HouseTier == HouseTier.Max) &&
+                other.Status == EnrollmentStatus.Active &&
+                other.StartDate <= day &&
+                day < other.EndDateExclusive &&
+                (context.PaymentRecords
+                    .Where(payment => payment.EnrollmentId == other.Id && payment.Operation == PaymentOperation.Receipt)
+                    .Sum(payment => (decimal?)payment.Amount) ?? 0m) >= other.PriceAmount,
+            cancellationToken);
 
     /// <summary>
     /// To the coach who was assigned the client when they asked to renew (ADR 0029), or the owner while the
@@ -1072,7 +1245,7 @@ internal sealed class NotificationDispatchService(
         var tenant = await context.Tenants
             .AsNoTracking()
             .Where(candidate => candidate.Id == item.TenantId)
-            .Select(candidate => new { candidate.IsActive, candidate.DefaultCulture })
+            .Select(candidate => new { candidate.IsActive, candidate.DefaultCulture, candidate.TimeZoneId, candidate.IsHouse })
             .SingleOrDefaultAsync(cancellationToken);
         if (tenant is null)
         {
@@ -1107,7 +1280,7 @@ internal sealed class NotificationDispatchService(
                 membership.Status == MembershipStatus.Active)
             .Select(membership => (TenantRole?)membership.Role)
             .SingleOrDefaultAsync(cancellationToken);
-        return new WorkspaceAudience(null, tenant.DefaultCulture, recipientRole);
+        return new WorkspaceAudience(null, tenant.DefaultCulture, recipientRole, tenant.TimeZoneId, tenant.IsHouse);
     }
 
     private static Eligibility InAppOnly(NotificationOutboxItem item, NotificationChannelDelivery delivery, string culture)
@@ -1139,7 +1312,12 @@ internal sealed class NotificationDispatchService(
         return payload is not null;
     }
 
-    private sealed record WorkspaceAudience(Eligibility? Refusal, string Culture, TenantRole? RecipientRole)
+    private sealed record WorkspaceAudience(
+        Eligibility? Refusal,
+        string Culture,
+        TenantRole? RecipientRole,
+        string TimeZoneId = "",
+        bool IsHouse = false)
     {
         public static WorkspaceAudience Refused(Eligibility refusal) => new(refusal, string.Empty, null);
     }
