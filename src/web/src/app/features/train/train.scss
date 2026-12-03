@@ -1,4 +1,5 @@
 // TB Gym's own sign-up (notes plan N9a2); the rest comes from features/auth/auth.scss.
+@use '../../../styles/brand' as *;
 
 // The honeypot: off the page for a person, never reached by Tab; a script that fills it is kept nowhere.
 .train-nope {
@@ -17,11 +18,77 @@
   overflow-wrap: anywhere;
 }
 
-// What Free gives (T4): three lines under the lead, a list to a screen reader and no bullets on screen.
-.train-offer {
+// `/train`'s drawn bar (CX06a): the column's width, at most 120px high, scaled by its viewBox.
+.train-bar {
+  block-size: auto;
+  display: block;
+  inline-size: 100%;
+  margin-block-end: var(--space-24);
+  max-block-size: 120px;
+}
+
+.train-bar__shaft {
+  fill: var(--home-ink);
+}
+
+.train-bar__sleeve {
+  fill: var(--home-muted);
+}
+
+// Open collars: drawn, not filled.
+.train-bar__collar {
+  fill: none;
+  stroke: var(--home-ink);
+  stroke-width: 3;
+}
+
+@media (forced-colors: active) {
+  .train-bar__shaft,
+  .train-bar__sleeve {
+    fill: CanvasText;
+  }
+
+  .train-bar__collar {
+    stroke: CanvasText;
+  }
+}
+
+.train-way {
   display: grid;
-  gap: var(--space-8);
-  list-style: none;
+  gap: var(--space-12);
+}
+
+// The one lime pill. Lime alone is 1.15:1 on the page, so a forest edge keeps it at 3:1 and more.
+.train-start {
+  @include pill;
+  @include pill-lime;
+
+  border-color: var(--home-forest);
+  box-sizing: border-box;
+  font-size: 1.05rem;
+  font-weight: var(--font-weight-strong);
+  inline-size: 100%;
+  min-block-size: 56px;
+  padding-block: var(--space-8);
+  text-align: center;
+}
+
+.train-below {
+  border-block-start: 1px solid var(--home-line);
+  display: grid;
+  gap: var(--space-12);
+  margin-block-start: var(--space-48);
+  padding-block-start: var(--space-24);
+}
+
+.train-below > p {
   margin: 0;
-  padding: 0;
+}
+
+.train-arrow {
+  display: inline-block;
+}
+
+.train-arrow:dir(rtl) {
+  transform: scaleX(-1);
 }

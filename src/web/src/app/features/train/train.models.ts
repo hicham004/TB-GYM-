@@ -73,12 +73,15 @@ export function houseMembership(
   return memberships.find((membership) => membership.isHouse === true);
 }
 
-/** "Sign-up is full for this week. It opens again on Monday." */
+/**
+ * "This week’s places are taken. We open more on Monday." (CX06a), on `/train` and on the form; with no day,
+ * the first sentence alone.
+ */
 export function fullSentence(opensAgainOn: string | null, locale: string): string {
   const day = weekdayOf(opensAgainOn, locale);
   return day
-    ? $localize`Sign-up is full for this week. It opens again on ${day}:weekday:.`
-    : $localize`Sign-up is full for this week.`;
+    ? $localize`This week’s places are taken. We open more on ${day}:weekday:.`
+    : $localize`This week’s places are taken.`;
 }
 
 /** The refusal of a second sign-up in one house week, by someone who left and came back. */

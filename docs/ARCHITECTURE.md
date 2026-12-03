@@ -1287,7 +1287,7 @@ demo (phones under Apple's bezel at three widths, coach windows at 2x and 1x; th
 and the hero's two are preloaded from `index.html` on wide screens only. `public/robots.txt` answers
 crawlers as a file, so nginx's fallback no longer hands them the shell for it. Two more build-time
 steps serve the first paint: `scripts/inline-home-styles.mjs` (run by `npm run build` and by the
-`built` Playwright project's build) puts the global stylesheet inside both pre-rendered documents,
+`built` Playwright project's build) puts the global stylesheet inside the pre-rendered documents,
 so the first paint needs the HTML alone (the CSP allows inline styles; the shell keeps its link), and
 marks their module scripts and module preloads `fetchpriority="low"`, because a pre-rendered page is
 complete before the app runs and its words should not wait behind the bundle that only makes it
@@ -1315,6 +1315,17 @@ own 404s pass through), and the app's `**` route is a not-found page, signed out
 frame and signed in inside the person's shell, with a robots `noindex` while it is shown; an address
 without an extension is the app's to answer. `check-prerender.mjs` also fails a sign-in page that lost
 its form, submits before the app is live or names a field.
+
+The trainee fix plan's CX06a adds `/train` as the fourth pre-rendered page (`train/index.html`; the form
+at `/train/sign-up` never is): nginx's map and `location = /train`, `serve-built.mjs` and
+`inline-home-styles.mjs` (inlined stylesheet, scripts at low priority) take it like the others, and a
+signed-in person gets the shell there too. The build-time render asks the API nothing and draws the page
+open, so its words and its plain link to the form arrive with the HTML; once live the page reads
+sign-up's status and settles on it in place. Its head is its own (`train-head.ts`, written by the render
+alone with `Meta.updateTag`, so one tag of each): title, description and `og:*` with
+`/images/og-train.jpg`. `check-prerender.mjs` fails a build whose `/train` lost its heading or its link
+to the form, carries the coaches' preview, names a price or a currency, or whose documents hold a preview
+tag twice; `private-preview.mjs` answers its sign-up read as closed.
 
 Audit A13a (WEB-5, UIQ-7, WEB-4, WEB-14, WEB-15, WEB-13, UIQ-23) keeps the first download under the
 `initial` budget of 520 kB, which is now a build error (510 kB warns; 501.5 kB after A13a, from 579.2).

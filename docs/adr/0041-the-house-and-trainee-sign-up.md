@@ -99,7 +99,9 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   house's library holds an exercise in use, loaded by `house-library` or added by its staff.
 - The public read tells a closed sign-up apart from nothing else to a stranger: not whether a house exists, nor its
   name. Since T1a a signed-in person whose own sign-up waits is told that, and the last house day it is kept
-  (`waitingUntil`), and nothing more.
+  (`waitingUntil`), and nothing more. Since the trainee fix plan's CX06a `/train` is rendered ahead of time and
+  drawn open before the read; the read still tells a stranger nothing while closed, and the page then says only
+  "Sign-up opens soon.", with no house's name, clock or form.
 - A coach's space never reads the house's rows, and database triggers keep the house's rows, and the
   self-directed mark, in the house alone; the mark cannot be cleared while the house holds anyone.
 - N9a2 built the screens on these routes: `/train` and `/train/sign-up` for a visitor or someone signed in,

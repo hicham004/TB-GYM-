@@ -1,6 +1,6 @@
 // Puts the global stylesheet inside the pre-rendered pages (UI plan R6.2b, R6.2f, audit UIQ-13).
 //
-// `ng build` writes the homepage, what changed and sign-in as finished HTML (R6.2a) that links the
+// `ng build` writes the homepage, what changed, sign-in and `/train` as finished HTML (R6.2a, CX06a) that links the
 // global stylesheet, so a browser cannot paint a page before a second request comes back. The
 // homepage is the one page whose first paint is measured against a bar (Lighthouse on a phone), and
 // sign-in is where the installed app starts; their component styles are already inline from the
@@ -34,7 +34,8 @@ const MODULE_PRELOAD = /<link rel="modulepreload" href="([^"]+)">/g;
  *
  * The page's scripts are asked for at low priority too (UI plan R6.2f), unless `lowPriorityScripts`
  * is false: the homepage and what changed are complete before the app runs, so on a slow connection
- * their words and pictures should not wait behind the bundle that only makes them interactive. Sign-in
+ * their words and pictures should not wait behind the bundle that only makes them interactive; so is
+ * `/train` (trainee fix plan CX06a), whose one way in is a plain link that works before the app. Sign-in
  * keeps its scripts at full priority, because its form needs the app to send (audit UIQ-13), and so
  * does the shell, which has nothing to show without them.
  */
@@ -52,17 +53,22 @@ export function inlineHomeStyles(home, read, { lowPriorityScripts = true } = {})
 }
 
 /**
- * The pre-rendered pages, when the build wrote them: the homepage, what changed (UI plan R6.2f) and
- * sign-in (audit UIQ-13).
+ * The pre-rendered pages, when the build wrote them: the homepage, what changed (UI plan R6.2f),
+ * sign-in (audit UIQ-13) and `/train` (trainee fix plan CX06a).
  */
 export const PRERENDERED_DOCUMENTS = [
   'index.html',
   'changelog/index.html',
   'auth/sign-in/index.html',
+  'train/index.html',
 ];
 
 /** The pre-rendered pages whose scripts wait behind their words and pictures (see above). */
-export const LOW_PRIORITY_SCRIPTS = new Set(['index.html', 'changelog/index.html']);
+export const LOW_PRIORITY_SCRIPTS = new Set([
+  'index.html',
+  'changelog/index.html',
+  'train/index.html',
+]);
 
 /** `inlineHomeStyles` for one of PRERENDERED_DOCUMENTS, with that document's script priority. */
 export function inlinePrerenderedDocument(document, page, read) {

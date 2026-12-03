@@ -101,6 +101,49 @@
   text-decoration: none;
 }
 
+// The public pages' rounded button: the homepage's actions, and `/train`'s one way in (trainee fix
+// plan CX06a). Mixins only: this module reaches the global sheet and many component sheets.
+@mixin pill {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.97rem;
+  font-weight: 500;
+  gap: 12px;
+  justify-content: center;
+  min-block-size: 48px;
+  padding: 0 22px;
+  text-decoration: none;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    transform 250ms var(--home-ease);
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+// Lime is a signal: one lime pill per view, every other button forest or a hairline.
+@mixin pill-lime {
+  background: var(--home-lime);
+  color: var(--home-ink);
+
+  &:hover {
+    background: #e5f3ad;
+  }
+}
+
 @mixin brand-mark {
   align-items: center;
   background: var(--home-forest);

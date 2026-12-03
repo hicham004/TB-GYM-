@@ -1,31 +1,45 @@
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   LOCALE_ID,
+  PLATFORM_ID,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { type Params, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth.store';
 import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
 import { AuthFrame } from '../auth/auth-frame';
 import { TrainApi } from './train-api';
+import { writeTrainHead } from './train-head';
 import { fullSentence, houseClock, houseMembership, type TrainSignUp } from './train.models';
 
+/** A visitor's Sign in comes back here, but while sign-up is closed (where it landed before CX06a). */
+const BACK_HERE: Params = { returnUrl: '/train' };
+
 /**
- * `/train` (notes plan N9a2): TB Gym's own coaching, for people with no coach, and where its sign-up
- * stands this week. Open, it says what Free gives (T4) and offers one button to the form; full, it says
- * when it opens again; closed, it says so and nothing about the house. The server decides each
- * (CLI-024); the page only reads it. Full or closed, it offers the website's WhatsApp link when one is
- * set (T4). Search engines are told to leave it out while sign-up is closed (the row's default), and it
- * counts no visit: it reads the website's settings for that link alone and never starts its analytics.
+ * `/train` (notes plan N9a2, trainee fix plan CX06a): TB Gym's own training, for people with no coach.
+ * The build renders it ahead of time for a visitor, with its own preview tags, and reads nothing while
+ * doing so (no browser, no server behind it): a visitor's page, as built and as the browser first draws
+ * it, is the open page with its one way in, so it shows before the app is live and a crawler that may
+ * not fetch `/api/` still finds it. Once live it reads where sign-up stands (CLI-024) and settles: full
+ * or closed changes the pill's place alone, and a read that fails leaves the page as drawn. Someone
+ * signed in gets the app's shell, waits for the read, and signs up with the account they have.
+ * Search engines are told to leave it out while sign-up is closed, and it counts no visit: it reads the
+ * website's settings for the WhatsApp link alone and never starts its analytics.
  */
 @Component({
   selector: 'app-train',
@@ -43,17 +57,30 @@ export class Train {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly pill = viewChild<ElementRef<HTMLElement>>('pill');
+  private readonly notice = viewChild<ElementRef<HTMLElement>>('notice');
   private robots: HTMLMetaElement | null = null;
 
-  protected readonly state = signal<'loading' | 'failed' | 'ready'>('loading');
-  protected readonly reading = signal(false);
+  /** Where sign-up stands; null until the browser has read it. */
   protected readonly signUp = signal<TrainSignUp | null>(null);
-  /** Who at TB Gym can see what a trainee logs (D6), under the offer. */
+  /** The first read failed: a visitor's page stays as drawn, someone signed in is offered Try again. */
+  protected readonly failed = signal(false);
+  protected readonly reading = signal(false);
+  /** The paid plan with TB Gym's programs, from the one source of the tiers' names (Q3). */
+  protected readonly proName = houseTierName('ProPlus');
+  /** Who at TB Gym can see what a trainee logs (D6), under its own heading. */
   protected readonly coachSees = TB_GYM_COACH_SEES;
   /** The website's WhatsApp link, none while no number is set; asked for only while full or closed. */
   protected readonly whatsAppLink = this.website.whatsAppLink;
   /** A session that ended by itself is a visitor's to the server, so the page treats it as one. */
   protected readonly signedIn = computed(() => this.auth.user() !== null && !this.auth.ended());
+  /** The visitor's two Sign in links (the header's and "Already training with us?"); none signed in. */
+  protected readonly signInQuery = computed<Params | null>(() => {
+    if (this.signedIn()) return null;
+    return this.signUp()?.status === 'Closed' ? {} : BACK_HERE;
+  });
   protected readonly full = computed(() =>
     fullSentence(this.signUp()?.opensAgainOn ?? null, this.locale),
   );
@@ -62,8 +89,11 @@ export class Train {
   );
 
   constructor() {
+    writeTrainHead();
     this.destroyRef.onDestroy(() => this.robots?.remove());
-    void this.load();
+    // Once the app is live, never in the build-time render. `afterNextRender` alone skips the render but
+    // not a test that names the server platform, so the platform is asked too.
+    if (isPlatformBrowser(inject(PLATFORM_ID))) afterNextRender(() => void this.load());
   }
 
   protected async load(): Promise<void> {
@@ -71,16 +101,21 @@ export class Train {
     try {
       const signUp = await firstValueFrom(this.api.status());
       if (this.destroyRef.destroyed) return;
+      // A visitor may be on the pill already, drawn before the app was live: full or closed takes its
+      // place, so focus moves to the sentence that did, rather than falling to the page.
+      const pill = this.pill()?.nativeElement;
+      const onPill = pill !== undefined && this.document.activeElement === pill;
       this.signUp.set(signUp);
-      this.state.set('ready');
+      this.failed.set(false);
+      if (onPill && signUp.status !== 'Open') {
+        afterNextRender(() => this.notice()?.nativeElement.focus(), { injector: this.injector });
+      }
       if (signUp.status === 'Closed') this.leaveOutOfSearch();
-      else this.backInSearch();
       if (signUp.status !== 'Open') void this.website.read();
     } catch {
       if (this.destroyRef.destroyed) return;
-      // Kept on screen during a retry: only a first read that fails shows the failure.
-      if (this.signUp() === null) this.state.set('failed');
-      this.leaveOutOfSearch();
+      // No tag either way: the page stays listed, and the form reads the status again.
+      if (this.signUp() === null) this.failed.set(true);
     } finally {
       this.reading.set(false);
     }
@@ -108,11 +143,5 @@ export class Train {
   private leaveOutOfSearch(): void {
     if (this.robots !== null || this.meta.getTag('name="robots"') !== null) return;
     this.robots = this.meta.addTag({ name: 'robots', content: 'noindex' });
-  }
-
-  /** A Try again that finds sign-up open takes back the tag a failed first read added, and only that one. */
-  private backInSearch(): void {
-    this.robots?.remove();
-    this.robots = null;
   }
 }

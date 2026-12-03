@@ -54,10 +54,23 @@ const SIGN_IN = `<!doctype html><html>${HEAD.replace('</head>', REGULAR + '</hea
 ${STATE}
 </body></html>`;
 
+/** `/train`'s head (CX06a): the shared tags, with its own title and picture in place of the coaches'. */
+const TRAIN_HEAD = HEAD.replace('TB Gym: coach both sides of the week', 'Train with TB Gym, free')
+  .replace('/images/og-home.jpg', '/images/og-train.jpg')
+  .replace('<title>TB Gym</title>', '<title>Train with TB Gym, free</title>');
+
+const TRAIN = `<!doctype html><html>${TRAIN_HEAD.replace('</head>', REGULAR + '</head>')}<body><app-root ng-version="22.2.1" ngh="3"><app-train>
+<h1 class="auth-title">Train with TB Gym. <em>Free.</em></h1><p class="auth-lead">Log every workout. Programs come with Pro.</p>
+<a class="train-start" href="/train/sign-up">Create my free account</a><p>TB Gym’s own plans are for people who live in Lebanon.</p></app-train></app-root>
+<script src="main-ABC.js" type="module" fetchpriority="low"></script>
+${STATE}
+</body></html>`;
+
 const BUILD = {
   'index.html': HOME,
   'changelog/index.html': CHANGELOG,
   'auth/sign-in/index.html': SIGN_IN,
+  'train/index.html': TRAIN,
   'index.csr.html': SHELL,
 };
 
@@ -189,6 +202,81 @@ test('rejects a sign-in page that would submit natively before the app is live, 
       ),
     }),
     ['auth/sign-in/index.html has a named field, which a native submit would put in the address.'],
+  );
+});
+
+test('rejects a /train page that is missing, lost its title, its link to the form or its render mark', () => {
+  assert.match(
+    inspect({ ...BUILD, 'train/index.html': null }).join('\n'),
+    /train[\\/]index\.html is missing/,
+  );
+  const findings = inspect({
+    ...BUILD,
+    'train/index.html': TRAIN.replace('<em>Free.</em>', '<em>Today.</em>')
+      .replace('href="/train/sign-up"', 'href="/auth/register"')
+      .replace(' ngh="3"', ''),
+  });
+  assert.deepEqual(findings, [
+    'train/index.html does not hold the title "Train with TB Gym. Free." as its <h1>.',
+    'train/index.html holds no link to the form.',
+    'train/index.html was not rendered by Angular: <app-root> carries no hydration mark.',
+  ]);
+});
+
+test('rejects a /train page that keeps the coaches’ preview or holds a preview tag twice', () => {
+  const coachesHead = TRAIN.replace(
+    'content="Train with TB Gym, free"',
+    'content="TB Gym: coach both sides of the week"',
+  ).replace('/images/og-train.jpg', '/images/og-home.jpg');
+  assert.deepEqual(inspect({ ...BUILD, 'train/index.html': coachesHead }), [
+    "train/index.html keeps the coaches' og:title, not its own.",
+    "train/index.html keeps the coaches' og:image, not its own.",
+  ]);
+  // Added beside the shared one rather than in its place: the first match is its own, the second the coaches'.
+  assert.deepEqual(
+    inspect({
+      ...BUILD,
+      'train/index.html': TRAIN.replace(
+        '</head>',
+        '<meta property="og:title" content="TB Gym: coach both sides of the week"><title>TB Gym</title></head>',
+      ),
+    }),
+    ['train/index.html holds the og:title tag 2 times.', 'train/index.html holds 2 titles.'],
+  );
+  assert.deepEqual(
+    inspect({
+      ...BUILD,
+      'index.html': HOME.replace('</head>', '<meta name="description" content="Again."></head>'),
+    }),
+    ['index.html holds the description tag 2 times.'],
+  );
+});
+
+test('rejects a /train page that names a price or a currency, in its words or its tags', () => {
+  for (const [from, to] of [
+    ['Programs come with Pro.', 'Pro is $15 a month.'],
+    ['Programs come with Pro.', 'Pro costs 15 USD.'],
+    ['Programs come with Pro.', 'See our prices.'],
+    ['content="One place."', 'content="Pro for 1,300,000 LBP."'],
+  ]) {
+    assert.deepEqual(
+      inspect({ ...BUILD, 'train/index.html': TRAIN.replace(from, to) }),
+      ['train/index.html names a price or a currency.'],
+      to,
+    );
+  }
+});
+
+test('rejects a /train page that asks for the homepage’s faces, and a shell that holds its words', () => {
+  assert.equal(
+    inspect({ ...BUILD, 'train/index.html': TRAIN.replace(REGULAR, FACES + REGULAR) }).filter(
+      (line) => line.startsWith('train/index.html asks for'),
+    ).length,
+    2,
+  );
+  assert.match(
+    inspect({ ...BUILD, 'index.csr.html': TRAIN }).join('\n'),
+    /index\.csr\.html holds page text \("Train with TB Gym\."\)/,
   );
 });
 

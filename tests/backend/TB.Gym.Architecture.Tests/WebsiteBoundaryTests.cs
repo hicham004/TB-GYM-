@@ -93,9 +93,10 @@ public sealed partial class WebsiteBoundaryTests
     }
 
     /// <summary>
-    /// The signed-out first load (audit A11b): the three pages the build renders ahead of time reach a visitor
-    /// only, so a page that arrives pre-rendered need not ask who is signed in (UIQ-13, AUTH-12), and a missing
-    /// file answers 404 with the shell, so a crawler is told the address does not exist (AUTH-10).
+    /// The signed-out first load (audit A11b): the four pages the build renders ahead of time (the trainee fix
+    /// plan's CX06a added /train) reach a visitor only, so a page that arrives pre-rendered need not ask who is
+    /// signed in (UIQ-13, AUTH-12), and a missing file answers 404 with the shell, so a crawler is told the
+    /// address does not exist (AUTH-10).
     /// </summary>
     [TestMethod]
     public void NginxGivesThePrerenderedPagesToVisitorsOnlyAndAMissingFileA404()
@@ -111,6 +112,7 @@ public sealed partial class WebsiteBoundaryTests
             ("/", "/index.html"),
             ("/changelog", "/changelog/index.html"),
             ("/auth/sign-in", "/auth/sign-in/index.html"),
+            ("/train", "/train/index.html"),
         })
         {
             StringAssert.Matches(documents, new Regex($@"""visitor {Regex.Escape(address)}""\s+{Regex.Escape(document)};"));

@@ -5148,6 +5148,24 @@ Rows add their lines here: the row, the question, what was built, the other way,
   nothing. Older, seen in this row's live pass: after "Stay" on an ended session, session-expiry's toast ("You were
   signed out. Copy anything you want to keep, then sign in again.", with Sign in) stays over the player's × until
   tapped; its Sign in asks again. Recommendation: the toast below the player's top bar with CX45a's crowding faults.
+- **CX06a · a dark signed-out page (B26's dark part).** The row leaves it out. Built: `/train` stays light on a dark
+  phone, with a cream browser bar, as sign-in and registration do (UIQ-9). The other way: a dark signed-out frame,
+  which reaches the coaches' sign-in and registration too. Recommendation: decide it with the homepage's look (CX06b
+  or later), for every signed-out page at once.
+- **CX06a · "No card…" and Sign in's return in full and closed.** The row puts "No card. No app store. It opens in
+  your browser." under the pill and gives full and closed "the pill's place". Built: the line goes with the pill, so
+  full and closed do not show it; open and full send both Sign in links back to `/train`, closed sends them where
+  sign-in sends anyone, as before. The other way: "No card…" in every state, and `/train` as the return while closed.
+  Recommendation: keep.
+- **CX06a · someone signed in whose read fails.** The row's "the page stays as drawn" is a visitor's, whose page was
+  drawn by the build. Built: someone signed in, who gets the shell, still sees "This page couldn't load." with Try
+  again, and no tag is added. The other way: the open page with "Sign up with this account", which the form then
+  refuses if sign-up is closed. Recommendation: keep.
+- **CX06a · looks the row did not give.** Built: the pill fills the column's width, lime with a forest edge (lime on
+  cream is 1.15:1, the edge carries the 3:1); only a visitor's pill is lime, the signed-in states keep the dark
+  button; the bar's sleeves are the muted green and its collars are outlines; WhatsApp sits right after the state's
+  sentences, before "Already training with us?"; the private preview answers `/train`'s read as closed; the preview
+  picture is 28 kB, against the row's "about 80". The other way for each: say which. Recommendation: keep.
 
 ## 4. Where each finding went
 

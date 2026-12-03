@@ -104,7 +104,12 @@ test('a visitor signs up with six fields, chooses a password on the confirm page
   expect(((await status.json()) as { status: string }).status).toBe('Open');
 
   const email = uniqueEmail('trainee');
-  await page.goto('/train/sign-up');
+  // From the page a visitor meets first (trainee fix plan CX06a): its pill opens the form.
+  await page.goto('/train');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
+  await expect(page.locator('[data-clock]')).toBeVisible();
+  await page.getByRole('link', { name: 'Create my free account' }).click();
+  await expect(page).toHaveURL('/train/sign-up');
   await page.getByLabel('First name').fill('Rana');
   await page.getByLabel('Last name').fill('Live');
   await page.getByLabel('Email').fill(email);

@@ -47,7 +47,9 @@ test('sign-in keeps its scripts at full priority, its form needs the app; its sh
   assert.match(signIn, /<link rel="modulepreload" href="chunk-GHI\.js">/);
   assert.doesNotMatch(signIn, /fetchpriority/);
 
-  for (const document of ['index.html', 'changelog/index.html']) {
+  // `/train` waits too: its one way in is a plain link that works before the app (CX06a).
+  assert.ok(PRERENDERED_DOCUMENTS.includes('train/index.html'));
+  for (const document of ['index.html', 'changelog/index.html', 'train/index.html']) {
     const page = inlinePrerenderedDocument(document, HOME, () => 'body{margin:0}');
     assert.match(page, /<script src="main-DEF\.js" type="module" fetchpriority="low">/, document);
   }

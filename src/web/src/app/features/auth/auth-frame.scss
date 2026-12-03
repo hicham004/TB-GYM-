@@ -28,9 +28,25 @@
 .auth__header {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-16);
   grid-area: header;
+  justify-content: space-between;
   min-block-size: 64px;
   padding-inline: var(--page-padding-mobile);
+}
+
+// `/train`'s Sign in, at the header's inline end (CX06a).
+.auth__sign-in {
+  align-items: center;
+  border-radius: var(--radius-6);
+  color: var(--home-forest);
+  display: inline-flex;
+  font-weight: var(--font-weight-strong);
+  min-block-size: 44px;
+  padding-inline: var(--space-8);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 .auth__brand {
@@ -40,7 +56,8 @@
   min-block-size: 44px;
 }
 
-.auth__brand:focus-visible {
+.auth__brand:focus-visible,
+.auth__sign-in:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-accent);
   outline-offset: var(--focus-separation-gap);
 }

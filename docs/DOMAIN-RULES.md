@@ -389,8 +389,12 @@ proven while the library is empty waits and is let in once an exercise is back. 
 how many exercises are in use and how many documents a person who signs up is asked to accept, and says at none that
 sign-up stays closed (T4b); `GET` on the same address
 tells the public page open, full for the week or closed, and for a closed sign-up nothing of the house; the homepage and
-sign-in draw their one link to `/train` from it once the app has started, only while it is not closed (T4b, D7), and
-the form's date help names the youngest age before anything is sent. It keeps Talk to
+sign-in draw their one link to `/train` from it once the app has started, only while it is not closed (T4b, D7);
+`/train` itself is rendered ahead of time for a visitor (the trainee fix plan's CX06a): the build asks nothing and
+draws it open, with its own title and link preview, naming no house and no price, and once the app is live it settles
+on the read (full: the house's weekday more places open; closed: "Sign-up opens soon." and nothing of the house, left
+out of search; a failed read keeps the page as drawn); and the form's date help names the youngest age before anything
+is sent. It keeps Talk to
 us's guards (WEB-002): antiforgery, a honeypot answered exactly as a sign-up that worked and kept nowhere, and a
 server-signed stamp of its own purpose refused inside three seconds and after a day; and a limit of its own,
 twenty an hour by source address. The age is checked on the house's day before any account is stored (the birthday

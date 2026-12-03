@@ -91,12 +91,13 @@ const WEBSITE_WITH_WHATSAPP = {
 };
 const WHATSAPP_LINK = 'https://wa.me/96170123456';
 
-/** What Free gives, the three lines under the lead while a place is open (T4). */
-const OFFER = [
-  'Exercises to pick from, with a demo where TB Gym has one.',
-  'Log every set, with last time’s numbers beside it.',
-  'Your history and records, kept for you.',
-];
+/** The page's heading and lead (trainee fix plan CX06a), the same for every state. */
+const TRAIN_TITLE = 'Train with TB Gym. Free.';
+const TRAIN_LEAD =
+  'Log every workout with last time’s numbers in front of you. Free, and it stays free. Programs by TB Gym’s coach come with Pro.';
+/** The pill's line, for a visitor while a place is open. */
+const NO_CARD = 'No card. No app store. It opens in your browser.';
+const LEBANON = 'TB Gym’s own plans are for people who live in Lebanon.';
 
 /** The date field's help while sign-up is open from 19 (T4): the age before anything is sent. */
 const BIRTH_HELP = 'Sign-up is open to people aged 19 or older. For example, 27 3 1990.';
@@ -420,7 +421,7 @@ async function bigText(page: Page): Promise<void> {
 const robots = (page: Page) => page.locator('head meta[name="robots"]');
 
 for (const width of [390, 1440]) {
-  test(`/train at ${width}px offers TB Gym’s coaching, says whose clock training days follow, and Create your account opens the form`, async ({
+  test(`/train at ${width}px draws TB Gym’s free training at once, says whose clock training days follow once read, and its pill opens the form`, async ({
     page,
   }) => {
     // A WhatsApp number is set, and still no link: it is for a week with no place to take.
@@ -430,29 +431,51 @@ for (const width of [390, 1440]) {
     const asked = websiteAsked(page);
     await open(page, '/train', width);
 
-    await expect(page).toHaveTitle('Train with TB Gym');
-    await expect(page.locator('.auth-eyebrow')).toHaveText(HOUSE_NAME);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym.');
-    await expect(page.locator('.auth-lead')).toHaveText(
-      'Train on your own, with no coach. Pick exercises, log your workouts and keep your history.',
+    await expect(page).toHaveTitle('Train with TB Gym, free');
+    await expect(page.locator('.auth-eyebrow')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(TRAIN_TITLE);
+    await expect(page.locator('.auth-lead')).toHaveText(TRAIN_LEAD);
+    await expect(page.locator('[data-offer]')).toHaveCount(0);
+    // The drawn bar above the heading, at most 120px high, read by no screen reader.
+    const bar = page.locator('svg.train-bar');
+    await expect(bar).toHaveAttribute('aria-hidden', 'true');
+    const barBox = await bar.boundingBox();
+    expect(barBox?.height).toBeGreaterThan(0);
+    expect(barBox?.height).toBeLessThanOrEqual(120);
+    expect((barBox?.y ?? 0) + (barBox?.height ?? 0)).toBeLessThanOrEqual(
+      (await page.getByRole('heading', { level: 1 }).boundingBox())?.y ?? 0,
     );
-    // What Free gives (T4), then who at TB Gym sees what a trainee logs (D6), on its own line.
-    await expect(page.locator('.auth-lead + .auth-stack > [data-offer]:first-child li')).toHaveText(
-      OFFER,
-    );
-    await expect(page.locator('[data-offer] + [data-who-sees]')).toHaveText(
+    // The one lime pill: 56px high, a plain link to the form.
+    const pill = page.getByRole('link', { name: 'Create my free account' });
+    await expect(pill).toHaveAttribute('href', '/train/sign-up');
+    expect((await pill.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+    await expect(page.getByText(NO_CARD)).toBeVisible();
+    // Who sees what, Lebanon and the coaches' way below, then the clock once the status is read.
+    await expect(page.locator('.train-below h2')).toHaveText('Who sees what');
+    await expect(page.locator('.train-below h2 + [data-who-sees]')).toHaveText(
       'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
     );
-    // The clock and its line for a device abroad come last.
-    await expect(page.locator('[data-status="Open"] > .auth-notes:last-child > p')).toHaveText([
-      'Creating an account is free.',
+    await expect(page.locator('[data-who-sees] + [data-lebanon]')).toHaveText(LEBANON);
+    await expect(page.locator('[data-lebanon] + [data-coaches] a')).toHaveAttribute('href', '/');
+    await expect(page.locator('.train-below > .auth-notes:last-child > p')).toHaveText([
       'Training days follow Beirut time.',
       abroadLine(),
     ]);
-    await expect(page.getByText('Creating an account is free.')).toBeVisible();
+    await expect(page.getByText('Creating an account is free.')).toHaveCount(0);
     await expect(page.locator('[data-whatsapp]')).toHaveCount(0);
     expect(asked).toEqual([]);
-    expect(await target(page.getByRole('link', { name: 'Sign in' }))).toEqual({
+    // Sign in twice, the header's and "Already training with us?", both coming back here.
+    const signIns = page.getByRole('link', { name: 'Sign in', exact: true });
+    await expect(signIns).toHaveCount(2);
+    expect(
+      await target(page.locator('.auth__header').getByRole('link', { name: 'Sign in' })),
+    ).toEqual({
+      path: '/auth/sign-in',
+      returnUrl: '/train',
+    });
+    expect(
+      await target(page.locator('.auth-stack .auth-alt').getByRole('link', { name: 'Sign in' })),
+    ).toEqual({
       path: '/auth/sign-in',
       returnUrl: '/train',
     });
@@ -461,7 +484,7 @@ for (const width of [390, 1440]) {
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath(`train-open-${width}.png`) });
 
-    await page.getByRole('link', { name: 'Create your account' }).click();
+    await pill.click();
     await expect(page).toHaveURL('/train/sign-up');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
     // One title for a visitor and for someone signed in, who creates no account.
@@ -486,7 +509,7 @@ for (const width of [390, 1440]) {
     expect(record.sent).toEqual([]);
   });
 
-  test(`/train at ${width}px says when a full week opens again, on the house’s weekday, and offers a visitor Sign in; while closed it names no house; neither offers a button`, async ({
+  test(`/train at ${width}px says when a full week gets more places, on the house’s weekday, in the pill’s place; closed, that sign-up opens soon, naming no house`, async ({
     page,
   }) => {
     let status: object = FULL;
@@ -496,29 +519,31 @@ for (const width of [390, 1440]) {
     const asked = websiteAsked(page);
     await open(page, '/train', width);
 
-    await expect(page.locator('.auth-eyebrow')).toHaveText(HOUSE_NAME);
     await expect(page.locator('[data-full]')).toHaveText(
-      'Sign-up is full for this week. It opens again on Saturday.',
+      'This week’s places are taken. We open more on Saturday.',
     );
     await expect(page.locator('[data-clock]')).toHaveText('Training days follow Beirut time.');
-    await expect(page.locator('[data-offer]')).toHaveCount(0);
-    // Write to us on WhatsApp, last, after the clock (T4); the page counts no visit.
-    const fullWhatsApp = page.locator('[data-status="Full"] > [data-whatsapp]:last-child a');
+    // The words above stay; the pill and its line go.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(TRAIN_TITLE);
+    await expect(page.locator('.auth-lead')).toHaveText(TRAIN_LEAD);
+    await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
+    await expect(page.getByText(NO_CARD)).toHaveCount(0);
+    await expect(page.locator('[data-who-sees]')).toBeVisible();
+    // Write to us on WhatsApp after the sentence (T4); the page counts no visit.
+    const fullWhatsApp = page.locator('[data-full] + [data-whatsapp] a');
     await expect(fullWhatsApp).toHaveText('Write to us on WhatsApp');
     await expect(fullWhatsApp).toHaveAttribute('href', WHATSAPP_LINK);
     await expect(fullWhatsApp).toHaveAttribute('target', '_blank');
     await expect(fullWhatsApp).toHaveAttribute('rel', 'noopener');
     expect(asked).toEqual(['/api/website/settings']);
     await expect(page.locator('script[data-analytics]')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Create your account' })).toHaveCount(0);
     await expect(page.locator('.auth-submit')).toHaveCount(0);
     expect(
       await target(
         page.locator('[data-status="Full"] .auth-alt').getByRole('link', { name: 'Sign in' }),
       ),
     ).toEqual({ path: '/auth/sign-in', returnUrl: '/train' });
-    await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(1);
-    await expect(page.getByText('Creating an account is free.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(2);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath(`train-full-${width}.png`) });
@@ -526,22 +551,28 @@ for (const width of [390, 1440]) {
     status = CLOSED;
     await page.reload();
     await ready(page);
-    const closed = page.locator('[data-closed]');
-    await expect(closed.locator('.auth-message')).toHaveText('Sign-up is closed right now.');
-    await expect(closed).toContainText(
+    const closed = page.locator('[data-status="Closed"]');
+    await expect(closed.locator('[data-closed]')).toHaveText('Sign-up opens soon.');
+    await expect(closed.locator('[data-closed] + .auth-muted')).toHaveText(
       'If a coach invited you, open the link in their email instead.',
     );
-    await expect(page.locator('.auth-eyebrow')).toHaveText('TB Gym');
     await expect(page.locator('main')).not.toContainText(HOUSE_NAME);
-    await expect(page.locator('.auth-lead')).toHaveCount(0);
-    await expect(page.locator('[data-who-sees]')).toHaveCount(0);
+    // The words above and below stay; no clock, since a closed read names no house.
+    await expect(page.locator('.auth-lead')).toHaveText(TRAIN_LEAD);
+    await expect(page.locator('[data-who-sees]')).toBeVisible();
+    await expect(page.locator('[data-lebanon]')).toHaveText(LEBANON);
     await expect(page.locator('[data-clock]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
     await expect(page.locator('.auth-submit')).toHaveCount(0);
+    // Closed, Sign in goes where sign-in sends anyone, as before.
     expect(await target(closed.getByRole('link', { name: 'Sign in' }))).toEqual({
       path: '/auth/sign-in',
       returnUrl: null,
     });
-    const closedWhatsApp = closed.locator(':scope > [data-whatsapp]:last-child a');
+    expect(
+      await target(page.locator('.auth__header').getByRole('link', { name: 'Sign in' })),
+    ).toEqual({ path: '/auth/sign-in', returnUrl: null });
+    const closedWhatsApp = closed.locator('.auth-muted + [data-whatsapp] a');
     await expect(closedWhatsApp).toHaveText('Write to us on WhatsApp');
     await expect(closedWhatsApp).toHaveAttribute('href', WHATSAPP_LINK);
     await expect(closedWhatsApp).toHaveAttribute('target', '_blank');
@@ -573,8 +604,9 @@ for (const width of [390, 1440]) {
       'href',
       '/train/sign-up',
     );
-    await expect(page.getByRole('link', { name: 'Create your account' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
     await expect(page.locator('.auth-alt')).toHaveCount(0);
+    await expect(page.getByText(NO_CARD)).toHaveCount(0);
     await expect(page.getByText('Creating an account is free.')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
@@ -584,7 +616,7 @@ for (const width of [390, 1440]) {
     await page.reload();
     await ready(page);
     await expect(page.locator('[data-full]')).toHaveText(
-      'Sign-up is full for this week. It opens again on Saturday.',
+      'This week’s places are taken. We open more on Saturday.',
     );
     await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
     await expect(page.locator('.auth-submit')).toHaveCount(0);
@@ -608,7 +640,7 @@ for (const width of [390, 1440]) {
     await page.reload();
     await ready(page);
     await expect(page.locator('[data-full]')).toHaveText(
-      'Sign-up is full for this week. It opens again on Saturday.',
+      'This week’s places are taken. We open more on Saturday.',
     );
     await expect(page.locator('[data-waiting]')).toHaveText(
       'Your email is confirmed and your sign-up is waiting for a place. TB Gym lets you in as soon as a place opens, and emails you.',
@@ -744,7 +776,7 @@ test.describe('a refused sign-up', () => {
       what: 'closes',
       refusal: { code: 'trainee_sign_up_closed', message: 'Sign-up is not open right now.' },
       state: '[data-closed]',
-      words: 'Sign-up is closed right now.',
+      words: 'Sign-up opens soon.',
       eyebrow: 'TB Gym',
     },
     {
@@ -755,7 +787,7 @@ test.describe('a refused sign-up', () => {
         opensAgainOn: '2026-11-15',
       },
       state: '[data-full]',
-      words: 'Sign-up is full for this week. It opens again on Sunday.',
+      words: 'This week’s places are taken. We open more on Sunday.',
       eyebrow: HOUSE_NAME,
     },
   ]) {
@@ -864,15 +896,17 @@ test('search engines are told to leave /train out while sign-up is closed, never
   await expect(robots(page)).toHaveAttribute('content', 'noindex');
 
   // The tag leaves with the page that added it.
-  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.locator('[data-closed] ~ .auth-alt').getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL('/auth/sign-in');
   await expect(robots(page)).toHaveCount(0);
 
   status = openStatus();
   await open(page, '/train');
-  await expect(page.getByRole('link', { name: 'Create your account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create my free account' })).toBeVisible();
+  // The pill is drawn before the read: the Open answer first, then no tag.
+  await expect(page.locator('[data-status="Open"]')).toBeVisible();
   await expect(robots(page)).toHaveCount(0);
-  await page.getByRole('link', { name: 'Create your account' }).click();
+  await page.getByRole('link', { name: 'Create my free account' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
   await expect(robots(page)).toHaveCount(1);
   await expect(robots(page)).toHaveAttribute('content', 'noindex');
@@ -1089,15 +1123,17 @@ test.describe('the emailed link, refused', () => {
   });
 });
 
-test('at 200% text on a phone /train and its form reflow, open, full, closed, refused by the form and sent', async ({
+test('at 200% text on a 360px phone /train and its form reflow, open, full, closed, refused by the form and sent', async ({
   page,
 }) => {
   let status: object = openStatus();
   await asVisitor(page, () => status);
-  await open(page, '/train');
+  await open(page, '/train', 360);
   await bigText(page);
-  await expect(page.getByRole('link', { name: 'Create your account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create my free account' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
+  await expectNoOverlappingWords(page);
+  await page.screenshot({ path: test.info().outputPath('train-open-200-360.png'), fullPage: true });
 
   for (const next of [FULL, CLOSED]) {
     status = next;
@@ -1106,10 +1142,11 @@ test('at 200% text on a phone /train and its form reflow, open, full, closed, re
     await bigText(page);
     await expect(page.locator(next === FULL ? '[data-full]' : '[data-closed]')).toBeVisible();
     await expectNoHorizontalOverflow(page);
+    await expectNoOverlappingWords(page);
   }
 
   status = openStatus();
-  await open(page, '/train/sign-up');
+  await open(page, '/train/sign-up', 360);
   await bigText(page);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.locator('#train-summary')).toContainText("Your account can't be created yet:");
@@ -1123,6 +1160,127 @@ test('at 200% text on a phone /train and its form reflow, open, full, closed, re
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+/**
+ * No two of the page's lines of words cross (trainee fix plan CX06a): each paragraph, heading and link
+ * of the column against every other one that is not inside it.
+ */
+async function expectNoOverlappingWords(page: Page): Promise<void> {
+  const crossings = await page.evaluate(() => {
+    const boxes = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.auth__header a, .auth__content :is(h1, h2, p, a)',
+      ),
+    ]
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => ({ element, box: element.getBoundingClientRect() }));
+    const found: string[] = [];
+    for (const [index, a] of boxes.entries()) {
+      for (const b of boxes.slice(index + 1)) {
+        if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+        const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+        const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+        if (across > 1 && down > 1) {
+          found.push(`${a.element.textContent?.trim()} / ${b.element.textContent?.trim()}`);
+        }
+      }
+    }
+    return found;
+  });
+  expect(crossings).toEqual([]);
+}
+
+/** WCAG's contrast ratio of two computed `rgb(...)` colours. */
+function contrast(first: string, second: string): number {
+  const luminance = (colour: string): number => {
+    const [r, g, b] = (colour.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map((part) => {
+      const channel = Number(part) / 255;
+      return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** The pill's edge and the page behind it: lime on cream is too pale alone, so the edge carries 3:1. */
+async function pillAgainstPage(
+  pill: Locator,
+): Promise<{ edge: string; page: string; width: number }> {
+  return pill.evaluate((element) => {
+    let behind = element.parentElement;
+    while (behind && getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)') {
+      behind = behind.parentElement;
+    }
+    const style = getComputedStyle(element);
+    return {
+      edge: style.borderTopColor,
+      page: behind ? getComputedStyle(behind).backgroundColor : 'rgb(255, 255, 255)',
+      width: parseFloat(style.borderTopWidth),
+    };
+  });
+}
+
+test('/train on a 320px phone keeps its first screen inside the phone, its pill 56px with an edge of 3:1, and the keyboard meets the page in reading order', async ({
+  page,
+}) => {
+  await asVisitor(page);
+  await open(page, '/train', 320);
+  const pill = page.getByRole('link', { name: 'Create my free account' });
+  await expect(pill).toBeVisible();
+  expect((await pill.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  const against = await pillAgainstPage(pill);
+  expect(against.width).toBeGreaterThanOrEqual(1);
+  expect(contrast(against.edge, against.page)).toBeGreaterThanOrEqual(3);
+  await expectNoHorizontalOverflow(page);
+  await expectNoOverlappingWords(page);
+  await expectAccessible(page);
+  await page.screenshot({ path: test.info().outputPath('train-open-320.png'), fullPage: true });
+
+  // Arrival starts at the page's heading, as on sign-in; back to TB Gym, then the keyboard meets TB Gym,
+  // the header's Sign in, the pill and the other Sign in (a signed-out page has no skip link).
+  await expect(page.locator('main h1')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  for (const [index, link] of [
+    page.locator('.auth__brand'),
+    page.locator('.auth__header').getByRole('link', { name: 'Sign in' }),
+    pill,
+    page.locator('.auth-stack .auth-alt').getByRole('link', { name: 'Sign in' }),
+  ].entries()) {
+    if (index > 0) await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+  }
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/auth/sign-in?returnUrl=%2Ftrain');
+});
+
+test('/train on a dark phone keeps its light page, its ink bar and a light browser bar', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await asVisitor(page);
+  await open(page, '/train', 390);
+  await expect(page.locator('main')).toHaveAttribute('data-mode', 'light');
+  await expect(page.locator('meta[name="theme-color"][media*="dark"]')).toHaveAttribute(
+    'content',
+    '#f5f3ea',
+  );
+  // The shaft is drawn in the heading's ink, dark on the cream page.
+  const shaft = await page
+    .locator('.train-bar__shaft')
+    .evaluate((element) => getComputedStyle(element).fill);
+  expect(shaft).toBe('rgb(24, 45, 39)');
+  const against = await pillAgainstPage(page.getByRole('link', { name: 'Create my free account' }));
+  expect(against.page).toBe('rgb(245, 243, 234)');
+  expect(contrast(against.edge, against.page)).toBeGreaterThanOrEqual(3);
+  await expectNoHorizontalOverflow(page);
+  await expectAccessible(page);
+  await page.screenshot({
+    path: test.info().outputPath('train-open-dark-390.png'),
+    fullPage: true,
+  });
 });
 
 /** Today's waiting screen in the given state: its words, and the tap or the clock line it carries. */

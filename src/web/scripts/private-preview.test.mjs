@@ -85,7 +85,20 @@ test('answers what a signed-out visitor’s page asks for, and leaves the rest t
   assert.equal(ask('/api/website/settings'), true);
   assert.deepEqual(answers[3].body, { whatsAppNumber: null, analytics: { script: null } });
   assert.equal(ask('/api/website/contact-form'), false);
-  assert.equal(answers.length, 4);
+  // With no API nobody can sign up: `/train` and its form read sign-up closed (CX06a); a POST is not answered.
+  assert.equal(ask('/api/auth/register/trainee'), true);
+  assert.equal(answers[5].body.status, 'Closed');
+  assert.equal(answers[5].body.workspaceName, null);
+  assert.equal(
+    answerAsVisitor(
+      new URL('/api/auth/register/trainee', 'http://127.0.0.1'),
+      response,
+      {},
+      'POST',
+    ),
+    false,
+  );
+  assert.equal(answers.length, 6);
 });
 
 test('drops the preload of the coach’s window, which the private hero does not draw, and nothing else', () => {

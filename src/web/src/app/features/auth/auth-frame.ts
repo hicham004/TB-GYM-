@@ -7,7 +7,7 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { type Params, RouterLink } from '@angular/router';
 import { BrowserBar } from '../../core/theme/browser-bar';
 
 /**
@@ -24,6 +24,7 @@ import { BrowserBar } from '../../core/theme/browser-bar';
  * sign-up at `/train`): the app's own shell is already on screen, so the frame drops its wordmark and
  * photo and keeps just the column. `forTrainees` (TB Gym's own sign-up) keeps the photo and its line but drops
  * the summary written for coaches, which names meals, check-ins and messages a trainee on Free does not get.
+ * `signIn` (`/train` alone, trainee fix plan CX06a) adds Sign in at the header's inline end, with its query.
  */
 @Component({
   selector: 'app-auth-frame',
@@ -38,6 +39,11 @@ import { BrowserBar } from '../../core/theme/browser-bar';
             >
             <span i18n>TB Gym</span>
           </a>
+          @if (signIn(); as query) {
+            <a class="auth__sign-in" routerLink="/auth/sign-in" [queryParams]="query" i18n
+              >Sign in</a
+            >
+          }
         </header>
       }
       <div class="auth__content"><ng-content /></div>
@@ -63,6 +69,8 @@ export class AuthFrame {
   readonly wide = input(false, { transform: booleanAttribute });
   readonly embedded = input(false, { transform: booleanAttribute });
   readonly forTrainees = input(false, { transform: booleanAttribute });
+  /** Sign in at the header's inline end, with these query parameters; none while null. */
+  readonly signIn = input<Params | null>(null);
 
   constructor() {
     // The page is always light, so the browser's bar is too, whatever the device's scheme (UIQ-9);

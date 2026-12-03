@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser, TenantMembership } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
@@ -53,12 +54,25 @@ const HOUSE = membership('space-house', 'Juniper Yard', true);
 /** The wa.me link the website's settings give for a WhatsApp number that is set. */
 const WHATSAPP = 'https://wa.me/96170123456';
 
+/** The page's words (trainee fix plan CX06a), as a visitor reads them. */
+const TITLE = 'Train with TB Gym. Free.';
+const LEAD =
+  'Log every workout with last time’s numbers in front of you. Free, and it stays free. Programs by TB Gym’s coach come with Pro.';
+const NO_CARD = 'No card. No app store. It opens in your browser.';
+const LEBANON = 'TB Gym’s own plans are for people who live in Lebanon.';
+const COACHES = 'Coach other people? TB Gym is built for coaches too.';
+const SIGN_IN_HERE = '/auth/sign-in?returnUrl=%2Ftrain';
+
+/** A price or a currency: the page names neither (prices wait for a public read, CX24). */
+const PRICE_OR_CURRENCY = /[$€£]|\b(?:USD|LBP|prices?)\b/i;
+
 /**
  * The page as someone opens it: the status read answers `answer` (each read, unless a function says
  * otherwise), `user` is who is signed in, and the device's clock is `device` (the house's own unless said).
  * `memberships` are the person's spaces as the page finds them, `selected` the one chosen, and `after`
  * what reading them again gives. `whatsApp` is the link the website's settings give once read, and `held`
- * the one the shared store already holds on arrival (as after the homepage read it).
+ * the one the shared store already holds on arrival (as after the homepage read it). `platform` 'server'
+ * is the build-time render.
  */
 async function render(
   answer: TrainSignUp | (() => Observable<TrainSignUp>) = OPEN,
@@ -71,6 +85,7 @@ async function render(
     after?: TenantMembership[] | 'fails';
     whatsApp?: string | null;
     held?: string | null;
+    platform?: 'browser' | 'server';
   } = {},
 ) {
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
@@ -111,6 +126,7 @@ async function render(
       { provide: TenantStore, useValue: tenants },
       { provide: WebsiteAnalytics, useValue: analytics },
       { provide: WebsiteSettingsStore, useValue: settings },
+      ...(visit.platform === 'server' ? [{ provide: PLATFORM_ID, useValue: 'server' }] : []),
     ],
   }).compileComponents();
 
@@ -130,15 +146,39 @@ async function render(
 const textOf = (element: Element | null | undefined) =>
   (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-/** The page's own links, each by its words and where it leads; the frame's wordmark is not one. */
+/** The page's own links, each by its words and where it leads; the frame's header is not the page's. */
 const links = (host: HTMLElement) =>
   Array.from(host.querySelectorAll('.auth__content a')).map((link) => [
     textOf(link),
     link.getAttribute('href'),
   ]);
 
+/** The frame's header links: the wordmark, and Sign in on a visitor's `/train`. */
+const headerLinks = (host: HTMLElement) =>
+  Array.from(host.querySelectorAll('.auth__header a')).map((link) => [
+    textOf(link),
+    link.getAttribute('href'),
+  ]);
+
 /** The robots tags in the document, which say whether search engines may list the page. */
 const robots = () => Array.from(document.head.querySelectorAll('meta[name="robots"]'));
+
+/** The description and preview tags in the document, as `index.html` and the render leave them. */
+const PREVIEW = [
+  'name="description"',
+  'property="og:title"',
+  'property="og:description"',
+  'property="og:image"',
+  'property="og:image:width"',
+  'property="og:image:height"',
+  'property="og:image:alt"',
+];
+const previewTags = () =>
+  PREVIEW.map((selector) =>
+    Array.from(document.head.querySelectorAll(`meta[${selector}]`)).map((tag) =>
+      tag.getAttribute('content'),
+    ),
+  );
 
 /** A click on a link as the browser sends it: a plain left click unless `init` says otherwise. */
 const click = (init: MouseEventInit = {}) =>
@@ -153,6 +193,13 @@ function openToday(host: HTMLElement): HTMLAnchorElement {
   return found;
 }
 
+/** What the pill's place holds, line by line: the pill and its line, or the state's sentence. */
+function pillPlace(host: HTMLElement): string[] {
+  const way = host.querySelector('.train-way');
+  if (way) return Array.from(way.children).map((line) => textOf(line));
+  return [textOf(host.querySelector('[data-full], [data-closed]'))];
+}
+
 describe('Train', () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
 
@@ -161,112 +208,436 @@ describe('Train', () => {
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
     for (const tag of robots()) tag.remove();
-  });
-
-  it('while sign-up is closed, says so and names no house, with sign-in for a visitor', async () => {
-    // Even an answer that named the house would not be repeated while closed.
-    const { host } = await render({ ...CLOSED_SIGN_UP, workspaceName: 'Juniper Yard' });
-
-    expect(textOf(host.querySelector('.auth-eyebrow'))).toBe('TB Gym');
-    expect(textOf(host.querySelector('h1'))).toBe('Train with TB Gym.');
-    const closed = query(host, '[data-closed]');
-    expect(textOf(closed.querySelector('.auth-message'))).toBe('Sign-up is closed right now.');
-    expect(closed.textContent).toContain(
-      'If a coach invited you, open the link in their email instead.',
-    );
-    // The flex gap sets the two apart on screen.
-    expect(textOf(closed.querySelector('.auth-alt span'))).toBe('Already have an account?');
-    expect(links(host)).toEqual([['Sign in', '/auth/sign-in']]);
-    expect(host.textContent).not.toContain('Juniper Yard');
-    expect(host.textContent).not.toContain('Creating an account is free.');
-    expect(host.querySelector('[data-clock]')).toBeNull();
-    // Nothing about the house while closed, nor who at TB Gym sees what is logged.
-    expect(host.querySelector('[data-who-sees]')).toBeNull();
-  });
-
-  it('while closed, offers someone signed in nothing to sign into, inside the app’s shell', async () => {
-    const { host } = await render(CLOSED_SIGN_UP, { user: MEMBER });
-
-    expect(textOf(query(host, '[data-closed] .auth-message'))).toBe('Sign-up is closed right now.');
-    expect(links(host)).toEqual([]);
-    expect(host.querySelector('.auth--embedded')).not.toBeNull();
-    expect(host.querySelector('.auth__header')).toBeNull();
-  });
-
-  it('while open, offers a visitor the form and a sign-in that comes back here, under the house’s name and clock', async () => {
-    const { host } = await render(OPEN);
-
-    expect(textOf(host.querySelector('.auth-eyebrow'))).toBe('Juniper Yard');
-    expect(textOf(host.querySelector('h1'))).toBe('Train with TB Gym.');
-    expect(textOf(host.querySelector('.auth-lead'))).toBe(
-      'Train on your own, with no coach. Pick exercises, log your workouts and keep your history.',
-    );
-    expect(query(host, '[data-status]').getAttribute('data-status')).toBe('Open');
-    // Who at TB Gym sees what a trainee logs (D6): its own line, the first under the offer.
-    const sees = query(host, '[data-who-sees]');
-    expect(textOf(sees)).toBe(TB_GYM_COACH_SEES);
-    expect(textOf(sees)).toBe(
-      'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
-    );
-    expect(sees.closest('.auth-lead')).toBeNull();
-    // What Free gives comes first, then who sees it (T4).
-    const offer = query(host, '[data-status]').firstElementChild;
-    expect(offer?.matches('ul[data-offer]')).toBe(true);
-    expect(offer?.nextElementSibling).toBe(sees);
-    expect(links(host)).toEqual([
-      ['Create your account', '/train/sign-up'],
-      ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain'],
-    ]);
-    expect(textOf(host.querySelector('[data-clock]'))).toBe('Training days follow Beirut time.');
-    expect(host.querySelector('[data-abroad]')).toBeNull();
-    expect(host.textContent).toContain('Creating an account is free.');
-    // A visitor's page: the signed-out frame with its wordmark.
-    expect(host.querySelector('.auth__header')).not.toBeNull();
-    expect(host.querySelector('.auth--embedded')).toBeNull();
-  });
-
-  it('tells a device on another clock the hour a new training day starts on it', async () => {
-    const { host } = await render(OPEN, { device: 'UTC' });
-
-    expect(textOf(host.querySelector('[data-clock]'))).toBe('Training days follow Beirut time.');
-    // Angular's en-US time puts a narrow no-break space before PM.
-    expect(query(host, '[data-abroad]').textContent?.trim()).toBe(
-      'On your device’s clock, a new training day starts at 10:00 PM.',
-    );
-  });
-
-  it('offers someone signed in the sign-up with the account they have, and no sign-in', async () => {
-    const { host } = await render(OPEN, { user: MEMBER });
-
-    expect(links(host)).toEqual([['Sign up with this account', '/train/sign-up']]);
-    expect(host.textContent).not.toContain('Create your account');
-    // They create no account: the line is a visitor's alone.
-    expect(host.textContent).not.toContain('Creating an account is free.');
-    expect(host.querySelector('.auth--embedded')).not.toBeNull();
-  });
-
-  it('treats a session that ended by itself as a visitor, as the server does', async () => {
-    const { host } = await render(OPEN, { user: MEMBER, ended: true });
-
-    expect(links(host)).toEqual([
-      ['Create your account', '/train/sign-up'],
-      ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain'],
-    ]);
-    expect(host.querySelector('.auth--embedded')).toBeNull();
-  });
-
-  it('tells a trainee already in the house so, with Today, whether the week is open or full', async () => {
-    for (const answer of [OPEN, FULL]) {
-      const { host } = await render({ ...answer, caller: 'Joined' }, { user: MEMBER });
-
-      expect(textOf(host.querySelector('.auth-message'))).toBe(
-        'You’re already training with TB Gym.',
-      );
-      expect(links(host)).toEqual([['Open Today', '/']]);
-      expect(host.querySelector('[data-full]')).toBeNull();
-      expect(textOf(host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
-      TestBed.resetTestingModule();
+    for (const selector of PREVIEW) {
+      for (const tag of Array.from(document.head.querySelectorAll(`meta[${selector}]`)))
+        tag.remove();
     }
+  });
+
+  // CX06a: the build renders a visitor's page with no API, so it is the open page before any read.
+  describe('a visitor’s first screen', () => {
+    it('draws the open page at once, before the status is read: the bar, the lead, the pill and Sign in twice', async () => {
+      const { host, status } = await render(() => new Subject<TrainSignUp>());
+
+      expect(status).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('[role="status"]')).toBeNull();
+      const bar = query(host, 'svg.train-bar');
+      expect(bar.getAttribute('aria-hidden')).toBe('true');
+      expect(bar.getAttribute('viewBox')).toBe('0 0 480 40');
+      // A bare bar: its sleeves, open collars and shaft, and no plate.
+      expect(bar.querySelectorAll('.train-bar__sleeve')).toHaveLength(2);
+      expect(bar.querySelectorAll('.train-bar__collar')).toHaveLength(2);
+      expect(bar.querySelectorAll('.train-bar__shaft')).toHaveLength(1);
+      expect(bar.querySelector('[class*="plate"]')).toBeNull();
+      expect(textOf(host.querySelector('h1'))).toBe(TITLE);
+      expect(textOf(host.querySelector('h1 em'))).toBe('Free.');
+      expect(textOf(host.querySelector('.auth-lead'))).toBe(LEAD);
+      // The one lime pill, a plain link, so it opens the form before the app is live.
+      const pill = query<HTMLElement>(host, 'a.train-start');
+      expect(textOf(pill)).toBe('Create my free account');
+      expect(pill.getAttribute('href')).toBe('/train/sign-up');
+      expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
+      expect(textOf(query(host, '.auth-stack > .auth-alt span'))).toBe('Already training with us?');
+      expect(headerLinks(host)).toEqual([
+        ['TB.TB Gym', '/'],
+        ['Sign in', SIGN_IN_HERE],
+      ]);
+      expect(links(host)).toEqual([
+        ['Create my free account', '/train/sign-up'],
+        ['Sign in', SIGN_IN_HERE],
+        ['See TB Gym for coaches →', '/'],
+      ]);
+      // Nothing read yet: no house, no clock; the eyebrow and T4's lines are gone.
+      expect(host.querySelector('.auth-eyebrow')).toBeNull();
+      expect(host.querySelector('[data-offer]')).toBeNull();
+      expect(host.querySelector('[data-clock]')).toBeNull();
+      expect(host.textContent).not.toContain('Creating an account is free.');
+      expect(host.querySelector('[data-status]')).toBeNull();
+    });
+
+    it('says what is below in order: who sees what, Lebanon, the coaches’ way, then the clock once read', async () => {
+      const { host } = await render(OPEN, { device: 'UTC' });
+
+      const below = query(host, '.train-below');
+      const heading = query(below, 'h2');
+      expect(textOf(heading)).toBe('Who sees what');
+      // Word for word (T3b, D6): the lawyer's to change.
+      expect(textOf(query(below, '[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
+      expect(textOf(query(below, '[data-who-sees]'))).toBe(
+        'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
+      );
+      expect(textOf(query(below, '[data-lebanon]'))).toBe(LEBANON);
+      const coaches = query(below, '[data-coaches]');
+      expect(textOf(coaches.querySelector('span'))).toBe(COACHES);
+      expect(query(coaches, 'a').getAttribute('href')).toBe('/');
+      expect(query(coaches, '.train-arrow').getAttribute('aria-hidden')).toBe('true');
+      const kinds = ['h2', '[data-who-sees]', '[data-lebanon]', '[data-coaches]', '.auth-notes'];
+      expect(
+        Array.from(below.children).map((child) => kinds.find((kind) => child.matches(kind))),
+      ).toEqual(kinds);
+      // The clock and its line for a device abroad end the page, together (T4).
+      expect(
+        Array.from(query(below, '.auth-notes').children).map((line) =>
+          line.hasAttribute('data-clock')
+            ? 'clock'
+            : line.hasAttribute('data-abroad')
+              ? 'abroad'
+              : '?',
+        ),
+      ).toEqual(['clock', 'abroad']);
+      expect(textOf(query(below, '[data-clock]'))).toBe('Training days follow Beirut time.');
+      // Angular's en-US time puts a narrow no-break space before PM.
+      expect(query(below, '[data-abroad]').textContent?.trim()).toMatch(
+        /^On your device’s clock, a new training day starts at 10:00\sPM\.$/u,
+      );
+    });
+
+    it('reads in the plan’s order from the title to the coaches’ way', async () => {
+      const { host } = await render(OPEN);
+
+      const text = textOf(query(host, '.auth__content'));
+      const order = [
+        TITLE,
+        LEAD,
+        'Create my free account',
+        NO_CARD,
+        'Already training with us?',
+        'Sign in',
+        'Who sees what',
+        TB_GYM_COACH_SEES,
+        LEBANON,
+        COACHES,
+        'See TB Gym for coaches',
+        'Training days follow Beirut time.',
+      ].map((words) => text.indexOf(words));
+      expect(order.every((at) => at >= 0)).toBe(true);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+    });
+
+    it('names Pro from the one source of the tiers’ names', async () => {
+      const { host } = await render(OPEN);
+
+      expect(houseTierName('ProPlus')).toBe('Pro');
+      expect(textOf(query(host, '.auth-lead'))).toMatch(/come with Pro\.$/);
+    });
+
+    it('stays as drawn when the status cannot be read, with no robots tag and no retry', async () => {
+      const { host, status } = await render(() =>
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+
+      expect(status).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+      expect(host.textContent).not.toContain('Try again');
+      expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
+      expect(headerLinks(host)[1]).toEqual(['Sign in', SIGN_IN_HERE]);
+      expect(host.querySelector('[data-clock]')).toBeNull();
+      // A crawler that may not fetch /api/ still finds an indexable page; the form reads the status again.
+      expect(robots()).toHaveLength(0);
+    });
+
+    it('treats a session that ended by itself as a visitor, as the server does', async () => {
+      const { host } = await render(OPEN, { user: MEMBER, ended: true });
+
+      expect(textOf(host.querySelector('a.train-start'))).toBe('Create my free account');
+      expect(headerLinks(host)[1]).toEqual(['Sign in', SIGN_IN_HERE]);
+      expect(host.querySelector('.auth--embedded')).toBeNull();
+    });
+  });
+
+  describe('once the status is read', () => {
+    it('keeps the open page as drawn, its stack marked open', async () => {
+      const { host } = await render(OPEN);
+
+      expect(query(host, '[data-status]').getAttribute('data-status')).toBe('Open');
+      expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
+      // The house's stored name is no longer shown: the lead says it all.
+      expect(host.textContent).not.toContain('Juniper Yard');
+    });
+
+    it('while full, says when more places open in the pill’s place, keeping the words and Sign in', async () => {
+      const { host } = await render(FULL, { device: 'UTC', whatsApp: WHATSAPP });
+
+      expect(query(host, '[data-status]').getAttribute('data-status')).toBe('Full');
+      expect(textOf(query(host, '[data-full]'))).toBe(
+        'This week’s places are taken. We open more on Monday.',
+      );
+      expect(host.querySelector('a.train-start')).toBeNull();
+      expect(host.textContent).not.toContain(NO_CARD);
+      expect(textOf(host.querySelector('h1'))).toBe(TITLE);
+      expect(textOf(host.querySelector('.auth-lead'))).toBe(LEAD);
+      // Then the website's WhatsApp link, then the way back in for someone with an account.
+      const kinds = ['[data-full]', '[data-whatsapp]', '.auth-alt'];
+      expect(
+        Array.from(query(host, '[data-status]').children).map((child) =>
+          kinds.find((kind) => child.matches(kind)),
+        ),
+      ).toEqual(kinds);
+      expect(links(host)).toEqual([
+        ['Write to us on WhatsApp', WHATSAPP],
+        ['Sign in', SIGN_IN_HERE],
+        ['See TB Gym for coaches →', '/'],
+      ]);
+      expect(headerLinks(host)[1]).toEqual(['Sign in', SIGN_IN_HERE]);
+      expect(textOf(host.querySelector('[data-clock]'))).toBe('Training days follow Beirut time.');
+      expect(textOf(host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
+    });
+
+    it('while closed, says sign-up opens soon in the pill’s place, names no house, and signs in as before', async () => {
+      // Even an answer that named the house would not be repeated while closed.
+      const { host } = await render(
+        { ...CLOSED_SIGN_UP, workspaceName: 'Juniper Yard' },
+        { whatsApp: WHATSAPP },
+      );
+
+      expect(textOf(query(host, '[data-closed]'))).toBe('Sign-up opens soon.');
+      expect(host.querySelector('a.train-start')).toBeNull();
+      expect(textOf(query(host, '[data-closed] + .auth-muted'))).toBe(
+        'If a coach invited you, open the link in their email instead.',
+      );
+      // The words above stay, and the lines below.
+      expect(textOf(host.querySelector('h1'))).toBe(TITLE);
+      expect(textOf(host.querySelector('.auth-lead'))).toBe(LEAD);
+      expect(textOf(host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
+      expect(textOf(host.querySelector('[data-lebanon]'))).toBe(LEBANON);
+      expect(host.textContent).not.toContain('Juniper Yard');
+      // Closed, Sign in goes where sign-in sends anyone, as it did before CX06a.
+      expect(headerLinks(host)[1]).toEqual(['Sign in', '/auth/sign-in']);
+      expect(links(host)).toEqual([
+        ['Write to us on WhatsApp', WHATSAPP],
+        ['Sign in', '/auth/sign-in'],
+        ['See TB Gym for coaches →', '/'],
+      ]);
+      expect(host.querySelector('[data-clock]')).toBeNull();
+    });
+
+    it('moves a visitor on the pill to the sentence that takes its place, full or closed, and leaves focus alone while open', async () => {
+      for (const [answer, sentence] of [
+        [FULL, '[data-full]'],
+        [CLOSED_SIGN_UP, '[data-closed]'],
+        [OPEN, null],
+      ] as const) {
+        const read = new Subject<TrainSignUp>();
+        const { fixture, host } = await render(() => read);
+        const pill = query<HTMLElement>(host, 'a.train-start');
+        pill.focus();
+        expect(document.activeElement).toBe(pill);
+
+        read.next(answer);
+        read.complete();
+        await settle(fixture);
+
+        expect(document.activeElement, answer.status).toBe(
+          sentence === null ? pill : query(host, sentence),
+        );
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('leaves focus where it is when the pill did not hold it', async () => {
+      const read = new Subject<TrainSignUp>();
+      const { fixture, host } = await render(() => read);
+      const signIn = query<HTMLElement>(host, '.auth__header a.auth__sign-in');
+      signIn.focus();
+
+      read.next(CLOSED_SIGN_UP);
+      read.complete();
+      await settle(fixture);
+
+      expect(document.activeElement).toBe(signIn);
+    });
+
+    it('names no price or currency in any state', async () => {
+      for (const [answer, user] of [
+        [OPEN, null],
+        [FULL, null],
+        [CLOSED_SIGN_UP, null],
+        [OPEN, MEMBER],
+        [{ ...OPEN, caller: 'Joined' as const }, MEMBER],
+      ] as const) {
+        const { host } = await render(answer, { user, whatsApp: WHATSAPP });
+
+        expect(textOf(query(host, '.auth__content')), answer.status).not.toMatch(PRICE_OR_CURRENCY);
+        TestBed.resetTestingModule();
+      }
+    });
+  });
+
+  // CX06a: the build renders the page with no browser and no server behind it.
+  describe('the build-time render', () => {
+    /** The coaches' head, as index.html gives every page. */
+    function coachesHead() {
+      for (const [attribute, name, content] of [
+        [
+          'name',
+          'description',
+          'One coaching space for programs, meal plans, check-ins and messages.',
+        ],
+        ['property', 'og:title', 'TB Gym: coach both sides of the week'],
+        [
+          'property',
+          'og:description',
+          'One coaching space for programs, meal plans, check-ins and messages.',
+        ],
+        ['property', 'og:image', '/images/og-home.jpg'],
+        ['property', 'og:image:width', '1200'],
+        ['property', 'og:image:height', '630'],
+        ['property', 'og:image:alt', 'TB Gym: a coach’s Today screen.'],
+      ]) {
+        const tag = document.createElement('meta');
+        tag.setAttribute(attribute, name);
+        tag.setAttribute('content', content);
+        document.head.append(tag);
+      }
+    }
+
+    it('reads nothing, and draws the visitor’s open page', async () => {
+      const { host, status, settings } = await render(OPEN, { platform: 'server' });
+
+      expect(status).not.toHaveBeenCalled();
+      expect(settings.read).not.toHaveBeenCalled();
+      expect(textOf(host.querySelector('h1'))).toBe(TITLE);
+      expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
+      expect(host.querySelector('[data-status]')).toBeNull();
+      expect(robots()).toHaveLength(0);
+    });
+
+    it('replaces the coaches’ description and preview with the page’s own, one of each', async () => {
+      coachesHead();
+      await render(OPEN, { platform: 'server' });
+
+      expect(previewTags()).toEqual([
+        ['Log your workouts and follow TB Gym’s programs.'],
+        ['Train with TB Gym, free'],
+        ['Log your workouts and follow TB Gym’s programs.'],
+        ['/images/og-train.jpg'],
+        ['1200'],
+        ['630'],
+        ['A barbell drawn in ink on a cream page, above the words Train with TB Gym, free.'],
+      ]);
+    });
+
+    it('leaves the head as the document brought it once the app is live in the browser', async () => {
+      coachesHead();
+      const before = previewTags();
+      await render(OPEN);
+
+      expect(previewTags()).toEqual(before);
+    });
+  });
+
+  describe('someone signed in, inside the app’s shell', () => {
+    it('waits for the read, saying it is checking, then offers the sign-up with the account they have', async () => {
+      const answer = new Subject<TrainSignUp>();
+      const { fixture, host } = await render(() => answer, { user: MEMBER });
+
+      expect(textOf(query(host, '[role="status"]'))).toBe('Checking sign-up…');
+      expect(host.querySelector('h1')).toBeNull();
+
+      answer.next(OPEN);
+      answer.complete();
+      await settle(fixture);
+      expect(host.querySelector('[role="status"]')).toBeNull();
+      expect(textOf(host.querySelector('h1'))).toBe(TITLE);
+      expect(links(host)).toEqual([['Sign up with this account', '/train/sign-up']]);
+      // Without the header's Sign in, "No card…", "Already training with us?" or the coaches' line.
+      expect(host.querySelector('.auth--embedded')).not.toBeNull();
+      expect(host.querySelector('.auth__header')).toBeNull();
+      expect(host.querySelector('a.train-start')).toBeNull();
+      expect(host.textContent).not.toContain(NO_CARD);
+      expect(host.textContent).not.toContain('Already training with us?');
+      expect(host.querySelector('[data-coaches]')).toBeNull();
+      expect(textOf(host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
+      expect(textOf(host.querySelector('[data-lebanon]'))).toBe(LEBANON);
+      expect(textOf(host.querySelector('[data-clock]'))).toBe('Training days follow Beirut time.');
+    });
+
+    it('says so when the status cannot be read, and reads it again on Try again', async () => {
+      const reads = [
+        () => throwError(() => new HttpErrorResponse({ status: 0 })),
+        () => throwError(() => new HttpErrorResponse({ status: 503 })),
+        () => of(OPEN),
+      ];
+      let read = 0;
+      const { fixture, host, status } = await render(() => reads[read++](), { user: MEMBER });
+
+      expect(textOf(host.querySelector('h1'))).toBe(TITLE);
+      expect(textOf(query(host, '[role="alert"]'))).toBe(
+        'This page couldn’t load. Check your connection and try again.',
+      );
+      expect(links(host)).toEqual([]);
+      expect(robots()).toHaveLength(0);
+
+      // A retry that fails too keeps the failure on screen.
+      press(host, 'Try again');
+      await settle(fixture);
+      expect(status).toHaveBeenCalledTimes(2);
+      expect(textOf(query(host, '[role="alert"]'))).toBe(
+        'This page couldn’t load. Check your connection and try again.',
+      );
+
+      press(host, 'Try again');
+      await settle(fixture);
+      expect(status).toHaveBeenCalledTimes(3);
+      expect(host.querySelector('[role="alert"]')).toBeNull();
+      expect(links(host)).toEqual([['Sign up with this account', '/train/sign-up']]);
+      expect(robots()).toHaveLength(0);
+    });
+
+    it('while closed, says sign-up opens soon and offers nothing to sign into', async () => {
+      const { host } = await render(CLOSED_SIGN_UP, { user: MEMBER });
+
+      expect(textOf(query(host, '[data-closed]'))).toBe('Sign-up opens soon.');
+      expect(links(host)).toEqual([]);
+      expect(host.querySelector('.auth__header')).toBeNull();
+    });
+
+    it('tells a trainee already in the house so, with Today, whether the week is open or full', async () => {
+      for (const answer of [OPEN, FULL]) {
+        const { host } = await render({ ...answer, caller: 'Joined' }, { user: MEMBER });
+
+        expect(textOf(host.querySelector('.auth-message'))).toBe(
+          'You’re already training with TB Gym.',
+        );
+        expect(links(host)).toEqual([['Open Today', '/']]);
+        expect(host.querySelector('[data-full]')).toBeNull();
+        expect(textOf(host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('while full, offers someone who has not signed up neither a sign-in nor a form', async () => {
+      const { host } = await render(FULL, { user: MEMBER });
+
+      expect(textOf(query(host, '[data-full]'))).toBe(
+        'This week’s places are taken. We open more on Monday.',
+      );
+      expect(links(host)).toEqual([]);
+      expect(host.querySelector('.auth-alt')).toBeNull();
+      expect(host.querySelector('[data-waiting]')).toBeNull();
+    });
+
+    it('tells someone confirmed while the week is full that their sign-up waits for a place', async () => {
+      const { host } = await render({ ...FULL, caller: 'Waiting' }, { user: MEMBER });
+
+      expect(textOf(query(host, '[data-full]'))).toBe(
+        'This week’s places are taken. We open more on Monday.',
+      );
+      expect(textOf(query(host, '[data-waiting]'))).toBe(
+        'Your email is confirmed and your sign-up is waiting for a place. TB Gym lets you in as soon as a place opens, and emails you.',
+      );
+      expect(links(host)).toEqual([]);
+    });
+
+    it('offers someone confirmed and waiting the end of their sign-up once a place is open', async () => {
+      const { host } = await render({ ...OPEN, caller: 'Waiting' }, { user: MEMBER });
+
+      expect(textOf(query(host, '[data-waiting]'))).toBe(
+        'Your email is confirmed, and a place is open now.',
+      );
+      expect(links(host)).toEqual([['Finish signing up', '/train/sign-up']]);
+      expect(host.textContent).not.toContain('Sign up with this account');
+    });
   });
 
   // A coach's client may have joined the house with their account (decision 34): '/' opens Today in
@@ -373,258 +744,62 @@ describe('Train', () => {
     });
   });
 
-  it('while full, says when sign-up opens again by the house’s weekday and offers no form', async () => {
-    const { host } = await render(FULL, { device: 'UTC' });
+  describe('search engines and visits', () => {
+    it('asks search engines to leave the page out while sign-up is closed, and takes the tag away with the page', async () => {
+      const { fixture } = await render(CLOSED_SIGN_UP);
 
-    expect(textOf(host.querySelector('.auth-eyebrow'))).toBe('Juniper Yard');
-    expect(query(host, '[data-status]').getAttribute('data-status')).toBe('Full');
-    expect(textOf(query(host, '[data-full]'))).toBe(
-      'Sign-up is full for this week. It opens again on Monday.',
-    );
-    // No form to open; a visitor who joined already can still sign in and come back here.
-    expect(links(host)).toEqual([['Sign in', '/auth/sign-in?returnUrl=%2Ftrain']]);
-    expect(host.querySelector('[data-waiting]')).toBeNull();
-    // The clock still says when the week turns.
-    expect(textOf(host.querySelector('[data-clock]'))).toBe('Training days follow Beirut time.');
-    expect(host.querySelector('[data-abroad]')).not.toBeNull();
-    expect(host.textContent).toContain('Creating an account is free.');
-    expect(textOf(host.querySelector('[data-who-sees]'))).toBe(TB_GYM_COACH_SEES);
-  });
+      expect(robots().map((tag) => tag.getAttribute('content'))).toEqual(['noindex']);
 
-  it('while full, offers someone signed in who has not signed up neither a sign-in nor a form', async () => {
-    const { host } = await render(FULL, { user: MEMBER });
-
-    expect(textOf(query(host, '[data-full]'))).toBe(
-      'Sign-up is full for this week. It opens again on Monday.',
-    );
-    expect(links(host)).toEqual([]);
-    expect(host.querySelector('.auth-alt')).toBeNull();
-    expect(host.querySelector('[data-waiting]')).toBeNull();
-    // They would create no account: the line is a visitor's alone.
-    expect(host.textContent).not.toContain('Creating an account is free.');
-    expect(host.querySelector('.auth--embedded')).not.toBeNull();
-  });
-
-  it('tells someone confirmed while the week is full that their sign-up waits for a place', async () => {
-    const { host } = await render({ ...FULL, caller: 'Waiting' }, { user: MEMBER });
-
-    expect(textOf(query(host, '[data-full]'))).toBe(
-      'Sign-up is full for this week. It opens again on Monday.',
-    );
-    expect(textOf(query(host, '[data-waiting]'))).toBe(
-      'Your email is confirmed and your sign-up is waiting for a place. TB Gym lets you in as soon as a place opens, and emails you.',
-    );
-    expect(links(host)).toEqual([]);
-  });
-
-  it('offers someone confirmed and waiting the end of their sign-up once a place is open', async () => {
-    const { host } = await render({ ...OPEN, caller: 'Waiting' }, { user: MEMBER });
-
-    expect(textOf(query(host, '[data-waiting]'))).toBe(
-      'Your email is confirmed, and a place is open now.',
-    );
-    expect(links(host)).toEqual([['Finish signing up', '/train/sign-up']]);
-    expect(host.textContent).not.toContain('Sign up with this account');
-  });
-
-  it('says it is checking while the status is on its way', async () => {
-    const answer = new Subject<TrainSignUp>();
-    const { fixture, host } = await render(() => answer);
-
-    expect(textOf(query(host, '[role="status"]'))).toBe('Checking sign-up…');
-    expect(host.querySelector('h1')).toBeNull();
-
-    answer.next(OPEN);
-    answer.complete();
-    await settle(fixture);
-    expect(host.querySelector('[role="status"]')).toBeNull();
-    expect(links(host)[0]).toEqual(['Create your account', '/train/sign-up']);
-  });
-
-  it('says so when the status cannot be read, and reads it again on Try again', async () => {
-    const reads = [
-      () => throwError(() => new HttpErrorResponse({ status: 0 })),
-      () => throwError(() => new HttpErrorResponse({ status: 503 })),
-      () => of(OPEN),
-    ];
-    let read = 0;
-    const { fixture, host, status } = await render(() => reads[read++]());
-
-    expect(textOf(host.querySelector('.auth-eyebrow'))).toBe('TB Gym');
-    expect(textOf(host.querySelector('h1'))).toBe('Train with TB Gym.');
-    expect(textOf(query(host, '[role="alert"]'))).toBe(
-      'This page couldn’t load. Check your connection and try again.',
-    );
-    expect(links(host)).toEqual([]);
-
-    // A retry that fails too keeps the failure on screen.
-    press(host, 'Try again');
-    await settle(fixture);
-    expect(status).toHaveBeenCalledTimes(2);
-    expect(textOf(query(host, '[role="alert"]'))).toBe(
-      'This page couldn’t load. Check your connection and try again.',
-    );
-
-    press(host, 'Try again');
-    await settle(fixture);
-    expect(status).toHaveBeenCalledTimes(3);
-    expect(host.querySelector('[role="alert"]')).toBeNull();
-    expect(links(host)[0]).toEqual(['Create your account', '/train/sign-up']);
-  });
-
-  it('asks search engines to leave the page out while sign-up is closed, and takes the tag away with the page', async () => {
-    const { fixture } = await render(CLOSED_SIGN_UP);
-
-    expect(robots().map((tag) => tag.getAttribute('content'))).toEqual(['noindex']);
-
-    fixture.destroy();
-    expect(robots()).toHaveLength(0);
-  });
-
-  it('asks the same when the status cannot be read, once however often it is retried', async () => {
-    const { fixture, host } = await render(() =>
-      throwError(() => new HttpErrorResponse({ status: 0 })),
-    );
-
-    expect(robots().map((tag) => tag.getAttribute('content'))).toEqual(['noindex']);
-    press(host, 'Try again');
-    await settle(fixture);
-    expect(robots()).toHaveLength(1);
-
-    fixture.destroy();
-    expect(robots()).toHaveLength(0);
-  });
-
-  it('takes back its own tag when Try again finds sign-up open', async () => {
-    const answers = [
-      throwError(() => new HttpErrorResponse({ status: 0 })),
-      of(OPEN),
-    ] as Observable<TrainSignUp>[];
-    const { fixture, host } = await render(() => answers.shift() ?? of(OPEN));
-    expect(robots().map((tag) => tag.getAttribute('content'))).toEqual(['noindex']);
-
-    press(host, 'Try again');
-    await settle(fixture);
-
-    expect(textOf(query(host, '[data-clock]'))).toBe('Training days follow Beirut time.');
-    expect(robots()).toHaveLength(0);
-  });
-
-  it('lets search engines list the page while sign-up is open or full', async () => {
-    for (const answer of [OPEN, FULL, { ...OPEN, caller: 'Joined' as const }]) {
-      await render(answer);
+      fixture.destroy();
       expect(robots()).toHaveLength(0);
-      TestBed.resetTestingModule();
-    }
-  });
-
-  it('leaves a robots tag the document already has: no second one, and it stays when the page goes', async () => {
-    const own = document.createElement('meta');
-    own.setAttribute('name', 'robots');
-    own.setAttribute('content', 'noindex, nofollow');
-    document.head.append(own);
-    const { fixture } = await render(CLOSED_SIGN_UP);
-
-    expect(robots()).toEqual([own]);
-
-    fixture.destroy();
-    expect(robots()).toEqual([own]);
-  });
-
-  it('counts no visit: it reads the website’s settings only while full or closed, and never starts analytics', async () => {
-    for (const [answer, reads] of [
-      [OPEN, 0],
-      [{ ...OPEN, caller: 'Waiting' as const }, 0],
-      [FULL, 1],
-      [CLOSED_SIGN_UP, 1],
-    ] as const) {
-      const { analytics, settings } = await render(answer, { whatsApp: WHATSAPP });
-
-      expect(settings.read, answer.status).toHaveBeenCalledTimes(reads);
-      expect(settings.load).not.toHaveBeenCalled();
-      expect(analytics.start).not.toHaveBeenCalled();
-      expect(analytics.pageview).not.toHaveBeenCalled();
-      TestBed.resetTestingModule();
-    }
-    expect(document.head.querySelector('script[data-analytics]')).toBeNull();
-  });
-
-  // Trainee fix plan T4, build 3: what Free gives, said only where there is a place to take.
-  describe('what Free gives', () => {
-    const OFFER = [
-      'Exercises to pick from, with a demo where TB Gym has one.',
-      'Log every set, with last time’s numbers beside it.',
-      'Your history and records, kept for you.',
-    ];
-    const offerOf = (host: HTMLElement) =>
-      Array.from(host.querySelectorAll('[data-offer] li')).map((line) => textOf(line));
-    /** The notes in order: the clock's two lines by their kind, any other by its words. */
-    const notesOf = (host: HTMLElement) =>
-      Array.from(query(host, '.auth-notes').children).map((note) =>
-        note.hasAttribute('data-clock')
-          ? 'clock'
-          : note.hasAttribute('data-abroad')
-            ? 'abroad'
-            : textOf(note),
-      );
-
-    it('lists three lines while open, then who sees what is logged, with the clock last', async () => {
-      const { host } = await render(OPEN, { device: 'UTC' });
-
-      expect(query(host, 'ul[data-offer]').getAttribute('role')).toBe('list');
-      expect(offerOf(host)).toEqual(OFFER);
-      const stack = Array.from(query(host, '[data-status]').children);
-      const at = (selector: string) => stack.findIndex((child) => child.matches(selector));
-      expect(at('[data-offer]')).toBe(0);
-      expect(at('[data-who-sees]')).toBe(1);
-      expect(at('.auth-notes')).toBe(stack.length - 1);
-      // The clock and its line for a device abroad end the page, together.
-      expect(notesOf(host)).toEqual(['Creating an account is free.', 'clock', 'abroad']);
-      // Nothing about paid plans or prices: those are the house's offers, and they are switched off.
-      expect(query(host, '.auth__content').textContent).not.toMatch(
-        /\b(plans?|prices?|paid|pay)\b|\$/i,
-      );
     });
 
-    it('lists them for someone signed in, and for someone waiting while a place is open', async () => {
-      for (const answer of [OPEN, { ...OPEN, caller: 'Waiting' as const }]) {
-        const { host } = await render(answer, { user: MEMBER });
-
-        expect(offerOf(host)).toEqual(OFFER);
-        expect(notesOf(host)).toEqual(['clock']);
+    it('lets search engines list the page while sign-up is open or full', async () => {
+      for (const answer of [OPEN, FULL, { ...OPEN, caller: 'Joined' as const }]) {
+        await render(answer);
+        expect(robots()).toHaveLength(0);
         TestBed.resetTestingModule();
       }
     });
 
-    it('lists none while full or closed, nor to someone already training with TB Gym', async () => {
-      for (const [answer, user] of [
-        [FULL, null],
-        [{ ...FULL, caller: 'Waiting' as const }, MEMBER],
-        [CLOSED_SIGN_UP, null],
-        [{ ...OPEN, caller: 'Joined' as const }, MEMBER],
-        [{ ...FULL, caller: 'Joined' as const }, MEMBER],
+    it('leaves a robots tag the document already has: no second one, and it stays when the page goes', async () => {
+      const own = document.createElement('meta');
+      own.setAttribute('name', 'robots');
+      own.setAttribute('content', 'noindex, nofollow');
+      document.head.append(own);
+      const { fixture } = await render(CLOSED_SIGN_UP);
+
+      expect(robots()).toEqual([own]);
+
+      fixture.destroy();
+      expect(robots()).toEqual([own]);
+    });
+
+    it('counts no visit: it reads the website’s settings only while full or closed, and never starts analytics', async () => {
+      for (const [answer, reads] of [
+        [OPEN, 0],
+        [{ ...OPEN, caller: 'Waiting' as const }, 0],
+        [FULL, 1],
+        [CLOSED_SIGN_UP, 1],
       ] as const) {
-        const { host } = await render(answer, { user });
+        const { analytics, settings } = await render(answer, { whatsApp: WHATSAPP });
 
-        expect(host.querySelector('[data-offer]'), `${answer.status} ${answer.caller}`).toBeNull();
-        expect(host.textContent).not.toContain('Log every set');
+        expect(settings.read, answer.status).toHaveBeenCalledTimes(reads);
+        expect(settings.load).not.toHaveBeenCalled();
+        expect(analytics.start).not.toHaveBeenCalled();
+        expect(analytics.pageview).not.toHaveBeenCalled();
         TestBed.resetTestingModule();
       }
-    });
-
-    it('keeps the clock last while full too', async () => {
-      const { host } = await render(FULL, { device: 'UTC' });
-
-      expect(notesOf(host)).toEqual(['Creating an account is free.', 'clock', 'abroad']);
+      expect(document.head.querySelector('script[data-analytics]')).toBeNull();
     });
   });
 
-  // Trainee fix plan T4, build 3: a way to write to TB Gym while there is no place to take.
+  // Trainee fix plan T4: a way to write to TB Gym while there is no place to take.
   describe('Write to us on WhatsApp', () => {
     const whatsApp = (host: HTMLElement) =>
       host.querySelector<HTMLAnchorElement>('[data-whatsapp] a');
 
-    it('ends the closed page with the website’s WhatsApp link, opened in a new tab', async () => {
+    it('follows the closed page’s words, opened in a new tab', async () => {
       const { host } = await render(CLOSED_SIGN_UP, { whatsApp: WHATSAPP });
 
       const link = whatsApp(host);
@@ -632,14 +807,12 @@ describe('Train', () => {
       expect(link?.getAttribute('href')).toBe(WHATSAPP);
       expect(link?.getAttribute('target')).toBe('_blank');
       expect(link?.getAttribute('rel')).toBe('noopener');
-      expect(query(host, '[data-closed]').lastElementChild).toBe(link?.parentElement);
-      expect(links(host)).toEqual([
-        ['Sign in', '/auth/sign-in'],
-        ['Write to us on WhatsApp', WHATSAPP],
-      ]);
+      expect(link?.parentElement?.previousElementSibling?.textContent).toContain(
+        'If a coach invited you',
+      );
     });
 
-    it('ends the full page with it, after the clock, for a visitor and for someone signed in or waiting', async () => {
+    it('follows the full sentence, for a visitor and for someone signed in or waiting', async () => {
       for (const [user, caller] of [
         [null, null],
         [MEMBER, null],
@@ -649,9 +822,7 @@ describe('Train', () => {
 
         const link = whatsApp(host);
         expect(link?.getAttribute('href'), `${user?.id} ${caller}`).toBe(WHATSAPP);
-        const stack = query(host, '[data-status="Full"]');
-        expect(stack.lastElementChild).toBe(link?.parentElement);
-        expect(link?.parentElement?.previousElementSibling?.classList).toContain('auth-notes');
+        expect(query(host, '[data-status="Full"]').contains(link)).toBe(true);
         TestBed.resetTestingModule();
       }
     });

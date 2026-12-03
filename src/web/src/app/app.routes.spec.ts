@@ -83,7 +83,7 @@ describe('the app routes', () => {
 
   // Notes plan N9a2: TB Gym's own sign-up opens for a visitor and for someone signed in alike, so it
   // only waits for the session's answer; the server decides who may sign up.
-  it('opens TB Gym’s own sign-up at /train to anyone once the session is known, in TB Gym’s colours, drawn in the browser', async () => {
+  it('opens TB Gym’s own sign-up at /train to anyone once the session is known, in TB Gym’s colours, the page rendered ahead of time and the form in the browser', async () => {
     const train = route('train');
     expect(routes.filter((item) => item.path === 'train')).toHaveLength(1);
     expect(train.canActivate).toEqual([sessionKnownGuard]);
@@ -95,7 +95,7 @@ describe('the app routes', () => {
     const pages = await (train.loadChildren as () => Promise<Routes>)();
     // The form's title fits a visitor creating an account and someone signing up with theirs alike.
     expect(pages.map((page) => [page.path, page.title])).toEqual([
-      ['', 'Train with TB Gym'],
+      ['', 'Train with TB Gym, free'],
       ['sign-up', 'Sign up | Train with TB Gym'],
     ]);
     expect(pages.map((page) => page.canActivate ?? page.canDeactivate ?? null)).toEqual([
@@ -105,9 +105,9 @@ describe('the app routes', () => {
     expect(await (pages[0].loadComponent as () => Promise<unknown>)()).toBe(Train);
     expect(await (pages[1].loadComponent as () => Promise<unknown>)()).toBe(TrainSignUpPage);
 
-    // Never rendered ahead of time: no finished HTML of it for nginx to answer with.
+    // The page is finished HTML for a visitor (CX06a); the form never is.
     const rendered = serverRoutes.map((item) => item.path);
-    expect(rendered).not.toContain('train');
+    expect(rendered).toContain('train');
     expect(rendered).not.toContain('train/sign-up');
     // Before the not-found page, which would answer it otherwise.
     expect(routes.indexOf(train)).toBeLessThan(routes.findIndex((item) => item.path === '**'));
@@ -170,12 +170,13 @@ describe('the app routes', () => {
     expect(today.data).toEqual(REDESIGNED);
   });
 
-  // Audit UIQ-13: sign-in is finished HTML like the homepage and what changed; nothing else is.
-  it('renders the homepage, what changed and sign-in at build time, and every other address in the browser', () => {
+  // Audit UIQ-13: sign-in is finished HTML like the homepage and what changed; since CX06a /train too.
+  it('renders the homepage, what changed, sign-in and /train at build time, and every other address in the browser', () => {
     expect(serverRoutes).toEqual([
       { path: '', renderMode: RenderMode.Prerender },
       { path: 'changelog', renderMode: RenderMode.Prerender },
       { path: 'auth/sign-in', renderMode: RenderMode.Prerender },
+      { path: 'train', renderMode: RenderMode.Prerender },
       { path: '**', renderMode: RenderMode.Client },
     ]);
   });

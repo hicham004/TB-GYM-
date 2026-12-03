@@ -177,7 +177,7 @@ test('while TB Gym’s own sign-up is open the homepage and /about end their foo
 
   await foot.last().click();
   await expect(page).toHaveURL('/train');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
 });
 
 test('on a wide screen the panel follows the stages as they scroll past, and the header takes the tone under it', async ({

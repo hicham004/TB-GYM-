@@ -100,6 +100,18 @@ export function withoutWindowPreload(html) {
   );
 }
 
+/** TB Gym's own sign-up while closed, as the API says it: nothing of the house (CLI-024). */
+const CLOSED_SIGN_UP = {
+  status: 'Closed',
+  workspaceName: null,
+  timeZoneId: null,
+  minimumAge: null,
+  opensAgainOn: null,
+  formStamp: null,
+  callerSignUp: null,
+  waitingUntil: null,
+};
+
 /** Whether a request's Authorization header carries the password (HTTP Basic, any user name). */
 export function authorized(header, password) {
   const match = /^Basic\s+([A-Za-z0-9+/=]+)$/.exec(header ?? '');
@@ -113,13 +125,16 @@ export function authorized(header, password) {
 /**
  * What a signed-out visitor's page asks the API for, answered as that visitor would get them, so a
  * showing without an API behind it opens cleanly. Anything else under the API's paths stays 404.
+ * With no API nobody can sign up, so TB Gym's own sign-up reads closed (`/train`, CX06a).
  */
-export function answerAsVisitor(url, response, headers) {
+export function answerAsVisitor(url, response, headers, method = 'GET') {
+  if (method !== 'GET') return false;
   const answers = {
     '/api/auth/csrf': [200, { token: 'private-preview' }],
     // Nobody is signed in: the API answers that with JSON null (audit AUTH-12).
     '/api/auth/me': [200, null],
     '/api/website/settings': [200, { whatsAppNumber: null, analytics: { script: null } }],
+    '/api/auth/register/trainee': [200, CLOSED_SIGN_UP],
   };
   const answer = answers[url.pathname];
   if (!answer) return false;
@@ -239,7 +254,7 @@ function servePrivate({ out, port, network, password, api }) {
         proxyTo(api, request, response, headers);
         return true;
       }
-      return answerAsVisitor(url, response, { ...SECURITY_HEADERS, ...headers });
+      return answerAsVisitor(url, response, { ...SECURITY_HEADERS, ...headers }, request.method);
     },
   });
   const host = network ? '0.0.0.0' : '127.0.0.1';

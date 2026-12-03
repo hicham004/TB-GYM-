@@ -243,9 +243,14 @@ is precisely why they are written down here.
 
 ## Domain, TLS, and edge (after launch)
 
-- [ ] Make `og:image` in `src/web/src/index.html` an absolute `https://` URL on the production
-  origin. It is relative until the domain exists, and WhatsApp shows no preview image for a
-  relative one. Check a shared link in WhatsApp and a link-preview debugger afterwards.
+- [ ] Make both link-preview pictures absolute `https://` URLs on the production origin: `og:image` in
+  `src/web/src/index.html` (`/images/og-home.jpg`) and `TRAIN_PREVIEW.image` in
+  `src/web/src/app/features/train/train-head.ts` (`/images/og-train.jpg`, `/train`'s own, since the trainee
+  fix plan's CX06a). They are relative until the domain exists, and WhatsApp shows no preview image for a
+  relative one. Check a shared link to `/` and to `/train` in WhatsApp and a link-preview debugger afterwards.
+- [ ] A sitemap, if one is added (there is none: `/sitemap.xml` answers 404), lists absolute addresses on
+  the production origin, and only the pages rendered ahead of time that search engines may show: `/`,
+  `/changelog` and `/train` while sign-up is not closed.
 
 ## Secrets and production configuration (after launch)
 

@@ -2,13 +2,35 @@ import { expect, json, mockSignedOut, test, waitForFonts } from '../support';
 
 /**
  * The built app, served as `nginx.conf` serves it (`scripts/serve-built.mjs`, the `built` project):
- * the homepage, what changed and sign-in pre-rendered at build time for a visitor (UI plan R6.2a,
- * R6.2f, audit UIQ-13), the plain shell for someone signed in and for every other address, and a 404
- * for a missing file (audit AUTH-10). The dev server renders the three pages on request too, but only
- * a build writes the documents and only nginx picks one by address and cookie, so this project is
- * where those rules are checked.
+ * the homepage, what changed, sign-in and `/train` pre-rendered at build time for a visitor (UI plan
+ * R6.2a, R6.2f, audit UIQ-13, trainee fix plan CX06a), the plain shell for someone signed in and for
+ * every other address, and a 404 for a missing file (audit AUTH-10). The dev server renders the four
+ * pages on request too, but only a build writes the documents and only nginx picks one by address and
+ * cookie, so this project is where those rules are checked.
  */
 const HEADLINE = /Coach both/;
+
+/** `GET /api/auth/register/trainee` while sign-up is open; Full and Closed below, as the server answers. */
+const TRAIN_OPEN = {
+  status: 'Open',
+  workspaceName: 'TB Gym coaching space',
+  timeZoneId: 'Asia/Beirut',
+  minimumAge: 19,
+  opensAgainOn: null,
+  formStamp: 'e2e-form-stamp',
+  callerSignUp: null,
+};
+const TRAIN_FULL = { ...TRAIN_OPEN, status: 'Full', opensAgainOn: '2026-11-14', formStamp: null };
+const TRAIN_CLOSED = {
+  status: 'Closed',
+  workspaceName: null,
+  timeZoneId: null,
+  minimumAge: null,
+  opensAgainOn: null,
+  formStamp: null,
+  callerSignUp: null,
+};
+const TRAIN_HEADLINE = 'Train with TB Gym. Free.';
 
 const SIGNED_IN_COOKIES = [
   'tb-gym.auth=session',
@@ -110,6 +132,49 @@ test('sign-in is served as finished HTML to a visitor: its form, and a button th
   expect(html).not.toMatch(/fetchpriority="low"/);
 });
 
+test('/train is served as finished HTML to a visitor: its own title and preview tags once each, the open page, and scripts that wait', async ({
+  request,
+}) => {
+  const response = await request.get('/train');
+
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/html');
+  expect(response.headers()['cache-control']).toBe('no-cache');
+  expect(response.headers()['x-robots-tag']).toBeUndefined();
+  const html = await response.text();
+  // Its own head, written by the build alone (trainee fix plan CX06a): one tag of each, none of the coaches'.
+  expect(html.match(/<title>[^<]*<\/title>/g)).toEqual(['<title>Train with TB Gym, free</title>']);
+  const description = 'Log your workouts and follow TB Gym’s programs.';
+  for (const [attribute, name, content] of [
+    ['name', 'description', description],
+    ['property', 'og:title', 'Train with TB Gym, free'],
+    ['property', 'og:description', description],
+    ['property', 'og:image', '/images/og-train.jpg'],
+    ['property', 'og:image:width', '1200'],
+    ['property', 'og:image:height', '630'],
+    ['name', 'twitter:card', 'summary_large_image'],
+  ]) {
+    const tags = html.match(new RegExp(`<meta[^>]*\\s${attribute}="${name}"[^>]*>`, 'g')) ?? [];
+    expect(tags, name).toHaveLength(1);
+    expect(tags[0], name).toContain(`content="${content}"`);
+  }
+  expect(html.match(/<meta[^>]*\sproperty="og:image:alt"[^>]*content="[^"]+"/g)).toHaveLength(1);
+  expect(html).not.toMatch(/coach both sides/i);
+  // The open page a visitor meets first, with no word of a read the build never made.
+  expect(html).toMatch(/<h1[^>]*>\s*Train with TB Gym\. <em[^>]*>Free\.<\/em>/);
+  expect(html).toMatch(/<svg(?=[^>]*\sclass="train-bar")(?=[^>]*\saria-hidden="true")[^>]*>/);
+  expect(html).toMatch(/<a[^>]*href="\/train\/sign-up"[^>]*>\s*Create my free account/);
+  expect(html).toMatch(/<a[^>]*href="\/auth\/sign-in\?returnUrl=%2Ftrain"[^>]*>\s*Sign in/);
+  expect(pageText(html)).toMatch(/No card\. No app store\. It opens in your browser\./);
+  expect(pageText(html)).not.toMatch(/Beirut|places are taken|opens soon|Checking sign-up/);
+  expect(html).not.toMatch(/<meta name="robots"/);
+  expect(html).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/);
+  expect(html).not.toMatch(/<link\s+rel="stylesheet"/);
+  // A page to read first: its scripts wait behind the page's own words and pictures.
+  expect(html).toMatch(/<script src="[^"]+" type="module" fetchpriority="low">/);
+  expect(html).not.toMatch(/<script src="[^"]+" type="module">/);
+});
+
 test('what changed is served as finished HTML with its dated releases', async ({ request }) => {
   const response = await request.get('/changelog');
 
@@ -138,6 +203,10 @@ test('a deep link loads the plain shell, so it never shows the homepage first', 
     '/changelog/index.html',
     '/auth/sign-in/',
     '/auth/sign-in/index.html',
+    '/train/',
+    '/train/index.html',
+    // The form is never rendered ahead of time.
+    '/train/sign-up',
   ]) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
@@ -148,10 +217,10 @@ test('a deep link loads the plain shell, so it never shows the homepage first', 
   }
 });
 
-test('someone signed in gets the shell at all three pre-rendered addresses, however the cookie is spelled', async ({
+test('someone signed in gets the shell at all four pre-rendered addresses, however the cookie is spelled', async ({
   request,
 }) => {
-  for (const path of ['/', '/changelog', '/auth/sign-in']) {
+  for (const path of ['/', '/changelog', '/auth/sign-in', '/train']) {
     for (const cookie of SIGNED_IN_COOKIES) {
       const response = await request.get(path, { headers: { cookie } });
       expect(response.headers()['cache-control'], `${path} ${cookie}`).toBe('no-cache');
@@ -207,6 +276,8 @@ test('no other address carries the robots header: the homepage, what changed, an
     '/clients',
     '/auth/sign-in',
     '/auth/register',
+    '/train',
+    '/train/sign-up',
     '/index.csr.html',
     '/robots.txt',
     // Only /about itself, with or without its slash.
@@ -374,6 +445,69 @@ test('the way to TB Gym’s own sign-up arrives once the app is live, last in th
   await expect(page.locator('.auth-eyebrow')).toHaveText('TB Gym');
   await expect(page.locator('.auth-lead')).toHaveText('Sign in to TB Gym.');
   await expect(page.locator('.launch')).toHaveCount(0);
+});
+
+// Trainee fix plan CX06a: the build draws /train open, for nobody. Once live the page reads sign-up's
+// status and settles on what it says, in the same document, with no launch screen in between.
+test('/train is taken over in place, then settles on the read: open, full and closed', async ({
+  page,
+}) => {
+  let status: object = TRAIN_OPEN;
+  await mockSignedOut(page, {
+    'GET /api/auth/register/trainee': (route) => json(route, 200, status),
+  });
+  // The heading the HTML arrived with is marked once: a heading drawn again in its place carries no mark.
+  await page.addInitScript(() => {
+    const seen = { launchScreen: false };
+    (window as unknown as { __prerender: typeof seen }).__prerender = seen;
+    let marked = false;
+    new MutationObserver(() => {
+      const heading = marked ? null : document.querySelector('h1');
+      if (heading) {
+        heading.setAttribute('data-arrived-with-the-page', '');
+        marked = true;
+      }
+      if (document.querySelector('.launch')) seen.launchScreen = true;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const launchScreen = () =>
+    page.evaluate(
+      () => (window as unknown as { __prerender: { launchScreen: boolean } }).__prerender,
+    );
+
+  await page.goto('/train');
+  await waitForFonts(page);
+  // Live once the read is in: the clock line is the browser's alone.
+  await expect(page.locator('[data-clock]')).toHaveText('Training days follow Beirut time.');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('h1[data-arrived-with-the-page]')).toHaveText(TRAIN_HEADLINE);
+  await expect(page.getByRole('link', { name: 'Create my free account' })).toBeVisible();
+  expect(await launchScreen()).toEqual({ launchScreen: false });
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+
+  status = TRAIN_FULL;
+  await page.reload();
+  await expect(page.locator('[data-full]')).toHaveText(
+    'This week’s places are taken. We open more on Saturday.',
+  );
+  await expect(page.locator('h1[data-arrived-with-the-page]')).toHaveText(TRAIN_HEADLINE);
+  await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
+  expect(await launchScreen()).toEqual({ launchScreen: false });
+
+  status = TRAIN_CLOSED;
+  await page.reload();
+  await expect(page.locator('[data-closed]')).toHaveText('Sign-up opens soon.');
+  await expect(page.locator('h1[data-arrived-with-the-page]')).toHaveText(TRAIN_HEADLINE);
+  await expect(page.locator('main')).not.toContainText('TB Gym coaching space');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  expect(await launchScreen()).toEqual({ launchScreen: false });
+
+  // The pill is a plain link: the form opens and reads the status itself.
+  status = TRAIN_OPEN;
+  await page.reload();
+  await page.getByRole('link', { name: 'Create my free account' }).click();
+  await expect(page).toHaveURL('/train/sign-up');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
 });
 
 test('what changed hydrates in place and keeps the website around it for a visitor', async ({

@@ -178,7 +178,7 @@ describe('weekdayOf', () => {
       expect(new Date('2026-11-16').getDay()).toBe(atUtcMidnight === 'Sunday' ? 0 : 1);
       expect(weekdayOf('2026-11-16', LOCALE)).toBe('Monday');
       expect(fullSentence('2026-11-16', LOCALE)).toBe(
-        'Sign-up is full for this week. It opens again on Monday.',
+        'This week’s places are taken. We open more on Monday.',
       );
     },
   );
@@ -217,10 +217,10 @@ describe('houseMembership', () => {
 describe('the sign-up’s sentences', () => {
   it('says when a full week opens again, by its weekday, or only that it is full', () => {
     expect(fullSentence('2026-11-23', LOCALE)).toBe(
-      'Sign-up is full for this week. It opens again on Monday.',
+      'This week’s places are taken. We open more on Monday.',
     );
-    expect(fullSentence(null, LOCALE)).toBe('Sign-up is full for this week.');
-    expect(fullSentence('next week', LOCALE)).toBe('Sign-up is full for this week.');
+    expect(fullSentence(null, LOCALE)).toBe('This week’s places are taken.');
+    expect(fullSentence('next week', LOCALE)).toBe('This week’s places are taken.');
   });
 
   it('tells someone who already signed up this week the day they can sign up again', () => {

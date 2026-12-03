@@ -1,5 +1,5 @@
 // Serves a build of the app the way nginx.conf does (UI plan R6.2a), for the `built` Playwright
-// project: "/", "/changelog" and "/auth/sign-in" answer their pre-rendered pages, or the plain shell
+// project: "/", "/changelog", "/auth/sign-in" and "/train" answer their pre-rendered pages, or the plain shell
 // when the request carries the sign-in cookie; a missing file answers 404 with the shell (audit
 // AUTH-10); any other address answers its file, or else the plain shell. nginx's security headers
 // are sent too, so a page that would need an inline script fails here as in production.
@@ -92,6 +92,7 @@ export const PRERENDERED_PAGES = {
   '/': 'index.html',
   '/changelog': 'changelog/index.html',
   '/auth/sign-in': 'auth/sign-in/index.html',
+  '/train': 'train/index.html',
 };
 
 /** A pre-rendered page by its file's name, or an address ending in a slash: nginx gives the shell. */

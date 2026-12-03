@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { type Params, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BrowserBar, DARK_BAR_COLOR, LIGHT_BAR_COLOR } from '../../core/theme/browser-bar';
 import { query, settle } from '../../../testing/dom';
@@ -30,6 +30,20 @@ class Host {
 })
 class TraineeHost {
   readonly embedded = signal(false);
+}
+
+/** `/train` itself (CX06a): Sign in at the header's inline end, with the query the page gives it. */
+@Component({
+  imports: [AuthFrame],
+  template: `
+    <app-auth-frame wide forTrainees [embedded]="embedded()" [signIn]="signIn()"
+      ><h1>Train with TB Gym. Free.</h1></app-auth-frame
+    >
+  `,
+})
+class TrainHost {
+  readonly embedded = signal(false);
+  readonly signIn = signal<Params | null>({ returnUrl: '/train' });
 }
 
 const textOf = (element: Element | null | undefined) =>
@@ -149,5 +163,54 @@ describe('the words over the photo', () => {
     expect(element.querySelector('.auth__panel')).toBeNull();
     expect(element.querySelector('.auth--embedded')).not.toBeNull();
     expect(textOf(element.querySelector('.auth__content h1'))).toBe('Train with TB Gym.');
+  });
+});
+
+describe('Sign in in the header (CX06a)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  async function draw<T>(host: new () => T) {
+    await TestBed.configureTestingModule({ providers: [provideRouter([])] }).compileComponents();
+    const fixture = TestBed.createComponent(host);
+    await settle(fixture);
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  }
+
+  const headerLinks = (element: HTMLElement) =>
+    Array.from(element.querySelectorAll('.auth__header a')).map((link) => [
+      textOf(link),
+      link.getAttribute('href'),
+    ]);
+
+  it('is drawn at the header’s inline end, after the wordmark, with the query it is given', async () => {
+    const { fixture, element } = await draw(TrainHost);
+
+    expect(headerLinks(element)).toEqual([
+      ['TB.TB Gym', '/'],
+      ['Sign in', '/auth/sign-in?returnUrl=%2Ftrain'],
+    ]);
+    expect(query(element, '.auth__header').lastElementChild?.matches('a.auth__sign-in')).toBe(true);
+
+    // An empty query: sign-in alone, which sends a person where it sends anyone.
+    fixture.componentInstance.signIn.set({});
+    await settle(fixture);
+    expect(headerLinks(element)[1]).toEqual(['Sign in', '/auth/sign-in']);
+
+    fixture.componentInstance.signIn.set(null);
+    await settle(fixture);
+    expect(headerLinks(element)).toEqual([['TB.TB Gym', '/']]);
+  });
+
+  it('is not drawn by any other page, nor inside the app’s shell, which has no header', async () => {
+    for (const host of [Host, TraineeHost]) {
+      const { element } = await draw(host as new () => unknown);
+      expect(element.querySelector('.auth__sign-in')).toBeNull();
+      TestBed.resetTestingModule();
+    }
+    const { fixture, element } = await draw(TrainHost);
+    fixture.componentInstance.embedded.set(true);
+    await settle(fixture);
+    expect(element.querySelector('.auth__header')).toBeNull();
+    expect(element.querySelector('.auth__sign-in')).toBeNull();
   });
 });

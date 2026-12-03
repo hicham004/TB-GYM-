@@ -3255,6 +3255,11 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   says: open, full for the week ("It opens again on Monday.") or closed, naming no house while closed;
   it asks search engines to leave it out while closed (the form page always) and counts nothing. The
   homepage's facts line reads "Clients join by invitation from their coach." with no link to `/train`.
+  Since the trainee fix plan's CX06a (3 Dec 2026) `/train` is rendered ahead of time and drawn open for a
+  visitor: the drawn bar, "Train with TB Gym. *Free.*", one 56px lime pill to the form ("Create my free
+  account"), Sign in in the header, then Who sees what, Lebanon and a way to the coaches' homepage. Full
+  reads "This week's places are taken. We open more on Monday."; closed reads "Sign-up opens soon.". The
+  page stays light on a dark phone; a dark signed-out page waits for the owner.
 
 ---
 

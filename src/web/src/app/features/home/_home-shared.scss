@@ -67,46 +67,7 @@ $wide-still: '(min-width: #{$wide}) and (prefers-reduced-motion: reduce)';
   line-height: 0.9;
 }
 
-@mixin pill {
-  align-items: center;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  display: inline-flex;
-  font-size: 0.97rem;
-  font-weight: 500;
-  gap: 12px;
-  justify-content: center;
-  min-block-size: 48px;
-  padding: 0 22px;
-  text-decoration: none;
-  transition:
-    background-color 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease,
-    transform 250ms var(--home-ease);
-
-  &:hover {
-    transform: translateY(-2px);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-
-    &:hover {
-      transform: none;
-    }
-  }
-}
-
-// Lime is a signal: one lime pill per view, every other button forest or a hairline.
-@mixin pill-lime {
-  background: var(--home-lime);
-  color: var(--home-ink);
-
-  &:hover {
-    background: #e5f3ad;
-  }
-}
+// `pill` and `pill-lime` live in styles/_brand.scss (forwarded above), shared with `/train` (CX06a).
 
 @mixin pill-forest {
   background: var(--home-forest);

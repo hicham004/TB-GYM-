@@ -69,7 +69,8 @@ export const routes: Routes = [
   {
     // TB Gym's own sign-up for people with no coach (notes plan N9a2, ADR 0041): where it stands, and the
     // form. It opens for a visitor and for someone signed in, who signs up with their own account, so it
-    // waits for the session's answer; drawn in TB Gym's colours, never rendered ahead of time.
+    // waits for the session's answer; drawn in TB Gym's colours. The page is rendered ahead of time for a
+    // visitor (trainee fix plan CX06a, app.routes.server.ts); the form never is.
     path: 'train',
     canActivate: [sessionKnownGuard],
     data: HOUSE_BRAND,

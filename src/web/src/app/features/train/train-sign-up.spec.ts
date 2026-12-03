@@ -318,9 +318,7 @@ describe('TrainSignUpPage', () => {
     it('shows what /train says instead of the form while sign-up is closed or full, and reads no documents', async () => {
       const closed = await render({ status: () => of(CLOSED_SIGN_UP) });
       expect(textOf(closed.host.querySelector('.auth-eyebrow'))).toBe('TB Gym');
-      expect(textOf(query(closed.host, '[data-closed] .auth-message'))).toBe(
-        'Sign-up is closed right now.',
-      );
+      expect(textOf(query(closed.host, '[data-closed] .auth-message'))).toBe('Sign-up opens soon.');
       expect(links(query(closed.host, '[data-closed]'))).toEqual([
         ['Back to Train with TB Gym', '/train'],
       ]);
@@ -331,7 +329,7 @@ describe('TrainSignUpPage', () => {
       const full = await render({ status: () => of(FULL) });
       expect(textOf(full.host.querySelector('.auth-eyebrow'))).toBe('Juniper Yard');
       expect(textOf(query(full.host, '[data-full] .auth-message'))).toBe(
-        'Sign-up is full for this week. It opens again on Monday.',
+        'This week’s places are taken. We open more on Monday.',
       );
       expect(links(query(full.host, '[data-full]'))).toEqual([
         ['Back to Train with TB Gym', '/train'],
@@ -942,7 +940,7 @@ describe('TrainSignUpPage', () => {
       const { host } = await refusedWith(refusal(409, 'trainee_sign_up_closed'));
 
       const notice = query(host, '[data-closed] .auth-message');
-      expect(textOf(notice)).toBe('Sign-up is closed right now.');
+      expect(textOf(notice)).toBe('Sign-up opens soon.');
       expect(links(query(host, '[data-closed]'))).toEqual([
         ['Back to Train with TB Gym', '/train'],
       ]);
@@ -958,7 +956,7 @@ describe('TrainSignUpPage', () => {
       );
 
       const notice = query(host, '[data-full] .auth-message');
-      expect(textOf(notice)).toBe('Sign-up is full for this week. It opens again on Monday.');
+      expect(textOf(notice)).toBe('This week’s places are taken. We open more on Monday.');
       expect(host.querySelector('form')).toBeNull();
       expect(textOf(host.querySelector('.auth-eyebrow'))).toBe('Juniper Yard');
       expect(document.activeElement).toBe(notice);
@@ -1407,8 +1405,8 @@ describe('TrainSignUpPage', () => {
 
     it('shows what sign-up became when the fresh read is no longer open, without sending again', async () => {
       for (const [now, shown, sentence] of [
-        [FULL, '[data-full]', 'Sign-up is full for this week. It opens again on Monday.'],
-        [CLOSED_SIGN_UP, '[data-closed]', 'Sign-up is closed right now.'],
+        [FULL, '[data-full]', 'This week’s places are taken. We open more on Monday.'],
+        [CLOSED_SIGN_UP, '[data-closed]', 'Sign-up opens soon.'],
       ] as const) {
         const { fixture, host, api } = await render({
           status: inTurn<TrainSignUp>(

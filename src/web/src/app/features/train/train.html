@@ -1,11 +1,8 @@
-<app-auth-frame wide forTrainees [embedded]="signedIn()">
-  @switch (state()) {
-    @case ('loading') {
-      <p class="auth-muted" role="status" i18n>Checking sign-up…</p>
-    }
-    @case ('failed') {
-      <p class="auth-eyebrow" i18n>TB Gym</p>
-      <h1 class="auth-title" i18n>Train with <em>TB Gym.</em></h1>
+<app-auth-frame wide forTrainees [embedded]="signedIn()" [signIn]="signInQuery()">
+  <!-- Someone signed in waits for the read, as before CX06a; a visitor's page is drawn at once. -->
+  @if (signedIn() && signUp() === null) {
+    @if (failed()) {
+      <h1 class="auth-title" i18n>Train with TB Gym. <em>Free.</em></h1>
       <div class="auth-stack">
         <p class="auth-message auth-message--error" role="alert" i18n>
           This page couldn’t load. Check your connection and try again.
@@ -22,138 +19,114 @@
           Try again
         </button>
       </div>
+    } @else {
+      <p class="auth-muted" role="status" i18n>Checking sign-up…</p>
     }
-    @case ('ready') {
-      @if (signUp(); as view) {
-        <!-- While closed the server names no house, so neither does the page (N9a1). -->
-        <p class="auth-eyebrow">
-          @if (view.status !== 'Closed' && view.workspaceName) {
-            <bdi>{{ view.workspaceName }}</bdi>
-          } @else {
-            <ng-container i18n>TB Gym</ng-container>
-          }
+  } @else {
+    @let view = signUp();
+    <!-- A bare bar: its plates stand for sessions, from phase B. -->
+    <svg class="train-bar" viewBox="0 0 480 40" aria-hidden="true" focusable="false">
+      <rect class="train-bar__sleeve" x="6" y="13" width="84" height="14" rx="2" />
+      <rect class="train-bar__sleeve" x="390" y="13" width="84" height="14" rx="2" />
+      <rect class="train-bar__collar" x="92.5" y="5.5" width="13" height="29" rx="3" />
+      <rect class="train-bar__collar" x="374.5" y="5.5" width="13" height="29" rx="3" />
+      <rect class="train-bar__shaft" x="108" y="17" width="264" height="6" rx="1" />
+    </svg>
+    <h1 class="auth-title" i18n>Train with TB Gym. <em>Free.</em></h1>
+    <p class="auth-lead" i18n>
+      Log every workout with last time’s numbers in front of you. Free, and it stays free. Programs
+      by TB Gym’s coach come with {{ proName }}.
+    </p>
+    <div class="auth-stack" [attr.data-status]="view?.status">
+      @if (view?.status === 'Closed') {
+        <p class="auth-message auth-message--notice" data-closed #notice tabindex="-1" i18n>
+          Sign-up opens soon.
         </p>
-        <h1 class="auth-title" i18n>Train with <em>TB Gym.</em></h1>
-        @if (view.status === 'Closed') {
-          <div class="auth-stack" data-closed>
-            <p class="auth-message auth-message--notice" i18n>Sign-up is closed right now.</p>
-            <p class="auth-muted" i18n>
-              If a coach invited you, open the link in their email instead.
-            </p>
-            @if (!signedIn()) {
-              <p class="auth-alt">
-                <span i18n>Already have an account?</span>
-                <a class="auth-link" routerLink="/auth/sign-in" i18n>Sign in</a>
-              </p>
-            }
-            <!-- Last, so a link that arrives after the page shifts nothing (T4). -->
-            @if (whatsAppLink(); as link) {
-              <p data-whatsapp>
-                <a class="auth-link" [href]="link" target="_blank" rel="noopener" i18n
-                  >Write to us on WhatsApp</a
-                >
-              </p>
-            }
-          </div>
-        } @else {
-          <p class="auth-lead" i18n>
-            Train on your own, with no coach. Pick exercises, log your workouts and keep your
-            history.
+        <p class="auth-muted" i18n>If a coach invited you, open the link in their email instead.</p>
+        @if (whatsAppLink(); as link) {
+          <p data-whatsapp>
+            <a class="auth-link" [href]="link" target="_blank" rel="noopener" i18n
+              >Write to us on WhatsApp</a
+            >
           </p>
-          <div class="auth-stack" [attr.data-status]="view.status">
-            <!-- What Free gives today (T4), while there is a place for this person to take. -->
-            @if (view.status === 'Open' && view.caller !== 'Joined') {
-              <ul class="train-offer" role="list" data-offer>
-                <li i18n>Exercises to pick from, with a demo where TB Gym has one.</li>
-                <li i18n>Log every set, with last time’s numbers beside it.</li>
-                <li i18n>Your history and records, kept for you.</li>
-              </ul>
-            }
-            <!-- Who at TB Gym sees what a trainee logs (D6), under what the offer gives. -->
-            <p class="auth-hint" data-who-sees>{{ coachSees }}</p>
-            @if (view.caller === 'Joined') {
-              <p class="auth-message auth-message--success" i18n>
-                You’re already training with TB Gym.
-              </p>
-              <a
-                appButton
-                size="touch"
-                class="auth-submit"
-                href="/"
-                (click)="openToday($event)"
-                i18n
-                >Open Today</a
-              >
-            } @else if (view.status === 'Full') {
-              <p class="auth-message auth-message--notice" data-full>{{ full() }}</p>
-              @if (view.caller === 'Waiting') {
-                <p data-waiting i18n>
-                  Your email is confirmed and your sign-up is waiting for a place. TB Gym lets you
-                  in as soon as a place opens, and emails you.
-                </p>
-              } @else if (!signedIn()) {
-                <p class="auth-alt">
-                  <span i18n>Already have an account?</span>
-                  <a
-                    class="auth-link"
-                    routerLink="/auth/sign-in"
-                    [queryParams]="{ returnUrl: '/train' }"
-                    i18n
-                    >Sign in</a
-                  >
-                </p>
-              }
-            } @else if (view.caller === 'Waiting') {
-              <p class="auth-message auth-message--success" data-waiting i18n>
-                Your email is confirmed, and a place is open now.
-              </p>
-              <a appButton size="touch" class="auth-submit" routerLink="/train/sign-up" i18n
-                >Finish signing up</a
-              >
-            } @else if (signedIn()) {
-              <a appButton size="touch" class="auth-submit" routerLink="/train/sign-up" i18n
-                >Sign up with this account</a
-              >
-            } @else {
-              <a appButton size="touch" class="auth-submit" routerLink="/train/sign-up" i18n
-                >Create your account</a
-              >
-              <p class="auth-alt">
-                <span i18n>Already have an account?</span>
-                <a
-                  class="auth-link"
-                  routerLink="/auth/sign-in"
-                  [queryParams]="{ returnUrl: '/train' }"
-                  i18n
-                  >Sign in</a
-                >
-              </p>
-            }
-            <!-- The clock and its line for a device abroad come last (T4). -->
-            <div class="auth-notes">
-              @if (!signedIn()) {
-                <p class="auth-hint" i18n>Creating an account is free.</p>
-              }
-              @if (clock(); as time) {
-                <p class="auth-hint" data-clock>{{ time.line }}</p>
-                @if (time.abroad) {
-                  <p class="auth-hint" data-abroad>{{ time.abroad }}</p>
-                }
-              }
-            </div>
-            <!-- Last, so a link that arrives after the page shifts nothing (T4). -->
-            @if (view.status === 'Full' && view.caller !== 'Joined') {
-              @if (whatsAppLink(); as link) {
-                <p data-whatsapp>
-                  <a class="auth-link" [href]="link" target="_blank" rel="noopener" i18n
-                    >Write to us on WhatsApp</a
-                  >
-                </p>
-              }
-            }
-          </div>
         }
+      } @else if (view?.caller === 'Joined') {
+        <p class="auth-message auth-message--success" i18n>You’re already training with TB Gym.</p>
+        <a appButton size="touch" class="auth-submit" href="/" (click)="openToday($event)" i18n
+          >Open Today</a
+        >
+      } @else if (view?.status === 'Full') {
+        <p class="auth-message auth-message--notice" data-full #notice tabindex="-1">
+          {{ full() }}
+        </p>
+        @if (view?.caller === 'Waiting') {
+          <p data-waiting i18n>
+            Your email is confirmed and your sign-up is waiting for a place. TB Gym lets you in as
+            soon as a place opens, and emails you.
+          </p>
+        }
+        @if (whatsAppLink(); as link) {
+          <p data-whatsapp>
+            <a class="auth-link" [href]="link" target="_blank" rel="noopener" i18n
+              >Write to us on WhatsApp</a
+            >
+          </p>
+        }
+      } @else if (view?.caller === 'Waiting') {
+        <p class="auth-message auth-message--success" data-waiting i18n>
+          Your email is confirmed, and a place is open now.
+        </p>
+        <a appButton size="touch" class="auth-submit" routerLink="/train/sign-up" i18n
+          >Finish signing up</a
+        >
+      } @else if (signedIn()) {
+        <a appButton size="touch" class="auth-submit" routerLink="/train/sign-up" i18n
+          >Sign up with this account</a
+        >
+      } @else {
+        <!-- A plain link, so it opens the form before the app is live (the form reads the status itself). -->
+        <div class="train-way">
+          <a class="train-start" #pill routerLink="/train/sign-up" i18n>Create my free account</a>
+          <p class="auth-hint" i18n>No card. No app store. It opens in your browser.</p>
+        </div>
       }
-    }
+      @if (!signedIn()) {
+        <p class="auth-alt">
+          <span i18n>Already training with us?</span>
+          <a class="auth-link" routerLink="/auth/sign-in" [queryParams]="signInQuery()" i18n
+            >Sign in</a
+          >
+        </p>
+      }
+    </div>
+    <div class="train-below">
+      <h2 class="auth-subtitle" i18n>Who sees what</h2>
+      <!-- Word for word (T3b): the lawyer's to change. -->
+      <p class="auth-hint" data-who-sees>{{ coachSees }}</p>
+      <p class="auth-hint" data-lebanon i18n>
+        TB Gym’s own plans are for people who live in Lebanon.
+      </p>
+      @if (!signedIn()) {
+        <p class="auth-alt" data-coaches>
+          <span i18n>Coach other people? TB Gym is built for coaches too.</span>
+          <a class="auth-link" routerLink="/"
+            ><span i18n>See TB Gym for coaches</span>&ngsp;<span
+              class="train-arrow"
+              aria-hidden="true"
+              >→</span
+            ></a
+          >
+        </p>
+      }
+      <!-- Once the status is read, the clock and its line for a device abroad come last (T4). -->
+      @if (clock(); as time) {
+        <div class="auth-notes">
+          <p class="auth-hint" data-clock>{{ time.line }}</p>
+          @if (time.abroad) {
+            <p class="auth-hint" data-abroad>{{ time.abroad }}</p>
+          }
+        </div>
+      }
+    </div>
   }
 </app-auth-frame>

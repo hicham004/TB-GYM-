@@ -19,8 +19,8 @@ import { TenantStore } from '../tenancy/tenant.store';
 import { isThemeMode, PersonalModeStore, type ThemeMode } from '../theme/personal-mode.store';
 
 /**
- * The mark the build leaves in each pre-rendered page: the homepage, what changed and sign-in (R6.2a,
- * R6.2f, audit UIQ-13). Those documents were rendered for nobody, and a browser that starts from one
+ * The mark the build leaves in each pre-rendered page: the homepage, what changed, sign-in and `/train`
+ * (R6.2a, R6.2f, audit UIQ-13, trainee fix plan CX06a). Those documents were rendered for nobody, and a browser that starts from one
  * keeps the page on screen instead of covering it with the launch screen.
  */
 export const RENDERED_SIGNED_OUT = makeStateKey<boolean>('tb-gym.rendered-signed-out');

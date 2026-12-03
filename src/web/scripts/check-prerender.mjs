@@ -1,13 +1,13 @@
-// Fails when the production build no longer carries the homepage, what changed or sign-in as
-// finished HTML (UI plan R6.2a, R6.2f, audit UIQ-13), or when it carries what only the private
-// pre-launch build may (R6.2h): a stand-in photograph, the placeholders folder, or a robots noindex
-// tag.
+// Fails when the production build no longer carries the homepage, what changed, sign-in or /train
+// as finished HTML (UI plan R6.2a, R6.2f, audit UIQ-13, trainee fix plan CX06a), or when it carries
+// what only the private pre-launch build may (R6.2h): a stand-in photograph, the placeholders
+// folder, or a robots noindex tag.
 //
-// `ng build` renders `/` ahead of time into index.html, `/changelog` into changelog/index.html and
-// `/auth/sign-in` into auth/sign-in/index.html, and keeps the plain application shell as
-// index.csr.html; nginx.conf serves the first three to a visitor at their own addresses and the
-// shell for every other. This reads all four from the build output and checks what each must and
-// must not hold, so a build that quietly stopped pre-rendering (a service touching the browser at
+// `ng build` renders `/` ahead of time into index.html, `/changelog` into changelog/index.html,
+// `/auth/sign-in` into auth/sign-in/index.html and `/train` into train/index.html, and keeps the
+// plain application shell as index.csr.html; nginx.conf serves the first four to a visitor at their
+// own addresses and the shell for every other. This reads all five from the build output and checks
+// what each must and must not hold, so a build that quietly stopped pre-rendering (a service touching the browser at
 // start-up, a route change) fails here rather than on Google or a slow phone.
 // `npm run build` runs it; `node scripts/check-prerender.mjs <dir>` reads another output folder,
 // and `--private` checks a private pre-launch build the other way round (its stand-ins and its
@@ -25,7 +25,16 @@ export const CHANGELOG_TITLE = 'What changed';
 /** Sign-in's title, as the <h1> in features/auth/sign-in.html reads ("Welcome <em>back.</em>"). */
 export const SIGN_IN_TITLE = ['Welcome', 'back.'];
 
-/** The description and link-preview tags index.html declares; each must survive the render. */
+/** `/train`'s title, as the <h1> in features/train/train.html reads ("Train with TB Gym. <em>Free.</em>"). */
+export const TRAIN_TITLE = ['Train with TB Gym.', 'Free.'];
+
+/** `/train`'s own preview (features/train/train-head.ts), which replaces the coaches' in its document. */
+export const TRAIN_PREVIEW = { title: 'Train with TB Gym, free', image: '/images/og-train.jpg' };
+
+/** A price or a currency, which `/train`'s document never holds (CX06a): prices wait for a public read. */
+const PRICE_OR_CURRENCY = /[$€£]|\b(?:USD|LBP|EUR|prices?)\b/i;
+
+/** The description and link-preview tags index.html declares; each must survive the render, once. */
 export const PREVIEW_TAGS = [
   'description',
   'og:title',
@@ -37,7 +46,7 @@ export const PREVIEW_TAGS = [
 
 /**
  * The homepage's own faces (features/home/home-faces.ts): the homepage and what changed draw them and
- * ask for them with the document; sign-in and the shell every other page starts from do not, where
+ * ask for them with the document; sign-in, `/train` and the shell every other page starts from do not, where
  * Chrome warned they went unused (audit UIQ-7).
  */
 export const HOME_FACES = [
@@ -98,6 +107,7 @@ export function checkPrerender(
   const home = read('index.html');
   const changelog = read(join('changelog', 'index.html'));
   const signIn = read(join('auth', 'sign-in', 'index.html'));
+  const train = read(join('train', 'index.html'));
   const shell = read('index.csr.html');
 
   if (home !== null) {
@@ -175,12 +185,56 @@ export function checkPrerender(
     findings.push(...facePreloadProblems(signIn, 'auth/sign-in/index.html', false));
   }
 
+  if (train !== null) {
+    const text = visibleText(train);
+    if (!TRAIN_TITLE.every((part) => text.includes(part)) || !/<h1[\s>]/.test(train)) {
+      findings.push(
+        `train/index.html does not hold the title "${TRAIN_TITLE.join(' ')}" as its <h1>.`,
+      );
+    }
+    // Its one way in is a plain link, so it opens the form before the app is live.
+    if (!/<a\s[^>]*href="\/train\/sign-up"/.test(train)) {
+      findings.push('train/index.html holds no link to the form.');
+    }
+    for (const tag of PREVIEW_TAGS) {
+      if (!metaContent(train, tag)) {
+        findings.push(`train/index.html lacks the ${tag} tag or its content.`);
+      }
+    }
+    if (metaContent(train, 'og:title') !== TRAIN_PREVIEW.title) {
+      findings.push("train/index.html keeps the coaches' og:title, not its own.");
+    }
+    if (metaContent(train, 'og:image') !== TRAIN_PREVIEW.image) {
+      findings.push("train/index.html keeps the coaches' og:image, not its own.");
+    }
+    if (PRICE_OR_CURRENCY.test(wordsOf(train))) {
+      findings.push('train/index.html names a price or a currency.');
+    }
+    // As sign-in: the private build's server header says noindex there (private-preview.mjs).
+    findings.push(
+      ...renderedPageProblems(train, 'train/index.html', privatePreview, {
+        robotsTagRequired: false,
+      }),
+    );
+    findings.push(...facePreloadProblems(train, 'train/index.html', false));
+  }
+
+  // A page's own head replaces the one index.html gives every page; it never adds a second.
+  for (const [name, html] of [
+    ['index.html', home],
+    ['changelog/index.html', changelog],
+    ['auth/sign-in/index.html', signIn],
+    ['train/index.html', train],
+  ]) {
+    if (html !== null) findings.push(...duplicateTagProblems(html, name));
+  }
+
   if (shell !== null) {
     if (!/<app-root><\/app-root>/.test(shell)) {
       findings.push('index.csr.html is not the plain shell: <app-root> is not empty.');
     }
     const text = visibleText(shell);
-    for (const part of [...HEADLINE, CHANGELOG_TITLE, ...SIGN_IN_TITLE]) {
+    for (const part of [...HEADLINE, CHANGELOG_TITLE, ...SIGN_IN_TITLE, TRAIN_TITLE[0]]) {
       if (text.includes(part)) {
         findings.push(
           `index.csr.html holds page text ("${part}"): a deep link would show that page first.`,
@@ -267,6 +321,19 @@ function renderedPageProblems(html, name, privatePreview, { robotsTagRequired = 
   return findings;
 }
 
+/** A document that holds a preview tag, or its title, more than once. */
+function duplicateTagProblems(html, name) {
+  const findings = [];
+  for (const tag of PREVIEW_TAGS) {
+    const pattern = new RegExp(`<meta\\s[^>]*(?:name|property)="${escapeRegExp(tag)}"`, 'g');
+    const count = html.match(pattern)?.length ?? 0;
+    if (count > 1) findings.push(`${name} holds the ${tag} tag ${count} times.`);
+  }
+  const titles = html.match(/<title[\s>]/g)?.length ?? 0;
+  if (titles > 1) findings.push(`${name} holds ${titles} titles.`);
+  return findings;
+}
+
 /** The fonts a document asks for with itself: its `<link rel="preload" as="font">` addresses. */
 function fontPreloads(html) {
   return [...html.matchAll(/<link\s[^>]*>/g)]
@@ -306,10 +373,21 @@ function visibleText(html) {
   return html.replace(/<[^>]*>/g, ' ');
 }
 
+/** What a document says, in its text and in its tags' content, leaving out its styles and scripts. */
+function wordsOf(html) {
+  return html
+    .replace(/<(style|script)[\s>][\s\S]*?<\/\1>/g, ' ')
+    .replace(/<[^>]*\scontent="([^"]*)"[^>]*>/g, ' $1 ')
+    .replace(/<[^>]*>/g, ' ');
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /** The non-empty content of the <meta> whose name or property is `name`, or null. */
 function metaContent(html, name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const tag = new RegExp(`<meta\\s[^>]*(?:name|property)="${escaped}"[^>]*>`).exec(html);
+  const tag = new RegExp(`<meta\\s[^>]*(?:name|property)="${escapeRegExp(name)}"[^>]*>`).exec(html);
   if (!tag) return null;
   const content = /\scontent="([^"]*)"/.exec(tag[0]);
   return content && content[1].trim() ? content[1] : null;
@@ -332,7 +410,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     );
   } else {
     console.log(
-      `The built homepage holds its headline and preview tags, the changelog its releases, sign-in its form, the shell none of them, and nothing names the placeholders folder (${directory}).`,
+      `The built homepage holds its headline and preview tags, the changelog its releases, sign-in its form, /train its own preview and its way in, the shell none of them, and nothing names the placeholders folder (${directory}).`,
     );
   }
 }

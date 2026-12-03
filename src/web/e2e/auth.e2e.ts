@@ -192,14 +192,19 @@ const SCREENS: {
       await signedOutWith(page, 'GET', '/api/auth/register/trainee', 200, TRAIN_STATUS);
       await page.goto('/train');
     },
-    // The page has no form: its error state is a read that fails, here on a reload.
+    // The page has no form: its error state is a read that fails, here on a reload. A visitor keeps the
+    // page as it was drawn (trainee fix plan CX06a); the pill opens the form, which reads again.
     fail: async (page) => {
       await page.route('**/api/auth/register/trainee', (route) =>
         json(route, 500, { title: 'Internal Server Error' }),
       );
+      const failed = page.waitForResponse('**/api/auth/register/trainee');
       await page.reload();
-      await expect(page.getByRole('alert')).toContainText('This page couldn’t load.');
-      await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+      await failed;
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
+      await expect(page.getByRole('link', { name: 'Create my free account' })).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(page.locator('head meta[name="robots"]')).toHaveCount(0);
     },
   },
   {
@@ -343,7 +348,7 @@ test('sign-in is TB Gym’s, and while its own sign-up is open its last note is 
 
   await train.click();
   await expect(page).toHaveURL('/train');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
 });
 
 test('a refused sign-in names each field and moves focus to the summary', async ({ page }) => {
