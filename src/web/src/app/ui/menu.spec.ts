@@ -381,6 +381,33 @@ describe('UiMenu', () => {
     expect(trigger(view.element).getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('tells its page whether it is open, and closes for the page as Escape does, nothing chosen (CX05b)', async () => {
+    const view = await render();
+    const menu = view.host.menu();
+    expect(menu.isOpen()).toBe(false);
+
+    await open(view);
+    expect(menu.isOpen()).toBe(true);
+
+    expect(menu.dismiss()).toBe(true);
+    await settle(view.fixture);
+    expect(menu.isOpen()).toBe(false);
+    expect(list(view.element)).toBeNull();
+    expect(pane()).toBeNull();
+    expect(trigger(view.element).getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger(view.element));
+    expect(view.host.heard).toEqual([]);
+  });
+
+  it('does nothing when asked to close while it is closed, and leaves focus where it is', async () => {
+    const view = await render();
+    const after = query<HTMLButtonElement>(view.element, '#after');
+    after.focus();
+
+    expect(view.host.menu().dismiss()).toBe(false);
+    expect(document.activeElement).toBe(after);
+  });
+
   it('puts focus back on its button when the page asks, after the choice removed what had focus', async () => {
     const view = await render();
     query<HTMLButtonElement>(view.element, '#after').focus();

@@ -10,6 +10,7 @@ import {
   modalPaneClasses,
   ModalOptions,
   ModalSurface,
+  requestModalClose,
 } from './modal-surface';
 
 let nextDialogId = 0;
@@ -52,5 +53,16 @@ export class UiDialog {
     applyModalMode(ref, options.mode);
     guardClose(ref, data, options.canClose);
     return ref;
+  }
+
+  /**
+   * Closes the newest of the kit's modals, a dialog or a sheet, as its close button does (a sheet holding typed
+   * work asks first), and says whether one was open. The player's Back closes what is on top of it so (CX05b).
+   */
+  closeTop(): boolean {
+    const top = this.cdkDialog.openDialogs.at(-1);
+    if (!top) return false;
+    requestModalClose(top);
+    return true;
   }
 }

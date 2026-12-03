@@ -1,11 +1,16 @@
 import { inject } from '@angular/core';
-import type { CanDeactivateFn } from '@angular/router';
+import { Router, type CanDeactivateFn } from '@angular/router';
 import { UnsavedWork } from './unsaved-work';
 
 /** A page that may hold work the server does not have yet. */
 export interface HoldsUnsavedWork {
   /** Saves what it can, asks the person when that fails, and says whether the page may go. */
   canLeave(): boolean | Promise<boolean>;
+  /**
+   * The browser's Back, before anything is asked: closes the sheet, question, menu or overlay on top of the
+   * page, as its close button does, and says whether there was one. The page then stays (CX05b).
+   */
+  closeTopOnBack?(): boolean;
 }
 
 /**
@@ -17,5 +22,10 @@ export const confirmSheetLeave: CanDeactivateFn<unknown> = () =>
 
 export const confirmBeforeLeaving: CanDeactivateFn<HoldsUnsavedWork> = async (page) => {
   const work = inject(UnsavedWork);
+  // A Back with something open over the page closes that one alone: the refused navigation keeps the page,
+  // and the router's computed resolution (app.config.ts) keeps the history behind it whole.
+  if (inject(Router).currentNavigation()?.trigger === 'popstate' && page.closeTopOnBack?.()) {
+    return false;
+  }
   return (await work.confirmSheets()) && (await page.canLeave());
 };

@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +40,7 @@ async function render(
     providers: [
       { provide: ApiClient, useValue: { createMediaAccess: grant } },
       { provide: CsrfService, useValue: { refresh } },
+      provideLocationMocks(),
       ...(motion ? [provideFakeMotion(motion)] : []),
     ],
   }).compileComponents();
@@ -74,6 +77,30 @@ describe('ExerciseDemo', () => {
     await settle(fixture);
     expect(grant).toHaveBeenCalledExactlyOnceWith('media-1');
     expect(sheet().querySelector('video')).not.toBeNull();
+  });
+
+  it('closes on the phone’s Back, unless its page closes what is on top itself (the player’s picker, CX05b)', async () => {
+    const { fixture } = await render(['media-1']);
+    const location = TestBed.inject(Location);
+    const opened = () => document.querySelector('[role="dialog"]');
+
+    location.go('/training/exercises');
+    await fixture.componentInstance.open();
+    await settle(fixture);
+    location.back();
+    await settle(fixture);
+    expect(opened()).toBeNull();
+
+    fixture.componentRef.setInput('stayOnBack', true);
+    location.go('/training/today');
+    await fixture.componentInstance.open();
+    await settle(fixture);
+    location.back();
+    await settle(fixture);
+    expect(opened()).not.toBeNull();
+
+    fixture.destroy();
+    expect(opened()).toBeNull();
   });
 
   it('shows nothing for an exercise without a demo', async () => {

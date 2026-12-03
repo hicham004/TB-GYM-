@@ -354,9 +354,19 @@ export class ModalSurface {
   }
 
   protected close(): void {
-    if (this.data.requestClose) this.data.requestClose();
-    else this.dialogRef.close();
+    requestModalClose(this.dialogRef);
   }
+}
+
+/**
+ * Closes a kit modal as its close button does: through its own question first when it asks one (a sheet
+ * holding typed work), else at once with no answer, which is a question's safe one. The player's Back
+ * closes what is on top of it the same way (CX05b).
+ */
+export function requestModalClose(ref: DialogRef<unknown, unknown>): void {
+  const data = ref.config.data as Partial<ModalData> | null | undefined;
+  if (data?.requestClose) data.requestClose();
+  else ref.close();
 }
 
 /** The CDK settings for a modal that asks first: Escape and the backdrop no longer close it alone. */

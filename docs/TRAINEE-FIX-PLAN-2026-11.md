@@ -84,7 +84,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX03b2 | Words for a person with no coach · on screen: Today and Me, the leaving words, the player's words | Split from CX03b by its chat (2026-12-03): items 4 to 6. Q3's names. No Food, WhatsApp or coach's name, and the who-can-see sentence waits for Q2 and for Q9's yes (phase B). L35: the player's plain words in TB Gym's own space only. Left out: links to Max (switched off, default 20), `/about` and `/account`. | Done · 2026-12-03 · 0658457; five lines added to Waiting for the owner |
 | CX04 | An honest finish, the note kept | No owner decision: the plan's words ("Your starting line", "1 record"). Left out: the next session's line (CX14), and the coachless review's B21 (its plate half to CX14, its trend line to CX42). | Done · 2026-12-03 · 73ca781; two lines added to Waiting for the owner |
 | CX05a | Nothing lost on the gym floor · a save that hangs | No owner decision: honest words that hold under either answer to Q13. Left out: keeping and resending sets with no signal (CX34, Q13). | Done · 2026-12-03 · 88cb9bd; three lines added to Waiting for the owner |
-| CX05b | Nothing lost on the gym floor · Back and typed numbers | Q8 (a): what is kept follows the account and goes at sign-out, Sign out everywhere, an ended session and another account's sign-in. Left out: typed numbers kept across a reload or a sign-out (CX34, Q13). | Open |
+| CX05b1 | Nothing lost on the gym floor · Back: the history kept after a refused Back, and Back closing what is on top of the player | Split from CX05b by its chat (2026-12-03): items 1 and 2, with what the computed resolution asks of the coach dock's More sheet, the builders' draft address and the page's scroll. No owner decision: closing a question is its safe answer, as its × is. Left out: typed numbers waiting while the app is open, and Q8 (a) (CX05b2). | Open |
+| CX05b2 | Nothing lost on the gym floor · typed numbers wait | Split from CX05b by its chat (2026-12-03): items 3 to 5. Q8 (a): what is kept follows the account and goes at sign-out, Sign out everywhere, an ended session and another account's sign-in. Left out: typed numbers kept across a reload or a sign-out (CX34, Q13). | Open |
 | CX06a | `/train` and its door · the page: pre-rendered, its own preview and picture, phase A's words and the drawn bar | Q3: the lead says "Pro", from the one source. Default 17: the Lebanon line. Left out: tiers, programs and prices below the first screen (round 2, CX11, CX24), a sitemap, and a dark signed-out page. | Open |
 | CX06b | `/train` and its door · the homepage: a line under the hero, the Menu's last item, the facts sentence; the manifest's words; the preloads | Q5 (a), which replaces D7's homepage line; sign-in keeps D7's note. Left out: nothing. | Open |
 | CX07a | The form and email steps fixed · the form: any script's digits, date boxes that move on, an address with a dot, a trap box no filler knows, Arabic names | D19: the coaches' registration takes the same email rule. Default 17: the Lebanon line on the form. Left out: the invite sheet's and a profile's email check, and the profile's phone box (CX45b). | Open |
@@ -3083,6 +3084,16 @@ coach's client on the same addresses; stills for its own check only (390 px, 360
 - R9.3a's More sheet keeps its own entry and reacts to refused navigations: its specs and the coach editors' leave specs run whole under the computed resolution.
 - `app.config.ts` is in the first download: measure it before and after (478.74 of 520 kB).
 
+**Split.** Its chat split it so (2026-12-03): CX05b1 builds items 1 and 2 with the small details on Back (the
+computed resolution's consequences: the coach dock's More sheet numbers its entry one past the page's and lets the
+router step back after a refusal; the three builders keep their draft address in the router's history state and do not
+read the draft again when the router moves forward to it; the page keeps its scroll after a refused Back), TRN-017's
+Back sentence, the UI plan's Back bullet, ARCHITECTURE.md's line, `menu.spec.ts`, `leave-guard.spec.ts`, a Back
+spec beside the player's (`today-training.back.spec.ts`), the Playwright Back steps and its own live pass. CX05b2
+builds items 3 to 5 (the memory service, Q8 (a), asking only when kept work would go), the rest of TRN-017 and of
+the UI plan's bullet, the interaction and own specs' leaving cases, the memory's spec, the Playwright "type 60 and
+8, ×, open again" steps, `live/workout-logging.e2e.ts`'s leaving step and its own live pass.
+
 **Rules and docs.** TRN-017: leaving the player inside TB Gym keeps sets changed and not logged, and the note's words, in memory while the app is open; a sign-out, a space switch or an ended session asks and then forgets them; a reload asks through the browser; a Back closes what is on top of the player first. UI plan §5 M2: one bullet (Back closes the top sheet, question, menu or demo; typed numbers wait while the app is open). ARCHITECTURE.md, the paragraph on leave guards: one line, the router's computed resolution keeps history whole after a refused Back.
 
 **Tests.** Vitest: `today-training.interaction.spec.ts` "leaving (WEA-1)": "asks before dropping a set changed but not logged" becomes a route change answered true with no question and a new player showing the typed 8 again; a sign-out or a space switch still asks (as "is asked by a workspace switch or a sign-out about a note not sent" does); an ended session still asks; a Back (a navigation whose trigger is popstate) with the picker, Plates, a question, "Finish workout?", each menu and the demo open closes it and answers false; a link followed from a sheet is not stopped. `today-training.own.spec.ts` "finishing and leaving" ("…before leaving one unsaved asks…" changes the same way). A spec for the memory: per space and session; gone on a space switch, a sign-out, another account, a finish, a discard and a logged set; storage untouched. `ui/menu.spec.ts` for its close; `core/forms/leave-guard.spec.ts`. Playwright mocked: `workout-progress.e2e.ts` (from Today into the player, open the picker, Back: closed and still `/training/today`; Back: `/`; type 60 and 8, ×, open the workout again: 60 and 8, unticked; Back with "Finish workout?" open keeps the workout running); `exercises.e2e.ts` (after "Keep editing" and the sheet closed, Back lands on `/training/programs`, inside TB Gym: B5's history); `coach-dock.e2e.ts`, `client-dock.e2e.ts`, `program-builder.e2e.ts`, `checkin-forms.e2e.ts`, `settings.e2e.ts` and `intake.e2e.ts` whole. `live/workout-logging.e2e.ts`'s leaving step changes: × with 77.5 typed asks nothing, and the workout shows 77.5 again. A live pass on a throwaway stack: the phone's Back at 390 px and at 360 px with 200% text, and by keyboard; the stills are the row's own check.
@@ -5110,6 +5121,15 @@ Rows add their lines here: the row, the question, what was built, the other way,
   A looping clip's grant (`DemoClips`, shared with the exercise pages and the picker) has no limit either: a hung one
   leaves its clip waiting, and Watch demo, which has the limit, still opens the demo. Recommendation: the routine sheet with CX45a; the rest when a
   row touches those screens.
+- **CX05b1 · Back on the other pages.** The row's Back closes what is on top of the player. Built: the player alone;
+  on the coaches' editors, the exercise pages, Settings and check-ins a sheet still closes with the Back and the page
+  then leaves, or asks as before (a sheet holding typed words asks first, as it did), with the history now whole
+  after a "Stay" on every page. The other way: every page closes its top sheet first and stays (the kit now has
+  `UiDialog.closeTop()` and `UiMenu.dismiss()` for it). Recommendation: page by page, when a row touches that page.
+- **CX05b1 · left for later.** Until CX05b2 keeps typed numbers, a Back with nothing open from a player holding a set
+  changed and not logged still asks "Leave without saving?"; "Stay" now keeps the history whole and the place on the
+  page. An older crowding fault, seen in this row's live pass: at 360px with 200% text the kit dialog's title breaks
+  inside a word ("Finish worko / ut?"). Recommendation: CX05b2 as written; the title's wrap with CX45a's crowding faults.
 
 ## 4. Where each finding went
 

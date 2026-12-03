@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   type ElementRef,
   inject,
   input,
@@ -261,9 +262,12 @@ export class ShareTeaser {
   private readonly face = viewChild<ElementRef<HTMLElement>>('face');
 
   readonly facts = input.required<readonly ShareFact[]>();
+  /** The share sheet while it is open, which goes with the teaser (the player leaving, CX05b). */
+  private opened: { close(): void } | null = null;
 
   constructor() {
     this.maker.readVoice();
+    inject(DestroyRef).onDestroy(() => this.opened?.close());
     // The face is in the hand while it is drawn (W10); it is let go when it leaves.
     afterRenderEffect((onCleanup) => {
       const face = this.face()?.nativeElement;
@@ -279,11 +283,20 @@ export class ShareTeaser {
   protected readonly logoUrl = computed(() => (this.logoBroken() ? null : this.maker.logoUrl()));
   protected readonly initials = this.maker.initials;
 
+  /**
+   * The sheet stays through the phone's Back, which the player then closes on its own, as its × does
+   * (CX05b): the player stays on its finish screen.
+   */
   protected open(): void {
-    this.sheets.open(this.sheet(), {
+    const ref = this.sheets.open(this.sheet(), {
       title: this.label(),
       closeLabel: $localize`Close`,
+      closeOnNavigation: false,
       mode: 'dark',
+    });
+    this.opened = ref;
+    ref.closed.subscribe(() => {
+      if (this.opened === ref) this.opened = null;
     });
   }
 }

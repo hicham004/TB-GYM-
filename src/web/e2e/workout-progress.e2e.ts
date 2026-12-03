@@ -37,6 +37,7 @@ import {
 } from './demo-clip-support';
 import { expect, json, mockSession, SIGNED_IN_USER, test, waitForFonts } from './support';
 import { docsPicture } from './docs-pictures';
+import { trainingWeek } from './client-day-fixtures';
 
 const membership = {
   tenantId: '00000000-0000-4000-8000-000000000003',
@@ -1630,6 +1631,86 @@ function background(locator: Locator): Promise<string> {
 function setPuts(server: ReturnType<typeof ownServer>): string[] {
   return server.writes.map((write) => write.route).filter((route) => route.startsWith('PUT '));
 }
+
+/** A trainee's Today with nothing else due, for a test that walks into the player from it (CX05b). */
+const traineeToday: Record<string, (route: Route) => Promise<void> | void> = {
+  'GET /api/client-profile/me/coach': (route) => json(route, 200, { name: 'Lea Haddad' }),
+  'GET /api/nutrition/me/day': (route) => json(route, 200, null),
+  'GET /api/checkins/me/assignments': (route) =>
+    json(route, 200, { clientProfileId: 'nour', total: 0, items: [] }),
+  'GET /api/training/me/week': (route) => json(route, 200, trainingWeek),
+  'GET /api/client-renewal/me': (route) =>
+    json(route, 200, {
+      planEnded: false,
+      endedOn: null,
+      coachName: null,
+      lastRequest: null,
+      canAsk: false,
+    }),
+  'GET /api/messaging/conversations': (route) =>
+    json(route, 200, {
+      items: [],
+      hasMore: false,
+      nextBeforeActivityAtUtc: null,
+      nextBeforeConversationId: null,
+    }),
+};
+
+test.describe('The phone’s Back over the player (CX05b)', () => {
+  test('closes a demo in the picker, the picker, then Finish workout? and stays; the next Back is Today, inside TB Gym', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const server = ownServer(ownWorkout([ownExercise(POOL[0], 1, [ownSet('goblet', 1, true)])], 2));
+    await traineeSession(page, { ...server.handlers, ...traineeToday });
+    const writes: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' && request.url().includes('/api/training/')) {
+        writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
+      }
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto('/');
+    await page
+      .locator('section.today-card')
+      .getByRole('link', { name: 'Your workout', exact: true })
+      .click();
+    const player = `/training/today?sessionId=${OWN}`;
+    await expect(page).toHaveURL(player);
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+
+    // A demo opened in the picker: Back closes it alone, then the picker, focus back on its button.
+    await page.getByRole('button', { name: 'Add an exercise' }).click();
+    const picker = page.getByRole('dialog', { name: 'Add an exercise' });
+    await expect(picker.locator('button.pick')).toHaveCount(2);
+    await picker.locator('app-exercise-demo button').first().click();
+    const demo = page.getByRole('dialog', { name: 'Goblet squat' });
+    await expect(demo).toBeVisible();
+    await page.goBack();
+    await expect(demo).toHaveCount(0);
+    await expect(picker).toBeVisible();
+    await expect(page).toHaveURL(player);
+    await page.goBack();
+    await expect(picker).toHaveCount(0);
+    await expect(page).toHaveURL(player);
+    await expect(page.getByRole('button', { name: 'Add an exercise' })).toBeFocused();
+
+    // "Finish workout?" closed by Back is its safe answer: the workout keeps running.
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    const finish = page.getByRole('dialog', { name: 'Finish workout?' });
+    await expect(finish).toBeVisible();
+    await page.goBack();
+    await expect(finish).toHaveCount(0);
+    await expect(page).toHaveURL(player);
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    expect(writes).toEqual([]);
+
+    // Nothing open: Back leaves the player for Today, the entry before it kept (B5).
+    await page.goBack();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('section.today-card')).toBeVisible();
+  });
+});
 
 test.describe('A workout of one’s own (N9b3)', () => {
   for (const width of [390, 1440]) {

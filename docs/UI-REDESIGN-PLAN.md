@@ -3014,6 +3014,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   be saved. … Tap the tick to try again." with the numbers kept and focus back on the ✓, and the next write reads the
   workout first. Finish names why it waits ("A set is still saving." or "Set 2 of Bench Press has numbers you haven’t
   logged.", opening that exercise).
+- **Back closes the top one** (the trainee fix plan's CX05b1): the phone's Back with the picker, Plates, a sheet, a
+  question, a menu or the demo open closes that one alone, as its × does, focus going where the × sends it, and the
+  player stays: each Back closes one (a demo over the picker, then the picker). With nothing open, Back leaves the
+  player as it leaves any page, and after a refused Back the history stays whole on every page.
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).

@@ -61,6 +61,11 @@ export const SHEET_MOVE_MS = 380;
 
 /** The mark on the history entry More adds while it is open, so the phone's Back folds it. */
 export const SHEET_ENTRY = 'tbCoachMore';
+/**
+ * The router's page number on a history entry, which only its computed resolution writes (app.config.ts). The
+ * router's own key, not public API: coach-dock.spec.ts pins it, so an Angular release renaming it fails there.
+ */
+export const ROUTER_PAGE_ID = 'ɵrouterPageId';
 
 /** How the sheet came to fold: the person's own way, which gives focus back to More, or another. */
 export type SheetFold = 'more' | 'handle' | 'page' | 'escape' | 'back' | 'away';
@@ -145,6 +150,11 @@ export class CoachDock {
   private undrawTimer: ReturnType<typeof setTimeout> | null = null;
   /** The sheet added a history entry that is still there, on this page's address. */
   private pushed = false;
+  /**
+   * The entry carries the router's page number, one past the page's (CX05b): under the computed resolution
+   * (app.config.ts) a page that refuses a navigation the sheet started has the router step back off it.
+   */
+  private counted = false;
   /**
    * Where the page was when the sheet's entry was left, by Back or by a step back of the dock's own: the
    * router takes that step for a press of the page already open and scrolls to its top, which the page
@@ -311,7 +321,13 @@ export class CoachDock {
         const stayed = this.open() || this.leftFromSheet;
         this.leftFromSheet = false;
         this.fold('away');
-        this.dropEntry();
+        if (event instanceof NavigationCancel && this.pushed && this.counted) {
+          // The router steps back off the entry itself; a step of the dock's own as well would leave the page.
+          this.pushed = false;
+          this.keptScroll = this.scroller.getScrollPosition();
+        } else {
+          this.dropEntry();
+        }
         // The person stays on the page (R9.3b): focus goes back to More, as the top bar's menu gives it to
         // its button, rather than to the folded sheet's link, which the page's question or the fold took.
         if (stayed) this.more()?.nativeElement.focus({ preventScroll: true });
@@ -394,13 +410,17 @@ export class CoachDock {
     this.open.set(true);
     this.moreOpen.emit(true);
     // One entry of the same address, so the phone's Back folds the sheet and stays on the page; the
-    // router's own state is kept on it, and the router is not told: the page stays as it is.
+    // router's own state is kept on it, and the router is not told: the page stays as it is. Its page
+    // number is one past the page's, as the router numbers a new entry, so a page reached from the sheet
+    // (which takes the entry's place) and then refusing a Back is moved forward to again (CX05b).
     if (!this.pushed) {
       const state: unknown = this.location.getState();
-      this.location.go(this.location.path(true), '', {
-        ...(typeof state === 'object' && state !== null ? state : {}),
-        [SHEET_ENTRY]: true,
-      });
+      const kept: Record<string, unknown> =
+        typeof state === 'object' && state !== null ? { ...state } : {};
+      const page = kept[ROUTER_PAGE_ID];
+      this.counted = typeof page === 'number';
+      if (typeof page === 'number') kept[ROUTER_PAGE_ID] = page + 1;
+      this.location.go(this.location.path(true), '', { ...kept, [SHEET_ENTRY]: true });
       this.pushed = true;
     }
     // Focus moves into the sheet, to its first tile, once the tiles are drawn.

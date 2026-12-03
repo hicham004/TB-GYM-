@@ -253,6 +253,11 @@ export class ExerciseDemo {
   readonly touch = input(false, { transform: booleanAttribute });
   /** The whole of a tile: the page draws what is inside the button, and the button is named for it. */
   readonly tile = input(false, { transform: booleanAttribute });
+  /**
+   * The sheet stays through the phone's Back, for a page that closes what is on top of it itself: the workout
+   * player, whose picker shows this (CX05b). Elsewhere Back closes it as the page goes.
+   */
+  readonly stayOnBack = input(false, { transform: booleanAttribute });
 
   protected readonly opening = signal(false);
   protected readonly shown = signal(0);
@@ -289,6 +294,7 @@ export class ExerciseDemo {
       const sheet = this.sheets.open(this.demoSheet(), {
         title: this.exerciseName(),
         closeLabel: $localize`Close`,
+        closeOnNavigation: !this.stayOnBack(),
       });
       this.sheet = sheet;
       sheet.closed.subscribe(() => {

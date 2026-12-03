@@ -1,3 +1,5 @@
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
 import { Component, type Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -85,6 +87,25 @@ describe('ShareTeaser', () => {
     expect(text(pane.querySelector('h2'))).toBe('Share your progress');
     expect(pane.querySelectorAll('input[type="radio"]')).toHaveLength(2);
     expect(maker.make).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps its sheet through the phone’s Back for the player to close, and takes it along when it goes (CX05b)', async () => {
+    const { fixture, host } = await render(undefined, fakeShareCardMaker(), [
+      provideLocationMocks(),
+    ]);
+    const location = TestBed.inject(Location);
+    location.go('/training/today');
+    press(host, 'Share your record');
+    await settle(fixture);
+    expect(document.querySelector('.tb-modal-pane--sheet')).not.toBeNull();
+
+    // The kit's sheet stays through Back here: the player closes the top one itself, and stays.
+    location.back();
+    await settle(fixture);
+    expect(document.querySelector('.tb-modal-pane--sheet')).not.toBeNull();
+
+    fixture.destroy();
+    expect(document.querySelector('.tb-modal-pane--sheet')).toBeNull();
   });
 
   it('shows the coaching space’s logo when it has one, and the initials if it will not load', async () => {

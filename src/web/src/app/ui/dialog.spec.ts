@@ -147,6 +147,44 @@ describe('UiDialog', () => {
     expect(dialogs()).toHaveLength(1);
   });
 
+  it('closes the newest modal for a page as its close button does, and says whether one was open (CX05b)', async () => {
+    const { fixture, host } = await render();
+    const service = TestBed.inject(UiDialog);
+    expect(service.closeTop()).toBe(false);
+
+    host.open({ title: 'First' });
+    let allow = false;
+    const asked: string[] = [];
+    host.open({
+      title: 'Second, asking first',
+      canClose: () => {
+        asked.push('second');
+        return allow;
+      },
+    });
+    await settle(fixture);
+    expect(dialogs()).toHaveLength(2);
+
+    // The newest asks its own question first, as its close button does, and stays when told to.
+    expect(service.closeTop()).toBe(true);
+    await settle(fixture);
+    expect(asked).toEqual(['second']);
+    expect(dialogs()).toHaveLength(2);
+
+    allow = true;
+    expect(service.closeTop()).toBe(true);
+    await settle(fixture);
+    expect(dialogs()).toHaveLength(1);
+    expect(query(dialogs()[0], 'h2').textContent).toContain('First');
+
+    // One that asks nothing closes at once, with no answer.
+    expect(service.closeTop()).toBe(true);
+    await settle(fixture);
+    expect(dialogs()).toHaveLength(0);
+    expect(host.results).toEqual([undefined, undefined]);
+    expect(service.closeTop()).toBe(false);
+  });
+
   it('reads left to right on a left-to-right page', async () => {
     const { fixture, host } = await render();
     host.open();

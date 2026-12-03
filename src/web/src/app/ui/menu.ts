@@ -382,6 +382,8 @@ export class UiMenu {
   /** The `action` of the item chosen, once the menu has closed and focus is back on the button. */
   readonly chosen = output<string>();
   protected readonly open = signal(false);
+  /** Whether the list is open, for a page that closes what is on top of it itself (the player's Back, CX05b). */
+  readonly isOpen = this.open.asReadonly();
   protected readonly touchChip = computed(
     () => this.variant() === 'chip' && this.size() === 'touch',
   );
@@ -397,6 +399,16 @@ export class UiMenu {
   /** Puts focus back on the button, for a page whose chosen action removed what had focus. */
   focus(): void {
     this.trigger().nativeElement.focus();
+  }
+
+  /**
+   * Closes the open list as Escape does, focus back on its button, with nothing chosen; false when it was
+   * closed already. For a page that closes what is on top of it itself (the player's Back, CX05b).
+   */
+  dismiss(): boolean {
+    if (!this.overlayRef) return false;
+    this.close(true);
+    return true;
   }
 
   protected toggle(): void {

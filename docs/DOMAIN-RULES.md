@@ -1201,6 +1201,11 @@ read that shows a timed-out set or note in shows it done: neither is sent twice.
 saving; the set holding numbers not logged, named), and a Finish that ran out reads the workout by its own address;
 Try again after a read that ran out asks again rather than waiting on it. Nothing is resent by itself or kept on the phone; that is CX34 (the trainee fix plan's
 CX05a, the coachless review's B4, L42, L43).
+The phone's Back with a sheet, a question, a menu or the demo open over the player closes the top one alone, as its ×
+does (a question's safe answer; a sheet holding typed words asks "Discard what you typed?" first), and the player
+stays at its address; a link followed from a sheet is an ordinary navigation. After any Back a page refuses, the
+router moves the browser forward again, so the history behind the page stays whole and the next Back stays inside TB
+Gym (the trainee fix plan's CX05b1, the coachless review's B5, L44).
 
 **TRN-018** The client's Today never calls a day a rest day on a guess (Step 3B). The upcoming read
 returns `todayCoverage`: the block covering the workspace's today with the same predicates as the

@@ -202,8 +202,11 @@ test.describe('an exercise sheet beside Programs', () => {
       .getByRole('button', { name: 'Not now', exact: true })
       .click();
     await warning.getByRole('button', { name: 'Close without saving' }).click();
-    await page.getByRole('link', { name: 'Programs', exact: true }).click();
+    // The refused Back kept the history whole (CX05b, the coachless review's B5): Back now goes to the page
+    // before, inside TB Gym, where the router's old resolution had written this page's address over it.
+    await page.goBack();
     await expect(page).toHaveURL('/training/programs');
+    await expect(page.getByRole('heading', { name: 'Programs', level: 1 })).toBeVisible();
   });
 });
 

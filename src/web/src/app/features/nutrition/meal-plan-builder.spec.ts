@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,7 +65,14 @@ interface Options {
   macroSplit?: (request: MacroSplitRequest) => Observable<MacroSplitView>;
   listClientTargets?: () => Observable<ClientTargetsList>;
   timing?: AutosaveTiming;
+  /**
+   * Opened from the plans list, under the app's router (app.config.ts: a refused Back moves the browser
+   * forward again, CX05b1), the router hearing the browser's Back.
+   */
+  fromPlans?: boolean;
 }
+
+const offline = () => throwError(() => new HttpErrorResponse({ status: 0 }));
 
 /**
  * The server's macro split (NUT-008) for a request, worked out here only to stand in for the server:
@@ -136,14 +144,19 @@ async function render(options: Options = {}) {
   const toast = { show: vi.fn(() => ({ dismiss: vi.fn() })) };
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([
-        { path: 'nutrition/plans', component: PlansStub },
-        {
-          path: 'nutrition/plans/:planId',
-          component: MealPlanBuilder,
-          canDeactivate: [confirmBeforeLeaving],
-        },
-      ]),
+      provideRouter(
+        [
+          { path: 'nutrition/plans', component: PlansStub },
+          {
+            path: 'nutrition/plans/:planId',
+            component: MealPlanBuilder,
+            canDeactivate: [confirmBeforeLeaving],
+          },
+        ],
+        ...(options.fromPlans
+          ? [withRouterConfig({ canceledNavigationResolution: 'computed' })]
+          : []),
+      ),
       { provide: MealPlanApi, useValue: api },
       { provide: CsrfService, useValue: { refresh: vi.fn().mockResolvedValue(undefined) } },
       { provide: UiToast, useValue: toast },
@@ -162,6 +175,10 @@ async function render(options: Options = {}) {
     ],
   });
   const harness = await RouterTestingHarness.create();
+  if (options.fromPlans) {
+    TestBed.inject(Router).setUpLocationChangeListener();
+    await harness.navigateByUrl('/nutrition/plans');
+  }
   await harness.navigateByUrl(options.url ?? '/nutrition/plans/plan-1', MealPlanBuilder);
   await settle(harness.fixture);
   await settle(harness.fixture);
@@ -539,6 +556,50 @@ describe('the meal-plan builder', () => {
 
     expect(api.discardDraft).toHaveBeenCalledWith('draft-1', 7);
     expect(toast.show).toHaveBeenCalledWith('Changes discarded.');
+  });
+
+  it('keeps a new plan’s edits through a Back the coach refuses, its draft still in the address (CX05b1)', async () => {
+    const { host, harness, api, router } = await render({
+      url: '/nutrition/plans/new',
+      fromPlans: true,
+      createDraft: () => of(saveView('draft-new', 3)),
+      saveDraft: offline,
+    });
+    const location = TestBed.inject(Location);
+    const turns = async () => {
+      for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setTimeout(resolve));
+      await settle(harness.fixture);
+    };
+    fill(host, 'Calories (kcal)', '2200');
+    await settle(harness.fixture);
+    await settle(harness.fixture);
+    expect(location.path()).toBe('/nutrition/plans/new?draft=draft-new');
+    // The draft's address keeps the router's own state, so a later page refusing a Back to it, and the router's
+    // scroll, still find this entry.
+    expect(location.getState()).toEqual(
+      expect.objectContaining({ navigationId: expect.any(Number), ɵrouterPageId: 2 }),
+    );
+    fill(host, 'Calories (kcal)', '2300');
+    await settle(harness.fixture);
+    expect(status(host)).toBe('Not saved yet. Trying again…');
+
+    location.back();
+    named(await dialogNamed(harness.fixture, 'Leave without saving?'), 'Stay').click();
+    await turns();
+
+    // Moved forward to the draft's own entry: read as the address the page shows, nothing read again.
+    expect(location.path()).toBe('/nutrition/plans/new?draft=draft-new');
+    expect(router.url).toBe('/nutrition/plans/new?draft=draft-new');
+    expect(api.getDraft).not.toHaveBeenCalled();
+    expect(field<HTMLInputElement>(host, 'Calories (kcal)').value).toBe('2300');
+
+    location.back();
+    named(
+      await dialogNamed(harness.fixture, 'Leave without saving?'),
+      'Leave without saving',
+    ).click();
+    await turns();
+    expect(location.path()).toBe('/nutrition/plans');
   });
 
   it('sends changes still waiting before the page goes', async () => {

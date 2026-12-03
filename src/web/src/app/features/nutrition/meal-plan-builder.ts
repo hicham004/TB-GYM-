@@ -1257,7 +1257,7 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
           this.draftSavedAt.set(saved.updatedAtUtc);
           this.saveProblem.set(null);
           if (!stored && this.detail() === null) {
-            this.showDraftInAddress(saved.id);
+            this.showDraftInAddress(owner.tenantId, saved.id);
           } else if (!stored) {
             this.draftStartedAt.set(this.readNewest);
           }
@@ -1802,10 +1802,17 @@ export class MealPlanBuilder implements HoldsUnsavedWork {
 
   /**
    * A new plan's draft goes into the address, so a refresh reopens it. Not through the router: a
-   * navigation scrolls the page to the top, and this happens mid-edit, at the first autosave.
+   * navigation scrolls the page to the top, and this happens mid-edit, at the first autosave. The entry
+   * keeps the router's state, and the page counts the address as the one it shows: a Back it refuses moves
+   * the browser forward to this entry again (CX05b), and the router's reading of it reloads nothing.
    */
-  private showDraftInAddress(draftId: string): void {
-    this.location.replaceState('/nutrition/plans/new', `draft=${encodeURIComponent(draftId)}`);
+  private showDraftInAddress(tenant: string, draftId: string): void {
+    this.loadedKey = this.addressKey(tenant, null, null, draftId);
+    this.location.replaceState(
+      '/nutrition/plans/new',
+      `draft=${encodeURIComponent(draftId)}`,
+      this.location.getState(),
+    );
   }
 
   private adopt(plan: MealPlanModel): void {

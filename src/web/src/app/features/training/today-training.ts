@@ -15,6 +15,7 @@ import {
   signal,
   TemplateRef,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -346,6 +347,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly workoutMenu: readonly UiMenuItem[] = [
     { label: $localize`Discard workout`, action: 'discard', danger: true },
   ];
+  /** The player's menus (More for this workout, Choose workout, Swap exercise), which Back closes first (CX05b). */
+  private readonly menus = viewChildren(UiMenu);
   /** The workout on its way out, so a second press asks nothing. */
   private discarding: string | null = null;
   /**
@@ -801,6 +804,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     const ref = this.sheets.open(template, {
       title: $localize`Add an exercise`,
       closeLabel: $localize`Close`,
+      closeOnNavigation: false,
       mode: 'dark',
     });
     this.pickerRef = ref;
@@ -1025,6 +1029,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     const dialog = this.dialogs.open<boolean>(this.removeDialog(), {
       title,
       closeLabel: $localize`Close`,
+      closeOnNavigation: false,
       mode: 'dark',
     });
     this.questionRef = dialog;
@@ -1048,6 +1053,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     const dialog = this.dialogs.open<TrainingLoadUnit>(this.unitDialog(), {
       title: $localize`kg or lb?`,
       closeLabel: $localize`Close`,
+      closeOnNavigation: false,
       mode: 'dark',
     });
     this.questionRef = dialog;
@@ -1999,6 +2005,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     const dialog = this.dialogs.open<FinishAnswer>(this.finishOwnDialog(), {
       title: $localize`Finish workout?`,
       closeLabel: $localize`Close`,
+      closeOnNavigation: false,
       mode: 'dark',
     });
     this.questionRef = dialog;
@@ -2179,6 +2186,24 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.chosenUnits.delete(gone.sessionId);
     this.rests.stop();
     this.releaseScreen();
+  }
+
+  /**
+   * The phone's Back with something open over the player closes that one alone and the player stays at its
+   * address (CX05b, the coachless review's L44): an open menu, else the kit's newest sheet or question, closed
+   * as its × closes it (a sheet holding typed work asks first; a question closed is its safe answer), else
+   * the demo. Every modal the player opens stays through Back (`closeOnNavigation: false`) for this. With
+   * nothing open, Back leaves the player as it leaves any page.
+   */
+  closeTopOnBack(): boolean {
+    const menu = this.menus().find((item) => item.isOpen());
+    if (menu) return menu.dismiss();
+    if (this.dialogs.closeTop()) return true;
+    if (this.activeMedia()) {
+      this.closeMedia();
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -2779,6 +2804,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     const ref = this.sheets.open(template, {
       title: $localize`Plates`,
       closeLabel: $localize`Close`,
+      closeOnNavigation: false,
       mode: 'dark',
     });
     this.platesRef = ref;

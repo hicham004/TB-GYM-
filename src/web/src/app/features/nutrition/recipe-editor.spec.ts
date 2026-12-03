@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError, type Observable } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -64,6 +64,11 @@ interface Options {
   /** The workspace's raw-to-cooked conversions; white rice boiled unless given. */
   conversions?: CookingConversionView[];
   uploadsOff?: boolean;
+  /**
+   * Opened from the recipes list, under the app's router (app.config.ts: a refused Back moves the browser
+   * forward again, CX05b1), the router hearing the browser's Back.
+   */
+  fromRecipes?: boolean;
 }
 
 async function render(options: Options = {}) {
@@ -154,14 +159,19 @@ async function render(options: Options = {}) {
   const toast = { show: vi.fn(() => ({ dismiss: vi.fn() })) };
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([
-        { path: 'nutrition/recipes', component: RecipesStub },
-        {
-          path: 'nutrition/recipes/:recipeId',
-          component: RecipeEditor,
-          canDeactivate: [confirmBeforeLeaving],
-        },
-      ]),
+      provideRouter(
+        [
+          { path: 'nutrition/recipes', component: RecipesStub },
+          {
+            path: 'nutrition/recipes/:recipeId',
+            component: RecipeEditor,
+            canDeactivate: [confirmBeforeLeaving],
+          },
+        ],
+        ...(options.fromRecipes
+          ? [withRouterConfig({ canceledNavigationResolution: 'computed' })]
+          : []),
+      ),
       { provide: RecipeApi, useValue: api },
       { provide: CsrfService, useValue: { refresh: vi.fn().mockResolvedValue(undefined) } },
       { provide: UiToast, useValue: toast },
@@ -170,7 +180,10 @@ async function render(options: Options = {}) {
       provideMediaUploads(options.uploadsOff),
     ],
   });
-  const harness = await RecipeHarness.create(options.url ?? '/nutrition/recipes/recipe-oats');
+  const harness = await RecipeHarness.create(
+    options.url ?? '/nutrition/recipes/recipe-oats',
+    options.fromRecipes,
+  );
   return {
     harness,
     host: harness.routeNativeElement as HTMLElement,
@@ -202,8 +215,12 @@ const keptLine = (foodItemVersionId: string, quantity: number) => ({
 });
 
 const RecipeHarness = {
-  async create(url: string): Promise<RouterTestingHarness> {
+  async create(url: string, fromRecipes = false): Promise<RouterTestingHarness> {
     const harness = await RouterTestingHarness.create();
+    if (fromRecipes) {
+      TestBed.inject(Router).setUpLocationChangeListener();
+      await harness.navigateByUrl('/nutrition/recipes');
+    }
     await harness.navigateByUrl(url, RecipeEditor);
     await settle(harness.fixture);
     await settle(harness.fixture);
@@ -955,6 +972,49 @@ describe('the recipe editor', () => {
     expect(await leaving).toBe(false);
     // Leaving tried once more before it asked.
     expect(api.createDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a new recipe’s edits through a Back the coach refuses, its draft still in the address (CX05b1)', async () => {
+    const { harness, host, api, router, location } = await render({
+      url: '/nutrition/recipes/new',
+      fromRecipes: true,
+      saveDraft: () => throwError(() => new HttpErrorResponse({ status: 0 })),
+    });
+    const turns = async () => {
+      for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setTimeout(resolve));
+      await settle(harness.fixture);
+    };
+    const name = () => host.querySelector<HTMLInputElement>('#recipe-name')!;
+    typeInto(name(), 'Oats & yogurt');
+    await until(
+      harness.fixture,
+      () => location.path() === '/nutrition/recipes/new?draft=draft-new',
+    );
+    // The draft's address keeps the router's own state, so a later page refusing a Back to it, and the router's
+    // scroll, still find this entry.
+    expect(location.getState()).toEqual(
+      expect.objectContaining({ navigationId: expect.any(Number), ɵrouterPageId: 2 }),
+    );
+    typeInto(name(), 'Oats & yogurt, berries');
+    await until(harness.fixture, () => api.saveDraft.mock.calls.length === 1);
+    expect(textOf(host.querySelector('.save-status'))).toBe('Not saved yet. Trying again…');
+
+    location.back();
+    await until(harness.fixture, () => document.querySelector('[role="dialog"]') !== null);
+    named(document.querySelector<HTMLElement>('[role="dialog"]')!, 'Stay').click();
+    await turns();
+
+    // Moved forward to the draft's own entry: read as the address the page shows, nothing read again.
+    expect(location.path()).toBe('/nutrition/recipes/new?draft=draft-new');
+    expect(router.url).toBe('/nutrition/recipes/new?draft=draft-new');
+    expect(api.getDraft).not.toHaveBeenCalled();
+    expect(name().value).toBe('Oats & yogurt, berries');
+
+    location.back();
+    await until(harness.fixture, () => document.querySelector('[role="dialog"]') !== null);
+    named(document.querySelector<HTMLElement>('[role="dialog"]')!, 'Leave without saving').click();
+    await turns();
+    expect(location.path()).toBe('/nutrition/recipes');
   });
 
   it('leaves without asking once the changes are in the coach’s draft', async () => {

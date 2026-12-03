@@ -1179,7 +1179,10 @@ Since audit A14a it also rejects a picker the browser draws: a `<select>`, or an
 time, datetime-local, month or week. Since audit A14b rebuilt the coach's two check-in pages, no
 template is excused.
 Check-in drafts and exercise sheets join `UnsavedWork`; a sheet can keep itself open on Browser Back
-until its leave guard answers. `RouteHeadingFocus` supplies a heading focus fallback after navigation
+until its leave guard answers. The router's `canceledNavigationResolution` is `'computed'` (CX05b1): after a Back a
+guard refuses it moves the browser forward again, so the entries behind the page stay whole; a page that writes its
+own address keeps the router's history state (`ɵrouterPageId`), `keepPlaceOnRefusedBack` keeps the scroll, and a
+page may close what is on top of it first (`HoldsUnsavedWork.closeTopOnBack`, the player's). `RouteHeadingFocus` supplies a heading focus fallback after navigation
 or a delayed read, preserves deliberate field/dialog focus, and leaves filters, anchors and router scroll alone.
 
 R5.4b marks the client's Today, Training and Check-ins `REDESIGNED` after a dark pass, so no route is

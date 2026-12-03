@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, type Routes } from '@angular/router';
+import { provideRouter, Router, withRouterConfig, type Routes } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { coachOwnTodayView } from '../../testing/coach-today-fixtures';
 import { settle } from '../../testing/dom';
@@ -14,7 +14,13 @@ import { NotificationStore } from '../core/notifications/notification.store';
 import { TenantContext } from '../core/tenancy/tenant-context';
 import { TenantStore } from '../core/tenancy/tenant.store';
 import { WorkspaceBrandStore } from '../core/theme/workspace-brand.store';
-import { CoachDock, PHONE_DOCK_QUERY, SHEET_ENTRY, SHEET_MOVE_MS } from './coach-dock';
+import {
+  CoachDock,
+  PHONE_DOCK_QUERY,
+  ROUTER_PAGE_ID,
+  SHEET_ENTRY,
+  SHEET_MOVE_MS,
+} from './coach-dock';
 import { spaceMark } from './initials';
 
 const PAGES = [
@@ -150,7 +156,11 @@ async function render(
   await TestBed.configureTestingModule({
     imports: [CoachDock],
     providers: [
-      provideRouter([...(options.routes ?? []), ...PAGES.map((path) => ({ path, children: [] }))]),
+      // The app's router (app.config.ts): a refused navigation moves the browser back where it was (CX05b).
+      provideRouter(
+        [...(options.routes ?? []), ...PAGES.map((path) => ({ path, children: [] }))],
+        withRouterConfig({ canceledNavigationResolution: 'computed' }),
+      ),
       provideLocationMocks(),
       {
         provide: TenantStore,
@@ -570,12 +580,47 @@ describe('CoachDock', () => {
       dock.host.querySelector<HTMLAnchorElement>('a.tile[href="/products"]')!.click();
       await settle(dock.fixture);
 
-      // Refused: the page stays, folded, and the sheet's entry is dropped.
+      // Refused: the page stays, folded, and the sheet's entry is gone. The router stepped back off it
+      // itself (CX05b): a step of the dock's own as well would have left the page.
       expect(dock.router.url).toBe('/clients');
       expect(asked).toEqual([true, false]);
-      expect(back).toHaveBeenCalledTimes(1);
+      expect(back).not.toHaveBeenCalled();
+      expect(dock.location.path()).toBe('/clients');
+      expect(dock.location.getState()).not.toEqual(
+        expect.objectContaining({ [SHEET_ENTRY]: true }),
+      );
       // The person stays: focus back on More, not on the folded sheet's tile (R9.3b).
       expect(document.activeElement).toBe(dock.more());
+    });
+
+    it('numbers its entry one past the page’s, as the router numbers a new entry (CX05b)', async () => {
+      const dock = await render();
+      const page = (dock.location.getState() as Record<string, unknown>)[ROUTER_PAGE_ID];
+      expect(typeof page).toBe('number');
+
+      await open(dock);
+
+      expect(dock.location.getState()).toEqual(
+        expect.objectContaining({ [SHEET_ENTRY]: true, [ROUTER_PAGE_ID]: (page as number) + 1 }),
+      );
+    });
+
+    it('a tile followed, then a Back its page refuses: the page keeps its address and the history before it (CX05b)', async () => {
+      const dock = await render({
+        routes: [{ path: 'products', children: [], canDeactivate: [() => false] }],
+      });
+      dock.router.setUpLocationChangeListener();
+      await open(dock);
+      dock.host.querySelector<HTMLAnchorElement>('a.tile[href="/products"]')!.click();
+      await settle(dock.fixture);
+      expect(dock.location.path()).toBe('/products');
+
+      dock.location.back();
+      for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setTimeout(resolve));
+      await settle(dock.fixture);
+
+      expect(dock.router.url).toBe('/products');
+      expect(dock.location.path()).toBe('/products');
     });
 
     it('leaves focus alone when a page refuses a navigation the sheet did not start', async () => {

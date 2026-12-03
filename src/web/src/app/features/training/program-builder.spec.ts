@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError, type Observable } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -89,6 +89,11 @@ interface Options {
   api?: Record<string, unknown>;
   drafts?: Partial<DraftCalls>;
   timing?: AutosaveTiming;
+  /**
+   * Opened from the programs list, under the app's router (app.config.ts: a refused Back moves the browser
+   * forward again, CX05b), the router hearing the browser's Back.
+   */
+  fromPrograms?: boolean;
 }
 
 const offline = () => throwError(() => new HttpErrorResponse({ status: 0 }));
@@ -139,14 +144,19 @@ async function render(options: Options = {}) {
   const toast = { show: vi.fn(() => ({ dismiss: vi.fn() })) };
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([
-        { path: 'training/programs', component: ProgramsStub },
-        {
-          path: 'training/programs/:templateId',
-          component: ProgramBuilder,
-          canDeactivate: [confirmBeforeLeaving],
-        },
-      ]),
+      provideRouter(
+        [
+          { path: 'training/programs', component: ProgramsStub },
+          {
+            path: 'training/programs/:templateId',
+            component: ProgramBuilder,
+            canDeactivate: [confirmBeforeLeaving],
+          },
+        ],
+        ...(options.fromPrograms
+          ? [withRouterConfig({ canceledNavigationResolution: 'computed' })]
+          : []),
+      ),
       { provide: ApiClient, useValue: api },
       { provide: ProgramBuilderApi, useValue: programApi },
       { provide: CsrfService, useValue: csrf },
@@ -157,6 +167,10 @@ async function render(options: Options = {}) {
     ],
   });
   const harness = await RouterTestingHarness.create();
+  if (options.fromPrograms) {
+    TestBed.inject(Router).setUpLocationChangeListener();
+    await harness.navigateByUrl('/training/programs');
+  }
   await harness.navigateByUrl(options.url ?? '/training/programs/template-1', ProgramBuilder);
   await settle(harness.fixture);
   await settle(harness.fixture);
@@ -838,6 +852,49 @@ describe('the program builder', () => {
     ).click();
     expect(await leave).toBe(true);
     expect(router.url).toBe('/training/programs');
+  });
+
+  it('keeps a new program’s edits through a Back the coach refuses, its draft still in the address (CX05b)', async () => {
+    const { host, harness, programApi, router } = await render({
+      url: '/training/programs/new',
+      fromPrograms: true,
+      drafts: { createDraft: () => of(saveView('draft-new', 3)), saveDraft: offline },
+    });
+    const location = TestBed.inject(Location);
+    const turns = async () => {
+      for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setTimeout(resolve));
+      await settle(harness.fixture);
+    };
+    fill(host, 'Program name', 'Hypertrophy');
+    await settle(harness.fixture);
+    await settle(harness.fixture);
+    expect(location.path()).toBe('/training/programs/new?draft=draft-new');
+    // The draft's address keeps the router's own state, so a later page refusing a Back to it, and the router's
+    // scroll, still find this entry.
+    expect(location.getState()).toEqual(
+      expect.objectContaining({ navigationId: expect.any(Number), ɵrouterPageId: 2 }),
+    );
+    fill(host, 'Program name', 'Hypertrophy, heavier');
+    await settle(harness.fixture);
+    expect(status(host)).toBe('Not saved yet. Trying again…');
+
+    location.back();
+    named(await dialogNamed(harness.fixture, 'Leave without saving?'), 'Stay').click();
+    await turns();
+
+    // Moved forward to the draft's own entry: read as the address the page shows, nothing read again.
+    expect(location.path()).toBe('/training/programs/new?draft=draft-new');
+    expect(router.url).toBe('/training/programs/new?draft=draft-new');
+    expect(programApi.getDraft).not.toHaveBeenCalled();
+    expect(host.querySelector<HTMLInputElement>('.name-input')?.value).toBe('Hypertrophy, heavier');
+
+    location.back();
+    named(
+      await dialogNamed(harness.fixture, 'Leave without saving?'),
+      'Leave without saving',
+    ).click();
+    await turns();
+    expect(location.path()).toBe('/training/programs');
   });
 
   it('lets a workspace switch or a sign-out ask it first, and warns before a reload', async () => {
