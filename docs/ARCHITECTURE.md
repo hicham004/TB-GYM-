@@ -1282,9 +1282,12 @@ still. The panel is `aria-hidden`, because every stage says in words what its tw
 releases, the page lists them and the homepage prints the newest date; a signed-in person who
 opens it gets the app's own shell around it and no website header. The pictures are AVIF with a WebP
 fallback in `public/images/home/`, made by `scripts/home-pictures.mjs` from captures of the sample
-demo (phones under Apple's bezel at three widths, coach windows at 2x and 1x; the masters stay in
+demo (phones under Apple's bezel at four widths, coach windows at 2x and 1x; the masters stay in
 `artifacts/`); the panel's pictures are lazy so a layout that does not draw it never fetches them,
-and the hero's two are preloaded from `index.html` on wide screens only. `public/robots.txt` answers
+and the hero's two are asked for from 1100 px by the homepage's document alone: its build-time render
+writes their preloads from the very srcsets and sizes the hero draws (`home-hero-preloads.ts`; the
+private build's stand-in hero, which draws no coach's window, asks for the phone alone), so no other
+page fetches them (the trainee fix plan's CX06b). `public/robots.txt` answers
 crawlers as a file, so nginx's fallback no longer hands them the shell for it. Two more build-time
 steps serve the first paint: `scripts/inline-home-styles.mjs` (run by `npm run build` and by the
 `built` Playwright project's build) puts the global stylesheet inside the pre-rendered documents,
@@ -1325,7 +1328,10 @@ sign-up's status and settles on it in place. Its head is its own (`train-head.ts
 alone with `Meta.updateTag`, so one tag of each): title, description and `og:*` with
 `/images/og-train.jpg`. `check-prerender.mjs` fails a build whose `/train` lost its heading or its link
 to the form, carries the coaches' preview, names a price or a currency, or whose documents hold a preview
-tag twice; `private-preview.mjs` answers its sign-up read as closed.
+tag twice; `private-preview.mjs` answers its sign-up read as closed. Since CX06b the homepage carries
+three links to `/train` for a visitor (the hero's line, the phone Menu's last item and the facts) in
+the HTML the build writes, whatever sign-up's state, and asks sign-up nothing; `check-prerender.mjs`
+fails a homepage without the three.
 
 Audit A13a (WEB-5, UIQ-7, WEB-4, WEB-14, WEB-15, WEB-13, UIQ-23) keeps the first download under the
 `initial` budget of 520 kB, which is now a build error (510 kB warns; 501.5 kB after A13a, from 579.2).
@@ -1349,9 +1355,19 @@ promise, a library that cannot be fetched is retried on the initial start's back
 for a workspace left meanwhile is dropped unopened, and a thread opened before it arrives keeps saying
 "connecting" rather than offline. The coach shell's role label is `core/i18n/role-labels.ts`, so the rest
 of `display-labels.ts` stays lazy. The homepage's own faces (Plex Medium, Plex Mono Medium) are asked for
-by the homepage and what changed alone (`features/home/home-faces.ts`, written into their documents by
-the build-time render; `check-prerender.mjs` fails a shell or sign-in that asks for them), and the Arabic
-faces carry a `unicode-range`, so an emoji in a message no longer fetches 72 kB. nginx decides
+by the homepage and what changed alone, and the hero's two pictures by the homepage alone
+(`features/home/home-faces.ts`, `home-hero-preloads.ts`, written into those documents by the
+build-time render, never by the browser). Since the trainee fix plan's CX06b the regular face is asked
+for by the four pre-rendered documents alone, also written by their render (`core/theme/regular-face.ts`,
+an initializer in `app.config.server.ts`), and the shell asks for no face or picture: its words wait for
+the scripts, by which time the stylesheet has asked for the face, and on a second full load in the same
+tab Chrome hands the cached stylesheet the face the page before loaded, so a shell preload went unclaimed
+and Chrome warned it was unused (the coachless review's B29, reproduced in Chrome; the face still
+arrives before the shell's first words without it). `check-prerender.mjs` fails a shell, sign-in or `/train`
+that asks for the homepage's faces, any page but the homepage that asks for its hero's pictures, a homepage
+whose picture requests differ from what its hero draws, a shell that asks for the regular face and a
+rendered page that does not. The
+Arabic faces carry a `unicode-range`, so an emoji in a message no longer fetches 72 kB. nginx decides
 `Cache-Control` with one `map` on the file that answers: a document `no-cache`, the hashed scripts and
 stylesheet a year `immutable`, anything else nginx's default (`serve-built.mjs` repeats it); a second
 `map`, on `$request_uri` because `$uri` names the shell by then, sends `X-Robots-Tag: noindex` on `/about`

@@ -12,7 +12,7 @@ function fontRequests(): string[] {
   ).map((link) => link.getAttribute('href') ?? '');
 }
 
-/** index.html's own request for the regular face, which every document carries. */
+/** The render's own request for the regular face (core/theme/regular-face.ts), written first. */
 function regularFace(): void {
   const link = document.createElement('link');
   link.setAttribute('rel', 'preload');

@@ -8,7 +8,7 @@ import { HomeFinale } from './home-finale';
  * The finale as its page draws it. `inputs` are what the homepage passes down inside the app (notes
  * plan N2); left out, the finale is the public website's: its own address, nobody signed in.
  */
-async function render(inputs: { page?: string; signedIn?: boolean; trainOpen?: boolean } = {}) {
+async function render(inputs: { page?: string; signedIn?: boolean } = {}) {
   TestBed.configureTestingModule({ providers: [provideRouter([])] });
   const fixture = TestBed.createComponent(HomeFinale);
   for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
@@ -116,38 +116,19 @@ describe('HomeFinale', () => {
     expect(host.querySelector('[href="/#talk"]')).toBeNull();
   });
 
-  // D7: once the page knows TB Gym's own sign-up is open or full, a visitor's foot ends with the way to it.
-  it('ends a visitor’s foot with No coach? Train with TB Gym while TB Gym’s own sign-up is not closed', async () => {
-    const { host } = await render({ trainOpen: true });
+  // Trainee fix plan CX06b (Q5): the way to TB Gym's own sign-up moved up the page (the hero, the
+  // Menu, the facts), so the foot holds none, whoever reads it.
+  it('never links the foot to TB Gym’s own sign-up: the door moved up the page', async () => {
+    for (const inputs of [{}, { page: '/about' }, { signedIn: true }]) {
+      const { host } = await render(inputs);
 
-    expect(footLinks(host)).toEqual([
-      [expect.stringMatching(/^What changed/), '/changelog'],
-      ['Sign in', '/auth/sign-in'],
-      ['No coach? Train with TB Gym', '/train'],
-    ]);
-    expect(lastOfTheFoot(host)).toEqual(['No coach? Train with TB Gym', '/train']);
-    // The finale's own actions are unchanged: the link is the foot's alone.
-    expect(actions(host)).toEqual([
-      ['Start your coaching space', '/auth/register'],
-      ['Talk to us about your gym', '/#talk'],
-    ]);
-  });
-
-  it('offers it to nobody signed in, and to nobody while sign-up is closed', async () => {
-    const { fixture, host } = await render({ signedIn: true, trainOpen: true });
-    expect(host.querySelector('[href^="/train"]')).toBeNull();
-    expect(lastOfTheFoot(host)).toEqual(['Back to Today', '/']);
-
-    // The page learns it is open only once the app is live: the foot it drew first has no such link.
-    fixture.componentRef.setInput('signedIn', false);
-    fixture.componentRef.setInput('trainOpen', false);
-    await settle(fixture);
-    expect(host.querySelector('[href^="/train"]')).toBeNull();
-    expect(lastOfTheFoot(host)).toEqual(['Sign in', '/auth/sign-in']);
-
-    fixture.componentRef.setInput('trainOpen', true);
-    await settle(fixture);
-    expect(lastOfTheFoot(host)).toEqual(['No coach? Train with TB Gym', '/train']);
-    expect(host.querySelectorAll('[href="/train"]')).toHaveLength(1);
+      expect(host.querySelector('[href^="/train"]')).toBeNull();
+      expect(host.textContent).not.toContain('No coach?');
+      expect(footLinks(host)).toEqual([
+        [expect.stringMatching(/^What changed/), '/changelog'],
+        inputs.signedIn ? ['Back to Today', '/'] : ['Sign in', '/auth/sign-in'],
+      ]);
+      TestBed.resetTestingModule();
+    }
   });
 });

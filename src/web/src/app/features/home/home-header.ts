@@ -34,7 +34,8 @@ export type HomeSection = 'week' | 'inside' | 'for-gyms';
  * ending, ink over the cream body. On a wide screen a line under its links marks
  * the part of the page in view and slides from link to link (R6.2k), ink over cream and lime over
  * the night; with less motion it moves without sliding. On a phone the section links sit behind a
- * Menu button, a disclosure the keyboard closes with Escape.
+ * Menu button, a disclosure the keyboard closes with Escape; for a visitor it ends with the door to
+ * TB Gym's own sign-up, "Train on your own, free" (trainee fix plan CX06b, Q5).
  */
 @Component({
   selector: 'app-home-header',

@@ -9,7 +9,6 @@ import {
   findPlaceholders,
   PLACEHOLDER_FILES,
   placeholdersModule,
-  withoutWindowPreload,
 } from './private-preview.mjs';
 
 test('finds the stand-ins a folder holds, in the page’s order, and names the rest as missing', () => {
@@ -99,18 +98,4 @@ test('answers what a signed-out visitor’s page asks for, and leaves the rest t
     false,
   );
   assert.equal(answers.length, 6);
-});
-
-test('drops the preload of the coach’s window, which the private hero does not draw, and nothing else', () => {
-  const head =
-    '<link rel="preload" as="image" type="image/avif" imagesrcset="/images/home/client-today-460.avif 460w" imagesizes="350px" media="(min-width: 1100px)">\n' +
-    '    <link rel="preload" as="image" type="image/avif" imagesrcset="/images/home/today-needs-you-dark-1x.avif 1x, /images/home/today-needs-you-dark.avif 2x" media="(min-width: 1100px)">\n' +
-    '    <link rel="preload" href="/fonts/x.woff2" as="font" type="font/woff2" crossorigin>';
-
-  const stripped = withoutWindowPreload(`<head>${head}</head>`);
-
-  assert.doesNotMatch(stripped, /today-needs-you-dark/);
-  assert.match(stripped, /client-today-460\.avif/);
-  assert.match(stripped, /fonts\/x\.woff2/);
-  assert.equal(withoutWindowPreload('<head></head>'), '<head></head>');
 });

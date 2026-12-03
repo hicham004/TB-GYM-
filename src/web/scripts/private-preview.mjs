@@ -89,17 +89,6 @@ export function placeholdersModule(found, writtenAt = new Date()) {
   ].join('\n');
 }
 
-/**
- * The pre-rendered page without index.html's preload of the coach's window: the private hero
- * draws the stand-in photograph instead, so a wide screen would fetch that picture for nothing.
- */
-export function withoutWindowPreload(html) {
-  return html.replace(
-    /\s*<link\s+rel="preload"[^>]*imagesrcset="[^"]*today-needs-you-dark[^"]*"[^>]*>/,
-    '',
-  );
-}
-
 /** TB Gym's own sign-up while closed, as the API says it: nothing of the house (CLI-024). */
 const CLOSED_SIGN_UP = {
   status: 'Closed',
@@ -205,7 +194,7 @@ export function buildPrivate({ out, pictures = true }) {
     const inlined = inlinePrerenderedDocument(document, page, (name) =>
       readFileSync(join(browser, name), 'utf8'),
     );
-    writeFileSync(path, withoutWindowPreload(inlined ?? page));
+    if (inlined !== null) writeFileSync(path, inlined);
   }
   const findings = checkPrerender(browser, { privatePreview: true });
   if (findings.length > 0) {

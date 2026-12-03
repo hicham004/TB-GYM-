@@ -32,23 +32,33 @@
           ><span class="quiet__mark" aria-hidden="true">→</span>
         </a>
       </div>
+      @if (!signedIn()) {
+        <!--
+          The door for people with no coach (trainee fix plan CX06b, Q5): a line under the two
+          actions, not a second pill. The build writes it whatever sign-up's state: /train says
+          itself when sign-up is closed.
+        -->
+        <p class="hero__door" i18n>
+          Training on your own?
+          <a class="hero__door-link" routerLink="/train"
+            ><em>Start free</em><span class="quiet__mark" aria-hidden="true">→</span></a
+          >
+        </p>
+      }
     </div>
 
     <!--
       The two screens. A phone shows the phone alone, below the copy; a wide screen shows both. The
-      pictures are lazy and the wide first pair is preloaded from index.html, so a phone never fetches
-      the coach's window and a wide screen asks for both with the document. Behind a stand-in
-      photograph the coach's side is the photograph, and the window is not drawn.
+      pictures are lazy, and the homepage's build-time render asks for the wide first pair with the
+      document (home-hero-preloads.ts), so a phone never fetches the coach's window and a wide screen
+      asks for both before the scripts. Behind a stand-in photograph the coach's side is the
+      photograph, and the window is not drawn.
     -->
     <figure class="hero__media">
       @if (!placeholders) {
         <app-home-window class="hero__window" [window]="window" />
       }
-      <app-home-phone
-        class="hero__phone"
-        screen="client-today"
-        sizes="(min-width: 1100px) 350px, 300px"
-      />
+      <app-home-phone class="hero__phone" [screen]="phone" [sizes]="phoneSizes" />
       <figcaption class="hero__caption" i18n>Shown with sample data</figcaption>
     </figure>
     <p class="tb-visually-hidden">

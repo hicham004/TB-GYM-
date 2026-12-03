@@ -226,6 +226,12 @@
   margin-block-start: 12px;
 }
 
+// The door for people with no coach (CX06b): a plain line under the pill, its quieter way in.
+.menu .menu__train {
+  margin-block-start: 6px;
+  text-align: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .header,
   .brand__disc,

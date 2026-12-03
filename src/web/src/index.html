@@ -30,38 +30,12 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <!--
-      The homepage's first pictures (the hero's two screens, R6.2f), asked for with the document
-      where they are on the first screen: beside the hero's copy on a wide screen. On a phone the copy
-      owns the first screen and the phone follows, so nothing there is asked for ahead of the words.
-      A browser without AVIF skips these and takes the WebP from the page's <picture>.
+      This shell asks for no face and no picture with itself (trainee fix plan CX06b, the coachless
+      review's B29): its words wait for the scripts, and the stylesheet asks for the regular face by
+      then. The build-time render writes into the four pre-rendered documents what each draws first:
+      the regular face (core/theme/regular-face.ts), the homepage's own faces (home-faces.ts) and the
+      hero's two pictures (home-hero-preloads.ts). check-prerender.mjs fails a shell that asks for any.
     -->
-    <link
-      rel="preload"
-      as="image"
-      type="image/avif"
-      imagesrcset="/images/home/client-today-460.avif 460w, /images/home/client-today-760.avif 760w, /images/home/client-today-1140.avif 1140w"
-      imagesizes="350px"
-      media="(min-width: 1100px)"
-    />
-    <link
-      rel="preload"
-      as="image"
-      type="image/avif"
-      imagesrcset="/images/home/today-needs-you-dark-1x.avif 1x, /images/home/today-needs-you-dark.avif 2x"
-      media="(min-width: 1100px)"
-    />
-    <!--
-      The regular face, fetched with the document so the first words do not reflow. The homepage's
-      own two faces are asked for by the homepage and what changed alone (features/home/home-faces.ts),
-      which the build writes into their documents and never into the shell (audit UIQ-7).
-    -->
-    <link
-      rel="preload"
-      href="/fonts/ibm-plex/IBMPlexSans-Regular.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
     <base href="/" />
     <!-- viewport-fit=cover lets the client's bottom tabs pad themselves clear of the home indicator. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

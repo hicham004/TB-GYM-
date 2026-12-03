@@ -1,4 +1,4 @@
-import { expect, json, mockSignedOut, test, waitForFonts } from '../support';
+import { expect, json, mockSession, mockSignedOut, test, waitForFonts } from '../support';
 
 /**
  * The built app, served as `nginx.conf` serves it (`scripts/serve-built.mjs`, the `built` project):
@@ -43,6 +43,24 @@ function pageText(html: string): string {
   return html.replace(/<[^>]*>/g, ' ');
 }
 
+/**
+ * What a document asks for with itself (trainee fix plan CX06b, the coachless review's B29): each
+ * `<link rel="preload">`, a picture by its first file and a font by its address.
+ */
+function preloads(html: string): string[] {
+  return (html.match(/<link\s[^>]*>/g) ?? [])
+    .filter((tag) => /\srel="preload"/.test(tag))
+    .map(
+      (tag) => (/\simagesrcset="([^"\s]+)/.exec(tag) ?? /\shref="([^"]+)"/.exec(tag))?.[1] ?? '',
+    );
+}
+
+const REGULAR_FACE = '/fonts/ibm-plex/IBMPlexSans-Regular.woff2';
+const HOME_FACES = [
+  '/fonts/ibm-plex/IBMPlexSans-Medium.woff2',
+  '/fonts/ibm-plex/IBMPlexMono-Medium.woff2',
+];
+
 test('the homepage is served as finished HTML, with its headline, its week and link-preview tags', async ({
   request,
 }) => {
@@ -75,8 +93,31 @@ test('the homepage is served as finished HTML, with its headline, its week and l
   expect(html).not.toMatch(/placeholders\//);
   expect(html).not.toMatch(/<meta name="robots"/);
   expect(html).toMatch(/<app-home-window[^>]*class="hero__window"/);
-  // The build asks nothing of TB Gym's own sign-up, so the foot arrives without its link (D7).
-  expect(html).not.toMatch(/href="\/train/);
+  // The door to TB Gym's own sign-up is in the HTML, whatever sign-up's state (trainee fix plan
+  // CX06b, Q5): the phone Menu's last item, the hero's line and the facts, and nothing else.
+  expect(html.match(/<a[^>]*\shref="\/train"[^>]*>/g)).toHaveLength(3);
+  expect(html).not.toMatch(/href="\/train\//);
+  expect(html).toMatch(/<a[^>]*\shref="\/train"[^>]*>\s*Train on your own, free\s*<\/a>/);
+  expect(pageText(html)).toMatch(/Training on your own\?\s+Start free/);
+  expect(html).toMatch(
+    /<a[^>]*\shref="\/train"[^>]*>\s*<em[^>]*>Start free<\/em><span[^>]*aria-hidden="true"/,
+  );
+  expect(pageText(html)).toMatch(
+    /Have a coach\? They send you the invitation\. No coach\?\s+Train with TB Gym, free\s*\./,
+  );
+  expect(html).not.toMatch(/No coach\? Train with TB Gym\s*<\/a>/);
+  expect(pageText(html)).not.toMatch(/Clients join by invitation/);
+  // It asks for the hero's two pictures with itself, for a wide screen, as the hero draws them, and
+  // for its faces; nothing else does (CX06b, B29).
+  expect(preloads(html)).toEqual([
+    '/images/home/client-today-460.avif',
+    '/images/home/today-needs-you-dark-1x.avif',
+    ...HOME_FACES,
+    REGULAR_FACE,
+  ]);
+  expect(html).toMatch(
+    /<link(?=[^>]*\simagesrcset="[^"]*client-today-600\.avif 600w)(?=[^>]*\simagesizes="\(min-width: 1100px\) 350px, 300px")(?=[^>]*\smedia="\(min-width: 1100px\)")[^>]*>/,
+  );
 });
 
 test('the placeholders folder is not in the build: a stand-in’s address is a missing file', async ({
@@ -120,6 +161,8 @@ test('sign-in is served as finished HTML to a visitor: its form, and a button th
   expect(pageText(html)).not.toMatch(/Coach and client access|Sign in to your coaching space/);
   // The way to TB Gym's own sign-up waits for the app to ask whether it is open (D7).
   expect(html).not.toMatch(/href="\/train/);
+  // The regular face alone, written by the render: no picture and none of the homepage's faces (B29).
+  expect(preloads(html)).toEqual([REGULAR_FACE]);
   expect(html).toMatch(/<input[^>]*id="sign-in-email"[^>]*type="email"/);
   expect(html).toMatch(/<input[^>]*id="sign-in-password"[^>]*type="password"/);
   // Disabled until the app is live, so Enter or a tap cannot submit natively and reload the page.
@@ -170,6 +213,7 @@ test('/train is served as finished HTML to a visitor: its own title and preview 
   expect(html).not.toMatch(/<meta name="robots"/);
   expect(html).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/);
   expect(html).not.toMatch(/<link\s+rel="stylesheet"/);
+  expect(preloads(html)).toEqual([REGULAR_FACE]);
   // A page to read first: its scripts wait behind the page's own words and pictures.
   expect(html).toMatch(/<script src="[^"]+" type="module" fetchpriority="low">/);
   expect(html).not.toMatch(/<script src="[^"]+" type="module">/);
@@ -183,6 +227,7 @@ test('what changed is served as finished HTML with its dated releases', async ({
   const html = await response.text();
   expect(html).toMatch(/<h1[^>]*>\s*What changed/);
   expect(html).toMatch(/<time[^>]*datetime="\d{4}-\d{2}-\d{2}"/);
+  expect(preloads(html)).toEqual([...HOME_FACES, REGULAR_FACE]);
   expect(html).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/);
   expect(html).not.toMatch(/<link\s+rel="stylesheet"/);
 });
@@ -214,6 +259,8 @@ test('a deep link loads the plain shell, so it never shows the homepage first', 
     expect(html, path).toContain('<app-root></app-root>');
     expect(html, path).not.toMatch(/<h1[\s>]/);
     expect(pageText(html), path).not.toMatch(HEADLINE);
+    // The shell asks for no face and no picture with itself (trainee fix plan CX06b, B29).
+    expect(preloads(html), path).toEqual([]);
   }
 });
 
@@ -230,6 +277,7 @@ test('someone signed in gets the shell at all four pre-rendered addresses, howev
       expect(html, `${path} ${cookie}`).toContain('<app-root></app-root>');
       expect(html, `${path} ${cookie}`).not.toMatch(/<h1[\s>]/);
       expect(pageText(html), `${path} ${cookie}`).not.toMatch(HEADLINE);
+      expect(preloads(html), `${path} ${cookie}`).toEqual([]);
     }
   }
   // The other cookies a visitor may hold do not count as a session.
@@ -408,9 +456,10 @@ test('a visitor who prefers reduced motion gets the still page from the same HTM
   await expect(page.locator('.launch')).toHaveCount(0);
 });
 
-// D7: the build draws neither page with the way to TB Gym's own sign-up; once the app is live and reads
+// D7: the build draws sign-in without the way to TB Gym's own sign-up; once the app is live and reads
 // that sign-up is not closed, it arrives last, and the page the build wrote is still taken over cleanly.
-test('the way to TB Gym’s own sign-up arrives once the app is live, last in the homepage’s foot and in sign-in’s notes', async ({
+// The homepage's doors are in its HTML since CX06b (Q5), so the homepage is not part of this.
+test('the way to TB Gym’s own sign-up arrives in sign-in’s notes once the app is live', async ({
   page,
 }) => {
   await mockSignedOut(page, {
@@ -425,14 +474,6 @@ test('the way to TB Gym’s own sign-up arrives once the app is live, last in th
         callerSignUp: null,
       }),
   });
-  await page.goto('/');
-  await waitForFonts(page);
-  const foot = page.locator('.foot__links a');
-  await expect(foot.last()).toHaveText('No coach? Train with TB Gym');
-  await expect(foot.last()).toHaveAttribute('href', '/train');
-  await expect(page.locator('a[href^="/train"]')).toHaveCount(1);
-  await expect(page.locator('.launch')).toHaveCount(0);
-
   await page.goto('/auth/sign-in');
   await expect(page.locator('button.auth-submit')).toBeEnabled();
   const notes = page.locator('.auth-notes > p');
@@ -445,6 +486,38 @@ test('the way to TB Gym’s own sign-up arrives once the app is live, last in th
   await expect(page.locator('.auth-eyebrow')).toHaveText('TB Gym');
   await expect(page.locator('.auth-lead')).toHaveText('Sign in to TB Gym.');
   await expect(page.locator('.launch')).toHaveCount(0);
+});
+
+// Trainee fix plan CX06b, the coachless review's B29: no document asks for a picture it does not draw.
+// Chrome says so in the console about three seconds after the load event. The mocks turn the cache off, so
+// this sees the pictures, wide (a phone never fetches them); check-prerender.mjs holds the shell to asking
+// for no face, the warning a cached second load gave.
+test('no page asks for what it never draws: no unused preload in the console', async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const unused: string[] = [];
+  page.on('console', (message) => {
+    if (/preloaded using link preload but not used/.test(message.text()))
+      unused.push(message.text());
+  });
+  const settle = async (path: string) => {
+    await page.goto(path);
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(4_500);
+    expect(unused, path).toEqual([]);
+  };
+
+  await mockSignedOut(page);
+  for (const path of ['/', '/train', '/auth/sign-in', '/changelog']) await settle(path);
+
+  // The shell, as nginx gives it to someone signed in: the client's Today.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await mockSession(page);
+  await page
+    .context()
+    .addCookies([{ name: 'tb-gym.auth', value: 'session', url: 'http://127.0.0.1:4301' }]);
+  await settle('/');
+  await expect(page.locator('app-root')).not.toBeEmpty();
 });
 
 // Trainee fix plan CX06a: the build draws /train open, for nobody. Once live the page reads sign-up's

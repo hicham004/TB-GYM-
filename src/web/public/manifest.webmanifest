@@ -2,7 +2,7 @@
   "id": "/",
   "name": "TB Gym",
   "short_name": "TB Gym",
-  "description": "Your training, meals, check-ins, progress and messages from your coach, in one place.",
+  "description": "Plan, log and follow training week by week: for coaches, the people they coach, and anyone training with TB Gym.",
   "start_url": "/auth/sign-in",
   "scope": "/",
   "display": "standalone",

@@ -63,6 +63,8 @@ for (const width of [1440, 390]) {
     await expect(page.locator('a[href^="/about"]')).toHaveCount(0);
     await expect(page.locator('a[href="/auth/register"]')).toHaveCount(10);
     await expect(page.locator('a[href="/auth/sign-in"]')).toHaveCount(4);
+    // The door to TB Gym's own sign-up (trainee fix plan CX06b): the Menu's, the hero's and the facts'.
+    await expect(page.locator('a[href="/train"]')).toHaveCount(3);
     await expect(page.getByText('Back to Today')).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
     await expect(page.locator('.stage')).toHaveCount(4);
@@ -94,7 +96,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-/** `GET /api/auth/register/trainee` while TB Gym's own sign-up is open (D7 needs only its status). */
+/** `GET /api/auth/register/trainee` while TB Gym's own sign-up is open. */
 const TRAIN_SIGN_UP_OPEN = {
   status: 'Open',
   workspaceName: 'TB Gym coaching space',
@@ -105,80 +107,67 @@ const TRAIN_SIGN_UP_OPEN = {
   callerSignUp: null,
 };
 
-/** The status read's answer has come and the page has drawn after it, so a missing link is really missing. */
-async function signUpReadSettled(
-  read: Promise<import('@playwright/test').Response>,
-  page: import('@playwright/test').Page,
-) {
-  await (await read).finished();
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
-}
-const signUpRead = (page: import('@playwright/test').Page) =>
-  page.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/api/auth/register/trainee',
-  );
-
 /**
- * Notes plan N9a2: people with no coach now sign up on TB Gym's own page, so the facts no longer say no
- * client comes from a public sign-up. While that sign-up is closed the homepage links nowhere to it, at
- * `/` or at `/about` (D7); the default mock answers Closed.
+ * Trainee fix plan CX06b (Q5), which replaced D7's foot link: a visitor's door to TB Gym's own sign-up is
+ * the hero's line, the phone Menu's last item and the facts, in the HTML the build writes whatever
+ * sign-up's state (/train says itself when sign-up is closed), so the homepage asks sign-up nothing.
  */
-test('the facts say clients join by their coach’s invitation, and while TB Gym’s own sign-up is closed neither the homepage nor /about links to /train', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  let read = signUpRead(page);
-  await openHome(page);
-  await signUpReadSettled(read, page);
+for (const [state, answer] of [
+  ['closed', null],
+  ['open', TRAIN_SIGN_UP_OPEN],
+] as const) {
+  test(`while TB Gym’s own sign-up is ${state} the homepage and /about draw three doors to /train and ask sign-up nothing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/auth/register/trainee')
+        asked.push(request.url());
+    });
+    await openHome(
+      page,
+      answer
+        ? { 'GET /api/auth/register/trainee': (route: Route) => json(route, 200, answer) }
+        : {},
+    );
 
-  const fact = page.locator('.facts__list li', { hasText: 'Clients join' });
-  await expect(fact).toHaveText('Clients join by invitation from their coach.');
-  await expect(page.getByText('never from a public sign-up')).toHaveCount(0);
-  await expect(page.locator('a[href^="/train"]')).toHaveCount(0);
-  await expect(page.locator('.foot__links a')).toHaveText([/What changed/, 'Sign in']);
+    for (const address of ['/', '/about']) {
+      if (address === '/about') {
+        await page.goto('/about');
+        await waitForFonts(page);
+        await expect(page.locator('#week')).toHaveAttribute('data-motion', /running|off/);
+      }
+      await expect(page.locator('a[href="/train"]')).toHaveCount(3);
+      await expect(page.locator('a[href^="/train"]')).toHaveCount(3);
+      await expect(page.locator('.hero__door')).toHaveText('Training on your own? Start free→');
+      await expect(page.getByRole('link', { name: 'Start free' })).toHaveAttribute(
+        'href',
+        '/train',
+      );
+      await expect(page.locator('#home-menu a').last()).toHaveText('Train on your own, free');
+      await expect(page.locator('#home-menu a').last()).toHaveAttribute('href', '/train');
+      await expect(page.locator('.facts__list li').nth(1)).toHaveText(
+        'Have a coach? They send you the invitation. No coach? Train with TB Gym, free.',
+      );
+      await expect(page.locator('.facts__list li').nth(1).locator('a')).toHaveAttribute(
+        'href',
+        '/train',
+      );
+      await expect(page.getByText('Clients join by invitation')).toHaveCount(0);
+      // The foot ends with Sign in again: the door moved up the page.
+      await expect(page.locator('.foot__links a')).toHaveText([/What changed/, 'Sign in']);
+    }
+    await expectNoHorizontalOverflow(page);
+    // Neither address asked; /train reads the status itself.
+    expect(asked).toEqual([]);
 
-  read = signUpRead(page);
-  await page.goto('/about');
-  await waitForFonts(page);
-  await expect(page.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();
-  await expect(page.locator('.facts__list li', { hasText: 'Clients join' })).toHaveText(
-    'Clients join by invitation from their coach.',
-  );
-  await expect(page.locator('#week')).toHaveAttribute('data-motion', /running|off/);
-  await signUpReadSettled(read, page);
-  await expect(page.locator('a[href^="/train"]')).toHaveCount(0);
-});
-
-// D7: once the app is live and reads that TB Gym's own sign-up is not closed, a visitor's foot ends
-// with the way to it; the pre-rendered HTML holds no such link (e2e/built/home-prerender.e2e.ts).
-test('while TB Gym’s own sign-up is open the homepage and /about end their foot with one link to /train', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openHome(page, {
-    'GET /api/auth/register/trainee': (route: Route) => json(route, 200, TRAIN_SIGN_UP_OPEN),
+    await page.getByRole('link', { name: 'Start free' }).click();
+    await expect(page).toHaveURL('/train');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
   });
-
-  const foot = page.locator('.foot__links a');
-  await expect(foot).toHaveText([/What changed/, 'Sign in', 'No coach? Train with TB Gym']);
-  await expect(foot.last()).toHaveAttribute('href', '/train');
-  await expect(page.locator('a[href^="/train"]')).toHaveCount(1);
-  // Who it's for still links nowhere to it: the foot alone offers it.
-  await expect(page.locator('app-home-who a[href^="/train"]')).toHaveCount(0);
-  await expectNoHorizontalOverflow(page);
-
-  await page.goto('/about');
-  await waitForFonts(page);
-  await expect(page.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();
-  await expect(foot).toHaveText([/What changed/, 'Sign in', 'No coach? Train with TB Gym']);
-  await expect(page.locator('a[href^="/train"]')).toHaveCount(1);
-
-  await foot.last().click();
-  await expect(page).toHaveURL('/train');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
-});
+}
 
 test('on a wide screen the panel follows the stages as they scroll past, and the header takes the tone under it', async ({
   page,
@@ -486,6 +475,10 @@ test('a phone gets the stacked page: the hero copy owns the first screen, every 
     .locator('.hero__media')
     .evaluate((el) => el.getBoundingClientRect().top);
   expect(figureTop).toBeGreaterThan(600);
+  // The door to TB Gym's own sign-up (CX06b) is on that first screen too, under the two actions.
+  await expect(page.locator('.hero__door a')).toBeInViewport();
+  await expect(page.locator('.hero__door a')).toHaveAttribute('href', '/train');
+  await expect(page.locator('.hero__start')).toBeInViewport();
   await expect(page.locator('.hero__window')).toBeHidden();
   await expect(page.locator('[data-stage-id="train"] .stage__own-phone')).toBeAttached();
   await expect(page.locator('[data-stage-id="train"] .stage__own-window')).toBeHidden();
@@ -572,6 +565,13 @@ test('homepage reflows at 200% text on a narrow screen', async ({ page }) => {
   await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
   await expectNoHorizontalOverflow(page);
   await expect(page.getByRole('link', { name: 'Start your coaching space' }).first()).toBeVisible();
+  // The door's line (CX06b) wraps under the actions at 360px and still fits the screen.
+  await page.setViewportSize({ width: 360, height: 900 });
+  await expectNoHorizontalOverflow(page);
+  await expect(page.getByRole('link', { name: 'Start free' })).toBeVisible();
+  const door = (await page.locator('.hero__door').boundingBox())!;
+  expect(door.x).toBeGreaterThanOrEqual(0);
+  expect(door.x + door.width).toBeLessThanOrEqual(360);
 });
 
 test('homepage mirrors cleanly in right-to-left layout', async ({ page }) => {
@@ -1228,6 +1228,11 @@ test.describe('the homepage inside the app, at /about (notes plan N2)', () => {
         'Here as a client? Your coach sends the invitation.',
       );
       await expect(page.locator('.clients a')).toHaveCount(0);
+      // No door to TB Gym's own sign-up either (CX06b); the facts say the first half alone.
+      await expect(page.locator('a[href^="/train"]')).toHaveCount(0);
+      await expect(page.locator('.facts__list li').nth(1)).toHaveText(
+        'Have a coach? They send you the invitation.',
+      );
       // What stays: Talk to us with its form, and What changed.
       await expect(page.locator('#talk form')).toBeAttached();
       await expect(page.locator('.foot__links a[href="/changelog"]')).toHaveText(/What changed/);
@@ -1372,7 +1377,10 @@ test.describe('the homepage inside the app, at /about (notes plan N2)', () => {
         'For gyms',
         'Sign in',
         'Start your coaching space',
+        'Train on your own, free',
       ]);
+      // The three doors to TB Gym's own sign-up, as at the homepage's own address (CX06b).
+      await expect(page.locator('a[href="/train"]')).toHaveCount(3);
       // As at the homepage's own address: the header's and its menu's, the clients' strip's and
       // the foot's Sign in; four Start buttons and the six rows' links to sign-up.
       await expect(page.locator('a[href="/auth/sign-in"]')).toHaveCount(4);

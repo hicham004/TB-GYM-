@@ -104,24 +104,43 @@ describe('HomeWho', () => {
     expect(query(host, '.half--gym').classList).not.toContain('half--plain');
   });
 
-  // Notes plan N9a2: true of a coach's clients, now that people with no coach can sign up with TB Gym
-  // itself. That sign-up is offered from the finale's foot alone, while it is not closed (D7, see
-  // home-finale.spec and home.spec), never from who it's for.
-  it('says clients join by invitation from their coach, promising nothing about a public sign-up and leaving the link to /train to the foot', async () => {
-    for (const inputs of [{}, { signedIn: true }, { page: '/about', signedIn: false }]) {
-      const { host } = await render(null, inputs);
-
-      const facts = Array.from(host.querySelectorAll('.facts__list li')).map((fact) =>
+  // Trainee fix plan CX06b (Q5): the fact about joining speaks to both, and a visitor's carries the door
+  // to TB Gym's own sign-up, whatever sign-up's state (/train says itself when it is closed).
+  it('tells a visitor a coach sends the invitation and the way to train with TB Gym, free, and someone signed in the first half', async () => {
+    const facts = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('.facts__list li')).map((fact) =>
         fact.textContent?.replace(/\s+/g, ' ').trim(),
       );
-      expect(facts).toContain('Clients join by invitation from their coach.');
-      expect(host.textContent?.toLowerCase()).not.toContain('public sign-up');
-      const addresses = Array.from(host.querySelectorAll('a')).map((link) =>
+    const trainLinks = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('a[href^="/train"]')).map((link) => [
+        link.textContent?.trim(),
         link.getAttribute('href'),
+      ]);
+
+    for (const inputs of [{}, { page: '/about', signedIn: false }]) {
+      const { host } = await render(null, inputs);
+      // Second among the facts, where the fact about joining has always stood.
+      expect(facts(host)[1]).toBe(
+        'Have a coach? They send you the invitation. No coach? Train with TB Gym, free.',
       );
-      expect(addresses.filter((address) => address?.startsWith('/train'))).toEqual([]);
+      expect(trainLinks(host)).toEqual([['Train with TB Gym, free', '/train']]);
+      expect(query(host, '.facts__list li:nth-child(2) a').getAttribute('href')).toBe('/train');
+      expect(host.textContent).not.toContain('Clients join by invitation');
+      expect(host.textContent?.toLowerCase()).not.toContain('public sign-up');
       TestBed.resetTestingModule();
     }
+
+    const { fixture, host } = await render(null, { page: '/about', signedIn: true });
+    const count = facts(host).length;
+    expect(facts(host)[1]).toBe('Have a coach? They send you the invitation.');
+    expect(trainLinks(host)).toEqual([]);
+    expect(query(host, '.facts__list li:nth-child(2)').querySelector('a')).toBeNull();
+
+    // The same fact swaps in place when the session ends: no fact is added or lost.
+    fixture.componentRef.setInput('signedIn', false);
+    await settle(fixture);
+    expect(facts(host)).toHaveLength(count);
+    expect(trainLinks(host)).toEqual([['Train with TB Gym, free', '/train']]);
   });
 
   it('marks neither half as missing its button for a visitor', async () => {

@@ -68,12 +68,36 @@
   @include pill-lime;
 }
 
-.hero__talk {
+// Talk to us and the door's link share one quiet arrow, written once.
+.hero__talk,
+.hero__door-link {
   @include quiet;
-  color: var(--home-cream);
 
   .quiet__mark {
     color: var(--home-lime);
+  }
+}
+
+.hero__talk {
+  color: var(--home-cream);
+}
+
+// The door for people with no coach (CX06b, Q5): a quiet line under the two actions, its link in the
+// serif accent, lime on the dark stage. The link is set apart from the question by its face and
+// style as well as its colour.
+.hero__door {
+  color: var(--home-dim);
+  font-size: 0.97rem;
+  line-height: 1.5;
+  margin: 14px 0 0;
+}
+
+.hero__door-link {
+  color: var(--home-lime);
+  gap: 8px;
+
+  em {
+    @include accent;
   }
 }
 
@@ -183,6 +207,12 @@
 
   .hero__talk {
     justify-content: center;
+  }
+
+  // Centred under the full-width pill and the centred Talk to us.
+  .hero__door {
+    margin-block-start: 6px;
+    text-align: center;
   }
 }
 

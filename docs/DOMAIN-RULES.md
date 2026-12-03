@@ -388,8 +388,10 @@ nothing to log; the signed-in join, the confirmation and the Worker's admission 
 proven while the library is empty waits and is let in once an exercise is back. The platform admin's House page reads
 how many exercises are in use and how many documents a person who signs up is asked to accept, and says at none that
 sign-up stays closed (T4b); `GET` on the same address
-tells the public page open, full for the week or closed, and for a closed sign-up nothing of the house; the homepage and
-sign-in draw their one link to `/train` from it once the app has started, only while it is not closed (T4b, D7);
+tells the public page open, full for the week or closed, and for a closed sign-up nothing of the house; sign-in draws
+its one link to `/train` from it once the app has started, only while it is not closed (T4b, D7), and the homepage
+draws three for a visitor (a line under the hero, the phone Menu's last item and the facts) in the HTML the build
+writes, whatever sign-up's state, and asks nothing (the trainee fix plan's CX06b, Q5);
 `/train` itself is rendered ahead of time for a visitor (the trainee fix plan's CX06a): the build asks nothing and
 draws it open, with its own title and link preview, naming no house and no price, and once the app is live it settles
 on the read (full: the house's weekday more places open; closed: "Sign-up opens soon." and nothing of the house, left

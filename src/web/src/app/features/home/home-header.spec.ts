@@ -16,7 +16,11 @@ async function render(
   inputs: { page?: string; signedIn?: boolean } = {},
 ) {
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), { provide: HOME_PLACEHOLDERS, useValue: placeholders }],
+    providers: [
+      // Somewhere for the menu's way to TB Gym's own sign-up to land when it is chosen.
+      provideRouter([{ path: 'train', children: [] }]),
+      { provide: HOME_PLACEHOLDERS, useValue: placeholders },
+    ],
   });
   const fixture = TestBed.createComponent(HomeHeader);
   fixture.componentRef.setInput('under', under);
@@ -122,7 +126,7 @@ describe('HomeHeader', () => {
     expect(menu.hidden).toBe(false);
     expect(query(host, '.header').getAttribute('data-tone')).toBe('light');
     expect(Array.from(menu.querySelectorAll('a')).map((link) => link.getAttribute('href'))).toEqual(
-      ['/#week', '/#inside', '/#for-gyms', '/auth/sign-in', '/auth/register'],
+      ['/#week', '/#inside', '/#for-gyms', '/auth/sign-in', '/auth/register', '/train'],
     );
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -147,6 +151,7 @@ describe('HomeHeader', () => {
       ['For gyms', '/#for-gyms'],
       ['Sign in', '/auth/sign-in'],
       ['Start your coaching space', '/auth/register'],
+      ['Train on your own, free', '/train'],
     ]);
     expect(host.textContent).not.toContain('Back to Today');
     // Nothing but the wordmark leads to the bare address.
@@ -168,6 +173,7 @@ describe('HomeHeader', () => {
     expect(host.querySelector('[href="/auth/sign-in"]')).toBeNull();
     expect(host.querySelector('[href="/auth/register"]')).toBeNull();
     expect(host.querySelector('.menu__start')).toBeNull();
+    expect(host.querySelector('[href^="/train"]')).toBeNull();
     expect(host.textContent).not.toContain('Sign in');
     expect(host.textContent).not.toContain('Start your coaching space');
 
@@ -198,6 +204,35 @@ describe('HomeHeader', () => {
     ]);
   });
 
+  it('ends a visitor’s phone menu with the door to TB Gym’s own sign-up, and keeps it off the wide links', async () => {
+    const { fixture, host } = await render('light');
+    const menu = query<HTMLElement>(host, '#home-menu');
+
+    // Last, after the pill (trainee fix plan CX06b, Q5); from 1100 px there is no menu, and the
+    // hero's line is the door.
+    expect(menu.lastElementChild?.className).toBe('menu__train');
+    expect(menu.lastElementChild?.previousElementSibling?.className).toBe('menu__start');
+    expect(linksIn(host, '.menu__train')).toEqual([['Train on your own, free', '/train']]);
+    expect(host.querySelector('.links [href^="/train"]')).toBeNull();
+    expect(host.querySelectorAll('[href^="/train"]')).toHaveLength(1);
+
+    // Choosing it closes the menu, as every choice there does.
+    query<HTMLButtonElement>(host, '.menu-button').click();
+    await settle(fixture);
+    expect(menu.hidden).toBe(false);
+    query(menu, '.menu__train').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle(fixture);
+    expect(menu.hidden).toBe(true);
+
+    // Gone the moment the session is known, back when it ends.
+    fixture.componentRef.setInput('signedIn', true);
+    await settle(fixture);
+    expect(host.querySelector('[href^="/train"]')).toBeNull();
+    fixture.componentRef.setInput('signedIn', false);
+    await settle(fixture);
+    expect(linksIn(host, '.menu__train')).toEqual([['Train on your own, free', '/train']]);
+  });
+
   it('at its own address leads the wordmark to the homepage and the six section links to its sections', async () => {
     const { host } = await render('light');
 
@@ -223,6 +258,7 @@ describe('HomeHeader', () => {
       ['For gyms', '/about#for-gyms'],
       ['Sign in', '/auth/sign-in'],
       ['Start your coaching space', '/auth/register'],
+      ['Train on your own, free', '/train'],
     ]);
     expect(linksIn(host, '.links__sign')).toEqual([['Sign in', '/auth/sign-in']]);
     // No link is left that would leave the page for the bare address or a section of it.

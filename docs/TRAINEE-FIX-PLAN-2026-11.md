@@ -4168,7 +4168,7 @@ the go to build the first group.
 | D4 | May a trainee add exercises of their own? | Yes: private to them, up to seven. | T11 |
 | D5 | What may a trainee do with their own workouts? | Discard an unfinished one, correct a finished one, remove one. Nothing is erased. A program's workout stays frozen. | T9a, T9b, T9c |
 | D6 | Who at TB Gym may open a trainee's private data? | TB Gym's coach, as built, and the trainee is told at sign-up and on Me. (Recommended: nobody on Free and Pro+.) | T3 |
-| D7 | Where does a link to `/train` go? | The homepage and the sign-in page, one quiet line each. | T4 |
+| D7 | Where does a link to `/train` go? | The homepage and the sign-in page, one quiet line each. Q5 (2 December 2026) replaced the homepage's half: three doors, built by CX06b; sign-in keeps its note. | T4, CX06b |
 | D8 | Is the house billed like a coaching space? | No. It is exempt. | T18 |
 | D9 | Routines on Free? | Three saved routines on Free now, unlimited later with Pro. Changes decision 28. (Recommended: names only.) | T10a, T10b |
 | D10 | What is a personal record? | "Calculate personal best as it is required to be calculated": 110 kg × 15 is a stronger performance than 120 kg × 5. So "PR" is the strongest set by estimated one-rep max, all-time, from every set the person logged. The most weight ever lifted gets its own mark, "Heaviest weight". The estimate's number is hidden on Free. | T12a, T12b |
@@ -5166,6 +5166,19 @@ Rows add their lines here: the row, the question, what was built, the other way,
   button; the bar's sleeves are the muted green and its collars are outlines; WhatsApp sits right after the state's
   sentences, before "Already training with us?"; the private preview answers `/train`'s read as closed; the preview
   picture is 28 kB, against the row's "about 80". The other way for each: say which. Recommendation: keep.
+- **CX06b · the door whatever sign-up's state.** D7 said nothing shows before the owner opens sign-up, and T4 drew
+  the homepage's link only once the status read said open or full. Built, as the row says: the hero's line, the phone
+  Menu's last item and the facts' link are in the HTML the build writes, closed or not, and the homepage asks sign-up
+  nothing; `/train` says "Sign-up opens soon." while closed. The other way: T4's, drawn late, moving the hero and
+  invisible to a crawler. Recommendation: keep.
+- **CX06b · the Menu's item on every page with the website's header.** The row names the homepage's Menu. The phone
+  Menu is one header, also drawn by What changed and the legal documents' pages. Built: "Train on your own, free" ends
+  a visitor's Menu wherever that header is drawn, as Sign in and Start your coaching space already do. The other way:
+  an input so the homepage alone draws it. Recommendation: keep.
+- **CX06b · looks the row did not give.** Built: the question in the hero's dim grey and "Start free" in the lime
+  serif italic, its arrow the sans one Talk to us has; on a phone the line is centred under the full-width pill and
+  Talk to us; the Menu's item a plain centred line under the forest pill; the private pre-launch build draws the door
+  too, over its photograph's dark layer. The other way for each: say which. Recommendation: keep.
 
 ## 4. Where each finding went
 

@@ -3253,8 +3253,12 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   and its form `/train/sign-up`, in the signed-out frame and TB Gym's colours, open to a visitor and to
   someone signed in (who signs up with their own account, inside their shell). It says what the server
   says: open, full for the week ("It opens again on Monday.") or closed, naming no house while closed;
-  it asks search engines to leave it out while closed (the form page always) and counts nothing. The
-  homepage's facts line reads "Clients join by invitation from their coach." with no link to `/train`.
+  it asks search engines to leave it out while closed (the form page always) and counts nothing. Since
+  the trainee fix plan's CX06b (Q5) the homepage's door to it is in the HTML the build writes, whatever
+  sign-up's state: "Training on your own? *Start free* →" under the hero's two actions (a line, not a
+  pill), "Train on your own, free" last in the phone Menu, and the facts line "Have a coach? They send
+  you the invitation. No coach? Train with TB Gym, free." with its link; someone signed in on `/about`
+  gets none, and the facts line's first half alone. The foot's link went.
   Since the trainee fix plan's CX06a (3 Dec 2026) `/train` is rendered ahead of time and drawn open for a
   visitor: the drawn bar, "Train with TB Gym. *Free.*", one 56px lime pill to the form ("Create my free
   account"), Sign in in the header, then Who sees what, Lebanon and a way to the coaches' homepage. Full

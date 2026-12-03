@@ -14,14 +14,15 @@ export const HOME_FACES = [
  * Asks for the homepage's own faces with the document, so its headline does not reflow when they
  * arrive (UI plan R6.2f). Only the build-time render writes the requests, into the two documents
  * that draw these faces (the homepage and what changed); the shell every other page starts from
- * names only the regular face, where every app page used to fetch these two and Chrome warned they
- * went unused (audit UIQ-7). Call it from the page's constructor.
+ * names no face, where every app page used to fetch these two and Chrome warned they went unused
+ * (audit UIQ-7). Call it from the page's constructor.
  */
 export function preloadHomeFaces(): void {
   if (!isPlatformServer(inject(PLATFORM_ID))) return;
   const document = inject(DOCUMENT);
   const head = document.head;
-  // Beside the regular face's request in index.html, ahead of the styles.
+  // Ahead of the regular face's request, which the render wrote first (core/theme/regular-face.ts),
+  // and of the styles.
   const before = head.querySelector('link[rel="preload"][as="font"]');
   for (const href of HOME_FACES) {
     if (head.querySelector(`link[rel="preload"][href="${href}"]`)) continue;

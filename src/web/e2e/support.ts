@@ -71,8 +71,9 @@ export const NO_WEBSITE_SETTINGS = { whatsAppNumber: null, analytics: { script: 
 
 /**
  * `GET /api/auth/register/trainee` while the house's sign-up is closed, as the server answers it: nothing more.
- * The homepage and sign-in ask it once they are live (T4b, D7) and draw their "Train with TB Gym" link only
- * when it is not Closed, so every page answers Closed unless its test says otherwise.
+ * Sign-in asks it once it is live (T4b, D7) and draws its "Train with TB Gym" note only when it is not
+ * Closed, and /train settles on it, so every page answers Closed unless its test says otherwise. The
+ * homepage asks nothing (CX06b): its doors to /train are drawn whatever the answer.
  */
 export const TRAIN_SIGN_UP_CLOSED = {
   status: 'Closed',
@@ -169,7 +170,7 @@ export async function mockSession(
       }),
     // An invitation opened while signed in asks what to accept (audit INV-3): nothing is published here.
     'GET /api/legal/documents/to-accept': (route) => json(route, 200, []),
-    // Sign-in, the homepage and a closed or full /train ask these once they are live (T4b).
+    // Sign-in and /train ask the first once they are live (T4b, CX06a); the homepage asks the second.
     'GET /api/auth/register/trainee': (route) => json(route, 200, TRAIN_SIGN_UP_CLOSED),
     'GET /api/website/settings': (route) => json(route, 200, NO_WEBSITE_SETTINGS),
     // A person's first kg or lb in a workout is saved as the account's unit while none was chosen (T4b):

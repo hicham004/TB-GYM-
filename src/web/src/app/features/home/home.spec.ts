@@ -77,14 +77,10 @@ function fakeMotion() {
   };
 }
 
-/**
- * Who opens the page, and on which build: the private pre-launch one is the one with stand-ins.
- * `trainOpen`: TB Gym's own sign-up is open or full, as the page reads it once it is live (D7).
- */
+/** Who opens the page, and on which build: the private pre-launch one is the one with stand-ins. */
 interface Opening {
   readonly signedIn?: boolean;
   readonly placeholders?: PlaceholderSet | null;
-  readonly trainOpen?: boolean;
 }
 
 /** The page's doubles, and the session's answer: `user` is who is signed in, nobody by default. */
@@ -94,7 +90,8 @@ function setUp(opening: Opening = {}) {
   // The count's end comes with the page's own DestroyRef: the double notes when that page closes.
   const analytics = { pageview: vi.fn((page: DestroyRef) => void page.onDestroy(closed)) };
   const user = signal<object | null>(opening.signedIn ? { id: 'me' } : null);
-  const trainSignUp = { read: vi.fn(() => Promise.resolve(opening.trainOpen ?? false)) };
+  // The page asks nothing of TB Gym's own sign-up (trainee fix plan CX06b): the double says if it did.
+  const trainSignUp = { read: vi.fn(() => Promise.resolve(true)) };
   TestBed.configureTestingModule({
     providers: [
       // The address the page has inside the app (notes plan N2), on the same component.
@@ -158,14 +155,16 @@ const links = (host: HTMLElement) =>
 
 const hrefs = (host: HTMLElement) => links(host).map((link) => link.href);
 
-/** The foot's last link, by its words and where it leads. */
-function lastOfTheFoot(host: HTMLElement) {
-  const foot = links(query<HTMLElement>(host, '.foot__links'));
-  return foot[foot.length - 1];
-}
-
 const BACK_TO_TODAY = { words: 'Back to Today', href: '/' };
-const TRAIN = { words: 'No coach? Train with TB Gym', href: '/train' };
+/**
+ * A visitor's three doors to TB Gym's own sign-up (trainee fix plan CX06b, Q5), in the page's order:
+ * the phone menu's last item, the hero's line (its arrow a mark inside the link), and the facts.
+ */
+const DOORS = [
+  { words: 'Train on your own, free', href: '/train' },
+  { words: 'Start free→', href: '/train' },
+  { words: 'Train with TB Gym, free', href: '/train' },
+];
 const SIGN_IN = { words: 'Sign in', href: '/auth/sign-in' };
 const START = { words: 'Start your coaching space', href: '/auth/register' };
 /**
@@ -454,6 +453,9 @@ describe('Home', () => {
     expect(query(host, '.clients').textContent?.trim()).toBe(
       'Here as a client? Your coach sends the invitation.',
     );
+    expect(query(host, '.facts__list li:nth-child(2)').textContent?.trim()).toBe(
+      'Have a coach? They send you the invitation.',
+    );
     expect(hrefs(host).filter((href) => href.startsWith('/#'))).toEqual([]);
     // Everything else stays on the page, but What changed, a page of its own.
     expect(hrefs(host).filter((href) => href !== '/' && href !== '/changelog')).toEqual([
@@ -535,44 +537,47 @@ describe('Home', () => {
     expect(host.textContent).not.toContain('Back to Today');
   });
 
-  // D7: people with no coach find TB Gym's own sign-up from the foot, once there is one to find.
-  it('ends a visitor’s foot with the way to TB Gym’s own sign-up once the app has read it is not closed', async () => {
-    const { host, trainSignUp } = await render({ trainOpen: true });
-
-    expect(trainSignUp.read).toHaveBeenCalledTimes(1);
-    expect(links(host).filter((link) => link.href.startsWith('/train'))).toEqual([TRAIN]);
-    const foot = links(query<HTMLElement>(host, '.foot__links'));
-    expect(foot[foot.length - 1]).toEqual(TRAIN);
-    expect(foot.map((link) => link.href)).toEqual(['/changelog', '/auth/sign-in', '/train']);
-  });
-
-  it('links nowhere to /train while TB Gym’s own sign-up is closed', async () => {
+  // Trainee fix plan CX06b (Q5), which replaced D7's foot link: the door is in the HTML the build
+  // writes, whatever sign-up's state, since /train says itself when sign-up is closed.
+  it('draws a visitor three doors to TB Gym’s own sign-up and asks sign-up nothing; the foot holds none', async () => {
     const { host, trainSignUp } = await render();
 
-    expect(trainSignUp.read).toHaveBeenCalledTimes(1);
-    expect(hrefs(host).filter((href) => href.startsWith('/train'))).toEqual([]);
-    expect(lastOfTheFoot(host)).toEqual(SIGN_IN);
+    expect(links(host).filter((link) => link.href.startsWith('/train'))).toEqual(DOORS);
+    expect(query(host, 'app-home-header #home-menu').lastElementChild?.getAttribute('href')).toBe(
+      '/train',
+    );
+    expect(query(host, 'app-home-hero .hero__door a').getAttribute('href')).toBe('/train');
+    expect(query(host, '.facts__list li:nth-child(2) a').getAttribute('href')).toBe('/train');
+    expect(links(query<HTMLElement>(host, '.foot__links')).map((link) => link.href)).toEqual([
+      '/changelog',
+      '/auth/sign-in',
+    ]);
+    expect(query(host, '.foot__links').textContent).not.toContain('No coach?');
+    expect(trainSignUp.read).not.toHaveBeenCalled();
   });
 
-  it('at /about offers a visitor the same, and someone signed in nothing, asking nothing for them', async () => {
-    const visitor = await renderAbout({ trainOpen: true });
-    expect(lastOfTheFoot(visitor.host)).toEqual(TRAIN);
+  it('at /about draws a visitor the same three doors, and someone signed in none; neither asks sign-up anything', async () => {
+    const visitor = await renderAbout();
+    expect(links(visitor.host).filter((link) => link.href.startsWith('/train'))).toEqual(DOORS);
+    expect(visitor.trainSignUp.read).not.toHaveBeenCalled();
     TestBed.resetTestingModule();
 
-    const signedIn = await renderAbout({ signedIn: true, trainOpen: true });
-    expect(signedIn.trainSignUp.read).not.toHaveBeenCalled();
+    const signedIn = await renderAbout({ signedIn: true });
     expect(hrefs(signedIn.host).filter((href) => href.startsWith('/train'))).toEqual([]);
-    expect(lastOfTheFoot(signedIn.host)).toEqual(BACK_TO_TODAY);
+    expect(signedIn.host.textContent).not.toContain('Training on your own');
+    expect(signedIn.trainSignUp.read).not.toHaveBeenCalled();
   });
 
   it('at /about swaps the sign-up and Sign in for Back to Today the moment someone is signed in', async () => {
     const { fixture, host, user } = await renderAbout();
     expect(host.querySelectorAll('[href="/auth/register"]')).toHaveLength(SIGN_UP_LINKS);
+    expect(host.querySelectorAll('[href="/train"]')).toHaveLength(DOORS.length);
 
     user.set({ id: 'me' });
     await settle(fixture);
 
     expect(host.querySelector('[href="/auth/register"]')).toBeNull();
+    expect(host.querySelector('[href^="/train"]')).toBeNull();
     expect(host.querySelector('[href="/auth/sign-in"]')).toBeNull();
     expect(links(host).filter((link) => link.href === '/')).toEqual([
       BACK_TO_TODAY,

@@ -6,8 +6,8 @@ import { lastChange } from './home-last-change';
  * The finale (UI plan R6.2f, R6.2j): the last part of the dark ending, after Talk to us, with the
  * closing line at the hero's size, the one lime pill again, and the page's foot. On a wide screen
  * the closing line rises word by word, and for a mouse the hero's green light drifts toward the
- * pointer while the lime pill leans toward it (R6.2k, `startBelow`). While TB Gym's own sign-up is
- * not closed, a visitor's foot ends with the way to it (D7).
+ * pointer while the lime pill leans toward it (R6.2k, `startBelow`). The way to TB Gym's own
+ * sign-up left the foot for the hero, the Menu and the facts (trainee fix plan CX06b, Q5).
  */
 @Component({
   selector: 'app-home-finale',
@@ -24,10 +24,4 @@ export class HomeFinale {
 
   /** Someone is signed in: no sign-up is offered, and the foot leads back to Today (notes plan N2). */
   readonly signedIn = input(false);
-
-  /**
-   * TB Gym's own sign-up is open or full (D7): the foot then ends with the way to it, for a visitor. The
-   * page learns it once the app is live, so the build draws the foot without it.
-   */
-  readonly trainOpen = input(false);
 }

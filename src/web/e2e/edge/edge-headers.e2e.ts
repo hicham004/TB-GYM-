@@ -150,23 +150,46 @@ test('the development lab’s stylesheet is not in the build', async ({ request 
   expect(response.status()).toBe(404);
 });
 
-test('only the homepage and what changed ask for the homepage’s own faces', async ({ request }) => {
+test('only the homepage and what changed ask for the homepage’s own faces, and the homepage alone for its pictures', async ({
+  request,
+}) => {
+  const tags = (html: string) =>
+    [...html.matchAll(/<link\s[^>]*rel="preload"[^>]*>/g)].map((match) => match[0]);
   const preloads = (html: string) =>
-    [...html.matchAll(/<link\s[^>]*rel="preload"[^>]*>/g)]
-      .map((match) => /\shref="([^"]+)"/.exec(match[0])?.[1] ?? '')
+    tags(html)
+      .map((tag) => /\shref="([^"]+)"/.exec(tag)?.[1] ?? '')
       .filter((href) => href.startsWith('/fonts/'));
+  const pictures = (html: string) => tags(html).filter((tag) => /\sas="image"/.test(tag));
   for (const path of ['/', '/changelog']) {
     const fonts = preloads(await (await request.get(path)).text());
     for (const face of HOME_FACES) expect(fonts, path).toContain(face);
   }
+  // The hero's two pictures, for a wide screen, with the homepage's document alone (trainee fix plan CX06b).
+  expect(pictures(await (await request.get('/')).text())).toHaveLength(2);
   for (const [path, headers] of [
+    ['/changelog', {}],
     ['/auth/sign-in', {}],
+    ['/train', {}],
     ['/clients', {}],
     ['/', SIGNED_IN],
   ] as const) {
+    const html = await (await request.get(path, { headers })).text();
+    if (path !== '/changelog') {
+      for (const face of HOME_FACES) expect(preloads(html), path).not.toContain(face);
+    }
+    expect(pictures(html), path).toEqual([]);
+  }
+  // The four rendered pages ask for the regular face with the document; the shell every signed-in
+  // page starts from asks for none, where Chrome warned it went unused (CX06b, B29).
+  for (const [path, headers, asks] of [
+    ['/', {}, true],
+    ['/changelog', {}, true],
+    ['/auth/sign-in', {}, true],
+    ['/train', {}, true],
+    ['/clients', {}, false],
+    ['/', SIGNED_IN, false],
+  ] as const) {
     const fonts = preloads(await (await request.get(path, { headers })).text());
-    for (const face of HOME_FACES) expect(fonts, path).not.toContain(face);
-    // Every page still asks for the regular face with the document.
-    expect(fonts, path).toContain('/fonts/ibm-plex/IBMPlexSans-Regular.woff2');
+    expect(fonts.includes('/fonts/ibm-plex/IBMPlexSans-Regular.woff2'), path).toBe(asks);
   }
 });

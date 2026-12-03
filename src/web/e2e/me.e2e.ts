@@ -1089,6 +1089,9 @@ test('the manifest names the app, starts at sign-in and carries the icons Chrome
     id: '/',
     name: 'TB Gym',
     short_name: 'TB Gym',
+    // True for everyone who installs it: coaches, their clients and trainees (trainee fix plan CX06b).
+    description:
+      'Plan, log and follow training week by week: for coaches, the people they coach, and anyone training with TB Gym.',
     start_url: '/auth/sign-in',
     scope: '/',
     display: 'standalone',
@@ -2938,6 +2941,8 @@ test.describe('TB Gym’s website from a client’s side (notes plan N2)', () =>
     await expect(page.locator('a[href="/auth/register"]')).toHaveCount(0);
     await expect(page.locator('a[href="/auth/sign-in"]')).toHaveCount(0);
     await expect(page.getByText('Start your coaching space')).toHaveCount(0);
+    // Nor a door to TB Gym's own sign-up (trainee fix plan CX06b).
+    await expect(page.locator('a[href^="/train"]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
 
     // In the installed app there is no browser Back: this row is the way out.

@@ -180,11 +180,17 @@ export const FEATURE_ROWS: readonly FeatureRow[] = [
   },
 ];
 
+/**
+ * Where the fact about joining stands among the facts (trainee fix plan CX06b, Q5). home-who.html
+ * writes it itself: a visitor's carries the link to /train ("Have a coach? They send you the
+ * invitation. No coach? Train with TB Gym, free."), and someone signed in reads its first half alone.
+ */
+export const JOINING = Symbol('joining');
+
 /** Proof without a founder: facts about the product as it ships, never a quote or an outcome. */
-export const PRODUCT_FACTS: readonly string[] = [
+export const PRODUCT_FACTS: readonly (string | typeof JOINING)[] = [
   $localize`Installs from the browser on iPhone and Android; no app store.`,
-  // Notes plan N9a2: true of a coach's clients; people with no coach sign up on TB Gym's own page.
-  $localize`Clients join by invitation from their coach.`,
+  JOINING,
   $localize`Share cards are made on the phone; TB Gym uploads and posts nothing.`,
   $localize`Light or dark, each person's own choice.`,
   $localize`Your colours and logo on every client's phone.`,

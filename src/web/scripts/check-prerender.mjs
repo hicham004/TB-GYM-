@@ -1,7 +1,10 @@
 // Fails when the production build no longer carries the homepage, what changed, sign-in or /train
 // as finished HTML (UI plan R6.2a, R6.2f, audit UIQ-13, trainee fix plan CX06a), or when it carries
 // what only the private pre-launch build may (R6.2h): a stand-in photograph, the placeholders
-// folder, or a robots noindex tag.
+// folder, or a robots noindex tag. It also holds each document to what it asks for with itself
+// (trainee fix plan CX06b, the coachless review's B29): the four rendered pages ask for the regular
+// face and the shell does not; the homepage alone asks for its hero's pictures, exactly the files the
+// hero draws; and the homepage carries its three links to /train.
 //
 // `ng build` renders `/` ahead of time into index.html, `/changelog` into changelog/index.html,
 // `/auth/sign-in` into auth/sign-in/index.html and `/train` into train/index.html, and keeps the
@@ -53,6 +56,24 @@ export const HOME_FACES = [
   '/fonts/ibm-plex/IBMPlexSans-Medium.woff2',
   '/fonts/ibm-plex/IBMPlexMono-Medium.woff2',
 ];
+
+/**
+ * The face every page writes its words in (core/theme/regular-face.ts): the four rendered documents
+ * ask for it with themselves; the shell does not, where it went unused (CX06b, B29).
+ */
+export const REGULAR_FACE = '/fonts/ibm-plex/IBMPlexSans-Regular.woff2';
+
+/**
+ * The pictures the homepage's hero draws from 1100 px (features/home/home-hero-preloads.ts), which
+ * its document asks for and no other does (CX06b, B29). The private pre-launch build's stand-in
+ * photograph takes the coach's window's place (R6.2h), so it asks for the phone alone.
+ */
+export const HERO_PICTURES = ['client-today', 'today-needs-you-dark'];
+export const PRIVATE_HERO_PICTURES = ['client-today'];
+export const HERO_MEDIA = '(min-width: 1100px)';
+
+/** The homepage's three ways to TB Gym's own sign-up: the hero's line, the Menu, the facts (CX06b, Q5). */
+export const TRAIN_DOORS = 3;
 
 /** Files only a development build carries: the hero lab's stylesheet (audit WEB-15). */
 export const DEVELOPMENT_ONLY_FILES = ['hero-lab.css'];
@@ -128,6 +149,20 @@ export function checkPrerender(
     }
     findings.push(...renderedPageProblems(home, 'index.html', privatePreview));
     findings.push(...facePreloadProblems(home, 'index.html', true));
+    findings.push(
+      ...heroPreloadProblems(
+        home,
+        'index.html',
+        privatePreview ? PRIVATE_HERO_PICTURES : HERO_PICTURES,
+      ),
+    );
+    // The door is in the HTML whatever sign-up's state, so a crawler follows it and nothing arrives late.
+    const doors = home.match(/<a\s[^>]*\bhref="\/train"[^>]*>/g)?.length ?? 0;
+    if (doors !== TRAIN_DOORS) {
+      findings.push(
+        `index.html holds ${doors} links to /train; the hero's line, the Menu's last item and the facts make ${TRAIN_DOORS}.`,
+      );
+    }
     if (privatePreview && !STAND_IN.test(home)) {
       findings.push(
         'index.html draws no stand-in photograph: this is not the private pre-launch build.',
@@ -147,6 +182,7 @@ export function checkPrerender(
     }
     findings.push(...renderedPageProblems(changelog, 'changelog/index.html', privatePreview));
     findings.push(...facePreloadProblems(changelog, 'changelog/index.html', true));
+    findings.push(...homePicturePreloadProblems(changelog, 'changelog/index.html'));
   }
 
   if (signIn !== null) {
@@ -183,6 +219,7 @@ export function checkPrerender(
       }),
     );
     findings.push(...facePreloadProblems(signIn, 'auth/sign-in/index.html', false));
+    findings.push(...homePicturePreloadProblems(signIn, 'auth/sign-in/index.html'));
   }
 
   if (train !== null) {
@@ -217,16 +254,20 @@ export function checkPrerender(
       }),
     );
     findings.push(...facePreloadProblems(train, 'train/index.html', false));
+    findings.push(...homePicturePreloadProblems(train, 'train/index.html'));
   }
 
-  // A page's own head replaces the one index.html gives every page; it never adds a second.
+  // A page's own head replaces the one index.html gives every page; it never adds a second. Each
+  // asks for the regular face with itself, once.
   for (const [name, html] of [
     ['index.html', home],
     ['changelog/index.html', changelog],
     ['auth/sign-in/index.html', signIn],
     ['train/index.html', train],
   ]) {
-    if (html !== null) findings.push(...duplicateTagProblems(html, name));
+    if (html === null) continue;
+    findings.push(...duplicateTagProblems(html, name));
+    findings.push(...regularFacePreloadProblems(html, name, true));
   }
 
   if (shell !== null) {
@@ -242,6 +283,8 @@ export function checkPrerender(
       }
     }
     findings.push(...facePreloadProblems(shell, 'index.csr.html', false));
+    findings.push(...regularFacePreloadProblems(shell, 'index.csr.html', false));
+    findings.push(...homePicturePreloadProblems(shell, 'index.csr.html'));
   }
 
   if (!privatePreview) findings.push(...placeholderLeaks(browserDirectory));
@@ -352,6 +395,112 @@ function facePreloadProblems(html, name, drawsThem) {
   );
 }
 
+/** Whether a document asks for the regular face exactly when the build rendered it, and once. */
+function regularFacePreloadProblems(html, name, rendered) {
+  const asked = fontPreloads(html).filter((href) => href === REGULAR_FACE).length;
+  if (rendered && asked !== 1) {
+    return [
+      `${name} asks for ${REGULAR_FACE} ${asked} times with the page; once is right, or its first words reflow later.`,
+    ];
+  }
+  if (!rendered && asked > 0) {
+    return [
+      `${name} asks for ${REGULAR_FACE}: the shell's words wait for the scripts, and on a second load in the same tab Chrome warns it went unused (B29).`,
+    ];
+  }
+  return [];
+}
+
+/** The value of one attribute of a tag, or null. */
+function attributeOf(tag, name) {
+  return new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? null;
+}
+
+/** The homepage's pictures of the app, by their folder. */
+const HOME_PICTURE = /\/images\/home\//;
+
+/** The pictures a document asks for with itself: its `<link rel="preload" as="image">` tags. */
+function imagePreloads(html) {
+  return [...html.matchAll(/<link\s[^>]*>/g)]
+    .map((match) => match[0])
+    .filter((tag) => /\srel="preload"/.test(tag) && /\sas="image"/.test(tag))
+    .map((tag) => ({
+      srcset: attributeOf(tag, 'imagesrcset') ?? attributeOf(tag, 'href') ?? '',
+      sizes: attributeOf(tag, 'imagesizes'),
+      media: attributeOf(tag, 'media'),
+      type: attributeOf(tag, 'type'),
+    }));
+}
+
+/** The AVIF sources the homepage's hero draws: the `<source>`s inside its `<section class="hero">`. */
+function heroSources(html) {
+  const hero =
+    /<section\s[^>]*\bclass="hero(?:\s[^"]*)?"[^>]*>[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+  return [...hero.matchAll(/<source\s[^>]*>/g)]
+    .map((match) => match[0])
+    .filter((tag) => attributeOf(tag, 'type') === 'image/avif')
+    .map((tag) => ({ srcset: attributeOf(tag, 'srcset') ?? '', sizes: attributeOf(tag, 'sizes') }));
+}
+
+/** The first file a picture request names, to say which picture it is. */
+function firstFile(request) {
+  return request.srcset.trim().split(/[\s,]+/)[0];
+}
+
+/** Whether a request or a source shows one of the homepage's pictures, by its name. */
+function shows(picture) {
+  return (entry) => entry.srcset.includes(`/images/home/${picture}-`);
+}
+
+/**
+ * Whether the homepage asks for exactly the pictures its hero draws: each once, the very files and
+ * sizes its `<source>` names (or a wide screen fetches the picture twice), from 1100 px and as AVIF
+ * (or a phone, or a browser without AVIF, fetches one it never shows), and nothing else.
+ */
+function heroPreloadProblems(html, name, pictures) {
+  const findings = [];
+  const requests = imagePreloads(html).filter((request) => HOME_PICTURE.test(request.srcset));
+  const sources = heroSources(html);
+  for (const picture of pictures) {
+    const drawn = sources.find(shows(picture));
+    const asked = requests.filter(shows(picture));
+    if (!drawn) findings.push(`${name}'s hero no longer draws ${picture}.`);
+    if (asked.length !== 1) {
+      findings.push(
+        `${name} asks for the hero's ${picture} ${asked.length} times; once, from 1100 px, is right.`,
+      );
+      continue;
+    }
+    const [request] = asked;
+    if (drawn && (request.srcset !== drawn.srcset || request.sizes !== drawn.sizes)) {
+      findings.push(
+        `${name} asks for other files of ${picture} than its hero draws: a wide screen would fetch it twice.`,
+      );
+    }
+    if (request.media !== HERO_MEDIA || request.type !== 'image/avif') {
+      findings.push(
+        `${name} asks for ${picture} without media="${HERO_MEDIA}" and type="image/avif": a phone or a browser without AVIF would fetch a picture it never shows.`,
+      );
+    }
+  }
+  for (const request of requests) {
+    if (!pictures.some((picture) => shows(picture)(request))) {
+      findings.push(`${name} asks for ${firstFile(request)}, which its hero does not draw.`);
+    }
+  }
+  return findings;
+}
+
+/** Any of the homepage's pictures asked for by another document, which never draws them (B29). */
+function homePicturePreloadProblems(html, name) {
+  return imagePreloads(html)
+    .filter((request) => HOME_PICTURE.test(request.srcset))
+    .map(
+      (request) =>
+        `${name} asks for ${firstFile(request)}, a picture only the homepage's hero draws (CX06b).`,
+    );
+}
+
 /** Every file under a folder, deepest last. */
 function filesUnder(directory) {
   const files = [];
@@ -410,7 +559,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     );
   } else {
     console.log(
-      `The built homepage holds its headline and preview tags, the changelog its releases, sign-in its form, /train its own preview and its way in, the shell none of them, and nothing names the placeholders folder (${directory}).`,
+      `The built homepage holds its headline, preview tags, hero pictures and three ways to /train, the changelog its releases, sign-in its form, /train its own preview and its way in, the four the regular face, the shell none of them, and nothing names the placeholders folder (${directory}).`,
     );
   }
 }

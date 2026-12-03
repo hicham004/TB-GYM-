@@ -18,17 +18,38 @@ const FACES =
   '<link rel="preload" href="/fonts/ibm-plex/IBMPlexSans-Medium.woff2" as="font" type="font/woff2" crossorigin="">' +
   '<link rel="preload" href="/fonts/ibm-plex/IBMPlexMono-Medium.woff2" as="font" type="font/woff2" crossorigin="">';
 
-/** The regular face, which every document asks for. */
+/** The regular face, which the four rendered documents ask for and the shell does not (CX06b, B29). */
 const REGULAR =
-  '<link rel="preload" href="/fonts/ibm-plex/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>';
+  '<link rel="preload" href="/fonts/ibm-plex/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin="">';
+
+/** The hero's two pictures, as it draws them and as the homepage's render asks for them (CX06b). */
+const PHONE_SRCSET = [460, 600, 760, 1140]
+  .map((width) => `/images/home/client-today-${width}.avif ${width}w`)
+  .join(', ');
+const PHONE_SIZES = '(min-width: 1100px) 350px, 300px';
+const WINDOW_SRCSET =
+  '/images/home/today-needs-you-dark-1x.avif 1x, /images/home/today-needs-you-dark.avif 2x';
+const PHONE_PRELOAD = `<link rel="preload" as="image" type="image/avif" imagesrcset="${PHONE_SRCSET}" imagesizes="${PHONE_SIZES}" media="(min-width: 1100px)">`;
+const WINDOW_PRELOAD = `<link rel="preload" as="image" type="image/avif" imagesrcset="${WINDOW_SRCSET}" media="(min-width: 1100px)">`;
+const WINDOW = `<app-home-window class="hero__window"><picture><source type="image/avif" srcset="${WINDOW_SRCSET}"><img loading="lazy" alt=""></picture></app-home-window>`;
+const PHONE = `<app-home-phone class="hero__phone"><picture><source type="image/avif" srcset="${PHONE_SRCSET}" sizes="${PHONE_SIZES}"><img loading="lazy" alt=""></picture></app-home-phone>`;
+
+/** The homepage's three ways to TB Gym's own sign-up (CX06b, Q5): the Menu's, the hero's and the facts'. */
+const MENU_DOOR = '<a class="menu__train" href="/train">Train on your own, free</a>';
+const HERO_DOOR =
+  '<p class="hero__door">Training on your own? <a class="hero__door-link" href="/train"><em>Start free</em><span aria-hidden="true">→</span></a></p>';
+const FACTS_DOOR =
+  '<li>Have a coach? They send you the invitation. No coach? <a href="/train">Train with TB Gym, free</a>. </li>';
 
 const STATE =
   '<script id="ng-state" type="application/json">{"tb-gym.rendered-signed-out":true,"__nghData__":[]}</script>';
 
 const TALK = '<section id="talk"><form><input name="name"><button>Send</button></form></section>';
 
-const HOME = `<!doctype html><html>${HEAD.replace('</head>', FACES + REGULAR + '</head>')}<body><app-root ng-version="22.2.1" ngh="3"><app-home>
-<h1 id="home-title">Coach both <br>sides of <br>the week.</h1>${TALK}</app-home></app-root>
+const HOME = `<!doctype html><html>${HEAD.replace('</head>', PHONE_PRELOAD + WINDOW_PRELOAD + FACES + REGULAR + '</head>')}<body><app-root ng-version="22.2.1" ngh="3"><app-home>
+<nav id="home-menu" hidden="">${MENU_DOOR}</nav><section aria-labelledby="home-title" class="hero"><div class="hero__copy">
+<h1 id="home-title">Coach both <br>sides of <br>the week.</h1>${HERO_DOOR}</div><figure class="hero__media">${WINDOW}${PHONE}</figure></section>
+<ul class="facts__list">${FACTS_DOOR}</ul>${TALK}</app-home></app-root>
 <script src="main-ABC.js" type="module"></script>
 ${STATE}
 </body></html>`;
@@ -40,7 +61,7 @@ const CHANGELOG = `<!doctype html><html>${HEAD.replace('</head>', FACES + REGULA
 ${STATE}
 </body></html>`;
 
-const SHELL = `<!doctype html><html>${HEAD.replace('</head>', REGULAR + '</head>')}<body><app-root></app-root>
+const SHELL = `<!doctype html><html>${HEAD}<body><app-root></app-root>
 <script src="main-ABC.js" type="module"></script></body></html>`;
 
 const SIGN_IN_FORM =
@@ -89,11 +110,17 @@ function inspect(files, options = {}) {
   }
 }
 
-/** The private pre-launch build's homepage (R6.2h): a stand-in drawn, and the noindex tag. */
-const PRIVATE_HOME = HOME.replace(
-  '<h1 id="home-title">',
-  '<app-home-placeholder data-placeholder="hero"><img src="/placeholders/hero.jpg" alt=""><span class="mark">Placeholder · hero.jpg</span></app-home-placeholder><h1 id="home-title">',
-).replace('</head>', '<meta name="robots" content="noindex, nofollow"></head>');
+/**
+ * The private pre-launch build's homepage (R6.2h): a stand-in drawn in the coach's window's place,
+ * so its hero draws and asks for the phone alone, and the noindex tag.
+ */
+const PRIVATE_HOME = HOME.replace(WINDOW_PRELOAD, '')
+  .replace(WINDOW, '')
+  .replace(
+    '<h1 id="home-title">',
+    '<app-home-placeholder data-placeholder="hero"><img src="/placeholders/hero.jpg" alt=""><span class="mark">Placeholder · hero.jpg</span></app-home-placeholder><h1 id="home-title">',
+  )
+  .replace('</head>', '<meta name="robots" content="noindex, nofollow"></head>');
 
 const PRIVATE_CHANGELOG = CHANGELOG.replace(
   '</head>',
@@ -321,7 +348,7 @@ test('rejects a homepage or changelog that stopped asking for the homepage’s f
       FACES.split('<link').slice(0, 2).join('<link'),
     ),
     'auth/sign-in/index.html': SIGN_IN.replace(REGULAR, FACES + REGULAR),
-    'index.csr.html': SHELL.replace(REGULAR, FACES + REGULAR),
+    'index.csr.html': SHELL.replace('</head>', FACES + '</head>'),
   });
   assert.equal(findings.length, 7, findings.join('\n'));
   assert.equal(findings.filter((line) => line.startsWith('index.html does not ask for')).length, 2);
@@ -334,6 +361,113 @@ test('rejects a homepage or changelog that stopped asking for the homepage’s f
     2,
   );
   assert.equal(findings.filter((line) => line.startsWith('index.csr.html asks for')).length, 2);
+});
+
+// ---- What each document asks for with itself (trainee fix plan CX06b, the coachless review's B29) ----
+
+test('rejects a shell that asks for the regular face, and a rendered page that does not, or twice', () => {
+  assert.deepEqual(
+    inspect({ ...BUILD, 'index.csr.html': SHELL.replace('</head>', REGULAR + '</head>') }),
+    [
+      "index.csr.html asks for /fonts/ibm-plex/IBMPlexSans-Regular.woff2: the shell's words wait for the scripts, and on a second load in the same tab Chrome warns it went unused (B29).",
+    ],
+  );
+  const findings = inspect({
+    ...BUILD,
+    'index.html': HOME.replace(REGULAR, ''),
+    'changelog/index.html': CHANGELOG.replace(REGULAR, REGULAR + REGULAR),
+    'auth/sign-in/index.html': SIGN_IN.replace(REGULAR, ''),
+    'train/index.html': TRAIN.replace(REGULAR, ''),
+  });
+  assert.deepEqual(findings, [
+    'index.html asks for /fonts/ibm-plex/IBMPlexSans-Regular.woff2 0 times with the page; once is right, or its first words reflow later.',
+    'changelog/index.html asks for /fonts/ibm-plex/IBMPlexSans-Regular.woff2 2 times with the page; once is right, or its first words reflow later.',
+    'auth/sign-in/index.html asks for /fonts/ibm-plex/IBMPlexSans-Regular.woff2 0 times with the page; once is right, or its first words reflow later.',
+    'train/index.html asks for /fonts/ibm-plex/IBMPlexSans-Regular.woff2 0 times with the page; once is right, or its first words reflow later.',
+  ]);
+});
+
+test('rejects a shell, sign-in, What changed or /train that asks for the hero’s pictures', () => {
+  const withPictures = (html) =>
+    html.replace('</head>', PHONE_PRELOAD + WINDOW_PRELOAD + '</head>');
+  const findings = inspect({
+    ...BUILD,
+    'changelog/index.html': withPictures(CHANGELOG),
+    'auth/sign-in/index.html': withPictures(SIGN_IN),
+    'train/index.html': withPictures(TRAIN),
+    'index.csr.html': withPictures(SHELL),
+  });
+  assert.deepEqual(
+    findings,
+    [
+      'changelog/index.html',
+      'auth/sign-in/index.html',
+      'train/index.html',
+      'index.csr.html',
+    ].flatMap((name) => [
+      `${name} asks for /images/home/client-today-460.avif, a picture only the homepage's hero draws (CX06b).`,
+      `${name} asks for /images/home/today-needs-you-dark-1x.avif, a picture only the homepage's hero draws (CX06b).`,
+    ]),
+  );
+});
+
+test('rejects a homepage that asks for its hero’s pictures other than as the hero draws them', () => {
+  assert.deepEqual(inspect({ ...BUILD, 'index.html': HOME.replace(WINDOW_PRELOAD, '') }), [
+    "index.html asks for the hero's today-needs-you-dark 0 times; once, from 1100 px, is right.",
+  ]);
+  assert.deepEqual(
+    inspect({ ...BUILD, 'index.html': HOME.replace(PHONE_PRELOAD, PHONE_PRELOAD + PHONE_PRELOAD) }),
+    ["index.html asks for the hero's client-today 2 times; once, from 1100 px, is right."],
+  );
+  // index.html's old request named three widths at 350px while the hero drew four: a wide screen at
+  // 150% fetched the phone twice.
+  const threeWidths =
+    '<link rel="preload" as="image" type="image/avif" imagesrcset="/images/home/client-today-460.avif 460w, /images/home/client-today-760.avif 760w, /images/home/client-today-1140.avif 1140w" imagesizes="350px" media="(min-width: 1100px)">';
+  assert.deepEqual(inspect({ ...BUILD, 'index.html': HOME.replace(PHONE_PRELOAD, threeWidths) }), [
+    'index.html asks for other files of client-today than its hero draws: a wide screen would fetch it twice.',
+  ]);
+  assert.deepEqual(
+    inspect({
+      ...BUILD,
+      'index.html': HOME.replace(
+        WINDOW_PRELOAD,
+        WINDOW_PRELOAD.replace(' media="(min-width: 1100px)"', ''),
+      ),
+    }),
+    [
+      'index.html asks for today-needs-you-dark without media="(min-width: 1100px)" and type="image/avif": a phone or a browser without AVIF would fetch a picture it never shows.',
+    ],
+  );
+  assert.deepEqual(inspect({ ...BUILD, 'index.html': HOME.replace(WINDOW, '') }), [
+    "index.html's hero no longer draws today-needs-you-dark.",
+  ]);
+  assert.deepEqual(
+    inspect({
+      ...BUILD,
+      'index.html': HOME.replace(
+        '</head>',
+        '<link rel="preload" as="image" href="/images/home/stage-week-760.avif"></head>',
+      ),
+    }),
+    ['index.html asks for /images/home/stage-week-760.avif, which its hero does not draw.'],
+  );
+});
+
+test('rejects a homepage without its three links to /train, and counts no other address', () => {
+  assert.deepEqual(inspect({ ...BUILD, 'index.html': HOME.replace(MENU_DOOR, '') }), [
+    "index.html holds 2 links to /train; the hero's line, the Menu's last item and the facts make 3.",
+  ]);
+  assert.deepEqual(
+    inspect({
+      ...BUILD,
+      'index.html': HOME.replace(HERO_DOOR, '')
+        .replace(FACTS_DOOR, '')
+        .replace(MENU_DOOR, '<a href="/train/sign-up">Train on your own, free</a>'),
+    }),
+    [
+      "index.html holds 0 links to /train; the hero's line, the Menu's last item and the facts make 3.",
+    ],
+  );
 });
 
 test('rejects a production output holding the hero lab’s stylesheet, which a development build may hold', () => {
@@ -430,6 +564,7 @@ test('in private mode the stand-ins and the noindex tag are required, and the fo
   const findings = inspect(BUILD, { privatePreview: true });
   assert.deepEqual(findings, [
     'index.html carries no robots noindex tag, which the private pre-launch build must.',
+    'index.html asks for /images/home/today-needs-you-dark-1x.avif, which its hero does not draw.',
     'index.html draws no stand-in photograph: this is not the private pre-launch build.',
     'changelog/index.html carries no robots noindex tag, which the private pre-launch build must.',
   ]);

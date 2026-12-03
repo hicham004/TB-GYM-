@@ -30,6 +30,38 @@ const actions = (host: HTMLElement) =>
     link.getAttribute('href'),
   ]);
 
+/**
+ * The door to TB Gym's own sign-up under the two actions (trainee fix plan CX06b, Q5): its words
+ * without the arrow, which is a mark, its link's words, and where the link leads. Null when it is
+ * not drawn.
+ */
+function door(host: HTMLElement) {
+  const line = host.querySelector('.hero__door');
+  if (!line) return null;
+  const words = Array.from(line.childNodes)
+    .map((node) =>
+      node instanceof HTMLElement
+        ? Array.from(node.childNodes)
+            .filter(
+              (child) =>
+                !(child instanceof HTMLElement && child.getAttribute('aria-hidden') === 'true'),
+            )
+            .map((child) => child.textContent)
+            .join('')
+        : node.textContent,
+    )
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const link = query<HTMLAnchorElement>(line, 'a');
+  return {
+    words,
+    link: link.firstChild?.textContent?.trim(),
+    href: link.getAttribute('href'),
+    mark: link.querySelector('.quiet__mark[aria-hidden="true"]')?.textContent,
+  };
+}
+
 describe('HomeHero', () => {
   it('on the public build shows the coach’s window beside the phone, and no stand-in', async () => {
     const { host } = await render(null);
@@ -98,6 +130,47 @@ describe('HomeHero', () => {
       ['Talk to us about your gym', '/about#talk'],
     ]);
     expect(host.querySelector('[href="/#talk"]')).toBeNull();
+  });
+
+  it('shows a visitor the door to TB Gym’s own sign-up under the two actions: a line, not a pill', async () => {
+    for (const inputs of [{}, { page: '/about' }]) {
+      const { host } = await render(null, inputs);
+
+      expect(door(host)).toEqual({
+        words: 'Training on your own? Start free',
+        link: 'Start free',
+        href: '/train',
+        mark: '→',
+      });
+      // After the two actions, and not one of them: the hero keeps one lime pill.
+      expect(query(host, '.hero__actions').nextElementSibling?.className).toBe('hero__door');
+      expect(host.querySelectorAll('.hero__actions a')).toHaveLength(2);
+      expect(query(host, '.hero__door a').className).not.toContain('hero__start');
+      expect(host.querySelectorAll('[href^="/train"]')).toHaveLength(1);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('draws the door on the private build too, and never for someone signed in', async () => {
+    const { host: stand } = await render(TEST_PLACEHOLDERS);
+    expect(door(stand)?.href).toBe('/train');
+    TestBed.resetTestingModule();
+
+    for (const placeholders of [null, TEST_PLACEHOLDERS]) {
+      const { fixture, host } = await render(placeholders, { page: '/about', signedIn: true });
+      expect(door(host)).toBeNull();
+      expect(host.querySelector('[href^="/train"]')).toBeNull();
+      expect(host.textContent).not.toContain('Training on your own');
+
+      // A visitor who typed the address gets it back, and loses it again on signing in.
+      fixture.componentRef.setInput('signedIn', false);
+      await settle(fixture);
+      expect(door(host)?.href).toBe('/train');
+      fixture.componentRef.setInput('signedIn', true);
+      await settle(fixture);
+      expect(door(host)).toBeNull();
+      TestBed.resetTestingModule();
+    }
   });
 
   it('on the private build, too, offers someone signed in no sign-up', async () => {

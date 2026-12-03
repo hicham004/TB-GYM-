@@ -14,7 +14,6 @@ import { Meta } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth.store';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
-import { TrainSignUpOpen } from '../train/train-open';
 import { preloadHomeFaces } from './home-faces';
 import { HomeFinale } from './home-finale';
 import { HomeHeader, type HeaderTone, type HomeSection } from './home-header';
@@ -31,8 +30,10 @@ import { HomeWho } from './home-who';
  * strip for clients, the product facts, who it is for, Talk to us (R6.2g), and the finale. It is
  * rendered at build time (R6.2a), so everything here is in the HTML Google and link previews read;
  * only the motion (`HomeMotion`, on a wide screen), the header's tone and section mark, the
- * website's settings (the WhatsApp link, analytics), the visit's one count and the foot's link to TB
- * Gym's own sign-up (D7) wait for the browser.
+ * website's settings (the WhatsApp link, analytics) and the visit's one count wait for the browser.
+ * A visitor's door to TB Gym's own sign-up (the hero's line, the Menu's last item and the facts, the
+ * trainee fix plan's CX06b, Q5) is in that HTML whatever sign-up's state, since /train says itself
+ * when sign-up is closed, so the page asks nothing of sign-up.
  *
  * The same page opens inside the app at `/about` (notes plan N2), for someone signed in too: there
  * it leads back to Today where it offers signing in, offers no sign-up, keeps its links on its own
@@ -58,7 +59,6 @@ export class Home {
   private readonly rows = viewChild.required(HomeRows);
   private readonly who = viewChild.required(HomeWho);
   private readonly auth = inject(AuthStore);
-  private readonly trainSignUp = inject(TrainSignUpOpen);
 
   /**
    * The page's own address: the homepage's, or `/about` inside the app. Every link within the page
@@ -87,12 +87,6 @@ export class Home {
    */
   protected readonly live = signal(false);
 
-  /**
-   * TB Gym's own sign-up is open or full (D7), so the foot offers it to a visitor. Asked once the app is
-   * live, never while building, so the HTML the build wrote and the page the browser takes over match.
-   */
-  protected readonly trainOpen = signal(false);
-
   constructor() {
     preloadHomeFaces();
     this.destroyRef.onDestroy(() => this.motion.stop());
@@ -113,8 +107,6 @@ export class Home {
       // address for this page counts nothing; publicHomeGuard lets only a visitor in. A section link
       // reuses this page, so a fragment counts nothing more.
       if (this.document.location.pathname === '/') this.analytics.pageview(this.destroyRef);
-      // Someone signed in is offered no sign-up (notes plan N2), so nothing is asked for them.
-      if (!this.signedIn()) void this.trainSignUp.read().then((open) => this.trainOpen.set(open));
       this.watchTone();
       void this.motion.start({
         ...this.week().motionTargets(),

@@ -1,7 +1,19 @@
 <section class="facts" aria-label="About TB Gym" i18n-aria-label>
   <ul class="facts__list">
     @for (fact of facts; track fact) {
-      <li>{{ fact }}</li>
+      @if (fact === joining) {
+        @if (signedIn()) {
+          <li i18n>Have a coach? They send you the invitation.</li>
+        } @else {
+          <!-- The door for people with no coach (trainee fix plan CX06b, Q5). -->
+          <li i18n>
+            Have a coach? They send you the invitation. No coach?
+            <a routerLink="/train">Train with TB Gym, free</a>.
+          </li>
+        }
+      } @else {
+        <li>{{ fact }}</li>
+      }
     }
     @if (lastChange) {
       <li>
