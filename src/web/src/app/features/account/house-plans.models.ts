@@ -1,6 +1,7 @@
 import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
   CoachingFeature,
   HousePlanAskState,
@@ -34,7 +35,7 @@ export type HouseAskState = HousePlanAskState;
 export interface HouseOffer {
   readonly offerId: string;
   readonly productId: string;
-  /** Which of the house's tiers it sells: the programs page offers "Ask for Pro+" only while Pro+ is on sale. */
+  /** Which of the house's tiers it sells: the programs page offers "Get Pro" only while Pro is on sale. */
   readonly tier: HouseTier;
   readonly name: string;
   readonly description: string | null;
@@ -246,13 +247,13 @@ export interface HouseAskChoice {
 }
 
 /** Under a Max plan whose places are all taken, tied to its Ask for buttons (N9c5a). */
-export const MAX_FULL_LINE = $localize`Every place on Max is taken right now. You can still ask: your ask waits in line, and you send money only once a place opens for you.`;
+export const MAX_FULL_LINE = $localize`Every place on ${houseTierName('Max')}:tier: is taken right now. You can still ask: your ask waits in line, and you send money only once a place opens for you.`;
 
 /** On the open ask's card while its Max place is not open: the server's own sentence when "I've paid" is refused. */
-export const MAX_PLACE_NOT_OPEN = $localize`A Max place isn’t open for you yet. Your ask is kept in line; don’t send money until a place opens.`;
+export const MAX_PLACE_NOT_OPEN = $localize`A ${houseTierName('Max')}:tier: place isn’t open for you yet. Your ask is kept in line; don’t send money until a place opens.`;
 
 /** Before where to send the money, once a place on Max is open for the ask. */
-export const MAX_PLACE_OPEN = $localize`A place on Max is open for you now.`;
+export const MAX_PLACE_OPEN = $localize`A place on ${houseTierName('Max')}:tier: is open for you now.`;
 
 function chips(features: readonly CoachingFeature[]): FeatureChip[] {
   return LISTED_FEATURES.filter((feature) => features.includes(feature)).map(featureChip);
@@ -272,8 +273,8 @@ const SAID_BY_TIER: Readonly<Record<HouseTier, readonly CoachingFeature[]>> = {
 /** "Adds to Free: …", the two sentences the house's own models keep (CX02b, item 2). */
 export function addsToFree(tier: HouseTier): string {
   return tier === 'Max'
-    ? $localize`Adds to Free: coached by TB Gym, with your program, meals, check-ins and messages.`
-    : $localize`Adds to Free: TB Gym’s programs, one at a time.`;
+    ? $localize`Adds to ${houseTierName('Free')}:tier:: coached by TB Gym, with your program, meals, check-ins and messages.`
+    : $localize`Adds to ${houseTierName('Free')}:tier:: TB Gym’s programs, one at a time.`;
 }
 
 /** "Also includes Check-ins and Resources.", for the features a line has not named; null when there are none. */

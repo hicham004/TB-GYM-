@@ -132,7 +132,7 @@ describe('Programs trainees can start (notes plan N9c4)', () => {
 
     expect(textOf(host.querySelector('h2'))).toBe('Programs trainees can start');
     expect(textOf(host.querySelector('.lede'))).toBe(
-      'TB Gym’s trainees on Pro+ start these themselves, one at a time. A trainee’s copy shows every week, even weeks not shared with clients.',
+      'TB Gym’s trainees on Pro start these themselves, one at a time. A trainee’s copy shows every week, even weeks not shared with clients.',
     );
     expect(rowParts(host)).toEqual([
       [

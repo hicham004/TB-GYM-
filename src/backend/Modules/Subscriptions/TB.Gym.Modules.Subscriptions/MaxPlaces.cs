@@ -100,19 +100,19 @@ public static class MaxPlacesRule
 
     /// <summary>The trainee's "I've paid" while their ask's place is not open yet.</summary>
     public const string PlaceNotOpenMessage =
-        "A Max place isn't open for you yet. Your ask is kept in line; don't send money until a place opens.";
+        $"A {HouseTierNames.Max} place isn't open for you yet. Your ask is kept in line; don't send money until a place opens.";
 
     /// <summary>The trainee's "I've paid" while Max is closed.</summary>
     public const string ClosedForTraineeMessage =
-        "Max isn't taking anyone right now. Your ask is kept; don't send money until it opens again.";
+        $"{HouseTierNames.Max} isn't taking anyone right now. Your ask is kept; don't send money until it opens again.";
 
     /// <summary>The staff's booking while Max is closed.</summary>
     public const string ClosedForStaffMessage =
-        "Max is closed: TB Gym's settings give it no places. Book this ask once Max opens again, or close it.";
+        $"{HouseTierNames.Max} is closed: TB Gym's settings give it no places. Book this ask once {HouseTierNames.Max} opens again, or close it.";
 
     /// <summary>The staff's booking of a trainee who holds no place while every place is taken.</summary>
     public const string FullMessage =
-        "Every place on Max is taken. Book this ask once a place opens, or close it.";
+        $"Every place on {HouseTierNames.Max} is taken. Book this ask once a place opens, or close it.";
 
     /// <summary>Whether Max is open: the house's places are filled and above zero.</summary>
     public static bool IsOpen(int? places) => places is > 0;
@@ -186,9 +186,10 @@ public static class MaxPlacesRule
 /// </summary>
 public static class MaxPlanRule
 {
-    public const string FeaturesRefusal = "A Max plan covers Training, Nutrition, Check-ins and Messaging, all four.";
+    public const string FeaturesRefusal =
+        $"A {HouseTierNames.Max} plan covers Training, Nutrition, Check-ins and Messaging, all four.";
 
-    public const string ByAskRefusal = "Max is booked from the trainee's ask, so its places are kept.";
+    public const string ByAskRefusal = $"{HouseTierNames.Max} is booked from the trainee's ask, so its places are kept.";
 
     /// <summary>The four things a Max option covers, in the features' own order.</summary>
     public static IReadOnlyList<CoachingFeature> Features { get; } =

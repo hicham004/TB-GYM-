@@ -219,15 +219,15 @@ describe('HousePrograms', () => {
   });
 
   describe('on Free', () => {
-    it('says Pro+ is needed and offers to ask for it on My plan while Pro+ is on sale', async () => {
+    it('says Pro is needed and offers Get Pro, to Membership, while Pro is on sale', async () => {
       const { host, housePlans, profiles } = await render();
 
       const pass = host.querySelector('[data-pass]')!;
       expect(textOf(pass.querySelector('.pass-title'))).toBe(
-        'Starting a program needs Pro+. Free keeps running, with everything you logged.',
+        'Starting a program needs Pro. Free stays yours, with everything you logged.',
       );
       const ask = pass.querySelector<HTMLAnchorElement>('[data-ask-pro]')!;
-      expect(textOf(ask)).toBe('Ask for Pro+');
+      expect(textOf(ask)).toBe('Get Pro');
       expect(ask.getAttribute('href')).toBe('/plan');
       expect(housePlans.plans).toHaveBeenCalledTimes(1);
       // Read beside the plans: Max does not coach this trainee, so Free's words stand (N9c5b).
@@ -287,11 +287,11 @@ describe('HousePrograms', () => {
       expect(pass.querySelector('[data-ask-pro]')).toBeNull();
     });
 
-    it('says Pro+ can’t be asked for while asks are off, or no Pro+ is on sale', async () => {
+    it('says paying for Pro opens soon while asks are off, or no Pro is on sale', async () => {
       const { host } = await render({
         plans: () => of(toHousePlans(housePlansView({ asksOpen: false, plans: [] }))),
       });
-      expect(textOf(host.querySelector('[data-asks-off]'))).toBe('Pro+ can’t be asked for yet.');
+      expect(textOf(host.querySelector('[data-asks-off]'))).toBe('Paying for Pro opens soon.');
       expect(host.querySelector('[data-ask-pro]')).toBeNull();
 
       TestBed.resetTestingModule();
@@ -308,7 +308,7 @@ describe('HousePrograms', () => {
 
       const pass = host.querySelector('[data-pass]')!;
       expect(textOf(pass)).toBe(
-        'Starting a program needs Pro+. Free keeps running, with everything you logged.',
+        'Starting a program needs Pro. Free stays yours, with everything you logged.',
       );
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
     });
@@ -319,7 +319,7 @@ describe('HousePrograms', () => {
     const onMax = () => () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true }));
     const MAX_WORDS = 'You’re on Max, so your coach picks your program and puts it on Training.';
 
-    it('says their coach picks their program, with the way to Training, and offers no Pro+', async () => {
+    it('says their coach picks their program, with the way to Training, and offers no Get Pro', async () => {
       const { host, housePlans, profiles } = await render({ self: onMax() });
 
       const pass = host.querySelector('[data-pass]')!;
@@ -333,8 +333,8 @@ describe('HousePrograms', () => {
       expect(textOf(pass)).toBe(`${MAX_WORDS} Open Training`);
       // Nothing to ask for and no line of Free's; the tab bar, not this page, leads to Messages.
       expect(pass.querySelector('[data-ask-pro], [data-asked], [data-asks-off]')).toBeNull();
-      expect(textOf(host)).not.toContain('Free keeps running');
-      expect(textOf(host)).not.toContain('Ask for Pro+');
+      expect(textOf(host)).not.toContain('Free stays yours');
+      expect(textOf(host)).not.toContain('Get Pro');
       expect(host.querySelector('a[href="/plan"], a[href="/messages"]')).toBeNull();
       expect(host.querySelector('[data-start-program], [data-type-maxes]')).toBeNull();
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
@@ -358,7 +358,8 @@ describe('HousePrograms', () => {
       expect(pass.querySelector('[data-running] bdi')?.getAttribute('dir')).toBe('auto');
       expect(pass.querySelector('[data-open-training]')).not.toBeNull();
       expect(pass.querySelector('[data-running-stranded]')).toBeNull();
-      expect(textOf(pass)).not.toContain('Pro+');
+      expect(textOf(pass)).not.toContain('Pro until');
+      expect(textOf(pass)).not.toContain('Get Pro');
     });
 
     it('reads the profile beside the plans, and draws the card once both have answered', async () => {
@@ -378,7 +379,7 @@ describe('HousePrograms', () => {
       plans.next(toHousePlans(housePlansView()));
       plans.complete();
       await settle();
-      // Ask for Pro+ never shows first, to be taken away once the profile says Max.
+      // Get Pro never shows first, to be taken away once the profile says Max.
       expect(host.querySelector('[data-pass]')).toBeNull();
       expect(host.querySelector('[data-ask-pro]')).toBeNull();
 
@@ -389,14 +390,14 @@ describe('HousePrograms', () => {
       expect(host.querySelector('[data-ask-pro]')).toBeNull();
     });
 
-    it('keeps the Pro+ card under a running Pro+ pass, and reads neither the profile nor the plans', async () => {
+    it('keeps the Pro card under a running Pro pass, and reads neither the profile nor the plans', async () => {
       const { host, housePlans, profiles } = await render({
         self: onMax(),
         programs: read(underPass({ running: runningBlock() })),
       });
 
       const pass = host.querySelector('[data-pass]')!;
-      expect(textOf(pass.querySelector('.pass-title'))).toBe('Pro+ until Fri 11 Dec');
+      expect(textOf(pass.querySelector('.pass-title'))).toBe('Pro until Fri 11 Dec');
       expect(pass.querySelector('[data-max-coach]')).toBeNull();
       expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-start-program]'))).toBe(
         'Start Strength Base 1',
@@ -410,7 +411,7 @@ describe('HousePrograms', () => {
 
       const pass = host.querySelector('[data-pass]')!;
       expect(textOf(pass.querySelector('.pass-title'))).toBe(
-        'Starting a program needs Pro+. Free keeps running, with everything you logged.',
+        'Starting a program needs Pro. Free stays yours, with everything you logged.',
       );
       expect(pass.querySelector('[data-ask-pro]')).not.toBeNull();
       expect(pass.querySelector('[data-max-coach]')).toBeNull();
@@ -511,7 +512,7 @@ describe('HousePrograms', () => {
       });
 
       const pass = host.querySelector('[data-pass]')!;
-      expect(textOf(pass.querySelector('.pass-title'))).toBe('Pro+ until Fri 11 Dec');
+      expect(textOf(pass.querySelector('.pass-title'))).toBe('Pro until Fri 11 Dec');
       expect(textOf(pass)).toContain('Strength Base 1 runs until Fri 27 Nov.');
       const open = pass.querySelector('[data-open-training]')!;
       expect(textOf(open)).toBe('Open Training');
@@ -880,7 +881,7 @@ describe('HousePrograms', () => {
       }
     });
 
-    it('reads the list again when the pass isn’t running now, and shows Free with Ask for Pro+', async () => {
+    it('reads the list again when the pass isn’t running now, and shows Free with Get Pro', async () => {
       const programs = vi
         .fn<Answer<HouseProgramsRead>>()
         .mockReturnValueOnce(of(toHousePrograms(underPass())))
@@ -894,12 +895,12 @@ describe('HousePrograms', () => {
 
       expect(api.programs).toHaveBeenCalledTimes(2);
       expect(textOf(host.querySelector('[data-notice]'))).toBe(
-        'Your Pro+ plan isn’t running now, so this program couldn’t start.',
+        'Your Pro plan isn’t running now, so this program couldn’t start.',
       );
       const pass = host.querySelector('[data-pass]')!;
-      expect(textOf(pass)).not.toContain('Pro+ until');
+      expect(textOf(pass)).not.toContain('Pro until');
       expect(textOf(pass.querySelector('.pass-title'))).toBe(
-        'Starting a program needs Pro+. Free keeps running, with everything you logged.',
+        'Starting a program needs Pro. Free stays yours, with everything you logged.',
       );
       expect(pass.querySelector('[data-ask-pro]')).not.toBeNull();
       expect(housePlans.plans).toHaveBeenCalledTimes(1);
@@ -931,7 +932,7 @@ describe('HousePrograms', () => {
       );
       expect(pass.querySelector('[data-ask-pro]')).toBeNull();
       expect(textOf(host.querySelector('[data-notice]'))).toBe(
-        'Your Pro+ plan isn’t running now, so this program couldn’t start.',
+        'Your Pro plan isn’t running now, so this program couldn’t start.',
       );
     });
 
@@ -1119,7 +1120,7 @@ describe('HousePrograms', () => {
       expect(dialog()).toBeNull();
     });
 
-    it('says typing needs Pro+ and reads the programs again once the sheet closes', async () => {
+    it('says typing needs Pro and reads the programs again once the sheet closes', async () => {
       const { host, api, settle } = await render({
         programs: typing(),
         recordMax: conflict('house_program_needs_pass'),
@@ -1134,7 +1135,7 @@ describe('HousePrograms', () => {
       await settle();
 
       expect(textOf(formSummary(dialog()!))).toBe(
-        'Typing your max is for a program, which needs Pro+.',
+        'Typing your max is for a program, which needs Pro.',
       );
       expect(api.programs).toHaveBeenCalledTimes(1);
       press(dialog()!, 'Not now');

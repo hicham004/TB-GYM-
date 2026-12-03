@@ -17,6 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import type { WorkspaceDetails } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
 import {
@@ -128,6 +129,8 @@ export class ProgressEntries {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private loadedKey: string | null = null;
 
+  /** Free's name in the reach line (Q3, trainee plan CX03a), from the one source. */
+  protected readonly freeName = houseTierName('Free');
   protected readonly names = {
     weight: tabName('weight'),
     measurements: tabName('measurements'),

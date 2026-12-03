@@ -8,6 +8,7 @@ import type {
   HouseTier,
   OfferDurationUnit,
 } from '../../core/api/generated';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { duration } from '../commercial/products.models';
 import { serviceWriteError, type FieldMessages } from './client-service-forms.models';
 import {
@@ -231,12 +232,12 @@ export function placeLine(ask: HousePlanAsk, context: AskContext): string | null
   if (ask.placeInLine !== null) {
     const turn = formatNumber(ask.placeInLine, context.locale, '1.0-0');
     return ask.placeOpen
-      ? $localize`Number ${turn}:place: in line for Max. A place is open, so ${name}:name: can pay.`
-      : $localize`Number ${turn}:place: in line for Max. No place is open for this ask yet, so ${name}:name:’s page says not to send money.`;
+      ? $localize`Number ${turn}:place: in line for ${houseTierName('Max')}:tier:. A place is open, so ${name}:name: can pay.`
+      : $localize`Number ${turn}:place: in line for ${houseTierName('Max')}:tier:. No place is open for this ask yet, so ${name}:name:’s page says not to send money.`;
   }
   return ask.placeOpen
-    ? $localize`${name}:name: holds a Max place.`
-    : $localize`Max is closed: TB Gym’s settings give it no places.`;
+    ? $localize`${name}:name: holds a ${houseTierName('Max')}:tier: place.`
+    : $localize`${houseTierName('Max')}:tier: is closed: TB Gym’s settings give it no places.`;
 }
 
 export function askRow(ask: HousePlanAsk, context: AskContext): AskRow {
@@ -316,7 +317,7 @@ export function bookingNoPlace(
   firstName: string,
 ): string | null {
   return waitsForPlace(ask)
-    ? $localize`${firstName}:name:’s ask has no Max place yet, so they were told not to send money. Book it only if the money is there.`
+    ? $localize`${firstName}:name:’s ask has no ${houseTierName('Max')}:tier: place yet, so they were told not to send money. Book it only if the money is there.`
     : null;
 }
 

@@ -261,14 +261,14 @@ function forgetLoadCalls(scene: Scene): void {
 }
 
 for (const [width, height] of SIZES) {
-  test(`on Free at ${width}px the programs show whom each suits and its week 1, with Ask for Pro+ leading to Membership`, async ({
+  test(`on Free at ${width}px the programs show whom each suits and its week 1, with Get Pro leading to Membership`, async ({
     page,
   }) => {
     const scene = await openPrograms(page, width, height);
 
     const pass = page.locator('[data-pass]');
     await expect(pass).toContainText(
-      'Starting a program needs Pro+. Free keeps running, with everything you logged.',
+      'Starting a program needs Pro. Free stays yours, with everything you logged.',
     );
     const first = card(page, BASE_1_LISTING);
     await expect(first.getByRole('heading', { level: 2 })).toHaveText('Strength Base 1');
@@ -302,7 +302,7 @@ for (const [width, height] of SIZES) {
     // Only Max asks who the coach is.
     expect(scene.calls).not.toContain('GET /api/client-profile/me/coach');
 
-    const ask = pass.getByRole('link', { name: 'Ask for Pro+' });
+    const ask = pass.getByRole('link', { name: 'Get Pro' });
     await expect(ask).toHaveAttribute('href', '/plan');
     await ask.click();
     await expect(page).toHaveURL(/\/plan$/);
@@ -337,12 +337,12 @@ test('on Free with an ask waiting, the page sends the trainee to Membership', as
   // The tier's name, never the product's (Q3, CX02b).
   await expect(pass).toContainText('You asked for Pro. Membership shows where it stands.');
   await expect(pass.getByRole('link', { name: 'Membership' })).toHaveAttribute('href', '/plan');
-  await expect(pass.getByRole('link', { name: 'Ask for Pro+' })).toHaveCount(0);
+  await expect(pass.getByRole('link', { name: 'Get Pro' })).toHaveCount(0);
 });
 
 // Notes plan N9c5b: Max coaches the trainee, so their coach picks their program; the page offers no Pro+.
 for (const [width, height] of SIZES) {
-  test(`on Max at ${width}px the page says the coach picks the program, names the one running and offers no Pro+`, async ({
+  test(`on Max at ${width}px the page says the coach picks the program, names the one running and offers no Get Pro`, async ({
     page,
   }) => {
     const scene = await openPrograms(page, width, height, {
@@ -359,8 +359,8 @@ for (const [width, height] of SIZES) {
     );
     const open = pass.getByRole('link', { name: 'Open Training' });
     await expect(open).toHaveAttribute('href', '/training/program');
-    await expect(pass.getByRole('link', { name: 'Ask for Pro+' })).toHaveCount(0);
-    await expect(page.getByText('Free keeps running', { exact: false })).toHaveCount(0);
+    await expect(pass.getByRole('link', { name: 'Get Pro' })).toHaveCount(0);
+    await expect(page.getByText('Free stays yours', { exact: false })).toHaveCount(0);
     await expect(
       page.locator('app-house-programs a[href="/plan"], app-house-programs a[href="/messages"]'),
     ).toHaveCount(0);
@@ -408,7 +408,7 @@ test.describe('on Max waiting for a coach (N9d1b)', () => {
     allowedConsoleErrors: { patterns: [/status of 404 .*\/api\/client-profile\/me\/coach/] },
   });
 
-  test('at 390px the page says TB Gym will give them a new coach, and offers no Pro+', async ({
+  test('at 390px the page says TB Gym will give them a new coach, and offers no Get Pro', async ({
     page,
   }) => {
     const scene = await openPrograms(page, 390, 844, {
@@ -426,7 +426,7 @@ test.describe('on Max waiting for a coach (N9d1b)', () => {
       '/training/program',
     );
     await expect(page.getByText('your coach picks', { exact: false })).toHaveCount(0);
-    await expect(pass.getByRole('link', { name: 'Ask for Pro+' })).toHaveCount(0);
+    await expect(pass.getByRole('link', { name: 'Get Pro' })).toHaveCount(0);
     await expect(page.locator('[data-start-program], [data-type-maxes]')).toHaveCount(0);
     expect(scene.calls).toContain('GET /api/client-profile/me/coach');
     await expectNoHorizontalOverflow(page);
@@ -438,7 +438,7 @@ test.describe('on Max waiting for a coach (N9d1b)', () => {
   });
 });
 
-test('on Max with a running Pro+ pass, the Pro+ card stays and Start is offered', async ({
+test('on Max with a running Pro pass, the Pro card stays and Start is offered', async ({
   page,
 }) => {
   await openPrograms(page, 390, 844, {
@@ -446,7 +446,7 @@ test('on Max with a running Pro+ pass, the Pro+ card stays and Start is offered'
     programs: () => passRead(140),
   });
 
-  await expect(page.locator('[data-pass] .pass-title')).toHaveText('Pro+ until Fri 11 Dec');
+  await expect(page.locator('[data-pass] .pass-title')).toHaveText('Pro until Fri 11 Dec');
   await expect(page.locator('[data-max-coach]')).toHaveCount(0);
   await expect(
     card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }),
@@ -476,7 +476,7 @@ test.describe('under a Pro+ pass', () => {
             : { status: 200, body: typedMaxView({ value: body.value }) },
       });
 
-      await expect(page.locator('[data-pass] .pass-title')).toHaveText('Pro+ until Fri 11 Dec');
+      await expect(page.locator('[data-pass] .pass-title')).toHaveText('Pro until Fri 11 Dec');
       const first = card(page, BASE_1_LISTING);
       await expect(first.locator('[data-refusal]')).toHaveText(
         'Type your max for Back squat first, in kg: this program works its weights out from it.',

@@ -121,6 +121,10 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   house a program's sessions follow the plan it sits under, since Free opens Training beside every plan.
   N9c5 adds Max's places to the settings (empty keeps Max closed) and their rule (SUB-021) to the Subscriptions module,
   kept by `HousePlanAskService` under a house-wide lock of its own; no migration.
+- The owner's Q3 (2 Dec 2026, the trainee fix plan's CX03a): a person reads the tiers Free, Pro and Max, each named
+  from one source (`HouseTierNames` in Subscriptions, `core/i18n/house-tier-names.ts` on screens), and two scans keep
+  "Pro+" out of the server's strings and the screens. `ProPlus` stays the code's name: "Pro+" above is the tier now
+  called Pro, and "Pro" in decision 28 below is the same tier, where the app's maths will go.
 - Decision 28 as D9 changed it (15 Nov 2026, the trainee fix plan's T10a): own routines now, three on Free by the
   house's setting and 50 under a paid plan, unlimited later with Pro. They are the Training module's
   `WorkoutRoutines` and `WorkoutRoutineExercises`, tenant-owned, read and written through `TrainingApplicationService`

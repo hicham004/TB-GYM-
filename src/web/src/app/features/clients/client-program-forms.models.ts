@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { formatDate } from '@angular/common';
 import { apiErrorMessage } from '../../core/api/api-error';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import type { ClientEnrollment } from '../../core/api/api.models';
 import type {
   AssignMesocycleRequest,
@@ -91,7 +92,7 @@ export function onFreeAlone(enrollments: readonly ClientEnrollment[]): boolean {
 
 /** Why nothing can be assigned to a trainee on Free alone, said where Assign program would be. */
 export function freeAloneLine(firstName: string): string {
-  return $localize`${firstName}:name: is on Free alone, which covers their own workouts and no program. Assign one once a plan with training is booked on Service & access.`;
+  return $localize`${firstName}:name: is on ${houseTierName('Free')}:tier: alone, which covers their own workouts and no program. Assign one once a plan with training is booked on Service & access.`;
 }
 
 /** "The client sees it": on the program's first day, or now (TRN-023). */

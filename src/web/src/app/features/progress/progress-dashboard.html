@@ -66,7 +66,7 @@
   } @else if (dashboard(); as view) {
     @if (!coachMode() && view.reach; as reach) {
       <p class="range-note" data-reach i18n>
-        On Free, Progress shows
+        On {{ freeName }}, Progress shows
         {reach.windowDays, plural, =1 {today alone} other {your last {{ reach.windowDays }} days}}.
         Everything you log is kept, and all of it shows here again on a paid plan. See
         <a routerLink="/plan" data-my-plan>Membership</a>.

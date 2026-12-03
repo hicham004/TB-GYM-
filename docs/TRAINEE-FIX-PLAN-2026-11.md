@@ -4257,6 +4257,8 @@ each is the owner's to overturn.
 
 - Fill no sign-up setting before T2a and T2b have shipped. `docs/GO-LIVE.md` keeps the order.
 - Sell Pro+ at least a week longer than the longest block (D2). The app warns when an offer does not.
+- In Plans you sell, rename the house's Pro+ plan "Pro" (CX03a; Q3). The screens name the tier Pro from one source,
+  but a plan's own name is data staff type, which the app never renames.
 - In the house's Settings, name the space "TB Gym" and upload its logo: data only. "Self-directed · TB Gym
   coaching space" then reads "Self-directed · TB Gym".
 - Write what a month of Max holds before Max opens (the notes plan, line 1342). Every promise found elsewhere
@@ -5204,7 +5206,7 @@ help page, `webkit.org/blog/13878`.
 
 ## Appendix A · The words a trainee reads
 
-Built by T3. "Trainee" is someone on Free or Pro+; a Max trainee keeps today's words unless the last column
+Built by T3. "Trainee" is someone on Free or Pro (`ProPlus` in code; Pro+ before CX03a); a Max trainee keeps today's words unless the last column
 says otherwise. Where a row says "for everyone", the sentence changes for coaches' clients too, because it is
 true for all.
 
@@ -5223,7 +5225,8 @@ true for all.
 | `features/training/today-training.html:581, 737, 745`; `today-training.ts:243, 1322, 378, 1211` | "Note for your coach"; "Send note"; "Coach"; "Your note to your coach isn't sent. …"; "Your coach set these loads in …"; "The one your coach prescribed" | "Note (optional)"; "Save note"; "TB Gym"; "Your workout note isn't saved. …"; "This program's loads are in …"; "The one the program lists" | as today |
 | `features/share-cards/share-card.models.ts:213`; `share-sheet.html:29` | "{name} · coached by {space}"; "Only you can share this, and your coach never posts for you." | "{name} · trains with TB Gym"; "Only you can share this. TB Gym never posts for you." | "{name} · coached by TB Gym"; as today |
 | `features/training/exercise-pool.html:3, 13, 15, 23, 107`; `pool-exercise.html:26, 28, 47`; `pool-picker.html:50`; `features/dashboard/client-today.html:436`; `today-training.html:118, 238`; `training-program.html:311` | "TB Gym's pool"; "The pool isn't open here"; "TB Gym's exercise pool is for people training with TB Gym's own space."; "The pool is closed for now"; "No exercises are in the pool yet. …"; "This exercise isn't in the pool"; "… from TB Gym's pool …" | "TB Gym's exercises"; "The exercise library isn't open here"; "TB Gym's exercise library is for people who train with TB Gym."; "The exercise library is closed for now"; "No exercises yet. TB Gym adds them, so check back soon."; "This exercise isn't in the library"; "… from TB Gym's exercise library …" | the same |
-| `features/training/house-programs.html:222`; `house-programs.models.ts:323-324, 443`; `Application/TrainingApplicationService.HousePrograms.cs:414, 545-546` | "Last day to start it under this pass: …"; "… your pass ends on …. Start it under your next pass."; "Your Pro+ pass isn't running now …" | "plan" throughout (T16b rewrites the first): "… your Pro+ plan ends on …. Start it on your next plan."; "Your Pro+ plan isn't running now …" | the same |
+| `features/training/house-programs.html:229`; `house-programs.models.ts:324, 444`; `Application/TrainingApplicationService.HousePrograms.cs:546` | "Last day to start it under this pass: …"; "… your pass ends on …. Start it under your next pass."; "Your Pro+ pass isn't running now …" | "plan" throughout (T16b rewrites the first): "… your Pro plan ends on …. Start it on your next plan."; "Your Pro plan isn't running now …" (CX03a: Pro, from the one source) | the same |
+| `features/training/house-programs.html:56, 100, 120, 124`; `house-programs.models.ts:519`; `Application/TrainingApplicationService.HousePrograms.cs:474`; `StrengthApplicationService.cs:57` | "Pro+ until {day}"; "Starting a program needs Pro+. Free keeps running, with everything you logged."; "Ask for Pro+"; "Pro+ can't be asked for yet."; "Typing your max is for a program, which needs Pro+." | CX03a (Q3): "Pro until {day}"; "Starting a program needs Pro. Free stays yours, with everything you logged."; "Get Pro"; "Paying for Pro opens soon."; "Typing your max is for a program, which needs Pro." | the same: a Max trainee still holding a Pro plan reads "Pro until {day}" and Pro's refusals |
 | `features/training/house-programs.html:75` | "You're on Max, so your coach picks your program and puts it on Training." | not shown | While waiting for a coach: "You're on Max. TB Gym will give you a new coach, who picks your program." |
 | `features/account/leave-workspace.html:6-7, 29-31` | "Stop being a client of {space}. Your TB Gym account and your other coaches aren't affected."; "… can invite you back later as a new client." | "Stop training with TB Gym. Your account and any coach you have aren't affected."; "… You can sign up again later, as a new person." | the same |
 | `features/train/train.models.ts:250-254` | "You are already part of this coaching space." and two more "this coaching space" refusals | "You're already training with TB Gym."; "You were on TB Gym's team, so you can't sign up to train with it. Talk to its owner."; "TB Gym ended your place or blocked your access, so you can't sign up again by yourself. Ask TB Gym to invite you back." | not shown |

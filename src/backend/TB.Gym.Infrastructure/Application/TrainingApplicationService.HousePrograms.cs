@@ -471,7 +471,7 @@ internal sealed partial class TrainingApplicationService
         {
             return Refuse(
                 HouseProgramCodes.NeedsPass,
-                "Starting a program needs Pro+. Free keeps running, with everything you logged.");
+                $"Starting a program needs {HouseTierNames.Pro}. {HouseTierNames.Free} stays yours, with everything you logged.");
         }
 
         if (askedVersionId is { } asked && asked != version.Id)
@@ -543,7 +543,7 @@ internal sealed partial class TrainingApplicationService
                 HouseProgramCodes.DoesNotFit,
                 weeks * 7 > passDays
                     ? $"This block runs {weeks} weeks, longer than your plan, so it can't start on it."
-                    : $"This block runs {weeks} weeks and your Pro+ plan ends on {HouseProgramRules.Day(pass.EndDateExclusive.AddDays(-1))}, so the last day to start it was {HouseProgramRules.Day(lastStartDay!.Value)}. Start it on your next plan.");
+                    : $"This block runs {weeks} weeks and your {HouseTierNames.Pro} plan ends on {HouseProgramRules.Day(pass.EndDateExclusive.AddDays(-1))}, so the last day to start it was {HouseProgramRules.Day(lastStartDay!.Value)}. Start it on your next plan.");
         }
 
         if (missing.Count > 0)
@@ -732,7 +732,8 @@ internal sealed partial class TrainingApplicationService
                 MesocycleLifecycleEventType.Cancelled,
                 previous,
                 MesocycleStatus.Cancelled,
-                "Its Pro+ pass was cancelled; closed when the trainee started another program.",
+                // The words are stored: rows written before CX03a keep "Its Pro+ pass was cancelled", as history does.
+                $"Its {HouseTierNames.Pro} plan was cancelled; closed when the trainee started another program.",
                 clock.UtcNow));
         }
 

@@ -9,6 +9,7 @@ import type {
   TraineeSignUpStatus,
 } from '../../core/api/generated';
 import { dayInZone, houseDay } from '../../core/i18n/house-dates';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { timeZoneOption, zoneLabel } from '../../core/i18n/time-zones';
 import { addDays } from '../../ui/calendar';
 import type { StatusPillTone } from '../../ui/status-pill';
@@ -174,8 +175,8 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
     },
     FreeProgressDays: {
       kind: 'number',
-      label: $localize`How far back Free’s Progress reaches`,
-      inSentence: $localize`how far back Free’s Progress reaches`,
+      label: $localize`How far back ${houseTierName('Free')}:tier:’s Progress reaches`,
+      inSentence: $localize`how far back ${houseTierName('Free')}:tier:’s Progress reaches`,
       help: $localize`Days, from 1 to 3,650. Empty means no limit. Everything a trainee logs is kept, and a paid plan shows all of it.`,
       reason: $localize`Enter a whole number of days from 1 to 3,650, or leave it empty.`,
       min: 1,
@@ -204,9 +205,9 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
     // Notes plan N9c5a/N9c5b: never "places" in its name, which the sign-up card uses for this week's sign-ups.
     MaxPlaces: {
       kind: 'number',
-      label: $localize`Trainees on Max at a time`,
-      inSentence: $localize`the number of trainees on Max at a time`,
-      help: $localize`A whole number from 0 to 1,000. Empty or 0 keeps Max closed. A booked Max plan keeps its place until it ends.`,
+      label: $localize`Trainees on ${houseTierName('Max')}:tier: at a time`,
+      inSentence: $localize`the number of trainees on ${houseTierName('Max')}:tier: at a time`,
+      help: $localize`A whole number from 0 to 1,000. Empty or 0 keeps ${houseTierName('Max')}:tier: closed. A booked ${houseTierName('Max')}:tierAgain: plan keeps its place until it ends.`,
       reason: $localize`Enter a whole number from 0 to 1,000, or leave it empty.`,
       min: 0,
       max: 1_000,
@@ -215,9 +216,9 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
     // The trainee fix plan's T10a and T10b (D9): Free's number of saved routines; a paid plan keeps 50.
     RoutinesOnFree: {
       kind: 'number',
-      label: $localize`Routines on Free`,
-      inSentence: $localize`the number of routines on Free`,
-      help: $localize`Routines a trainee on Free may keep, a whole number from 1 to 50. Empty keeps routines switched off for every trainee. A paid plan keeps up to 50.`,
+      label: $localize`Routines on ${houseTierName('Free')}:tier:`,
+      inSentence: $localize`the number of routines on ${houseTierName('Free')}:tier:`,
+      help: $localize`Routines a trainee on ${houseTierName('Free')}:tier: may keep, a whole number from 1 to 50. Empty keeps routines switched off for every trainee. A paid plan keeps up to 50.`,
       reason: $localize`Enter a whole number of routines from 1 to 50, or leave it empty.`,
       min: 1,
       max: 50,

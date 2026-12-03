@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.Strength;
+using TB.Gym.Modules.Subscriptions;
 using TB.Gym.SharedKernel;
 
 namespace TB.Gym.Infrastructure.Application;
@@ -47,13 +48,13 @@ internal sealed class StrengthApplicationService(
             return new StrengthCommandResult(StrengthCommandStatus.Forbidden);
         }
 
-        // Typing one's max is for a program, which needs Pro+ (TRN-034); Free has no calculations (decision 26).
+        // Typing one's max is for a program, which needs Pro (TRN-034); Free has no calculations (decision 26).
         if (await HouseProgramPlans.GrantingPassAsync(dbContext, client.Id, calendar.Today, cancellationToken) is null)
         {
             return new StrengthCommandResult(
                 StrengthCommandStatus.Conflict,
                 Code: "house_program_needs_pass",
-                Message: "Typing your max is for a program, which needs Pro+.");
+                Message: $"Typing your max is for a program, which needs {HouseTierNames.Pro}.");
         }
 
         var problems = TraineeMaxRule.Problems(request.Value, request.Unit);

@@ -132,7 +132,7 @@ function status(
       return {
         pill: { label: $localize`Ended`, tone: 'neutral' },
         note: trainee
-          ? $localize`You’re back on Free. Everything you logged stays yours.`
+          ? $localize`You’re back on ${houseTierName('Free')}:plan:. Everything you logged stays yours.`
           : $localize`If you’d like to keep going, ask your coach to renew it.`,
       };
   }

@@ -124,3 +124,30 @@ test('excuses no template, the check-in pages audit A14b rebuilt included', () =
   assert.ok(findings.some((finding) => /checkin-forms\.html:1 {2}<select>/.test(finding)));
   assert.ok(findings.some((finding) => /checkin-form\.ts:1 {2}<input type="date">/.test(finding)));
 });
+
+test('rejects "Pro+" on screen under app/, never in a comment, a spec, generated code or outside app/', () => {
+  const findings = inspect({
+    'app/plans/plans.html':
+      '<p i18n>Pro+ until Fri</p>\n<!-- Pro+ was its name -->\n<p>Pro until Fri</p>',
+    'app/plans/plans.ts': [
+      '// Pro+ in a line comment',
+      '/** Pro+ in a document comment */ const said = $localize`your Pro+ plan ends on ${day}:day:`; /* Pro+ */',
+      "const url = 'https://example.test // Pro+';",
+      "@Component({ template: '<p>Pro+</p><!-- Pro+ -->' }) class Plans {}",
+      "const glob = 'src/**/*.ts'; const after = 'Pro+ after a glob';",
+      'const fine = $localize`your Pro plan`;',
+    ].join('\n'),
+    'app/plans/plans.spec.ts': "expect(text).toContain('Pro+');",
+    'app/core/api/generated/types.gen.ts': "export const tier = 'Pro+';",
+    'testing/fixtures.ts': "export const plan = 'Pro+ Programs';",
+  });
+  assert.equal(findings.length, 5);
+  assert.ok(findings.every((finding) => /"Pro\+" is the code's ProPlus/.test(finding)));
+  assert.deepEqual(findings.map((finding) => finding.split('  ')[0]).sort(), [
+    'app/plans/plans.html:1',
+    'app/plans/plans.ts:2',
+    'app/plans/plans.ts:3',
+    'app/plans/plans.ts:4',
+    'app/plans/plans.ts:5',
+  ]);
+});

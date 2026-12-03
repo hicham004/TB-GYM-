@@ -67,7 +67,9 @@
               <p class="plan-note" i18n>If you already sent the money, tell TB Gym here.</p>
             }
           }
-          <p class="plan-note" i18n>Nothing changes until TB Gym books it. Free keeps running.</p>
+          <p class="plan-note" i18n>
+            Nothing changes until TB Gym books it. {{ freeName }} keeps running.
+          </p>
           @if (!ask.waitingForPlace) {
             <button
               appButton
@@ -135,7 +137,7 @@
         <!-- Booked from today, or from the day after a paid plan still running ends (N9c1). -->
         <p class="quiet" i18n>
           Pay by Whish. A plan starts once TB Gym has your money, or when your current plan ends if
-          that is later. Free keeps running underneath.
+          that is later. {{ freeName }} keeps running underneath.
         </p>
       </div>
       @for (group of groups(); track group.productId) {

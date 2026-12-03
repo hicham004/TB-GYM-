@@ -1,4 +1,4 @@
-// Fails when the older styling comes back (docs/UI-REDESIGN-PLAN.md, R5.3f). Three rules:
+// Fails when the older styling comes back (docs/UI-REDESIGN-PLAN.md, R5.3f), or an old name does. Five rules:
 //
 // 1. No colour name from before brand v2 (`var(--surface)`, `--muted-text`, ...). Every colour is a
 //    `--tb-*` token, or a `--color-*` name the kit's primitives read.
@@ -10,6 +10,10 @@
 // 4. No picker the browser draws (plan §2 rule 8, audit A14a): no <select>, and no <input> of type
 //    date, time, datetime-local, month or week. The kit's select, date field, date input and time
 //    input take their place.
+// 5. No "Pro+" on screen (trainee fix plan CX03a; the owner's Q3, 2 Dec 2026): the house's tier reads
+//    "Pro", named by core/i18n/house-tier-names.ts; `ProPlus` stays the code's name. Under src/app it
+//    looks in a template's text outside <!-- -->, and in a .ts file's strings, templates and regular
+//    expressions only, so a comment may still say Pro+.
 //
 // It reads the source as text on purpose: no compiler, no browser, and a fast answer in `npm run lint`.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -111,6 +115,41 @@ function* walk(directory) {
 
 function lineOf(text, index) {
   return text.slice(0, index).split('\n').length;
+}
+
+const PRO_PLUS = /Pro\+/g;
+
+/** Blanks every HTML comment, keeping its line breaks, so line numbers stay true. */
+function blankHtmlComments(text) {
+  return text.replace(/<!--[\s\S]*?-->/g, (match) => match.replace(/[^\n]/g, ' '));
+}
+
+/**
+ * The lines where "Pro+" is screen text: in an .html file outside its comments; in a .ts file only inside a
+ * string, a template or a regular expression (an inline template's comments blanked too). The compiler reads the
+ * .ts file, so a URL's `//` or a glob's `/*` inside a string never hides what follows it.
+ */
+function proPlusLines(file, text, cache) {
+  if (file.endsWith('.html'))
+    return [...blankHtmlComments(text).matchAll(PRO_PLUS)].map((match) =>
+      lineOf(text, match.index),
+    );
+  const source = parseSource(file, cache);
+  const lines = [];
+  const visit = (node) => {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isTemplateLiteralToken(node) ||
+      ts.isRegularExpressionLiteral(node)
+    ) {
+      const start = node.getStart(source);
+      for (const match of blankHtmlComments(node.getText(source)).matchAll(PRO_PLUS))
+        lines.push(source.getLineAndCharacterOfPosition(start + match.index).line + 1);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return lines;
 }
 
 /** The opening tags named `tag` in a template, read with quotes so `=>` inside a binding is safe. */
@@ -267,6 +306,13 @@ export function checkLegacyStyles(sourceRoot = root) {
         lineOf(text, match.index),
         `--${match[2]} is defined, but pre-brand-v2 colour names are gone`,
       );
+    if (name(file).startsWith('app/') && /\.(ts|html)$/.test(file))
+      for (const line of proPlusLines(file, text, cache))
+        report(
+          file,
+          line,
+          '"Pro+" is the code\'s ProPlus: a screen says "Pro", from core/i18n/house-tier-names.ts',
+        );
     if (!file.endsWith('.ts')) continue;
 
     for (const template of componentTemplates(file, cache)) {
@@ -327,6 +373,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exitCode = 1;
   } else
     console.log(
-      'No legacy colour names, former global classes, default buttons or browser-drawn pickers.',
+      'No legacy colour names, former global classes, default buttons, browser-drawn pickers or "Pro+" on screen.',
     );
 }

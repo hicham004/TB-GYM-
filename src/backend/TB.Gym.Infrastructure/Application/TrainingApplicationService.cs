@@ -729,7 +729,9 @@ internal sealed partial class TrainingApplicationService : ITrainingApplicationS
         {
             return new CoverageLookup(
                 true,
-                new TrainingCoverageDecision(false, "Free covers a trainee's own workouts, never a program. Choose another plan."));
+                new TrainingCoverageDecision(
+                    false,
+                    $"{HouseTierNames.Free} covers a trainee's own workouts, never a program. Choose another plan."));
         }
 
         var authorization = new TrainingCoverageAuthorization(

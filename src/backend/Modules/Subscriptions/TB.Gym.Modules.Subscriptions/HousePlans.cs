@@ -7,8 +7,9 @@ namespace TB.Gym.Modules.Subscriptions;
 /// <summary>
 /// The house's tiers (notes plan N9, the owner's reading of 11 Nov 2026): Free, TB Gym's exercise pool and workouts
 /// of one's own, with no end; Pro+, the trainer partner's programs; Max, TB Gym coaching the trainee. A tier is named
-/// on one of the house's products and copied onto each of its enrollments (SUB-019). Pro, the app's maths for
-/// someone training alone, comes later (decision 32) and is not a value yet.
+/// on one of the house's products and copied onto each of its enrollments (SUB-019). Since the owner's Q3 (2 Dec 2026)
+/// a person reads <see cref="ProPlus"/> as "Pro" (<see cref="HouseTierNames"/>), the tier the app's maths for someone
+/// training alone will join (decision 32); the value keeps its name.
 /// </summary>
 public enum HouseTier
 {
@@ -169,7 +170,7 @@ public sealed record HouseFreePlanRenewalResult(int Started, int Renewed, int Sk
 /// <summary>Free is the server's: nobody books, renews, pauses, cancels, edits or reprices it by hand (SUB-019).</summary>
 public sealed class HouseFreePlanException()
     : InvalidOperationException(
-        "Free is TB Gym's own plan for people training on their own: it starts and renews by itself, and nobody changes it by hand.")
+        $"{HouseTierNames.Free} is TB Gym's own plan for people training on their own: it starts and renews by itself, and nobody changes it by hand.")
 {
     public const string Code = "house_free_plan";
 }

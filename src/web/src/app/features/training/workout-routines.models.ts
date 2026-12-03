@@ -2,6 +2,7 @@ import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { toNumber } from '../../core/api/api-client';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
   ClientWorkoutView,
   WorkoutRoutinesView,
@@ -98,8 +99,8 @@ export function routineLimitWords(list: Pick<RoutineList, 'limit' | 'isFreeLimit
     return $localize`You can keep ${limit}:limit: routines. Remove one to save another.`;
   }
   return limit === 1
-    ? $localize`Free keeps 1 routine. Remove it to save another.`
-    : $localize`Free keeps ${limit}:limit: routines. Remove one to save another.`;
+    ? $localize`${houseTierName('Free')}:tier: keeps 1 routine. Remove it to save another.`
+    : $localize`${houseTierName('Free')}:tier: keeps ${limit}:limit: routines. Remove one to save another.`;
 }
 
 /**

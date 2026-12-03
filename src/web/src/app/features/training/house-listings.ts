@@ -17,6 +17,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { ProgramTemplateSummary } from '../../core/api/generated';
 import { GuardedSheets, type Closable, type LeaveQuestion } from '../../core/forms/guarded-sheets';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -71,6 +72,8 @@ export class HouseListings extends GuardedSheets {
   readonly templates = input.required<readonly ProgramTemplateSummary[]>();
 
   /** `hidden` before the first answer and outside the house; `failed` keeps the page and says so here. */
+  /** The tier whose trainees start these, named from the one source (Q3, trainee plan CX03a). */
+  protected readonly proName = houseTierName('ProPlus');
   protected readonly state = signal<'hidden' | 'ready' | 'failed'>('hidden');
   protected readonly listings = signal<readonly HouseListing[]>([]);
   protected readonly retrying = signal(false);

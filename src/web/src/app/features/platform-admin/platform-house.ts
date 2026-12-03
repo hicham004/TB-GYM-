@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { HouseSetting } from '../../core/api/generated';
 import { type Closable, GuardedSheets, type LeaveQuestion } from '../../core/forms/guarded-sheets';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { Button } from '../../ui/button';
 import { UiConfirm } from '../../ui/confirm';
 import { Icon } from '../../ui/icon';
@@ -195,7 +196,7 @@ export class PlatformHouse extends GuardedSheets {
           : saved.setting === 'SignUpsPerWeek' && Number(saved.value) === 0
             ? $localize`${label}:setting: is now ${shown}:value:, so sign-up is closed.`
             : saved.setting === 'MaxPlaces' && Number(saved.value) === 0
-              ? $localize`${label}:setting: is now ${shown}:value:, so Max is closed.`
+              ? $localize`${label}:setting: is now ${shown}:value:, so ${houseTierName('Max')}:tier: is closed.`
               : $localize`${label}:setting: is now ${shown}:value:.`,
       );
       return;
@@ -216,13 +217,13 @@ function emptiedWords(setting: HouseSetting, label: string): string {
     case 'MinimumSignUpAge':
       return $localize`${label}:setting: is now empty, so sign-up is closed.`;
     case 'FreeProgressDays':
-      return $localize`${label}:setting: is now empty, so Free’s Progress has no limit.`;
+      return $localize`${label}:setting: is now empty, so ${houseTierName('Free')}:tier:’s Progress has no limit.`;
     case 'MediaStorageGigabytes':
       return $localize`${label}:setting: is now empty, so the house has the platform’s allowance.`;
     case 'WhishNumber':
       return $localize`${label}:setting: is now empty, so asks for a paid plan are closed.`;
     case 'MaxPlaces':
-      return $localize`${label}:setting: is now empty, so Max is closed.`;
+      return $localize`${label}:setting: is now empty, so ${houseTierName('Max')}:tier: is closed.`;
     case 'RoutinesOnFree':
       return $localize`${label}:setting: is now empty, so routines are switched off.`;
     case 'OwnExercisesPerTrainee':

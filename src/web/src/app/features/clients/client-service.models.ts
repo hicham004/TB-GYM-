@@ -756,7 +756,7 @@ export function primaryAction(
 
 /** Why a Max plan is never renewed here: the server's own sentence (house_max_by_ask, N9c5a). */
 export function maxByAskHint(): string {
-  return $localize`Max is booked from the trainee’s ask, so its places are kept.`;
+  return $localize`${houseTierName('Max')}:tier: is booked from the trainee’s ask, so its places are kept.`;
 }
 
 /**

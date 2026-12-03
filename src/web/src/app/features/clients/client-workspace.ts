@@ -72,6 +72,9 @@ export class ClientWorkspace {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly context = inject(ClientWorkspaceContext);
+  /** The tiers' names in the page's own sentences (Q3, trainee plan CX03a), from the one source. */
+  protected readonly freeName = houseTierName('Free');
+  protected readonly proName = houseTierName('ProPlus');
   protected readonly clientId = this.route.snapshot.paramMap.get('clientId') ?? '';
   /**
    * A section whose own reply box is its action (a check-in's review) keeps the one filled button,

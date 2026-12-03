@@ -40,7 +40,9 @@
                  Nobody coaches a waiting client, so nobody messages them yet (N9d1b). -->
             @if (!context.isFormer() && context.onTheirOwn()) {
               @if (client.houseTier) {
-                <p class="messaging-note" data-no-messages i18n>Free and Pro have no Messages.</p>
+                <p class="messaging-note" data-no-messages i18n>
+                  {{ freeName }} and {{ proName }} have no Messages.
+                </p>
               }
             } @else if (!context.isFormer() && !context.waitingForCoach()) {
               @if (otherCoach(); as coach) {

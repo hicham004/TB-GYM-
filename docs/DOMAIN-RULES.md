@@ -494,7 +494,7 @@ tells the Owner and their coach (CLI-015, CLI-027). The day Max stops granting (
 unpaid) they are their own coach again, with nothing written. The mark itself never changes: on Max they are still
 the house's trainee (the pool, workouts of their own, the programs page, the house's asks, a session started early in
 its week), and their own profile read says `coachedByTheHouse` beside `selfDirected`, and `houseTier`, the tier they
-are on today (SUB-019: `Free`, `ProPlus` or `Max`; trainee plan CX02a), null for a coach's client, outside the house and
+are on today (SUB-019: `Free`, `ProPlus` or `Max`, which screens name Pro from one source; trainee plans CX02a and CX03a), null for a coach's client, outside the house and
 for a blocked trainee. The staff's reads say the same (trainee plan T15): the Clients row (CLI-018) and the client's
 details carry `trainee`, on Max too, and `houseTier`, the business side the Owner reads on every client; a client the
 house invited is never a trainee, and nothing is set in a coach's space. Staff screens name the tier Free, Pro or Max
@@ -753,7 +753,15 @@ back through sign-up gets a new profile and a new Free, while one the house invi
 invites does. `house clear` takes Free off sale with the mark, and is refused while a plan of a tier is booked. Which tier a trainee is on is read on the server from the house's plans that grant today, as feature access
 grants (SUB-009): the highest of Max, Pro+ and Free among plans covering the day, active and paid in full; a plan
 waiting for its money, paused, cancelled, ended or to come grants none, and a block grants none at all. When Free and
-another plan both grant a feature, the access decision names the other one.
+another plan both grant a feature, the access decision names the other one. The tiers' names (the owner's Q3, 2 Dec
+2026, trainee plan CX03a): a person reads Free · Pro · Max, with the lines "training with TB Gym", "TB Gym's programs"
+and "coached by TB Gym"; Q3 renames the 11 November table's Pro+ "Pro", which is also where decision 32's maths will go.
+`ProPlus` stays the code's name, in the database, the API, query values (`?tier=proplus`), settings and logs, and "Pro+"
+in these rules is the tier screens call Pro. Each side names the tiers from one source: `HouseTierNames` (Subscriptions,
+for its own sentences and Infrastructure's; Clients, Training and Tenancy name only Free and Max, in their own words) and
+`core/i18n/house-tier-names.ts` on screens. Two scans hold it: an architecture test fails on "Pro+" in a server string
+outside the migrations, and `npm run lint`'s fifth style rule on "Pro+" in a screen's text or string under `src/app`.
+The plans' own names are data staff type, which nothing renames; a lifecycle reason already stored keeps its words.
 
 **SUB-020** Asking for one of the house's plans and paying (notes plan N9c1; decisions 29 and 30, the owner's word of
 11 Nov 2026: a plan is booked when its money is recorded, never when it is asked for; 12 Nov 2026: built switched
@@ -1552,7 +1560,9 @@ every plan, so starting a session, logging, swapping and the client's notes on a
 `program_plan_closed` once that plan has ended, been paused or been cancelled (a workout already started may still be
 finished, with what was logged), and Today, Upcoming and the week leave out the sessions of such a program once it has
 begun (one still to begin waits for its plan's first day, TRN-023). What was logged stays the trainee's, readable in
-history (TRN-012); a coaching space is unchanged.
+history (TRN-012); a coaching space is unchanged. "Pro+" here is the tier screens call Pro (SUB-019, trainee plan CX03a):
+Start's refusal reads "Starting a program needs Pro. Free stays yours, with everything you logged.", and a block Start
+closes is now cancelled "Its Pro plan was cancelled; …".
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a

@@ -16,6 +16,7 @@ import {
   weightKilograms,
 } from '../../core/units/body-units';
 import type { ClientVoice } from '../../core/client-self/client-self.store';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { addYears, adultCutoff, ageOn, isIsoDate, type IsoDate } from '../../ui/calendar';
 import type { DateInputStatus } from '../../ui/date-input';
 
@@ -306,15 +307,15 @@ export function healthPrivacy(): string {
  */
 export function healthClosedRefusal(subject: IntakeSubject): string {
   if (subject.kind === 'self') {
-    return $localize`Health answers open on Max, TB Gym’s coaching. Your other answers can still be saved.`;
+    return $localize`Health answers open on ${houseTierName('Max')}:tier:, TB Gym’s coaching. Your other answers can still be saved.`;
   }
   const name = subject.name;
-  return $localize`Health answers open on Max, TB Gym’s coaching. ${name}:name:’s other answers can still be saved.`;
+  return $localize`Health answers open on ${houseTierName('Max')}:tier:, TB Gym’s coaching. ${name}:name:’s other answers can still be saved.`;
 }
 
 /** The line on a closed Health card that still shows saved answers: read, not changed. */
 export function healthClosedNote(): string {
-  return $localize`Health answers open on Max, TB Gym’s coaching, so these can’t be changed now.`;
+  return $localize`Health answers open on ${houseTierName('Max')}:tier:, TB Gym’s coaching, so these can’t be changed now.`;
 }
 
 /** The short name a step has in the progress list. */

@@ -128,6 +128,11 @@ export class HousePrograms extends GuardedSheets {
   private rereadOnClose = false;
 
   protected readonly loadingLabel = $localize`Loading TB Gym’s programs…`;
+
+  /** The tiers as the page names them (Q3, trainee plan CX03a): from the one source, never typed here. */
+  protected readonly proName = houseTierName('ProPlus');
+  protected readonly freeName = houseTierName('Free');
+  protected readonly maxName = houseTierName('Max');
   protected readonly startCancel = $localize`Not now`;
 
   protected readonly state = signal<PageState>('loading');

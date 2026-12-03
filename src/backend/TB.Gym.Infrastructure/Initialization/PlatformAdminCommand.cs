@@ -205,7 +205,7 @@ public static class PlatformAdminCommand
         catch (ProductNameTakenException)
         {
             await output.WriteLineAsync(
-                $"{target.Name} ({target.Slug}) already sells a plan called {HouseFreePlanRule.Name}. Rename that plan in Plans you sell, then run this again: the house's own Free plan takes that name.");
+                $"{target.Name} ({target.Slug}) already sells a plan called {HouseFreePlanRule.Name}. Rename that plan in Plans you sell, then run this again: the house's own {HouseTierNames.Free} plan takes that name.");
             return 2;
         }
         catch (DbUpdateException)

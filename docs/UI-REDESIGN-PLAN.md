@@ -3240,7 +3240,7 @@ The engine keeps its precise names in code. Screens use the words on the right.
 | Coaching product description | Description |
 | Plate split (`plates-greedy-v1`, presentation only) | Plates; "Per side: 15, 1.25", "Just the bar", "Lighter than the bar" (motion plan W11) |
 
-**A trainee's words** (trainee fix plan T3b, 18 Nov 2026). A trainee of TB Gym's own space on Free or Pro+ reads
+**A trainee's words** (trainee fix plan T3b, 18 Nov 2026). A trainee of TB Gym's own space on Free or Pro reads
 TB Gym as the one acting; a Max trainee keeps a client's words. Screens pick them from `ClientSelfStore`'s voice,
 and while it is not known they say what is true for anyone, never a coach's words. The full list is the plan's
 appendix A.
@@ -3253,6 +3253,8 @@ appendix A.
 | Pass *(retired for everyone)* | Plan |
 | Note for your coach, Send note | Note (optional), Save note: "Kept with this workout. Nobody at TB Gym is told." |
 | Your coaches *(Me, for everyone)* | Where you train |
+| *(no tier)* | Free, Pro, Max, from `core/i18n/house-tier-names.ts` (Q3, trainee fix plan CX03a); never "Pro+", the code's `ProPlus` |
+| Ask for Pro+ *(retired)* | Get Pro; "Paying for Pro opens soon." while it can't be asked for |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
 trainee as one (`trainee`, on Max too), with the tier's name from `core/i18n/house-tier-names.ts` (Q3); a Max

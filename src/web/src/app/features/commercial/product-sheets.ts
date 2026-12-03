@@ -24,6 +24,7 @@ import type {
   ProductOfferView,
 } from '../../core/api/generated';
 import { FormAttempt } from '../../core/forms/form-attempt';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { CsrfService } from '../../core/security/csrf.service';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
@@ -324,7 +325,7 @@ export type ProductSheetMode =
         </fieldset>
         @if (isMax()) {
           <p id="plan-features-max" class="muted" i18n>
-            A Max plan covers Training, Nutrition, Check-ins and Messaging, all four.
+            A {{ maxName }} plan covers Training, Nutrition, Check-ins and Messaging, all four.
           </p>
         }
         @if (featuresProblem) {
@@ -532,6 +533,7 @@ export class ProductSheet {
   protected readonly isPack = computed(() => this.planKind() === 'SessionPack');
   /** The house's Max plan (N9c5a): its price options cover exactly its four, locked on the sheet. */
   protected readonly isMax = computed(() => this.product()?.houseTier === 'Max');
+  protected readonly maxName = houseTierName('Max');
   protected readonly maxFeatures = MAX_FEATURES;
   /** The server's sentence on what a Max option includes, said under What's included until the next try. */
   protected readonly featuresRefused = signal<string | null>(null);

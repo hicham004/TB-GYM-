@@ -21,6 +21,7 @@ import { TeamApi } from '../team/team-api';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { CoachClientDetails, TeamMember } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -112,8 +113,8 @@ export class ClientCoach {
     const client = this.client();
     const name = client.firstName;
     return client.assignedCoachUserId === this.me()
-      ? $localize`You see what ${name}:name: logs, book their plans, and coach them on Max.`
-      : $localize`${client.assignedCoachName}:coach: sees what ${name}:name: logs, books their plans, and coaches them on Max.`;
+      ? $localize`You see what ${name}:name: logs, book their plans, and coach them on ${houseTierName('Max')}:tier:.`
+      : $localize`${client.assignedCoachName}:coach: sees what ${name}:name: logs, books their plans, and coaches them on ${houseTierName('Max')}:tier:.`;
   });
   /** A team of one has nobody to move a client to, but a waiting client still needs a coach. */
   protected readonly canChange = computed(() => this.members().length > 1 || this.waiting());

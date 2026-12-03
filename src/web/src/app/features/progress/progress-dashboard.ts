@@ -19,6 +19,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
   ClientPersonalRecordsResult,
   FeatureAccessReason,
@@ -98,6 +99,8 @@ export class ProgressDashboardView {
   private drawn = false;
   private stopDraw: Stop | null = null;
 
+  /** Free's name in the reach line (Q3, trainee plan CX03a), from the one source. */
+  protected readonly freeName = houseTierName('Free');
   protected readonly dashboard = signal<ProgressDashboard | null>(null);
   protected readonly progress = signal<ProgressViewModel | null>(null);
   protected readonly personalRecords = signal<ClientPersonalRecordsResult | null>(null);
@@ -301,7 +304,7 @@ export class ProgressDashboardView {
    */
   protected nutritionUnavailable(reason: FeatureAccessReason): string {
     return this.voice() === 'trainee' && reason !== 'PlatformBlocked'
-      ? $localize`Meal plans come with Max.`
+      ? $localize`Meal plans come with ${houseTierName('Max')}:tier:.`
       : this.unavailableReason(reason);
   }
 

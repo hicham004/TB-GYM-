@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -58,14 +59,15 @@ import { houseRefusal, type HouseAsk, type HouseAskChoice } from './house-plans.
         @if (choice().waitingForPlace) {
           <!-- Every place on Max is taken (N9c5a): the ask waits in line, and no money is sent yet. -->
           <p data-ask-waits i18n>
-            Every place on Max is taken right now, so your ask waits in line, in the order asked.
-            Don’t send money yet: once a place opens for you, this page shows where to send it. Free
-            keeps running underneath.
+            Every place on {{ maxName }} is taken right now, so your ask waits in line, in the order
+            asked. Don’t send money yet: once a place opens for you, this page shows where to send
+            it. {{ freeName }} keeps running underneath.
           </p>
         } @else {
           <p i18n>
             You pay TB Gym by Whish, then tell us here. The plan starts once TB Gym has your money,
-            or when your current plan ends if that is later. Free keeps running underneath.
+            or when your current plan ends if that is later. {{ freeName }} keeps running
+            underneath.
           </p>
         }
         <p class="muted" i18n>
@@ -119,6 +121,9 @@ export class HousePlanAskSheet {
   readonly busyChange = output<boolean>();
 
   protected readonly formId = modalFormId('house-plan-ask');
+  /** The tiers' names in the sheet's sentences (Q3, trainee plan CX03a), from the one source. */
+  protected readonly freeName = houseTierName('Free');
+  protected readonly maxName = houseTierName('Max');
   protected readonly askLabel = $localize`Ask for it`;
   protected readonly askingLabel = $localize`Asking…`;
   protected readonly busy = signal(false);

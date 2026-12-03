@@ -142,7 +142,7 @@ internal sealed partial class CommercialApplicationService(
     {
         if (tier is not (HouseTier.ProPlus or HouseTier.Max))
         {
-            return "Choose Pro+ or Max. Free is TB Gym's own plan, made with its coaching space.";
+            return $"Choose {HouseTierNames.Pro} or {HouseTierNames.Max}. {HouseTierNames.Free} is TB Gym's own plan, made with its coaching space.";
         }
 
         return await dbContext.Tenants.AsNoTracking()

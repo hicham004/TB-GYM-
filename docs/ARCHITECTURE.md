@@ -491,7 +491,10 @@ lock. Whether the house coaches a trainee today (CLI-026, a Max plan granting) i
 tagged query for a whole Coach Today scope, and the Clients module sees only the resulting flag, or the tier mapped to
 its own `TraineeTier`, on the trainee's own profile (CX02a) and on the staff's Clients row, client details and This
 month (T15), named apart from Subscriptions' `HouseTier` so the
-files composing both modules and the API document never meet two types of one name. A plan's notices
+files composing both modules and the API document never meet two types of one name. `HouseTierNames`, beside
+`HouseTier`, is the server's one source of the tiers' names a person reads (Free, Pro for `ProPlus`, Max) for the
+sentences of Subscriptions and Infrastructure; Clients, Training and Tenancy cannot reference it and name only Free and
+Max (trainee plan CX03a). A plan's notices
 (SUB-012, SUB-020) are queued and withdrawn by one Infrastructure helper, `PlanNotices`, inside the caller's
 transaction: the staff's commercial routes, the house's bookings and closings, and release all use it, and it decides
 when a notice is queued whether it is said in TB Gym's words (`PlanVoice`, NOT-006).

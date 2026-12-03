@@ -39,9 +39,9 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private const string N9c3ATraineeStartReason = "Started by the trainee from the house's programs.";
 
-    private const string N9c3ANeedsPass = "Starting a program needs Pro+. Free keeps running, with everything you logged.";
+    private const string N9c3ANeedsPass = "Starting a program needs Pro. Free stays yours, with everything you logged.";
 
-    private const string N9c3AMaxNeedsPass = "Typing your max is for a program, which needs Pro+.";
+    private const string N9c3AMaxNeedsPass = "Typing your max is for a program, which needs Pro.";
 
     // ---------- 1. the house's staff offer, change and withdraw a program ----------
 
@@ -775,7 +775,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             (fourRead.CanStart, fourRead.Refusal, fourRead.LastStartDay));
         Assert.AreEqual(
             ("house_program_does_not_fit",
-                $"This block runs 4 weeks and your Pro+ plan ends on {HouseProgramRules.Day(today.AddDays(27))}, so the last day to start it was {HouseProgramRules.Day(today)}. Start it on your next plan."),
+                $"This block runs 4 weeks and your Pro plan ends on {HouseProgramRules.Day(today.AddDays(27))}, so the last day to start it was {HouseProgramRules.Day(today)}. Start it on your next plan."),
             await A7ConflictAsync(await N9c3AStartAsync(trainee.Client, fourListing.ListingId, four.Id, Guid.NewGuid())));
         Assert.AreEqual((0L, 0L), (await N9c3AProgramsOfAsync(trainee.ProfileId), await N9c3AStartsOfAsync(trainee.ProfileId)));
     }

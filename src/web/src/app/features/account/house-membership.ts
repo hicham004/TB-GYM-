@@ -22,6 +22,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import type { RenewalStatus } from '../dashboard/renewal.models';
 import { Button } from '../../ui/button';
@@ -131,6 +132,8 @@ export class HouseMembership {
   readonly lostFocus = output<void>();
 
   protected readonly houseLoadingLabel = $localize`Loading the plans TB Gym sells…`;
+  /** Free's name in the page's sentences (Q3, trainee plan CX03a), from the one source. */
+  protected readonly freeName = houseTierName('Free');
 
   protected readonly houseState = signal<HouseState>('loading');
   protected readonly house = signal<HousePlans | null>(null);
@@ -223,7 +226,7 @@ export class HouseMembership {
     this.askNewsFor = { id: ask.id, state: ask.state, placeOpen: ask.placeOpen };
     this.askNews.set(
       ask.state === 'Asked' && ask.placeOpen === false
-        ? $localize`Asked. You’re in line for a place on Max; don’t send money until this page says one is open.`
+        ? $localize`Asked. You’re in line for a place on ${houseTierName('Max')}:tier:; don’t send money until this page says one is open.`
         : $localize`Asked. Send the money by Whish, then tell TB Gym here.`,
     );
     this.focusAskNews();

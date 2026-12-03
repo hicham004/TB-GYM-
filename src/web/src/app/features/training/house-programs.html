@@ -53,7 +53,7 @@
         <!-- The pass first: what Start needs, and when it ends. -->
         <section class="pass panel" aria-label="Your plan" i18n-aria-label data-pass>
           @if (pass(); as under) {
-            <p class="pass-title" i18n>Pro+ until {{ under.until }}</p>
+            <p class="pass-title" i18n>{{ proName }} until {{ under.until }}</p>
             @if (under.running; as running) {
               @if (running.stranded) {
                 <p data-running-stranded i18n>
@@ -73,11 +73,11 @@
             <!-- Max coaches them (N9c5b): their coach picks the program, so nothing is offered here. -->
             @if (coached.waiting) {
               <p class="pass-title" data-max-coach data-max-waiting i18n>
-                You’re on Max. TB Gym will give you a new coach, who picks your program.
+                You’re on {{ maxName }}. TB Gym will give you a new coach, who picks your program.
               </p>
             } @else {
               <p class="pass-title" data-max-coach i18n>
-                You’re on Max, so your coach picks your program and puts it on Training.
+                You’re on {{ maxName }}, so your coach picks your program and puts it on Training.
               </p>
             }
             @if (coached.running; as running) {
@@ -97,7 +97,8 @@
             >
           } @else {
             <p class="pass-title" i18n>
-              Starting a program needs Pro+. Free keeps running, with everything you logged.
+              Starting a program needs {{ proName }}. {{ freeName }} stays yours, with everything
+              you logged.
             </p>
             @switch (free().kind) {
               @case ('asked') {
@@ -116,11 +117,11 @@
                   class="ask"
                   data-ask-pro
                   i18n
-                  >Ask for Pro+</a
+                  >Get {{ proName }}</a
                 >
               }
               @case ('off') {
-                <p class="muted" data-asks-off i18n>Pro+ can’t be asked for yet.</p>
+                <p class="muted" data-asks-off i18n>Paying for {{ proName }} opens soon.</p>
               }
             }
           }

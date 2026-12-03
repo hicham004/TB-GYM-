@@ -71,6 +71,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         """;
 
     private const string N9c3SPassClosedReason =
+        "Its Pro plan was cancelled; closed when the trainee started another program.";
+
+    /// <summary>The same reason as rows written before CX03a stored it, which keep their words.</summary>
+    private const string CX03aPassClosedReasonBefore =
         "Its Pro+ pass was cancelled; closed when the trainee started another program.";
 
     /// <summary>A program (@id) closed by Start: cancelled, holding no days, with one Cancelled event giving the reason.</summary>
@@ -269,7 +273,7 @@ public sealed partial class Phase3TrainingWorkflowTests
     public async Task N9c3SUnderTheNextPassStartClosesTheBlockWhosePassWasCancelledAndFreesItsDays()
     {
         var today = N9b1FStartAtMidday();
-        using var space = await N9c1OpenAsync("n9c3s-next-pass");
+        using var space = await N9c1OpenAsync("n9c3s-next-pass", withCoach: true);
         var house = space.House;
         using var talia = await N9a1TraineeAsync(house.TenantId, "n9c3s-next-talia@example.test", "Talia", "Wexford");
         var firstPass = (await N9c1AskAndBookAsync(space, talia)).Outcome!.EnrollmentId!.Value;
@@ -338,6 +342,29 @@ public sealed partial class Phase3TrainingWorkflowTests
             (await N9c1CountAsync(N9c3SDoneSetsSql, workout.Id),
              await N9c1CountAsync(N9c3SProgramsOfSql, talia.ProfileId),
              await N9c3SStartsOfAsync(talia.ProfileId)));
+
+        // CX03a: the staff read the closing reason in Pro's name. A row written before CX03a keeps its own words: it is
+        // seeded here, a day earlier, since no route writes them now, and the read passes both through as stored.
+        await Phase6ExecuteAsync(
+            """
+            INSERT INTO training."MesocycleLifecycleEvents"
+                ("Id", "TenantId", "MesocycleId", "EventType", "FromStatus", "ToStatus", "Reason", "OccurredAtUtc",
+                 "CreatedAtUtc", "CreatedByUserId", "UpdatedAtUtc", "UpdatedByUserId")
+            SELECT @id, "TenantId", "MesocycleId", "EventType", "FromStatus", "ToStatus", @reason,
+                   "OccurredAtUtc" - interval '1 day', "CreatedAtUtc" - interval '1 day', "CreatedByUserId",
+                   "UpdatedAtUtc" - interval '1 day', "UpdatedByUserId"
+            FROM training."MesocycleLifecycleEvents" WHERE "MesocycleId" = @block AND "EventType" = 'Cancelled'
+            """,
+            ("id", Guid.NewGuid()),
+            ("reason", CX03aPassClosedReasonBefore),
+            ("block", old.ProgramId));
+        var read = await ReadSliceAsync<CoachClientProgramView>(house.Coach!, $"/api/training/clients/{talia.ProfileId}/program");
+        CollectionAssert.AreEquivalent(
+            new[] { CX03aPassClosedReasonBefore, N9c3SPassClosedReason },
+            read.Blocks.Single(block => block.Id == old.ProgramId).Lifecycle
+                .Where(item => item.EventType == MesocycleLifecycleEventType.Cancelled)
+                .Select(item => item.Reason)
+                .ToArray());
     }
 
     [TestMethod]

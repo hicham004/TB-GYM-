@@ -1,6 +1,7 @@
 import { formatDate, formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
   HouseProgramMaxSource,
   HouseProgramMaxView,
@@ -320,7 +321,7 @@ export function refusalWords(
     }
     case 'house_program_does_not_fit':
       return program.lastStartDay && context.pass
-        ? $localize`This block runs ${program.weeks}:weeks: weeks and your Pro+ plan ends on ${day(context.pass.lastDay)}:passEnd:, so the last day to start it was ${day(program.lastStartDay)}:lastStart:. Start it on your next plan.`
+        ? $localize`This block runs ${program.weeks}:weeks: weeks and your ${houseTierName('ProPlus')}:tier: plan ends on ${day(context.pass.lastDay)}:passEnd:, so the last day to start it was ${day(program.lastStartDay)}:lastStart:. Start it on your next plan.`
         : $localize`This block runs ${program.weeks}:weeks: weeks, longer than your plan, so it can’t start under it.`;
     case 'house_program_needs_maxes': {
       const missing = program.maxes
@@ -440,7 +441,7 @@ export function startRefusal(
       return said($localize`Your programs changed since you read them. Here they are again.`, true);
     case 'house_program_needs_pass':
       return said(
-        $localize`Your Pro+ plan isn’t running now, so this program couldn’t start.`,
+        $localize`Your ${houseTierName('ProPlus')}:tier: plan isn’t running now, so this program couldn’t start.`,
         true,
       );
     case null:
@@ -515,7 +516,7 @@ export function maxRefusal(error: unknown): MaxRefusal {
     if (error.status === 409 && body?.code === 'house_program_needs_pass') {
       return {
         field: null,
-        message: $localize`Typing your max is for a program, which needs Pro+.`,
+        message: $localize`Typing your max is for a program, which needs ${houseTierName('ProPlus')}:tier:.`,
         stale: true,
       };
     }

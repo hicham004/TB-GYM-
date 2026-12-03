@@ -1076,7 +1076,7 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         // A tier on a new plan: Free is never made by hand, and a tier is the house's alone, on a coaching plan alone.
         Assert.AreEqual(
-            "Choose Pro+ or Max. Free is TB Gym's own plan, made with its coaching space.",
+            "Choose Pro or Max. Free is TB Gym's own plan, made with its coaching space.",
             await N9b1FTierRefusalAsync(house.Owner, N9b1FProductRequest("Free Again", 4, 0m, "Free"), "houseTier"));
         using var coach = CreateClient();
         await RegisterCoachAsync(coach, "n9b1f-hands-zeina@example.test", "Zeina Aoun", "N9b1 Hands Zeina Gym");

@@ -10,7 +10,7 @@
         <p class="lede" i18n>Everything you have logged, and a way to put a mistake right.</p>
         @if (reach(); as reach) {
           <p class="reach" data-reach i18n>
-            On Free, Progress shows
+            On {{ freeName }}, Progress shows
             {reach.windowDays, plural,
               =1 {today alone}
               other {your last {{ reach.windowDays }} days}

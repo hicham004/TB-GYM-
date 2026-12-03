@@ -258,7 +258,7 @@ describe('refusalWords', () => {
   const words = (code: string, overrides: Partial<HouseProgramView> = {}, more = {}) =>
     refusalWords(code, program(overrides), context(more));
 
-  it('says nothing on a card on Free: the pass card says Pro+ is needed', () => {
+  it('says nothing on a card on Free: the pass card says Pro is needed', () => {
     expect(words('house_program_needs_pass')).toBeNull();
   });
 
@@ -332,7 +332,7 @@ describe('refusalWords', () => {
 
   it('says a block that does not fit the plan, and when it no longer could, saying “plan” (T3b)', () => {
     expect(words('house_program_does_not_fit', { weeks: 2, lastStartDay: '2026-11-27' })).toBe(
-      'This block runs 2 weeks and your Pro+ plan ends on Fri 11 Dec, so the last day to start it was Fri 27 Nov. Start it on your next plan.',
+      'This block runs 2 weeks and your Pro plan ends on Fri 11 Dec, so the last day to start it was Fri 27 Nov. Start it on your next plan.',
     );
     expect(words('house_program_does_not_fit', { weeks: 6, lastStartDay: null })).toBe(
       'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
@@ -423,7 +423,7 @@ describe('startRefusal', () => {
 
   it('reads the list again when the pass isn’t running now, so the pass card shows Free', () => {
     expect(startRefusal(conflict('house_program_needs_pass'), card(), context())).toEqual({
-      message: 'Your Pro+ plan isn’t running now, so this program couldn’t start.',
+      message: 'Your Pro plan isn’t running now, so this program couldn’t start.',
       stale: true,
       newKey: false,
     });
@@ -504,10 +504,10 @@ describe('typing a max', () => {
     ).toEqual({ field: sentence, message: sentence, stale: false });
   });
 
-  it('says typing needs Pro+, and marks the page out of date', () => {
+  it('says typing needs Pro, and marks the page out of date', () => {
     expect(maxRefusal(conflict('house_program_needs_pass'))).toEqual({
       field: null,
-      message: 'Typing your max is for a program, which needs Pro+.',
+      message: 'Typing your max is for a program, which needs Pro.',
       stale: true,
     });
     expect(maxRefusal(new HttpErrorResponse({ status: 404 })).stale).toBe(true);
