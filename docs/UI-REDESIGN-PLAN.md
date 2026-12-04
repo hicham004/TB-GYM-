@@ -2287,7 +2287,11 @@ limited to the coach's assigned clients.
   - `/training/programs` lists the programs as cards ("Ready to assign" or "Draft", weeks, last
     change) with New program. `/training/programs/:templateId` (or `new`) is the builder. One small
     read, `GET /api/training/templates/{templateId}`, reopens a program with its versions and the
-    token its next save carries.
+    token its next save carries. In TB Gym's own space the page also holds "Programs trainees can start"; since
+    the trainee fix plan's CX11b1 its Start here box's help adds that trainees start it free on any plan, each
+    session a workout of their own with its sets and reps shown as a guide, a Start here row (or one followed
+    before) counts "Started free {n} times", and a Start here row whose newest version needs a max warns that
+    nobody can start it now.
   - Beside the grid sits the exercise library: search, movement chips, the first picture of each
     exercise (initials otherwise) and the coach's saved sessions. Since R6.3 it starts closed as a
     rail (the word "Exercises" written downward) and opens beside the grid on a click; the choice
@@ -2775,7 +2779,12 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   card with no level. The shelf sorts nothing. Once the house's card settings hold TB Gym's coach's first name
   (trainee fix plan CX19c, Q2 (a)), the lede reads "Written by {name}, TB Gym's coach. You follow one at a time.",
   every card reads "by {name}" under its name, and a Start here card shows the coach's 40 px round photo beside it
-  when the web build holds one; with no name the shelf names nobody. `ui/icon.ts` keeps its glyphs for the
+  when the web build holds one; with no name the shelf names nobody. Since CX11b1 each start-here card is TB Gym's
+  starter's, free on Free and Pro alike, with no price and no Start: "Free" and "Start today" (a follow, then the
+  first session's page); "{done} of {total} sessions done" with "Open {session}" or "Carry on", and the text button
+  "Stop {program}" (asked in the kit's dialog, then a toast); "All {total} sessions done on {day}." with "Run it
+  again, a little heavier"; or "You follow {program}." with no button. Its filled button is the hero's accent, and
+  "Free", the lines and Stop are `--tb-on-brand`. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -3113,6 +3122,13 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   TB Gym's pool at `/training/pool`: a search, Muscle and Equipment chips kept in the address, cards whose demos
   loop like a GIF with one "Pause demos", and an exercise's page with its clip, its facts, "How to do it" and
   "Start a workout" ("Add to your workout" while one is unfinished).
+- Trainee fix plan CX11b1: the page before a session of TB Gym's program, `/training/house-sessions/:sessionId`
+  (Training stays lit). A back link to Programs or Today, "{program} · Week {n}" over the session's name, "{n} moves."
+  with "Pick weights you could lift about {k} times." when every move gives the same number, the session's note; each
+  move with its sets, reps, rest and typed weight, its own "could lift" when the lede does not say it, its note, last
+  time, its demo and "How to do it" folded; and one filled action, "Start {session}", which opens the player on a
+  workout of one's own named after it. Done, a try used, the starter not followed and every other refusal are said
+  before a tap, from the server's read.
 
 **M4. Nutrition day**
 - A **day strip** instead of a date input.

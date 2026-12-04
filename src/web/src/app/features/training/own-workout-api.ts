@@ -37,6 +37,14 @@ export class OwnWorkoutApi {
     return this.http.post<OwnWorkoutView>(WORKOUTS, { fromRoutineId: routineId });
   }
 
+  /**
+   * A coach's workout (TRN-038, CX11b1): a workout of one's own from a session of TB Gym's program, named after
+   * it, its moves still in the library with as many empty sets as the session writes.
+   */
+  startFromHouseSession(sessionId: string): Observable<OwnWorkoutView> {
+    return this.http.post<OwnWorkoutView>(WORKOUTS, { fromHouseSessionId: sessionId });
+  }
+
   /** Every routine of the trainee, in the order saved, with how many they may keep and whether one more fits. */
   routines(): Observable<WorkoutRoutinesView> {
     return this.http.get<WorkoutRoutinesView>(ROUTINES);

@@ -312,6 +312,9 @@ describe('clientTabState', () => {
     expect(clientTabState('/training/house-programs-old', programs)).toBeNull();
     expect(clientTabState('/training/house-programs-old', training)).toBe('section');
     expect(clientTabState('/training', training)).toBe('section');
+    // A session of TB Gym's program before it starts is Training's page (CX11b1), whoever opened it.
+    expect(clientTabState('/training/house-sessions/s-1', training)).toBe('section');
+    expect(clientTabState('/training/house-sessions/s-1', programs)).toBeNull();
   });
 });
 

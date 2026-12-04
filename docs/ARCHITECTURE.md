@@ -536,6 +536,11 @@ session one of the follow's version, a row's week or session unchanged and every
 change moves the follow's version (`MutationSequence`). The starter's read is five tagged queries (`starter-follow`,
 `starter-sessions`, `starter-workouts`, `starter-pauses`, `starter-moves`) however many sessions are done; the read of a
 house session before it starts reuses the start's lookup, the pool's demos and words, last time and `SessionGuide`.
+On the web (CX11b1) the starter's calls (read, follow with a key made once a tap, stop, a session's read) are the lazy
+`features/training/starter-api.ts`, outside `ApiClient`, and a session's start is `OwnWorkoutApi.startFromHouseSession`;
+each write waits for `CsrfService.refresh()`. The shelf reads the starter beside its programs when it shows Start here,
+and the page before a session is the lazy `/training/house-sessions/:sessionId` (`features/training/house-session.*`).
+The first download was 482.64 kB before and 482.64 kB after.
 
 Closing an account (CLI-027, notes plan N9e) is Identity's route, record (`identity."AccountClosures"`) and port
 (`IAccountClosureService`), composed by `AccountClosureService` in Infrastructure, because it reaches every module that

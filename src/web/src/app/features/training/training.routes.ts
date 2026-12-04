@@ -123,5 +123,15 @@ export const trainingRoutes: Routes = [
     data: REDESIGNED,
     loadComponent: () => import('./house-programs').then((module) => module.HousePrograms),
   },
+  {
+    // A session of TB Gym's program before it starts (trainee fix plan CX11b1, TRN-038): its moves with their sets,
+    // reps and rest, and Start. The server answers 404 for anyone but its self-directed trainee. Training stays the
+    // lit place: only the shelf's own path lights Programs.
+    path: 'house-sessions/:sessionId',
+    canActivate: [clientGuard],
+    title: $localize`Session | TB Gym`,
+    data: REDESIGNED,
+    loadComponent: () => import('./house-session').then((module) => module.HouseSessionPage),
+  },
   { path: '', redirectTo: ownTrainingPage, pathMatch: 'full' },
 ];

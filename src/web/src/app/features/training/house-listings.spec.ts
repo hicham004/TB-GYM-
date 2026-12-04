@@ -223,13 +223,13 @@ describe('Programs trainees can start (notes plan N9c4)', () => {
     // The promise stands under the name.
     expect(first.querySelector('h3')!.nextElementSibling).toBe(promise);
     expect(textOf(first.querySelector('.facts'))).toBe(
-      '2 weeks · kg about 45 minutes New to the gym At a gym Loads rounded to 2.5 kg, nearest Started 2 times',
+      '2 weeks · kg about 45 minutes New to the gym At a gym Loads rounded to 2.5 kg, nearest Started 2 times Not started free yet',
     );
     expect(first.querySelector('[data-not-starting-here]')).toBeNull();
 
     const homeRow = rowOf(host, 'Home Starter');
     expect(textOf(homeRow.querySelector('[data-not-starting-here]'))).toBe(
-      'Not shown under Start here: its newest version works weights out from a max.',
+      'Its latest version works weights out from a max, so nobody can start it now. Publish a version with typed weights, or make another program the starter.',
     );
     expect(textOf(homeRow.querySelector('.facts'))).toContain('New to the gym At home');
     expect(homeRow.querySelector('[data-order], [data-promise]')).toBeNull();

@@ -61,6 +61,14 @@ import {
   type RefusalContext,
 } from './house-programs.models';
 import { ownTrainingClosedWords } from './own-workout.models';
+import { StarterApi } from './starter-api';
+import {
+  followRefusal,
+  starterFoot,
+  stopRefusal,
+  type Starter,
+  type StarterRefusal,
+} from './starter.models';
 import { IntentIdempotencyKey } from './training-assignment-state';
 
 type PageState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
@@ -82,7 +90,10 @@ interface MaxRead {
  * default 5). A run's later block whose block before stands in its way is one line. The server decides what may
  * start and refuses the rest (N9c3); this page says why in the house's words, and every day it shows comes from
  * the server. A trainee Max coaches, with no Pro pass, reads that their coach picks their program instead of
- * Pro's price (N9c5b), or, with no coach for now, that TB Gym will give them one (T3b).
+ * Pro's price (N9c5b), or, with no coach for now, that TB Gym will give them one (T3b). Since CX11b1 a start-here card
+ * is TB Gym's starter, free on any plan (TRN-038): no price line and no Start, but "Start today", the sessions done
+ * with the next one to open, "Run it again" once all are done, or the other start-here program followed; the follow
+ * and its stop are the server's, read from `GET /api/training/me/starter`.
  */
 @Component({
   selector: 'app-house-programs',
@@ -104,6 +115,7 @@ interface MaxRead {
 })
 export class HousePrograms extends GuardedSheets {
   private readonly api = inject(HouseProgramsApi);
+  private readonly starters = inject(StarterApi);
   private readonly housePlans = inject(HousePlansApi);
   private readonly self = inject(ClientSelfStore);
   /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
@@ -122,6 +134,7 @@ export class HousePrograms extends GuardedSheets {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly noticeLine = viewChild<ElementRef<HTMLElement>>('notice');
   private readonly maxesSheet = viewChild.required<TemplateRef<unknown>>('maxesSheet');
+  /** Start's question and Stop's, one kit dialog. */
   private readonly startDialog = viewChild.required<TemplateRef<unknown>>('startDialog');
   private readonly confirmTemplate = viewChild.required<TemplateRef<unknown>>('confirmTemplate');
   /** One key per Start pressed: a retry of the same press sends it again, so one program starts. */
@@ -144,6 +157,8 @@ export class HousePrograms extends GuardedSheets {
 
   protected readonly state = signal<PageState>('loading');
   protected readonly read = signal<HouseProgramsRead | null>(null);
+  /** The starter as the trainee follows it, read beside the programs when one starts here (CX11b1). */
+  protected readonly starter = signal<Starter | null>(null);
   /** What the house sells, read on Free alone; null when not read or the read failed. */
   private readonly plans = signal<HousePlans | null>(null);
   /**
@@ -158,11 +173,18 @@ export class HousePrograms extends GuardedSheets {
   /** The Start question is open: a second press opens no second one. */
   private confirming = false;
   protected readonly startProblem = signal<{ listingId: string; message: string } | null>(null);
+  /** The start-here program whose follow or stop is on its way (CX11b1). */
+  protected readonly following = signal<string | null>(null);
+  /** The Stop question is open: a second press opens no second one. */
+  private confirmingStop = false;
   /** Said above the list after a Start found it out of date, once the list was read again. */
   protected readonly notice = signal<string | null>(null);
-  protected readonly question = signal<{ title: string; message: string; confirm: string } | null>(
-    null,
-  );
+  protected readonly question = signal<{
+    title: string;
+    message: string;
+    confirm: string;
+    cancel: string;
+  } | null>(null);
   /** The program whose maxes the sheet types. */
   protected readonly editing = signal<HouseProgram | null>(null);
   protected readonly sheetBusy = signal(false);
@@ -223,6 +245,7 @@ export class HousePrograms extends GuardedSheets {
   protected readonly cards = computed(() => {
     const read = this.read();
     const context = this.context();
+    const starter = this.starter();
     if (!read || !context) return [];
     return read.programs.map((program) => ({
       program,
@@ -252,6 +275,8 @@ export class HousePrograms extends GuardedSheets {
       typing: this.typingButton(program, read),
       refusal: program.refusal === null ? null : refusalWords(program.refusal, program, context),
       lastStart: program.lastStartDay ? this.day(program.lastStartDay) : null,
+      // A start-here card's foot, from the starter's read (CX11b1); drawn on Start here's cards alone.
+      starter: program.startsHere && starter ? starterFoot(program, starter, this.locale) : null,
     }));
   });
 
@@ -275,6 +300,8 @@ export class HousePrograms extends GuardedSheets {
       this.loadedTenantId = null;
       this.closeSheets();
       this.read.set(null);
+      this.starter.set(null);
+      this.following.set(null);
       this.plans.set(null);
       this.coachedByTheHouse.set(null);
       this.waitingForCoach.set(false);
@@ -311,24 +338,35 @@ export class HousePrograms extends GuardedSheets {
       try {
         const read = await owner.wait(firstValueFrom(this.api.programs()));
         if (trainingClosed(read)) {
-          this.present(null, null, null, 'closed');
+          this.present(null, null, null, null, 'closed');
           return;
         }
         // Only a trainee of the house reads the coach's name (CX19c). It comes when it comes: the list never
         // waits for it, and a failed read names nobody.
         void this.houseCoach.read();
         // What the house sells, and whether Max coaches them, matter only with no pass: under one there
-        // is nothing to ask for. Both are read at once, so Free waits for no second round trip.
-        const [plans, max]: [HousePlans | null, MaxRead | null] =
-          read.pass === null
-            ? await Promise.all([this.readPlans(owner), this.readMax(owner)])
-            : [null, null];
-        this.present(read, max?.coached === true ? null : plans, max, 'ready');
+        // is nothing to ask for. The starter matters while a program starts here. All are read at once, so
+        // Free waits for no second round trip; a starter that cannot be read fails the page, whose Try again
+        // reads them all, since its cards would otherwise offer a start on a guess.
+        const [plans, max, starter]: [HousePlans | null, MaxRead | null, Starter | null] =
+          await Promise.all([
+            read.pass === null ? this.readPlans(owner) : Promise.resolve(null),
+            read.pass === null ? this.readMax(owner) : Promise.resolve(null),
+            read.programs.some((program) => program.startsHere)
+              ? owner.wait(firstValueFrom(this.starters.starter()))
+              : Promise.resolve(null),
+          ]);
+        if (starter !== null && !starter.isAllowed) {
+          this.present(null, null, null, null, 'closed');
+          return;
+        }
+        this.present(read, max?.coached === true ? null : plans, max, starter, 'ready');
       } catch (error) {
         if (!owner.current) return;
         const status = error instanceof HttpErrorResponse ? error.status : null;
         // A 404 is no failure: the programs are TB Gym's own trainees' alone, and this is not one.
         this.present(
+          null,
           null,
           null,
           null,
@@ -344,7 +382,7 @@ export class HousePrograms extends GuardedSheets {
     // Asked before the lane is taken: a second run in the lane would cancel the first.
     if (!read || this.confirming || this.starting() !== null) return;
     const words = startQuestion(program, read.today, this.locale);
-    this.question.set({ ...words, confirm: $localize`Start program` });
+    this.question.set({ ...words, confirm: $localize`Start program`, cancel: this.startCancel });
     this.confirming = true;
     const dialog = this.dialogs.open<boolean>(this.startDialog(), {
       title: words.title,
@@ -398,6 +436,96 @@ export class HousePrograms extends GuardedSheets {
     });
   }
 
+  /**
+   * "Start today" or "Run it again, a little heavier" on a start-here card (CX11b1): follows the version read from
+   * the house's day, free, then opens its first session's page. Nothing asks first: following starts no session.
+   */
+  protected async followStarter(program: HouseProgram): Promise<void> {
+    const read = this.read();
+    if (!read || this.following() !== null) return;
+    await this.scope.run('starter', async (owner) => {
+      this.following.set(program.listingId);
+      this.startProblem.set(null);
+      this.notice.set(null);
+      try {
+        // A follow straight after sign-in needs the token read after it (as Start does).
+        await owner.wait(this.csrf.refresh());
+        const starter = await owner.wait(
+          firstValueFrom(
+            this.starters.follow(program.listingId, program.templateVersionId, read.today),
+          ),
+        );
+        this.starter.set(starter);
+        if (starter.nextSessionId) {
+          await this.router.navigate(['/training/house-sessions', starter.nextSessionId], {
+            state: { from: 'programs' },
+          });
+        }
+      } catch (error) {
+        if (owner.current) await this.starterRefused(owner, program, followRefusal(error));
+      } finally {
+        if (owner.current) this.following.set(null);
+      }
+    });
+  }
+
+  /** "Stop {program}": asks in the kit's dialog, then ends the follow; its workouts stay in history. */
+  protected async stopStarter(program: HouseProgram): Promise<void> {
+    const follow = this.starter()?.follow;
+    if (!follow || follow.listingId !== program.listingId) return;
+    if (this.confirmingStop || this.following() !== null) return;
+    const title = $localize`Stop ${program.name}:program:?`;
+    this.question.set({
+      title,
+      message: $localize`Your workouts from it stay in your history. You can start it again from week 1 whenever you like.`,
+      confirm: $localize`Stop program`,
+      cancel: $localize`Keep going`,
+    });
+    this.confirmingStop = true;
+    const dialog = this.dialogs.open<boolean>(this.startDialog(), {
+      title,
+      closeLabel: $localize`Close`,
+    });
+    const answer = await firstValueFrom(dialog.closed);
+    this.confirmingStop = false;
+    if (answer !== true) return;
+
+    await this.scope.run('starter', async (owner) => {
+      this.following.set(program.listingId);
+      this.startProblem.set(null);
+      this.notice.set(null);
+      try {
+        await owner.wait(this.csrf.refresh());
+        const starter = await owner.wait(
+          firstValueFrom(this.starters.stop(follow.followId, follow.version)),
+        );
+        this.starter.set(starter);
+        this.toast.show($localize`${program.name}:program: stopped.`, { tone: 'success' });
+        this.keepFocus();
+      } catch (error) {
+        if (owner.current) await this.starterRefused(owner, program, stopRefusal(error));
+      } finally {
+        if (owner.current) this.following.set(null);
+      }
+    });
+  }
+
+  /** A follow or a stop refused: the server's words above the list read again, or under the card. */
+  private async starterRefused(
+    owner: TenantOperation,
+    program: HouseProgram,
+    refused: StarterRefusal,
+  ): Promise<void> {
+    if (refused.stale) {
+      this.notice.set(refused.message);
+      this.following.set(null);
+      await this.load(true);
+      if (owner.current) this.focusNotice();
+      return;
+    }
+    this.startProblem.set({ listingId: program.listingId, message: refused.message });
+  }
+
   protected typeMaxes(program: HouseProgram): void {
     this.editing.set(program);
     this.rereadOnClose = false;
@@ -434,9 +562,11 @@ export class HousePrograms extends GuardedSheets {
     read: HouseProgramsRead | null,
     plans: HousePlans | null,
     max: MaxRead | null,
+    starter: Starter | null,
     state: PageState,
   ): void {
     this.read.set(read);
+    this.starter.set(starter);
     this.plans.set(plans);
     this.coachedByTheHouse.set(max?.coached ?? null);
     this.waitingForCoach.set(max?.waiting === true);

@@ -1885,6 +1885,13 @@ guide; this follow's running or finished workout of it, or the try's while it is
 and the code a start would answer now, in the start's order (`starter_not_followed`, `starter_session_done`,
 `try_day_used`, `own_workout_in_progress`, `exercise_library_empty`, `own_workout_daily_limit`,
 `house_session_empty`). With Training closed it carries the reason alone, and it writes nothing.
+On screen (CX11b1): the staff's Start here box says trainees start the starter free on any plan, and its row counts
+"Started free {n} times"; on Free and Pro each start-here card of the shelf is the starter's, with no price and no
+Start: "Free" and "Start today" (a follow from the house's today, which opens the first session's page), then "{done}
+of {total} sessions done" with "Open {session}" or "Carry on" and "Stop {program}" (asked first), "Run it again, a
+little heavier" once finished, or "You follow {program}." beside another followed. The page before a session
+(`/training/house-sessions/:sessionId`) says what the read says and starts a session only through "Start {session}",
+after a fresh antiforgery token; every word comes from the server's reads.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

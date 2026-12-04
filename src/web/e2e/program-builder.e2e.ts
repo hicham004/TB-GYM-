@@ -1143,7 +1143,7 @@ test.describe('TB Gym’s own space: the programs its trainees can start', () =>
       // Done at a gym instead: the box's help is back and the offer goes.
       await sheet.getByRole('radio', { name: 'A gym', exact: true }).check();
       await expect(sheet.getByLabel(START_HERE)).toHaveAccessibleDescription(
-        'One a place, for people new to the gym, with weights picked by feel.',
+        'One a place, for people new to the gym, with weights picked by feel. Trainees start it free on any plan and do each session as a workout of their own, with its sets and reps shown as a guide.',
       );
       await sheet.getByRole('button', { name: 'Offer to trainees' }).click();
       await expect(sheet).toBeHidden();
@@ -1169,6 +1169,8 @@ test.describe('TB Gym’s own space: the programs its trainees can start', () =>
         'Your first 3 weeks in a gym, two days a week.',
       );
       await expect(row.locator('.facts')).toContainText('about 45 minutes New to the gym At a gym');
+      // The starter's free follows, counted on its row (CX11b1).
+      await expect(row.locator('[data-followed]')).toHaveText('Not started free yet');
       await expectNoHorizontalOverflow(page);
       await axe(page);
       await page.screenshot({

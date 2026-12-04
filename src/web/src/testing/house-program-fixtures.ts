@@ -1,4 +1,6 @@
 import type {
+  HouseSessionExerciseView,
+  HouseSessionView,
   HousePlanAskView,
   HousePlanOfferView,
   HousePlansView,
@@ -9,6 +11,9 @@ import type {
   HouseProgramStartedView,
   HouseProgramsView,
   HouseProgramView,
+  StarterFollowView,
+  StarterSessionView,
+  StarterView,
   StrengthMaxView,
 } from '../app/core/api/generated';
 
@@ -35,6 +40,7 @@ export const HOME_STARTER_LISTING = '00000000-0000-4000-8000-00000000d105';
 
 const SAMPLE_WEEK: HouseProgramSampleSessionView[] = [
   {
+    sessionId: '00000000-0000-4000-8000-000000005001',
     name: 'Day A',
     dayOffset: 0,
     exercises: [
@@ -57,6 +63,7 @@ const SAMPLE_WEEK: HouseProgramSampleSessionView[] = [
     ],
   },
   {
+    sessionId: '00000000-0000-4000-8000-000000005002',
     name: 'Day B',
     dayOffset: '3',
     exercises: [
@@ -161,6 +168,7 @@ export function powerbuilding(overrides: Partial<HouseProgramView> = {}): HouseP
  */
 export function starterProgram(overrides: Partial<HouseProgramView> = {}): HouseProgramView {
   const session = (name: string, dayOffset: number) => ({
+    sessionId: starterSessionId(1, name),
     name,
     dayOffset,
     exercises: [
@@ -364,6 +372,201 @@ export function housePlansView(overrides: Partial<HousePlansView> = {}): HousePl
     whishNumber: '+961 70 123456',
     plans: [proPlusOffer()],
     asks: [],
+    ...overrides,
+  };
+}
+
+// ---------- TB Gym's starter as its trainee follows it (TRN-038, trainee fix plan CX11b1) ----------
+
+/** Full Body Starter's session of a week by its letter: week 1's Day A is `…000005111`. */
+export function starterSessionId(week: number, name: string): string {
+  const letter = { 'Day A': 1, 'Day B': 2, 'Day C': 3 }[name] ?? 9;
+  return `00000000-0000-4000-8000-0000000051${week}${letter}`;
+}
+
+export const STARTER_FOLLOW_ID = '00000000-0000-4000-8000-00000000f011';
+export const HOME_FOLLOW_ID = '00000000-0000-4000-8000-00000000f012';
+export const RUNNING_WORKOUT_ID = '00000000-0000-4000-8000-00000000f021';
+
+/** A live follow of Full Body Starter from the house's day, at version 4. */
+export function starterFollowView(overrides: Partial<StarterFollowView> = {}): StarterFollowView {
+  return {
+    followId: STARTER_FOLLOW_ID,
+    version: 4,
+    listingId: STARTER_LISTING,
+    templateId: '00000000-0000-4000-8000-00000000e104',
+    templateVersionId: '00000000-0000-4000-8000-00000000f104',
+    programName: 'Full Body Starter',
+    startsOn: '2026-11-02',
+    endedAtUtc: null,
+    endReason: null,
+    ...overrides,
+  };
+}
+
+/**
+ * Full Body Starter's nine sessions (three weeks of Day A, Day B and Day C), the first `done` of them done on
+ * days before the house's, and the next one running when `running` is set.
+ */
+export function starterSessions(done: number, running = false): StarterSessionView[] {
+  const sessions: StarterSessionView[] = [];
+  for (let week = 1; week <= 3; week++) {
+    ['Day A', 'Day B', 'Day C'].forEach((name, position) => {
+      const index = sessions.length;
+      const isDone = index < done;
+      const isRunning = running && index === done;
+      sessions.push({
+        sessionId: starterSessionId(week, name),
+        weekNumber: week,
+        position,
+        name,
+        dayOffset: position * 2,
+        exerciseCount: 2,
+        state: isDone ? 'Done' : isRunning ? 'InProgress' : 'NotStarted',
+        workoutExecutionId: isDone
+          ? `00000000-0000-4000-8000-0000000052${String(index).padStart(2, '0')}`
+          : isRunning
+            ? RUNNING_WORKOUT_ID
+            : null,
+        doneOn: isDone ? `2026-11-${String(2 + index).padStart(2, '0')}` : null,
+        movedTo: null,
+      });
+    });
+  }
+  return sessions;
+}
+
+/** The starter's read with no live follow: the trainee follows no start-here program. */
+export function starterView(overrides: Partial<StarterView> = {}): StarterView {
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    today: HOUSE_TODAY,
+    follow: null,
+    sessions: [],
+    nextSessionId: null,
+    doneCount: 0,
+    sessionCount: 0,
+    isFinished: false,
+    finishedOn: null,
+    pausedWeeks: [],
+    ...overrides,
+  };
+}
+
+/** Full Body Starter followed, `done` of its nine sessions done (the next one running when told). */
+export function followedStarter(
+  done = 0,
+  options: { readonly running?: boolean; readonly follow?: Partial<StarterFollowView> } = {},
+): StarterView {
+  const sessions = starterSessions(done, options.running ?? false);
+  return starterView({
+    follow: starterFollowView(options.follow),
+    sessions,
+    nextSessionId: sessions[done]?.sessionId ?? null,
+    doneCount: done,
+    sessionCount: sessions.length,
+  });
+}
+
+/** Every session of Full Body Starter done, the last on Fri 13 Nov. */
+export function finishedStarter(overrides: Partial<StarterView> = {}): StarterView {
+  return {
+    ...followedStarter(9),
+    isFinished: true,
+    finishedOn: '2026-11-13',
+    ...overrides,
+  };
+}
+
+/** Home Starter followed instead, two of its sessions done: Full Body Starter's card names it. */
+export function followingHomeStarter(): StarterView {
+  return followedStarter(2, {
+    follow: {
+      followId: HOME_FOLLOW_ID,
+      listingId: HOME_STARTER_LISTING,
+      templateId: '00000000-0000-4000-8000-00000000e105',
+      templateVersionId: '00000000-0000-4000-8000-00000000f105',
+      programName: 'Home Starter',
+    },
+  });
+}
+
+// ---------- a session before it starts (CX11b1, on CX11a3's read) ----------
+
+export const GOBLET_ID = '00000000-0000-4000-8000-00000000c504';
+export const DB_ROW_ID = '00000000-0000-4000-8000-00000000c506';
+
+/** One move of a house session: 3 × 10–12 at RPE 8, rest 1:30, so "could lift about 14". */
+export function sessionMove(
+  overrides: Partial<HouseSessionExerciseView> = {},
+  guide: Partial<HouseSessionExerciseView['guide']> = {},
+): HouseSessionExerciseView {
+  return {
+    exerciseId: GOBLET_ID,
+    name: 'Goblet squat',
+    inUse: true,
+    mediaAssetIds: ['00000000-0000-4000-8000-00000000ad01'],
+    instructions: 'Hold the bell at your chest.\nSit between your heels.',
+    previousPerformance: null,
+    guide: {
+      programExerciseId: '00000000-0000-4000-8000-00000000ab01',
+      note: null,
+      workingSetCount: 3,
+      warmUpSetCount: 0,
+      repetitionsLow: 10,
+      repetitionsHigh: 12,
+      restSeconds: 90,
+      weight: null,
+      weightUnit: null,
+      couldLiftAbout: 14,
+      sets: [],
+      ...guide,
+    },
+    ...overrides,
+  };
+}
+
+/**
+ * Week 1's Day A of the followed Full Body Starter, read before it starts: a goblet squat with a warm-up set and a
+ * dumbbell row, both 3 × 10–12 with "could lift about 14", and a start that would go through.
+ */
+export function houseSessionView(overrides: Partial<HouseSessionView> = {}): HouseSessionView {
+  return {
+    isAllowed: true,
+    accessReason: 'Granted',
+    kind: 'Starter',
+    sessionId: starterSessionId(1, 'Day A'),
+    listingId: STARTER_LISTING,
+    programName: 'Full Body Starter',
+    weekNumber: 1,
+    name: 'Day A',
+    note: 'Easy does it: the first week teaches the moves.',
+    guideRule: 'SessionGuide',
+    guideVersion: 1,
+    exercises: [
+      sessionMove({}, { warmUpSetCount: 1, note: 'Sit back, chest up.' }),
+      sessionMove(
+        {
+          exerciseId: DB_ROW_ID,
+          name: 'Dumbbell row',
+          mediaAssetIds: [],
+          instructions: null,
+          previousPerformance: {
+            date: '2026-11-10',
+            bestLoad: '22.5',
+            unit: 'Kilogram',
+            repetitions: 10,
+            rpe: null,
+          },
+        },
+        { programExerciseId: '00000000-0000-4000-8000-00000000ab02' },
+      ),
+    ],
+    workout: null,
+    tried: false,
+    canStart: true,
+    refusal: null,
     ...overrides,
   };
 }

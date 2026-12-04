@@ -1,0 +1,152 @@
+@if (state() === 'gone') {
+  <!-- No such session of TB Gym's programs for this reader: the app's own not-found page. -->
+  <app-not-found />
+} @else {
+  <div class="session-page tb-theme">
+    <!-- Back to where it was opened from: the shelf, or Today. -->
+    @if (from === 'programs') {
+      <a class="back" routerLink="/training/house-programs" data-back>
+        <app-icon name="chevron-right" class="back-icon" />
+        <span i18n>Programs</span>
+      </a>
+    } @else {
+      <a class="back" routerLink="/" data-back>
+        <app-icon name="chevron-right" class="back-icon" />
+        <span i18n>Today</span>
+      </a>
+    }
+
+    @switch (state()) {
+      @case ('loading') {
+        <div class="panel pad" aria-busy="true">
+          <app-skeleton [label]="loadingLabel" [lines]="4" />
+        </div>
+      }
+      @case ('error') {
+        <div class="panel pad load-failed">
+          <p role="alert" i18n>This session couldn’t be loaded.</p>
+          <button appButton type="button" variant="outlined" size="touch" (click)="load()" i18n>
+            Try again
+          </button>
+        </div>
+      }
+      @case ('closed') {
+        <app-empty-state
+          class="panel"
+          [headingLevel]="1"
+          heading="Training is closed for now"
+          i18n-heading
+          [description]="closedWords()"
+          data-session-closed
+        />
+      }
+      @default {
+        @if (session(); as current) {
+          <header class="head">
+            <p class="kicker" dir="auto" data-kicker>{{ current.kicker }}</p>
+            <h1 tabindex="-1" dir="auto">{{ current.name }}</h1>
+            <p class="lede" data-lede>{{ current.lede }}</p>
+            @if (current.note; as note) {
+              <p class="session-note" dir="auto" data-session-note>{{ note }}</p>
+            }
+          </header>
+
+          <ol class="moves" role="list">
+            @for (move of current.moves; track move.key) {
+              <li class="move panel" [class.out]="!move.inUse" data-move>
+                <h2 dir="auto">{{ move.name }}</h2>
+                @if (!move.inUse) {
+                  <p class="muted" data-move-out i18n>
+                    Not in TB Gym’s exercise library now, so the workout leaves it out.
+                  </p>
+                } @else {
+                  <p class="sets" data-sets>{{ move.sets }}</p>
+                  @if (move.couldLift; as could) {
+                    <p data-could-lift>{{ could }}</p>
+                  }
+                  @if (move.note; as note) {
+                    <p class="move-note" dir="auto" data-move-note>{{ note }}</p>
+                  }
+                  @if (move.lastTime; as last) {
+                    <p class="previous" data-last-time>
+                      <span>{{ last.day }}</span
+                      ><strong>{{ last.line }}</strong>
+                    </p>
+                  }
+                  @if (move.mediaAssetIds.length > 0 || move.instructions) {
+                    <div class="tools">
+                      <app-exercise-demo
+                        touch
+                        [assetIds]="move.mediaAssetIds"
+                        [exerciseName]="move.name"
+                      />
+                      @if (move.instructions; as how) {
+                        <app-disclosure class="how" label="How to do it" i18n-label>
+                          <ng-template appDisclosureContent>
+                            <p class="how-text" dir="auto">{{ how }}</p>
+                          </ng-template>
+                        </app-disclosure>
+                      }
+                    </div>
+                  }
+                }
+              </li>
+            }
+          </ol>
+
+          <!-- The one filled action, or what stands in its way, said before a tap. -->
+          <div class="foot" data-session-foot>
+            @if (current.foot; as foot) {
+              @if (foot.line; as line) {
+                <p class="foot-line" data-foot-line>{{ line }}</p>
+              }
+              @if (foot.kind === 'start') {
+                <button
+                  appButton
+                  type="button"
+                  size="touch"
+                  class="main-action"
+                  [loading]="working()"
+                  (click)="start()"
+                  data-start-session
+                >
+                  <span i18n
+                    >Start <bdi dir="auto">{{ current.name }}</bdi></span
+                  >
+                </button>
+              } @else if (foot.carryOn) {
+                <a
+                  appButton
+                  size="touch"
+                  class="main-action"
+                  routerLink="/training/today"
+                  [queryParams]="foot.workoutId ? { sessionId: foot.workoutId } : null"
+                  data-carry-on
+                  i18n
+                  >Carry on</a
+                >
+              } @else if (foot.kind === 'follow-first') {
+                <a class="text-link" routerLink="/training/house-programs" data-to-programs i18n
+                  >Programs</a
+                >
+              } @else if (foot.workoutId; as workoutId) {
+                <a
+                  appButton
+                  variant="outlined"
+                  size="touch"
+                  [routerLink]="['/training/workouts', workoutId]"
+                  data-open-workout
+                  i18n
+                  >Open workout</a
+                >
+              }
+            }
+            @if (problem(); as said) {
+              <p class="problem" role="alert" data-start-problem>{{ said }}</p>
+            }
+          </div>
+        }
+      }
+    }
+  </div>
+}

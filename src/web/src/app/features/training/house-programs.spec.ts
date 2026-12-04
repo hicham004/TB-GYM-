@@ -15,6 +15,9 @@ import {
   BASE_1_LISTING,
   BASE_2_LISTING,
   BENCH_ID,
+  finishedStarter,
+  followedStarter,
+  followingHomeStarter,
   HOME_STARTER_LISTING,
   homeStarter,
   houseProgram,
@@ -29,8 +32,11 @@ import {
   runningBlock,
   secondBlock,
   SQUAT_ID,
+  STARTER_FOLLOW_ID,
   STARTER_LISTING,
   starterProgram,
+  starterSessionId,
+  starterView,
   startedView,
   typedMaxView,
   underPass,
@@ -44,6 +50,8 @@ import { HOUSE_COACH_PHOTO_SOURCE, type HouseCoachPhoto } from '../../core/house
 import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { HousePrograms } from './house-programs';
 import { HouseProgramsApi } from './house-programs-api';
+import { StarterApi } from './starter-api';
+import { toStarter, type Starter } from './starter.models';
 import {
   toHouseProgramStarted,
   toHousePrograms,
@@ -66,6 +74,10 @@ interface Answers {
   readonly houseCoach?: HouseCoach | null | 'fails';
   /** The photo the build carries, through its token: none unless told, never a real face. */
   readonly photo?: HouseCoachPhoto | null;
+  /** The starter's read (CX11b1): no follow unless told. */
+  readonly starter?: Answer<Starter>;
+  readonly follow?: (listingId: string, versionId: string, startsOn: string) => Observable<Starter>;
+  readonly stop?: (followId: string, version: number) => Observable<Starter>;
 }
 
 /** TB Gym's coach as the card names them (CX19c); made up. */
@@ -116,6 +128,22 @@ async function render(answers: Answers = {}) {
       return Promise.resolve();
     }),
   };
+  const starters = {
+    starter: vi.fn(answers.starter ?? (() => of(toStarter(starterView())))),
+    follow: vi.fn((listingId: string, versionId: string, startsOn: string) => {
+      calls.push('follow');
+      return (answers.follow ?? (() => of(toStarter(followedStarter(0)))))(
+        listingId,
+        versionId,
+        startsOn,
+      );
+    }),
+    stop: vi.fn((followId: string, version: number) => {
+      calls.push('stop');
+      return (answers.stop ?? (() => of(toStarter(starterView()))))(followId, version);
+    }),
+    session: vi.fn(),
+  };
   const toast = { show: vi.fn() };
   const coachCard = signal<HouseCoach | null>(null);
   const houseCoach = {
@@ -136,6 +164,7 @@ async function render(answers: Answers = {}) {
     providers: [
       provideRouter([]),
       { provide: HouseProgramsApi, useValue: api },
+      { provide: StarterApi, useValue: starters },
       { provide: HousePlansApi, useValue: housePlans },
       { provide: ApiClient, useValue: profiles },
       { provide: CsrfService, useValue: csrf },
@@ -156,6 +185,7 @@ async function render(answers: Answers = {}) {
     housePlans,
     profiles,
     houseCoach,
+    starters,
     csrf,
     calls,
     toast,
@@ -256,9 +286,9 @@ describe('HousePrograms', () => {
   });
 
   describe('on Free', () => {
-    /** Every card's foot, in the order of the cards. */
+    /** Every card's foot, in the order of the cards; the starter's is no price (CX11b1). */
     const feet = (host: HTMLElement) =>
-      [...host.querySelectorAll('[data-program]')].map((item) =>
+      [...host.querySelectorAll('[data-program]:not([data-starts-here])')].map((item) =>
         textOf(item.querySelector('[data-price-line]')),
       );
 
@@ -270,7 +300,6 @@ describe('HousePrograms', () => {
       expect(feet(host)).toEqual([
         'With Pro · USD 47.50 for 4 weeks',
         'With Pro · USD 47.50 for 4 weeks',
-        'With Pro · USD 47.50 for 4 weeks',
       ]);
       const getPro = card(host, BASE_1_LISTING).querySelector<HTMLAnchorElement>('[data-get-pro]')!;
       expect(textOf(getPro)).toBe('Get Pro');
@@ -278,8 +307,10 @@ describe('HousePrograms', () => {
       // Its name starts with the words seen, for voice control, and says the program (WCAG 2.5.3).
       expect(getPro.getAttribute('aria-label')).toBe('Get Pro, to start Strength Base 1');
       expect(
-        card(host, STARTER_LISTING).querySelector('[data-get-pro]')!.getAttribute('aria-label'),
-      ).toBe('Get Pro, to start Full Body Starter');
+        card(host, POWER_LISTING).querySelector('[data-get-pro]')!.getAttribute('aria-label'),
+      ).toBe('Get Pro, to start Powerbuilding 6');
+      // The starter is free (CX11b1): no Get Pro on its card.
+      expect(card(host, STARTER_LISTING).querySelector('[data-get-pro]')).toBeNull();
       // Free's shelf has no filled button: Get Pro is a text link.
       expect(getPro.classList.contains('text-link')).toBe(true);
       expect(
@@ -411,12 +442,22 @@ describe('HousePrograms', () => {
       ).toEqual([BASE_1_LISTING, BASE_2_LISTING, POWER_LISTING]);
       expect(card(host, BASE_1_LISTING).classList.contains('hero')).toBe(false);
       expect(textOf(card(host, BASE_1_LISTING).querySelector('h2'))).toBe('Strength Base 1');
-      // Free keeps no filled button: the hero's foot is Pro's price and Get Pro, as every card's.
-      expect(textOf(heroes[0].querySelector('[data-price-line]'))).toBe(
+      // The starter is free (CX11b1): its foot is "Free" and "Start today" in the hero's accent, no price, no
+      // Start; the other cards keep Pro's price and Get Pro, and no filled button.
+      for (const hero of heroes) {
+        expect(
+          hero.querySelector('[data-price-line], [data-get-pro], [data-start-program]'),
+        ).toBeNull();
+        expect(textOf(hero.querySelector('[data-free]'))).toBe('Free');
+        expect(hero.querySelector('[data-follow-starter]')?.classList).toContain(
+          'tb-button--accent',
+        );
+      }
+      expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-price-line]'))).toBe(
         'With Pro · USD 47.50 for 4 weeks',
       );
-      expect(heroes[0].querySelector('[data-get-pro]')?.classList.contains('text-link')).toBe(true);
-      expect(host.querySelector('.tb-button--filled, .tb-button--accent')).toBeNull();
+      expect(host.querySelectorAll('.tb-button--accent')).toHaveLength(2);
+      expect(host.querySelector('.tb-button--filled')).toBeNull();
     });
 
     it('writes a card top to bottom: the name, the promise, the facts, whom it’s for with no level, what it needs (CX19b)', async () => {
@@ -511,7 +552,6 @@ describe('HousePrograms', () => {
       expect(feet(host)).toEqual([
         'With Pro · USD 47.50 for 4 weeks',
         'With Pro · USD 47.50 for 4 weeks',
-        'With Pro · USD 47.50 for 4 weeks',
       ]);
       expect(host.querySelector('[data-get-pro], [data-ask-pro]')).toBeNull();
     });
@@ -534,11 +574,7 @@ describe('HousePrograms', () => {
         housePlansView({ plans: [proPlusOffer({ tier: 'Max', name: 'Max' })] }),
       ]) {
         const { host } = await render({ plans: () => of(toHousePlans(view)) });
-        expect(feet(host)).toEqual([
-          'With Pro · not on sale yet',
-          'With Pro · not on sale yet',
-          'With Pro · not on sale yet',
-        ]);
+        expect(feet(host)).toEqual(['With Pro · not on sale yet', 'With Pro · not on sale yet']);
         expect(host.querySelector('[data-get-pro]')).toBeNull();
         TestBed.resetTestingModule();
       }
@@ -575,7 +611,7 @@ describe('HousePrograms', () => {
       const { host } = await render({ plans: refuse(404) });
 
       expect(host.querySelector('[data-pass]')).toBeNull();
-      expect(feet(host)).toEqual(['With Pro', 'With Pro', 'With Pro']);
+      expect(feet(host)).toEqual(['With Pro', 'With Pro']);
       expect(host.querySelector('[data-get-pro]')).toBeNull();
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
     });
@@ -690,7 +726,7 @@ describe('HousePrograms', () => {
       expect(housePlans.plans).not.toHaveBeenCalled();
     });
 
-    it('draws Start here under a running Pro pass on Max, with Start in the hero’s accent (CX19b)', async () => {
+    it('draws Start here under a running Pro pass on Max, the starter free with Start today in the hero’s accent (CX11b1)', async () => {
       const { host } = await render({
         self: onMax(),
         programs: read(
@@ -704,7 +740,9 @@ describe('HousePrograms', () => {
       });
 
       expect(textOf(host.querySelector('[data-start-here] h2'))).toBe('Start here.');
-      const start = card(host, STARTER_LISTING).querySelector('[data-start-program]')!;
+      const starter = card(host, STARTER_LISTING);
+      expect(starter.querySelector('[data-start-program]')).toBeNull();
+      const start = starter.querySelector('[data-follow-starter]')!;
       expect(start.classList.contains('tb-button--accent')).toBe(true);
     });
 
@@ -825,7 +863,7 @@ describe('HousePrograms', () => {
       expect(profiles.getSelfProfile).not.toHaveBeenCalled();
     });
 
-    it('stands the starter under “Start here.” with its Start in the hero’s accent, the others filled (CX19b)', async () => {
+    it('stands the starter under “Start here.”, free with Start today in the hero’s accent, the others’ Start filled (CX11b1)', async () => {
       const typed = programMax({ value: 140, from: 'Typed', on: '2026-11-12' });
       const { host, api, fixture } = await render({
         programs: read(
@@ -842,12 +880,13 @@ describe('HousePrograms', () => {
       expect(textOf(section.querySelector('h2'))).toBe('Start here.');
       const hero = card(host, STARTER_LISTING);
       expect(section.contains(hero)).toBe(true);
-      const start = hero.querySelector<HTMLButtonElement>('[data-start-program]')!;
-      expect(textOf(start)).toBe('Start Full Body Starter');
+      // The starter is followed, never started as a program under the plan: no Start, no last day.
+      expect(
+        hero.querySelector('[data-start-program], [data-last-start], [data-price-line]'),
+      ).toBeNull();
+      const start = hero.querySelector<HTMLButtonElement>('[data-follow-starter]')!;
+      expect(textOf(start)).toBe('Start Full Body Starter today');
       expect(start.classList.contains('tb-button--accent')).toBe(true);
-      expect(textOf(hero.querySelector('[data-last-start]'))).toBe(
-        'Last day to start it under this plan: Sat 21 Nov',
-      );
       const other = card(host, BASE_1_LISTING).querySelector('[data-start-program]')!;
       expect(other.classList.contains('tb-button--filled')).toBe(true);
       expect(host.querySelectorAll('.tb-button--accent')).toHaveLength(1);
@@ -855,12 +894,6 @@ describe('HousePrograms', () => {
       await toggleFold(fixture, hero, 'Week 1');
       expect(hero.querySelectorAll('.sessions h4')).toHaveLength(3);
       expect(hero.querySelector('.sessions h3')).toBeNull();
-
-      start.click();
-      await settle(fixture);
-      expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Start Full Body Starter?');
-      press(dialog()!, 'Not now');
-      await settle(fixture);
       expect(api.start).not.toHaveBeenCalled();
     });
 
@@ -1542,6 +1575,276 @@ describe('HousePrograms', () => {
       const { host } = await render({ programs: read(housePrograms()) });
 
       expect(host.querySelector('[data-type-maxes]')).toBeNull();
+    });
+  });
+
+  describe('TB Gym’s starter (the trainee fix plan’s CX11b1)', () => {
+    /** The shelf on Free with both start-here programs, a gym's and a home's. */
+    const bothStarters = read(
+      housePrograms({ programs: [starterProgram(), homeStarter(), houseProgram()] }),
+    );
+    const starterRead = (view: ReturnType<typeof starterView>) => () => of(toStarter(view));
+    const foot = (host: HTMLElement, listingId: string) =>
+      card(host, listingId).querySelector<HTMLElement>('[data-starter]')!;
+
+    it('reads the starter beside the programs, and offers each start-here program free with Start today', async () => {
+      const { host, starters } = await render({ programs: bothStarters });
+
+      expect(starters.starter).toHaveBeenCalledTimes(1);
+      for (const listingId of [STARTER_LISTING, HOME_STARTER_LISTING]) {
+        const shown = foot(host, listingId);
+        expect(shown.getAttribute('data-starter')).toBe('start');
+        expect(textOf(shown.querySelector('[data-free]'))).toBe('Free');
+        // One filled action a card, in the hero's accent; no price line and no Start.
+        expect(shown.querySelectorAll('.tb-button--accent')).toHaveLength(1);
+        expect(
+          card(host, listingId).querySelector('[data-price-line], [data-start-program]'),
+        ).toBeNull();
+      }
+      const start = foot(host, STARTER_LISTING).querySelector('[data-follow-starter]')!;
+      // "Start today" on screen; the program's name for a screen reader.
+      expect(textOf(start)).toBe('Start Full Body Starter today');
+      expect(start.querySelector('.tb-visually-hidden')).not.toBeNull();
+    });
+
+    it('reads no starter while no program starts here', async () => {
+      const { starters, host } = await render({
+        programs: read(housePrograms({ programs: [houseProgram(), powerbuilding()] })),
+      });
+
+      expect(starters.starter).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-starter]')).toBeNull();
+    });
+
+    it('follows from the house’s day after a fresh antiforgery token, then opens the first session’s page', async () => {
+      const { host, starters, calls, navigate, settle } = await render({ programs: bothStarters });
+
+      press(foot(host, STARTER_LISTING), 'Start Full Body Starter today');
+      await settle();
+      await settle();
+
+      expect(calls).toEqual(['csrf', 'follow']);
+      expect(starters.follow).toHaveBeenCalledWith(
+        STARTER_LISTING,
+        starterProgram().templateVersionId,
+        '2026-11-14',
+      );
+      expect(navigate).toHaveBeenCalledWith(
+        ['/training/house-sessions', starterSessionId(1, 'Day A')],
+        { state: { from: 'programs' } },
+      );
+    });
+
+    it('shows a follow: the sessions done, Open for the next one, and Stop in a text button', async () => {
+      const { host } = await render({
+        programs: bothStarters,
+        starter: starterRead(followedStarter(2)),
+      });
+
+      const shown = foot(host, STARTER_LISTING);
+      expect(shown.getAttribute('data-starter')).toBe('following');
+      expect(textOf(shown.querySelector('[data-starter-line]'))).toBe('2 of 9 sessions done');
+      const open = shown.querySelector<HTMLAnchorElement>('[data-open-session]')!;
+      expect(textOf(open)).toBe('Open Day C');
+      expect(open.getAttribute('href')).toBe(
+        `/training/house-sessions/${starterSessionId(1, 'Day C')}`,
+      );
+      expect(open.classList).toContain('tb-button--accent');
+      const stop = shown.querySelector('[data-stop-starter]')!;
+      expect(textOf(stop)).toBe('Stop Full Body Starter');
+      expect(stop.classList).toContain('tb-button--text');
+      expect(shown.querySelector('[data-free], [data-follow-starter]')).toBeNull();
+      // The home starter's card says which program is followed, with no button.
+      const other = foot(host, HOME_STARTER_LISTING);
+      expect(other.getAttribute('data-starter')).toBe('elsewhere');
+      expect(textOf(other)).toBe('You follow Full Body Starter.');
+      expect(other.querySelector('button, a')).toBeNull();
+    });
+
+    it('names a later week’s session by its week, and says Carry on while its workout runs', async () => {
+      const later = await render({
+        programs: bothStarters,
+        starter: starterRead(followedStarter(3)),
+      });
+      expect(textOf(foot(later.host, STARTER_LISTING).querySelector('[data-open-session]'))).toBe(
+        'Open Day A of week 2',
+      );
+      TestBed.resetTestingModule();
+
+      const running = await render({
+        programs: bothStarters,
+        starter: starterRead(followedStarter(3, { running: true })),
+      });
+      const shown = foot(running.host, STARTER_LISTING);
+      const carryOn = shown.querySelector<HTMLAnchorElement>('[data-starter-carry-on]')!;
+      expect(textOf(carryOn)).toBe('Carry on');
+      expect(carryOn.getAttribute('href')).toBe(
+        '/training/today?sessionId=00000000-0000-4000-8000-00000000f021',
+      );
+      expect(shown.querySelector('[data-open-session]')).toBeNull();
+      expect(shown.querySelectorAll('.tb-button--accent')).toHaveLength(1);
+    });
+
+    it('asks before Stop, keeps going on Keep going, and stops on Stop program with a toast', async () => {
+      const { host, starters, calls, toast, settle } = await render({
+        programs: bothStarters,
+        starter: starterRead(followedStarter(2)),
+      });
+
+      press(foot(host, STARTER_LISTING), 'Stop Full Body Starter');
+      await settle();
+      expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Stop Full Body Starter?');
+      expect(textOf(dialog())).toContain(
+        'Your workouts from it stay in your history. You can start it again from week 1 whenever you like.',
+      );
+      press(dialog()!, 'Keep going');
+      await settle();
+      expect(starters.stop).not.toHaveBeenCalled();
+
+      press(foot(host, STARTER_LISTING), 'Stop Full Body Starter');
+      await settle();
+      press(dialog()!, 'Stop program');
+      await settle();
+      await settle();
+
+      expect(calls).toEqual(['csrf', 'stop']);
+      expect(starters.stop).toHaveBeenCalledWith(STARTER_FOLLOW_ID, 4);
+      expect(toast.show).toHaveBeenCalledWith('Full Body Starter stopped.', { tone: 'success' });
+      expect(foot(host, STARTER_LISTING).getAttribute('data-starter')).toBe('start');
+      expect(foot(host, HOME_STARTER_LISTING).getAttribute('data-starter')).toBe('start');
+    });
+
+    it('offers a finished starter again, a little heavier, as a new follow from today', async () => {
+      const { host, starters, calls, settle } = await render({
+        programs: bothStarters,
+        starter: starterRead(finishedStarter()),
+      });
+
+      const shown = foot(host, STARTER_LISTING);
+      expect(shown.getAttribute('data-starter')).toBe('finished');
+      expect(textOf(shown.querySelector('[data-starter-line]'))).toBe(
+        'All 9 sessions done on Fri 13 Nov.',
+      );
+      expect(shown.querySelector('[data-stop-starter]')).toBeNull();
+      // A finished follow holds nobody back: the home starter's card offers its own start.
+      expect(foot(host, HOME_STARTER_LISTING).getAttribute('data-starter')).toBe('start');
+
+      press(shown, 'Run it again, a little heavier');
+      await settle();
+      await settle();
+      expect(calls).toEqual(['csrf', 'follow']);
+      expect(starters.follow).toHaveBeenCalledWith(
+        STARTER_LISTING,
+        starterProgram().templateVersionId,
+        '2026-11-14',
+      );
+    });
+
+    it('says the other start-here program followed, and offers it again once that one is finished', async () => {
+      const { host } = await render({
+        programs: bothStarters,
+        starter: starterRead(followingHomeStarter()),
+      });
+
+      expect(textOf(foot(host, STARTER_LISTING))).toBe('You follow Home Starter.');
+      expect(foot(host, HOME_STARTER_LISTING).getAttribute('data-starter')).toBe('following');
+      TestBed.resetTestingModule();
+
+      const finished = await render({
+        programs: bothStarters,
+        starter: starterRead({
+          ...followingHomeStarter(),
+          isFinished: true,
+          finishedOn: '2026-11-13',
+        }),
+      });
+      expect(foot(finished.host, STARTER_LISTING).getAttribute('data-starter')).toBe('start');
+      expect(foot(finished.host, HOME_STARTER_LISTING).getAttribute('data-starter')).toBe(
+        'finished',
+      );
+    });
+
+    it('says the server’s words above the list read again when the follow is refused as already followed', async () => {
+      const starter = vi
+        .fn<Answer<Starter>>()
+        .mockReturnValueOnce(of(toStarter(starterView())))
+        .mockReturnValue(of(toStarter(followingHomeStarter())));
+      const { host, api, starters, navigate, settle } = await render({
+        programs: bothStarters,
+        starter,
+        follow: () =>
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 409,
+                error: {
+                  code: 'starter_followed',
+                  message:
+                    'You’ve started Home Starter already. Carry on with it, or stop it to start again from week 1.',
+                },
+              }),
+          ),
+      });
+
+      press(foot(host, STARTER_LISTING), 'Start Full Body Starter today');
+      await settle();
+      await settle();
+      await settle();
+
+      expect(api.programs).toHaveBeenCalledTimes(2);
+      expect(starters.starter).toHaveBeenCalledTimes(2);
+      const notice = host.querySelector<HTMLElement>('[data-notice]')!;
+      expect(textOf(notice)).toBe(
+        'You’ve started Home Starter already. Carry on with it, or stop it to start again from week 1.',
+      );
+      expect(document.activeElement).toBe(notice);
+      expect(textOf(foot(host, STARTER_LISTING))).toBe('You follow Home Starter.');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('says a lost connection under the card, and a retry follows again', async () => {
+      const follow = vi
+        .fn()
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+        .mockReturnValue(of(toStarter(followedStarter(0))));
+      const { host, api, settle } = await render({ programs: bothStarters, follow });
+
+      press(foot(host, STARTER_LISTING), 'Start Full Body Starter today');
+      await settle();
+      await settle();
+      expect(
+        textOf(foot(host, STARTER_LISTING).querySelector('[data-start-problem][role="alert"]')),
+      ).toBe('Couldn’t start it. Check your connection and try again.');
+      expect(api.programs).toHaveBeenCalledTimes(1);
+
+      press(foot(host, STARTER_LISTING), 'Start Full Body Starter today');
+      await settle();
+      await settle();
+      expect(follow).toHaveBeenCalledTimes(2);
+    });
+
+    it('fails the page when the starter can’t be read, and Try again reads both', async () => {
+      const starter = vi
+        .fn<Answer<Starter>>()
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
+        .mockReturnValue(of(toStarter(starterView())));
+      const { host, api, settle } = await render({ programs: bothStarters, starter });
+
+      expect(textOf(host.querySelector('[role="alert"]'))).toBe(
+        'TB Gym’s programs couldn’t be loaded.',
+      );
+      expect(host.querySelector('[data-program]')).toBeNull();
+      press(host, 'Try again');
+      await settle();
+      expect(api.programs).toHaveBeenCalledTimes(2);
+      expect(foot(host, STARTER_LISTING).getAttribute('data-starter')).toBe('start');
+    });
+
+    it('draws no starter on Max, whose coach picks the program', async () => {
+      const onMax = () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true }));
+      const { host } = await render({ self: onMax, programs: bothStarters });
+
+      expect(host.querySelector('[data-start-here], [data-starter]')).toBeNull();
     });
   });
 

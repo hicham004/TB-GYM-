@@ -197,6 +197,14 @@ h1 {
 .program.hero .tb-button:focus-visible {
   outline-color: var(--tb-on-brand);
 }
+// The starter's Stop (CX11b1): the text look's ink is the accent, which the hero's gradient would hide.
+.program.hero .tb-button--text,
+.program.hero .tb-button--text:hover:not(:disabled, [aria-disabled='true']) {
+  color: var(--tb-on-brand);
+}
+.program.hero .tb-button--text:is(:hover, :active):not(:disabled, [aria-disabled='true']) {
+  background-color: color-mix(in srgb, var(--tb-on-brand) 12%, transparent);
+}
 // A run's later block, under the block before it: a line in the card's own margin, never a card.
 .later {
   padding-inline: 1.25rem;
@@ -246,6 +254,13 @@ h1 {
   color: var(--tb-ink);
 }
 .price-line {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+// TB Gym's starter on its hero card (CX11b1): "Free" and the counts in the brand's own ink, the action in the accent.
+.free,
+.starter-line {
+  color: var(--tb-on-brand);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }

@@ -1720,6 +1720,20 @@ export type CoachWorkoutDetailResult = {
   liftStandings?: null | Array<LiftStandingView>;
 };
 
+export type CoachWorkoutKind = 'Starter' | 'Try';
+
+export type CoachWorkoutSourceView = {
+  kind: CoachWorkoutKind;
+  sessionId: string;
+  sessionName: string;
+  sessionNote: null | string;
+  programName: string;
+  weekNumber: number | string;
+  followId: null | string;
+  guideRule: string;
+  guideVersion: number | string;
+};
+
 export type CommercialNotificationKind =
   | 'PaymentRequired'
   | 'EnrollmentActivated'
@@ -2516,6 +2530,13 @@ export type FinishedProgramsVisibilityView = {
   version: number | string;
 };
 
+export type FollowStarterRequest = {
+  listingId: string;
+  templateVersionId: string;
+  startsOn: string;
+  idempotencyKey: string;
+};
+
 export type FoodItemPage = {
   total: number | string;
   skip: number | string;
@@ -2791,6 +2812,7 @@ export type HouseProgramListingView = {
   loadRoundingMode: TrainingLoadRoundingMode;
   isOffered: boolean;
   timesStarted: number | string;
+  timesFollowed: number | string;
   version: number | string;
 };
 
@@ -2831,6 +2853,7 @@ export type HouseProgramSampleExerciseView = {
 };
 
 export type HouseProgramSampleSessionView = {
+  sessionId: string;
   name: string;
   dayOffset: number | string;
   exercises: Array<HouseProgramSampleExerciseView>;
@@ -2875,6 +2898,41 @@ export type HouseProgramView = {
   opensOn: null | string;
   lastStartDay: null | string;
   timesStarted: number | string;
+};
+
+export type HouseSessionExerciseView = {
+  exerciseId: string;
+  name: string;
+  inUse: boolean;
+  mediaAssetIds: Array<string>;
+  instructions: null | string;
+  previousPerformance: null | PreviousExercisePerformanceView;
+  guide: SessionGuideExerciseView;
+};
+
+export type HouseSessionView = {
+  isAllowed: boolean;
+  accessReason: string;
+  kind: null | CoachWorkoutKind;
+  sessionId: null | string;
+  listingId: null | string;
+  programName: null | string;
+  weekNumber: null | number | string;
+  name: null | string;
+  note: null | string;
+  guideRule: null | string;
+  guideVersion: null | number | string;
+  exercises: Array<HouseSessionExerciseView>;
+  workout: null | HouseSessionWorkoutView;
+  tried: boolean;
+  canStart: boolean;
+  refusal: null | string;
+};
+
+export type HouseSessionWorkoutView = {
+  workoutExecutionId: string;
+  status: WorkoutExecutionStatus;
+  startedOn: string;
 };
 
 export type HouseSetting =
@@ -3464,6 +3522,16 @@ export type MovementPattern =
   | 'Mobility'
   | 'Other';
 
+export type MoveStarterSessionRequest = {
+  movedTo: string;
+  version: number | string;
+};
+
+export type MoveStarterStartRequest = {
+  startsOn: string;
+  version: number | string;
+};
+
 export type MuscleGroup =
   | 'Chest'
   | 'Back'
@@ -3754,6 +3822,7 @@ export type OwnWorkoutExerciseView = {
   previousPerformance: null | PreviousExercisePerformanceView;
   sets: Array<OwnWorkoutSetView>;
   instructions?: null | string;
+  guide?: null | SessionGuideExerciseView;
 };
 
 export type OwnWorkoutSetView = {
@@ -3780,6 +3849,7 @@ export type OwnWorkoutView = {
   exercises: Array<OwnWorkoutExerciseView>;
   notes: Array<WorkoutNoteView>;
   sourceRoutineId?: null | string;
+  source?: null | CoachWorkoutSourceView;
 };
 
 export type PaymentInstructionsView = {
@@ -4798,6 +4868,34 @@ export type SessionEntryView = {
   isVoided: boolean;
 };
 
+export type SessionGuideExerciseView = {
+  programExerciseId: string;
+  note: null | string;
+  workingSetCount: number | string;
+  warmUpSetCount: number | string;
+  repetitionsLow: null | number | string;
+  repetitionsHigh: null | number | string;
+  restSeconds: null | number | string;
+  weight: null | number | string;
+  weightUnit: null | TrainingLoadUnit;
+  couldLiftAbout: null | number | string;
+  sets: Array<SessionGuideSetView>;
+};
+
+export type SessionGuideSetView = {
+  position: number | string;
+  isWarmUp: boolean;
+  repetitionsMinimum: null | number | string;
+  repetitionsMaximum: null | number | string;
+  weight: null | number | string;
+  weightUnit: null | TrainingLoadUnit;
+  rpe: null | number | string;
+  repsLeft: null | number | string;
+  restSeconds: null | number | string;
+  tempo: null | string;
+  note: null | string;
+};
+
 export type SessionOutcome = 'Held' | 'Charged';
 
 export type SessionPackView = {
@@ -4916,6 +5014,53 @@ export type SetWeightRequest = {
   weight: number | string;
 };
 
+export type StarterDayChangeRequest = {
+  version: number | string;
+};
+
+export type StarterFollowEndReason = 'Stopped' | 'FollowedAgain';
+
+export type StarterFollowView = {
+  followId: string;
+  version: number | string;
+  listingId: string;
+  templateId: string;
+  templateVersionId: string;
+  programName: string;
+  startsOn: string;
+  endedAtUtc: null | string;
+  endReason: null | StarterFollowEndReason;
+};
+
+export type StarterSessionState = 'NotStarted' | 'InProgress' | 'Done';
+
+export type StarterSessionView = {
+  sessionId: string;
+  weekNumber: number | string;
+  position: number | string;
+  name: string;
+  dayOffset: number | string;
+  exerciseCount: number | string;
+  state: StarterSessionState;
+  workoutExecutionId: null | string;
+  doneOn: null | string;
+  movedTo: null | string;
+};
+
+export type StarterView = {
+  isAllowed: boolean;
+  accessReason: string;
+  today: string;
+  follow: null | StarterFollowView;
+  sessions: Array<StarterSessionView>;
+  nextSessionId: null | string;
+  doneCount: number | string;
+  sessionCount: number | string;
+  isFinished: boolean;
+  finishedOn: null | string;
+  pausedWeeks: Array<string>;
+};
+
 export type StartHouseProgramRequest = {
   templateVersionId: string;
   idempotencyKey: string;
@@ -4950,9 +5095,14 @@ export type StartingWeightView = {
 export type StartOwnWorkoutRequest = {
   fromWorkoutId?: null | string;
   fromRoutineId?: null | string;
+  fromHouseSessionId?: null | string;
 };
 
 export type StepsBand = 'Sedentary' | 'LowActive' | 'SomewhatActive' | 'Active' | 'HighlyActive';
+
+export type StopStarterFollowRequest = {
+  version: number | string;
+};
 
 export type StrengthMaxFromEstimateView = {
   estimateId: string;
@@ -10506,6 +10656,325 @@ export type StartMyHouseProgramResponses = {
 
 export type StartMyHouseProgramResponse =
   StartMyHouseProgramResponses[keyof StartMyHouseProgramResponses];
+
+export type GetMyStarterData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/training/me/starter';
+};
+
+export type GetMyStarterErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyStarterResponses = {
+  /**
+   * OK
+   */
+  200: StarterView;
+};
+
+export type GetMyStarterResponse = GetMyStarterResponses[keyof GetMyStarterResponses];
+
+export type FollowMyStarterData = {
+  body: FollowStarterRequest;
+  path?: never;
+  query?: never;
+  url: '/api/training/me/starter';
+};
+
+export type FollowMyStarterErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type FollowMyStarterError = FollowMyStarterErrors[keyof FollowMyStarterErrors];
+
+export type FollowMyStarterResponses = {
+  /**
+   * OK
+   */
+  200: StarterView;
+};
+
+export type FollowMyStarterResponse = FollowMyStarterResponses[keyof FollowMyStarterResponses];
+
+export type StopMyStarterData = {
+  body: StopStarterFollowRequest;
+  path: {
+    followId: string;
+  };
+  query?: never;
+  url: '/api/training/me/starter/{followId}/stop';
+};
+
+export type StopMyStarterErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type StopMyStarterError = StopMyStarterErrors[keyof StopMyStarterErrors];
+
+export type StopMyStarterResponses = {
+  /**
+   * OK
+   */
+  200: StarterView;
+};
+
+export type StopMyStarterResponse = StopMyStarterResponses[keyof StopMyStarterResponses];
+
+export type MoveMyStarterStartData = {
+  body: MoveStarterStartRequest;
+  path: {
+    followId: string;
+  };
+  query?: never;
+  url: '/api/training/me/starter/{followId}/starts-on';
+};
+
+export type MoveMyStarterStartErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type MoveMyStarterStartError = MoveMyStarterStartErrors[keyof MoveMyStarterStartErrors];
+
+export type MoveMyStarterStartResponses = {
+  /**
+   * OK
+   */
+  200: StarterView;
+};
+
+export type MoveMyStarterStartResponse =
+  MoveMyStarterStartResponses[keyof MoveMyStarterStartResponses];
+
+export type ResumeMyStarterWeekData = {
+  body: StarterDayChangeRequest;
+  path: {
+    followId: string;
+    weekOf: string;
+  };
+  query?: never;
+  url: '/api/training/me/starter/{followId}/pauses/{weekOf}';
+};
+
+export type ResumeMyStarterWeekErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type ResumeMyStarterWeekError = ResumeMyStarterWeekErrors[keyof ResumeMyStarterWeekErrors];
+
+export type ResumeMyStarterWeekResponses = {
+  /**
+   * OK
+   */
+  200: StarterView;
+};
+
+export type ResumeMyStarterWeekResponse =
+  ResumeMyStarterWeekResponses[keyof ResumeMyStarterWeekResponses];
+
+export type PauseMyStarterWeekData = {
+  body: StarterDayChangeRequest;
+  path: {
+    followId: string;
+    weekOf: string;
+  };
+  query?: never;
+  url: '/api/training/me/starter/{followId}/pauses/{weekOf}';
+};
+
+export type PauseMyStarterWeekErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type PauseMyStarterWeekError = PauseMyStarterWeekErrors[keyof PauseMyStarterWeekErrors];
+
+export type PauseMyStarterWeekResponses = {
+  /**
+   * OK
+   */
+  200: StarterView;
+};
+
+export type PauseMyStarterWeekResponse =
+  PauseMyStarterWeekResponses[keyof PauseMyStarterWeekResponses];
+
+export type PutBackMyStarterSessionData = {
+  body: StarterDayChangeRequest;
+  path: {
+    followId: string;
+    sessionId: string;
+  };
+  query?: never;
+  url: '/api/training/me/starter/{followId}/moves/{sessionId}';
+};
+
+export type PutBackMyStarterSessionErrors = {
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type PutBackMyStarterSessionError =
+  PutBackMyStarterSessionErrors[keyof PutBackMyStarterSessionErrors];
+
+export type PutBackMyStarterSessionResponses = {
+  /**
+   * OK
+   */
+  200: StarterView;
+};
+
+export type PutBackMyStarterSessionResponse =
+  PutBackMyStarterSessionResponses[keyof PutBackMyStarterSessionResponses];
+
+export type MoveMyStarterSessionData = {
+  body: MoveStarterSessionRequest;
+  path: {
+    followId: string;
+    sessionId: string;
+  };
+  query?: never;
+  url: '/api/training/me/starter/{followId}/moves/{sessionId}';
+};
+
+export type MoveMyStarterSessionErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type MoveMyStarterSessionError =
+  MoveMyStarterSessionErrors[keyof MoveMyStarterSessionErrors];
+
+export type MoveMyStarterSessionResponses = {
+  /**
+   * OK
+   */
+  200: StarterView;
+};
+
+export type MoveMyStarterSessionResponse =
+  MoveMyStarterSessionResponses[keyof MoveMyStarterSessionResponses];
+
+export type GetMyHouseSessionData = {
+  body?: never;
+  path: {
+    sessionId: string;
+  };
+  query?: never;
+  url: '/api/training/me/house-sessions/{sessionId}';
+};
+
+export type GetMyHouseSessionErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetMyHouseSessionResponses = {
+  /**
+   * OK
+   */
+  200: HouseSessionView;
+};
+
+export type GetMyHouseSessionResponse =
+  GetMyHouseSessionResponses[keyof GetMyHouseSessionResponses];
 
 export type GetMyUpcomingTrainingData = {
   body?: never;

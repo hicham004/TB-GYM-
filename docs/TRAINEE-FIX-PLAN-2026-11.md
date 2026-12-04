@@ -8813,6 +8813,21 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   CX14a's. The other way: put back a begun session too, since a move is only a date and dates no workout, and refuse a
   pause over a moved session until it is put back. Recommendation: keep: a session's day stays where it was done, and a
   pause never fails over a day the trainee moved.
+- **CX11b1 · "Run it again, a little heavier" opens the new follow's first session, as "Start today" does.** The row
+  says it is a new follow from today and not where it leads. Built: the follow, then Day A's page. The other way: stay
+  on the shelf, the card reading "0 of {n} sessions done". Recommendation: keep: both follows lead the same way.
+- **CX11b1 · a starter read that fails fails the shelf.** When the shelf shows Start here it reads the starter beside
+  its programs. Built: either read failing shows the shelf's own failed-read words with Try again. The other way: draw
+  the shelf and leave the start-here cards with no foot. Recommendation: keep: a start-here card with no way to start
+  reads as broken.
+- **CX11b1 · "Started free {n} times" at none, and once a row is no longer Start here.** Built: a Start here row always
+  counts ("Not started free yet", "Started free once", "Started free {n} times"), and a row no longer Start here keeps
+  its count once someone followed it. The other way: the line only from one follow up, and none on a row that is no
+  longer Start here. Recommendation: keep: the staff read a starter's count after they change it.
+- **CX11b1 · the session page's lede counts the moves a start would take.** Built: "{n} moves." counts the moves still
+  in the library (a start leaves the others out, and each says so), and "Pick weights you could lift about {k} times."
+  stands when all of those give the same number. The other way: count every move the session writes. Recommendation:
+  keep: the lede says what the workout will hold.
 - **CX11b2 · a guided set starts at the guide's reps.** Built: the reps box starts at the guide's lowest reps, and the
   guide's rest runs the rest clock. The weight starts as in any workout of one's own, never from the guide's typed
   weight, so the guide never picks kg or lb. The other way: the guide beside empty boxes, or the guide's typed weight

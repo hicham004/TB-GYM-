@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 import { houseListing, templateSummary } from '../../../testing/program-builder-fixtures';
 import {
+  followedWords,
   isLaterBlock,
   listingRow,
   listingTerms,
@@ -112,6 +113,8 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       weeks: '2 weeks · kg',
       rounding: 'Loads rounded to 2.5 kg, nearest',
       started: 'Started 2 times',
+      // No Start here and never followed: no count of free starts.
+      followed: null,
       archived: false,
       mixesUnits: false,
       // No fact set: nothing more on the row.
@@ -221,7 +224,7 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
     );
     expect(needing.startHerePill).toEqual({ label: 'Start here', tone: 'info' });
     expect(needing.notStartingHere).toBe(
-      'Not shown under Start here: its newest version works weights out from a max.',
+      'Its latest version works weights out from a max, so nobody can start it now. Publish a version with typed weights, or make another program the starter.',
     );
     // A max-based program that is no starter, or a withdrawn starter, says nothing of Start here.
     expect(listingRow(toHouseListing(houseListing({ needsMax: true })), []).notStartingHere).toBe(
@@ -242,6 +245,23 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       'Started once',
       'Started 5 times',
     ]);
+  });
+
+  it('counts free starts of TB Gym’s starter on a Start here row, or one followed before (CX11b1)', () => {
+    expect([0, 1, 3].map(followedWords)).toEqual([
+      'Not started free yet',
+      'Started free once',
+      'Started free 3 times',
+    ]);
+    const marked = { level: 'NewToTheGym', place: 'Gym', startsHere: true, runName: null } as const;
+    expect(
+      listingRow(toHouseListing(houseListing({ ...marked, runPosition: null })), []).followed,
+    ).toBe('Not started free yet');
+    // No longer Start here, but followed before: the count stays on the row.
+    expect(listingRow(toHouseListing(houseListing({ timesFollowed: 4 })), []).followed).toBe(
+      'Started free 4 times',
+    );
+    expect(listingRow(toHouseListing(houseListing()), []).followed).toBeNull();
   });
 
   it('writes the folded rounding’s hint as Assign program does', () => {

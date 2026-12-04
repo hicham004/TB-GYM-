@@ -385,6 +385,7 @@ export function houseListing(
     loadRoundingMode: 'Nearest',
     isOffered: true,
     timesStarted: 2,
+    timesFollowed: 0,
     version: 3,
     ...overrides,
   };

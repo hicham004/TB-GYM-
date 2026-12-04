@@ -63,6 +63,8 @@ export interface HouseListing {
   readonly loadRoundingMode: TrainingLoadRoundingMode;
   readonly isOffered: boolean;
   readonly timesStarted: number;
+  /** The follows of it as TB Gym's starter, free on any plan (TRN-038, CX11a1). */
+  readonly timesFollowed: number;
   readonly version: number;
 }
 
@@ -89,6 +91,7 @@ export function toHouseListing(view: HouseProgramListingView): HouseListing {
     loadRoundingMode: view.loadRoundingMode,
     isOffered: view.isOffered,
     timesStarted: numeric(view.timesStarted),
+    timesFollowed: numeric(view.timesFollowed),
     version: numeric(view.version),
   };
 }
@@ -117,6 +120,8 @@ export interface ListingRow {
   readonly place: string | null;
   readonly rounding: string;
   readonly started: string;
+  /** "Started free 3 times": the starter's follows, on a Start here row or one followed before (CX11b1). */
+  readonly followed: string | null;
   readonly archived: boolean;
   readonly mixesUnits: boolean;
   /** Why an offered Start here program is not under Start here: its newest version needs a max. */
@@ -193,6 +198,12 @@ export function startedWords(times: number): string {
   return times === 1 ? $localize`Started once` : $localize`Started ${times}:count: times`;
 }
 
+/** How often trainees followed it as TB Gym's starter, free (TRN-038): "Started free 3 times". */
+export function followedWords(times: number): string {
+  if (times === 0) return $localize`Not started free yet`;
+  return times === 1 ? $localize`Started free once` : $localize`Started free ${times}:count: times`;
+}
+
 function listingWeeks(listing: HouseListing): string {
   if (listing.weeks === null || listing.templateVersionId === null) {
     return $localize`Not published yet`;
@@ -230,11 +241,13 @@ export function listingRow(
     place: listing.place === null ? null : listingPlaceWords(listing.place),
     rounding: roundingLine(listing.loadIncrement, listing.loadRoundingMode, listing.loadUnit),
     started: startedWords(listing.timesStarted),
+    followed:
+      listing.startsHere || listing.timesFollowed > 0 ? followedWords(listing.timesFollowed) : null,
     archived: template?.isArchived === true,
     mixesUnits: listing.mixesUnits,
     notStartingHere:
       listing.isOffered && listing.startsHere && listing.needsMax
-        ? $localize`Not shown under Start here: its newest version works weights out from a max.`
+        ? $localize`Its latest version works weights out from a max, so nobody can start it now. Publish a version with typed weights, or make another program the starter.`
         : null,
     editLabel: $localize`Edit for trainees, ${listing.name}:program:`,
     withdrawLabel: $localize`Withdraw, ${listing.name}:program:`,

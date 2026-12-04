@@ -288,7 +288,89 @@
     </div>
   }
 
-  @if (foot(); as price) {
+  @if (hero) {
+    <!-- TB Gym's starter, free on any plan (CX11b1): no price and no Start, but where the trainee is in it. -->
+    @if (card.starter; as starter) {
+      <div class="start starter" [attr.data-starter]="starter.kind">
+        @switch (starter.kind) {
+          @case ('start') {
+            <p class="free" data-free i18n>Free</p>
+            <button
+              appButton
+              type="button"
+              size="touch"
+              variant="accent"
+              [loading]="following() === card.program.listingId"
+              (click)="followStarter(card.program)"
+              data-follow-starter
+            >
+              <span i18n
+                >Start<span class="tb-visually-hidden"
+                  >&ngsp;<bdi dir="auto">{{ card.program.name }}</bdi></span
+                >&ngsp;today</span
+              >
+            </button>
+          }
+          @case ('following') {
+            <p class="starter-line" data-starter-line>{{ starter.line }}</p>
+            @if (starter.carryOn; as workoutId) {
+              <a
+                appButton
+                size="touch"
+                variant="accent"
+                routerLink="/training/today"
+                [queryParams]="{ sessionId: workoutId }"
+                data-starter-carry-on
+                i18n
+                >Carry on</a
+              >
+            } @else if (starter.open; as next) {
+              <a
+                appButton
+                size="touch"
+                variant="accent"
+                [routerLink]="['/training/house-sessions', next.sessionId]"
+                [state]="{ from: 'programs' }"
+                data-open-session
+                ><bdi dir="auto">{{ next.label }}</bdi></a
+              >
+            }
+            <button
+              appButton
+              type="button"
+              variant="text"
+              [loading]="following() === card.program.listingId"
+              (click)="stopStarter(card.program)"
+              data-stop-starter
+            >
+              <bdi dir="auto">{{ starter.stopLabel }}</bdi>
+            </button>
+          }
+          @case ('finished') {
+            <p class="starter-line" data-starter-line>{{ starter.line }}</p>
+            <button
+              appButton
+              type="button"
+              size="touch"
+              variant="accent"
+              [loading]="following() === card.program.listingId"
+              (click)="followStarter(card.program)"
+              data-run-again
+              i18n
+            >
+              Run it again, a little heavier
+            </button>
+          }
+          @case ('elsewhere') {
+            <p class="starter-line" dir="auto" data-starter-line>{{ starter.line }}</p>
+          }
+        }
+        @if (problemOf(card.program.listingId); as problem) {
+          <p class="start-problem" role="alert" data-start-problem>{{ problem }}</p>
+        }
+      </div>
+    }
+  } @else if (foot(); as price) {
     <!-- On Free: what Pro costs. One sentence, which wraps whole. -->
     <div class="start" data-price-foot>
       <p class="price-line" data-price-line>{{ price.text }}</p>
@@ -338,7 +420,7 @@
       size="touch"
       [message]="asked.message"
       [confirmLabel]="asked.confirm"
-      [cancelLabel]="startCancel"
+      [cancelLabel]="asked.cancel"
       (answer)="dialog.close($event)"
     />
   }

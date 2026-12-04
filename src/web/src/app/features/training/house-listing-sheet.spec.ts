@@ -311,7 +311,7 @@ describe('Offer to trainees (notes plan N9c4)', () => {
     const box = field(host, START_HERE);
     expect([box.type, box.checked]).toEqual(['checkbox', false]);
     expect(underStartHere(host)).toBe(
-      'One a place, for people new to the gym, with weights picked by feel.',
+      'One a place, for people new to the gym, with weights picked by feel. Trainees start it free on any plan and do each session as a workout of their own, with its sets and reps shown as a guide.',
     );
     expect(box.getAttribute('aria-describedby')).toContain(
       host.querySelector('.choice .help[id]')?.id,
@@ -425,7 +425,7 @@ describe('Offer to trainees (notes plan N9c4)', () => {
     fill(host, 'Block number', '');
     await settle(fixture);
     expect(underStartHere(host)).toBe(
-      'One a place, for people new to the gym, with weights picked by feel.',
+      'One a place, for people new to the gym, with weights picked by feel. Trainees start it free on any plan and do each session as a workout of their own, with its sets and reps shown as a guide.',
     );
     expect(box.getAttribute('aria-invalid')).toBeNull();
   });
@@ -465,7 +465,7 @@ describe('Offer to trainees (notes plan N9c4)', () => {
     segment(host, 'Where', 'At home').click();
     await settle(fixture);
     expect(underStartHere(host)).toBe(
-      'One a place, for people new to the gym, with weights picked by feel.',
+      'One a place, for people new to the gym, with weights picked by feel. Trainees start it free on any plan and do each session as a workout of their own, with its sets and reps shown as a guide.',
     );
   });
 

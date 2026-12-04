@@ -90,6 +90,9 @@
               }
               <span>{{ row.rounding }}</span
               >&ngsp;<span>{{ row.started }}</span>
+              @if (row.followed; as followed) {
+                &ngsp;<span data-followed>{{ followed }}</span>
+              }
             </p>
             @if (row.archived) {
               <p class="note" i18n>Archived: trainees don’t see it.</p>

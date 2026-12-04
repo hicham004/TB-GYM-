@@ -193,7 +193,9 @@ const NOT_SET = '';
           <p class="refused" [id]="startHereReasonId">{{ errors()['startsHere']?.[0] }}</p>
         } @else {
           <p class="help" [id]="startHereHelpId" i18n>
-            One a place, for people new to the gym, with weights picked by feel.
+            One a place, for people new to the gym, with weights picked by feel. Trainees start it
+            free on any plan and do each session as a workout of their own, with its sets and reps
+            shown as a guide.
           </p>
         }
       </div>

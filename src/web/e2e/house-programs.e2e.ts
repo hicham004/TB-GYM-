@@ -1,23 +1,32 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
-import type { HousePlansView, HouseProgramsView } from '../src/app/core/api/generated';
+import type { HousePlansView, HouseProgramsView, StarterView } from '../src/app/core/api/generated';
 import {
   BASE_1_LISTING,
   BASE_2_LISTING,
+  finishedStarter,
+  followedStarter,
+  followingHomeStarter,
   HOME_STARTER_LISTING,
   homeStarter,
+  HOUSE_TODAY,
   houseProgram,
   housePlansView,
   housePrograms,
+  houseSessionView,
   POWER_LISTING,
   powerbuilding,
   programMax,
   proPass,
+  RUNNING_WORKOUT_ID,
   runningBlock,
   secondBlock,
   SQUAT_ID,
+  STARTER_FOLLOW_ID,
   STARTER_LISTING,
   starterProgram,
+  starterSessionId,
+  starterView,
   startedView,
   typedMaxView,
 } from '../src/testing/house-program-fixtures';
@@ -39,7 +48,8 @@ import {
  * self-directed trainee of the house reads the programs, the starter first under "Start here." on the hero, with
  * what each promises, how long it runs, whom it is for, what it needs and their week 1; on Free each card ends with Pro's price ("paying opens soon" while
  * asks are closed, or Get Pro to Membership); under a pass they type their own max and start a block, which
- * opens Training. No check reads today's date:
+ * opens Training. TB Gym's starter is free on any plan (CX11b1): its card says Free and Start today, which follows it and
+ * opens its first session's page, then how many sessions are done and the next one to open. No check reads today's date:
  * every day on the page is the read's, and the far-zone project runs these in Kiritimati.
  */
 
@@ -73,6 +83,8 @@ const SIZES = [
   [1440, 900],
 ] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DAY_A = starterSessionId(1, 'Day A');
+const DAY_C = starterSessionId(1, 'Day C');
 
 /** Under the pass, block 1 asks for a Back squat max until one is typed, then can start. */
 function passRead(squat: number | null): HouseProgramsView {
@@ -114,6 +126,8 @@ interface Options {
   readonly max?: (body: { value: number }) => { status: number; body: unknown };
   /** TB Gym's coach card (CX19c); none named (204) unless told. */
   readonly coach?: { firstName: string; lineOne: string | null; lineTwo: string | null };
+  /** TB Gym's starter as the trainee follows it (CX11b1); none followed unless told. */
+  readonly starter?: StarterView;
 }
 
 interface Scene {
@@ -124,10 +138,23 @@ interface Scene {
   /** The Back squat max on record, as the server holds it. */
   squat: number | null;
   reads: number;
+  /** The starter's follows and stops sent (CX11b1), and the read the server holds now. */
+  readonly follows: unknown[];
+  readonly stops: unknown[];
+  starter: StarterView;
 }
 
 async function session(page: Page, options: Options = {}): Promise<Scene> {
-  const scene: Scene = { calls: [], starts: [], maxes: [], squat: null, reads: 0 };
+  const scene: Scene = {
+    calls: [],
+    starts: [],
+    maxes: [],
+    squat: null,
+    reads: 0,
+    follows: [],
+    stops: [],
+    starter: options.starter ?? starterView(),
+  };
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) scene.calls.push(`${request.method()} ${url.pathname}`);
@@ -163,6 +190,30 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
       return json(route, 200, options.programs ? options.programs(scene) : housePrograms());
     },
     'GET /api/house-plans/me': (route) => json(route, 200, options.plans ?? housePlansView()),
+    // TB Gym's starter (CX11b1): read beside the programs, followed from its card, stopped there.
+    'GET /api/training/me/starter': (route) => json(route, 200, scene.starter),
+    'POST /api/training/me/starter': (route) => {
+      scene.follows.push(route.request().postDataJSON());
+      scene.starter = followedStarter(0);
+      return json(route, 200, scene.starter);
+    },
+    [`POST /api/training/me/starter/${STARTER_FOLLOW_ID}/stop`]: (route) => {
+      scene.stops.push(route.request().postDataJSON());
+      scene.starter = starterView();
+      return json(route, 200, scene.starter);
+    },
+    [`GET /api/training/me/house-sessions/${DAY_A}`]: (route) =>
+      json(route, 200, houseSessionView({ exercises: [houseSessionView().exercises[1]] })),
+    [`GET /api/training/me/house-sessions/${DAY_C}`]: (route) =>
+      json(
+        route,
+        200,
+        houseSessionView({
+          sessionId: DAY_C,
+          name: 'Day C',
+          exercises: [houseSessionView().exercises[1]],
+        }),
+      ),
     'GET /api/house/coach': (route) =>
       options.coach ? json(route, 200, options.coach) : route.fulfill({ status: 204 }),
     [`POST /api/training/me/house-programs/${BASE_1_LISTING}/start`]: (route) => {
@@ -328,8 +379,16 @@ for (const [width, height] of SIZES) {
     await expect(card(page, POWER_LISTING).locator('[data-facts]')).toHaveText(
       '6 weeks · 2 days a week',
     );
+    // The starter is free on any plan (CX11b1): Free in place of Pro's price, and its Start today.
+    await expect(starter.locator('[data-free]')).toHaveText('Free');
+    // "Start today" to the eye; the program's name is there for a screen reader.
+    const follow = starter.getByRole('button', {
+      name: 'Start Full Body Starter today',
+      exact: true,
+    });
+    await expect(follow).toHaveText('Start Full Body Starter today');
+    await expect(follow.locator('.tb-visually-hidden')).toHaveText('Full Body Starter');
     await expect(page.locator('[data-price-line]')).toHaveText([
-      'With Pro · USD 47.50 for 4 weeks',
       'With Pro · USD 47.50 for 4 weeks',
       'With Pro · USD 47.50 for 4 weeks',
     ]);
@@ -343,7 +402,7 @@ for (const [width, height] of SIZES) {
       'Back squat · 3 × 5 · main lift',
       'Barbell row · 2 × 8–12',
     ]);
-    // Nothing starts on Free, nothing is typed, and the staff's count is never shown.
+    // No Pro program starts on Free, nothing is typed, and the staff's count is never shown.
     await expect(page.locator('[data-start-program], [data-type-maxes]')).toHaveCount(0);
     await expect(page.getByText(/Started \d/)).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
@@ -360,7 +419,8 @@ for (const [width, height] of SIZES) {
     const ask = first.getByRole('link', { name: 'Get Pro, to start Strength Base 1', exact: true });
     await expect(ask).toHaveText('Get Pro');
     await expect(ask).toHaveAttribute('href', '/plan');
-    await expect(page.locator('app-house-programs .tb-button--accent')).toHaveCount(0);
+    // The one filled button is the starter's.
+    await expect(page.locator('app-house-programs .tb-button--accent')).toHaveCount(1);
     await ask.click();
     await expect(page).toHaveURL(/\/plan$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Membership' })).toBeVisible();
@@ -436,12 +496,14 @@ for (const [width, height] of SIZES) {
       'linear-gradient',
     );
     expect((await heroContrast(page)).words).toBeGreaterThanOrEqual(4.5);
-    // Free keeps no filled button: the hero's foot is the price line and Get Pro, a text link.
-    await expect(hero.locator('[data-price-line]')).toHaveText('With Pro · USD 47.50 for 4 weeks');
+    // Free on any plan (CX11b1): each starter's foot says Free and Start today in the hero's accent, and no price.
+    await expect(section.locator('[data-free]')).toHaveText(['Free', 'Free']);
+    await expect(section.locator('[data-price-line], a[href="/plan"]')).toHaveCount(0);
     await expect(
-      hero.getByRole('link', { name: 'Get Pro, to start Full Body Starter', exact: true }),
-    ).toBeVisible();
-    await expect(page.locator('app-house-programs .tb-button')).toHaveCount(0);
+      hero.getByRole('button', { name: 'Start Full Body Starter today', exact: true }),
+    ).toHaveClass(/tb-button--accent/);
+    await expect(page.locator('app-house-programs .tb-button')).toHaveCount(2);
+    expect((await heroContrast(page)).start).toBeGreaterThanOrEqual(3);
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
     await page.screenshot({
@@ -528,7 +590,7 @@ test('on Free at 360px with 200% text in dark, the hero wraps and its words keep
   });
 });
 
-test('on Free at 390px while asks are closed, each card says Pro’s price with paying opens soon, and nothing to press', async ({
+test('on Free at 390px while asks are closed, each Pro card says its price with paying opens soon, and nothing to press', async ({
   page,
 }) => {
   await openPrograms(page, 390, 844, {
@@ -538,11 +600,13 @@ test('on Free at 390px while asks are closed, each card says Pro’s price with 
   await expect(page.locator('[data-price-line]')).toHaveText([
     'With Pro · USD 47.50 for 4 weeks · paying opens soon',
     'With Pro · USD 47.50 for 4 weeks · paying opens soon',
-    'With Pro · USD 47.50 for 4 weeks · paying opens soon',
   ]);
   await expect(page.locator('[data-pass]')).toHaveCount(0);
   await expect(page.locator('app-house-programs a[href="/plan"]')).toHaveCount(0);
-  await expect(page.locator('app-house-programs .programs .tb-button')).toHaveCount(0);
+  // Nothing to press but the starter's Start today, which no ask holds up (CX11b1).
+  await expect(page.locator('app-house-programs .programs .tb-button')).toHaveText([
+    'Start Full Body Starter today',
+  ]);
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
   await page.screenshot({
@@ -856,7 +920,7 @@ test.describe('under a Pro+ pass', () => {
 });
 
 for (const [width, height] of SIZES) {
-  test(`under Pro at ${width}px the starter stands under “Start here.” with its Start in the hero’s accent (CX19b)`, async ({
+  test(`under Pro at ${width}px the starter stands under “Start here.” with its Start today in the hero’s accent (CX19b, CX11b1)`, async ({
     page,
   }) => {
     const scene = await openPrograms(page, width, height, {
@@ -878,8 +942,10 @@ for (const [width, height] of SIZES) {
 
     await expect(page.locator('[data-start-here] h2')).toHaveText('Start here.');
     const hero = card(page, STARTER_LISTING);
-    const start = hero.getByRole('button', { name: 'Start Full Body Starter' });
+    // Under a pass too the starter is followed free, from its own Start today (CX11b1).
+    const start = hero.getByRole('button', { name: 'Start Full Body Starter today', exact: true });
     await expect(start).toHaveClass(/tb-button--accent/);
+    await expect(hero.locator('[data-free]')).toHaveText('Free');
     await expect(
       card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }),
     ).toHaveClass(/tb-button--filled/);
@@ -893,18 +959,31 @@ for (const [width, height] of SIZES) {
       fullPage: true,
     });
 
-    // By keyboard: the hero's Start takes focus with a ring in the brand's ink, and opens the question.
+    // By keyboard: Start today follows the starter at once, with no question (nothing is paid or replaced),
+    // after an antiforgery read of its own, and opens its first session, whose way back is the shelf.
+    forgetLoadCalls(scene);
     await start.focus();
     await page.keyboard.press('Enter');
-    const question = page.getByRole('dialog', { name: 'Start Full Body Starter?' });
-    await expect(question).toBeVisible();
-    await question.getByRole('button', { name: 'Not now' }).click();
-    await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL(`/training/house-sessions/${DAY_A}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Day A' })).toBeVisible();
+    expect(scene.follows).toEqual([
+      {
+        listingId: STARTER_LISTING,
+        templateVersionId: starterProgram().templateVersionId,
+        startsOn: HOUSE_TODAY,
+        idempotencyKey: expect.stringMatching(UUID),
+      },
+    ]);
+    expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
     expect(scene.starts).toEqual([]);
+    await page.locator('[data-back]').click();
+    await expect(card(page, STARTER_LISTING).locator('[data-starter-line]')).toHaveText(
+      '0 of 9 sessions done',
+    );
   });
 }
 
-test('under Pro at 390px in dark the hero keeps its contrast and its Start’s ring shows (CX19b)', async ({
+test('under Pro at 390px in dark the hero keeps its contrast and its Start today’s ring shows (CX19b)', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -917,7 +996,8 @@ test('under Pro at 390px in dark the hero keeps its contrast and its Start’s r
   });
 
   const start = card(page, STARTER_LISTING).getByRole('button', {
-    name: 'Start Full Body Starter',
+    name: 'Start Full Body Starter today',
+    exact: true,
   });
   await page.keyboard.press('Tab');
   await start.focus();
@@ -1019,6 +1099,139 @@ test('with block 1 running and on the shelf, block 2 is one line with the day it
   );
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
+});
+
+// The trainee fix plan's CX11b1: the start-here cards are the starter's, followed free on any plan.
+test('on Free at 390px Start today right after sign-up follows the starter and opens Day A', async ({
+  page,
+}) => {
+  const scene = await openPrograms(page, 390, 844);
+  forgetLoadCalls(scene);
+
+  await card(page, STARTER_LISTING)
+    .getByRole('button', { name: 'Start Full Body Starter today', exact: true })
+    .click();
+
+  await expect(page).toHaveURL(`/training/house-sessions/${DAY_A}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Day A' })).toBeVisible();
+  await expect(page.locator('[data-kicker]')).toHaveText('Full Body Starter · Week 1');
+  await expect(page.locator('[data-back]')).toHaveText('Programs');
+  expect(scene.follows).toHaveLength(1);
+  expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+});
+
+for (const [width, height] of SIZES) {
+  test(`at ${width}px a followed starter’s card counts the sessions done, opens the next and stops (CX11b1)`, async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, width, height, { starter: followedStarter(2) });
+
+    const starter = card(page, STARTER_LISTING);
+    await expect(starter.locator('[data-starter="following"]')).toBeVisible();
+    await expect(starter.locator('[data-starter-line]')).toHaveText('2 of 9 sessions done');
+    await expect(starter.locator('[data-free], [data-price-line]')).toHaveCount(0);
+    const open = starter.getByRole('link', { name: 'Open Day C', exact: true });
+    await expect(open).toHaveClass(/tb-button--accent/);
+    await expect(open).toHaveAttribute('href', `/training/house-sessions/${DAY_C}`);
+    const stop = starter.getByRole('button', { name: 'Stop Full Body Starter', exact: true });
+    await expect(stop).toHaveText('Stop Full Body Starter');
+    const contrast = await heroContrast(page);
+    expect(contrast.words).toBeGreaterThanOrEqual(4.5);
+    expect(contrast.start).toBeGreaterThanOrEqual(3);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx11b1-starter-following-${width}.png`),
+      fullPage: true,
+    });
+
+    // Stop asks first, then stops the follow at the version read, after an antiforgery read of its own.
+    forgetLoadCalls(scene);
+    await stop.click();
+    const question = page.getByRole('dialog', { name: 'Stop Full Body Starter?' });
+    await expect(question).toContainText('Your workouts from it stay in your history.');
+    await question.getByRole('button', { name: 'Keep going' }).click();
+    await expect(question).toHaveCount(0);
+    expect(scene.stops).toEqual([]);
+    await stop.click();
+    await page
+      .getByRole('dialog', { name: 'Stop Full Body Starter?' })
+      .getByRole('button', { name: 'Stop program' })
+      .click();
+    await expect(page.getByText('Full Body Starter stopped.')).toBeVisible();
+    await expect(
+      starter.getByRole('button', { name: 'Start Full Body Starter today', exact: true }),
+    ).toBeVisible();
+    expect(scene.stops).toEqual([{ version: 4 }]);
+    expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+  });
+}
+
+test('at 390px the starter’s card carries on the session running, and says the starter finished with Run it again', async ({
+  page,
+}) => {
+  await openPrograms(page, 390, 844, { starter: followedStarter(1, { running: true }) });
+  const starter = card(page, STARTER_LISTING);
+  const carryOn = starter.getByRole('link', { name: 'Carry on', exact: true });
+  await expect(carryOn).toHaveAttribute('href', `/training/today?sessionId=${RUNNING_WORKOUT_ID}`);
+  await expect(starter.locator('[data-open-session]')).toHaveCount(0);
+  await expect(starter.locator('[data-starter-line]')).toHaveText('1 of 9 sessions done');
+  await expectNoAxeViolations(page);
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await openPrograms(page, 390, 844, { starter: finishedStarter() });
+  const finished = card(page, STARTER_LISTING);
+  await expect(finished.locator('[data-starter-line]')).toHaveText(
+    'All 9 sessions done on Fri 13 Nov.',
+  );
+  await expect(
+    finished.getByRole('button', { name: 'Run it again, a little heavier', exact: true }),
+  ).toHaveClass(/tb-button--accent/);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx11b1-starter-finished-390.png'),
+    fullPage: true,
+  });
+});
+
+test('at 390px the other starter’s card names the one followed, with nothing to press', async ({
+  page,
+}) => {
+  await openPrograms(page, 390, 844, { programs: BOTH_STARTERS, starter: followingHomeStarter() });
+
+  const gym = card(page, STARTER_LISTING);
+  await expect(gym.locator('[data-starter="elsewhere"]')).toHaveText('You follow Home Starter.');
+  await expect(gym.locator('.tb-button')).toHaveCount(0);
+  await expect(card(page, HOME_STARTER_LISTING).locator('[data-starter-line]')).toHaveText(
+    '2 of 9 sessions done',
+  );
+  await expectNoAxeViolations(page);
+});
+
+test('at 360px with 200% text in dark, a followed starter’s card wraps and keeps its contrast (CX11b1)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openPrograms(page, 360, 780, { starter: followedStarter(2) });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+  const starter = card(page, STARTER_LISTING);
+  await expect(starter.getByRole('link', { name: 'Open Day C', exact: true })).toBeVisible();
+  // Keyboard: Open, then Stop, each with its ring.
+  await starter.getByRole('link', { name: 'Open Day C', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(
+    starter.getByRole('button', { name: 'Stop Full Body Starter', exact: true }),
+  ).toBeFocused();
+  const contrast = await heroContrast(page);
+  expect(contrast.words).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.start).toBeGreaterThanOrEqual(3);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx11b1-starter-following-360-dark-200.png'),
+    fullPage: true,
+  });
 });
 
 test.describe('a Start the server refuses', () => {
