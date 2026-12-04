@@ -5027,6 +5027,31 @@ export type TodayTrainingCoverageView = {
 
 export type TraineeCallerSignUp = 'Waiting' | 'Joined';
 
+export type TraineeCohortCountView = {
+  count: number | string;
+  soFar: boolean;
+};
+
+export type TraineeFirstWeeksView = {
+  rule: string;
+  version: number | string;
+  today: string;
+  weeks: Array<TraineeFirstWeekView>;
+};
+
+export type TraineeFirstWeekView = {
+  startsOn: string;
+  endsOnExclusive: string;
+  joined: null | number | string;
+  fewerThanFive: boolean;
+  trainedWeekOne?: null | TraineeCohortCountView;
+  twoDaysWeekOne?: null | TraineeCohortCountView;
+  trainedWeekTwo?: null | TraineeCohortCountView;
+  everyWeekOfFour?: null | TraineeCohortCountView;
+  asked?: null | TraineeCohortCountView;
+  paid?: null | TraineeCohortCountView;
+};
+
 export type TraineeRegistrationResponse = {
   email: string;
   developmentConfirmationUrl: null | string;
@@ -5968,6 +5993,30 @@ export type GetCoachMonthResponses = {
 };
 
 export type GetCoachMonthResponse = GetCoachMonthResponses[keyof GetCoachMonthResponses];
+
+export type GetTraineeFirstWeeksData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/coach-month/first-weeks';
+};
+
+export type GetTraineeFirstWeeksErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetTraineeFirstWeeksResponses = {
+  /**
+   * OK
+   */
+  200: TraineeFirstWeeksView;
+};
+
+export type GetTraineeFirstWeeksResponse =
+  GetTraineeFirstWeeksResponses[keyof GetTraineeFirstWeeksResponses];
 
 export type GetOwnCoachingFeatureAccessData = {
   body?: never;

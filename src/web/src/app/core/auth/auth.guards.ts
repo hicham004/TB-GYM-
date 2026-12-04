@@ -70,6 +70,18 @@ export const ownerMatchGuard: CanMatchFn = async () => {
 };
 
 /**
+ * Matches a route of TB Gym's own space alone (the chosen membership's `isHouse`), such as the first weeks
+ * (trainee fix plan CX23b): typed in any other space it falls through to the not-found page. A visitor
+ * matches, so `authGuard` sends them to sign in and back.
+ */
+export const houseMatchGuard: CanMatchFn = async () => {
+  const auth = inject(AuthStore);
+  const tenants = inject(TenantStore);
+  await auth.initialize();
+  return auth.user() === null || tenants.selectedMembership()?.isHouse === true;
+};
+
+/**
  * A page every member of the chosen workspace has, whatever their role: Messages and Notifications. Someone
  * with no role there, such as a client who left or whose coaching ended, goes to Today, which tells them so,
  * as every other page does (audit COACH-14); the API would refuse them on these pages anyway.

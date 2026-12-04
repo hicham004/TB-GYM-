@@ -16,7 +16,16 @@ import {
 import { ThisMonth } from './month';
 import { MonthApi } from './month-api';
 
-async function render(getMonth: () => unknown = () => of(coachMonthReport())) {
+/** The chosen membership's two facts the page reads: the house's Owner alone gets the first weeks (CX23b). */
+interface Membership {
+  isHouse?: boolean;
+  role: 'Owner' | 'Coach';
+}
+
+async function render(
+  getMonth: () => unknown = () => of(coachMonthReport()),
+  membership: Membership = { role: 'Owner' },
+) {
   const tenant = signal<string | null>('tenant-1');
   const api = { getMonth: vi.fn(getMonth) };
   await TestBed.configureTestingModule({
@@ -24,7 +33,10 @@ async function render(getMonth: () => unknown = () => of(coachMonthReport())) {
     providers: [
       provideRouter([]),
       { provide: MonthApi, useValue: api },
-      { provide: TenantStore, useValue: { selectedTenantId: tenant } },
+      {
+        provide: TenantStore,
+        useValue: { selectedTenantId: tenant, selectedMembership: signal(membership) },
+      },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(ThisMonth);
@@ -202,6 +214,38 @@ describe('ThisMonth', () => {
     const coach = await render();
     expect(coach.host.querySelector('[data-trainees]')).toBeNull();
     expect(squash(coach.host.textContent)).not.toContain('Trainees');
+  });
+
+  it('links the house’s Owner alone to the first weeks, beside the trainees’ line (CX23b)', async () => {
+    const trainees = { total: 5, free: 3, proPlus: 1, max: 1 };
+    const house = await render(() => of(coachMonthReport({ trainees })), {
+      isHouse: true,
+      role: 'Owner',
+    });
+    const link = house.host.querySelector<HTMLAnchorElement>('.numbers [data-first-weeks] a');
+    expect(squash(link?.textContent)).toBe('New trainees, week by week');
+    expect(link?.getAttribute('href')).toBe('/month/first-weeks');
+    // Its own line, so the trainees' line reads as it did.
+    expect(squash(house.host.querySelector('[data-trainees]')?.textContent)).toBe(
+      'Trainees: 5 · Free 3 · Pro 1 · Max 1',
+    );
+
+    // With no trainee today the way is still there.
+    TestBed.resetTestingModule();
+    const quiet = await render(() => of(coachMonthReport()), { isHouse: true, role: 'Owner' });
+    expect(quiet.host.querySelector('[data-trainees]')).toBeNull();
+    expect(quiet.host.querySelector('a[href="/month/first-weeks"]')).not.toBeNull();
+
+    // A Coach of the house, and the Owner of a coach's space, never see it.
+    for (const membership of [
+      { isHouse: true, role: 'Coach' },
+      { isHouse: false, role: 'Owner' },
+    ] as const) {
+      TestBed.resetTestingModule();
+      const other = await render(() => of(coachMonthReport({ trainees })), membership);
+      expect(other.host.querySelector('[data-first-weeks]')).toBeNull();
+      expect(squash(other.host.textContent)).not.toContain('week by week');
+    }
   });
 
   it('invites when there is nothing to count yet', async () => {

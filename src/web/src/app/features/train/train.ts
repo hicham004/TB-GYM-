@@ -20,6 +20,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
 import { AuthFrame } from '../auth/auth-frame';
@@ -38,8 +39,9 @@ const BACK_HERE: Params = { returnUrl: '/train' };
  * not fetch `/api/` still finds it. Once live it reads where sign-up stands (CLI-024) and settles: full
  * or closed changes the pill's place alone, and a read that fails leaves the page as drawn. Someone
  * signed in gets the app's shell, waits for the read, and signs up with the account they have.
- * Search engines are told to leave it out while sign-up is closed, and it counts no visit: it reads the
- * website's settings for the WhatsApp link alone and never starts its analytics.
+ * Search engines are told to leave it out while sign-up is closed. A visitor's visit is counted once the
+ * page is live and the session has answered, as What changed's is (CX23b, WEB-003): its path and campaign
+ * tags alone, never at build time and never for someone signed in.
  */
 @Component({
   selector: 'app-train',
@@ -54,6 +56,7 @@ export class Train {
   private readonly meta = inject(Meta);
   private readonly tenants = inject(TenantStore);
   private readonly website = inject(WebsiteSettingsStore);
+  private readonly analytics = inject(WebsiteAnalytics);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -72,7 +75,10 @@ export class Train {
   protected readonly proName = houseTierName('ProPlus');
   /** Who at TB Gym can see what a trainee logs (D6), under its own heading. */
   protected readonly coachSees = TB_GYM_COACH_SEES;
-  /** The website's WhatsApp link, none while no number is set; asked for only while full or closed. */
+  /**
+   * The website's WhatsApp link, none while no number is set; shown only while full or closed, when it is
+   * asked for whoever reads (a visitor's count reads the same settings anyway).
+   */
   protected readonly whatsAppLink = this.website.whatsAppLink;
   /** A session that ended by itself is a visitor's to the server, so the page treats it as one. */
   protected readonly signedIn = computed(() => this.auth.user() !== null && !this.auth.ended());
@@ -93,7 +99,24 @@ export class Train {
     this.destroyRef.onDestroy(() => this.robots?.remove());
     // Once the app is live, never in the build-time render. `afterNextRender` alone skips the render but
     // not a test that names the server platform, so the platform is asked too.
-    if (isPlatformBrowser(inject(PLATFORM_ID))) afterNextRender(() => void this.load());
+    if (isPlatformBrowser(inject(PLATFORM_ID))) {
+      afterNextRender(() => {
+        void this.load();
+        this.count();
+      });
+    }
+  }
+
+  /**
+   * The visit's one count, a visitor's alone, decided once the session has answered (CX23b): the website's
+   * settings name the script, and only the page's path and campaign tags are sent (`countedAddress`).
+   */
+  private count(): void {
+    void this.auth.initialize().then(() => {
+      if (this.destroyRef.destroyed || this.auth.user() !== null) return;
+      void this.website.load();
+      this.analytics.pageview(this.destroyRef);
+    });
   }
 
   protected async load(): Promise<void> {

@@ -33,7 +33,8 @@ export function whatsAppLink(number: string | null): string | null {
  *
  * Analytics is a visitor's alone. The homepage inside the app (`/about`, notes plan N2) reads these
  * settings for someone signed in too, for the WhatsApp link, and loads nothing of analytics for them.
- * A page that counts no visit (`/train`, trainee fix plan T4) only `read`s them, for the link alone.
+ * `/train` (trainee fix plan T4) `read`s them for the link alone while sign-up is full or closed, for
+ * anyone, and `load`s them for a visitor's count (CX23b); the two share the one request.
  */
 @Injectable({ providedIn: 'root' })
 export class WebsiteSettingsStore {

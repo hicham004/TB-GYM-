@@ -90,6 +90,11 @@ export class ThisMonth {
     const line = this.month()?.noCoach;
     return line ? this.numbersOf(line) : null;
   });
+  /** The link to the house's first weeks (CX23b): the house's Owner alone reads them (L34). */
+  protected readonly firstWeeks = computed(() => {
+    const membership = this.tenants.selectedMembership();
+    return membership?.isHouse === true && membership.role === 'Owner';
+  });
   protected readonly total = computed(() => {
     const month = this.month();
     return month ? this.numbersOf(month.total) : null;

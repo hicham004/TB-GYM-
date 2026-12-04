@@ -5,6 +5,7 @@ import { routes } from './app.routes';
 import { serverRoutes } from './app.routes.server';
 import {
   authGuard,
+  houseMatchGuard,
   memberGuard,
   ownerGuard,
   publicHomeGuard,
@@ -13,6 +14,7 @@ import {
 import { confirmBeforeLeaving, confirmSheetLeave } from './core/forms/leave-guard';
 import { REDESIGNED, WEBSITE_PAGE } from './core/theme/redesigned-route';
 import { Home } from './features/home/home';
+import { FirstWeeks } from './features/month/first-weeks';
 import { NotFound } from './features/not-found/not-found';
 import { platformAdminGuard } from './features/platform-admin/platform-admin.guard';
 import { PlatformCoaches } from './features/platform-admin/platform-coaches';
@@ -45,6 +47,20 @@ describe('the app routes', () => {
   it('opens Messages and Notifications only to someone with a role in the workspace', () => {
     expect(route('messages').canActivate).toContain(memberGuard);
     expect(route('notifications').canActivate).toContain(memberGuard);
+  });
+
+  // Trainee fix plan CX23b: the house's first weeks, the house's Owner's alone (L34), drawn as This month is.
+  it('opens First weeks to the house’s Owner alone, the not-found page anywhere else', async () => {
+    const firstWeeks = route('month/first-weeks');
+    expect(firstWeeks.canMatch).toEqual([houseMatchGuard]);
+    expect(firstWeeks.canActivate).toEqual([authGuard, ownerGuard]);
+    expect(firstWeeks.title).toBe('First weeks | TB Gym');
+    expect(firstWeeks.data).toEqual(route('month').data);
+    expect(firstWeeks.data).toBe(REDESIGNED);
+    expect(await (firstWeeks.loadComponent as () => Promise<unknown>)()).toBe(FirstWeeks);
+    // Matched before the not-found page, which takes whatever no route matches.
+    const paths = routes.map((item) => item.path);
+    expect(paths.indexOf('month/first-weeks')).toBeLessThan(paths.indexOf('**'));
   });
 
   // Audit INV-4: the notices TB Gym gave up delivering are the owner's to read, as the API answers.

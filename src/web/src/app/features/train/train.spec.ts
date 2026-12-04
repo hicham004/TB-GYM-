@@ -72,7 +72,8 @@ const PRICE_OR_CURRENCY = /[$€£]|\b(?:USD|LBP|prices?)\b/i;
  * `memberships` are the person's spaces as the page finds them, `selected` the one chosen, and `after`
  * what reading them again gives. `whatsApp` is the link the website's settings give once read, and `held`
  * the one the shared store already holds on arrival (as after the homepage read it). `platform` 'server'
- * is the build-time render.
+ * is the build-time render. The session's check answers at once unless `holdTheCheck` keeps it until
+ * `session.answer` (CX23b: a visitor's count waits for it).
  */
 async function render(
   answer: TrainSignUp | (() => Observable<TrainSignUp>) = OPEN,
@@ -86,6 +87,7 @@ async function render(
     whatsApp?: string | null;
     held?: string | null;
     platform?: 'browser' | 'server';
+    holdTheCheck?: boolean;
   } = {},
 ) {
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
@@ -102,6 +104,12 @@ async function render(
       return Promise.resolve();
     }),
   };
+  const user = signal<CurrentUser | null>(visit.user ?? null);
+  let answerCheck: () => void = () => undefined;
+  const check = visit.holdTheCheck
+    ? new Promise<void>((resolve) => (answerCheck = resolve))
+    : Promise.resolve();
+  const auth = { user, ended: signal(visit.ended ?? false), initialize: vi.fn(() => check) };
   const memberships = signal<TenantMembership[]>(visit.memberships ?? []);
   const selected = signal<string | null>(visit.selected ?? null);
   const tenants = {
@@ -119,10 +127,7 @@ async function render(
     providers: [
       provideRouter([]),
       { provide: TrainApi, useValue: { status, register: vi.fn() } },
-      {
-        provide: AuthStore,
-        useValue: { user: signal(visit.user ?? null), ended: signal(visit.ended ?? false) },
-      },
+      { provide: AuthStore, useValue: auth },
       { provide: TenantStore, useValue: tenants },
       { provide: WebsiteAnalytics, useValue: analytics },
       { provide: WebsiteSettingsStore, useValue: settings },
@@ -132,8 +137,20 @@ async function render(
 
   const fixture = TestBed.createComponent(Train);
   await settle(fixture);
+  const session = {
+    answer: async (who: CurrentUser | null) => {
+      user.set(who);
+      answerCheck();
+      await check;
+      if (fixture.componentRef.hostView.destroyed)
+        await new Promise((resolve) => setTimeout(resolve));
+      else await settle(fixture);
+    },
+  };
   return {
     fixture,
+    auth,
+    session,
     host: fixture.nativeElement as HTMLElement,
     status,
     analytics,
@@ -492,10 +509,13 @@ describe('Train', () => {
     }
 
     it('reads nothing, and draws the visitor’s open page', async () => {
-      const { host, status, settings } = await render(OPEN, { platform: 'server' });
+      const { host, status, settings, analytics } = await render(OPEN, { platform: 'server' });
 
       expect(status).not.toHaveBeenCalled();
       expect(settings.read).not.toHaveBeenCalled();
+      // Nothing is counted at build time (CX23b).
+      expect(settings.load).not.toHaveBeenCalled();
+      expect(analytics.pageview).not.toHaveBeenCalled();
       expect(textOf(host.querySelector('h1'))).toBe(TITLE);
       expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
       expect(host.querySelector('[data-status]')).toBeNull();
@@ -775,7 +795,7 @@ describe('Train', () => {
       expect(robots()).toEqual([own]);
     });
 
-    it('counts no visit: it reads the website’s settings only while full or closed, and never starts analytics', async () => {
+    it('counts a visitor’s visit once, whatever sign-up says, and reads the settings for the link only while full or closed (CX23b)', async () => {
       for (const [answer, reads] of [
         [OPEN, 0],
         [{ ...OPEN, caller: 'Waiting' as const }, 0],
@@ -785,12 +805,49 @@ describe('Train', () => {
         const { analytics, settings } = await render(answer, { whatsApp: WHATSAPP });
 
         expect(settings.read, answer.status).toHaveBeenCalledTimes(reads);
-        expect(settings.load).not.toHaveBeenCalled();
+        expect(settings.load, answer.status).toHaveBeenCalledTimes(1);
+        expect(analytics.pageview, answer.status).toHaveBeenCalledTimes(1);
         expect(analytics.start).not.toHaveBeenCalled();
-        expect(analytics.pageview).not.toHaveBeenCalled();
         TestBed.resetTestingModule();
       }
-      expect(document.head.querySelector('script[data-analytics]')).toBeNull();
+    });
+
+    it('counts nothing for someone signed in, who still gets the link while full or closed', async () => {
+      for (const [answer, reads] of [
+        [OPEN, 0],
+        [FULL, 1],
+        [CLOSED_SIGN_UP, 1],
+      ] as const) {
+        const { analytics, settings } = await render(answer, { user: MEMBER, whatsApp: WHATSAPP });
+
+        expect(settings.read, answer.status).toHaveBeenCalledTimes(reads);
+        expect(settings.load, answer.status).not.toHaveBeenCalled();
+        expect(analytics.pageview, answer.status).not.toHaveBeenCalled();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('waits for the session’s answer before it counts, and counts nothing once the page is gone', async () => {
+      const signedIn = await render(OPEN, { holdTheCheck: true });
+      expect(signedIn.auth.initialize).toHaveBeenCalled();
+      expect(signedIn.analytics.pageview).not.toHaveBeenCalled();
+      await signedIn.session.answer(MEMBER);
+      expect(signedIn.settings.load).not.toHaveBeenCalled();
+      expect(signedIn.analytics.pageview).not.toHaveBeenCalled();
+      TestBed.resetTestingModule();
+
+      const visitor = await render(OPEN, { holdTheCheck: true });
+      expect(visitor.analytics.pageview).not.toHaveBeenCalled();
+      await visitor.session.answer(null);
+      expect(visitor.settings.load).toHaveBeenCalledTimes(1);
+      expect(visitor.analytics.pageview).toHaveBeenCalledTimes(1);
+      TestBed.resetTestingModule();
+
+      const gone = await render(OPEN, { holdTheCheck: true });
+      gone.fixture.destroy();
+      await gone.session.answer(null);
+      expect(gone.settings.load).not.toHaveBeenCalled();
+      expect(gone.analytics.pageview).not.toHaveBeenCalled();
     });
   });
 

@@ -1,0 +1,119 @@
+// The weeks (CX23b): a table while it fits; below that each week is a small card, every number under its own
+// name, so nothing scrolls sideways at any width or text size (as This month's By coach).
+.weeks {
+  container: weeks / inline-size;
+}
+
+.week-table {
+  border-collapse: collapse;
+  inline-size: 100%;
+}
+
+.week-table th,
+.week-table td {
+  padding: 0.75rem 0.625rem;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.week-table th:first-child {
+  padding-inline-start: 0;
+}
+
+.week-table th:last-child,
+.week-table td:last-child {
+  padding-inline-end: 0;
+}
+
+.week-table thead th {
+  color: var(--tb-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding-block-start: 0;
+  vertical-align: bottom;
+}
+
+.week-table tbody th,
+.week-table td {
+  border-block-start: 1px solid var(--tb-line);
+  color: var(--tb-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-table .count {
+  text-align: end;
+}
+
+.week-table .week {
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+// "Fewer than 5 joined" and "Nobody joined" across their row, quieter than a count.
+.week-table .across {
+  color: var(--tb-muted);
+  font-size: 0.875rem;
+}
+
+@container weeks (max-width: 56rem) {
+  .week-table,
+  .week-table tbody {
+    display: block;
+  }
+
+  // Kept for screen readers: the cards' own labels are drawn only.
+  .week-table thead {
+    block-size: 1px;
+    clip-path: inset(50%);
+    display: block;
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+  }
+
+  .week-table tr {
+    display: grid;
+    gap: 0.625rem 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    padding-block: 0.875rem;
+  }
+
+  .week-table tr + tr {
+    border-block-start: 1px solid var(--tb-line);
+  }
+
+  .week-table tbody th,
+  .week-table td {
+    border: 0;
+    display: block;
+    padding: 0;
+    text-align: start;
+  }
+
+  .week-table .count {
+    text-align: start;
+  }
+
+  .week-table .week,
+  .week-table .across {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+
+  // A label on two lines leaves its number level with the rest of the row.
+  .week-table td[data-label] {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .week-table td[data-label]::before {
+    color: var(--tb-muted);
+    content: attr(data-label) / '';
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+}

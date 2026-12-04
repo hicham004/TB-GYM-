@@ -616,7 +616,9 @@ day it was done, and a receipt recorded later counts on the day it was received.
 (`fewerThanFive`), so nobody can be picked out; five or more send their number and each count as it is. Counts only:
 no name, email, id, answer, weight, check-in or note is sent, and the read logs nothing. It writes nothing, and a
 read-only workspace still reads it. Where each count came from ("started from", with CX11's coach's workouts) waits
-for v2.
+for v2. The house's Owner reads it on First weeks (`/month/first-weeks`, CX23b), linked from This month in the house
+alone: a row a week, "3 so far" for a count still running, "Fewer than 5 joined" or "Nobody joined" across a quiet
+week, and no percentage. Typed in any other space the address is the not-found page.
 
 ## 3. Products, enrollments, payments, programs, and access
 
@@ -3811,9 +3813,10 @@ out, waiting or dead-lettered, newest first, on the admin page (`GET /api/platfo
 `wa.me` link beside the form, none until the owner gives one) and the name of Plausible's site script
 (none until the owner has an account). Analytics loads from this origin alone, through nginx, writes
 no cookie, needs no banner and leaves the CSP as it is; the privacy wording that accompanies it is the
-owner's, never generated. The build-time render of the homepage asks for neither. It counts the
-website's own three pages alone, the homepage, What changed and the sign-up page (the last since
-notes plan N2, the owners' word of 7 Nov 2026), once each time a visitor who is not
+owner's, never generated. The build-time render of the homepage and of `/train` asks for neither. It counts the
+website's own five pages alone, the homepage, What changed, the sign-up page (since notes plan N2, the owners' word of
+7 Nov 2026), and `/train` with its form `/train/sign-up` (since the trainee fix plan's CX23b, the coachless plan's
+R20), those exact paths and no other, once each time a visitor who is not
 signed in opens one or the browser brings one back from its cache (a page opened out of sight counts
 when first shown), with the page's path and campaign tags alone (notes plan N1): the script counts
 nothing on its own, the browser drops every other event, and a page's time on page ends as it closes,

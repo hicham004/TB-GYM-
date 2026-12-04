@@ -146,6 +146,12 @@ app-disclosure.panel {
   margin: 0;
 }
 
+// The house Owner's way to the first weeks (CX23b), under the trainees' line.
+.part-first-weeks {
+  align-items: flex-start;
+  margin: 0;
+}
+
 .part-empty {
   color: var(--tb-ink);
   font-weight: 600;

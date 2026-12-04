@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   LOCALE_ID,
+  PLATFORM_ID,
   signal,
   untracked,
   viewChild,
@@ -15,7 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Meta } from '@angular/platform-browser';
-import { NgTemplateOutlet } from '@angular/common';
+import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
@@ -25,6 +26,8 @@ import { FormAttempt } from '../../core/forms/form-attempt';
 import { dayInZone } from '../../core/i18n/house-dates';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { WebsiteAnalytics } from '../../core/website/website-analytics';
+import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
 import { type DateInputMissing, type DateInputStatus, DateInput } from '../../ui/date-input';
 import { Control, Field } from '../../ui/field';
@@ -179,6 +182,20 @@ export class TrainSignUpPage {
         .subscribe(() => this.forget(name));
     }
     void this.load();
+    // The visit's one count (CX23b, WEB-003), a visitor's alone, decided once when the page opens and the
+    // session has answered: "Sign out and continue" later makes a visitor of someone here, and adds none.
+    // Only the page's path and campaign tags are sent, never `?sent=1`. Never in a server render.
+    if (isPlatformBrowser(inject(PLATFORM_ID))) {
+      const settings = inject(WebsiteSettingsStore);
+      const analytics = inject(WebsiteAnalytics);
+      afterNextRender(() => {
+        void this.auth.initialize().then(() => {
+          if (this.destroyRef.destroyed || this.auth.user() !== null) return;
+          void settings.load();
+          analytics.pageview(this.destroyRef);
+        });
+      });
+    }
   }
 
   protected async load(): Promise<void> {

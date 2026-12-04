@@ -1104,7 +1104,10 @@ places (`TraineeSignUps` confirmed between the weeks' instants, as the House pag
 has five joiners, those profiles' finished, unremoved workouts as distinct (profile, `StartedOn`) pairs, their asks'
 days and their Pro and Max receipts, each bounded by the earliest join day and the latest window's end. The Owner's
 read costs 6 commands while no week has five and 9 once one has, however many trainees
-(`CX23NobodyCountedPin`, `CX23WeekCountedPin`). Outside the house the calendar read is the only one.
+(`CX23NobodyCountedPin`, `CX23WeekCountedPin`). Outside the house the calendar read is the only one. On the web
+(CX23b) the lazy `FirstWeeks` page at `/month/first-weeks` reads it through `FirstWeeksApi`, outside `ApiClient`; its
+route's `houseMatchGuard` (`canMatch`) lets the router fall through to the not-found page in any other space, and
+`ownerGuard` sends a house Coach to Today.
 
 On the web (B4a) every screen shows the server's ending-soon flag and counts no days of its own: the list
 reads `planStatus`, the chat panel and the client's record the `PlanEndingSoon` item. The record's header
@@ -1484,7 +1487,7 @@ lead to it. The form asks `GET /api/website/contact-form` for a server-signed st
 into view (or on the first touch), refreshes the antiforgery token and posts
 `POST /api/website/contact-requests`; sent back inside three seconds it waits out the rest and tries
 once more, and with a stamp the server no longer takes it fetches a fresh one, once. The homepage, and
-What changed and the sign-up page for a visitor once the session has answered, ask
+What changed, the sign-up page, `/train` and its form for a visitor once the session has answered, ask
 `GET /api/website/settings` once they
 are live (`WebsiteSettingsStore`, browser only): a WhatsApp number becomes a `wa.me` link beside
 the form, and for a visitor alone (never for someone signed in, who can open the homepage at `/about`)
@@ -1495,13 +1498,13 @@ but its own origin and sets no cookie; both proxies drop the browser's `Cookie` 
 side's `Set-Cookie` (`WebsiteBoundaryTests` pins it), since the sign-in cookie rides every
 same-origin request. Since notes plan N1 the script counts nothing on its own
 (`autoCapturePageviews` and the three tracks a new Plausible site switches on are off in `init`):
-`Home`, at `/` alone, and `Changelog` and the sign-up page (`RegisterCoach`, notes plan N2), for a
-visitor, each call `WebsiteAnalytics.pageview()` once
+`Home`, at `/` alone, and `Changelog`, the sign-up page (`RegisterCoach`, notes plan N2), `/train` (`Train`) and its
+form (`TrainSignUpPage`, trainee fix plan CX23b), for a visitor, each call `WebsiteAnalytics.pageview()` once
 per opening, which keeps the script's own two rules (a page opened out of sight counts when first
 shown, and a return from the back/forward cache counts again); `transformRequest` drops any event
-but a page view of those three addresses (`COUNTED_PAGES`) and sends its path and campaign tags alone;
+but a page view of those five addresses (`COUNTED_PAGES`) and sends its path and campaign tags alone;
 and a counted page that closes tells the script of a page the hook drops, which ends its time on
-page (Plausible sends that without the hook). So the numbers are people on the website's three pages,
+page (Plausible sends that without the hook). So the numbers are people on the website's five pages,
 nobody signed in. Since notes plan N2 the homepage also answers at `/about` (the same `Home`,
 client-rendered, behind `sessionKnownGuard`), for someone signed in too: `WEBSITE_PAGE` in its route
 data makes `App` draw no shell around it and keeps TB Gym's colours, `Home` hands its own address to

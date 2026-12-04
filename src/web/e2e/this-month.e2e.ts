@@ -9,12 +9,15 @@ import {
   waitingMonthReport,
 } from '../src/testing/month-fixtures';
 import { COACH_NOW, coachTodayView, OWNER_ID } from '../src/testing/coach-today-fixtures';
+import { emptyFirstWeeksView, firstWeeksView } from '../src/testing/first-weeks-fixtures';
+import type { TraineeFirstWeeksView } from '../src/app/core/api/generated';
 import {
   expect,
   expectNoHorizontalOverflow,
   json,
   mockSession,
   OWNER_MEMBERSHIP,
+  pastTheEdge,
   SIGNED_IN_USER,
   test,
   waitForFonts,
@@ -41,6 +44,7 @@ async function openMonth(
   height: number,
   view: CoachMonthReportView = coachMonthReport(),
   membership: typeof OWNER_MEMBERSHIP = OWNER_MEMBERSHIP,
+  firstWeeks: TraineeFirstWeeksView = firstWeeksView(),
 ) {
   await page.clock.setFixedTime(new Date(COACH_NOW));
   await page.setViewportSize({ width, height });
@@ -49,6 +53,7 @@ async function openMonth(
     user: owner,
     extra: {
       'GET /api/coach-month': (route: Route) => json(route, 200, view),
+      'GET /api/coach-month/first-weeks': (route: Route) => json(route, 200, firstWeeks),
       'GET /api/coach-today': (route: Route) => json(route, 200, coachTodayView()),
     },
   });
@@ -267,4 +272,147 @@ test('This month with trainees follows dark mode', async ({ page }) => {
   await expect(page.locator('.numbers [data-trainees]')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await axe(page);
+});
+
+// Trainee fix plan CX23b: the house's first weeks, the house's Owner's alone (L34), drawn as This month is.
+const HOUSE_COACH = { ...HOUSE_OWNER, role: 'Coach' };
+
+/** From the house's This month to its first weeks by the link, as the house's Owner. */
+async function openFirstWeeks(
+  page: Page,
+  width: number,
+  height: number,
+  view: TraineeFirstWeeksView = firstWeeksView(),
+) {
+  await openMonth(page, width, height, HOUSE_MONTH, HOUSE_OWNER, view);
+  await page.getByRole('link', { name: 'New trainees, week by week' }).click();
+  await expect(page).toHaveURL(/\/month\/first-weeks$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'First weeks' })).toBeVisible();
+  await expect(page.locator('app-skeleton')).toHaveCount(0);
+  await waitForFonts(page);
+}
+
+test('First weeks at 1440px opens from This month and draws a row a week, under Today in the sidebar', async ({
+  page,
+}) => {
+  await openFirstWeeks(page, 1440, 900);
+
+  await expect(page).toHaveTitle('First weeks | TB Gym');
+  await expect(page.getByRole('heading', { level: 1, name: 'First weeks' })).toBeFocused();
+  await expect(page.locator('[data-destination="overview"]')).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  const table = page.getByRole('table', { name: 'First weeks' });
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Week',
+    'Joined',
+    'Trained in week 1',
+    'Trained on 2 days in week 1',
+    'Trained in week 2',
+    'Trained in each of weeks 1 to 4',
+    'Asked for a plan',
+    'Paid',
+  ]);
+  await expect(table.getByRole('rowheader')).toHaveCount(12);
+  // A table on a wide window: a week's numbers on one line.
+  const counted = table.getByRole('row', { name: /Week of Mon 16 Nov/ });
+  await expect(counted.getByRole('cell')).toHaveText([
+    '8',
+    '5',
+    '3',
+    '4 so far',
+    '2 so far',
+    '1 so far',
+    '1 so far',
+  ]);
+  const joined = await counted.getByRole('cell').first().boundingBox();
+  const paid = await counted.getByRole('cell').last().boundingBox();
+  expect(Math.abs(paid!.y - joined!.y)).toBeLessThan(2);
+  await expect(table.getByRole('row', { name: /Week of Mon 23 Nov/ }).getByRole('cell')).toHaveText(
+    ['Fewer than 5 joined'],
+  );
+  await expect(table.getByRole('row', { name: /Week of Mon 9 Nov/ }).getByRole('cell')).toHaveText([
+    'Nobody joined',
+  ]);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.getByText('How these are counted').click();
+  await expect(page.locator('.how dt')).toHaveCount(6);
+  await axe(page);
+
+  // Back to This month.
+  await page.locator('a.back').click();
+  await expect(page).toHaveURL(/\/month$/);
+});
+
+test('First weeks at 390px draws each week as a small card, every number under its own name', async ({
+  page,
+}) => {
+  await openFirstWeeks(page, 390, 844);
+
+  const counted = page.getByRole('row', { name: /Week of Mon 16 Nov/ });
+  const joined = await counted.getByRole('cell').first().boundingBox();
+  const week = await counted.getByRole('rowheader').boundingBox();
+  const last = await counted.getByRole('cell').last().boundingBox();
+  expect(joined!.y).toBeGreaterThan(week!.y);
+  expect(last!.y).toBeGreaterThan(joined!.y);
+  await expect(counted.getByRole('cell').first()).toHaveText('8');
+  expect(await pastTheEdge(page, '.week-table tbody th, .week-table td')).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+});
+
+test('First weeks reflows at 200% text on a 360px phone, no line cut', async ({ page }) => {
+  await openFirstWeeks(page, 360, 800);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  await expect(page.getByRole('row', { name: /Week of Mon 16 Nov/ })).toBeVisible();
+  expect(await pastTheEdge(page, '.week-table tbody th, .week-table td, .lede, h1')).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('First weeks follows dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openFirstWeeks(page, 390, 844);
+
+  await expect(page.locator('main')).not.toHaveAttribute('data-mode', 'light');
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+});
+
+test('First weeks says nobody has joined yet in a house with no joiner', async ({ page }) => {
+  await openFirstWeeks(page, 390, 844, emptyFirstWeeksView());
+
+  await expect(page.getByRole('heading', { name: 'Nobody has joined yet' })).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await axe(page);
+});
+
+for (const [who, membership] of [
+  ['a house Coach', HOUSE_COACH],
+  ['the Owner of a coach’s space', OWNER_MEMBERSHIP],
+] as const) {
+  test(`This month gives ${who} no way to the first weeks`, async ({ page }) => {
+    await openMonth(page, 1440, 900, HOUSE_MONTH, membership);
+
+    await expect(page.locator('.numbers')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'New trainees, week by week' })).toHaveCount(0);
+  });
+}
+
+test('First weeks typed in a coach’s space is the not-found page', async ({ page }) => {
+  await openMonth(page, 1440, 900, coachMonthReport(), OWNER_MEMBERSHIP);
+  await page.goto('/month/first-weeks');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'This page isn’t here' })).toBeVisible();
+  await expect(page).toHaveTitle('Page not found | TB Gym');
+});
+
+test('First weeks typed by a house Coach lands on Today', async ({ page }) => {
+  await openMonth(page, 1440, 900, HOUSE_MONTH, HOUSE_COACH);
+  await page.goto('/month/first-weeks');
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'First weeks' })).toHaveCount(0);
 });

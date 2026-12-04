@@ -1,0 +1,132 @@
+<div class="page">
+  <header class="top">
+    <div class="intro">
+      <a class="back" routerLink="/month">
+        <app-icon name="chevron-right" class="back-icon" />
+        <span i18n>This month</span>
+      </a>
+      <h1 #heading id="first-weeks-heading" tabindex="-1" i18n>First weeks</h1>
+      <p class="lede" i18n>
+        The people who joined TB Gym each week, and what they did in their first four weeks. Counts
+        only, on TB Gym’s calendar.
+      </p>
+    </div>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="panel" aria-busy="true">
+        <app-skeleton [label]="loadingLabel" [lines]="5" />
+      </div>
+    }
+    @case ('error') {
+      <div class="panel load-failed">
+        <p role="alert" i18n>These numbers couldn’t be loaded.</p>
+        <button appButton type="button" variant="outlined" (click)="load()" i18n>Try again</button>
+      </div>
+    }
+    @default {
+      @if (page(); as page) {
+        @if (page.empty) {
+          <app-empty-state
+            class="panel"
+            heading="Nobody has joined yet"
+            description="Each week’s new trainees show here once sign-up is open."
+            i18n-heading
+            i18n-description
+          />
+        } @else {
+          <div class="panel weeks">
+            <!-- Roles spelled out: below its width each week is a small card, and a display other
+                 than a table's would otherwise drop what a screen reader is told. -->
+            <table class="week-table" role="table" aria-labelledby="first-weeks-heading">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">{{ columns.week }}</th>
+                  <th role="columnheader" scope="col" class="count">{{ columns.joined }}</th>
+                  @for (measure of measures; track measure.key) {
+                    <th role="columnheader" scope="col" class="count">{{ measure.label }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                @for (row of page.rows; track row.key) {
+                  <tr role="row" [attr.data-week]="row.key" [attr.data-kind]="row.kind">
+                    <th role="rowheader" scope="row" class="week">{{ row.week }}</th>
+                    @if (row.kind === 'counted') {
+                      <td role="cell" class="count" [attr.data-label]="columns.joined">
+                        {{ row.joined }}
+                      </td>
+                      @for (cell of row.cells; track cell.key) {
+                        <td
+                          role="cell"
+                          class="count"
+                          [attr.data-label]="cell.label"
+                          [attr.data-measure]="cell.key"
+                        >
+                          {{ cell.value }}
+                        </td>
+                      }
+                    } @else {
+                      <td role="cell" class="across" [attr.colspan]="measures.length + 1">
+                        {{ row.line }}
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <app-disclosure variant="panel" label="How these are counted" i18n-label>
+          <ng-template appDisclosureContent>
+            <dl class="how">
+              <div>
+                <dt i18n>Joined</dt>
+                <dd i18n>
+                  People whose sign-up took a place that week: by the email link, by the hourly
+                  admission of a waiting sign-up, or signed in. Someone who comes back after leaving
+                  counts again in their new week. Someone who left or closed their account stays in
+                  theirs.
+                </dd>
+              </div>
+              <div>
+                <dt i18n>Weeks 1 to 4</dt>
+                <dd i18n>
+                  Counted from the day each person joined, which is day 1, on TB Gym’s calendar. A
+                  workout counts on the day it was done, once it is finished. One discarded or
+                  removed doesn’t count, and two on one day count once.
+                </dd>
+              </div>
+              <div>
+                <dt i18n>Asked for a plan and Paid</dt>
+                <dd i18n>
+                  An ask for {{ proName }} or {{ maxName }}, and money received for one, in their
+                  first 28 days.
+                </dd>
+              </div>
+              <div>
+                <dt i18n>So far</dt>
+                <dd i18n>
+                  Someone who joined that week is still inside the days this number counts, so it
+                  can still grow.
+                </dd>
+              </div>
+              <div>
+                <dt i18n>Fewer than 5</dt>
+                <dd i18n>
+                  A week with fewer than 5 people shows nothing more, so nobody can be picked out.
+                </dd>
+              </div>
+              <div>
+                <dt i18n>Nothing else</dt>
+                <dd i18n>Only counts. No names, answers, weights, check-ins or notes.</dd>
+              </div>
+            </dl>
+          </ng-template>
+        </app-disclosure>
+      }
+    }
+  }
+</div>

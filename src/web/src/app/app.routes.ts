@@ -4,6 +4,7 @@ import {
   authGuard,
   clientGuard,
   coachGuard,
+  houseMatchGuard,
   memberGuard,
   ownerGuard,
   ownerMatchGuard,
@@ -94,6 +95,16 @@ export const routes: Routes = [
     data: REDESIGNED,
     title: $localize`This month | TB Gym`,
     loadComponent: () => import('./features/month/month').then((module) => module.ThisMonth),
+  },
+  {
+    // The house's first weeks (trainee fix plan CX23b, CLI-030), opened from This month: the house's Owner
+    // alone. Typed in any other space it is the not-found page; a house Coach goes to Today.
+    path: 'month/first-weeks',
+    canMatch: [houseMatchGuard],
+    canActivate: [authGuard, ownerGuard],
+    data: REDESIGNED,
+    title: $localize`First weeks | TB Gym`,
+    loadComponent: () => import('./features/month/first-weeks').then((module) => module.FirstWeeks),
   },
   {
     path: 'clients',

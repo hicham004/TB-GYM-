@@ -74,6 +74,14 @@
               <!-- The house's trainees today by tier (D15, T15); they are in the numbers above too. -->
               <p class="part part-trainees" data-trainees>{{ trainees }}</p>
             }
+            @if (firstWeeks()) {
+              <!-- The house's first weeks (CX23b), the house's Owner's alone (L34). -->
+              <p class="part part-first-weeks" data-first-weeks>
+                <a appButton variant="link" routerLink="/month/first-weeks" i18n
+                  >New trainees, week by week</a
+                >
+              </p>
+            }
           </section>
 
           @if (month.coaches) {

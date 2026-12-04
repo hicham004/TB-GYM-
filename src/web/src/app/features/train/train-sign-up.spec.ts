@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { PLATFORM_ID, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { type Observable, of, Subject, throwError } from 'rxjs';
@@ -9,6 +9,8 @@ import type { RegisterTraineeRequest, TraineeRegistrationResponse } from '../../
 import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { WebsiteAnalytics } from '../../core/website/website-analytics';
+import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { field, fill, press, query, settle, tick, type } from '../../../testing/dom';
 import { ConfirmationLinkApi } from '../auth/confirmation-link-sender';
 import { LegalApi } from '../legal/legal-api';
@@ -122,6 +124,10 @@ interface Visit {
   readonly after?: TenantMembership[] | 'fails';
   /** The address the page opens at, such as `/?sent=1` after a reload of Check your email (CX07b). */
   readonly url?: string;
+  /** 'server' is a render with no browser, which counts nothing (CX23b). */
+  readonly platform?: 'browser' | 'server';
+  /** Keeps the page's opening session check until `session.answer`; a forced read answers at once. */
+  readonly holdTheCheck?: boolean;
 }
 
 const confirmationLinks = vi.fn(() =>
@@ -131,6 +137,10 @@ const confirmationLinks = vi.fn(() =>
 async function render(visit: Visit = {}) {
   const user = signal<CurrentUser | null>(visit.user ?? null);
   const memberships = signal<TenantMembership[]>(visit.memberships ?? []);
+  let answerCheck: () => void = () => undefined;
+  const check = visit.holdTheCheck
+    ? new Promise<void>((resolve) => (answerCheck = resolve))
+    : Promise.resolve();
   const api = {
     status: vi.fn(visit.status ?? (() => of(OPEN))),
     register: vi.fn<(request: RegisterTraineeRequest) => Observable<TraineeRegistrationResponse>>(
@@ -151,8 +161,12 @@ async function render(visit: Visit = {}) {
       user.set(null);
       return Promise.resolve();
     }),
-    initialize: vi.fn<(force?: boolean) => Promise<void>>(() => Promise.resolve()),
+    initialize: vi.fn<(force?: boolean) => Promise<void>>((force) =>
+      force === true ? Promise.resolve() : check,
+    ),
   };
+  const settings = { load: vi.fn(() => Promise.resolve()) };
+  const analytics = { pageview: vi.fn() };
   const tenants = {
     memberships,
     load: vi.fn(() => {
@@ -172,20 +186,36 @@ async function render(visit: Visit = {}) {
       { provide: AuthStore, useValue: auth },
       { provide: TenantStore, useValue: tenants },
       { provide: ConfirmationLinkApi, useValue: { request: confirmationLinks } },
+      { provide: WebsiteSettingsStore, useValue: settings },
+      { provide: WebsiteAnalytics, useValue: analytics },
+      ...(visit.platform === 'server' ? [{ provide: PLATFORM_ID, useValue: 'server' }] : []),
     ],
   }).compileComponents();
 
   if (visit.url) await TestBed.inject(Router).navigateByUrl(visit.url);
   const fixture = TestBed.createComponent(TrainSignUpPage);
   await settle(fixture);
+  const session = {
+    answer: async (who: CurrentUser | null) => {
+      user.set(who);
+      answerCheck();
+      await check;
+      if (fixture.componentRef.hostView.destroyed)
+        await new Promise((resolve) => setTimeout(resolve));
+      else await settle(fixture);
+    },
+  };
   return {
     fixture,
+    session,
     host: fixture.nativeElement as HTMLElement,
     api,
     legal,
     csrf,
     auth,
     tenants,
+    settings,
+    analytics,
     router: TestBed.inject(Router),
   };
 }
@@ -308,6 +338,54 @@ describe('TrainSignUpPage', () => {
   });
 
   describe('the page', () => {
+    it('counts a visitor’s visit once, its settings loaded, once the session has answered (CX23b)', async () => {
+      const { auth, settings, analytics } = await render();
+
+      expect(auth.initialize).toHaveBeenCalledWith();
+      expect(settings.load).toHaveBeenCalledTimes(1);
+      expect(analytics.pageview).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts nothing for someone signed in, nor in a render with no browser', async () => {
+      for (const visit of [{ user: MEMBER }, { platform: 'server' as const }]) {
+        const { settings, analytics } = await render(visit);
+
+        expect(settings.load, JSON.stringify(visit)).not.toHaveBeenCalled();
+        expect(analytics.pageview, JSON.stringify(visit)).not.toHaveBeenCalled();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('waits for the session’s answer, and counts nothing once the page has gone', async () => {
+      const signedIn = await render({ holdTheCheck: true });
+      expect(signedIn.auth.initialize).toHaveBeenCalledWith();
+      expect(signedIn.analytics.pageview).not.toHaveBeenCalled();
+      await signedIn.session.answer(MEMBER);
+      expect(signedIn.settings.load).not.toHaveBeenCalled();
+      expect(signedIn.analytics.pageview).not.toHaveBeenCalled();
+      TestBed.resetTestingModule();
+
+      const visitor = await render({ holdTheCheck: true });
+      expect(visitor.settings.load).not.toHaveBeenCalled();
+      expect(visitor.analytics.pageview).not.toHaveBeenCalled();
+      await visitor.session.answer(null);
+      expect(visitor.settings.load).toHaveBeenCalledTimes(1);
+      expect(visitor.analytics.pageview).toHaveBeenCalledTimes(1);
+      TestBed.resetTestingModule();
+
+      const gone = await render({ holdTheCheck: true });
+      gone.fixture.destroy();
+      await gone.session.answer(null);
+      expect(gone.settings.load).not.toHaveBeenCalled();
+      expect(gone.analytics.pageview).not.toHaveBeenCalled();
+    });
+
+    it('counts once after a reload of Check your email', async () => {
+      const { analytics } = await render({ url: '/?sent=1' });
+
+      expect(analytics.pageview).toHaveBeenCalledTimes(1);
+    });
+
     it('asks search engines to leave the form out whatever sign-up says, and takes the tag away with the page', async () => {
       for (const answer of [OPEN, FULL, CLOSED_SIGN_UP]) {
         const { fixture } = await render({ status: () => of(answer) });
@@ -1292,7 +1370,7 @@ describe('TrainSignUpPage', () => {
     });
 
     it('signs the wrong account out on request and reads the sign-up again as a visitor', async () => {
-      const { fixture, host, api, auth } = await refusedWith(
+      const { fixture, host, api, auth, analytics } = await refusedWith(
         refusal(403, 'wrong_signed_in_account'),
         { user: MEMBER },
       );
@@ -1318,6 +1396,8 @@ describe('TrainSignUpPage', () => {
       expect(textOf(submit(host))).toBe(VISITOR_BUTTON);
       expect(textOf(summary(host))).toBe('');
       expect(host.textContent).not.toContain('Sign out and continue');
+      // Counted once when the page opened, for a visitor alone: becoming one here adds no count (CX23b).
+      expect(analytics.pageview).not.toHaveBeenCalled();
     });
 
     it('offers Today to a trainee already in the house', async () => {
@@ -1475,10 +1555,10 @@ describe('TrainSignUpPage', () => {
         press(host, 'Sign up');
         await settle(fixture);
 
-        expect(auth.initialize).toHaveBeenCalledTimes(1);
-        expect(auth.initialize).toHaveBeenCalledWith(true);
+        // The page's opening check reads the session too (CX23b); one read is forced.
+        expect(auth.initialize.mock.calls.filter(([force]) => force === true)).toHaveLength(1);
         expect(api.status).toHaveBeenCalledTimes(2);
-        expect(auth.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        expect(auth.initialize.mock.invocationCallOrder.at(-1)).toBeLessThan(
           api.status.mock.invocationCallOrder[1],
         );
         expect(textOf(host.querySelector('h1'))).toBe('Create your account.');
@@ -1542,7 +1622,7 @@ describe('TrainSignUpPage', () => {
           { user: MEMBER },
         );
 
-        expect(auth.initialize).not.toHaveBeenCalled();
+        expect(auth.initialize).not.toHaveBeenCalledWith(true);
         expect(api.status).toHaveBeenCalledTimes(1);
         expect(lines(host)).toEqual(['Check the fields marked above.']);
         expect(under(host, 'First name')).toBe('First name has a character that is not allowed.');

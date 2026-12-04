@@ -92,7 +92,7 @@ describe('WebsiteSettingsStore', () => {
     expect(analytics.start).not.toHaveBeenCalled();
   });
 
-  // Trainee fix plan T4: /train shows the WhatsApp link and counts no visit.
+  // Trainee fix plan T4: /train reads the WhatsApp link alone for whoever reads; a visitor's count loads (CX23b).
   it('reads the settings without starting analytics, and a later load asks for nothing more', async () => {
     const getWebsiteSettings = vi.fn(() =>
       of({ whatsAppNumber: '+96170123456', analytics: { script: 'pa-AbC123.js' } }),

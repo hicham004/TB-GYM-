@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import { personFacing } from './axe-target-size';
+import { ANALYTICS_ON, ownOrigin, serveAnalytics } from './plausible';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -82,12 +83,12 @@ const CLOSED = {
 };
 
 /**
- * The website's settings with a WhatsApp number and the analytics script: Full and Closed offer the link
- * (T4), and `/train` counts no visit, so the script is never asked for.
+ * The website's settings with a WhatsApp number: Full and Closed offer the link (T4). No analytics script is
+ * named here; the count's own tests serve one (CX23b).
  */
 const WEBSITE_WITH_WHATSAPP = {
   whatsAppNumber: '+961 70 123 456',
-  analytics: { script: 'pa-e2e.js' },
+  analytics: { script: null },
 };
 const WHATSAPP_LINK = 'https://wa.me/96170123456';
 
@@ -463,7 +464,8 @@ for (const width of [390, 1440]) {
     ]);
     await expect(page.getByText('Creating an account is free.')).toHaveCount(0);
     await expect(page.locator('[data-whatsapp]')).toHaveCount(0);
-    expect(asked).toEqual([]);
+    // Read once, for the visitor's count (CX23b), and still no link.
+    expect(asked).toEqual(['/api/website/settings']);
     // Sign in twice, the header's and "Already training with us?", both coming back here.
     const signIns = page.getByRole('link', { name: 'Sign in', exact: true });
     await expect(signIns).toHaveCount(2);
@@ -529,7 +531,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
     await expect(page.getByText(NO_CARD)).toHaveCount(0);
     await expect(page.locator('[data-who-sees]')).toBeVisible();
-    // Write to us on WhatsApp after the sentence (T4); the page counts no visit.
+    // Write to us on WhatsApp after the sentence (T4); the link and the count share one read.
     const fullWhatsApp = page.locator('[data-full] + [data-whatsapp] a');
     await expect(fullWhatsApp).toHaveText('Write to us on WhatsApp');
     await expect(fullWhatsApp).toHaveAttribute('href', WHATSAPP_LINK);
@@ -577,7 +579,7 @@ for (const width of [390, 1440]) {
     await expect(closedWhatsApp).toHaveAttribute('href', WHATSAPP_LINK);
     await expect(closedWhatsApp).toHaveAttribute('target', '_blank');
     await expect(closedWhatsApp).toHaveAttribute('rel', 'noopener');
-    // Read again after the reload, and still nothing of analytics.
+    // Read again after the reload; with no script named, nothing of analytics.
     expect(asked).toEqual(['/api/website/settings', '/api/website/settings']);
     await expect(page.locator('script[data-analytics]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
@@ -1696,3 +1698,82 @@ test.describe('Today while a confirmed sign-up waits for a place (trainee fix pl
     });
   });
 });
+
+// Trainee fix plan CX23b (the coachless plan's R20): /train and its form count a visitor, by path and
+// campaign tags alone, through this origin's /stats/; nothing for someone signed in.
+test('/train counts a visitor once by its path and campaign tags alone, and its form counts itself as it opens', async ({
+  page,
+}) => {
+  const analytics = await serveAnalytics(page);
+  const origin = ownOrigin();
+  await asVisitor(page, () => openStatus(), [], {
+    'GET /api/website/settings': (route) => json(route, 200, ANALYTICS_ON),
+  });
+  await open(page, '/train?utm_source=whatsapp&utm_campaign=launch&email=nour%40example.test#how');
+
+  const train = `${origin}/train?utm_source=whatsapp&utm_campaign=launch`;
+  const form = `${origin}/train/sign-up`;
+  await expect.poll(() => analytics.events).toEqual([{ n: 'pageview', u: train }]);
+  await expect(page.locator('script[data-analytics]')).toHaveAttribute('src', '/stats/pa-e2e.js');
+  expect(analytics.settingsReads).toEqual(['/train']);
+  // Nothing more while the page stays open.
+  await page.waitForTimeout(500);
+  expect(analytics.events).toHaveLength(1);
+
+  // The pill opens the form, which counts itself; /train's time goes out as it closes.
+  await page.getByRole('link', { name: 'Create my free account' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
+  await expect
+    .poll(() => analytics.events.filter((event) => event.n === 'pageview'))
+    .toEqual([
+      { n: 'pageview', u: train },
+      { n: 'pageview', u: form },
+    ]);
+  await page.waitForTimeout(500);
+  for (const event of analytics.events) expect([train, form]).toContain(event.u);
+  expect(JSON.stringify(analytics.events)).not.toMatch(/nour|email|#how/);
+  // One read of the settings for the whole visit, on the page it began at.
+  expect(analytics.settingsReads).toEqual(['/train']);
+});
+
+test('/train/sign-up opened by a shared link counts its path and campaign tag alone', async ({
+  page,
+}) => {
+  const analytics = await serveAnalytics(page);
+  const origin = ownOrigin();
+  await asVisitor(page, () => openStatus(), [], {
+    'GET /api/website/settings': (route) => json(route, 200, ANALYTICS_ON),
+  });
+  await open(page, '/train/sign-up?ref=flyer&returnUrl=%2Fclients');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
+
+  await expect
+    .poll(() => analytics.events)
+    .toEqual([{ n: 'pageview', u: `${origin}/train/sign-up?ref=flyer` }]);
+  expect(analytics.settingsReads).toEqual(['/train/sign-up']);
+});
+
+for (const path of ['/train', '/train/sign-up']) {
+  test(`signed in, ${path} counts nothing and loads no analytics, whatever the settings name`, async ({
+    page,
+  }) => {
+    const analytics = await serveAnalytics(page);
+    // Nour, signed in with no space yet (decision 34), before signing up with the account.
+    await asSignedIn(
+      page,
+      () => [],
+      () => openStatus(),
+      { 'GET /api/website/settings': (route) => json(route, 200, ANALYTICS_ON) },
+    );
+    await open(page, `${path}?utm_source=whatsapp`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForTimeout(500);
+
+    expect(analytics.events).toEqual([]);
+    await expect(page.locator('script[data-analytics]')).toHaveCount(0);
+    expect(await page.evaluate(() => typeof (window as { plausible?: unknown }).plausible)).toBe(
+      'undefined',
+    );
+    expect(analytics.requests).toEqual([]);
+  });
+}

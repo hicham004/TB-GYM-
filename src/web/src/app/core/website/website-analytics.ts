@@ -38,10 +38,17 @@ export const ANALYTICS_EVENT_ENDPOINT = '/stats/event';
 
 /**
  * The website's own pages, the only addresses ever counted (notes plan N1 and N2, DOMAIN-RULES
- * WEB-003): the homepage, What changed and the sign-up page. Each counts itself for a visitor who is
- * not signed in (`pageview`). The homepage's address inside the app, `/about`, is not one of them.
+ * WEB-003): the homepage, What changed, the sign-up page, and `/train` with its form (trainee fix plan
+ * CX23b). Each counts itself for a visitor who is not signed in (`pageview`). Only these exact paths:
+ * the homepage's address inside the app, `/about`, is not one of them, nor any other `/train/…`.
  */
-export const COUNTED_PAGES: readonly string[] = ['/', '/changelog', '/auth/register'];
+export const COUNTED_PAGES: readonly string[] = [
+  '/',
+  '/changelog',
+  '/auth/register',
+  '/train',
+  '/train/sign-up',
+];
 
 /** The tags Plausible reads from an address to say where a visitor came from: the only query kept. */
 const CAMPAIGN_TAGS: readonly string[] = [
@@ -145,8 +152,8 @@ export class WebsiteAnalytics {
   }
 
   /**
-   * One count of the page now open, which the page asks for once per opening: the homepage, What
-   * changed and the sign-up page, for a visitor. It carries the page's address, so a call queued
+   * One count of the page now open, which the page asks for once per opening: one of the website's
+   * counted pages (`COUNTED_PAGES`), for a visitor. It carries the page's address, so a call queued
    * before the script lands (or with no script named, kept and never sent) counts the page it was
    * made on.
    *

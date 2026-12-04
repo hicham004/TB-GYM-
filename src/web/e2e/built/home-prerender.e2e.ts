@@ -215,6 +215,8 @@ test('/train is served as finished HTML to a visitor: its own title and preview 
   expect(html).toMatch(/<a[^>]*href="\/auth\/sign-in\?returnUrl=%2Ftrain"[^>]*>\s*Sign in/);
   expect(pageText(html)).toMatch(/No card\. No app store\. It opens in your browser\./);
   expect(pageText(html)).not.toMatch(/Beirut|places are taken|opens soon|Checking sign-up/);
+  // Counted once live, for a visitor (CX23b): the build sends nothing and names no analytics script.
+  expect(html).not.toMatch(/\/stats\//);
   expect(html).not.toMatch(/<meta name="robots"/);
   expect(html).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/);
   expect(html).not.toMatch(/<link\s+rel="stylesheet"/);

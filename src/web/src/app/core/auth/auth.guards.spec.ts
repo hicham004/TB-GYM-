@@ -5,11 +5,18 @@ import {
   Router,
   UrlTree,
   type ActivatedRouteSnapshot,
+  type Route,
   type RouterStateSnapshot,
 } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TenantStore } from '../tenancy/tenant.store';
-import { authGuard, memberGuard, sessionKnownGuard, signedOutGuard } from './auth.guards';
+import {
+  authGuard,
+  houseMatchGuard,
+  memberGuard,
+  sessionKnownGuard,
+  signedOutGuard,
+} from './auth.guards';
 import { AuthStore } from './auth.store';
 
 function configure(state: { signedIn: boolean; ended?: boolean }) {
@@ -122,5 +129,46 @@ describe('the member guard on Messages and Notifications (audit COACH-14)', () =
 
     expect(serialized(await run(memberGuard, '/messages'))).toBe('/');
     expect(serialized(await run(memberGuard, '/notifications'))).toBe('/');
+  });
+});
+
+describe('the house match guard on the first weeks (trainee fix plan CX23b)', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  function configureSpace(signedIn: boolean, isHouse: boolean | undefined) {
+    const auth = configure({ signedIn });
+    TestBed.overrideProvider(TenantStore, {
+      useValue: { selectedMembership: signal(isHouse === undefined ? undefined : { isHouse }) },
+    });
+    return auth;
+  }
+
+  async function matches(): Promise<unknown> {
+    return TestBed.runInInjectionContext(() =>
+      houseMatchGuard({} as Route, [], {} as Parameters<typeof houseMatchGuard>[2]),
+    );
+  }
+
+  it('matches in TB Gym’s own space, once the session has answered', async () => {
+    const auth = configureSpace(true, true);
+
+    expect(await matches()).toBe(true);
+    expect(auth.initialize).toHaveBeenCalled();
+  });
+
+  it('does not match in any other space, or with none chosen, so the not-found page shows', async () => {
+    for (const isHouse of [false, undefined]) {
+      configureSpace(true, isHouse);
+      expect(await matches(), String(isHouse)).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('matches for a visitor, whom the auth guard sends to sign in and back', async () => {
+    configureSpace(false, undefined);
+
+    expect(await matches()).toBe(true);
   });
 });

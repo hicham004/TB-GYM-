@@ -226,7 +226,7 @@ describe('WebsiteAnalytics', () => {
 });
 
 describe('keepPageCounts', () => {
-  it('lets a page view of the homepage, What changed or the sign-up page through, with its path and campaign tags alone', () => {
+  it('lets a page view of the homepage, What changed, the sign-up page or /train and its form through, with its path and campaign tags alone', () => {
     for (const [path, sent] of [
       ['/', '/'],
       ['/?utm_source=instagram&utm_campaign=launch', '/?utm_source=instagram&utm_campaign=launch'],
@@ -249,6 +249,15 @@ describe('keepPageCounts', () => {
         '/auth/register?ref=flyer',
       ],
       ['/auth/register?email=coach%40example.test&next=%2Fclients', '/auth/register'],
+      // /train and its form (trainee fix plan CX23b, R20): a shared link's source, nothing else.
+      ['/train', '/train'],
+      [
+        '/train?utm_source=whatsapp&utm_campaign=launch',
+        '/train?utm_source=whatsapp&utm_campaign=launch',
+      ],
+      ['/train?source=flyer&returnUrl=%2Fclients#how', '/train?source=flyer'],
+      ['/train/sign-up', '/train/sign-up'],
+      ['/train/sign-up?sent=1&utm_source=wa&email=a%40b.example', '/train/sign-up?utm_source=wa'],
     ]) {
       const payload = { n: 'pageview', u: `${ORIGIN}${path}`, d: 'tbgym.com', r: null };
       expect(keepPageCounts(payload, ORIGIN), path).toEqual({ ...payload, u: `${ORIGIN}${sent}` });
@@ -268,6 +277,12 @@ describe('keepPageCounts', () => {
       `${ORIGIN}/invite?token=abc`,
       `${ORIGIN}/legal/privacy`,
       `${ORIGIN}/changelog/2026`,
+      // Only /train and its form: no other address under it, nor Training.
+      `${ORIGIN}/train/anything`,
+      `${ORIGIN}/train/`,
+      `${ORIGIN}/train/sign-up/x`,
+      `${ORIGIN}/training`,
+      'https://example.com/train',
       // The homepage's address inside the app (notes plan N2) is never counted, tagged or not.
       `${ORIGIN}/about`,
       `${ORIGIN}/about?utm_source=x`,
@@ -311,8 +326,14 @@ describe('countedAddress', () => {
     expect(countedAddress('http://[bad', ORIGIN)).toBeNull();
   });
 
-  it('counts three pages, the homepage, What changed and the sign-up page, and no other', () => {
-    expect(COUNTED_PAGES).toEqual(['/', '/changelog', '/auth/register']);
+  it('counts five pages, the homepage, What changed, the sign-up page, /train and its form, and no other', () => {
+    expect(COUNTED_PAGES).toEqual([
+      '/',
+      '/changelog',
+      '/auth/register',
+      '/train',
+      '/train/sign-up',
+    ]);
   });
 
   it('keeps the sign-up page’s path and campaign tags, and drops whatever else its address carries', () => {

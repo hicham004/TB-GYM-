@@ -1860,9 +1860,10 @@ Tokens are theme-ready from R1, so this costs little later.
   hero's and finale's quiet links and the gym story's button lead to it), on a new backend module,
   `TB.Gym.Modules.Website` (ADR 0037). `core/website/` holds `WebsiteSettingsStore` (the WhatsApp
   link and the analytics script, asked for once per visit in the browser by the homepage and, for a
-  visitor, the changelog and the sign-up page) and `WebsiteAnalytics` (Plausible from this origin,
-  through nginx's `/stats/`, no inline script, for a visitor alone, counting those three pages alone
-  since notes plans N1 and N2). The pre-rendered homepage holds the form and never the script; `check-prerender.mjs`
+  visitor, the changelog, the sign-up page, `/train` and its form) and `WebsiteAnalytics` (Plausible
+  from this origin, through nginx's `/stats/`, no inline script, for a visitor alone, counting the
+  website's own pages alone: those three since notes plans N1 and N2, and `/train` with its form since
+  the trainee fix plan's CX23b). The pre-rendered homepage holds the form and never the script; `check-prerender.mjs`
   and the `built` project check both.
 - **Retire:** the pre-foundation palette and globals in `styles.scss`, the `--accent/--surface`
   legacy variables, and every browser-default button. The migration is finished when a lint check
@@ -2053,6 +2054,12 @@ limited to the coach's assigned clients.
   and a blocked trainee is in the total alone. The coaching numbers stay as they are, trainees included. `/month`
   gives the same line under its counts, not beside last month's, says how it counts, and is not the empty page
   while it holds trainees.
+- Trainee fix plan CX23b (CLI-030, L34): in the house, the Owner's `/month` gives "New trainees, week by week" on a line
+  of its own under the trainees' line, to First weeks at `/month/first-weeks` (Today lit, Back to This month), drawn as
+  This month is: a row a house week, newest first, "Week · Joined" and six counts, "3 so far" while one still runs,
+  "Fewer than 5 joined" or "Nobody joined" across a quiet week; a table while it fits and a small card a week under
+  56rem of its own width; "How these are counted" folds six lines; no percentage or chart. Nobody else sees the link,
+  and the address typed in another space is the not-found page.
 
 **C2. Clients**
 - Job: "How is everyone doing, and who is slipping?"
@@ -3290,7 +3297,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   and its form `/train/sign-up`, in the signed-out frame and TB Gym's colours, open to a visitor and to
   someone signed in (who signs up with their own account, inside their shell). It says what the server
   says: open, full for the week ("It opens again on Monday.") or closed, naming no house while closed;
-  it asks search engines to leave it out while closed (the form page always) and counts nothing. Since
+  it asks search engines to leave it out while closed (the form page always). It counted nothing until
+  the trainee fix plan's CX23b (R20): since then a visitor's opening of `/train` and of `/train/sign-up`
+  is counted once, by its path and campaign tags alone, and nothing for someone signed in. Since
   the trainee fix plan's CX06b (Q5) the homepage's door to it is in the HTML the build writes, whatever
   sign-up's state: "Training on your own? *Start free* →" under the hero's two actions (a line, not a
   pill), "Train on your own, free" last in the phone Menu, and the facts line "Have a coach? They send

@@ -1,0 +1,58 @@
+// First weeks (trainee fix plan CX23b): drawn as This month is, its heading and lede, then the weeks and how they
+// are counted. Brand v2 tokens only.
+@use '../../ui/page';
+
+.back {
+  align-items: center;
+  align-self: flex-start;
+  color: var(--tb-muted);
+  display: inline-flex;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 0.25rem;
+  margin-block-end: 0.25rem;
+  min-block-size: 2rem;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--tb-ink);
+  }
+
+  &:focus-visible {
+    border-radius: 6px;
+    outline: 2px solid var(--tb-focus);
+    outline-offset: 2px;
+  }
+}
+
+.back-icon:dir(ltr) {
+  transform: scaleX(-1);
+}
+
+// The kit's fold draws its own card, and its host's `panel` class must not draw a second round it.
+app-disclosure.panel {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  display: block;
+  padding: 0;
+}
+
+.how {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  max-inline-size: 44rem;
+
+  dt {
+    color: var(--tb-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  dd {
+    color: var(--tb-muted);
+    font-size: 0.875rem;
+    margin: 0.125rem 0 0;
+  }
+}
