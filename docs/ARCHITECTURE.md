@@ -1094,6 +1094,18 @@ their access decisions in one batch (`EvaluateManyAsync`, up to five commands) a
 when no trainee is entitled), so the house's page costs at most 18 commands for the Owner however many trainees: 18
 once one is entitled (`T15HouseMonthOwnerPin`), 12 with none. On the web the read stays out of `ApiClient` (`MonthApi`), so it loads with its lazy page.
 
+The trainee fix plan's CX23a adds the house's first weeks, `GET /api/coach-month/first-weeks`
+(`ITraineeFirstWeeksService` in Clients, `TraineeCohortReader` in Infrastructure beside `CoachMonthReader`, CLI-030),
+again with no schema change and nothing written. Trainee first weeks v1 (`TraineeCohortRule` in Clients) is a pure
+rule over house days: Clients reaches no other module, so the reader turns every instant into a house day with
+Tenancy's week (`TraineeSignUpRule.WeekOf` and `StartOfDayUtc`) before the rule sees it. Five tagged, set-based reads,
+one each whatever the house's size: the calendar (`WorkspaceCalendarReader`'s tagged overload), the twelve weeks'
+places (`TraineeSignUps` confirmed between the weeks' instants, as the House page counts a week), and, only once a week
+has five joiners, those profiles' finished, unremoved workouts as distinct (profile, `StartedOn`) pairs, their asks'
+days and their Pro and Max receipts, each bounded by the earliest join day and the latest window's end. The Owner's
+read costs 6 commands while no week has five and 9 once one has, however many trainees
+(`CX23NobodyCountedPin`, `CX23WeekCountedPin`). Outside the house the calendar read is the only one.
+
 On the web (B4a) every screen shows the server's ending-soon flag and counts no days of its own: the list
 reads `planStatus`, the chat panel and the client's record the `PlanEndingSoon` item. The record's header
 therefore reads the client's overview too, once per page through `ClientWorkspaceContext.overviewForPage`,

@@ -145,7 +145,8 @@ coach, and the coach the client left loses the whole record (CLI-015), so anothe
 is read by nobody. Every
 route that names a client is sorted business or private (`ClientSide`), one that says neither counting as private,
 and another coach's client, or for the Owner the private side of one they do not coach, answers as a missing one.
-Lists and Today follow (CLI-018, CLI-020, CHK-014, NUT-008). Chats stay private to their participants:
+Lists and Today follow (CLI-018, CLI-020, CHK-014, NUT-008). The house's first weeks (CLI-030) are business side,
+counts only, and a week of fewer than five joiners sends none. Chats stay private to their participants:
 after a reassignment the old coach loses the thread and the client keeps it read-only. The owner is
 no exception (audit COACH-13): a thread is live only between a client and the coach they are assigned
 to, so the owner's own thread closes the same way when they hand the client to a coach, and the owner
@@ -593,6 +594,29 @@ still unconfirmed (perhaps a stranger's form) is not asked to sign in, which it 
 `requiresEmailConfirmation` and its acceptance answers 409 `existing_account_confirmation_required` with nothing
 written, the invitation still waiting; the page offers the link again, and once confirmed the person accepts as that
 account (E18). No sweep removes a coach's unconfirmed registration: the link sent again is the way back.
+
+**CLI-030** Trainee first weeks v1 (`TraineeCohorts`; the trainee fix plan's CX23a, the coachless plan's default 14,
+the lead's call L34) is `GET /api/coach-month/first-weeks`, the house's first weeks for its Owner alone, since a
+Coach's own slice would leave out everyone who left (a released record names the Owner, ADR 0027): a Coach or a client
+of any space, a trainee among them, and anyone without a membership are refused (403), and the Owner of any other
+space reads 404, since that space is not the house. It sends the rule's
+name and version, the house's today and the house's last twelve weeks, this one included, newest first. A week's
+joiners are the sign-ups that took a place in it, counted between its instants as CLI-024 counts the week's places: by
+the email link, by the Worker's admission of a waiting sign-up, or signed in. A form never confirmed and a client the
+house invited are no joiners; someone who comes back joins again in their new week, on their new record; someone
+released, who left or closed their account stays in their week (CLI-027). Day 1 is the house day the place was given,
+kept inside its week. For each joiner the rule asks six things of their first 28 house days at most, one window for
+every measure so weeks compare: a finished workout on days 1 to 7; finished workouts on two different days of days 1
+to 7; one on days 8 to 14; one in each of days 1 to 7, 8 to 14, 15 to 21 and 22 to 28; an ask for Pro or Max on days
+1 to 28; and money received for a Pro or Max plan on days 1 to 28, on the receipt's house day. A workout counts on the
+day it was done (TRN-035) once finished, never while in progress, discarded or removed (ADR 0042), and two on one day
+are one day. A count is "so far" until its window has closed for whoever joined on the week's last day. From the day
+after, no new day counts toward it, but it can still move: a workout finished or removed later counts or drops on the
+day it was done, and a receipt recorded later counts on the day it was received. A week of none sends 0 and no count; a week of one to four sends neither its number nor any count
+(`fewerThanFive`), so nobody can be picked out; five or more send their number and each count as it is. Counts only:
+no name, email, id, answer, weight, check-in or note is sent, and the read logs nothing. It writes nothing, and a
+read-only workspace still reads it. Where each count came from ("started from", with CX11's coach's workouts) waits
+for v2.
 
 ## 3. Products, enrollments, payments, programs, and access
 

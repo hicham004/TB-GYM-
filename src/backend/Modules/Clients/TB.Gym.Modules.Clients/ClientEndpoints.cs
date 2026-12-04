@@ -230,6 +230,21 @@ public static class ClientEndpoints
         .WithName("GetCoachMonth")
         .Produces<CoachMonthReportView>();
 
+        // The house's first weeks (CX23a, CLI-030): each week's joiners and what they did in their first 28 days,
+        // counts only, for the house's Owner alone (L34); outside the house, 404. It decides nothing and writes nothing.
+        endpoints.MapGet("/api/coach-month/first-weeks", async (
+            ITraineeFirstWeeksService service,
+            CancellationToken cancellationToken) =>
+        {
+            var weeks = await service.GetAsync(cancellationToken);
+            return weeks is null ? Results.NotFound() : Results.Ok(weeks);
+        })
+        .RequireAuthorization(AuthorizationPolicies.TenantOwner)
+        .WithTags(ClientsModule.Name)
+        .WithName("GetTraineeFirstWeeks")
+        .Produces<TraineeFirstWeeksView>()
+        .Produces(StatusCodes.Status404NotFound);
+
         var selfGroup = endpoints
             .MapGroup("/api/client-profile")
             .RequireAuthorization(AuthorizationPolicies.TenantClient)

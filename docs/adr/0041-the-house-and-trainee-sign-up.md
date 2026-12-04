@@ -149,6 +149,9 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   open to its staff whatever an invoice from before the mark says. The full discount the notes plan expected the
   admin to grant the house is no longer needed; one already granted may stay. A space that loses the mark is
   billed from the next run.
+- The house's Owner alone reads its trainees' first weeks (4 Dec 2026, the trainee fix plan's CX23a, CLI-030,
+  `TraineeCohorts` v1, the lead's call L34): counts only, by the week each sign-up took a place, none for a week of
+  fewer than five; a coach's space answers 404, and nothing is written.
 
 ## Migration and recovery
 

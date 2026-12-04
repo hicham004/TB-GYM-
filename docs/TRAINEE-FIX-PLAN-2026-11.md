@@ -2337,35 +2337,24 @@ Playwright: `messages.e2e.ts`; `client-today.e2e.ts` at 320 and 390, 200%, with 
 
 ### T23 · The house's numbers and its storage
 
-**Fixes** S3, X6, E26.
+**Fixes** X6, E26. Its counting part (S3) was built as CX23a and CX23b (the coachless plan's default 14), and the
+tiers are This month's trainees line (T15). Max's places (held of places), which the desk this row once planned
+also showed, are T20b's House page line (item 5, folded into CX40).
 
 **Builds.**
 
-1. `GET /api/house/desk`, for the house's staff (404 elsewhere; the Owner every trainee, a Coach those whose
-   record names them): `tiers { free, proPlus, max, none }`; `maxPlaces { held, places }`; and `cohorts[]`
-   by the house week of joining, the last twelve: `signedUp`, `firstWorkout` (any finished workout),
-   `secondWeek` (one finished on days 8 to 14), `asked` (any ask) and `paid` (any booked plan). Counts only.
-   A `HouseDeskReader` beside `CoachOverviewReader`, with a fixed number of set-based reads, as a named and
-   versioned rule.
-2. A "TB Gym" page in the house's staff navigation: the tiers, Max's places, and the table, a row a week:
-   "Week of 9 Nov · 10 signed up · 7 logged a first workout · 4 trained in their second week · 2 asked · 1
-   paid".
-3. Storage (X6). Two house settings beside MED-019: one trainee's photo allowance, and a ceiling for all
+1. Storage (X6). Two house settings beside MED-019: one trainee's photo allowance, and a ceiling for all
    trainees' photos together. Both are checked under the advisory lock the allowance already takes, each with
    its own refusal. The House page shows the bytes used. Empty keeps today's behaviour.
-4. E26. Measure Coach Today and Clients in a house of 500 trainees. If either passes its query budget or two
+2. E26. Measure Coach Today and Clients in a house of 500 trainees. If either passes its query budget or two
    seconds, the trainee rows are paged on the server, and the report says what changed.
 
-**Small details.** Weeks and days follow the house's zone. A returning trainee is a new profile and counts
-again. Former trainees stay in their week. Tombstoned bytes count until purged. "Trained in their second
-week" is the one early sign of staying with evidence behind it (the first review, section 9), which is why
-the table has it.
+**Small details.** Tombstoned bytes count until purged.
 
-**Rules and docs.** A new CLI rule for the desk; MED-009, MED-019, CLI-023; ADR 0041, one line.
+**Rules and docs.** MED-009, MED-019, CLI-023; ADR 0041, one line.
 
-**Tests.** A new `HouseDeskTests`: the week and midnight edges, a forged tenant header, a trainee 403,
-anonymous 401, a coach's space 404, the query count; domain reference cases. `Phase5B5MediaQuotaTests`.
-Vitest, and a Playwright spec beside `platform-house.e2e.ts`.
+**Tests.** `Phase5B5MediaQuotaTests`, and the measure of E26. Web: Vitest for the House page's two settings and its
+bytes used (`platform-house.models.spec.ts`, `platform-house-setting.spec.ts`), and `platform-house.e2e.ts`.
 
 ### T24 · The whole journey again
 
@@ -5319,8 +5308,8 @@ and B25's phone).
 | F15 | T2a, T2b, T2c | | P14 | T18 |
 | F16 | T4; the rest is the lawyer's | | P15 | T19 |
 | S1, S2 | T15 | | W1, W2, W3 | T22 |
-| S3 | T23 | | S4 | T21 |
-| S5 | T14, T15, T20, T1a, T23; exporting is left out | | SR1, SR2 | T8 |
+| S3 | CX23a, CX23b | | S4 | T21 |
+| S5 | T14, T15, T20, T1a; exporting is left out | | SR1, SR2 | T8 |
 | V1, V4, V6, V9 | T6 | | SR3 | T16a, T16b |
 | V2, V11, V13 | T1b | | SR4 | T7 |
 | V3 | T3 | | SR5 | T6 |

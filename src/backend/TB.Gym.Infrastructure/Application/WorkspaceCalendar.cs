@@ -15,14 +15,28 @@ internal sealed record WorkspaceCalendar(string TimeZoneId, DayOfWeek WeekStarts
 
 internal static class WorkspaceCalendarReader
 {
+    public static Task<WorkspaceCalendar> ReadAsync(
+        GymDbContext dbContext,
+        IClock clock,
+        Guid tenantId,
+        CancellationToken cancellationToken) =>
+        ReadAsync(dbContext, clock, tenantId, tag: null, cancellationToken);
+
+    /// <param name="tag">Names the read in the SQL it sends, for a page whose test counts its reads by tag.</param>
     public static async Task<WorkspaceCalendar> ReadAsync(
         GymDbContext dbContext,
         IClock clock,
         Guid tenantId,
+        string? tag,
         CancellationToken cancellationToken)
     {
-        var tenant = await dbContext.Tenants
-            .Where(item => item.Id == tenantId)
+        var query = dbContext.Tenants.Where(item => item.Id == tenantId);
+        if (tag is not null)
+        {
+            query = query.TagWith(tag);
+        }
+
+        var tenant = await query
             .Select(item => new { item.TimeZoneId, item.WeekStartsOn, IsHouse = item.IsHouse && item.IsActive })
             .SingleAsync(cancellationToken);
         var localNow = TimeZoneInfo.ConvertTime(

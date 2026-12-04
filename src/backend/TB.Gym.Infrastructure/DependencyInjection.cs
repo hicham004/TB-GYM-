@@ -195,6 +195,8 @@ public static class DependencyInjection
         services.AddScoped<IAccountClosureService, AccountClosureService>();
         services.AddScoped<ICoachOverviewService, CoachOverviewReader>();
         services.AddScoped<ICoachMonthService, CoachMonthReader>();
+        // The house's first weeks, for its Owner (CLI-030, trainee plan CX23a).
+        services.AddScoped<ITraineeFirstWeeksService, TraineeCohortReader>();
         services.AddScoped<ICoachingFeatureAccessService, CoachingFeatureAccessService>();
         // Which of the house's tiers a client is on today (SUB-019, notes plan N9b1).
         services.AddScoped<HouseTierReader>();
