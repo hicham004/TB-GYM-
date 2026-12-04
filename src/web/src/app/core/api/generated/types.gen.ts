@@ -2749,6 +2749,18 @@ export type HousePlanTransferView = {
   sentOn: string;
 };
 
+export type HouseProgramEquipment =
+  | 'None'
+  | 'Barbell'
+  | 'Dumbbell'
+  | 'Kettlebell'
+  | 'Machine'
+  | 'Cable'
+  | 'Band'
+  | 'Bodyweight'
+  | 'SpecialtyBar'
+  | 'Other';
+
 export type HouseProgramListingView = {
   listingId: string;
   templateId: string;
@@ -2835,6 +2847,7 @@ export type HouseProgramView = {
   loadUnit: TrainingLoadUnit;
   sampleWeek: Array<HouseProgramSampleSessionView>;
   maxes: Array<HouseProgramMaxView>;
+  equipment: Array<HouseProgramEquipment>;
   canStart: boolean;
   refusal: null | string;
   opensOn: null | string;

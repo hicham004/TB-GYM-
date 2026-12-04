@@ -36,9 +36,12 @@ import { HouseProgramMaxes } from './house-program-maxes-sheet';
 import { HouseProgramsApi } from './house-programs-api';
 import {
   allMaxesTyped,
-  blockLine,
   coachedOnMax,
+  equipmentLine,
+  factsLine,
+  laterBlock,
   maxDetail,
+  priceLine,
   programDay,
   refusalWords,
   runningStranded,
@@ -47,7 +50,6 @@ import {
   startQuestion,
   startRefusal,
   trainingClosed,
-  weeksLine,
   type HouseProgram,
   type HousePrograms as HouseProgramsRead,
   type RefusalContext,
@@ -57,17 +59,6 @@ import { IntentIdempotencyKey } from './training-assignment-state';
 
 type PageState = 'loading' | 'ready' | 'error' | 'gone' | 'closed';
 
-/**
- * What the pass card says on Free, from what the house sells: the ask already waiting on TB Gym, "Ask for
- * Pro+" while Pro+ is on sale and asks are open, Pro+ not asked for yet, or nothing more when that read
- * failed.
- */
-interface FreeOffer {
-  readonly kind: 'asked' | 'ask' | 'off' | 'alone';
-  /** The plan the open ask is for, as the house named it. */
-  readonly planName: string | null;
-}
-
 /** Whether Max coaches the trainee today, and then whether they wait for a new coach (N9d1b). */
 interface MaxRead {
   readonly coached: boolean;
@@ -75,13 +66,15 @@ interface MaxRead {
 }
 
 /**
- * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034): the pass first
- * (Pro+ and when it ends, or Free and how to get Pro+), then each program the house offers with whom it
- * suits, its sample week and the maxes it reads, and Start under a pass. The trainee types their own
- * maxes in a sheet. The server decides what may start and refuses the rest (N9c3); this page says why in
- * the house's words, and every day it shows comes from the server. A trainee Max coaches, with no Pro+
- * pass, reads that their coach picks their program instead of Pro+'s offer (N9c5b), or, with no coach
- * for now, that TB Gym will give them one (T3b).
+ * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034; trainee fix plan CX16b):
+ * under Pro the pass first (and when it ends), then each program the house offers with how long it runs and on
+ * how many days, whom it suits, what it needs, its sample week and the maxes it reads, and Start. The trainee
+ * types their own maxes in a sheet. On Free nothing stands above the programs but an ask already waiting on TB
+ * Gym, and each card ends with what Pro costs ("paying opens soon" while asks are closed, the coachless plan's
+ * default 5). A run's later block whose block before stands in its way is one line. The server decides what may
+ * start and refuses the rest (N9c3); this page says why in the house's words, and every day it shows comes from
+ * the server. A trainee Max coaches, with no Pro pass, reads that their coach picks their program instead of
+ * Pro's price (N9c5b), or, with no coach for now, that TB Gym will give them one (T3b).
  */
 @Component({
   selector: 'app-house-programs',
@@ -131,7 +124,6 @@ export class HousePrograms extends GuardedSheets {
 
   /** The tiers as the page names them (Q3, trainee plan CX03a): from the one source, never typed here. */
   protected readonly proName = houseTierName('ProPlus');
-  protected readonly freeName = houseTierName('Free');
   protected readonly maxName = houseTierName('Max');
   protected readonly startCancel = $localize`Not now`;
 
@@ -195,17 +187,23 @@ export class HousePrograms extends GuardedSheets {
         : null,
     };
   });
-  protected readonly free = computed<FreeOffer>(() => {
-    const plans = this.plans();
-    if (!plans) return { kind: 'alone', planName: null };
-    const asked = openAskOf(plans.asks);
-    // Named as the house names its plans (Q3), not as its staff typed the plan on sale.
-    if (asked) return { kind: 'asked', planName: houseTierName(asked.tier) };
-    if (plans.asksOpen && plans.plans.some((offer) => offer.tier === 'ProPlus')) {
-      return { kind: 'ask', planName: null };
-    }
-    return { kind: 'off', planName: null };
+  /** Free: no Pro plan, and Max not coaching them (a profile not read keeps Free's words, N9c5b). */
+  protected readonly free = computed(() => {
+    const read = this.read();
+    return read !== null && read.pass === null && this.max() === null;
   });
+  /**
+   * On Free, the plan an ask waiting on TB Gym is for, named as the house names its plans (Q3), not as its staff
+   * typed the plan on sale; null with no ask, or when the plans could not be read.
+   */
+  protected readonly askedFor = computed(() => {
+    const asked = this.free() ? openAskOf(this.plans()?.asks ?? []) : null;
+    return asked ? houseTierName(asked.tier) : null;
+  });
+  /** On Free (no Pro plan, and Max not coaching them): what Pro costs, at the foot of every card. */
+  protected readonly foot = computed(() =>
+    this.free() ? priceLine(this.plans(), this.locale) : null,
+  );
   /** Everything a card says, worked out once per read. */
   protected readonly cards = computed(() => {
     const read = this.read();
@@ -213,8 +211,12 @@ export class HousePrograms extends GuardedSheets {
     if (!read || !context) return [];
     return read.programs.map((program) => ({
       program,
-      block: blockLine(program),
-      weeks: weeksLine(program),
+      later: laterBlock(program, read, this.locale),
+      facts: factsLine(program),
+      needs: equipmentLine(program),
+      // With no Pro plan (Free, Max) the maxes are no list to type: one sentence says the weights come from them.
+      fromBest: read.pass === null && program.maxes.length > 0,
+      getProName: $localize`Get ${this.proName}:tier:, to start ${program.name}:program:`,
       sessions: program.sampleWeek.map((session, index) => ({
         key: `${index}:${session.name}`,
         line: sessionLine(session),

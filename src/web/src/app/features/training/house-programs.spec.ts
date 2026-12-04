@@ -27,6 +27,7 @@ import {
   runningBlock,
   secondBlock,
   SQUAT_ID,
+  STARTER_LISTING,
   startedView,
   typedMaxView,
   underPass,
@@ -219,36 +220,92 @@ describe('HousePrograms', () => {
   });
 
   describe('on Free', () => {
-    it('says Pro is needed and offers Get Pro, to Membership, while Pro is on sale', async () => {
+    /** Every card's foot, in the order of the cards. */
+    const feet = (host: HTMLElement) =>
+      [...host.querySelectorAll('[data-program]')].map((item) =>
+        textOf(item.querySelector('[data-price-line]')),
+      );
+
+    it('stands nothing above the programs, and ends each card with Pro’s price and Get Pro, to Membership', async () => {
       const { host, housePlans, profiles } = await render();
 
-      const pass = host.querySelector('[data-pass]')!;
-      expect(textOf(pass.querySelector('.pass-title'))).toBe(
-        'Starting a program needs Pro. Free stays yours, with everything you logged.',
-      );
-      const ask = pass.querySelector<HTMLAnchorElement>('[data-ask-pro]')!;
-      expect(textOf(ask)).toBe('Get Pro');
-      expect(ask.getAttribute('href')).toBe('/plan');
+      expect(host.querySelector('[data-pass]')).toBeNull();
+      expect(textOf(host)).not.toContain('Starting a program needs');
+      expect(feet(host)).toEqual([
+        'With Pro · USD 47.50 for 4 weeks',
+        'With Pro · USD 47.50 for 4 weeks',
+        'With Pro · USD 47.50 for 4 weeks',
+      ]);
+      const getPro = card(host, BASE_1_LISTING).querySelector<HTMLAnchorElement>('[data-get-pro]')!;
+      expect(textOf(getPro)).toBe('Get Pro');
+      expect(getPro.getAttribute('href')).toBe('/plan');
+      // Its name starts with the words seen, for voice control, and says the program (WCAG 2.5.3).
+      expect(getPro.getAttribute('aria-label')).toBe('Get Pro, to start Strength Base 1');
+      expect(
+        card(host, STARTER_LISTING).querySelector('[data-get-pro]')!.getAttribute('aria-label'),
+      ).toBe('Get Pro, to start Full Body Starter');
+      // Free's shelf has no filled button: Get Pro is a text link.
+      expect(getPro.classList.contains('text-link')).toBe(true);
+      expect(
+        host.querySelector('[data-start-program], [data-ask-pro], [data-asks-off]'),
+      ).toBeNull();
       expect(housePlans.plans).toHaveBeenCalledTimes(1);
       // Read beside the plans: Max does not coach this trainee, so Free's words stand (N9c5b).
       expect(profiles.getSelfProfile).toHaveBeenCalledTimes(1);
-      expect(pass.querySelector('[data-max-coach]')).toBeNull();
+      expect(host.querySelector('[data-max-coach]')).toBeNull();
     });
 
-    it('lists each program with whom it suits, its block, its weeks and its week 1, and nothing to start', async () => {
+    it('lists the starter first, then each program with its facts, whom it suits, what it needs and its week 1', async () => {
       const { host, fixture } = await render();
 
+      // The read's order: the program that needs no max first, then the run, its block 2 as one line.
+      expect(
+        [...host.querySelectorAll('.programs > li')].map(
+          (item) => item.getAttribute('data-program') ?? item.getAttribute('data-later'),
+        ),
+      ).toEqual([STARTER_LISTING, BASE_1_LISTING, BASE_2_LISTING, POWER_LISTING]);
+
+      const starter = card(host, STARTER_LISTING);
+      expect(textOf(starter.querySelector('h2'))).toBe('Full Body Starter');
+      expect(textOf(starter.querySelector('[data-facts]'))).toBe('3 weeks · 3 days a week');
+      expect(textOf(starter.querySelector('.suits'))).toBe('Who it’s for: Anyone starting out.');
+      expect(textOf(starter.querySelector('[data-needs]'))).toBe('What you need: dumbbells');
+      expect(starter.querySelector('[data-from-best], [data-maxes]')).toBeNull();
+
       const first = card(host, BASE_1_LISTING);
-      expect(textOf(first.querySelector('.kicker'))).toBe('Block 1 of Strength Base');
+      expect(first.querySelector('.kicker')).toBeNull();
       expect(textOf(first.querySelector('h2'))).toBe('Strength Base 1');
+      expect(textOf(first.querySelector('[data-facts]'))).toBe('2 weeks · 2 days a week');
       expect(textOf(first.querySelector('.suits'))).toBe(
-        'For: New to the barbell, two days a week.',
+        'Who it’s for: New to the barbell, two days a week.',
       );
-      expect(textOf(first.querySelector('.weeks'))).toBe('2 weeks · kg');
+      expect(first.querySelector('.suits bdi')?.getAttribute('dir')).toBe('auto');
+      expect(textOf(first.querySelector('[data-needs]'))).toBe('What you need: a barbell');
       expect(textOf(first.querySelector('.description'))).toBe(
         'Squat and row twice a week, adding a little each week.',
       );
-      expect(textOf(card(host, POWER_LISTING).querySelector('.kicker'))).toBe('');
+      expect(textOf(card(host, POWER_LISTING).querySelector('[data-facts]'))).toBe(
+        '6 weeks · 2 days a week',
+      );
+      expect(textOf(host)).not.toContain('Block 1 of');
+      expect(textOf(host)).not.toContain('· kg');
+
+      // Top to bottom: the name, the facts, whom it suits, what it needs, the description, week 1, the maxes.
+      const order = [
+        'h2',
+        '[data-facts]',
+        '.suits',
+        '[data-needs]',
+        '.description',
+        '[data-sample-week]',
+        '[data-from-best]',
+        '[data-price-foot]',
+      ].map((selector) => first.querySelector(selector)!);
+      for (let i = 1; i < order.length; i++) {
+        expect(
+          order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
 
       await toggleFold(fixture, first, 'Week 1');
       const sessions = [...first.querySelectorAll('.sessions > li')];
@@ -261,15 +318,37 @@ describe('HousePrograms', () => {
         'Barbell row · 2 × 8–12',
       ]);
 
-      const maxes = first.querySelector('[data-maxes]')!;
-      expect(textOf(maxes.querySelector('.maxes-head'))).toBe(
-        'Works its weights out from your max for:',
+      // On Free the maxes are no list to type: one sentence, and never "not typed yet".
+      expect(textOf(first.querySelector('[data-from-best]'))).toBe(
+        'Weights worked out from your best lifts.',
       );
-      expect([...maxes.querySelectorAll('li')].map(textOf)).toEqual(['Back squat: not typed yet']);
-      // On Free nothing starts and nothing is typed: the pass card says why, once.
+      expect(host.querySelector('[data-maxes]')).toBeNull();
+      expect(textOf(host)).not.toContain('not typed yet');
+      expect(textOf(host)).not.toContain('Works its weights out');
+      // Nothing starts and nothing is typed on Free.
       expect(host.querySelector('[data-start-program], [data-type-maxes]')).toBeNull();
-      expect(host.querySelector('[data-refusal]')).toBeNull();
+      expect(host.querySelector('[data-refusal], [data-start-line]')).toBeNull();
       expect(textOf(host)).not.toContain('Started');
+    });
+
+    it('draws a run’s later block as one line after its block before, never as a card', async () => {
+      const { host } = await render();
+
+      const later = host.querySelector(`[data-later="${BASE_2_LISTING}"]`)!;
+      expect(textOf(later)).toBe('Strength Base 2: comes after Strength Base 1.');
+      expect([...later.querySelectorAll('bdi')].map((bdi) => bdi.getAttribute('dir'))).toEqual([
+        'auto',
+        'auto',
+      ]);
+      expect(later.classList.contains('panel')).toBe(false);
+      expect(card(host, BASE_2_LISTING)).toBeNull();
+      expect(later.previousElementSibling?.getAttribute('data-program')).toBe(BASE_1_LISTING);
+
+      // Its block before not on the shelf: block 2 keeps a full card.
+      TestBed.resetTestingModule();
+      const alone = await render({ programs: read(housePrograms({ programs: [secondBlock()] })) });
+      expect(alone.host.querySelector('[data-later]')).toBeNull();
+      expect(textOf(card(alone.host, BASE_2_LISTING).querySelector('h2'))).toBe('Strength Base 2');
     });
 
     it('sends an open ask to Membership instead of asking again, naming the plan as the house does', async () => {
@@ -279,37 +358,82 @@ describe('HousePrograms', () => {
       });
 
       const pass = host.querySelector('[data-pass]')!;
+      expect(textOf(pass)).toBe('You asked for Pro. Membership shows where it stands. Membership');
       expect(textOf(pass.querySelector('[data-asked]'))).toBe(
         'You asked for Pro. Membership shows where it stands.',
       );
       expect(pass.querySelector('[data-my-plan]')!.getAttribute('href')).toBe('/plan');
       expect(textOf(pass.querySelector('[data-my-plan]'))).toBe('Membership');
-      expect(pass.querySelector('[data-ask-pro]')).toBeNull();
+      // The top line says it: each foot names the price, and nothing more.
+      expect(feet(host)).toEqual([
+        'With Pro · USD 47.50 for 4 weeks',
+        'With Pro · USD 47.50 for 4 weeks',
+        'With Pro · USD 47.50 for 4 weeks',
+      ]);
+      expect(host.querySelector('[data-get-pro], [data-ask-pro]')).toBeNull();
     });
 
-    it('says paying for Pro opens soon while asks are off, or no Pro is on sale', async () => {
+    it('says paying opens soon while asks are closed, with nothing to press', async () => {
       const { host } = await render({
-        plans: () => of(toHousePlans(housePlansView({ asksOpen: false, plans: [] }))),
+        plans: () => of(toHousePlans(housePlansView({ asksOpen: false, whishNumber: null }))),
       });
-      expect(textOf(host.querySelector('[data-asks-off]'))).toBe('Paying for Pro opens soon.');
-      expect(host.querySelector('[data-ask-pro]')).toBeNull();
 
-      TestBed.resetTestingModule();
-      const maxOnly = await render({
-        plans: () =>
-          of(toHousePlans(housePlansView({ plans: [proPlusOffer({ tier: 'Max', name: 'Max' })] }))),
-      });
-      expect(maxOnly.host.querySelector('[data-asks-off]')).not.toBeNull();
-      expect(maxOnly.host.querySelector('[data-ask-pro]')).toBeNull();
+      expect(host.querySelector('[data-pass]')).toBeNull();
+      expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-price-line]'))).toBe(
+        'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+      );
+      expect(host.querySelector('[data-get-pro], a[href="/plan"], [data-ask-pro]')).toBeNull();
     });
 
-    it('keeps the first sentence alone when what TB Gym sells can’t be read', async () => {
+    it('says Pro isn’t on sale yet when no Pro option is, asks open or closed', async () => {
+      for (const view of [
+        housePlansView({ asksOpen: false, whishNumber: null, plans: [] }),
+        housePlansView({ plans: [proPlusOffer({ tier: 'Max', name: 'Max' })] }),
+      ]) {
+        const { host } = await render({ plans: () => of(toHousePlans(view)) });
+        expect(feet(host)).toEqual([
+          'With Pro · not on sale yet',
+          'With Pro · not on sale yet',
+          'With Pro · not on sale yet',
+        ]);
+        expect(host.querySelector('[data-get-pro]')).toBeNull();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('names the shortest Pro option, then the cheapest', async () => {
+      const { host } = await render({
+        plans: () =>
+          of(
+            toHousePlans(
+              housePlansView({
+                plans: [
+                  proPlusOffer({ offerId: 'eight', durationCount: 8, priceAmount: '80' }),
+                  proPlusOffer({ offerId: 'month', durationCount: 4, priceAmount: '50' }),
+                  proPlusOffer({
+                    offerId: 'ten-days',
+                    durationCount: 10,
+                    durationUnit: 'Day',
+                    priceAmount: 30,
+                  }),
+                  proPlusOffer({ offerId: 'cheap', durationCount: 4, priceAmount: '40' }),
+                ],
+              }),
+            ),
+          ),
+      });
+
+      expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-price-line]'))).toBe(
+        'With Pro · USD 30 for 10 days',
+      );
+    });
+
+    it('says “With Pro” alone when what TB Gym sells can’t be read', async () => {
       const { host } = await render({ plans: refuse(404) });
 
-      const pass = host.querySelector('[data-pass]')!;
-      expect(textOf(pass)).toBe(
-        'Starting a program needs Pro. Free stays yours, with everything you logged.',
-      );
+      expect(host.querySelector('[data-pass]')).toBeNull();
+      expect(feet(host)).toEqual(['With Pro', 'With Pro', 'With Pro']);
+      expect(host.querySelector('[data-get-pro]')).toBeNull();
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
     });
   });
@@ -332,12 +456,22 @@ describe('HousePrograms', () => {
       expect(open.getAttribute('href')).toBe('/training/program');
       expect(textOf(pass)).toBe(`${MAX_WORDS} Open Training`);
       // Nothing to ask for and no line of Free's; the tab bar, not this page, leads to Messages.
-      expect(pass.querySelector('[data-ask-pro], [data-asked], [data-asks-off]')).toBeNull();
-      expect(textOf(host)).not.toContain('Free stays yours');
+      expect(pass.querySelector('[data-asked]')).toBeNull();
+      expect(textOf(host)).not.toContain('With Pro');
       expect(textOf(host)).not.toContain('Get Pro');
+      expect(host.querySelector('[data-price-foot], [data-start-line]')).toBeNull();
       expect(host.querySelector('a[href="/plan"], a[href="/messages"]')).toBeNull();
       expect(host.querySelector('[data-start-program], [data-type-maxes]')).toBeNull();
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
+      // On Max too the maxes are one sentence, and a run's later block one line.
+      expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-from-best]'))).toBe(
+        'Weights worked out from your best lifts.',
+      );
+      expect(host.querySelector('[data-maxes]')).toBeNull();
+      expect(textOf(host)).not.toContain('not typed yet');
+      expect(textOf(host.querySelector(`[data-later="${BASE_2_LISTING}"]`))).toBe(
+        'Strength Base 2: comes after Strength Base 1.',
+      );
       expect(profiles.getSelfProfile).toHaveBeenCalledTimes(1);
       expect(housePlans.plans).toHaveBeenCalledTimes(1);
       expect(profiles.getOwnCoach).toHaveBeenCalledTimes(1);
@@ -379,15 +513,15 @@ describe('HousePrograms', () => {
       plans.next(toHousePlans(housePlansView()));
       plans.complete();
       await settle();
-      // Get Pro never shows first, to be taken away once the profile says Max.
+      // Pro's price and Get Pro never show first, to be taken away once the profile says Max.
       expect(host.querySelector('[data-pass]')).toBeNull();
-      expect(host.querySelector('[data-ask-pro]')).toBeNull();
+      expect(host.querySelector('[data-get-pro], [data-price-line]')).toBeNull();
 
       self.next(finishedProfile({ selfDirected: true, coachedByTheHouse: true }));
       self.complete();
       await settle();
       expect(textOf(host.querySelector('[data-max-coach]'))).toBe(MAX_WORDS);
-      expect(host.querySelector('[data-ask-pro]')).toBeNull();
+      expect(host.querySelector('[data-get-pro], [data-price-line]')).toBeNull();
     });
 
     it('keeps the Pro card under a running Pro pass, and reads neither the profile nor the plans', async () => {
@@ -409,12 +543,11 @@ describe('HousePrograms', () => {
     it('keeps Free’s words when the profile can’t be read', async () => {
       const { host } = await render({ self: refuse(500) });
 
-      const pass = host.querySelector('[data-pass]')!;
-      expect(textOf(pass.querySelector('.pass-title'))).toBe(
-        'Starting a program needs Pro. Free stays yours, with everything you logged.',
+      expect(host.querySelector('[data-pass], [data-max-coach]')).toBeNull();
+      expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-price-line]'))).toBe(
+        'With Pro · USD 47.50 for 4 weeks',
       );
-      expect(pass.querySelector('[data-ask-pro]')).not.toBeNull();
-      expect(pass.querySelector('[data-max-coach]')).toBeNull();
+      expect(card(host, BASE_1_LISTING).querySelector('[data-get-pro]')).not.toBeNull();
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
     });
 
@@ -422,6 +555,7 @@ describe('HousePrograms', () => {
       const { host } = await render({ self: onMax(), plans: refuse(500) });
 
       expect(textOf(host.querySelector('[data-pass]'))).toBe(`${MAX_WORDS} Open Training`);
+      expect(host.querySelector('[data-price-line]')).toBeNull();
     });
 
     describe('waiting for a coach (T3b, N9d1b)', () => {
@@ -437,7 +571,8 @@ describe('HousePrograms', () => {
         expect(textOf(title)).toBe(WAITING_WORDS);
         expect(textOf(pass)).toBe(`${WAITING_WORDS} Open Training`);
         expect(textOf(host)).not.toContain('your coach picks');
-        expect(pass.querySelector('[data-ask-pro], [data-asked], [data-asks-off]')).toBeNull();
+        expect(pass.querySelector('[data-asked]')).toBeNull();
+        expect(host.querySelector('[data-price-line], [data-get-pro]')).toBeNull();
         expect(host.querySelector('[data-start-program], [data-type-maxes]')).toBeNull();
         expect(profiles.getOwnCoach).toHaveBeenCalledTimes(1);
       });
@@ -565,13 +700,20 @@ describe('HousePrograms', () => {
       expect(textOf(first.querySelector('[data-last-start]'))).toBe(
         'Last day to start it under this plan: Fri 27 Nov',
       );
-      expect(textOf(card(host, BASE_2_LISTING).querySelector('[data-refusal]'))).toBe(
-        'This is block 2 of Strength Base. Start block 1 first.',
+      // Block 1 stands in block 2's way, so block 2 is one line, not a card with a refusal.
+      expect(textOf(host.querySelector(`[data-later="${BASE_2_LISTING}"]`))).toBe(
+        'Strength Base 2: comes after Strength Base 1.',
       );
+      expect(card(host, BASE_2_LISTING)).toBeNull();
       expect(textOf(card(host, POWER_LISTING).querySelector('[data-refusal]'))).toBe(
         'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
       );
       expect(host.querySelectorAll('[data-start-program]')).toHaveLength(1);
+      // Under Pro the maxes stay a list, with no price at the foot.
+      expect([...first.querySelectorAll('[data-max]')].map(textOf)).toEqual([
+        'Back squat: 140 kg, typed Thu 12 Nov',
+      ]);
+      expect(host.querySelector('[data-from-best], [data-price-line], [data-get-pro]')).toBeNull();
       // Every lift of block 1 has a max: the button changes them.
       const change = first.querySelector('[data-type-maxes]')!;
       expect(textOf(change)).toBe('Change your maxes');
@@ -599,13 +741,31 @@ describe('HousePrograms', () => {
         ),
       });
 
-      expect(textOf(card(host, BASE_2_LISTING).querySelector('[data-refusal]'))).toBe(
-        'Block 2 of Strength Base opens on Sat 28 Nov, once block 1 has ended.',
+      expect(textOf(host.querySelector(`[data-later="${BASE_2_LISTING}"]`))).toBe(
+        'Strength Base 2: comes after Strength Base 1. It opens on Sat 28 Nov.',
       );
       expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-refusal]'))).toBe(
         '“Strength Base 1” runs until Fri 27 Nov. One program at a time.',
       );
       expect(host.querySelector('[data-start-program]')).toBeNull();
+    });
+
+    it('keeps a full card for a later block that can start, or is refused for another reason', async () => {
+      const typed = programMax({ value: 140, from: 'Typed', on: '2026-11-12' });
+      const { host } = await render({
+        programs: read(
+          underPass({
+            programs: [
+              houseProgram({ maxes: [typed], refusal: 'mesocycle_overlap', opensOn: '2026-11-28' }),
+              secondBlock({ maxes: [typed], refusal: 'house_program_does_not_fit' }),
+            ],
+          }),
+        ),
+      });
+
+      expect(host.querySelector('[data-later]')).toBeNull();
+      expect(textOf(card(host, BASE_2_LISTING).querySelector('h2'))).toBe('Strength Base 2');
+      expect(card(host, BASE_2_LISTING).querySelector('[data-refusal]')).not.toBeNull();
     });
   });
 
@@ -881,7 +1041,7 @@ describe('HousePrograms', () => {
       }
     });
 
-    it('reads the list again when the pass isn’t running now, and shows Free with Get Pro', async () => {
+    it('reads the list again when the pass isn’t running now, and shows Free with Pro’s price', async () => {
       const programs = vi
         .fn<Answer<HouseProgramsRead>>()
         .mockReturnValueOnce(of(toHousePrograms(underPass())))
@@ -897,12 +1057,13 @@ describe('HousePrograms', () => {
       expect(textOf(host.querySelector('[data-notice]'))).toBe(
         'Your Pro plan isn’t running now, so this program couldn’t start.',
       );
-      const pass = host.querySelector('[data-pass]')!;
-      expect(textOf(pass)).not.toContain('Pro until');
-      expect(textOf(pass.querySelector('.pass-title'))).toBe(
-        'Starting a program needs Pro. Free stays yours, with everything you logged.',
+      // Free now: no pass card, and each card ends with Pro's price and Get Pro.
+      expect(host.querySelector('[data-pass]')).toBeNull();
+      expect(textOf(host)).not.toContain('Pro until');
+      expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-price-line]'))).toBe(
+        'With Pro · USD 47.50 for 4 weeks',
       );
-      expect(pass.querySelector('[data-ask-pro]')).not.toBeNull();
+      expect(card(host, BASE_1_LISTING).querySelector('[data-get-pro]')).not.toBeNull();
       expect(housePlans.plans).toHaveBeenCalledTimes(1);
       expect(host.querySelector('[data-start-program], [data-start-problem]')).toBeNull();
     });

@@ -14,6 +14,7 @@ import {
   runningBlock,
   secondBlock,
   SQUAT_ID,
+  STARTER_LISTING,
   startedView,
   typedMaxView,
 } from '../src/testing/house-program-fixtures';
@@ -31,9 +32,11 @@ import {
 } from './support';
 
 /**
- * TB Gym's programs page (notes plan N9c4, TRN-034) in a real browser: a self-directed trainee of the
- * house reads the programs with whom each suits and their week 1, asks for Pro+ on My plan while on Free,
- * types their own max under a pass and starts a block, which opens Training. No check reads today's date:
+ * TB Gym's programs page (notes plan N9c4, TRN-034; trainee fix plan CX16b) in a real browser: a
+ * self-directed trainee of the house reads the programs, the starter first, with how long each runs, whom it
+ * suits, what it needs and their week 1; on Free each card ends with Pro's price ("paying opens soon" while
+ * asks are closed, or Get Pro to Membership); under a pass they type their own max and start a block, which
+ * opens Training. No check reads today's date:
  * every day on the page is the read's, and the far-zone project runs these in Kiritimati.
  */
 
@@ -260,25 +263,61 @@ function forgetLoadCalls(scene: Scene): void {
   scene.calls.splice(0);
 }
 
+/** Each item of the list in order: a card's listing, or a later block's line. */
+async function listOrder(page: Page): Promise<(string | null)[]> {
+  return page
+    .locator('app-house-programs .programs > li')
+    .evaluateAll((items) =>
+      items.map((item) => item.getAttribute('data-program') ?? item.getAttribute('data-later')),
+    );
+}
+
 for (const [width, height] of SIZES) {
-  test(`on Free at ${width}px the programs show whom each suits and its week 1, with Get Pro leading to Membership`, async ({
+  test(`on Free at ${width}px the starter comes first, each card says its facts and Pro’s price, and Get Pro leads to Membership`, async ({
     page,
   }) => {
     const scene = await openPrograms(page, width, height);
 
-    const pass = page.locator('[data-pass]');
-    await expect(pass).toContainText(
-      'Starting a program needs Pro. Free stays yours, with everything you logged.',
-    );
+    // Nothing stands above the cards on Free with no ask open: no refusal, no button.
+    await expect(page.locator('[data-pass]')).toHaveCount(0);
+    await expect(page.getByText('Starting a program needs', { exact: false })).toHaveCount(0);
+    expect(await listOrder(page)).toEqual([
+      STARTER_LISTING,
+      BASE_1_LISTING,
+      BASE_2_LISTING,
+      POWER_LISTING,
+    ]);
+    const starter = card(page, STARTER_LISTING);
+    await expect(starter.getByRole('heading', { level: 2 })).toHaveText('Full Body Starter');
+    await expect(starter.locator('[data-facts]')).toHaveText('3 weeks · 3 days a week');
+    await expect(starter.locator('[data-needs]')).toHaveText('What you need: dumbbells');
+    await expect(starter.locator('[data-from-best]')).toHaveCount(0);
+
     const first = card(page, BASE_1_LISTING);
     await expect(first.getByRole('heading', { level: 2 })).toHaveText('Strength Base 1');
-    await expect(first.locator('.kicker')).toHaveText('Block 1 of Strength Base');
-    await expect(first.locator('.suits')).toHaveText('For: New to the barbell, two days a week.');
-    await expect(first.locator('.weeks')).toHaveText('2 weeks · kg');
-    await expect(card(page, BASE_2_LISTING).locator('.kicker')).toHaveText(
-      'Block 2 of Strength Base',
+    await expect(first.locator('[data-facts]')).toHaveText('2 weeks · 2 days a week');
+    await expect(first.locator('.suits')).toHaveText(
+      'Who it’s for: New to the barbell, two days a week.',
     );
-    await expect(card(page, POWER_LISTING).locator('.weeks')).toHaveText('6 weeks · kg');
+    await expect(first.locator('[data-needs]')).toHaveText('What you need: a barbell');
+    await expect(first.locator('[data-from-best]')).toHaveText(
+      'Weights worked out from your best lifts.',
+    );
+    await expect(page.locator('.kicker, [data-maxes]')).toHaveCount(0);
+    await expect(page.getByText('not typed yet', { exact: false })).toHaveCount(0);
+    // Block 2 is one line under block 1, not a card.
+    await expect(page.locator(`[data-later="${BASE_2_LISTING}"]`)).toHaveText(
+      'Strength Base 2: comes after Strength Base 1.',
+    );
+    await expect(card(page, BASE_2_LISTING)).toHaveCount(0);
+    await expect(card(page, POWER_LISTING).locator('[data-facts]')).toHaveText(
+      '6 weeks · 2 days a week',
+    );
+    await expect(page.locator('[data-price-line]')).toHaveText([
+      'With Pro · USD 47.50 for 4 weeks',
+      'With Pro · USD 47.50 for 4 weeks',
+      'With Pro · USD 47.50 for 4 weeks',
+    ]);
 
     await first.locator('summary', { hasText: 'Week 1' }).click();
     await expect(first.getByRole('heading', { level: 3 })).toHaveText([
@@ -302,13 +341,69 @@ for (const [width, height] of SIZES) {
     // Only Max asks who the coach is.
     expect(scene.calls).not.toContain('GET /api/client-profile/me/coach');
 
-    const ask = pass.getByRole('link', { name: 'Get Pro' });
+    // A text link, named for its program, leads to Membership.
+    const ask = first.getByRole('link', { name: 'Get Pro, to start Strength Base 1', exact: true });
+    await expect(ask).toHaveText('Get Pro');
     await expect(ask).toHaveAttribute('href', '/plan');
+    await expect(page.locator('app-house-programs .tb-button--accent')).toHaveCount(0);
     await ask.click();
     await expect(page).toHaveURL(/\/plan$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Membership' })).toBeVisible();
   });
 }
+
+test('on Free at 390px while asks are closed, each card says Pro’s price with paying opens soon, and nothing to press', async ({
+  page,
+}) => {
+  await openPrograms(page, 390, 844, {
+    plans: housePlansView({ asksOpen: false, whishNumber: null }),
+  });
+
+  await expect(page.locator('[data-price-line]')).toHaveText([
+    'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+    'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+    'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+  ]);
+  await expect(page.locator('[data-pass]')).toHaveCount(0);
+  await expect(page.locator('app-house-programs a[href="/plan"]')).toHaveCount(0);
+  await expect(page.locator('app-house-programs .programs .tb-button')).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx16b-programs-free-closed-390.png'),
+    fullPage: true,
+  });
+});
+
+test('on Free at 390px the shelf follows dark mode, and its price line wraps whole at 200% text', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openPrograms(page, 390, 844, {
+    plans: housePlansView({ asksOpen: false, whishNumber: null }),
+  });
+
+  const first = card(page, BASE_1_LISTING);
+  const surface = await first.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(surface).not.toBe('rgb(255, 255, 255)');
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx16b-programs-free-390-dark.png'),
+    fullPage: true,
+  });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+  // One sentence that wraps whole: a single paragraph, never chips.
+  const line = first.locator('[data-price-line]');
+  await expect(line).toHaveText('With Pro · USD 47.50 for 4 weeks · paying opens soon');
+  expect(await line.evaluate((element) => element.children.length)).toBe(0);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx16b-programs-free-390-dark-200.png'),
+    fullPage: true,
+  });
+});
 
 test('on Free with an ask waiting, the page sends the trainee to Membership', async ({ page }) => {
   await openPrograms(page, 390, 844, {
@@ -337,7 +432,12 @@ test('on Free with an ask waiting, the page sends the trainee to Membership', as
   // The tier's name, never the product's (Q3, CX02b).
   await expect(pass).toContainText('You asked for Pro. Membership shows where it stands.');
   await expect(pass.getByRole('link', { name: 'Membership' })).toHaveAttribute('href', '/plan');
-  await expect(pass.getByRole('link', { name: 'Get Pro' })).toHaveCount(0);
+  // The top line says it: each card names the price, and nothing more.
+  await expect(card(page, BASE_1_LISTING).locator('[data-price-line]')).toHaveText(
+    'With Pro · USD 47.50 for 4 weeks',
+  );
+  await expect(page.getByRole('link', { name: /^Get Pro/ })).toHaveCount(0);
+  await expect(page.getByText('paying opens soon', { exact: false })).toHaveCount(0);
 });
 
 // Notes plan N9c5b: Max coaches the trainee, so their coach picks their program; the page offers no Pro+.
@@ -366,6 +466,14 @@ for (const [width, height] of SIZES) {
     ).toHaveCount(0);
     await expect(page.locator('[data-start-program], [data-type-maxes]')).toHaveCount(0);
     await expect(page.locator('[data-program]')).toHaveCount(3);
+    // On Max no price, no list of maxes: one sentence, and a run's later block as one line.
+    await expect(page.locator('[data-price-line], [data-maxes]')).toHaveCount(0);
+    await expect(card(page, BASE_1_LISTING).locator('[data-from-best]')).toHaveText(
+      'Weights worked out from your best lifts.',
+    );
+    await expect(page.locator(`[data-later="${BASE_2_LISTING}"]`)).toHaveText(
+      'Strength Base 2: comes after Strength Base 1.',
+    );
     expect(scene.calls).toContain('GET /api/client-profile/me');
     expect(scene.calls).toContain('GET /api/client-profile/me/coach');
     await expectNoHorizontalOverflow(page);
@@ -483,13 +591,17 @@ test.describe('under a Pro+ pass', () => {
       );
       expect(scene.calls).toContain('GET /api/auth/csrf');
       forgetLoadCalls(scene);
-      await expect(card(page, BASE_2_LISTING).locator('[data-refusal]')).toHaveText(
-        'This is block 2 of Strength Base. Start block 1 first.',
+      // Block 1 stands in block 2's way: one line, not a card with a refusal.
+      await expect(page.locator(`[data-later="${BASE_2_LISTING}"]`)).toHaveText(
+        'Strength Base 2: comes after Strength Base 1.',
       );
       await expect(card(page, POWER_LISTING).locator('[data-refusal]')).toHaveText(
         'This block runs 6 weeks, longer than your plan, so it can’t start under it.',
       );
       await expect(first.locator('[data-start-program]')).toHaveCount(0);
+      // Under Pro the maxes stay a list, and no price shows.
+      await expect(first.locator('[data-max]')).toHaveText('Back squat: not typed yet');
+      await expect(page.locator('[data-from-best], [data-price-line]')).toHaveCount(0);
 
       await first.getByRole('button', { name: 'Type your maxes, for Strength Base 1' }).click();
       const sheet = page.getByRole('dialog', { name: 'Your maxes' });
@@ -601,6 +713,43 @@ test('with block 1 running, the page says when block 2 opens and how long block 
     '“Strength Base 1” runs until Fri 27 Nov. One program at a time.',
   );
   await expect(page.locator('[data-start-program]')).toHaveCount(0);
+  await expectNoAxeViolations(page);
+});
+
+test('with block 1 running and on the shelf, block 2 is one line with the day it opens', async ({
+  page,
+}) => {
+  const typed = programMax({ value: 140, from: 'Typed', on: '2026-11-14' });
+  await openPrograms(page, 390, 844, {
+    programs: () =>
+      housePrograms({
+        pass: proPass(),
+        running: runningBlock(),
+        programs: [
+          houseProgram({
+            maxes: [typed],
+            refusal: 'mesocycle_overlap',
+            opensOn: '2026-11-28',
+            lastStartDay: '2026-11-27',
+          }),
+          secondBlock({
+            maxes: [typed],
+            refusal: 'house_program_block_not_open',
+            opensOn: '2026-11-28',
+            lastStartDay: '2026-12-05',
+          }),
+        ],
+      }),
+  });
+
+  await expect(page.locator(`[data-later="${BASE_2_LISTING}"]`)).toHaveText(
+    'Strength Base 2: comes after Strength Base 1. It opens on Sat 28 Nov.',
+  );
+  await expect(card(page, BASE_2_LISTING)).toHaveCount(0);
+  await expect(card(page, BASE_1_LISTING).locator('[data-refusal]')).toHaveText(
+    '“Strength Base 1” runs until Fri 27 Nov. One program at a time.',
+  );
+  await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
 });
 

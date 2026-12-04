@@ -1,29 +1,45 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
-import type { HouseProgramView } from '../../core/api/generated';
+import type { HousePlanOfferView, HouseProgramView } from '../../core/api/generated';
 import {
+  BASE_1_LISTING,
+  BASE_2_LISTING,
   BENCH_ID,
   HOUSE_TODAY,
   houseProgram,
+  housePlansView,
   housePrograms,
+  POWER_LISTING,
   powerbuilding,
   programMax,
+  proPlusAsk,
+  proPlusOffer,
   runningBlock,
   secondBlock,
   SQUAT_ID,
+  STARTER_LISTING,
+  starterProgram,
   startedView,
   underPass,
 } from '../../../testing/house-program-fixtures';
+import { toHouseOffer, toHousePlans } from '../account/house-plans.models';
 import {
   allMaxesTyped,
-  blockLine,
+  blockBefore,
   coachedOnMax,
+  daysAWeek,
+  equipmentLine,
+  equipmentWord,
+  factsLine,
+  laterBlock,
   liftList,
   maxDetail,
   maxHelp,
   maxProblem,
   maxRefusal,
+  priceLine,
   programDay,
+  proOfferOnSale,
   refusalWords,
   repsText,
   runKey,
@@ -36,7 +52,6 @@ import {
   toHouseProgramStarted,
   toHousePrograms,
   trainingClosed,
-  weeksLine,
   type HouseProgram,
   type RefusalContext,
 } from './house-programs.models';
@@ -88,6 +103,19 @@ describe('toHousePrograms', () => {
       from: 'Typed',
       on: '2026-11-12',
     });
+  });
+
+  it('keeps each program’s equipment as the server lists it, and the read’s order', () => {
+    const read = toHousePrograms(housePrograms());
+
+    expect(read.programs.map((item) => item.listingId)).toEqual([
+      STARTER_LISTING,
+      BASE_1_LISTING,
+      BASE_2_LISTING,
+      POWER_LISTING,
+    ]);
+    expect(read.programs[0].equipment).toEqual(['Dumbbell', 'Bodyweight']);
+    expect(read.programs[1].equipment).toEqual(['Barbell', 'Bodyweight']);
   });
 
   it('keeps no pass, no program running and no blank words, and never the staff’s count', () => {
@@ -169,15 +197,59 @@ describe('a card’s lines', () => {
     expect(programDay('2027-01-07', HOUSE_TODAY, LOCALE)).toBe('Thu 7 Jan 2027');
   });
 
-  it('names the block of its run, and nothing for a program on its own', () => {
-    expect(blockLine(program())).toBe('Block 1 of Strength Base');
-    expect(blockLine(toHouseProgram(secondBlock()))).toBe('Block 2 of Strength Base');
-    expect(blockLine(toHouseProgram(powerbuilding()))).toBeNull();
+  it('counts week 1’s days as its distinct days, none when it holds no session', () => {
+    expect(daysAWeek(program())).toBe(2);
+    expect(daysAWeek(toHouseProgram(starterProgram()))).toBe(3);
+    const [dayA, dayB] = houseProgram().sampleWeek;
+    // Two sessions on one day are one day.
+    expect(
+      daysAWeek(program({ sampleWeek: [dayA, { ...dayA, name: 'Day A, later' }, dayB] })),
+    ).toBe(2);
+    expect(daysAWeek(program({ sampleWeek: [] }))).toBe(0);
   });
 
-  it('says its weeks and its unit', () => {
-    expect(weeksLine(toHouseProgram(powerbuilding()))).toBe('6 weeks · kg');
-    expect(weeksLine(toHouseProgram(secondBlock({ loadUnit: 'Pound' })))).toBe('1 week · lb');
+  it('says its weeks and its days a week, in one line', () => {
+    expect(factsLine(toHouseProgram(powerbuilding()))).toBe('6 weeks · 2 days a week');
+    expect(factsLine(toHouseProgram(starterProgram()))).toBe('3 weeks · 3 days a week');
+    const [dayA] = houseProgram().sampleWeek;
+    expect(factsLine(toHouseProgram(secondBlock({ sampleWeek: [dayA] })))).toBe(
+      '1 week · 1 day a week',
+    );
+    expect(factsLine(program({ sampleWeek: [] }))).toBe('2 weeks');
+    expect(factsLine(toHouseProgram(secondBlock({ sampleWeek: [] })))).toBe('1 week');
+    // The unit is no longer said on the card.
+    expect(factsLine(toHouseProgram(secondBlock({ loadUnit: 'Pound' })))).toBe(
+      '1 week · 2 days a week',
+    );
+  });
+
+  it('names each kind of equipment in the reader’s words, and none for the body, nothing or other', () => {
+    expect(equipmentWord('Barbell')).toBe('a barbell');
+    expect(equipmentWord('Dumbbell')).toBe('dumbbells');
+    expect(equipmentWord('Kettlebell')).toBe('a kettlebell');
+    expect(equipmentWord('Machine')).toBe('gym machines');
+    expect(equipmentWord('Cable')).toBe('a cable machine');
+    expect(equipmentWord('Band')).toBe('a resistance band');
+    expect(equipmentWord('SpecialtyBar')).toBe('a specialty bar');
+    expect(equipmentWord('None')).toBeNull();
+    expect(equipmentWord('Bodyweight')).toBeNull();
+    expect(equipmentWord('Other')).toBeNull();
+  });
+
+  it('says what a program needs, joined as the lifts are, or no equipment, or nothing', () => {
+    const needs = (equipment: HouseProgramView['equipment']) =>
+      equipmentLine(program({ equipment }));
+    expect(needs(['Barbell', 'Dumbbell', 'Machine'])).toBe(
+      'What you need: a barbell, dumbbells and gym machines',
+    );
+    expect(needs(['Barbell', 'Bodyweight'])).toBe('What you need: a barbell');
+    expect(needs(['Dumbbell', 'Other'])).toBe('What you need: dumbbells');
+    expect(needs(['Cable', 'Cable'])).toBe('What you need: a cable machine');
+    expect(needs(['Bodyweight'])).toBe('What you need: no equipment');
+    expect(needs(['None', 'Bodyweight'])).toBe('What you need: no equipment');
+    expect(needs(['Other'])).toBeNull();
+    expect(needs(['None', 'Other'])).toBeNull();
+    expect(needs([])).toBeNull();
   });
 
   it('counts a session’s day from 1', () => {
@@ -251,6 +323,145 @@ describe('a card’s lines', () => {
     expect(runKey('  Strength   BASE ')).toBe('strength base');
     expect(runKey('   ')).toBeNull();
     expect(runKey(null)).toBeNull();
+  });
+});
+
+describe('a run’s later block', () => {
+  const free = () => toHousePrograms(housePrograms());
+
+  it('finds the block before on the shelf: the same run, as the server keys it, one place earlier', () => {
+    const read = free();
+    const [, first, second, power] = read.programs;
+    expect(blockBefore(second, read.programs)).toBe(first);
+    expect(blockBefore(first, read.programs)).toBeNull();
+    expect(blockBefore(power, read.programs)).toBeNull();
+    expect(blockBefore(second, [second])).toBeNull();
+    const spaced = toHouseProgram(secondBlock({ runName: '  strength   BASE ' }));
+    expect(blockBefore(spaced, read.programs)).toBe(first);
+  });
+
+  it('is one line, always with no Pro plan, on Free and on Max', () => {
+    const read = free();
+    expect(laterBlock(read.programs[2], read, LOCALE)).toEqual({
+      name: 'Strength Base 2',
+      before: 'Strength Base 1',
+      opensOn: null,
+    });
+    // No Pro plan: the day is not said, whatever the server sent.
+    const withDay = toHousePrograms(
+      housePrograms({ programs: [houseProgram(), secondBlock({ opensOn: '2026-11-28' })] }),
+    );
+    expect(laterBlock(withDay.programs[1], withDay, LOCALE)?.opensOn).toBeNull();
+    expect(laterBlock(read.programs[1], read, LOCALE)).toBeNull();
+    expect(laterBlock(read.programs[0], read, LOCALE)).toBeNull();
+  });
+
+  it('under Pro, is one line only while the server says the block before must come first', () => {
+    const read = toHousePrograms(underPass());
+    expect(laterBlock(read.programs[1], read, LOCALE)).toEqual({
+      name: 'Strength Base 2',
+      before: 'Strength Base 1',
+      opensOn: null,
+    });
+    const opens = toHousePrograms(
+      underPass({
+        programs: [
+          houseProgram({ refusal: 'mesocycle_overlap', opensOn: '2026-11-28' }),
+          secondBlock({ refusal: 'house_program_block_not_open', opensOn: '2026-11-28' }),
+        ],
+      }),
+    );
+    expect(laterBlock(opens.programs[1], opens, LOCALE)?.opensOn).toBe('Sat 28 Nov');
+    for (const other of [
+      secondBlock({ canStart: true, refusal: null }),
+      secondBlock({ refusal: 'house_program_does_not_fit' }),
+      secondBlock({ refusal: 'mesocycle_overlap', opensOn: '2026-11-28' }),
+    ]) {
+      const pro = toHousePrograms(underPass({ programs: [houseProgram(), other] }));
+      expect(laterBlock(pro.programs[1], pro, LOCALE)).toBeNull();
+    }
+  });
+});
+
+describe('Pro’s price at a card’s foot', () => {
+  const plans = (overrides: Parameters<typeof housePlansView>[0] = {}) =>
+    toHousePlans(housePlansView(overrides));
+  const offer = (overrides: Partial<HousePlanOfferView>) => toHouseOffer(proPlusOffer(overrides));
+
+  it('names the shortest Pro option on sale, then the cheapest, and none of Max', () => {
+    const month = offer({ offerId: 'month', durationCount: 4, priceAmount: '50' });
+    const cheap = offer({ offerId: 'cheap', durationCount: 4, priceAmount: '40' });
+    const days = offer({
+      offerId: 'days',
+      durationCount: 27,
+      durationUnit: 'Day',
+      priceAmount: 99,
+    });
+    const eight = offer({ offerId: 'eight', durationCount: 8, priceAmount: '10' });
+    const max = offer({ offerId: 'max', tier: 'Max', durationCount: 1, priceAmount: 1 });
+    expect(proOfferOnSale([eight, month, cheap, max])?.offerId).toBe('cheap');
+    expect(proOfferOnSale([month, days])?.offerId).toBe('days');
+    // The same length and price: the server's order.
+    expect(proOfferOnSale([month, offer({ offerId: 'twin', priceAmount: '50' })])?.offerId).toBe(
+      'month',
+    );
+    expect(proOfferOnSale([max])).toBeNull();
+    expect(proOfferOnSale([])).toBeNull();
+  });
+
+  it('says paying opens soon while asks are closed and none is open, with nothing to press', () => {
+    expect(
+      priceLine(
+        plans({
+          asksOpen: false,
+          whishNumber: null,
+          plans: [proPlusOffer({ priceAmount: 10, durationCount: 5 })],
+        }),
+        LOCALE,
+      ),
+    ).toEqual({ text: 'With Pro · USD 10 for 5 weeks · paying opens soon', getPro: false });
+  });
+
+  it('offers Get Pro while asks are open and none is open', () => {
+    expect(priceLine(plans(), LOCALE)).toEqual({
+      text: 'With Pro · USD 47.50 for 4 weeks',
+      getPro: true,
+    });
+  });
+
+  it('says the price and nothing more while an ask is open, asks open or closed', () => {
+    for (const asksOpen of [true, false]) {
+      expect(
+        priceLine(plans({ asksOpen, asks: [proPlusAsk({ state: 'MoneySent' })] }), LOCALE),
+      ).toEqual({ text: 'With Pro · USD 47.50 for 4 weeks', getPro: false });
+    }
+    // A booked or closed ask is no open one.
+    expect(priceLine(plans({ asks: [proPlusAsk({ state: 'Booked' })] }), LOCALE).getPro).toBe(true);
+  });
+
+  it('says Pro isn’t on sale yet with no Pro option on sale', () => {
+    expect(priceLine(plans({ plans: [] }), LOCALE)).toEqual({
+      text: 'With Pro · not on sale yet',
+      getPro: false,
+    });
+    expect(
+      priceLine(plans({ asksOpen: false, plans: [proPlusOffer({ tier: 'Max' })] }), LOCALE),
+    ).toEqual({ text: 'With Pro · not on sale yet', getPro: false });
+  });
+
+  it('says “With Pro” alone when the plans could not be read', () => {
+    expect(priceLine(null, LOCALE)).toEqual({ text: 'With Pro', getPro: false });
+  });
+
+  it('writes a length in days, and a price with its cents', () => {
+    expect(
+      priceLine(
+        plans({
+          plans: [proPlusOffer({ durationCount: 1, durationUnit: 'Day', priceAmount: '2.5' })],
+        }),
+        LOCALE,
+      ).text,
+    ).toBe('With Pro · USD 2.50 for 1 day');
   });
 });
 

@@ -1,5 +1,5 @@
-// TB Gym's programs for a trainee (notes plan N9c4): Training's page head, the pass, then one card per
-// program. Brand v2 tokens only, so it follows light or dark mode; logical properties only, so it reads
+// TB Gym's programs for a trainee (notes plan N9c4, trainee fix plan CX16b): Training's page head, the pass,
+// then one card per program, a run's later block as one line. Brand v2 tokens only, so it follows light or dark mode; logical properties only, so it reads
 // right to left too.
 :host {
   color: var(--tb-ink);
@@ -48,7 +48,9 @@ h1 {
 }
 .lede,
 .muted,
-.weeks,
+.facts,
+.from-best,
+.later,
 .maxes-head {
   color: var(--tb-muted);
 }
@@ -84,9 +86,6 @@ h1 {
 .pass-title {
   font-weight: 600;
 }
-.ask {
-  margin-block-start: var(--space-4);
-}
 .text-link {
   color: var(--tb-accent-ink);
   font-weight: 600;
@@ -119,22 +118,19 @@ h1 {
   display: grid;
   gap: var(--space-4);
 }
-.kicker {
-  color: var(--tb-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
 .name {
   font-size: 1.375rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
 }
-.weeks {
+.facts {
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+// A run's later block, under the block before it: a line in the card's own margin, never a card.
+.later {
+  padding-inline: 1.25rem;
 }
 
 .sessions {
@@ -179,6 +175,10 @@ h1 {
 }
 .refusal {
   color: var(--tb-ink);
+}
+.price-line {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 .start-problem {
   background: var(--tb-danger-soft);

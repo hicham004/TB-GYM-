@@ -1962,6 +1962,8 @@ interface HouseRead {
 }
 
 const ASKS_OFF: HouseRead = { asksOpen: false, whishNumber: null, plans: [], asks: [] };
+/** Asks closed with Pro on sale, as the server reads it before the Whish account exists (CX16a). */
+const ASKS_CLOSED_ON_SALE: HouseRead = { ...ASKS_OFF, plans: [PRO_4_WEEKS, PRO_TWO_BLOCKS] };
 const ASKS_ON: HouseRead = {
   asksOpen: true,
   whishNumber: WHISH,
@@ -1971,6 +1973,26 @@ const ASKS_ON: HouseRead = {
 
 /** Free's row on Membership, as FREE reads on 15 Oct (CX02b). */
 const FREE_LINE = 'Free · no end date · since Thu 1 Oct';
+
+test('with asks closed, Membership’s prices and “Paying opens soon” follow dark mode and stay on the screen at 200% text', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openTraineePlan(page, { house: ASKS_CLOSED_ON_SALE });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+  const offer = page.getByRole('article', { name: 'Pro+' });
+  await expect(offer.locator('[data-paying-soon]')).toHaveText([
+    'Paying opens soon',
+    'Paying opens soon',
+  ]);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolationsWhereReached(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx16b-plan-asks-closed-390-dark-200.png'),
+    fullPage: true,
+  });
+});
 
 /** A trainee of the house on Membership: their plans with Free, and what the house sells, read from `house`. */
 async function openTraineePlan(
@@ -2062,6 +2084,45 @@ test.describe('a self-directed trainee’s Membership (notes plan N9c2, CX02b)',
       await expectNoAxeViolations(page);
       await page.screenshot({
         path: test.info().outputPath(`n9c2-plan-asks-off-${width}.png`),
+        fullPage: true,
+      });
+    });
+
+    test(`at ${width}px, with asks closed, lists Pro’s options and prices with “Paying opens soon”, and nothing to ask`, async ({
+      page,
+    }) => {
+      const writes: string[] = [];
+      // Any write to the API: an ask, a money-sent, anything (the chat hub's handshake is not one).
+      page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (request.method() !== 'GET' && path.startsWith('/api/')) writes.push(path);
+      });
+      await openTraineePlan(page, { width, height, house: ASKS_CLOSED_ON_SALE });
+
+      const add = page.getByRole('region', { name: 'Plans you can add' });
+      const offer = add.getByRole('article', { name: 'Pro+' });
+      await expect(offer.locator('.option-text')).toHaveText([
+        '4 weeks USD 47.50',
+        'Two blocks 8 weeks USD 89.75',
+      ]);
+      await expect(offer.locator('[data-paying-soon]')).toHaveText([
+        'Paying opens soon',
+        'Paying opens soon',
+      ]);
+      await expect(add.getByRole('button')).toHaveCount(0);
+      await expect(page.getByText(/Ask for/)).toHaveCount(0);
+      await expect(page.getByText(WHISH)).toHaveCount(0);
+      await expect(offer.getByRole('link', { name: 'See the programs' })).toHaveAttribute(
+        'href',
+        '/training/house-programs',
+      );
+      await offer.locator('.option').first().click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(writes).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolationsWhereReached(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx16b-plan-asks-closed-${width}.png`),
         fullPage: true,
       });
     });

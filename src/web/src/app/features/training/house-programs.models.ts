@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
+  HouseProgramEquipment,
   HouseProgramMaxSource,
   HouseProgramMaxView,
   HouseProgramSampleExerciseView,
@@ -12,12 +13,15 @@ import type {
   HouseProgramView,
   TrainingLoadUnit,
 } from '../../core/api/generated';
+import { openAskOf, type HouseOffer, type HousePlans } from '../account/house-plans.models';
+import { duration, price } from '../commercial/products.models';
 import { ownTrainingClosedWords } from './own-workout.models';
 import { addDays, unitLabel } from './training-program.models';
 
 /**
- * TB Gym's programs as a self-directed trainee of the house reads them (notes plan N9c4, TRN-034): whom
- * each suits, a sample week, the maxes it works its weights out from, and whether it can start now. Pure
+ * TB Gym's programs as a self-directed trainee of the house reads them (notes plan N9c4, TRN-034; trainee fix
+ * plan CX16b): how long each runs and on how many days, whom it suits, what it needs, a sample week, the maxes
+ * it works its weights out from, and whether it can start now, or on Free what Pro costs. Pure
  * functions of the server's answer, so every line has a fixed test. The server decides what may start and
  * why not (N9c3); this only says it, in the house's words. Every day comes from the server, never the
  * browser's clock: `today` is the house's day.
@@ -64,6 +68,8 @@ export interface HouseProgram {
   readonly loadUnit: TrainingLoadUnit;
   readonly sampleWeek: readonly HouseSampleSession[];
   readonly maxes: readonly HouseProgramMax[];
+  /** Each kind of equipment its exercises use, once, in the library's order (CX16a). */
+  readonly equipment: readonly HouseProgramEquipment[];
   readonly canStart: boolean;
   readonly refusal: string | null;
   /** The first day it can start, when that is a known day: inclusive. */
@@ -94,7 +100,10 @@ export interface HousePrograms {
   readonly today: string;
   readonly pass: HouseProgramPass | null;
   readonly running: HouseProgramRunning | null;
-  /** In the server's order: runs first, by run and block, then the rest by name. */
+  /**
+   * In the server's order (TRN-034): first the programs that need no max (a run taken whole, by its first block
+   * offered), then the rest; inside each part runs by run name and block, then the programs in no run by name.
+   */
   readonly programs: readonly HouseProgram[];
 }
 
@@ -154,6 +163,7 @@ export function toHouseProgram(view: HouseProgramView): HouseProgram {
     loadUnit: view.loadUnit,
     sampleWeek: view.sampleWeek.map(toSession),
     maxes: view.maxes.map(toMax),
+    equipment: [...view.equipment],
     canStart: view.canStart,
     refusal: view.canStart ? null : view.refusal || 'unknown',
     opensOn: view.opensOn,
@@ -193,18 +203,155 @@ export function programDay(date: string, today: string, locale: string): string 
   return formatDate(`${date}T12:00:00`, format, locale);
 }
 
-/** "Block 2 of Strength Base", when the program is one block of a run. */
-export function blockLine(program: HouseProgram): string | null {
-  if (program.runName === null || program.runPosition === null) return null;
-  return $localize`Block ${program.runPosition}:position: of ${program.runName}:run:`;
+/** How many days of week 1 hold a session: its distinct days, 0 when it holds none. */
+export function daysAWeek(program: HouseProgram): number {
+  return new Set(program.sampleWeek.map((session) => session.dayOffset)).size;
 }
 
-/** "6 weeks · kg". */
-export function weeksLine(program: HouseProgram): string {
-  const unit = unitLabel(program.loadUnit);
-  return program.weeks === 1
-    ? $localize`1 week · ${unit}:unit:`
-    : $localize`${program.weeks}:weeks: weeks · ${unit}:unit:`;
+/** "6 weeks · 3 days a week", "1 week · 1 day a week"; "6 weeks" alone when week 1 holds no session. */
+export function factsLine(program: HouseProgram): string {
+  const weeks = program.weeks === 1 ? $localize`1 week` : $localize`${program.weeks}:weeks: weeks`;
+  const days = daysAWeek(program);
+  if (days === 0) return weeks;
+  const perWeek = days === 1 ? $localize`1 day a week` : $localize`${days}:days: days a week`;
+  return `${weeks} · ${perWeek}`;
+}
+
+/** What a kind of equipment is called in "What you need"; null for the kinds that add no word. */
+export function equipmentWord(kind: HouseProgramEquipment): string | null {
+  switch (kind) {
+    case 'Barbell':
+      return $localize`a barbell`;
+    case 'Dumbbell':
+      return $localize`dumbbells`;
+    case 'Kettlebell':
+      return $localize`a kettlebell`;
+    case 'Machine':
+      return $localize`gym machines`;
+    case 'Cable':
+      return $localize`a cable machine`;
+    case 'Band':
+      return $localize`a resistance band`;
+    case 'SpecialtyBar':
+      return $localize`a specialty bar`;
+    // Nothing to bring (None, Bodyweight), or nothing the page can name (Other).
+    case 'None':
+    case 'Bodyweight':
+    case 'Other':
+      return null;
+  }
+}
+
+/**
+ * "What you need: a barbell, dumbbells and gym machines", in the read's order; "What you need: no equipment"
+ * when every exercise needs none or the body alone; null when there is nothing to say (no kind, or Other).
+ */
+export function equipmentLine(program: HouseProgram): string | null {
+  const kinds = [...new Set(program.equipment)];
+  const words = kinds.map(equipmentWord).filter((word): word is string => word !== null);
+  if (words.length > 0) return $localize`What you need: ${liftList(words)}:equipment:`;
+  return kinds.length > 0 && kinds.every((kind) => kind === 'None' || kind === 'Bodyweight')
+    ? $localize`What you need: no equipment`
+    : null;
+}
+
+/** A run's block before this one, when it is on the shelf: the same run, one place earlier. */
+export function blockBefore(
+  program: HouseProgram,
+  programs: readonly HouseProgram[],
+): HouseProgram | null {
+  if (program.runPosition === null || program.runPosition < 2) return null;
+  const key = runKey(program.runName);
+  const before = program.runPosition - 1;
+  return (
+    programs.find(
+      (other) =>
+        other.listingId !== program.listingId &&
+        runKey(other.runName) === key &&
+        other.runPosition === before,
+    ) ?? null
+  );
+}
+
+/** A run's later block said in one line: its name, the block before it, and the day it opens when known. */
+export interface LaterBlock {
+  readonly name: string;
+  readonly before: string;
+  /** "Sat 28 Nov", under Pro alone, when the server knows the day. */
+  readonly opensOn: string | null;
+}
+
+/**
+ * A run's later block (place 2 or more) whose block before is on the shelf is one line, not a card, while that
+ * block stands in its way: always with no Pro plan (Free, Max), and under Pro while the server refuses it with
+ * `house_program_block_not_open`. Null keeps a full card: no block before on the shelf, or under Pro one that
+ * can start or is refused for another reason.
+ */
+export function laterBlock(
+  program: HouseProgram,
+  read: Pick<HousePrograms, 'today' | 'pass' | 'programs'>,
+  locale: string,
+): LaterBlock | null {
+  const before = blockBefore(program, read.programs);
+  if (before === null) return null;
+  if (read.pass !== null && program.refusal !== 'house_program_block_not_open') return null;
+  return {
+    name: program.name,
+    before: before.name,
+    opensOn:
+      read.pass !== null && program.opensOn
+        ? programDay(program.opensOn, read.today, locale)
+        : null,
+  };
+}
+
+/** How many days an option on sale runs, to find the shortest. */
+function lengthInDays(offer: HouseOffer): number {
+  return offer.durationUnit === 'Day' ? offer.durationCount : offer.durationCount * 7;
+}
+
+/** The Pro option a card on Free names: the shortest on sale, then the cheapest; null when none is on sale. */
+export function proOfferOnSale(plans: readonly HouseOffer[]): HouseOffer | null {
+  const pro = plans.filter((offer) => offer.tier === 'ProPlus');
+  // A stable sort: options of the same length and price keep the server's order.
+  return (
+    [...pro].sort(
+      (a, b) => lengthInDays(a) - lengthInDays(b) || a.priceAmount - b.priceAmount,
+    )[0] ?? null
+  );
+}
+
+/** The foot of a card on Free: what Pro costs, and whether "Get Pro" leads to Membership. */
+export interface PriceLine {
+  readonly text: string;
+  readonly getPro: boolean;
+}
+
+/**
+ * The foot of a card on Free (CX16b, the coachless plan's default 5), from the house's plans read: "With Pro ·
+ * USD 10 for 5 weeks", then " · paying opens soon" while asks are closed (nobody can ask before the Whish account
+ * exists), or "Get Pro" while they are open, or nothing more while an ask is open, which the top line says. "With
+ * Pro · not on sale yet" with no Pro option on sale; "With Pro" when the plans could not be read.
+ */
+export function priceLine(plans: HousePlans | null, locale: string): PriceLine {
+  const pro = houseTierName('ProPlus');
+  if (plans === null) return { text: $localize`With ${pro}:tier:`, getPro: false };
+  const offer = proOfferOnSale(plans.plans);
+  if (offer === null) {
+    return { text: $localize`With ${pro}:tier: · not on sale yet`, getPro: false };
+  }
+  const cost = price(offer.priceAmount, offer.priceCurrency, locale);
+  const length = duration(offer);
+  if (openAskOf(plans.asks) === null && !plans.asksOpen) {
+    return {
+      text: $localize`With ${pro}:tier: · ${cost}:price: for ${length}:length: · paying opens soon`,
+      getPro: false,
+    };
+  }
+  return {
+    text: $localize`With ${pro}:tier: · ${cost}:price: for ${length}:length:`,
+    getPro: openAskOf(plans.asks) === null,
+  };
 }
 
 /** "Day 4 · Upper B": the week's first day is day 1. */
@@ -274,7 +421,7 @@ export interface RefusalContext {
 
 /**
  * Why a program cannot start, in the house's words, from the server's code and the days it sent; null
- * when the card says nothing of its own (on Free the pass card says Pro+ is needed, once for all).
+ * when the card says nothing of its own (on Free its foot says what Pro costs instead).
  */
 export function refusalWords(
   code: string,

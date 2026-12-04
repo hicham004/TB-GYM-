@@ -5289,6 +5289,13 @@ Rows add their lines here: the row, the question, what was built, the other way,
   sheets stay bottom sheets on a laptop. The other way: wider columns, centred dialogs and a laptop layout for the
   client's pages, a UI plan question. Recommendation: wait until the owner says how many clients use a laptop;
   phone first, as the product is.
+- **CX16b2 · Max's "every place is taken" line while asks are closed.** The row has Membership show the plans on sale
+  as CX02b draws them, with "Paying opens soon" in place of each Ask for. CX02b's line under a full Max says "You can
+  still ask: your ask waits in line…", which is not true while nobody can ask. Built: that line is left out while asks
+  are closed, so a full Max shows its options, prices and "Paying opens soon" as Pro does; it comes back once the Whish
+  number is filled. The other way: keep the line, or say only "Every place on Max is taken right now." Recommendation:
+  keep it as built; Max is listed only once its number of places is set, so a full Max before the Whish account
+  exists is rare.
 
 ## 4. Where each finding went
 

@@ -677,7 +677,7 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
     TestBed.resetTestingModule();
   });
 
-  it('shows Free alone while asks are switched off, and never a coach’s words', async () => {
+  it('shows Free alone while asks are switched off and nothing is on sale, and never a coach’s words', async () => {
     const { host, housePlans } = await renderTrainee({
       plans: vi.fn(() => of(houseRead({ asksOpen: false, whishNumber: null, plans: [] }))),
     });
@@ -699,6 +699,39 @@ describe('ClientPlanPage for a self-directed trainee (notes plan N9c2)', () => {
     expect(text(host)).not.toContain('Plans you can add');
     expect(text(host)).not.toContain('Your coach will put your plan here.');
     expect(text(host)).not.toContain('No plan yet');
+  });
+
+  it('lists the plans on sale while asks are closed, each option’s price with “Paying opens soon” and nothing to ask (CX16b)', async () => {
+    const { fixture, host, housePlans } = await renderTrainee({
+      plans: vi.fn(() => of(houseRead({ asksOpen: false, whishNumber: null }))),
+    });
+
+    const section = host.querySelector('[data-plans-to-add]')!;
+    expect(text(section.querySelector('h2')!)).toBe('Plans you can add');
+    const offers = [...section.querySelectorAll('article.offer')];
+    expect(offers.map((offer) => text(offer.querySelector('h3')!))).toEqual(['Pro+']);
+    const options = [...offers[0].querySelectorAll('li.option')];
+    expect(options.map((option) => text(option.querySelector('.option-text')!))).toEqual([
+      '4 weeks USD 47.50',
+      'Two blocks 8 weeks USD 89.75',
+    ]);
+    // In place of each Ask for, the muted words: no button, no sheet, nothing sent.
+    expect(options.map((option) => text(option.querySelector('[data-paying-soon]')!))).toEqual([
+      'Paying opens soon',
+      'Paying opens soon',
+    ]);
+    expect(options[0].querySelector('[data-paying-soon]')!.classList).toContain('quiet');
+    expect(section.querySelector('button')).toBeNull();
+    expect(text(host)).not.toContain('Ask for');
+    // Pro's card still leads to TB Gym's programs; no Whish number shows anywhere.
+    expect(offers[0].querySelector('a[data-see-programs]')).not.toBeNull();
+    expect(host.querySelector('[data-copy-whish], [data-paid], [data-open-ask]')).toBeNull();
+    expect(text(host)).not.toContain('+961');
+    options[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(sheet()).toBeNull();
+    expect(housePlans.ask).not.toHaveBeenCalled();
+    expect(housePlans.moneySent).not.toHaveBeenCalled();
   });
 
   it('lists the plans on sale, grouped, with an Ask for on each option', async () => {
@@ -1345,6 +1378,25 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
     // Pro+ says nothing of places.
     expect(offers[0].querySelector('[data-place-line]')).toBeNull();
     expect(offers[0].querySelector('button[aria-describedby]')).toBeNull();
+  });
+
+  it('while asks are closed, lists Max after Pro with “Paying opens soon”, and never says one can still ask', async () => {
+    const { host } = await renderTrainee({
+      plans: vi.fn(() => of(withMax({ asksOpen: false, whishNumber: null }))),
+    });
+
+    const offers = [...host.querySelectorAll<HTMLElement>('article.offer')];
+    expect(offers.map((offer) => text(offer.querySelector('h3')!))).toEqual(['Pro+', 'Max']);
+    expect([...offers[1].querySelectorAll('.option-text')].map((option) => text(option))).toEqual([
+      'A month 4 weeks USD 120',
+      'Three months 12 weeks USD 330',
+    ]);
+    expect([...offers[1].querySelectorAll('[data-paying-soon]')].map(text)).toEqual([
+      'Paying opens soon',
+      'Paying opens soon',
+    ]);
+    expect(host.querySelector('[data-place-line], .option button')).toBeNull();
+    expect(text(host)).not.toContain('You can still ask');
   });
 
   it('says nothing of places while a Max place is open, or when the read does not say', async () => {

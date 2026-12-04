@@ -50,82 +50,61 @@
     }
     @default {
       @if (read()) {
-        <!-- The pass first: what Start needs, and when it ends. -->
-        <section class="pass panel" aria-label="Your plan" i18n-aria-label data-pass>
-          @if (pass(); as under) {
-            <p class="pass-title" i18n>{{ proName }} until {{ under.until }}</p>
-            @if (under.running; as running) {
-              @if (running.stranded) {
-                <p data-running-stranded i18n>
-                  <bdi dir="auto">{{ running.name }}</bdi
-                  >’s plan has ended, and a workout you started in it is still open.
+        <!-- Under Pro the pass first, and when it ends; on Max what their coach does; on Free only an ask waiting. -->
+        @if (pass() || max() || askedFor()) {
+          <section class="pass panel" aria-label="Your plan" i18n-aria-label data-pass>
+            @if (pass(); as under) {
+              <p class="pass-title" i18n>{{ proName }} until {{ under.until }}</p>
+              @if (under.running; as running) {
+                @if (running.stranded) {
+                  <p data-running-stranded i18n>
+                    <bdi dir="auto">{{ running.name }}</bdi
+                    >’s plan has ended, and a workout you started in it is still open.
+                  </p>
+                } @else {
+                  <p data-running i18n>
+                    <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}.
+                  </p>
+                }
+                <a class="text-link" routerLink="/training/program" data-open-training i18n
+                  >Open Training</a
+                >
+              }
+            } @else if (max(); as coached) {
+              <!-- Max coaches them (N9c5b): their coach picks the program, so nothing is offered here. -->
+              @if (coached.waiting) {
+                <p class="pass-title" data-max-coach data-max-waiting i18n>
+                  You’re on {{ maxName }}. TB Gym will give you a new coach, who picks your program.
                 </p>
               } @else {
-                <p data-running i18n>
-                  <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}.
+                <p class="pass-title" data-max-coach i18n>
+                  You’re on {{ maxName }}, so your coach picks your program and puts it on Training.
                 </p>
+              }
+              @if (coached.running; as running) {
+                @if (running.stranded) {
+                  <p data-running-stranded i18n>
+                    <bdi dir="auto">{{ running.name }}</bdi
+                    >’s plan has ended, and a workout you started in it is still open.
+                  </p>
+                } @else {
+                  <p data-running i18n>
+                    <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}.
+                  </p>
+                }
               }
               <a class="text-link" routerLink="/training/program" data-open-training i18n
                 >Open Training</a
               >
-            }
-          } @else if (max(); as coached) {
-            <!-- Max coaches them (N9c5b): their coach picks the program, so nothing is offered here. -->
-            @if (coached.waiting) {
-              <p class="pass-title" data-max-coach data-max-waiting i18n>
-                You’re on {{ maxName }}. TB Gym will give you a new coach, who picks your program.
+            } @else if (askedFor(); as planName) {
+              <p data-asked i18n>
+                You asked for <bdi dir="auto">{{ planName }}</bdi
+                >. Membership shows where it stands.
               </p>
-            } @else {
-              <p class="pass-title" data-max-coach i18n>
-                You’re on {{ maxName }}, so your coach picks your program and puts it on Training.
-              </p>
+              <a class="text-link" routerLink="/plan" data-my-plan i18n>Membership</a>
             }
-            @if (coached.running; as running) {
-              @if (running.stranded) {
-                <p data-running-stranded i18n>
-                  <bdi dir="auto">{{ running.name }}</bdi
-                  >’s plan has ended, and a workout you started in it is still open.
-                </p>
-              } @else {
-                <p data-running i18n>
-                  <bdi dir="auto">{{ running.name }}</bdi> runs until {{ running.until }}.
-                </p>
-              }
-            }
-            <a class="text-link" routerLink="/training/program" data-open-training i18n
-              >Open Training</a
-            >
-          } @else {
-            <p class="pass-title" i18n>
-              Starting a program needs {{ proName }}. {{ freeName }} stays yours, with everything
-              you logged.
-            </p>
-            @switch (free().kind) {
-              @case ('asked') {
-                <p data-asked i18n>
-                  You asked for <bdi dir="auto">{{ free().planName }}</bdi
-                  >. Membership shows where it stands.
-                </p>
-                <a class="text-link" routerLink="/plan" data-my-plan i18n>Membership</a>
-              }
-              @case ('ask') {
-                <a
-                  appButton
-                  variant="accent"
-                  size="touch"
-                  routerLink="/plan"
-                  class="ask"
-                  data-ask-pro
-                  i18n
-                  >Get {{ proName }}</a
-                >
-              }
-              @case ('off') {
-                <p class="muted" data-asks-off i18n>Paying for {{ proName }} opens soon.</p>
-              }
-            }
-          }
-        </section>
+          </section>
+        }
 
         @if (notice(); as said) {
           <p #notice class="notice" tabindex="-1" data-notice>{{ said }}</p>
@@ -143,100 +122,140 @@
         } @else {
           <ul class="programs" role="list">
             @for (card of cards(); track card.program.listingId) {
-              <li class="program panel" [attr.data-program]="card.program.listingId">
-                <div class="program-head">
-                  @if (card.block; as block) {
-                    <p class="kicker" dir="auto">{{ block }}</p>
+              @if (card.later; as later) {
+                <!-- A run's later block while the block before stands in its way: one line, after that block. -->
+                <li class="later" [attr.data-later]="card.program.listingId">
+                  @if (later.opensOn; as day) {
+                    <p i18n>
+                      <bdi dir="auto">{{ later.name }}</bdi
+                      >: comes after <bdi dir="auto">{{ later.before }}</bdi
+                      >. It opens on {{ day }}.
+                    </p>
+                  } @else {
+                    <p i18n>
+                      <bdi dir="auto">{{ later.name }}</bdi
+                      >: comes after <bdi dir="auto">{{ later.before }}</bdi
+                      >.
+                    </p>
                   }
-                  <h2 class="name">
-                    <bdi dir="auto">{{ card.program.name }}</bdi>
-                  </h2>
-                  <p class="suits" i18n>
-                    For: <bdi dir="auto">{{ card.program.suits }}</bdi>
-                  </p>
-                  <p class="weeks">{{ card.weeks }}</p>
-                </div>
-                @if (card.program.description; as description) {
-                  <p class="description" dir="auto">{{ description }}</p>
-                }
-
-                <app-disclosure class="week" label="Week 1" i18n-label data-sample-week>
-                  <ng-template appDisclosureContent>
-                    <ol class="sessions" role="list">
-                      @for (session of card.sessions; track session.key) {
-                        <li>
-                          <h3 class="session" dir="auto">{{ session.line }}</h3>
-                          <ul class="exercises" role="list">
-                            @for (exercise of session.exercises; track exercise.key) {
-                              <li>
-                                <bdi dir="auto">{{ exercise.name }}</bdi> · {{ exercise.sets }}
-                                @if (exercise.main) {
-                                  <span class="main" i18n>· main lift</span>
-                                }
-                              </li>
-                            }
-                          </ul>
-                        </li>
-                      }
-                    </ol>
-                  </ng-template>
-                </app-disclosure>
-
-                @if (card.maxes.length > 0) {
-                  <div class="maxes" data-maxes>
-                    <p class="maxes-head" i18n>Works its weights out from your max for:</p>
-                    <ul role="list">
-                      @for (max of card.maxes; track max.exerciseId) {
-                        <li [attr.data-max]="max.exerciseId">
-                          <bdi dir="auto">{{ max.name }}</bdi
-                          >: {{ max.detail }}
-                        </li>
-                      }
-                    </ul>
-                    @if (card.typing; as typing) {
-                      <button
-                        appButton
-                        type="button"
-                        variant="outlined"
-                        size="touch"
-                        class="type-maxes"
-                        [attr.aria-label]="typing.name"
-                        (click)="typeMaxes(card.program)"
-                        data-type-maxes
-                      >
-                        {{ typing.label }}
-                      </button>
+                </li>
+              } @else {
+                <li class="program panel" [attr.data-program]="card.program.listingId">
+                  <div class="program-head">
+                    <h2 class="name">
+                      <bdi dir="auto">{{ card.program.name }}</bdi>
+                    </h2>
+                    <p class="facts" data-facts>{{ card.facts }}</p>
+                    <p class="suits" i18n>
+                      Who it’s for: <bdi dir="auto">{{ card.program.suits }}</bdi>
+                    </p>
+                    @if (card.needs; as needs) {
+                      <p class="needs" data-needs>{{ needs }}</p>
                     }
                   </div>
-                }
+                  @if (card.program.description; as description) {
+                    <p class="description" dir="auto">{{ description }}</p>
+                  }
 
-                <div class="start" data-start-line>
-                  @if (card.program.canStart) {
-                    <button
-                      appButton
-                      type="button"
-                      size="touch"
-                      [loading]="starting() === card.program.listingId"
-                      (click)="start(card.program)"
-                      data-start-program
-                    >
-                      <span i18n
-                        >Start <bdi dir="auto">{{ card.program.name }}</bdi></span
-                      >
-                    </button>
-                    @if (card.lastStart; as last) {
-                      <p class="muted" data-last-start i18n>
-                        Last day to start it under this plan: {{ last }}
-                      </p>
-                    }
-                  } @else if (card.refusal; as refusal) {
-                    <p class="refusal" dir="auto" data-refusal>{{ refusal }}</p>
+                  <app-disclosure class="week" label="Week 1" i18n-label data-sample-week>
+                    <ng-template appDisclosureContent>
+                      <ol class="sessions" role="list">
+                        @for (session of card.sessions; track session.key) {
+                          <li>
+                            <h3 class="session" dir="auto">{{ session.line }}</h3>
+                            <ul class="exercises" role="list">
+                              @for (exercise of session.exercises; track exercise.key) {
+                                <li>
+                                  <bdi dir="auto">{{ exercise.name }}</bdi> · {{ exercise.sets }}
+                                  @if (exercise.main) {
+                                    <span class="main" i18n>· main lift</span>
+                                  }
+                                </li>
+                              }
+                            </ul>
+                          </li>
+                        }
+                      </ol>
+                    </ng-template>
+                  </app-disclosure>
+
+                  @if (card.fromBest) {
+                    <p class="from-best" data-from-best i18n>
+                      Weights worked out from your best lifts.
+                    </p>
+                  } @else if (card.maxes.length > 0) {
+                    <div class="maxes" data-maxes>
+                      <p class="maxes-head" i18n>Works its weights out from your max for:</p>
+                      <ul role="list">
+                        @for (max of card.maxes; track max.exerciseId) {
+                          <li [attr.data-max]="max.exerciseId">
+                            <bdi dir="auto">{{ max.name }}</bdi
+                            >: {{ max.detail }}
+                          </li>
+                        }
+                      </ul>
+                      @if (card.typing; as typing) {
+                        <button
+                          appButton
+                          type="button"
+                          variant="outlined"
+                          size="touch"
+                          class="type-maxes"
+                          [attr.aria-label]="typing.name"
+                          (click)="typeMaxes(card.program)"
+                          data-type-maxes
+                        >
+                          {{ typing.label }}
+                        </button>
+                      }
+                    </div>
                   }
-                  @if (problemOf(card.program.listingId); as problem) {
-                    <p class="start-problem" role="alert" data-start-problem>{{ problem }}</p>
+
+                  @if (foot(); as price) {
+                    <!-- On Free: what Pro costs. One sentence, which wraps whole. -->
+                    <div class="start" data-price-foot>
+                      <p class="price-line" data-price-line>{{ price.text }}</p>
+                      @if (price.getPro) {
+                        <a
+                          class="text-link"
+                          routerLink="/plan"
+                          [attr.aria-label]="card.getProName"
+                          data-get-pro
+                          i18n
+                          >Get {{ proName }}</a
+                        >
+                      }
+                    </div>
+                  } @else if (read()?.pass) {
+                    <div class="start" data-start-line>
+                      @if (card.program.canStart) {
+                        <button
+                          appButton
+                          type="button"
+                          size="touch"
+                          [loading]="starting() === card.program.listingId"
+                          (click)="start(card.program)"
+                          data-start-program
+                        >
+                          <span i18n
+                            >Start <bdi dir="auto">{{ card.program.name }}</bdi></span
+                          >
+                        </button>
+                        @if (card.lastStart; as last) {
+                          <p class="muted" data-last-start i18n>
+                            Last day to start it under this plan: {{ last }}
+                          </p>
+                        }
+                      } @else if (card.refusal; as refusal) {
+                        <p class="refusal" dir="auto" data-refusal>{{ refusal }}</p>
+                      }
+                      @if (problemOf(card.program.listingId); as problem) {
+                        <p class="start-problem" role="alert" data-start-problem>{{ problem }}</p>
+                      }
+                    </div>
                   }
-                </div>
-              </li>
+                </li>
+              }
             }
           </ul>
         }

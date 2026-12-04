@@ -3209,7 +3209,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   once said sent, "TB Gym checks its Whish account by hand…"), the paid plans (a running Pro adds an outlined
   "Choose a program"; a cancelled one says TB Gym cancelled it and they are on Free), then Free as one quiet row,
   "Free · no end date · since {day}". Plans you can add follows, Pro before Max, each with "Adds to Free: …" in place
-  of chips and each option's length and price on one line; Pro adds "See the programs".
+  of chips and each option's length and price on one line; Pro adds "See the programs". While asks are closed (no
+  Whish number yet; trainee fix plan CX16b, the coachless plan's default 5) the plans on sale still show, each option
+  with the muted "Paying opens soon" in place of its Ask for and Max with no "You can still ask" line: nothing opens or
+  is sent.
 - TB Gym's WhatsApp (D11), while the house sends it, once on the page: on the open ask, else under the first paid plan
   still to end, else after the plans; "Something wrong, or it's taking long?" once the money was said sent, else
   "Questions about your plan?", then the hours and "Please don't send health details on WhatsApp." The number is a
@@ -3343,7 +3346,7 @@ appendix A.
 | Note for your coach, Send note | Note (optional), Save note: "Kept with this workout. Nobody at TB Gym is told." |
 | Your coaches *(Me, for everyone)* | Where you train |
 | *(no tier)* | Free, Pro, Max, from `core/i18n/house-tier-names.ts` (Q3, trainee fix plan CX03a); never "Pro+", the code's `ProPlus` |
-| Ask for Pro+ *(retired)* | Get Pro; "Paying for Pro opens soon." while it can't be asked for |
+| Ask for Pro+ *(retired)* | On the programs page, Pro's price at each card's foot: "With Pro · {price} for {length}", then "Get Pro", or " · paying opens soon" while it can't be asked for (trainee fix plan CX16b); Membership's "Paying opens soon" in place of Ask for |
 | Not in your plan. Ask your coach. *(Meals, Check-ins, Messages)* | Meal plans, Check-ins, Messages "come with Max", with Max's line (trainee fix plan CX03b); "TB Gym has paused your access, so … closed." |
 | *(the initials alone, on Today)* | The initials over "Me" *(TB Gym's own space, for everyone there; CX03b)* |
 | Self-directed · {space} *(retired)* | No mark on Today; Me's card reads "Free · training with TB Gym", "Pro · TB Gym's programs" or "Training with TB Gym" |

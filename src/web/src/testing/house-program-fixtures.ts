@@ -14,9 +14,10 @@ import type {
 
 /**
  * TB Gym's programs as a self-directed trainee of the house reads them (notes plan N9c4), read on Sat
- * 14 Nov 2026, the house's day. "Strength Base" is a run of two blocks: block 1 runs two weeks, block 2
- * one; "Powerbuilding 6" runs six weeks, longer than a four-week Pro+ pass. Every program's sample week
- * is Day A and Day B, three days apart.
+ * 14 Nov 2026, the house's day. "Full Body Starter" needs no max and is in no run, so the server lists it
+ * first (CX16a). "Strength Base" is a run of two blocks: block 1 runs two weeks, block 2 one; "Powerbuilding
+ * 6" runs six weeks, longer than a four-week Pro+ pass. Their sample week is Day A and Day B, three days
+ * apart, with a barbell; the starter's is three days with dumbbells and the body alone.
  */
 export const HOUSE_TODAY = '2026-11-14';
 
@@ -27,6 +28,7 @@ export const BENCH_ID = '00000000-0000-4000-8000-00000000c503';
 export const BASE_1_LISTING = '00000000-0000-4000-8000-00000000d101';
 export const BASE_2_LISTING = '00000000-0000-4000-8000-00000000d102';
 export const POWER_LISTING = '00000000-0000-4000-8000-00000000d103';
+export const STARTER_LISTING = '00000000-0000-4000-8000-00000000d104';
 
 const SAMPLE_WEEK: HouseProgramSampleSessionView[] = [
   {
@@ -103,6 +105,7 @@ export function houseProgram(overrides: Partial<HouseProgramView> = {}): HousePr
     loadUnit: 'Kilogram',
     sampleWeek: SAMPLE_WEEK,
     maxes: [programMax()],
+    equipment: ['Barbell', 'Bodyweight'],
     canStart: false,
     refusal: 'house_program_needs_pass',
     opensOn: null,
@@ -144,6 +147,47 @@ export function powerbuilding(overrides: Partial<HouseProgramView> = {}): HouseP
   });
 }
 
+/** Three weeks for a beginner, in no run and with no max: three days a week, dumbbells and the body alone. */
+export function starterProgram(overrides: Partial<HouseProgramView> = {}): HouseProgramView {
+  const session = (name: string, dayOffset: number) => ({
+    name,
+    dayOffset,
+    exercises: [
+      {
+        exerciseId: '00000000-0000-4000-8000-00000000c504',
+        name: 'Goblet squat',
+        isMainLift: false,
+        sets: 3,
+        repetitionsMinimum: 10,
+        repetitionsMaximum: 12,
+      },
+      {
+        exerciseId: '00000000-0000-4000-8000-00000000c505',
+        name: 'Push-up',
+        isMainLift: false,
+        sets: 3,
+        repetitionsMinimum: null,
+        repetitionsMaximum: null,
+      },
+    ],
+  });
+  return houseProgram({
+    listingId: STARTER_LISTING,
+    templateId: '00000000-0000-4000-8000-00000000e104',
+    templateVersionId: '00000000-0000-4000-8000-00000000f104',
+    name: 'Full Body Starter',
+    description: 'Three short full-body days to learn the moves.',
+    suits: 'Anyone starting out.',
+    runName: null,
+    runPosition: null,
+    weeks: 3,
+    sampleWeek: [session('Day A', 0), session('Day B', 2), session('Day C', 4)],
+    maxes: [],
+    equipment: ['Dumbbell', 'Bodyweight'],
+    ...overrides,
+  });
+}
+
 /** A four-week Pro+ pass from the house's day: its last day is Fri 11 Dec. */
 export function proPass(overrides: Partial<HouseProgramPassView> = {}): HouseProgramPassView {
   return {
@@ -168,13 +212,13 @@ export function runningBlock(
   };
 }
 
-/** The read on Free: the three programs, each needing Pro+. */
+/** The read on Free: the four programs in the server's order, the starter first, each needing Pro+. */
 export function housePrograms(overrides: Partial<HouseProgramsView> = {}): HouseProgramsView {
   return {
     today: HOUSE_TODAY,
     pass: null,
     running: null,
-    programs: [houseProgram(), secondBlock(), powerbuilding()],
+    programs: [starterProgram(), houseProgram(), secondBlock(), powerbuilding()],
     ...overrides,
   };
 }

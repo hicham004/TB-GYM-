@@ -72,7 +72,8 @@ const STILL_TO_END: ReadonlySet<string> = new Set([
 /**
  * Membership's own part (trainee fix plan CX02b; notes plan N9c2, SUB-020): the page of a self-directed trainee
  * of TB Gym's own space, Max included, where they buy. The ask waiting on TB Gym first, then their paid plans, Free
- * as one row, the plans TB Gym sells with "Ask for" on each option, and the asks TB Gym booked or closed. The
+ * as one row, the plans TB Gym sells with "Ask for" on each option ("Paying opens soon" while asks are closed,
+ * the coachless plan's default 5), and the asks TB Gym booked or closed. The
  * house's prices and words come from `GET /api/house-plans/me` alone; a coach's client never reads it. TB Gym's
  * WhatsApp shows once, where the server sends it (D11): on the open ask, else under the plan still to end.
  *
@@ -149,12 +150,17 @@ export class HouseMembership {
     const ask = house ? openAskOf(house.asks) : null;
     return house && ask ? openAskCard(ask, house.today, this.locale) : null;
   });
-  /** The plans on sale, while asks are open and none waits on TB Gym. */
+  /**
+   * The plans on sale while none waits on TB Gym. While asks are closed (no Whish number yet, CX16a) they still
+   * show, each option with "Paying opens soon" in place of its Ask for (the coachless plan's default 5).
+   */
   protected readonly groups = computed<readonly HousePlanGroup[]>(() => {
     const house = this.house();
-    if (!house?.asksOpen || openAskOf(house.asks) !== null) return [];
+    if (!house || openAskOf(house.asks) !== null) return [];
     return planGroups(house.plans, this.locale);
   });
+  /** Whether an option may be asked for: the server opens asks once the house's Whish number is filled. */
+  protected readonly asksOpen = computed(() => this.house()?.asksOpen === true);
   protected readonly earlier = computed(() => {
     const house = this.house();
     return house

@@ -1093,6 +1093,7 @@ export type {
   HousePlanOfferView,
   HousePlansView,
   HousePlanTransferView,
+  HouseProgramEquipment,
   HouseProgramListingView,
   HouseProgramMaxSource,
   HouseProgramMaxView,

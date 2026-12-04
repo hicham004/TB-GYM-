@@ -149,8 +149,9 @@
             <p class="description" dir="auto">{{ description }}</p>
           }
           <p class="adds" data-adds>{{ group.adds }}</p>
-          @if (group.placeLine; as line) {
-            <!-- Every place on Max is taken (N9c5a): each Ask for is described by this line. -->
+          @if (asksOpen() && group.placeLine; as line) {
+            <!-- Every place on Max is taken (N9c5a): each Ask for is described by this line. While asks are
+                 closed nobody can ask, so its "You can still ask" is not said. -->
             <p class="quiet" [id]="'place-' + group.productId" data-place-line>{{ line }}</p>
           }
           <ul class="options" role="list">
@@ -172,21 +173,26 @@
                 @if (option.extras; as extras) {
                   <p class="option-extras">{{ extras }}</p>
                 }
-                <!-- The name starts with the words on the button, for voice control (WCAG 2.5.3). -->
-                <button
-                  appButton
-                  type="button"
-                  variant="outlined"
-                  class="option-ask"
-                  [attr.aria-label]="option.askName"
-                  [attr.aria-describedby]="group.placeLine ? 'place-' + group.productId : null"
-                  (click)="openAskSheet(group, option)"
-                >
-                  <!-- One flex item, so the button's gap never opens between the words. -->
-                  <span i18n
-                    >Ask for <bdi dir="auto">{{ option.label }}</bdi></span
+                @if (asksOpen()) {
+                  <!-- The name starts with the words on the button, for voice control (WCAG 2.5.3). -->
+                  <button
+                    appButton
+                    type="button"
+                    variant="outlined"
+                    class="option-ask"
+                    [attr.aria-label]="option.askName"
+                    [attr.aria-describedby]="group.placeLine ? 'place-' + group.productId : null"
+                    (click)="openAskSheet(group, option)"
                   >
-                </button>
+                    <!-- One flex item, so the button's gap never opens between the words. -->
+                    <span i18n
+                      >Ask for <bdi dir="auto">{{ option.label }}</bdi></span
+                    >
+                  </button>
+                } @else {
+                  <!-- Asks closed (default 5): the price shows, and nothing can be asked for or sent yet. -->
+                  <p class="quiet option-soon" data-paying-soon i18n>Paying opens soon</p>
+                }
               </li>
             }
           </ul>
