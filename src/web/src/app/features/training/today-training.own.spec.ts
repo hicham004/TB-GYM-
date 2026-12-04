@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { TenantMembership } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
+import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import type {
   ClientTrainingDayResult,
@@ -44,6 +46,8 @@ import {
   COACH_WORKOUT_ID,
   coachSourceView,
   coachWorkoutView,
+  gobletGuideView,
+  guideSetView,
   keptOwnExercise,
   loggedOwnSetView,
   ownExercisesList,
@@ -66,6 +70,7 @@ import { OwnExerciseApi } from './own-exercise-api';
 import { OwnWorkoutApi } from './own-workout-api';
 import { PLAYER_WAIT_MS, SAVING_SHOWN_AFTER_MS } from './player-limit';
 import { RestClock } from './rest-clock';
+import { RestLengths } from './rest-lengths';
 import { TodayTraining } from './today-training';
 import { WorkoutMemory } from './workout-memory';
 
@@ -1574,7 +1579,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
           today: ownDay(gobletWorkout({ exercises: [] })),
         });
         const rests = TestBed.inject(RestClock);
-        rests.start(90, { sessionId: 'session-1', name: 'Lower A', exercise: null });
+        rests.start(90, { sessionId: 'session-1', name: 'Lower A', exercise: null, own: false });
         await settle(fixture);
 
         press(host, 'Discard workout');
@@ -1582,6 +1587,30 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         press(dialog()!, 'Discard workout');
         await settle(fixture);
 
+        expect(rests.remaining()).toBe(0);
+        expect(rests.over()).toBe(false);
+        expect(TestBed.inject(ClientDayStore).rest()).toBeNull();
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('stops the workout’s own rest, started by a ✓ (the trainee fix plan’s CX12), with no word', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, host, own } = await render({
+          today: ownDay(gobletWorkout({ exercises: [goblet([ownSetView(), secondSet()])] })),
+        });
+        const rests = TestBed.inject(RestClock);
+        press(setCards(host)[0], 'Log set');
+        await settle(fixture);
+        expect(rests.remaining()).toBe(90);
+
+        await chooseDiscard(fixture);
+        press(dialog()!, 'Discard workout');
+        await settle(fixture);
+
+        expect(own.discard).toHaveBeenCalledOnce();
         expect(rests.remaining()).toBe(0);
         expect(rests.over()).toBe(false);
         expect(TestBed.inject(ClientDayStore).rest()).toBeNull();
@@ -3612,6 +3641,7 @@ describe('TodayTraining, a coach’s workout and its guide (the trainee fix plan
       sessionId: COACH_WORKOUT_ID,
       name: 'Day A',
       exercise: 'coach-goblet',
+      own: true,
     });
     expect(query(host, '[role="timer"]').textContent).toMatch(/0:59|1:00/);
   });
@@ -3635,18 +3665,28 @@ describe('TodayTraining, a coach’s workout and its guide (the trainee fix plan
     expect(shown(reopened.host)).toEqual(['EXERCISE 2 OF 2', 'Dumbbell row']);
   });
 
-  it('never tells the rest’s clock of a workout of one’s own with no session behind it', async () => {
+  it('tells the rest’s clock of a workout of one’s own with no session behind it too, whose sets rest (CX12)', async () => {
     const showing = vi.spyOn(RestClock.prototype, 'showing');
-    const { fixture, host } = await render();
+    const { fixture, host } = await render({
+      today: ownDay(
+        gobletWorkout({
+          exercises: [goblet(), deadlift([ownSetView({ performanceId: 'own-set-3' })])],
+        }),
+      ),
+    });
 
+    expect(showing).toHaveBeenLastCalledWith('own-1', 'own-exercise-1');
     press(setCards(host)[0], 'Log set');
     await settle(fixture);
+    expect(TestBed.inject(RestClock).remaining()).toBe(90);
+    press(host, 'Next exercise →');
+    await settle(fixture);
 
-    expect(showing).not.toHaveBeenCalled();
-    expect(TestBed.inject(RestClock).remaining()).toBe(0);
+    expect(showing).toHaveBeenLastCalledWith('own-1', 'own-exercise-2');
+    expect(TestBed.inject(ClientDayStore).rest()?.exercise).toBe('own-exercise-2');
   });
 
-  it('starts no rest on a set beyond the guide, which reads no guide line', async () => {
+  it('rests the exercise’s kept length on a set beyond the guide, which reads no guide line (CX12)', async () => {
     const view = coachWorkoutView();
     const logged = (position: number) =>
       loggedOwnSetView({
@@ -3687,11 +3727,12 @@ describe('TodayTraining, a coach’s workout and its guide (the trainee fix plan
     // Beyond the guide it starts from the set logged above it (T5a): its "Same as set 3".
     const fourth = setCards(host)[3];
     expect(textOf(query(fourth, '.set-copied'))).toBe('Same as set 3');
+    TestBed.inject(RestLengths).choose(POOL_GOBLET_SQUAT.id, 120);
     press(fourth, 'Log set');
     await settle(fixture);
 
     expect(api.recordMyTrainingSet).toHaveBeenCalledOnce();
-    expect(TestBed.inject(RestClock).remaining()).toBe(0);
+    expect(TestBed.inject(RestClock).remaining()).toBe(120);
   });
 
   it('finishes with no name box while the house keeps routines: it keeps its session’s name', async () => {
@@ -3713,6 +3754,318 @@ describe('TodayTraining, a coach’s workout and its guide (the trainee fix plan
 
     expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith(COACH_WORKOUT_ID, {
       version: 3,
+    });
+  });
+});
+
+describe('TodayTraining, a rest after each set of one’s own (the trainee fix plan’s CX12, TRN-033)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** Goblet squat with two empty sets: set 1 saves at version 6, set 2 at version 7. */
+  async function twoSets(options: Options = {}) {
+    const recordMyTrainingSet = vi
+      .fn()
+      .mockReturnValueOnce(of(saved({ executionVersion: 6 })))
+      .mockReturnValueOnce(of(saved({ setPerformanceId: 'own-set-2', executionVersion: 7 })));
+    const rendered = await render({
+      today: ownDay(gobletWorkout({ exercises: [goblet([ownSetView(), secondSet()])] })),
+      api: { recordMyTrainingSet },
+      ...options,
+    });
+    return { ...rendered, recordMyTrainingSet };
+  }
+
+  const chip = (host: HTMLElement) =>
+    host.querySelector<HTMLButtonElement>('.exercise-actions app-menu.rest-length button');
+  const choices = (host: HTMLElement) => menuChoices(chip(host)!);
+  async function choose(fixture: { detectChanges(): void }, host: HTMLElement, label: string) {
+    chip(host)!.click();
+    await settle(fixture as never);
+    choices(host)
+      .find((item) => textOf(item.querySelector('.item-title')) === label)!
+      .click();
+    await settle(fixture as never);
+  }
+
+  it('starts a rest of 1:30 after ✓, owned by the workout’s id, its name and the exercise, with the sound prepared inside the tap', async () => {
+    const prepare = vi.spyOn(RestClock.prototype, 'prepareSound');
+    const start = vi.spyOn(RestClock.prototype, 'start');
+    const { fixture, host, recordMyTrainingSet } = await twoSets();
+
+    press(setCards(host)[0], 'Log set');
+    await settle(fixture);
+
+    // Prepared before the save went out, still inside the tap; started once it saved.
+    expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(
+      recordMyTrainingSet.mock.invocationCallOrder[0],
+    );
+    expect(start).toHaveBeenCalledExactlyOnceWith(90, {
+      sessionId: 'own-1',
+      name: 'Workout',
+      exercise: 'own-exercise-1',
+      own: true,
+    });
+    expect(TestBed.inject(RestClock).remaining()).toBe(90);
+    expect(TestBed.inject(ClientDayStore).rest()).toMatchObject({
+      total: 90,
+      sessionId: 'own-1',
+      name: 'Workout',
+      exercise: 'own-exercise-1',
+      own: true,
+    });
+    // The card and its words as for a program's rest.
+    expect(query(host, '[role="timer"]').textContent).toMatch(/1:29|1:30/);
+    expect(button(host, 'Skip')).toBeTruthy();
+    expect(button(host, '+15 s')).toBeTruthy();
+  });
+
+  it('rests the length kept for the exercise, and starts none on “No timer”', async () => {
+    const { fixture, host } = await twoSets();
+    const rests = TestBed.inject(RestClock);
+    TestBed.inject(RestLengths).choose(POOL_GOBLET_SQUAT.id, 120);
+    await settle(fixture);
+    expect(textOf(chip(host))).toBe('Rest 2:00');
+
+    press(setCards(host)[0], 'Log set');
+    await settle(fixture);
+    expect(rests.remaining()).toBe(120);
+    press(host, 'Skip');
+    await settle(fixture);
+
+    TestBed.inject(RestLengths).choose(POOL_GOBLET_SQUAT.id, 0);
+    await settle(fixture);
+    expect(textOf(chip(host))).toBe('No rest timer');
+    press(setCards(host)[1], 'Log set');
+    await settle(fixture);
+    expect(rests.remaining()).toBe(0);
+    expect(TestBed.inject(ClientDayStore).rest()).toBeNull();
+  });
+
+  it('offers the eight lengths on a 44 px chip first among the tools, the current one marked, and keeps a choice under the account from the next set', async () => {
+    const { fixture, host } = await twoSets();
+    vi.spyOn(TestBed.inject(AuthStore), 'user').mockReturnValue({ id: 'trainee-1' } as never);
+    const keep = vi.spyOn(TestBed.inject(KeptOnThisPhone), 'keep');
+    const rests = TestBed.inject(RestClock);
+
+    expect(textOf(chip(host))).toBe('Rest 1:30');
+    expect(chip(host)!.classList).toContain('chip-touch');
+    expect(
+      query(host, '.exercise-actions').firstElementChild?.matches('app-menu.rest-length'),
+    ).toBe(true);
+    chip(host)!.click();
+    await settle(fixture);
+    expect(choices(host).map((item) => textOf(item.querySelector('.item-title')))).toEqual([
+      'No timer',
+      '0:30',
+      '1:00',
+      '1:30',
+      '2:00',
+      '3:00',
+      '4:00',
+      '5:00',
+    ]);
+    expect(choices(host).map((item) => item.getAttribute('aria-current'))).toEqual([
+      null,
+      null,
+      null,
+      'true',
+      null,
+      null,
+      null,
+      null,
+    ]);
+    chip(host)!.click();
+    await settle(fixture);
+
+    // A rest counting keeps its time when a length is chosen; the next set rests the new one.
+    press(setCards(host)[0], 'Log set');
+    await settle(fixture);
+    expect(rests.total()).toBe(90);
+    await choose(fixture, host, '2:00');
+    expect(textOf(chip(host))).toBe('Rest 2:00');
+    expect(document.activeElement).toBe(chip(host));
+    expect(keep).toHaveBeenLastCalledWith(
+      'trainee-1',
+      'rest-lengths',
+      JSON.stringify([[POOL_GOBLET_SQUAT.id, 120]]),
+    );
+    expect(rests.total()).toBe(90);
+    expect(rests.remaining()).toBeGreaterThan(85);
+
+    press(setCards(host)[1], 'Log set');
+    await settle(fixture);
+    expect(rests.total()).toBe(120);
+    expect(rests.remaining()).toBe(120);
+    // One clock: the new rest replaced the one counting.
+    expect(host.querySelectorAll('[role="timer"]')).toHaveLength(1);
+  });
+
+  it('starts no rest after a refused save, and one after Enter as after ✓', async () => {
+    const recordMyTrainingSet = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
+      .mockReturnValueOnce(of(saved()));
+    const { fixture, host } = await render({ api: { recordMyTrainingSet } });
+    const rests = TestBed.inject(RestClock);
+
+    press(setCards(host)[0], 'Log set');
+    await settle(fixture);
+    expect(recordMyTrainingSet).toHaveBeenCalledOnce();
+    expect(rests.remaining()).toBe(0);
+
+    const reps = field(setCards(host)[0], 'Actual repetitions');
+    reps.focus();
+    reps.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    await settle(fixture);
+    expect(recordMyTrainingSet).toHaveBeenCalledTimes(2);
+    expect(rests.remaining()).toBe(90);
+  });
+
+  it('stops its rest at Finish, with no word', async () => {
+    const { fixture, host, api } = await twoSets({
+      own: { routines: vi.fn<OwnWorkoutApi['routines']>(() => of(routinesView([]))) },
+    });
+    const rests = TestBed.inject(RestClock);
+    press(setCards(host)[0], 'Log set');
+    await settle(fixture);
+    expect(rests.remaining()).toBe(90);
+
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    expect(api.completeMyWorkout).toHaveBeenCalledOnce();
+    expect(rests.remaining()).toBe(0);
+    expect(rests.over()).toBe(false);
+    expect(TestBed.inject(ClientDayStore).rest()).toBeNull();
+  });
+
+  it('shows no chip on a finished workout of one’s own', async () => {
+    const { host } = await render({
+      today: ownDay(
+        gobletWorkout({ status: 'Completed', exercises: [goblet([loggedOwnSetView()])] }),
+      ),
+    });
+
+    expect(textOf(query(host, '.player-top h1'))).toBe('Your workout');
+    expect(chip(host)).toBeNull();
+  });
+
+  it('rests 1:30 where the phone refuses storage, and a choice then holds while the app is open', async () => {
+    for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new DOMException('Blocked', 'SecurityError');
+      });
+    }
+    const { fixture, host } = await twoSets();
+    vi.spyOn(TestBed.inject(AuthStore), 'user').mockReturnValue({ id: 'trainee-1' } as never);
+
+    expect(textOf(chip(host))).toBe('Rest 1:30');
+    await choose(fixture, host, '1:00');
+    expect(textOf(chip(host))).toBe('Rest 1:00');
+    press(setCards(host)[0], 'Log set');
+    await settle(fixture);
+    expect(TestBed.inject(RestClock).remaining()).toBe(60);
+  });
+
+  describe('a coach’s workout (CX11b2)', () => {
+    const coachSaved = (setPerformanceId: string, executionVersion: number) =>
+      of(
+        saved({
+          workoutExecutionId: COACH_WORKOUT_ID,
+          setPerformanceId,
+          executionVersion,
+          actualRepetitions: 10,
+          actualLoad: null,
+          actualLoadUnit: null,
+        }),
+      );
+
+    it('reads the guide’s rest on the chip, and rests on it, with one clock throughout', async () => {
+      const recordMyTrainingSet = vi
+        .fn()
+        .mockReturnValueOnce(coachSaved('coach-goblet-set-1', 4))
+        .mockReturnValueOnce(coachSaved('coach-goblet-set-2', 5));
+      const { fixture, host } = await render({
+        today: ownDay(coachWorkoutView()),
+        api: { recordMyTrainingSet },
+      });
+      const rests = TestBed.inject(RestClock);
+
+      // The warm-up's guide rests 1:00, the working sets' 1:30.
+      expect(textOf(chip(host))).toBe('Rest 1:00');
+      press(setCards(host)[0], 'Log set');
+      await settle(fixture);
+      expect(rests.remaining()).toBe(60);
+      expect(TestBed.inject(ClientDayStore).rest()).toMatchObject({ own: true, total: 60 });
+      expect(textOf(chip(host))).toBe('Rest 1:30');
+
+      press(setCards(host)[1], 'Log set');
+      await settle(fixture);
+      expect(rests.total()).toBe(90);
+      expect(host.querySelectorAll('[role="timer"]')).toHaveLength(1);
+    });
+
+    it('rests the kept length on a guided exercise whose guide gives no rest', async () => {
+      const view = coachWorkoutView();
+      const { fixture, host } = await render({
+        today: ownDay({
+          ...view,
+          exercises: [
+            {
+              ...view.exercises[0],
+              guide: gobletGuideView({
+                restSeconds: null,
+                sets: [1, 2, 3].map((position) => guideSetView({ position, restSeconds: null })),
+              }),
+            },
+          ],
+        }),
+        api: { recordMyTrainingSet: vi.fn(() => coachSaved('coach-goblet-set-1', 4)) },
+      });
+      TestBed.inject(RestLengths).choose(POOL_GOBLET_SQUAT.id, 30);
+      await settle(fixture);
+
+      expect(textOf(chip(host))).toBe('Rest 0:30');
+      press(setCards(host)[0], 'Log set');
+      await settle(fixture);
+      expect(TestBed.inject(RestClock).remaining()).toBe(30);
+    });
+
+    it('rests a choice made there over the guide from the next set, kept for the exercise as any choice is', async () => {
+      const recordMyTrainingSet = vi
+        .fn()
+        .mockReturnValueOnce(coachSaved('coach-goblet-set-1', 4))
+        .mockReturnValueOnce(coachSaved('coach-goblet-set-2', 5));
+      const { fixture, host } = await render({
+        today: ownDay(coachWorkoutView()),
+        api: { recordMyTrainingSet },
+      });
+      const rests = TestBed.inject(RestClock);
+
+      await choose(fixture, host, '3:00');
+      expect(textOf(chip(host))).toBe('Rest 3:00');
+      press(setCards(host)[0], 'Log set');
+      await settle(fixture);
+      expect(rests.remaining()).toBe(180);
+      press(setCards(host)[1], 'Log set');
+      await settle(fixture);
+      expect(rests.total()).toBe(180);
+      expect(TestBed.inject(RestLengths).lengthOf(POOL_GOBLET_SQUAT.id)).toBe(180);
+
+      // The row's chip still reads its own guide: the choice was the squat's.
+      press(host, 'Next exercise →');
+      await settle(fixture);
+      expect(textOf(chip(host))).toBe('Rest 1:00');
     });
   });
 });

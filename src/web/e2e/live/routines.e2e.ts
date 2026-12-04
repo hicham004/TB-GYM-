@@ -266,6 +266,9 @@ test('a trainee saves a finished workout as Push day, starts it from Today, and 
       .fill('5');
     await page.getByRole('button', { name: 'Log set' }).first().click();
     await expect(page.locator('.logged-set')).toHaveCount(set);
+    // A routine's workout rests as any workout of one's own (CX12): the card is skipped, so the next tap has the room.
+    await expect(page.getByRole('timer')).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
   }
   await page.getByRole('button', { name: 'Finish workout' }).click();
   const second = page.getByRole('dialog', { name: 'Finish workout?' });

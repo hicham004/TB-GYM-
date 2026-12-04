@@ -457,6 +457,7 @@ const REST: PlateRest = {
   sessionId: 'session-b',
   name: 'Upper A',
   exercise: 'exercise-performance-2',
+  own: false,
 };
 
 /** UI plan R7.3, §5 M0 "The rest on the plate". */
@@ -557,5 +558,27 @@ describe('the plate during a rest', () => {
     await over();
     expect(link().getAttribute('data-look')).toBe('today');
     document.dispatchEvent(new Event('pointerup'));
+  });
+
+  // The trainee fix plan's CX12: a workout of one's own rests too, and is named as its CONTINUE names it.
+  it('names a rest of one’s own still under the stored name as “Continue your workout”, a named one by its name', () => {
+    const own = { ...REST, sessionId: 'own-1', name: 'Workout', own: true };
+    const view = plateOf(null, false, own);
+
+    expect(view).toMatchObject({
+      look: 'resting',
+      name: 'Continue your workout, resting',
+      link: '/training/today',
+      sessionId: 'own-1',
+      exercise: 'exercise-performance-2',
+    });
+    expect(plateOf(null, true, { ...own, name: 'Push day' }).name).toBe(
+      'Continue workout: Push day, resting',
+    );
+    // A program's session that happens to be called Workout keeps its name.
+    expect(plateOf(null, false, { ...REST, name: 'Workout' }).name).toBe(
+      'Continue workout: Workout, resting',
+    );
+    expect(plateOf(null, false, REST).name).toBe('Continue workout: Upper A, resting');
   });
 });

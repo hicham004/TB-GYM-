@@ -58,11 +58,14 @@ export interface PlateRest {
   readonly endsAt: number;
   /** The rest's whole length, in seconds, which the plate's ring is drawn against. */
   readonly total: number;
-  /** The player's address of the workout it belongs to: a program's session. */
+  /** The player's address of the workout it belongs to: a program's session, or a workout of one's own, by its id. */
   readonly sessionId: string;
+  /** The workout's stored name: one of one's own nobody named is "Workout". */
   readonly name: string;
   /** The exercise the player showed (its performance id), or null. */
   readonly exercise: string | null;
+  /** A workout of one's own (the trainee fix plan's CX12): the plate names one nobody named as its CONTINUE does. */
+  readonly own: boolean;
 }
 
 /** Shown again more than a minute after the last read, as Today counts it (trainee fix plan T6, X5). */

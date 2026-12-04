@@ -520,6 +520,7 @@ describe('ClientDayStore, for the plate’s moves', () => {
       sessionId: 'session-1',
       name: 'Upper A',
       exercise: 'exercise-performance-1',
+      own: false,
     };
     sessionStorage.clear();
     localStorage.clear();
@@ -534,6 +535,10 @@ describe('ClientDayStore, for the plate’s moves', () => {
     store.changed();
     store.fromPlayer(word({ status: 'Completed' }));
     expect(store.rest()).toEqual(rest);
+    // A rest of a workout of one's own is kept as it was told (the trainee fix plan's CX12).
+    const own = { ...rest, sessionId: 'own-1', name: 'Workout', own: true };
+    store.resting(own);
+    expect(store.rest()).toEqual(own);
 
     tenant.set('tenant-2');
     TestBed.tick();

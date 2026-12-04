@@ -1245,6 +1245,7 @@ describe('the plate during a rest', () => {
     sessionId: 'session-b',
     name: 'Upper A',
     exercise: 'exercise-performance-2',
+    own: false,
   });
   const begun = () => fakeClientDay(keptDay({ kind: 'in-progress', setsLogged: 2 }));
 
@@ -1342,6 +1343,27 @@ describe('the plate during a rest', () => {
     expect(plate()?.getAttribute('data-look')).toBe('today');
     pass(4_000);
     expect(said()).toBe('');
+  });
+
+  // The trainee fix plan's CX12: a workout of one's own rests too.
+  it('counts down a workout of one’s own, named as its CONTINUE is, and opens the player on its exercise', async () => {
+    const day = fakeClientDay(
+      keptDay({ kind: 'own-in-progress', sessionId: 'own-1', name: 'Workout', setsLogged: 1 }),
+    );
+    const { fixture, plate } = await render(fakeClientAccess(), 0, '/training/program', { day });
+    vi.useFakeTimers();
+    day.rest.set({ ...restOf(90, 90), sessionId: 'own-1', name: 'Workout', own: true });
+    fixture.detectChanges();
+
+    expect(plate()?.getAttribute('data-look')).toBe('resting');
+    expect(plate()?.querySelector('.p-time')?.textContent?.trim()).toBe('1:30');
+    expect(plate()?.getAttribute('aria-label')).toBe('Continue your workout, resting');
+    expect(plate()?.getAttribute('href')).toBe(
+      '/training/today?sessionId=own-1&exercise=exercise-performance-2',
+    );
+    vi.advanceTimersByTime(30_100);
+    fixture.detectChanges();
+    expect(plate()?.querySelector('.p-time')?.textContent?.trim()).toBe('1:00');
   });
 
   it('is right at once when the app is shown again, though the page’s timers slept', async () => {

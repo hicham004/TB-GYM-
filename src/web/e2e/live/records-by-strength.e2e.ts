@@ -298,6 +298,9 @@ test('a trainee on Free sees the owner example’s marks, a PR then the heaviest
     await page.getByRole('button', { name: 'Log set' }).first().click();
     await expect(notice).toContainText(words);
     await expect(page.locator('.set-card .pr-badge').last()).toHaveText(mark);
+    // A set of one's own rests too (CX12): its card at the screen's foot is skipped, so the next tap has the room.
+    await expect(page.getByRole('timer')).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
   }
   await expect(page.locator('.set-card .pr-badge')).toHaveText(['PR', 'Heaviest weight']);
   await page.getByRole('button', { name: 'Finish workout' }).click();

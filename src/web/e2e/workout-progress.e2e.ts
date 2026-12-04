@@ -2017,6 +2017,8 @@ test.describe('The player on its side and coming back (CX45a)', () => {
     await page.getByRole('button', { name: 'Log set' }).click();
     await expect(page.locator('.logged-set')).toHaveCount(1);
     expect(setPuts(server)).toEqual([`PUT ${OWN_ROUTE}/sets/set-goblet-1`]);
+    // Its rest skipped (CX12): while one counts, the plate opens the player on the exercise it names itself.
+    await page.getByRole('button', { name: 'Skip' }).click();
 
     await page.locator('.player-top').getByRole('link', { name: 'Back to Today' }).click();
     await expect(page).toHaveURL('/');
@@ -2235,7 +2237,9 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await expect(page.locator('.save-status')).toContainText('Set saved.');
       await expect(page.locator('.logged-set')).toHaveText('20 kg × 10');
       await expect(page.getByText('Select kg or lb before saving a load.')).toHaveCount(0);
-      // No rest is prescribed, so none starts.
+      // Nothing is prescribed, yet a set of one's own rests too (CX12): 1:30 until a length is chosen. Skip ends it.
+      await expect(page.getByRole('timer')).toContainText(/1:(30|29)/);
+      await page.getByRole('button', { name: 'Skip' }).click();
       await expect(page.getByRole('timer')).toHaveCount(0);
 
       // With every set logged it counts them, and promises nothing about afterwards: a finished workout of
@@ -3151,6 +3155,159 @@ function pickerRow(sheet: Locator, name: string): Locator {
 // plays like a GIF too, in the player and as a thumbnail in the picker, granted only once it is seen.
 // The trainee fix plan's T10b (D9): while the house keeps routines, Finish workout? asks the workout's name, and
 // the finish screen saves it as a routine, every dialog dark over the player.
+test.describe('A rest after each set of one’s own (the trainee fix plan’s CX12)', () => {
+  /** Mid-session on the house's day: every rest is read against this instant, which only the test moves. */
+  const T0 = new Date('2026-09-30T08:10:00Z').getTime();
+  const chip = (page: Page) => page.locator('.exercise-actions app-menu.rest-length button.chip');
+  const timer = (page: Page) => page.getByRole('timer');
+
+  for (const width of [390, 1440]) {
+    test(`rests 1:30 after a set, and the exercise’s chip sets the next rest: 2:00, then none, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const server = ownServer(
+        ownWorkout(
+          [
+            ownExercise(POOL[0], 1, [
+              ownSet('goblet', 1),
+              ownSet('goblet', 2),
+              ownSet('goblet', 3),
+            ]),
+          ],
+          2,
+        ),
+      );
+      await traineeSession(page, server.handlers, { weightUnitChosen: true });
+      await page.clock.setFixedTime(T0);
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+
+      // The chip comes first among the exercise's tools, 44 px for a thumb, reading the length until chosen.
+      await expect(chip(page)).toHaveText('Rest 1:30');
+      await expect(page.locator('.exercise-actions > :first-child')).toHaveClass(/rest-length/);
+      expect((await chip(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      await page.getByRole('spinbutton', { name: 'Actual weight', exact: true }).first().fill('20');
+      await page
+        .getByRole('spinbutton', { name: 'Actual repetitions', exact: true })
+        .first()
+        .fill('10');
+      await page.getByRole('button', { name: 'Log set' }).first().click();
+      await expect(timer(page)).toContainText('1:30');
+      await expect(page.locator('.logged-set')).toHaveCount(1);
+      await waitForFonts(page);
+      await page.screenshot({ path: test.info().outputPath(`cx12-rest-${width}.png`) });
+      await page.getByRole('button', { name: 'Skip' }).click();
+      await expect(timer(page)).toHaveCount(0);
+
+      // The eight lengths, the current one marked; axe with the list open.
+      await chip(page).click();
+      const list = page.locator(`#${await chip(page).getAttribute('aria-controls')}`);
+      await expect(list.locator('.item-title')).toHaveText([
+        'No timer',
+        '0:30',
+        '1:00',
+        '1:30',
+        '2:00',
+        '3:00',
+        '4:00',
+        '5:00',
+      ]);
+      await expect(list.locator('[aria-current="true"] .item-title')).toHaveText('1:30');
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath(`cx12-chip-open-${width}.png`) });
+      await list.getByRole('button', { name: '2:00' }).click();
+      await expect(chip(page)).toHaveText('Rest 2:00');
+      await expect(chip(page)).toBeFocused();
+
+      // The next set rests 2:00.
+      await page.getByRole('button', { name: 'Log set' }).first().click();
+      await expect(page.locator('.logged-set')).toHaveCount(2);
+      await expect(timer(page)).toContainText('2:00');
+      await page.getByRole('button', { name: 'Skip' }).click();
+
+      // "No timer": the next set rests nowhere.
+      await chip(page).click();
+      await list.getByRole('button', { name: 'No timer' }).click();
+      await expect(chip(page)).toHaveText('No rest timer');
+      await page.getByRole('button', { name: 'Log set' }).first().click();
+      await expect(page.locator('.logged-set')).toHaveCount(3);
+      await expect(timer(page)).toHaveCount(0);
+      // Nothing about a rest is sent: only the three sets.
+      expect(server.writes.map((write) => write.route)).toEqual([
+        `PUT ${OWN_ROUTE}/sets/set-goblet-1`,
+        `PUT ${OWN_ROUTE}/sets/set-goblet-2`,
+        `PUT ${OWN_ROUTE}/sets/set-goblet-3`,
+      ]);
+      await accessible(page);
+
+      if (width === 390) {
+        // At 360 px with 200% text the chip wraps inside the tools' row, nothing past the edge.
+        await page.setViewportSize({ width: 360, height: 800 });
+        await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+        await chip(page).scrollIntoViewIfNeeded();
+        expect(await pastTheEdge(page, '.exercise-actions, .exercise-actions *')).toEqual([]);
+        await accessible(page);
+        await page.screenshot({ path: test.info().outputPath('cx12-chip-360-200.png') });
+        await chip(page).click();
+        await expect(list).toBeVisible();
+        await accessible(page);
+        await page.screenshot({ path: test.info().outputPath('cx12-chip-open-360-200.png') });
+      }
+    });
+  }
+
+  test('counts down on the plate as “Continue your workout, resting”, and a tap opens the player on its exercise', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const server = ownServer(
+      ownWorkout(
+        [
+          ownExercise(POOL[0], 1, [ownSet('goblet', 1)]),
+          ownExercise(POOL[1], 2, [ownSet('row', 1)]),
+        ],
+        2,
+      ),
+    );
+    await traineeSession(page, { ...server.handlers, ...traineeToday }, { weightUnitChosen: true });
+    await page.clock.setFixedTime(T0);
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    await page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('10');
+    await page.getByRole('button', { name: 'Log set' }).click();
+    await expect(timer(page)).toContainText('1:30');
+    // The rest follows the exercise shown.
+    await page.getByRole('button', { name: /Next exercise/ }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Seated cable row' })).toBeVisible();
+
+    await page.locator('.player-top').getByRole('link', { name: 'Back to Today' }).click();
+    await expect(page).toHaveURL('/');
+    const plate = page.locator('app-client-tabs app-today-plate a.plate');
+    await expect(plate).toHaveAttribute('data-look', 'resting');
+    await expect(plate).toHaveAttribute('aria-label', 'Continue your workout, resting');
+    await expect(plate).toHaveAttribute(
+      'href',
+      `/training/today?sessionId=${OWN}&exercise=perf-row`,
+    );
+    await expect(page.locator('app-client-tabs .p-time')).toHaveText('1:30');
+    await page.clock.setFixedTime(T0 + 30_000);
+    await expect(page.locator('app-client-tabs .p-time')).toHaveText('1:00');
+    await expect(plate).toHaveAttribute('aria-label', 'Continue your workout, resting');
+    await waitForFonts(page);
+    await page.screenshot({
+      path: test.info().outputPath('cx12-plate-resting-390.png'),
+      clip: { x: 0, y: 844 - 220, width: 390, height: 220 },
+    });
+
+    await plate.click();
+    await expect(page).toHaveURL(new RegExp(`/training/today\\?sessionId=${OWN}`));
+    await expect(page.getByRole('heading', { level: 2, name: 'Seated cable row' })).toBeVisible();
+    await expect(timer(page)).toContainText('1:00');
+  });
+});
+
 test.describe('Routines at the finish (T10b)', () => {
   for (const [width, large] of [
     [390, false],

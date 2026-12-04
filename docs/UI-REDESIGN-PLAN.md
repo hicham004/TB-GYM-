@@ -3002,8 +3002,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   the look held under focus). At zero the plate shows the begun workout's look again. "Rest is over" is
   said once: by the card in the player, by a hidden line in the dock's own file elsewhere, which is in the
   page before the rest ends. With reduced motion the ring steps, as the rest card's does. A workout of
-  one's own has no rest, so the plate never counts for it, but for a coach's workout, which rests on its guide's
-  clock (the trainee fix plan's CX11b2).
+  one's own rests too: a coach's workout's guided set on its guide (CX11b2), any other set at a length kept
+  on the phone per exercise (trainee fix plan CX12). Its plate reads "Continue your workout, resting" until
+  it has a name.
   Built in R7.3 (2026-11-25): the clock is `features/training/rest-clock.ts` (`RestClock`; its own
   `TenantAsyncScope` ends a rest on a space switch, a sign-out or an ended session). The store's record
   (`ClientDayStore.rest`, `PlateRest`) also carries the rest's length and the workout's name, for the
@@ -3061,7 +3062,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   Finish on the last exercise; an empty workout of one's own gives the accent to Add an exercise.
 - A **rest timer ring** starts automatically, keeps time while the phone is locked, and keeps the
   screen awake (Wake Lock), asked again on every arrival at a workout in progress and after the phone let it
-  go (trainee fix plan T5b).
+  go (trainee fix plan T5b). In a running workout of one's own the exercise's tools start with a **rest chip**
+  (the kit's chip menu, 44 px: "Rest 1:30" or "No rest timer"; No timer, 0:30 to 5:00), its length kept on the
+  phone per exercise and taken from the next set (trainee fix plan CX12); a program's workout has none.
 - Since T5b, on every phone: "Workout started." is heard, not drawn; a swipe changes exercise only when more
   sideways than up or down; "Finish workout?" is the kit's dialog; × goes back to Training or the exercise page
   it was opened from, else Today; a logged set's box keeps its own unit; the player's and its sheets' answers

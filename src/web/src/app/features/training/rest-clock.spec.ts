@@ -74,6 +74,7 @@ const LOWER_A: RestOwner = {
   sessionId: 'session-1',
   name: 'Lower A',
   exercise: 'exercise-performance-1',
+  own: false,
 };
 
 /**
@@ -223,7 +224,7 @@ describe('RestClock', () => {
     expect(FakeAudioContext.last?.beeps).toBe(2);
   });
 
-  it('tells the day’s store the end time, the total, the workout and the exercise, through "Rest is over"', () => {
+  it('tells the day’s store the end time, the total, the workout, the exercise and whether it is one’s own, through "Rest is over"', () => {
     const now = Date.now();
     clock.start(60, LOWER_A);
     expect(days.rest()).toEqual({
@@ -232,6 +233,7 @@ describe('RestClock', () => {
       sessionId: 'session-1',
       name: 'Lower A',
       exercise: 'exercise-performance-1',
+      own: false,
     });
 
     // The player moved on to the next lift: the plate opens it there.
@@ -254,6 +256,20 @@ describe('RestClock', () => {
     clock.start(30, LOWER_A);
     clock.stop();
     expect(days.rest()).toBeNull();
+
+    // A workout of one's own rests too (the trainee fix plan's CX12), owned by its id and said to be one's own.
+    clock.start(90, { sessionId: 'own-1', name: 'Workout', exercise: 'own-exercise-1', own: true });
+    expect(days.rest()).toEqual({
+      endsAt: Date.now() + 90_000,
+      total: 90,
+      sessionId: 'own-1',
+      name: 'Workout',
+      exercise: 'own-exercise-1',
+      own: true,
+    });
+    clock.showing('own-1', 'own-exercise-2');
+    expect(days.rest()).toMatchObject({ exercise: 'own-exercise-2', own: true });
+    clock.stop();
   });
 
   describe('stops silently on its own', () => {

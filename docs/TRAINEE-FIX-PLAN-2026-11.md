@@ -8858,6 +8858,16 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
 - **CX15 · "Answer all three questions first." goes once that question is answered.** Built: the line under the first
   question left goes as soon as it has an answer; pressing Continue again names the next one left. The other way: keep
   it until Continue is pressed again. Recommendation: keep.
+- **CX12 · the chip reads the rest the next set starts.** The row says the chip reads the guide's rest until a choice
+  is made. Built: on every exercise the chip reads the rest its next set to log would start, so a coach's workout's
+  guided exercise reads its guide set by set (a warm-up's 1:00, then 1:30) and, once every set is logged, the kept
+  length a set added beyond the guide takes. A guide's length that is not one of the chip's (1:15) marks no choice in
+  its list. The other way: the chip always reads the exercise's kept length, and only the card shows a guide's rest.
+  Recommendation: keep: the chip says what the next ✓ will do.
+- **CX12 · a choice is told by the chip alone.** Built: choosing a length closes the list, focus goes back to the
+  chip, and its name now reads the length ("Rest 2:00", "No rest timer"); nothing else is said. The other way: a
+  line in the player's status, "Rest set to 2:00 for this exercise." Recommendation: keep: the name is read as focus
+  lands on it, and a second sentence would repeat it.
 - **CX13a · who reads a trainee's answers.** Built: the named coach reads them on the private side, as T4b's goal is
   read today, and no staff route changes them. The who-can-see sentence (D6) names what a trainee logs, not their
   answers, and it is the lawyer's to reword. The other way: nobody at TB Gym reads them. Recommendation: keep, and

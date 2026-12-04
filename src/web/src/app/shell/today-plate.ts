@@ -141,7 +141,10 @@ const MARKED_DONE_KINDS: readonly string[] = [
   'nothing-assigned',
 ];
 
-/** The name a workout of one's own reads under until it is named (the server's rule, `OwnWorkouts.Name`). */
+/**
+ * The name a workout of one's own reads under until it is named (the server's rule, `OwnWorkouts.Name`); the plate
+ * keeps its own check, since `shell/` imports nothing under `features/`.
+ */
 const OWN_WORKOUT_NAME = 'Workout';
 
 /**
@@ -161,7 +164,7 @@ export function plateOf(
       look: 'resting',
       word: null,
       arc: null,
-      name: $localize`:The client dock's plate while a rest between sets counts; no seconds in it:Continue workout: ${rest.name}:name:, resting`,
+      name: restingName(rest),
       link: '/training/today',
       sessionId: rest.sessionId,
       exercise: rest.exercise,
@@ -241,6 +244,17 @@ export function plateOf(
 
 function doneName(): string {
   return $localize`:The client dock's plate when today's training is done:Today: workout done`;
+}
+
+/**
+ * The plate's name while a rest counts, with no seconds in it: a workout of one's own still under the stored name reads
+ * as its CONTINUE does (the trainee fix plan's CX12), any other workout under its name.
+ */
+function restingName(rest: PlateRest): string {
+  if (rest.own && rest.name === OWN_WORKOUT_NAME) {
+    return $localize`:The client dock's plate while a rest between sets of a workout of one's own still unnamed counts; no seconds in it:Continue your workout, resting`;
+  }
+  return $localize`:The client dock's plate while a rest between sets counts; no seconds in it:Continue workout: ${rest.name}:name:, resting`;
 }
 
 function continueName(name: string, own: boolean, arc: PlateView['arc']): string {

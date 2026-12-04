@@ -654,6 +654,28 @@ describe('the phone’s Back over the workout player (CX05b)', () => {
       stayed(player);
     });
 
+    it('closes the rest chip’s list alone, focus back on it, nothing chosen, and the player stays (CX12)', async () => {
+      const player = await render({
+        today: ownDay(ownWorkoutView({ exercises: [ownExerciseView()] })),
+        house: true,
+      });
+      const chip = query<HTMLButtonElement>(
+        player.host(),
+        '.exercise-actions app-menu.rest-length button',
+      );
+      expect(textOf(chip)).toBe('Rest 1:30');
+      chip.click();
+      await settle(player.fixture);
+      expect(menuList()).not.toBeNull();
+
+      await player.back();
+      expect(menuList()).toBeNull();
+      expect(document.activeElement).toBe(chip);
+      expect(textOf(chip)).toBe('Rest 1:30');
+      stayed(player);
+      await leavesOnNextBack(player);
+    });
+
     it('closes "Finish workout?" and the finish screen’s routine sheet, which asks first once a name is typed', async () => {
       const player = await render({
         today: ownDay(

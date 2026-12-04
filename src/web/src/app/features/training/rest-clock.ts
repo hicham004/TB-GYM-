@@ -13,11 +13,14 @@ const TICK_MS = 250;
 
 /** The workout and exercise a rest belongs to (UI plan R7.3): the plate opens the player on them. */
 export interface RestOwner {
-  /** The player's address of the workout: a program's session. */
+  /** The player's address of the workout: a program's session, or a workout of one's own, by its id. */
   readonly sessionId: string;
+  /** The workout's stored name: one of one's own nobody named is "Workout". */
   readonly name: string;
   /** The exercise the player shows (its performance id). */
   readonly exercise: string | null;
+  /** A workout of one's own (the trainee fix plan's CX12), whose plate names it as Today's card does. */
+  readonly own: boolean;
 }
 
 /** What a rest card shows: the seconds left of the total, or "Rest is over". */

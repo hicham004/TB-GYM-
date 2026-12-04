@@ -294,8 +294,8 @@ asked: the reset page asks it as it opens ("Checking your link…") and answers 
 the spent link's notice and no form, and a check that cannot reach the server offers Try again (CX08b).
 The phone rule (CX08b): a page keeps something about a person in the browser only through `KeptOnThisPhone`, under
 the account's id, in local storage while the browser holds the mark and in session storage otherwise, so an unticked
-sign-in keeps nothing past the browser (first run's "Not now" and the health self-check's date, CLI-031, are the only
-such things). It is wiped, with the mark, at
+sign-in keeps nothing past the browser (first run's "Not now", the health self-check's date, CLI-031, and the rest
+lengths of a workout of one's own, TRN-033, are the only such things). It is wiped, with the mark, at
 sign-out, at Sign out everywhere, when the account closes and when a session is found ended (an ended session
 cleared, or a check the API answers with nobody; a page served pre-rendered asks nothing and a failed check learns
 nothing, so neither wipes); another account's things go when someone else signs in, and a tab whose session ended
@@ -1688,7 +1688,11 @@ page added, else the first holding numbers typed and kept while the app is open 
 last shown while the app is open (CX45a, TRN-017; a program's workout too), else the first with work left, else the
 last, the picker landing on the first it added; an empty workout
 gives the accent to Add an exercise; and the finish summary has no "SESSION COMPLETE", no name line for "Workout"
-and counts the sets logged alone. The server answers every refusal.
+and counts the sets logged alone. The server answers every refusal. Since the trainee fix plan's CX12 a rest runs on
+screen after each logged set: a coach's workout's guided set on its guide (CX11b2, unless a length was chosen on that
+exercise there, which holds for the rest of that workout), any other at a length kept on this phone per exercise (1:30
+until chosen on the exercise's chip, or none; at most 200 exercises, under CLI-019's phone rule). The plate counts it
+down. Nothing is stored on a set or sent to the server, and the database checks stay.
 
 **TRN-034** The house's programs and Start (notes plan N9c3; decisions 29 and 30, and the fix of 11 Nov 2026: a long
 program is written as blocks). The house's Owner or Coach offers a published program to its self-directed trainees
@@ -1807,7 +1811,8 @@ Remove one to save another." When a plan ends every routine stays and is renamed
 Training closed: 403; the same person in a coach's space: 404. Routines are tenant-owned rows of the house, and
 `platform-admin house clear` refuses while one exists. On screen (T10b) a 404 from the list reads as routines switched
 off and shows none of them; while they are on, a workout of one's own is named in its "Finish workout?", and "Update
-{name} to match" compares the workout with its routine as a save would write it, the server deciding either way.
+{name} to match" compares the workout with its routine as a save would write it, the server deciding either way. A
+routine's workout rests as any workout of one's own (TRN-033, CX12); nothing is kept on the routine.
 
 **TRN-037** Matching a person to a starting program (`StarterMatch` 1.0, the trainee fix plan's CX19a, the coachless
 plan's 3.5). A pure, named and versioned rule in Training (`Key` "StarterMatch", `Version` "1.0") with fixed reference

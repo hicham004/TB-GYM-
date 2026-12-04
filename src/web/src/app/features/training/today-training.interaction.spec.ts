@@ -1427,6 +1427,25 @@ describe('TodayTraining interactions', () => {
     expect(host.querySelector('[role="timer"]')).not.toBeNull();
   });
 
+  // The trainee fix plan's CX12 gives a workout of one's own a rest chip; a coach's client's program has none.
+  it('rests a program’s set as prescribed, a program’s own rest, and shows no rest chip', async () => {
+    const start = vi.spyOn(RestClock.prototype, 'start');
+    const { fixture, host } = await render();
+    expect(host.querySelector('app-menu.rest-length')).toBeNull();
+
+    press(host, 'Log set');
+    await settle(fixture);
+
+    expect(start).toHaveBeenCalledExactlyOnceWith(120, {
+      sessionId: 'session-1',
+      name: expect.any(String),
+      exercise: 'exercise-performance-1',
+      own: false,
+    });
+    expect(TestBed.inject(ClientDayStore).rest()).toMatchObject({ total: 120, own: false });
+    expect(host.querySelector('app-menu.rest-length')).toBeNull();
+  });
+
   it('switches between today’s workout and an unfinished earlier one from a menu', async () => {
     const earlier = workout({
       sessionId: 'yesterday',

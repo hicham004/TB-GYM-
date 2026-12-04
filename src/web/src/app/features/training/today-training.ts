@@ -114,6 +114,7 @@ import {
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestClock } from './rest-clock';
+import { REST_CHOICES, RestLengths } from './rest-lengths';
 import { HealthCheck } from './health-check';
 import { handedOver, stopLineWords } from './health-check.models';
 import { type KeptWorkout, WorkoutMemory } from './workout-memory';
@@ -174,6 +175,10 @@ const UNIT_OPTIONS: readonly SegmentOption[] = [
 
 const unitWord = (unit: TrainingLoadUnit | null | undefined) =>
   unit === 'Kilogram' ? 'kg' : unit === 'Pound' ? 'lb' : '';
+
+/** "1:30": a rest's length as the rest card writes it (CX12). */
+const restLength = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 /** A set's words: its column head, its boxes' captions and names, and the effort's hint and refusals. */
 interface SetWords {
@@ -527,6 +532,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly now = signal(Date.now());
   /** The rest between sets, which outlives the player (UI plan R7.3): only Finish and Discard end it here. */
   private readonly rests = inject(RestClock);
+  /** How long each exercise of one's own rests, kept on this phone (the trainee fix plan's CX12). */
+  private readonly restLengths = inject(RestLengths);
   /** The health self-check before a program's session starts, and the stop line it leaves owed (CX15). */
   private readonly healthCheck = inject(HealthCheck);
   /** The self-check is open over Start workout: a second press opens no second one. */
@@ -715,11 +722,11 @@ export class TodayTraining implements HoldsUnsavedWork {
       }
     });
     // A rest of the workout on screen belongs to the exercise shown, so the plate opens the player
-    // where it was left (UI plan R7.3): a program's workout, or a coach's, whose guided sets rest (CX11b2).
+    // where it was left (UI plan R7.3): a program's workout, or one's own, whose sets rest too (CX12).
     effect(() => {
       const workout = this.activeWorkout();
       const exercise = this.activeExercise();
-      if (workout === null || (this.isOwn(workout) && !coachWorkoutSource(workout))) return;
+      if (workout === null) return;
       this.rests.showing(workout.sessionId, exercise?.performanceId ?? null);
     });
     // The first workout TB Gym hands over that the player shows in progress after the self-check takes its stop line
@@ -1682,10 +1689,12 @@ export class TodayTraining implements HoldsUnsavedWork {
         }
         if (cannotLog()) return;
       }
-      // A workout of one's own has no rest (R7.3): its sets carry none. A guided set of a coach's workout rests on
-      // its guide (CX11b2), owned as a program's set's rest is; a set beyond the guide rests on nothing.
-      const rest = isOwnWorkout(workout)
-        ? Number(setGuide(workout, exercise, set)?.restSeconds ?? 0)
+      // A set of one's own rests too (CX12), though it carries no rest: a coach's workout's guided set on its guide
+      // (CX11b2) until a choice is made there, any other at the exercise's length kept on this phone (1:30 until
+      // chosen, or none). A program's set rests as prescribed. Each is owned as a program's rest is.
+      const own = isOwnWorkout(workout);
+      const rest = own
+        ? this.restLengths.restAfter(workout, exercise, set)
         : Number(set.restSeconds ?? 0);
       // Still inside the tap: a phone plays the rest's closing tone only once a tap allowed sound.
       if (rest > 0) this.rests.prepareSound();
@@ -1697,6 +1706,7 @@ export class TodayTraining implements HoldsUnsavedWork {
             sessionId: workout.sessionId,
             name: workout.name,
             exercise: exercise.performanceId,
+            own,
           });
         }
         this.restoreSetFocus(set.performanceId, 'edit', trigger, restoreFocus);
@@ -1933,6 +1943,43 @@ export class TodayTraining implements HoldsUnsavedWork {
   ): string | null {
     const guide = setGuide(workout, exercise, set);
     return guide ? guideSetWords(guide, this.locale) : null;
+  }
+
+  /** The rest chip's choices (CX12): no timer, then the lengths as the rest card writes them. */
+  protected readonly restChoices: readonly UiMenuItem[] = REST_CHOICES.map((seconds) => ({
+    label:
+      seconds === 0
+        ? $localize`:an exercise's rest chip, a choice|No rest timer after this exercise's sets:No timer`
+        : restLength(seconds),
+    action: String(seconds),
+  }));
+
+  /**
+   * What an exercise's rest chip reads in a running workout of one's own (CX12): the rest its next set starts, "Rest
+   * 1:30" or "No rest timer", and the choice it matches, if any (a guide's 1:15 matches none).
+   */
+  protected restChipOf(
+    workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
+  ): { readonly label: string; readonly current: string | null } {
+    const seconds = isOwnWorkout(workout) ? this.restLengths.nextRest(workout, exercise) : 0;
+    return {
+      label:
+        seconds > 0
+          ? $localize`:an exercise's rest chip|The rest each set of this exercise starts, as the rest card writes it:Rest ${restLength(seconds)}:time:`
+          : $localize`:an exercise's rest chip|No rest timer after this exercise's sets:No rest timer`,
+      current: REST_CHOICES.includes(seconds) ? String(seconds) : null,
+    };
+  }
+
+  /** A length chosen on the chip holds from the exercise's next set; a rest already counting keeps its time (CX12). */
+  protected chooseRest(
+    workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
+    action: string,
+  ): void {
+    if (!isOwnWorkout(workout) || workout.status === 'Completed') return;
+    this.restLengths.chooseFor(workout, exercise, Number(action));
   }
 
   private workoutHint(workout: ClientWorkoutView, startedFor: string | undefined): string {
