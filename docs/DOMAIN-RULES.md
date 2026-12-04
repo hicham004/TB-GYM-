@@ -3369,7 +3369,9 @@ provider could not say the first time. Amended by UI plan R8.1b: the same answer
 (`ExternalShape`), upright when the provider's width and height are taller than wide and wide otherwise, kept
 once like the title and null when the provider gave no whole-number size; YouTube's page is asked with the
 video's Shorts address, the only one that gives a Short's upright size (measured 2026-11-24). The command fills a
-missing title or shape and never changes one a link has.
+missing title or shape and never changes one a link has. The house library's loader adds a sheet's link through the
+same route as the house's Coach (LIB-007, trainee fix plan CX10a), so a video the house holds is handed back under its
+first title.
 The library's tile, and its card's menu, read "Watch on YouTube · opens in a new tab" under that title and
 open the watch page MED-016 builds (`rel="noopener noreferrer"`); the coach's media list carries that page.
 An uploaded video's tile, and its card's menu, read "Watch demo" and open the demo the builder's Watch demo
@@ -3483,6 +3485,16 @@ is archived, is left as it is and its line refused before anything is uploaded. 
 being left out of the sheet, so the same sheet again changes nothing. A refused line is said
 with its reason and the rest load; a full allowance or unavailable storage stops the run at that line. The dry run
 checks the same and writes nothing, and says how much the house stores, its allowance and what the run would upload.
+Amended by the trainee fix plan's CX10a: the first line names the six word columns and `clip`, `link` or both, and a
+line names a clip, a link or both (one with neither is refused, so every move a trainee can pick has a demo). A link is
+a YouTube or Vimeo address as staff paste one, read on the server by the web's own rule (`ExternalVideoLink`, as
+`parseVideoLink`) before anything is uploaded, and added as staff add one (MED-015), titled "<name> (library link)": a
+video the exercise already shows is left and no provider is asked; else the link the loader added before under that
+title is replaced in its place and deleted (a tombstone, never a purge) unless another exercise shows it; else the link
+goes right after the exercise's first uploaded clip, the line's own new clip included, so the pool keeps playing a clip
+inline (MED-018), or first when it has none. A link the house's staff added is never replaced or removed, and the ten
+demos hold. A sheet whose lines name no clip uploads nothing, so it skips the storage check and loads without the photos
+set-up; the dry run registers nothing and asks no provider.
 
 **LIB-008** An exercise of one's own (the trainee fix plan's T11a; decision D4, which changes ADR 0041's "nobody but the
 house's staff adds"; the lead's call L11). A current client of the house, as for a workout of one's own (TRN-033), adds

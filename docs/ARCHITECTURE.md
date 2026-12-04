@@ -582,15 +582,19 @@ a time, each saved on its own inside its workspace. A link's grant also names it
 person's press (UI plan R8.1a, MED-016), drawn 9:16 when the grant's `externalShape` says upright (R8.1b);
 nothing from the provider loads before it.
 
-The operator's `house-library` command (`HouseLibraryCommand`, notes plan N9b6, LIB-007) loads a bought library of
-clips into the house's exercise library alone: the house is named by its slug or id and checked by its mark, a sheet in
+The operator's `house-library` command (`HouseLibraryCommand`, notes plan N9b6, LIB-007) loads a library of clips or
+links into the house's exercise library alone: the house is named by its slug or id and checked by its mark, a sheet in
 the ExerciseLibrary module's own form (`ExerciseSheet`, a CSV read without a package) is read line by line, and each
 line runs in fresh scopes as the house's Coach, the way the demo generator's requests run (`DemoRequests`), writing only
 through `IExerciseLibraryApplicationService` and `IMediaApplicationService`, so the library's rules and the upload's
 checks, scan and locked allowance apply; it reads the exercise of the line's name and its demos' hashes, titles and file
 names from `GymDbContext` itself. A clip is matched by its SHA-256 against the exercise's demos (`MediaAsset.Sha256`) and
 replaced only when the loader uploaded it (its title ends "(library clip)"), a dry run checks what it can without
-writing, and the allowance's measure is read once through `MediaApplicationService.StoredBytesAsync`.
+writing, and the allowance's measure is read once through `MediaApplicationService.StoredBytesAsync`. Since the trainee
+fix plan's CX10a a line may name a YouTube or Vimeo link: the sheet keeps it as text, since the ExerciseLibrary module
+cannot reach Media's types; the Media module's pure `ExternalVideoLink` reads it as the web's `parseVideoLink` does, and
+the loader adds it through `RegisterExternalAsync`, matching it by provider and id and replacing only its own (titled
+"(library link)"). A sheet whose lines name no clip skips the storage check.
 
 ## 7. Persistence
 

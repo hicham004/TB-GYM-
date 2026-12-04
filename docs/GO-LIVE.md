@@ -135,14 +135,16 @@ web container after changing any of the three. Write the privacy note yourself; 
   link asked for, and a confirmed one that waited for a place after `TraineeSignUps:RemoveWaitingAfterDays` days (90;
   1 to 365; change it in both processes or neither, since the API tells the person the day) (CLI-022 to CLI-025); on the same hourly tick it lets waiting sign-ups in as places open, oldest first,
   emailing each (D13), and renews each trainee's Free; `TraineeSignUps:SweepEnabled` switches off the removal alone.
-- **The house's library** (LIB-007): once the clips are bought and converted to MP4 or WebM, put them and their sheet
-  (`exercises.csv`, the form `HouseLibraryCommand` and `ExerciseSheet` describe: a first line naming name, type,
-  equipment, movement, muscles, instructions and clip) in one folder on the server, then check it with
+- **The house's library** (LIB-007): put the sheet (`exercises.csv`, the form `HouseLibraryCommand` and `ExerciseSheet`
+  describe: a first line naming name, type, equipment, movement, muscles, instructions, and clip, link or both) in one
+  folder on the server with its clips, each converted to MP4 or WebM; a line names a clip, a YouTube or Vimeo link
+  as staff paste one, or both (trainee fix plan CX10a). Check it with
   `tb run --rm -v /root/library:/library:ro api house-library <the house's slug> /library/exercises.csv --dry-run`
   and load it with the same line without `--dry-run`. The dry run says what the house stores, its allowance and
   what the run would upload: fill the House page's media storage first if it would not fit. The same sheet run again
-  changes nothing; a refused line says why and the rest load. It needs uploads on, the photos setup (R2 and the ClamAV
-  scanner, `COMPOSE_PROFILES=photos`), so it cannot load on a server set up without photos, nor on the test copy.
+  changes nothing; a refused line says why and the rest load. A sheet with a clip needs uploads on, the photos setup
+  (R2 and the ClamAV scanner, `COMPOSE_PROFILES=photos`), so it cannot load on a server set up without photos, nor on
+  the test copy; a sheet of links alone needs no photos setup and loads on either.
 
 ## Before launch: a test copy on Render
 

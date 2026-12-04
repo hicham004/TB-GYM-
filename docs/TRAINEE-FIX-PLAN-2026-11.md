@@ -8772,6 +8772,13 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   has a demo. Only 160 of the partner's 697 strength rows have an English link, so most of the partner's moves need a
   clip or a link before they load. The other way: load such a line now and add its demo later (the 23 November
   proposal). Recommendation: keep, and ask the partner for a clip or a link for each move of the launch set.
+- **CX10a · a video two lines of the sheet share.** MED-015 keeps one asset per video under its first title, so the
+  shared link is titled after the first line's exercise, and the loader counts it as its own on that exercise alone.
+  Built, as the spec's title rule says: if the second exercise's line later names another video, the new link is added
+  after its clip and the shared one stays on it beside it. The other way: count any ready link titled
+  "… (library link)" as the loader's own on every exercise that shows it, and take it off there (still deleted only once
+  no exercise shows it). Recommendation: keep; a launch sheet rarely gives two moves one video, and staff can take the
+  old link off on the exercise's sheet.
 - **CX19a · a program to start here stands outside runs.** T17 let the starter be block 1 of a run. Built: Start here
   is refused on a program in a run, and a run on a start-here program, since a starter is followed, never started, and
   a run's block 2 opens only from a start. The other way: count a finished follow as block 1's start. Recommendation:

@@ -11,6 +11,15 @@ public sealed class N9b6ExerciseSheetDomainTests
 {
     private const string Header = "name,type,equipment,movement,muscles,instructions,clip";
 
+    private static readonly string[] CX10aBothRead = ["goblet.mp4 | vimeo.com/76979871", " | youtu.be/dQw4w9WgXcQ", "plank.mp4 | "];
+
+    private static readonly string[] CX10aNeitherSaid =
+    [
+        "2 Hollow hold | It names no clip or link.",
+        "3 Plank | It names no muscle: the first one named is the main muscle. It names no clip or link.",
+        "4 Side plank | ",
+    ];
+
     [TestMethod]
     public void N9b6TheSheetReadsItsColumnsInAnyOrderAndKeepsQuotedLineBreaks()
     {
@@ -181,14 +190,18 @@ public sealed class N9b6ExerciseSheetDomainTests
     [TestMethod]
     public void N9b6TheWholeSheetIsRefusedWhenItsFirstLineCannotBeRead()
     {
+        // Since CX10a the first line names the clip, the link or both, so every refusal of it names the columns so.
+        const string Columns = "name, type, equipment, movement, muscles, instructions, and clip, link or both";
         foreach (var (text, refusal) in new[]
                  {
-                     (string.Empty, "The sheet is empty. Its first line names the columns: name, type, equipment, movement, muscles, instructions and clip."),
-                     ("\r\n \r\n", "The sheet is empty. Its first line names the columns: name, type, equipment, movement, muscles, instructions and clip."),
-                     ("name,type,equipment,movement,muscles,clip\n", "The sheet's first line does not name the column instructions. Its columns are name, type, equipment, movement, muscles, instructions and clip."),
-                     ("name,type\n", "The sheet's first line does not name the columns equipment, movement, muscles, instructions, clip. Its columns are name, type, equipment, movement, muscles, instructions and clip."),
-                     ($"{Header},tags\n", "The sheet's first line names a column the loader does not know: \"tags\". Its columns are name, type, equipment, movement, muscles, instructions and clip."),
+                     (string.Empty, $"The sheet is empty. Its first line names the columns: {Columns}."),
+                     ("\r\n \r\n", $"The sheet is empty. Its first line names the columns: {Columns}."),
+                     ("name,type,equipment,movement,muscles,clip\n", $"The sheet's first line does not name the column instructions. Its columns are {Columns}."),
+                     ("name,type\n", $"The sheet's first line does not name the columns equipment, movement, muscles, instructions, clip or link. Its columns are {Columns}."),
+                     ("name,type,equipment,movement,muscles,instructions\n", $"The sheet's first line does not name the column clip or link. Its columns are {Columns}."),
+                     ($"{Header},tags\n", $"The sheet's first line names a column the loader does not know: \"tags\". Its columns are {Columns}."),
                      ($"{Header},Name\n", "The sheet's first line names the column name twice."),
+                     ($"{Header},link,LINK\n", "The sheet's first line names the column link twice."),
                      ("name;type;equipment;movement;muscles;instructions;clip\n", "The sheet's cells are separated by semicolons. Save it as CSV with commas (CSV UTF-8)."),
                      ($"{Header}\nPlank,Strength,None,Isolation,Abdominals,\"Hold it.\nKeep going,plank.mp4\n", "Line 2 opens a quoted cell that never closes, so the sheet cannot be read past it."),
                  })
@@ -197,6 +210,61 @@ public sealed class N9b6ExerciseSheetDomainTests
             Assert.AreEqual(refusal, reading.Refusal, text);
             Assert.IsEmpty(reading.Entries, text);
         }
+    }
+
+    [TestMethod]
+    public void CX10aTheFirstLineNamesTheClipTheLinkOrBoth()
+    {
+        const string Line = "Goblet squat,Strength,Kettlebell,Squat,Quadriceps,,";
+
+        // The clip alone reads as before CX10a: no link column, and the clip named.
+        var clips = Read($"{Header}\n{Line}goblet.mp4\n");
+        Assert.IsNull(clips.Refusal);
+        Assert.AreEqual(("goblet.mp4", (string?)null), (clips.Entries.Single().Exercise!.Clip, clips.Entries.Single().Exercise!.Link));
+        Assert.AreEqual((false, true), (clips.HasLinkColumn, clips.NamesClip));
+
+        // The link alone: kept as the cell's text, which the loader reads; no line names a clip.
+        var links = Read($"name,type,equipment,movement,muscles,instructions,LINK\n{Line}\"https://youtu.be/dQw4w9WgXcQ?t=3\"\n");
+        Assert.IsNull(links.Refusal);
+        Assert.AreEqual(((string?)null, "https://youtu.be/dQw4w9WgXcQ?t=3"), (links.Entries.Single().Exercise!.Clip, links.Entries.Single().Exercise!.Link));
+        Assert.AreEqual((true, false), (links.HasLinkColumn, links.NamesClip));
+
+        // Both, in any order: a line may name a clip, a link or both.
+        var both = Read(
+            "link,name,type,equipment,movement,muscles,instructions,clip\n" +
+            $"vimeo.com/76979871,{Line}goblet.mp4\n" +
+            "youtu.be/dQw4w9WgXcQ,Dead bug,Mobility,None,Rotation,Abdominals,,\n" +
+            ",Plank,Strength,Bodyweight,Isolation,Abdominals,,plank.mp4\n");
+        Assert.IsNull(both.Refusal);
+        Assert.AreEqual((true, true), (both.HasLinkColumn, both.NamesClip));
+        CollectionAssert.AreEqual(
+            CX10aBothRead,
+            both.Entries.Select(entry => $"{entry.Exercise!.Clip} | {entry.Exercise.Link}").ToArray());
+
+        // An empty clip cell is no clip, so a sheet of links under a clip column needs no uploads either.
+        var emptyClips = Read($"{Header},link\n{Line},youtu.be/dQw4w9WgXcQ\n");
+        Assert.AreEqual((true, false), (emptyClips.HasLinkColumn, emptyClips.NamesClip));
+    }
+
+    [TestMethod]
+    public void CX10aALineWithNeitherAClipNorALinkIsRefusedInItsSheetsWords()
+    {
+        // With a link column, the line says both are missing; a sheet of clips keeps its own words.
+        var withLinks = Read(
+            $"{Header},link\n" +
+            "Hollow hold,Strength,None,Isolation,Abdominals,,,\n" +
+            "Plank,Strength,None,Isolation,,,, \n" +
+            "Side plank,Strength,None,Isolation,Abdominals,,,not a link\n");
+        CollectionAssert.AreEqual(
+            CX10aNeitherSaid,
+            withLinks.Entries.Select(entry => $"{entry.Line} {entry.Name} | {entry.Refusal}").ToArray());
+        Assert.AreEqual("not a link", withLinks.Entries[2].Exercise!.Link, "The sheet keeps the text; the loader reads the address.");
+
+        var linksAlone = Read("name,type,equipment,movement,muscles,instructions,link\nHollow hold,Strength,None,Isolation,Abdominals,,\n");
+        Assert.AreEqual("It names no clip or link.", linksAlone.Entries.Single().Refusal);
+
+        var clipsAlone = Read($"{Header}\nHollow hold,Strength,None,Isolation,Abdominals,,\n");
+        Assert.AreEqual("It names no clip.", clipsAlone.Entries.Single().Refusal);
     }
 
     [TestMethod]

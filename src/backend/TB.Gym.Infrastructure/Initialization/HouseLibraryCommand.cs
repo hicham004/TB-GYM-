@@ -14,9 +14,9 @@ using TB.Gym.SharedKernel;
 namespace TB.Gym.Infrastructure.Initialization;
 
 /// <summary>
-/// Loads a library of exercise clips into the house's exercise library, and into no other workspace (LIB-007, notes
-/// plan N9b6; LIB-001: a bought library is kept under its licence). It is run by whoever operates the deployment,
-/// against the deployment's own database and media storage, once the clips are bought and converted.
+/// Loads a library of exercise clips or video links into the house's exercise library, and into no other workspace
+/// (LIB-007, notes plan N9b6, the trainee fix plan's CX10a; LIB-001: a bought library is kept under its licence). It is
+/// run by whoever operates the deployment, against the deployment's own database and media storage.
 /// </summary>
 /// <remarks>
 /// <code>
@@ -25,27 +25,34 @@ namespace TB.Gym.Infrastructure.Initialization;
 /// </code>
 /// The first word names the house by its slug or id, so a run aimed at any other workspace is refused before anything
 /// is read. The sheet's form is <see cref="ExerciseSheet"/>'s: a CSV in UTF-8 whose first line names the columns
-/// name, type, equipment, movement, muscles, instructions and clip; each clip is an MP4 or WebM named from the sheet's
-/// own folder (a GIF is converted to an MP4 loop before it is loaded; nothing here converts).
+/// name, type, equipment, movement, muscles, instructions, and clip, link or both; each clip is an MP4 or WebM named
+/// from the sheet's own folder (a GIF is converted to an MP4 loop before it is loaded; nothing here converts), and each
+/// link a YouTube or Vimeo video's address, read by <see cref="ExternalVideoLink"/> before anything is uploaded.
 /// <para>
 /// Each line goes through the services the coach's screens use, as the house's Coach (the one who joined first, else
 /// the Owner, as a trainee's record names them, ADR 0041), so every rule of the library, the upload's checks, the scan
 /// and the house's storage allowance apply. An exercise is matched by its name in the house: a new one is made with its
-/// clip; one already there takes the sheet's type, equipment, movement, muscles and instructions (an empty
-/// instructions cell leaves them as they are) and keeps its tags, swaps and other demos. A clip whose bytes one of its
-/// demos already has is left as it is; else the clip this loader uploaded before under the same file name (its title
-/// ends "(library clip)", which no screen gives an upload by itself) is replaced in its place and deleted as the library deletes
-/// one; else the clip goes first, the demo the pool plays, and a demo the house's staff uploaded is never touched. An
-/// archived exercise of that name, or one whose swap is archived, which the library would not save, is left as it is
-/// and its line refused before anything is uploaded. Nothing is ever archived or deleted for being left out of the
-/// sheet. So the same sheet run again changes nothing.
+/// clip, then its link; one already there takes the sheet's type, equipment, movement, muscles and instructions (an
+/// empty instructions cell leaves them as they are) and keeps its tags, swaps and other demos. A clip whose bytes one
+/// of its demos already has is left as it is; else the clip this loader uploaded before under the same file name (its
+/// title ends "(library clip)", which no screen gives an upload by itself) is replaced in its place and deleted as the
+/// library deletes one; else the clip goes first, the demo the pool plays, and a demo the house's staff uploaded is
+/// never touched. A link works the same way through the link route staff use (MED-015): a video the exercise already
+/// shows is left, no provider asked; else the link this loader added before (titled "{name} (library link)") is
+/// replaced in its place and deleted; else the link goes right after the exercise's first uploaded clip, so the pool
+/// keeps playing a clip inline (MED-018), or first when it has none. An archived exercise of that name, or one whose
+/// swap is archived, which the library would not save, is left as it is and its line refused before anything is
+/// uploaded. Nothing is ever archived or deleted for being left out of the sheet. So the same sheet run again changes
+/// nothing.
 /// </para>
 /// <para>
-/// <c>--dry-run</c> reads everything, checks every line and every clip as far as it can without writing, and prints
-/// what a run would do; it writes nothing and uploads nothing. A refused line is printed with its reason and the rest
-/// are loaded; a full storage allowance or unavailable uploads stop the run where it stands. Exit codes: 0 every line
-/// loaded or unchanged, 1 a line refused or the run stopped, 2 a usage, house, sheet or storage problem before line one.
-/// A dry run still checks the lines where uploads are off, says so, and its exit code then counts the lines alone.
+/// <c>--dry-run</c> reads everything, checks every line, every clip and every link as far as it can without writing,
+/// and prints what a run would do; it writes nothing, uploads nothing and asks no provider. A refused line is printed
+/// with its reason and the rest are loaded; a full storage allowance or unavailable uploads stop the run where it
+/// stands. A sheet whose lines name no clip needs no uploads, so its run skips the storage check. Exit codes: 0 every
+/// line loaded or unchanged, 1 a line refused or the run stopped, 2 a usage, house, sheet or storage problem before
+/// line one. A dry run still checks the lines where uploads are off, says so, and its exit code then counts the lines
+/// alone.
 /// </para>
 /// </remarks>
 public static class HouseLibraryCommand
@@ -71,6 +78,12 @@ public static class HouseLibraryCommand
     /// screens is titled by the coach or by its file name, so the loader never replaces or deletes one of those.
     /// </summary>
     internal static string ClipTitle(string exerciseName) => $"{exerciseName} (library clip)";
+
+    /// <summary>
+    /// The title the loader gives every link it adds (CX10a), which marks it as the library's as <see cref="ClipTitle"/>
+    /// does. MED-015 keeps a video's first title, so a link the house already held keeps its own.
+    /// </summary>
+    internal static string LinkTitle(string exerciseName) => $"{exerciseName} (library link)";
 
     private const string Usage = $"Usage: {Name} <the house's slug or id> <sheet.csv> [{DryRunFlag}]";
 
@@ -239,7 +252,13 @@ public static class HouseLibraryCommand
         string Title,
         string? OriginalFileName,
         string? Sha256,
-        uint Version);
+        uint Version,
+        ExternalMediaProvider? ExternalProvider,
+        string? ExternalMediaId)
+    {
+        /// <summary>An uploaded video, the demo the pool plays inline (MED-018).</summary>
+        public bool IsClip => Source == MediaSource.Upload && Kind == MediaKind.Video;
+    }
 
     private enum ClipStep
     {
@@ -248,17 +267,32 @@ public static class HouseLibraryCommand
         AddFirst = 2,
     }
 
+    private enum LinkStep
+    {
+        None = 0,
+        Replace = 1,
+
+        /// <summary>Right after the exercise's first uploaded clip, the line's own new one included, or first.</summary>
+        AddAfterClip = 2,
+    }
+
     /// <summary>What a line comes to: a new exercise, a change to one, nothing, or a refusal.</summary>
     private sealed record LinePlan(
         ExerciseView? Existing,
         IReadOnlyList<string> Changes,
         ClipStep Clip,
         LinkedDemo? Replaced,
-        IReadOnlyList<Guid> ReadyDemos,
+        LinkStep Link,
+        LinkedDemo? ReplacedLink,
+        IReadOnlyList<LinkedDemo> ReadyDemos,
         string? Refusal)
     {
-        public bool IsUnchanged => Existing is not null && Changes.Count == 0 && Clip == ClipStep.None;
+        public bool IsUnchanged =>
+            Existing is not null && Changes.Count == 0 && Clip == ClipStep.None && Link == LinkStep.None;
     }
+
+    /// <summary>A link the run put through the link route, and whether the house held it ready before (MED-015).</summary>
+    private sealed record RegisteredLink(MediaAssetView Asset, bool WasReady);
 
     /// <summary>Why a run stops before its last line (the storage or the uploads, not the line), and what to wait for.</summary>
     private sealed class RunStoppedException(string reason, string waitFor) : Exception(reason)
@@ -282,6 +316,7 @@ public static class HouseLibraryCommand
         private int refused;
         private int uploads;
         private long uploadBytes;
+        private int links;
 
         public async Task<int> RunAsync(ExerciseSheetReading reading, string sheetName)
         {
@@ -289,18 +324,24 @@ public static class HouseLibraryCommand
                 ? $"Dry run: checking {sheetName} against {house.Name} ({house.Slug}). Nothing is written."
                 : $"Loading {sheetName} into {house.Name} ({house.Slug}).");
 
-            var (available, room) = await StorageAsync();
-            if (available is { } unavailable)
+            // A sheet whose lines name no clip uploads nothing, so it loads where uploads are off (CX10a).
+            (long Used, long Allowance)? room = null;
+            if (reading.NamesClip)
             {
-                await output.WriteLineAsync(unavailable);
-                if (!dryRun)
+                var (available, stored) = await StorageAsync();
+                if (available is { } unavailable)
                 {
-                    return 2;
+                    await output.WriteLineAsync(unavailable);
+                    if (!dryRun)
+                    {
+                        return 2;
+                    }
                 }
-            }
 
-            await output.WriteLineAsync(
-                $"The house stores {Size(room.Used)} of its {Size(room.Allowance)} allowance.");
+                await output.WriteLineAsync(
+                    $"The house stores {Size(stored.Used)} of its {Size(stored.Allowance)} allowance.");
+                room = stored;
+            }
 
             var stoppedAt = (int?)null;
             var waitFor = string.Empty;
@@ -333,7 +374,12 @@ public static class HouseLibraryCommand
 
             await output.WriteLineAsync(
                 $"{(dryRun ? "Clips to upload" : "Clips uploaded")}: {Count(uploads)}, {Size(uploadBytes)}");
-            if (dryRun && room.Used + uploadBytes > room.Allowance)
+            if (reading.HasLinkColumn)
+            {
+                await output.WriteLineAsync($"{(dryRun ? "Links to add" : "Links added")}: {Count(links)}");
+            }
+
+            if (dryRun && room is { } measured && measured.Used + uploadBytes > measured.Allowance)
             {
                 await output.WriteLineAsync(
                     "That is more than the house's allowance: a run would stop at the first clip that does not fit.");
@@ -356,13 +402,22 @@ public static class HouseLibraryCommand
                 return;
             }
 
-            if (Clip(line.Clip, out var clipRefusal) is not { } clip)
+            // The address is read before anything is uploaded, and before a clip is hashed (CX10a).
+            ExternalVideoLink? link = null;
+            if (line.Link is { } address && !ExternalVideoLink.TryRead(address, out link))
+            {
+                await RefuseAsync(entry, $"The link {address} is not a YouTube or Vimeo video's address.");
+                return;
+            }
+
+            ClipFile? clip = null;
+            if (line.Clip is { } named && (clip = Clip(named, out var clipRefusal)) is null)
             {
                 await RefuseAsync(entry, clipRefusal!);
                 return;
             }
 
-            var plan = await PlanAsync(line, clip);
+            var plan = await PlanAsync(line, clip, link);
             if (plan.Refusal is { } refusal)
             {
                 await RefuseAsync(entry, refusal);
@@ -378,10 +433,15 @@ public static class HouseLibraryCommand
 
             if (dryRun)
             {
-                if (plan.Existing is null || plan.Clip != ClipStep.None)
+                if (plan.Clip != ClipStep.None)
                 {
                     uploads++;
-                    uploadBytes += clip.Length;
+                    uploadBytes += clip!.Length;
+                }
+
+                if (plan.Link != LinkStep.None)
+                {
+                    links++;
                 }
 
                 if (plan.Existing is null)
@@ -398,111 +458,155 @@ public static class HouseLibraryCommand
                 return;
             }
 
-            if (plan.Existing is null)
-            {
-                await AddAsync(entry, line, clip);
-            }
-            else
-            {
-                await UpdateAsync(entry, line, clip, plan);
-            }
+            await ApplyAsync(entry, line, clip, link, plan);
         }
 
-        private async Task AddAsync(ExerciseSheetEntry entry, ExerciseSheetLine line, ClipFile clip)
+        /// <summary>
+        /// Uploads the line's clip and adds its link where the plan says, then saves the exercise as the library does. A
+        /// line the library refuses leaves no clip of its own behind, nor a link this run added new.
+        /// </summary>
+        private async Task ApplyAsync(
+            ExerciseSheetEntry entry,
+            ExerciseSheetLine line,
+            ClipFile? clip,
+            ExternalVideoLink? link,
+            LinePlan plan)
         {
-            var asset = await UploadAsync(entry, line.Name, clip);
-            if (asset is null)
-            {
-                return;
-            }
-
-            var result = await requests.AsAsync<IExerciseLibraryApplicationService, ExerciseCommandResult>(
-                loader,
-                library => library.CreateAsync(
-                    new CreateExerciseRequest(
-                        line.Name,
-                        line.Instructions,
-                        line.Equipment,
-                        line.Movement,
-                        line.Type,
-                        [.. line.Muscles.Select(muscle => new ExerciseMuscleRequest(muscle.Muscle, muscle.Role))],
-                        [],
-                        [],
-                        [asset.Id]),
-                    cancellationToken));
-            if (result.Status != ExerciseCommandStatus.Success)
-            {
-                await DeleteClipAsync(asset.Id, asset.Version);
-                await RefuseAsync(entry, Reason(result));
-                return;
-            }
-
-            added++;
-            await output.WriteLineAsync($"{Label(entry)}: added.");
-        }
-
-        private async Task UpdateAsync(ExerciseSheetEntry entry, ExerciseSheetLine line, ClipFile clip, LinePlan plan)
-        {
-            var existing = plan.Existing!;
-            MediaAssetView? asset = null;
+            var existing = plan.Existing;
+            var name = existing?.Name ?? line.Name;
+            MediaAssetView? uploaded = null;
             if (plan.Clip != ClipStep.None)
             {
-                asset = await UploadAsync(entry, existing.Name, clip);
-                if (asset is null)
+                uploaded = await UploadAsync(entry, name, clip!);
+                if (uploaded is null)
                 {
                     return;
                 }
             }
 
-            IReadOnlyList<Guid> demos = plan.Clip switch
+            RegisteredLink? registered = null;
+            if (plan.Link != LinkStep.None)
             {
-                ClipStep.Replace => [.. plan.ReadyDemos.Select(id => id == plan.Replaced!.Id ? asset!.Id : id)],
-                ClipStep.AddFirst => [asset!.Id, .. plan.ReadyDemos],
-                _ => plan.ReadyDemos,
-            };
-            var result = await requests.AsAsync<IExerciseLibraryApplicationService, ExerciseCommandResult>(
-                loader,
-                library => library.UpdateAsync(
-                    existing.Id,
-                    new UpdateExerciseRequest(
-                        existing.Name,
-                        line.Instructions ?? existing.Instructions,
-                        line.Equipment,
-                        line.Movement,
-                        line.Type,
-                        [.. line.Muscles.Select(muscle => new ExerciseMuscleRequest(muscle.Muscle, muscle.Role))],
-                        existing.Tags,
-                        [.. existing.Alternatives.Select(swap => new ExerciseAlternativeRequest(swap.ExerciseId, swap.Note))],
-                        demos,
-                        existing.Version,
-                        line.Type == existing.Classification ? existing.TypeName : null),
-                    cancellationToken));
-            if (result.Status != ExerciseCommandStatus.Success)
-            {
-                if (asset is not null)
+                try
                 {
-                    await DeleteClipAsync(asset.Id, asset.Version);
+                    registered = await RegisterLinkAsync(entry, name, line.Link!, link!);
+                }
+                catch (RunStoppedException)
+                {
+                    await UndoAsync(uploaded, null);
+                    throw;
                 }
 
+                if (registered is null)
+                {
+                    await UndoAsync(uploaded, null);
+                    return;
+                }
+            }
+
+            var demos = Demos(plan, uploaded, registered?.Asset);
+            var muscles = line.Muscles.Select(muscle => new ExerciseMuscleRequest(muscle.Muscle, muscle.Role)).ToList();
+            var result = await requests.AsAsync<IExerciseLibraryApplicationService, ExerciseCommandResult>(
+                loader,
+                library => existing is null
+                    ? library.CreateAsync(
+                        new CreateExerciseRequest(
+                            line.Name,
+                            line.Instructions,
+                            line.Equipment,
+                            line.Movement,
+                            line.Type,
+                            muscles,
+                            [],
+                            [],
+                            demos),
+                        cancellationToken)
+                    : library.UpdateAsync(
+                        existing.Id,
+                        new UpdateExerciseRequest(
+                            existing.Name,
+                            line.Instructions ?? existing.Instructions,
+                            line.Equipment,
+                            line.Movement,
+                            line.Type,
+                            muscles,
+                            existing.Tags,
+                            [.. existing.Alternatives.Select(swap => new ExerciseAlternativeRequest(swap.ExerciseId, swap.Note))],
+                            demos,
+                            existing.Version,
+                            line.Type == existing.Classification ? existing.TypeName : null),
+                        cancellationToken));
+            if (result.Status != ExerciseCommandStatus.Success)
+            {
+                await UndoAsync(uploaded, registered);
                 await RefuseAsync(entry, Reason(result));
+                return;
+            }
+
+            if (registered is not null)
+            {
+                links++;
+            }
+
+            if (existing is null)
+            {
+                added++;
+                await output.WriteLineAsync($"{Label(entry)}: added.");
                 return;
             }
 
             updated++;
             var said = $"{Label(entry)}: updated ({string.Join(", ", plan.Changes)}).";
-            if (plan.Replaced is { } old && !await RetireClipAsync(old))
+            if (plan.Replaced is { } oldClip && !await RetireDemoAsync(oldClip))
             {
                 said += " Its old clip stays in the house's media: another exercise shows it.";
+            }
+
+            if (plan.ReplacedLink is { } oldLink && !await RetireDemoAsync(oldLink))
+            {
+                said += " Its old link stays in the house's media: another exercise shows it.";
             }
 
             await output.WriteLineAsync(said);
         }
 
         /// <summary>
-        /// What the line would do to the house: read in one scope as the house's Coach, the exercise of that name with
-        /// its demos, then checked against every rule the library applies, so a refused line costs no upload.
+        /// The exercise's demos once the line is applied: a new clip in the old one's place or first, then a new link in
+        /// the old one's place, else right after the first uploaded clip, so the pool keeps playing a clip inline
+        /// (MED-018), else first.
         /// </summary>
-        private Task<LinePlan> PlanAsync(ExerciseSheetLine line, ClipFile clip) =>
+        private static List<Guid> Demos(LinePlan plan, MediaAssetView? clip, MediaAssetView? link)
+        {
+            var demos = plan.ReadyDemos.Select(demo => (demo.Id, demo.IsClip)).ToList();
+            switch (plan.Clip)
+            {
+                case ClipStep.Replace:
+                    demos[demos.FindIndex(demo => demo.Id == plan.Replaced!.Id)] = (clip!.Id, true);
+                    break;
+                case ClipStep.AddFirst:
+                    demos.Insert(0, (clip!.Id, true));
+                    break;
+            }
+
+            switch (plan.Link)
+            {
+                case LinkStep.Replace:
+                    demos[demos.FindIndex(demo => demo.Id == plan.ReplacedLink!.Id)] = (link!.Id, false);
+                    break;
+                case LinkStep.AddAfterClip:
+                    demos.Insert(demos.FindIndex(demo => demo.IsClip) + 1, (link!.Id, false));
+                    break;
+            }
+
+            return [.. demos.Select(demo => demo.Id)];
+        }
+
+        /// <summary>
+        /// What the line would do to the house: read in one scope as the house's Coach, the exercise of that name with
+        /// its demos, then checked against every rule the library applies, so a refused line costs no upload and asks
+        /// no provider.
+        /// </summary>
+        private Task<LinePlan> PlanAsync(ExerciseSheetLine line, ClipFile? clip, ExternalVideoLink? link) =>
             requests.AsAsync<IServiceProvider, LinePlan>(loader, async provider =>
             {
                 var dbContext = provider.GetRequiredService<GymDbContext>();
@@ -527,7 +631,15 @@ public static class HouseLibraryCommand
 
                 if (existing is null)
                 {
-                    return new LinePlan(null, [], ClipStep.AddFirst, null, [], null);
+                    return new LinePlan(
+                        null,
+                        [],
+                        clip is null ? ClipStep.None : ClipStep.AddFirst,
+                        null,
+                        link is null ? LinkStep.None : LinkStep.AddAfterClip,
+                        null,
+                        [],
+                        null);
                 }
 
                 var linked = existing.MediaAssetIds.ToList();
@@ -541,7 +653,9 @@ public static class HouseLibraryCommand
                         asset.Title,
                         asset.OriginalFileName,
                         asset.Sha256,
-                        asset.Version))
+                        asset.Version,
+                        asset.ExternalProvider,
+                        asset.ExternalMediaId))
                     .ToDictionaryAsync(asset => asset.Id, cancellationToken);
 
                 // A demo deleted from the library shows nowhere and cannot be saved again, so only ready ones stay.
@@ -552,7 +666,7 @@ public static class HouseLibraryCommand
                 var changes = Changes(line, existing);
                 var clipStep = ClipStep.None;
                 LinkedDemo? replaced = null;
-                if (!ready.Any(demo => demo.Source == MediaSource.Upload && demo.Sha256 == clip.Sha256))
+                if (clip is not null && !ready.Any(demo => demo.Source == MediaSource.Upload && demo.Sha256 == clip.Sha256))
                 {
                     replaced = ready.FirstOrDefault(demo =>
                         demo.Source == MediaSource.Upload &&
@@ -576,6 +690,37 @@ public static class HouseLibraryCommand
                     }
                 }
 
+                // A link the exercise already shows is left, no provider asked; else the loader's own link is replaced in
+                // its place; else it is added after the first clip. A link the house's staff added is never touched.
+                var linkStep = LinkStep.None;
+                LinkedDemo? replacedLink = null;
+                if (link is not null && !ready.Any(demo =>
+                        demo.Source == MediaSource.ExternalEmbed &&
+                        demo.ExternalProvider == link.Provider &&
+                        string.Equals(demo.ExternalMediaId, link.Id, StringComparison.Ordinal)))
+                {
+                    replacedLink = ready.FirstOrDefault(demo =>
+                        demo.Source == MediaSource.ExternalEmbed &&
+                        string.Equals(demo.Title, LinkTitle(existing.Name), StringComparison.OrdinalIgnoreCase));
+                    var held = ready.Count + (clipStep == ClipStep.AddFirst ? 1 : 0);
+                    if (replacedLink is not null)
+                    {
+                        linkStep = LinkStep.Replace;
+                        changes.Add("link replaced");
+                    }
+                    else if (held >= MostDemos)
+                    {
+                        return Refusal(held == ready.Count
+                            ? $"The house's {existing.Name} has {MostDemos} demos already, the most an exercise holds. Take one away to add the library's link."
+                            : $"The house's {existing.Name} has {Count(ready.Count)} demos already: the library's clip and link would make {Count(held + 1)}, more than the {MostDemos} an exercise holds. Take one away to add both.");
+                    }
+                    else
+                    {
+                        linkStep = LinkStep.AddAfterClip;
+                        changes.Add("link added");
+                    }
+                }
+
                 var archivedSwaps = existing.Alternatives.Where(swap => swap.IsArchived).Select(swap => swap.ExerciseName).ToList();
                 if (changes.Count > 0 && archivedSwaps.Count > 0)
                 {
@@ -584,10 +729,11 @@ public static class HouseLibraryCommand
                         : $"The house's {existing.Name} has swaps that are archived, {string.Join(", ", archivedSwaps)}, which the library will not save. Take them off or restore them in the house's library, then run the sheet again.");
                 }
 
-                return new LinePlan(existing, changes, clipStep, replaced, [.. ready.Select(demo => demo.Id)], null);
+                return new LinePlan(existing, changes, clipStep, replaced, linkStep, replacedLink, ready, null);
             });
 
-        private static LinePlan Refusal(string reason) => new(null, [], ClipStep.None, null, [], reason);
+        private static LinePlan Refusal(string reason) =>
+            new(null, [], ClipStep.None, null, LinkStep.None, null, [], reason);
 
         /// <summary>
         /// The library's own checks of the exercise the line would leave, run in memory (the name's length, the
@@ -757,17 +903,76 @@ public static class HouseLibraryCommand
             }
         }
 
-        /// <summary>Deletes, as the library does, a clip the loader uploaded for a line the library then refused.</summary>
-        private async Task DeleteClipAsync(Guid assetId, uint version) =>
+        /// <summary>
+        /// Adds a link as the staff's exercise sheet does (MED-015), titled as the library's: a video the house already
+        /// holds is handed back under its first title, and a removed one brought back. A refusal of the link refuses the
+        /// line; nobody to load as stops the run, as for an upload.
+        /// </summary>
+        private async Task<RegisteredLink?> RegisterLinkAsync(
+            ExerciseSheetEntry entry,
+            string name,
+            string address,
+            ExternalVideoLink link)
+        {
+            var wasReady = await requests.AsAsync<GymDbContext, bool>(
+                loader,
+                dbContext => dbContext.MediaAssets.AsNoTracking().AnyAsync(
+                    asset =>
+                        asset.ExternalProvider == link.Provider &&
+                        asset.ExternalMediaId == link.Id &&
+                        asset.Status == MediaAssetStatus.Ready,
+                    cancellationToken));
+            var result = await requests.AsAsync<IMediaApplicationService, MediaCommandResult>(
+                loader,
+                media => media.RegisterExternalAsync(
+                    new RegisterExternalMediaRequest(LinkTitle(name), link.Provider, link.Id),
+                    cancellationToken));
+            switch (result.Status)
+            {
+                case MediaCommandStatus.Success when result.Asset is { } asset:
+                    return new RegisteredLink(asset, wasReady);
+                case MediaCommandStatus.NotFound:
+                    throw new RunStoppedException(
+                        "The link found nobody to load the library as.",
+                        "the house has an active coach or owner");
+                default:
+                    await RefuseAsync(
+                        entry,
+                        result.Errors?.Values.SelectMany(errors => errors).FirstOrDefault() ??
+                        result.Message ??
+                        $"The link {address} changed in the house's media while it was being added. Run the sheet again.");
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// Takes back what a refused line put in the house's media: its uploaded clip, and its link unless the house held
+        /// that video ready before (MED-015 handed it back, so it stays as it was).
+        /// </summary>
+        private async Task UndoAsync(MediaAssetView? clip, RegisteredLink? link)
+        {
+            if (clip is not null)
+            {
+                await DeleteDemoAsync(clip.Id, clip.Version);
+            }
+
+            if (link is { WasReady: false, Asset: var added })
+            {
+                await DeleteDemoAsync(added.Id, added.Version);
+            }
+        }
+
+        /// <summary>Deletes a demo as the library does: a clip's bytes are kept for the retention window, a link is never purged.</summary>
+        private async Task DeleteDemoAsync(Guid assetId, uint version) =>
             await requests.AsAsync<IMediaApplicationService, MediaCommandResult>(
                 loader,
                 media => media.DeleteAsync(assetId, new DeleteMediaRequest(version), cancellationToken));
 
         /// <summary>
-        /// Deletes a replaced clip as the library deletes one (MED-007: a program that holds it keeps it), unless another
-        /// exercise still shows it. True once it is gone from the house's demos.
+        /// Deletes a replaced clip or link as the library deletes one (MED-007: a program that holds it keeps it; MED-015:
+        /// a link is never purged), unless another exercise still shows it. True once it is gone from the house's demos.
         /// </summary>
-        private async Task<bool> RetireClipAsync(LinkedDemo old)
+        private async Task<bool> RetireDemoAsync(LinkedDemo old)
         {
             var shownElsewhere = await requests.AsAsync<GymDbContext, bool>(
                 loader,

@@ -50,6 +50,41 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static readonly string[] N9b6LoadedNames = ["Back Squat", "Box Squat", "Cable row", "Dip", "Good Morning"];
 
+    private const string CX10aLinkHeader = "name,type,equipment,movement,muscles,instructions,link";
+
+    private const string CX10aBothHeader = "name,type,equipment,movement,muscles,instructions,clip,link";
+
+    private static readonly string[] CX10aLinksLoaded =
+    [
+        "Dead bug | Mobility | None | Rotation | Abdominals Primary | no instructions | in use | YouTube Cx10aDead01 Ready",
+        "Goblet squat | Strength | Kettlebell | Squat | Quadriceps Primary, Glutes Secondary | no instructions | in use | YouTube Cx10aGob001 Ready",
+        "Hip hinge | Strength | None | Hinge | Hamstrings Primary | no instructions | in use | Vimeo 76979871 Ready",
+    ];
+
+    private static readonly string[] CX10aLinkTitles =
+        ["Dead bug (library link)", "Goblet squat (library link)", "Hip hinge (library link)"];
+
+    private static readonly string[] CX10aReplaceFirst =
+    [
+        "Back Squat | Strength | Barbell | Squat | Quadriceps Primary | no instructions | in use | back-squat.mp4 Ready, YouTube Cx10aSqt001 Ready, YouTube Cx10aStaff1 Ready",
+        "Box Squat | Strength | Barbell | Squat | Quadriceps Primary | no instructions | in use | YouTube Cx10aShare1 Ready",
+        "Front Squat | Strength | Barbell | Squat | Quadriceps Primary | no instructions | in use | YouTube Cx10aShare1 Ready",
+    ];
+
+    private static readonly string[] CX10aReplaceSecond =
+    [
+        "Back Squat | Strength | Barbell | Squat | Quadriceps Primary | no instructions | in use | back-squat.mp4 Ready, YouTube Cx10aSqt002 Ready, YouTube Cx10aStaff1 Ready",
+        "Box Squat | Strength | Barbell | Squat | Quadriceps Primary | no instructions | in use | YouTube Cx10aShare1 Ready",
+        "Front Squat | Strength | Barbell | Squat | Quadriceps Primary | no instructions | in use | YouTube Cx10aFrt001 Ready",
+    ];
+
+    private static readonly string[] CX10aBothLoaded =
+    [
+        "Cable row | Strength | Cable | HorizontalPull | Back Primary | no instructions | in use | row.mp4 Ready, YouTube Cx10aRow001 Ready",
+        "Lunge | Strength | Dumbbell | Squat | Quadriceps Primary | no instructions | in use | lunge.mp4 Ready, YouTube Cx10aLng001 Ready, YouTube Cx10aLunge1 Ready",
+        "Plank | Strength | Bodyweight | Isolation | Abdominals Primary | no instructions | in use | plank-ours.mp4 Ready, YouTube Cx10aPlk001 Ready",
+    ];
+
     [TestMethod]
     public async Task N9b6TheLoaderFillsTheHousesPoolAndTheSameSheetAgainChangesNothing()
     {
@@ -533,6 +568,364 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.HasCount(2, await N9b6LibraryAsync(house.TenantId));
     }
 
+    [TestMethod]
+    public async Task CX10aASheetOfLinksLoadsWhereUploadsAreOffAndTheSameSheetAgainAsksNoProvider()
+    {
+        var fake = oEmbed ?? throw new InvalidOperationException("The video title fake is not running.");
+        fake.Titles["Cx10aGob001"] = "Goblet Squat, Explained";
+        fake.Titles["Cx10aDead01"] = "Dead Bug";
+        fake.Titles["76979871"] = "The Hip Hinge";
+        using var house = await N9a1OpenHouseAsync("cx10a-links", withCoach: true, withExercise: false);
+        var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
+        var folder = N9b6Folder();
+        var sheet = CX10aSheet(
+            folder,
+            CX10aLinkHeader,
+            "Goblet squat,Strength,Kettlebell,Squat,Quadriceps; Glutes,,https://www.youtube.com/watch?v=Cx10aGob001&t=4",
+            "Hip hinge,Strength,None,Hinge,Hamstrings,,vimeo.com/76979871",
+            "Dead bug,Mobility and flexibility,No equipment,Rotation,Abdominals,,youtu.be/Cx10aDead01");
+
+        // Uploads are off (no scanner): a sheet that names no clip needs none, so it neither checks nor says storage.
+        RequiredScannerSwitch.IsAvailable = false;
+        (int Code, string Said) dry;
+        (int Code, string Said) run;
+        try
+        {
+            // The dry run checks every link and registers nothing, so no provider is asked.
+            dry = await N9b6RunAsync(slug, sheet, HouseLibraryCommand.DryRunFlag);
+            Assert.IsEmpty(fake.Asked);
+            Assert.IsEmpty(await N9b6AssetsAsync(house.TenantId));
+            run = await N9b6RunAsync(slug, sheet);
+        }
+        finally
+        {
+            RequiredScannerSwitch.IsAvailable = true;
+        }
+
+        Assert.AreEqual(0, dry.Code, dry.Said);
+        Assert.AreEqual(
+            string.Join(
+                Environment.NewLine,
+                $"Dry run: checking exercises.csv against {house.Name} ({slug}). Nothing is written.",
+                "Line 2, Goblet squat: would be added.",
+                "Line 3, Hip hinge: would be added.",
+                "Line 4, Dead bug: would be added.",
+                "Lines: 3",
+                "Would be added: 3",
+                "Would be updated: 0",
+                "Unchanged: 0",
+                "Refused: 0",
+                "Clips to upload: 0, 0 bytes",
+                "Links to add: 3"),
+            dry.Said);
+        Assert.AreEqual(0, run.Code, run.Said);
+        Assert.AreEqual(
+            string.Join(
+                Environment.NewLine,
+                $"Loading exercises.csv into {house.Name} ({slug}).",
+                "Line 2, Goblet squat: added.",
+                "Line 3, Hip hinge: added.",
+                "Line 4, Dead bug: added.",
+                "Lines: 3",
+                "Added: 3",
+                "Updated: 0",
+                "Unchanged: 0",
+                "Refused: 0",
+                "Clips uploaded: 0, 0 bytes",
+                "Links added: 3"),
+            run.Said);
+        CollectionAssert.AreEqual(CX10aLinksLoaded, await N9b6LibraryAsync(house.TenantId));
+
+        // Each link added as the house's Coach through the link route, titled as the library's, its provider asked once.
+        var assets = await N9b6AssetsAsync(house.TenantId);
+        CollectionAssert.AreEquivalent(
+            CX10aLinkTitles,
+            assets.Select(asset => asset.Title).ToArray());
+        Assert.IsTrue(assets.All(asset => asset.OwnerUserId == house.CoachUserId!.Value));
+        Assert.AreEqual(0, await N9b5UploadsAsync(house.TenantId));
+        Assert.HasCount(3, fake.Asked);
+
+        // A trainee of the house finds each in the pool with its link, which opens on its provider's page.
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx10a-links-trainee@example.test");
+        var pool = await N9b1PPageAsync(trainee.Client, string.Empty);
+        Assert.AreEqual("Dead bug | Goblet squat | Hip hinge", N9b1PNames(pool));
+        Assert.IsTrue(pool.Items.All(item => item.Demos.Length == 1 && item.Demos[0].Kind == "VideoLink"));
+        var goblet = pool.Items.Single(item => item.Name == "Goblet squat");
+        var grant = await N9b1PGrantAsync(trainee.Client, goblet.Demos[0].MediaAssetId);
+        Assert.AreEqual(
+            ("ExternalEmbed", "YouTube", "https://www.youtube.com/watch?v=Cx10aGob001"),
+            (grant.Source, grant.ExternalProvider, grant.WatchUrl));
+
+        // The same sheet again changes nothing and asks no provider.
+        var again = await N9b6RunAsync(slug, sheet);
+        Assert.AreEqual(0, again.Code, again.Said);
+        Assert.AreEqual(
+            string.Join(
+                Environment.NewLine,
+                $"Loading exercises.csv into {house.Name} ({slug}).",
+                "Line 2, Goblet squat: unchanged.",
+                "Line 3, Hip hinge: unchanged.",
+                "Line 4, Dead bug: unchanged.",
+                "Lines: 3",
+                "Added: 0",
+                "Updated: 0",
+                "Unchanged: 3",
+                "Refused: 0",
+                "Clips uploaded: 0, 0 bytes",
+                "Links added: 0"),
+            again.Said);
+        CollectionAssert.AreEqual(CX10aLinksLoaded, await N9b6LibraryAsync(house.TenantId));
+        Assert.HasCount(3, fake.Asked);
+    }
+
+    [TestMethod]
+    public async Task CX10aAChangedLinkReplacesTheLoadersOwnInItsPlaceAndTheStaffsDemosAndASharedLinkStay()
+    {
+        var fake = oEmbed ?? throw new InvalidOperationException("The video title fake is not running.");
+        foreach (var id in new[] { "Cx10aStaff1", "Cx10aSqt001", "Cx10aSqt002", "Cx10aShare1", "Cx10aFrt001" })
+        {
+            fake.Titles[id] = $"Video {id}";
+        }
+
+        using var house = await N9a1OpenHouseAsync("cx10a-replace", signUpsPerWeek: null, minimumAge: null, withExercise: false);
+        var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
+
+        // The house's staff made Back Squat with a clip and a link of their own.
+        var staffClip = await N9b6StaffClipAsync(house.Owner, "back-squat.mp4", 7);
+        var staffLink = await R51bAddLinkOkAsync(house.Owner, "Cx10aStaff1", "Our squat");
+        await N9b1PExerciseAsync(house.Owner, N9b1PBody(
+            "Back Squat", "Strength", "Barbell", "Squat", [("Quadriceps", "Primary")], null, [],
+            mediaAssetIds: [staffClip, staffLink.Id]));
+
+        // The library's link goes right after the staff's clip; two exercises that name one video share its one asset.
+        var folder = N9b6Folder();
+        var sheet = CX10aSheet(
+            folder,
+            CX10aLinkHeader,
+            "Back Squat,Strength,Barbell,Squat,Quadriceps,,youtu.be/Cx10aSqt001",
+            "Front Squat,Strength,Barbell,Squat,Quadriceps,,youtu.be/Cx10aShare1",
+            "Box Squat,Strength,Barbell,Squat,Quadriceps,,https://www.youtube.com/shorts/Cx10aShare1");
+        var first = await N9b6RunAsync(slug, sheet);
+        Assert.AreEqual(0, first.Code, first.Said);
+        StringAssert.Contains(first.Said, "Line 2, Back Squat: updated (link added).");
+        StringAssert.Contains(first.Said, "Line 3, Front Squat: added.");
+        StringAssert.Contains(first.Said, "Line 4, Box Squat: added.");
+        StringAssert.EndsWith(first.Said, "Clips uploaded: 0, 0 bytes" + Environment.NewLine + "Links added: 3");
+        Assert.IsFalse(first.Said.Contains("The house stores", StringComparison.Ordinal), first.Said);
+        CollectionAssert.AreEqual(CX10aReplaceFirst, await N9b6LibraryAsync(house.TenantId));
+        var shared = (await N9b6AssetsAsync(house.TenantId)).Single(asset => asset.ExternalMediaId == "Cx10aShare1");
+        Assert.AreEqual("Front Squat (library link)", shared.Title, "MED-015 keeps the first title.");
+        Assert.HasCount(3, fake.Asked, "The staff's link, then two new videos: the shared one is asked once.");
+
+        // New links for two of them: the dry run says so, registers nothing and asks no provider.
+        CX10aSheet(
+            folder,
+            CX10aLinkHeader,
+            "Back Squat,Strength,Barbell,Squat,Quadriceps,,youtu.be/Cx10aSqt002",
+            "Front Squat,Strength,Barbell,Squat,Quadriceps,,youtu.be/Cx10aFrt001",
+            "Box Squat,Strength,Barbell,Squat,Quadriceps,,https://www.youtube.com/shorts/Cx10aShare1");
+        var assetsBefore = (await N9b6AssetsAsync(house.TenantId)).Select(asset => asset.ToString()).ToArray();
+        var dry = await N9b6RunAsync(slug, sheet, HouseLibraryCommand.DryRunFlag);
+        Assert.AreEqual(0, dry.Code, dry.Said);
+        Assert.AreEqual(
+            string.Join(
+                Environment.NewLine,
+                $"Dry run: checking exercises.csv against {house.Name} ({slug}). Nothing is written.",
+                "Line 2, Back Squat: would be updated (link replaced).",
+                "Line 3, Front Squat: would be updated (link replaced).",
+                "Line 4, Box Squat: unchanged.",
+                "Lines: 3",
+                "Would be added: 0",
+                "Would be updated: 2",
+                "Unchanged: 1",
+                "Refused: 0",
+                "Clips to upload: 0, 0 bytes",
+                "Links to add: 2"),
+            dry.Said);
+        CollectionAssert.AreEqual(CX10aReplaceFirst, await N9b6LibraryAsync(house.TenantId));
+        CollectionAssert.AreEqual(assetsBefore, (await N9b6AssetsAsync(house.TenantId)).Select(asset => asset.ToString()).ToArray());
+        Assert.HasCount(3, fake.Asked);
+
+        // The run replaces each of the loader's own links in its place and deletes the old one, unless another exercise
+        // still shows it; the staff's clip and link stay.
+        var second = await N9b6RunAsync(slug, sheet);
+        Assert.AreEqual(0, second.Code, second.Said);
+        StringAssert.Contains(second.Said, "Line 2, Back Squat: updated (link replaced).");
+        StringAssert.Contains(
+            second.Said,
+            "Line 3, Front Squat: updated (link replaced). Its old link stays in the house's media: another exercise shows it.");
+        StringAssert.Contains(second.Said, "Line 4, Box Squat: unchanged.");
+        StringAssert.EndsWith(second.Said, "Links added: 2");
+        CollectionAssert.AreEqual(CX10aReplaceSecond, await N9b6LibraryAsync(house.TenantId));
+        var assets = await N9b6AssetsAsync(house.TenantId);
+        Assert.AreEqual(
+            "Cx10aFrt001 Ready, Cx10aShare1 Ready, Cx10aSqt001 Tombstoned, Cx10aSqt002 Ready, Cx10aStaff1 Ready",
+            string.Join(", ", assets
+                .Where(asset => asset.ExternalMediaId is not null)
+                .OrderBy(asset => asset.ExternalMediaId, StringComparer.Ordinal)
+                .Select(asset => $"{asset.ExternalMediaId} {asset.Status}")));
+        Assert.AreEqual("Ready", assets.Single(asset => asset.Id == staffClip).Status, "The staff's clip is never the loader's.");
+        Assert.HasCount(5, fake.Asked);
+    }
+
+    [TestMethod]
+    public async Task CX10aALinePutsItsClipFirstAndItsLinkNextAndAnAddressItCannotReadRefusesItsLineAlone()
+    {
+        var fake = oEmbed ?? throw new InvalidOperationException("The video title fake is not running.");
+        using var house = await N9a1OpenHouseAsync("cx10a-both", signUpsPerWeek: null, minimumAge: null, withExercise: false);
+        var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
+
+        // The staff's Plank shows a clip of theirs, and their Lunge a link of theirs.
+        var plankClip = await N9b6StaffClipAsync(house.Owner, "plank-ours.mp4", 3);
+        await N9b1PExerciseAsync(house.Owner, N9b1PBody(
+            "Plank", "Strength", "Bodyweight", "Isolation", [("Abdominals", "Primary")], null, [], mediaAssetIds: [plankClip]));
+        var lungeLink = await R51bAddLinkOkAsync(house.Owner, "Cx10aLunge1", "Our lunge");
+        await N9b1PExerciseAsync(house.Owner, N9b1PBody(
+            "Lunge", "Strength", "Dumbbell", "Squat", [("Quadriceps", "Primary")], null, [], mediaAssetIds: [lungeLink.Id]));
+
+        var folder = N9b6Folder();
+        N9b6Mp4(folder, "row.mp4", 1);
+        N9b6Mp4(folder, "lunge.mp4", 2);
+        N9b6Mp4(folder, "dip.mp4", 4);
+        var sheet = CX10aSheet(
+            folder,
+            CX10aBothHeader,
+            "Cable row,Strength,Cable,Horizontal pull,Back,,row.mp4,youtu.be/Cx10aRow001",
+            "Plank,Strength,Bodyweight,Isolation,Abdominals,,,youtu.be/Cx10aPlk001",
+            "Lunge,Strength,Dumbbell,Squat,Quadriceps,,lunge.mp4,youtu.be/Cx10aLng001",
+            "Dip,Strength,Bodyweight,Vertical push,Triceps,,dip.mp4,https://example.com/watch?v=Cx10aDip001",
+            "Hollow hold,Strength,Bodyweight,Isolation,Abdominals,,,");
+        var asked = fake.Asked.Count;
+        var run = await N9b6RunAsync(slug, sheet);
+        Assert.AreEqual(1, run.Code, run.Said);
+        Assert.AreEqual(
+            string.Join(
+                Environment.NewLine,
+                $"Loading exercises.csv into {house.Name} ({slug}).",
+                "The house stores 64 bytes of its 200.0 MB allowance.",
+                "Line 2, Cable row: added.",
+                "Line 3, Plank: updated (link added).",
+                "Line 4, Lunge: updated (clip added first, link added).",
+                "Line 5, Dip: refused. The link https://example.com/watch?v=Cx10aDip001 is not a YouTube or Vimeo video's address.",
+                "Line 6, Hollow hold: refused. It names no clip or link.",
+                "Lines: 5",
+                "Added: 1",
+                "Updated: 2",
+                "Unchanged: 0",
+                "Refused: 2",
+                "Clips uploaded: 2, 128 bytes",
+                "Links added: 3"),
+            run.Said);
+        CollectionAssert.AreEqual(CX10aBothLoaded, await N9b6LibraryAsync(house.TenantId));
+        Assert.AreEqual(3, await N9b5UploadsAsync(house.TenantId), "The staff's clip and two of the library's: the refused line uploads nothing.");
+        Assert.HasCount(asked + 3, fake.Asked);
+
+        // The dry run refuses the same lines for the same reasons, and uploads and asks nothing.
+        var dry = await N9b6RunAsync(slug, sheet, HouseLibraryCommand.DryRunFlag);
+        Assert.AreEqual(1, dry.Code, dry.Said);
+        CollectionAssert.AreEqual(
+            run.Said.Split(Environment.NewLine).Where(line => line.Contains(": refused. ", StringComparison.Ordinal)).ToArray(),
+            dry.Said.Split(Environment.NewLine).Where(line => line.Contains(": refused. ", StringComparison.Ordinal)).ToArray());
+        StringAssert.Contains(dry.Said, "Unchanged: 3");
+        StringAssert.Contains(dry.Said, "Links to add: 0");
+        Assert.AreEqual(3, await N9b5UploadsAsync(house.TenantId));
+        Assert.HasCount(asked + 3, fake.Asked);
+    }
+
+    [TestMethod]
+    public async Task CX10aAnExerciseHoldsTenDemosAtMostAndALinkPastThemIsRefused()
+    {
+        var fake = oEmbed ?? throw new InvalidOperationException("The video title fake is not running.");
+        using var house = await N9a1OpenHouseAsync("cx10a-ten", signUpsPerWeek: null, minimumAge: null, withExercise: false);
+        var slug = await N9a1SlugAsync(house.Owner, house.TenantId);
+
+        // The staff's Cable row shows ten links of theirs, and their Dip nine.
+        var ten = new List<Guid>();
+        var nine = new List<Guid>();
+        for (var index = 1; index <= 10; index++)
+        {
+            ten.Add((await R51bAddLinkOkAsync(house.Owner, $"Cx10aTen{index:000}", $"Row {index}")).Id);
+            if (index < 10)
+            {
+                nine.Add((await R51bAddLinkOkAsync(house.Owner, $"Cx10aNin{index:000}", $"Dip {index}")).Id);
+            }
+        }
+
+        await N9b1PExerciseAsync(house.Owner, N9b1PBody(
+            "Cable row", "Strength", "Cable", "HorizontalPull", [("Back", "Primary")], null, [], mediaAssetIds: [.. ten]));
+        await N9b1PExerciseAsync(house.Owner, N9b1PBody(
+            "Dip", "Strength", "Bodyweight", "VerticalPush", [("Triceps", "Primary")], null, [], mediaAssetIds: [.. nine]));
+        var library = await N9b6LibraryAsync(house.TenantId);
+
+        var folder = N9b6Folder();
+        N9b6Mp4(folder, "dip.mp4", 4);
+        var sheet = CX10aSheet(
+            folder,
+            CX10aBothHeader,
+            "Cable row,Strength,Cable,Horizontal pull,Back,,,youtu.be/Cx10aRow001",
+            "Dip,Strength,Bodyweight,Vertical push,Triceps,,dip.mp4,youtu.be/Cx10aDip001");
+        var asked = fake.Asked.Count;
+        foreach (var said in new[] { await N9b6RunAsync(slug, sheet, HouseLibraryCommand.DryRunFlag), await N9b6RunAsync(slug, sheet) })
+        {
+            Assert.AreEqual(1, said.Code, said.Said);
+            StringAssert.Contains(
+                said.Said,
+                "Line 2, Cable row: refused. The house's Cable row has 10 demos already, the most an exercise holds. Take one away to add the library's link.");
+            StringAssert.Contains(
+                said.Said,
+                "Line 3, Dip: refused. The house's Dip has 9 demos already: the library's clip and link would make 11, more than the 10 an exercise holds. Take one away to add both.");
+        }
+
+        CollectionAssert.AreEqual(library, await N9b6LibraryAsync(house.TenantId));
+        Assert.AreEqual(0, await N9b5UploadsAsync(house.TenantId));
+        Assert.HasCount(asked, fake.Asked, "A refused line asks no provider.");
+    }
+
+    [TestMethod]
+    public async Task CX10aASheetWithAClipStillNeedsUploadsAndOnlyTheActiveHouseTakesLinks()
+    {
+        using var coach = CreateClient();
+        var coachSpace = await RegisterCoachAsync(coach, "cx10a-alone-coach@example.test", "Karim Saleh", "CX10a Alone Coaching");
+        var coachSlug = await N9a1SlugAsync(coach, coachSpace);
+        using var house = await N9a1OpenHouseAsync("cx10a-alone", signUpsPerWeek: null, minimumAge: null, withExercise: false);
+        var houseSlug = await N9a1SlugAsync(house.Owner, house.TenantId);
+        var folder = N9b6Folder();
+        N9b6Mp4(folder, "row.mp4", 1);
+        var links = CX10aSheet(folder, CX10aLinkHeader, "Cable row,Strength,Cable,Horizontal pull,Back,,youtu.be/Cx10aRow001");
+
+        // A coach's space is refused as for a sheet of clips, and holds nothing.
+        Assert.AreEqual(
+            (2, $"CX10a Alone Coaching ({coachSlug}) is not the house. The library loads into the house alone: {house.Name} ({houseSlug})."),
+            await N9b6RunAsync(coachSlug, links));
+        Assert.IsEmpty(await N9b6LibraryAsync(coachSpace));
+        Assert.IsEmpty(await N9b6AssetsAsync(coachSpace));
+
+        // Where uploads are off, a sheet whose line names a clip stops before line one, as before CX10a, links and all.
+        var both = Path.Combine(folder, "both.csv");
+        File.WriteAllText(
+            both,
+            $"{CX10aBothHeader}\r\nDip,Strength,Bodyweight,Vertical push,Triceps,,row.mp4,youtu.be/Cx10aDip001\r\n",
+            new UTF8Encoding(false));
+        RequiredScannerSwitch.IsAvailable = false;
+        var stopped = await N9b6RunAsync(houseSlug, both);
+        RequiredScannerSwitch.IsAvailable = true;
+        Assert.AreEqual(
+            (2, string.Join(
+                Environment.NewLine,
+                $"Loading both.csv into {house.Name} ({houseSlug}).",
+                "Media uploads are not available on this deployment (storage or scanner), so nothing was loaded.")),
+            stopped);
+        Assert.IsEmpty(await N9b6LibraryAsync(house.TenantId));
+        Assert.IsEmpty(await N9b6AssetsAsync(house.TenantId));
+
+        // A house that is not active has its pool closed, and takes no link.
+        await Phase6ExecuteAsync("""UPDATE tenancy."Tenants" SET "IsActive" = false WHERE "Id" = @id""", ("id", house.TenantId));
+        Assert.AreEqual(
+            (2, $"{house.Name} ({houseSlug}) is the house but is not active, so its pool is closed. Nothing was loaded."),
+            await N9b6RunAsync(houseSlug, links));
+        Assert.IsEmpty(await N9b6AssetsAsync(house.TenantId));
+    }
+
     private async Task<(int Code, string Said)> N9b6RunAsync(params string[] words)
     {
         var output = new StringWriter();
@@ -568,16 +961,19 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     /// <summary>Writes the folder's sheet, exercises.csv, its first line naming the columns.</summary>
-    private static string N9b6Sheet(string folder, params string[] lines)
+    private static string N9b6Sheet(string folder, params string[] lines) => CX10aSheet(folder, N9b6Header, lines);
+
+    /// <summary>Writes the folder's sheet, exercises.csv, under a first line of the test's own (CX10a).</summary>
+    private static string CX10aSheet(string folder, string header, params string[] lines)
     {
         var path = Path.Combine(folder, "exercises.csv");
-        File.WriteAllText(path, string.Join("\r\n", [N9b6Header, .. lines]) + "\r\n", new UTF8Encoding(false));
+        File.WriteAllText(path, string.Join("\r\n", [header, .. lines]) + "\r\n", new UTF8Encoding(false));
         return path;
     }
 
     /// <summary>
     /// A workspace's library, one line an exercise: name, type, equipment, movement, muscles, instructions, whether it
-    /// is in use and its demos in order, each by its file name and status.
+    /// is in use and its demos in order, each by its file name, or a link by its provider and video (CX10a), and status.
     /// </summary>
     private async Task<string[]> N9b6LibraryAsync(Guid tenantId)
     {
@@ -606,7 +1002,7 @@ public sealed partial class Phase3TrainingWorkflowTests
                 string.Join(", ", exercise.Media
                     .OrderBy(link => link.DisplayOrder)
                     .Select(link => assets.Single(asset => asset.Id == link.MediaAssetId))
-                    .Select(asset => $"{asset.OriginalFileName} {asset.Status}")))),
+                    .Select(asset => $"{asset.OriginalFileName ?? $"{asset.ExternalProvider} {asset.ExternalMediaId}"} {asset.Status}")))),
         ];
     }
 
@@ -634,7 +1030,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         return await dbContext.MediaAssets.IgnoreQueryFilters().AsNoTracking()
             .Where(asset => asset.TenantId == tenantId)
             .OrderBy(asset => asset.Id)
-            .Select(asset => new N9b6Asset(asset.Id, asset.Title, asset.OriginalFileName, asset.Status.ToString(), asset.OwnerUserId))
+            .Select(asset => new N9b6Asset(
+                asset.Id,
+                asset.Title,
+                asset.OriginalFileName,
+                asset.Status.ToString(),
+                asset.OwnerUserId,
+                asset.ExternalProvider.ToString(),
+                asset.ExternalMediaId))
             .ToArrayAsync();
     }
 
@@ -650,5 +1053,12 @@ public sealed partial class Phase3TrainingWorkflowTests
         return Directory.Exists(root) ? Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Count() : 0;
     }
 
-    private sealed record N9b6Asset(Guid Id, string Title, string? OriginalFileName, string Status, Guid OwnerUserId);
+    private sealed record N9b6Asset(
+        Guid Id,
+        string Title,
+        string? OriginalFileName,
+        string Status,
+        Guid OwnerUserId,
+        string? ExternalProvider = null,
+        string? ExternalMediaId = null);
 }

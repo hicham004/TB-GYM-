@@ -8,10 +8,11 @@ namespace TB.Gym.Modules.ExerciseLibrary;
 /// library is bought yet; a bought library's file list is fitted to it the day its files are in hand.
 /// </summary>
 /// <remarks>
-/// A CSV file in UTF-8 (a byte-order mark is allowed). Its first line names the seven columns, in any order and any
-/// case: <c>name</c>, <c>type</c>, <c>equipment</c>, <c>movement</c>, <c>muscles</c>, <c>instructions</c> and
-/// <c>clip</c>; a column with an empty heading is ignored. Every other line is one exercise. Cells are separated by
-/// commas; a cell holding a comma, a quote or a line break is put in double quotes, with a quote inside written twice.
+/// A CSV file in UTF-8 (a byte-order mark is allowed). Its first line names the columns, in any order and any case:
+/// <c>name</c>, <c>type</c>, <c>equipment</c>, <c>movement</c>, <c>muscles</c>, <c>instructions</c>, and <c>clip</c>,
+/// <c>link</c> or both (the trainee fix plan's CX10a); a column with an empty heading is ignored. Every other line is one
+/// exercise, which names a clip, a link or both. Cells are separated by commas; a cell holding a comma, a quote or a line
+/// break is put in double quotes, with a quote inside written twice.
 /// <list type="bullet">
 /// <item><c>name</c>: the exercise's name, up to 160 characters. It matches the house's exercise of the same name, in
 /// any case; two lines may not name the same exercise.</item>
@@ -23,6 +24,8 @@ namespace TB.Gym.Modules.ExerciseLibrary;
 /// instructions as they are.</item>
 /// <item><c>clip</c>: the clip's file, an MP4 or WebM, named from the sheet's own folder (a sub-folder may be
 /// named, never a folder outside it).</item>
+/// <item><c>link</c>: a YouTube or Vimeo video's address as staff paste one, kept here as text: this module cannot
+/// reach the Media module's types, so the loader reads the address (<c>ExternalVideoLink</c>).</item>
 /// </list>
 /// </remarks>
 public static class ExerciseSheet
@@ -34,13 +37,17 @@ public static class ExerciseSheet
     public const string MusclesColumn = "muscles";
     public const string InstructionsColumn = "instructions";
     public const string ClipColumn = "clip";
+    public const string LinkColumn = "link";
 
-    /// <summary>The seven columns, in the order the loader's words name them.</summary>
-    public static IReadOnlyList<string> Columns { get; } =
-        [NameColumn, TypeColumn, EquipmentColumn, MovementColumn, MusclesColumn, InstructionsColumn, ClipColumn];
+    /// <summary>The six columns every sheet names, in the order the loader's words name them.</summary>
+    public static IReadOnlyList<string> WordColumns { get; } =
+        [NameColumn, TypeColumn, EquipmentColumn, MovementColumn, MusclesColumn, InstructionsColumn];
 
-    /// <summary>The columns as one sentence's list: "name, type, … and clip".</summary>
-    public static string ColumnList => $"{string.Join(", ", Columns.Take(Columns.Count - 1))} and {Columns[^1]}";
+    /// <summary>Every column a sheet may name: the six, then the clip and the link, one of which at least.</summary>
+    public static IReadOnlyList<string> Columns { get; } = [.. WordColumns, ClipColumn, LinkColumn];
+
+    /// <summary>The columns as one sentence's list: "name, type, …, instructions, and clip, link or both".</summary>
+    public static string ColumnList => $"{string.Join(", ", WordColumns)}, and {ClipColumn}, {LinkColumn} or both";
 
     /// <summary>
     /// Reads a whole sheet: either a refusal of the whole sheet (its first line, or a quote never closed), or one
@@ -76,8 +83,12 @@ public static class ExerciseSheet
 
         var entries = new List<ExerciseSheetEntry>();
         var named = new Dictionary<string, int>(StringComparer.Ordinal);
+        var namesClip = false;
         foreach (var row in rows.Skip(1))
         {
+            namesClip |= columns.TryGetValue(ClipColumn, out var clipIndex) &&
+                         clipIndex < row.Cells.Count &&
+                         row.Cells[clipIndex].Trim().Length > 0;
             var entry = Entry(row, header.Cells.Count, columns);
             if (entry.Exercise is { } exercise)
             {
@@ -99,7 +110,7 @@ public static class ExerciseSheet
             entries.Add(entry);
         }
 
-        return new ExerciseSheetReading(null, entries);
+        return new ExerciseSheetReading(null, entries, columns.ContainsKey(LinkColumn), namesClip);
     }
 
     /// <summary>The key a name is matched by: the library's own (a trimmed name in capitals, LIB-007).</summary>
@@ -131,7 +142,12 @@ public static class ExerciseSheet
             }
         }
 
-        var missing = Columns.Where(column => !columns.ContainsKey(column)).ToList();
+        var missing = WordColumns.Where(column => !columns.ContainsKey(column)).ToList();
+        if (!columns.ContainsKey(ClipColumn) && !columns.ContainsKey(LinkColumn))
+        {
+            missing.Add($"{ClipColumn} or {LinkColumn}");
+        }
+
         return missing.Count == 0
             ? (null, columns)
             : ($"The sheet's first line does not name the column{(missing.Count == 1 ? string.Empty : "s")} {string.Join(", ", missing)}. Its columns are {ColumnList}.", null);
@@ -169,10 +185,12 @@ public static class ExerciseSheet
         var equipment = Word<ExerciseEquipment>(Cell(EquipmentColumn), EquipmentColumn, ExerciseSheetWords.TryEquipment, ExerciseSheetWords.EquipmentList, problems);
         var movement = Word<MovementPattern>(Cell(MovementColumn), MovementColumn, ExerciseSheetWords.TryMovement, ExerciseSheetWords.MovementList, problems);
         var muscles = Muscles(Cell(MusclesColumn), problems);
-        var clip = NullIfEmpty(Cell(ClipColumn));
-        if (clip is null)
+        var clip = columns.ContainsKey(ClipColumn) ? NullIfEmpty(Cell(ClipColumn)) : null;
+        var link = columns.ContainsKey(LinkColumn) ? NullIfEmpty(Cell(LinkColumn)) : null;
+        if (clip is null && link is null)
         {
-            problems.Add("It names no clip.");
+            // A sheet of clips keeps its own words (CX10a); every move a trainee can pick has a demo.
+            problems.Add(columns.ContainsKey(LinkColumn) ? "It names no clip or link." : "It names no clip.");
         }
 
         if (problems.Count > 0)
@@ -190,7 +208,8 @@ public static class ExerciseSheet
                 movement,
                 muscles,
                 NullIfEmpty(Cell(InstructionsColumn)),
-                clip!),
+                clip,
+                link),
             null);
     }
 
@@ -341,7 +360,13 @@ public static class ExerciseSheet
 }
 
 /// <summary>A whole sheet read: <see cref="Refusal"/> when the sheet cannot be read at all, else its entries.</summary>
-public sealed record ExerciseSheetReading(string? Refusal, IReadOnlyList<ExerciseSheetEntry> Entries);
+/// <param name="HasLinkColumn">Whether the first line names the <c>link</c> column (CX10a).</param>
+/// <param name="NamesClip">Whether a line's <c>clip</c> cell names a clip, read or refused: only then does a run need uploads.</param>
+public sealed record ExerciseSheetReading(
+    string? Refusal,
+    IReadOnlyList<ExerciseSheetEntry> Entries,
+    bool HasLinkColumn = false,
+    bool NamesClip = false);
 
 /// <summary>
 /// One line of the sheet: <see cref="Line"/> is the physical line it starts on (the first line is 1), and it is either
@@ -349,7 +374,10 @@ public sealed record ExerciseSheetReading(string? Refusal, IReadOnlyList<Exercis
 /// </summary>
 public sealed record ExerciseSheetEntry(int Line, string? Name, ExerciseSheetLine? Exercise, string? Refusal);
 
-/// <summary>An exercise as one line of the sheet gives it, every word read into the library's own terms.</summary>
+/// <summary>
+/// An exercise as one line of the sheet gives it, every word read into the library's own terms. It names a
+/// <see cref="Clip"/>, a <see cref="Link"/> or both; the link is the cell's text, which the loader reads.
+/// </summary>
 public sealed record ExerciseSheetLine(
     string Name,
     ExerciseClassification Type,
@@ -357,7 +385,8 @@ public sealed record ExerciseSheetLine(
     MovementPattern Movement,
     IReadOnlyList<ExerciseMuscleDefinition> Muscles,
     string? Instructions,
-    string Clip);
+    string? Clip,
+    string? Link = null);
 
 /// <summary>
 /// The words a sheet may use for a type, an equipment, a movement and a muscle: each value as the API spells it and
