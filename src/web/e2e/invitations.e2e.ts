@@ -204,6 +204,39 @@ test('inviting a client types their birth date in three boxes and shows them wai
   await expect(page.locator('[data-waiting] .name').first()).toHaveText('Dana Mourad');
 });
 
+test('a phone that is no number stops at its box, and an Arabic keyboard’s digits are read (CX45b1)', async ({
+  page,
+}) => {
+  const writes = await openInvitations(page, 390);
+  await page.getByRole('button', { name: 'Invite a client' }).first().click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('First name').fill('Dana');
+  await sheet.getByLabel('Last name').fill('Mourad');
+  await sheet.getByLabel('Email').fill('dana@mail.example');
+  const phone = sheet.getByLabel('Phone number (optional)');
+  await phone.fill('call me maybe');
+  await sheet.getByRole('button', { name: 'Send invitation' }).click();
+
+  await expect(
+    sheet.getByText(
+      'Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces or dashes between groups.',
+    ),
+  ).toBeVisible();
+  await expect(phone).toBeFocused();
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({ path: 'test-results/cx45b1-invite-phone-390.png' });
+  expect(writes.created).toEqual([]);
+
+  await phone.fill('+٩٦١ ٧٠ ١٢٣ ٤٥٦');
+  await expect(phone).toHaveValue('+961 70 123 456');
+  await sheet.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(writes.created).toEqual([
+    expect.objectContaining({ email: 'dana@mail.example', phoneNumber: '+961 70 123 456' }),
+  ]);
+});
+
 test.describe('when the server refuses an invitation', () => {
   // The browser logs the failed request itself; what matters is that the sheet says why.
   test.use({ allowedConsoleErrors: { patterns: [/status of 409 .*\/api\/invitations/] } });

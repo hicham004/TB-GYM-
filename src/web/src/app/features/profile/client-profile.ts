@@ -16,6 +16,7 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { ClientSelfProfile, WorkspaceDetails } from '../../core/api/api.models';
+import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { AuthStore } from '../../core/auth/auth.store';
 import { voiceOf } from '../../core/client-self/client-self.store';
 import type { HoldsUnsavedWork } from '../../core/forms/leave-guard';
@@ -40,7 +41,7 @@ import {
 } from '../intake/intake.models';
 
 /**
- * My profile (R5.3b, M8). A new client answers a few short questions as steps, each saved as they go;
+ * My profile (R5.3b, M8). A new client answers a few short questions as steps, each saved at its end;
  * once those are done the page shows the answers as cards with an Edit on each. The page owns the
  * profile and every write, as its own workspace's, so a late answer never lands in another workspace.
  */
@@ -57,6 +58,7 @@ export class ClientProfilePage implements HoldsUnsavedWork {
   private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
   private readonly auth = inject(AuthStore);
+  private readonly units = inject(AccountWeightUnit);
   private readonly dialogs = inject(UiDialog);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
@@ -110,13 +112,18 @@ export class ClientProfilePage implements HoldsUnsavedWork {
         () => this.api.updateSelfIntake(request),
         $localize`Your answers could not be saved. Try again.`,
       ),
-    complete: (request) =>
-      this.write(
+    complete: async (request) => {
+      const outcome = await this.write(
         'complete',
         () => this.api.completeSelfOnboarding(request),
         $localize`Setting up could not be finished. Try again.`,
         true,
-      ),
+      );
+      // The starting weight's unit becomes the account's while none was chosen (CX45b1, as a pick in the
+      // player does): only the person's own finish, only once it succeeded, never over a chosen unit.
+      if (outcome.ok) this.units.adopt(request.initialBodyweightUnit);
+      return outcome;
+    },
   };
 
   constructor() {

@@ -900,9 +900,9 @@ internal sealed class ClientProfileApplicationService(
 
     /// <summary>
     /// A self-directed trainee's date of birth keeps to the age the house asked at sign-up (CLI-024): an intake
-    /// that changes it to a younger one is refused, in the house's own words, against the age last in force when
-    /// the setting stands empty (E22). Null for anyone else, and for an unchanged or emptied date, which the
-    /// profile's own rule refuses (T1a).
+    /// that changes it to a younger one is refused ("TB Gym is open to people aged {N} or older.", CX45b1, read by the
+    /// trainee and the house's staff), against the age last in force when the setting stands empty (E22). Null for
+    /// anyone else, and for an unchanged or emptied date, which the profile's own rule refuses (T1a).
     /// </summary>
     private async Task<string?> HouseAgeRefusalAsync(
         ClientProfile profile,
@@ -919,7 +919,7 @@ internal sealed class ClientProfileApplicationService(
                TraineeSignUpRule.CheckBirthDate(typed, minimumAge, tenantToday) == TraineeBirthDateCheck.TooYoung
             ? string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
-                $"This coaching space is open to people aged {minimumAge} or older.")
+                $"TB Gym is open to people aged {minimumAge} or older.")
             : null;
     }
 

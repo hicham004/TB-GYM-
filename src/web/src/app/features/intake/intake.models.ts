@@ -17,6 +17,7 @@ import {
 } from '../../core/units/body-units';
 import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { houseTierName } from '../../core/i18n/house-tier-names';
+import { phoneNumberProblems } from '../../core/forms/phone-number';
 import { addYears, adultCutoff, ageOn, isIsoDate, type IsoDate } from '../../ui/calendar';
 import type { DateInputStatus } from '../../ui/date-input';
 
@@ -431,6 +432,10 @@ export interface IntakeCheck {
    * setting up and for any profile already finished; false while a coach prefills what they know.
    */
   required: boolean;
+  /** The phone the server holds: only a new or changed phone is held to the rule (CLI-006, CX45b1). */
+  savedPhone: string;
+  /** The person's own answers (My profile, in any voice) or a client's, read by staff: the age line follows. */
+  whose: IntakeSubject['kind'];
 }
 
 const STEPS = { min: 0, max: 100_000 } as const;
@@ -469,6 +474,11 @@ export function stepErrors(
       if (last === '') errors['lastName'] = [$localize`Enter a last name.`];
       else tooLong(errors, 'lastName', last, 100);
       tooLong(errors, 'phoneNumber', values.phoneNumber, 32);
+      // A stored phone that breaks the rule stays until it is edited, and never stops a save of another answer.
+      if (!errors['phoneNumber'] && values.phoneNumber.trim() !== check.savedPhone.trim()) {
+        const problems = phoneNumberProblems(values.phoneNumber);
+        if (problems.length > 0) errors['phoneNumber'] = problems;
+      }
       Object.assign(errors, birthDateErrors(values, check));
       Object.assign(errors, heightErrors(values, check));
       break;
@@ -518,7 +528,14 @@ function birthDateErrors(values: IntakeValues, check: IntakeCheck): IntakeErrors
     case 'valid':
       if (!isIsoDate(values.birthDate)) return {};
       if (values.birthDate > adultCutoff(check.today)) {
-        return { birthDate: [$localize`Clients have to be 18 or older.`] };
+        // 18 is the lowest age every space takes, so the person's own line is true for any reader (CX45b1).
+        return {
+          birthDate: [
+            check.whose === 'self'
+              ? $localize`You have to be 18 or older.`
+              : $localize`Clients have to be 18 or older.`,
+          ],
+        };
       }
       if (values.birthDate < addYears(check.today, -120)) {
         return { birthDate: [$localize`Check the year: that is more than 120 years ago.`] };

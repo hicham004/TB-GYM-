@@ -41,8 +41,11 @@ import {
 
 const LOCALE = 'en-US';
 const DEFAULTS = { today: TODAY, weightUnit: 'Kilogram' } as const;
-const STRICT = { today: TODAY, required: true } as const;
-const LENIENT = { today: TODAY, required: false } as const;
+const PHONE = '+96170123456';
+const STRICT = { today: TODAY, required: true, savedPhone: PHONE, whose: 'self' } as const;
+const LENIENT = { today: TODAY, required: false, savedPhone: '', whose: 'client' } as const;
+const PHONE_WORDS =
+  'Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces or dashes between groups.';
 
 const blank = () => valuesFromProfile(newProfile(), DEFAULTS);
 const finished = () => valuesFromProfile(finishedProfile(), DEFAULTS);
@@ -379,12 +382,26 @@ describe('checking the first step', () => {
       stepErrors('about', typed({ birthDate, birthStatus: 'valid' }), STRICT)['birthDate'];
 
     expect(born('2008-10-10')).toBeUndefined();
-    expect(born('2008-10-11')).toEqual(['Clients have to be 18 or older.']);
+    expect(born('2008-10-11')).toEqual(['You have to be 18 or older.']);
     expect(born('1906-10-10')).toBeUndefined();
     expect(born('1906-10-09')).toEqual(['Check the year: that is more than 120 years ago.']);
     expect(
       stepErrors('about', typed({ birthStatus: 'invalid', birthDate: '' }), STRICT)['birthDate'],
     ).toEqual(['That day does not exist. Check the day and the month.']);
+  });
+
+  it('says the age to its reader: the person themselves, or the staff about a client (CX45b1)', () => {
+    const young = typed({ birthDate: '2008-10-11', birthStatus: 'valid' });
+
+    expect(stepErrors('about', young, STRICT)['birthDate']).toEqual([
+      'You have to be 18 or older.',
+    ]);
+    expect(stepErrors('about', young, { ...STRICT, whose: 'client' })['birthDate']).toEqual([
+      'Clients have to be 18 or older.',
+    ]);
+    expect(stepErrors('about', young, LENIENT)['birthDate']).toEqual([
+      'Clients have to be 18 or older.',
+    ]);
   });
 
   it('holds the height to the server’s 50 to 300 cm, whichever unit it is typed in', () => {
@@ -412,9 +429,36 @@ describe('checking the first step', () => {
     expect(errors['firstName']).toEqual(['Keep it to 100 characters.']);
     expect(errors['lastName']).toEqual(['Keep it to 100 characters.']);
     expect(errors['phoneNumber']).toEqual(['Keep it to 32 characters.']);
+    // Within 32 characters, a new phone of 32 digits breaks the phone rule (CX45b1).
     expect(
       stepErrors('about', typed({ phoneNumber: '7'.repeat(32) }), STRICT)['phoneNumber'],
-    ).toBeUndefined();
+    ).toEqual([PHONE_WORDS]);
+  });
+
+  it('holds a new or changed phone to the rule, and lets a stored or emptied one pass (CX45b1)', () => {
+    const phone = (phoneNumber: string, savedPhone: string) =>
+      stepErrors('about', typed({ phoneNumber }), { ...STRICT, savedPhone })['phoneNumber'];
+
+    // New, and changed.
+    expect(phone('call me maybe', '')).toEqual([PHONE_WORDS]);
+    expect(phone('+96170123456 or 03', PHONE)).toEqual([PHONE_WORDS]);
+    expect(phone('123456', '')).toEqual([PHONE_WORDS]);
+    expect(phone('+961 70 123 456', '')).toBeUndefined();
+    expect(phone('(01) 234-567', PHONE)).toBeUndefined();
+    // Stored and unchanged, even one that breaks the rule, so another answer can still be saved.
+    expect(phone('call me maybe', 'call me maybe')).toBeUndefined();
+    expect(phone(' call me maybe ', 'call me maybe')).toBeUndefined();
+    expect(phone(PHONE, PHONE)).toBeUndefined();
+    // Emptied.
+    expect(phone('', 'call me maybe')).toBeUndefined();
+    expect(phone('   ', PHONE)).toBeUndefined();
+    // The staff's sheet holds a changed phone to the same rule.
+    expect(
+      stepErrors('about', typed({ phoneNumber: 'call me maybe' }), {
+        ...LENIENT,
+        savedPhone: PHONE,
+      })['phoneNumber'],
+    ).toEqual([PHONE_WORDS]);
   });
 });
 

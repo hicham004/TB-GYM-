@@ -17,6 +17,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { ClientInvitation } from '../../core/api/api.models';
 import { FormAttempt } from '../../core/forms/form-attempt';
+import { typedPhone } from '../../core/forms/phone-number';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -111,7 +112,8 @@ export interface InvitePrefill {
           maxlength="30"
           dir="ltr"
           [value]="phoneNumber()"
-          (input)="phoneNumber.set($any($event.target).value)"
+          (input)="phoneNumber.set(typedPhone($event))"
+          (compositionend)="phoneNumber.set(typedPhone($event))"
           (blur)="attempt.touch('phoneNumber')"
         />
       </app-field>
@@ -204,6 +206,8 @@ export class InviteClient {
   protected readonly lastLabel = $localize`Last name`;
   protected readonly emailLabel = $localize`Email`;
   protected readonly phoneLabel = $localize`Phone number (optional)`;
+  /** The box turns other scripts' digits into 0 to 9 as they are typed (CX45b1). */
+  protected readonly typedPhone = typedPhone;
   protected readonly phoneHelp = $localize`So you can reach them. Only your coaching space’s staff see it.`;
   protected readonly birthLabel = $localize`Date of birth (optional)`;
   protected readonly birthHelp = $localize`For example, 27 3 1990. They can add it later.`;

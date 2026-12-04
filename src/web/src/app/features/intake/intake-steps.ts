@@ -42,6 +42,7 @@ import {
   valuesFromProfile,
   withSavedHealth,
   SELF_UNKNOWN,
+  type IntakeCheck,
   type IntakeSaver,
   type IntakeStepId,
   type IntakeSubject,
@@ -137,7 +138,12 @@ export class IntakeSteps {
     })),
   );
 
-  private readonly check = computed(() => ({ today: this.today(), required: true }));
+  private readonly check = computed<IntakeCheck>(() => ({
+    today: this.today(),
+    required: true,
+    savedPhone: this.saved().phoneNumber,
+    whose: this.subject().kind,
+  }));
   private readonly errors = computed(() => stepErrors(this.step(), this.values(), this.check()));
   protected readonly problemCount = computed(() => Object.keys(this.errors()).length);
   /** Only the messages that have earned a place on screen: a box left, or Continue pressed. */

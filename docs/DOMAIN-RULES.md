@@ -75,6 +75,14 @@ profile show it beside the date of birth, for the workspace's today: critique B6
 height, initial bodyweight, self photo, allergies, medications, previous injuries, work type,
 average steps, sport/training background, food preferences/aversions, goals, and notes.
 Required versus optional fields and allowed sex/formula choices remain a product decision.
+A new or changed phone meets `PhoneNumberRule` v1 (the trainee fix plan's CX45b1, the lead's call L37) on the intake
+(the person's, the staff's and finishing set-up on either side) and on Invite a client: trimmed, at most 32
+characters, a "+" only before the first digit, otherwise only digits, spaces, dashes, dots and brackets, and 7 to 15
+digits (0 to 9 only; the screens turn other scripts' digits into them as typed). A refusal is the route's 400 in the
+rule's words (`intake`, `onboarding`, or `phoneNumber` with no invitation stored and nothing mailed) and names no
+value. A phone is stored trimmed, as typed. There is no database check: a stored phone that breaks the rule stays
+until someone edits it and never stops a save of another answer, and an invitation's phone passes to its profile as it
+came. The Whish number and Talk to us keep their own rules.
 
 **CLI-007** Initial bodyweight creates a dated progress observation, and the profile's starting
 weight beside it (PRG-014). "Current bodyweight" is derived from the latest valid observation, not
@@ -198,7 +206,11 @@ first pick in a workout while none was chosen is saved as the account's, and a t
 on Today's first run, beside two intake answers (goals and training background) saved through the intake route.
 Since CX01 Me's Weights shows neither kg nor lb until the account chose one ("Not chosen yet", and to a trainee nobody
 coaches (CLI-026, not on Max) "Not chosen yet · asked at your first weighted set"), so a first tap on either is saved and marks it chosen; the
-player's control and the first run's question read "Your gym’s plates: kg or lb".
+player's control and the first run's question read "Your gym’s plates: kg or lb". Since CX45b1 a person's own finish of
+their set-up, while the account never chose a unit, saves the starting weight's unit as the account's (as a first pick
+in the player does): only after the finish succeeds, never from a staff sheet and never over a unit already chosen; a
+failed save of the unit is not shown. In the intake's height and weight boxes a unit switch empties the box and never
+converts (the lead's call L36).
 
 **CLI-018** Coach attention v10 (`CoachAttention`; v1 in R3.1, v2 in P4c, v3 in audit A8, v4 in critique B4a, v5 in critique B10c, v6 in critique B13, v7 in notes plan N10a, v8 in notes plan N6d, v9 in notes plan N9a1, v10 in trainee plan CX02a) is what Coach Today asks a
 coach to act on and the status the client list shows. It covers the clients the caller may manage (CLI-013: a Coach
@@ -477,8 +489,9 @@ and gets a new profile beside the ended one (CLI-016), once in a house week (409
 someone whose coaching the house ended, or who left while it had blocked their access, may not (409
 `trainee_sign_up_not_available`): coming back is then the house's invitation to give, so no block is undone by
 leaving (CLI-009). A former member of the house's team is refused too (409 `trainee_former_staff`). A self-directed
-trainee's intake keeps to the house's age, the last age in force while that setting stands empty (E22), and their
-date of birth can be corrected but never emptied, by them or the staff (400 `intake`, "Your date of birth stays on
+trainee's intake keeps to the house's age, the last age in force while that setting stands empty (E22; 400 `intake`, or
+`onboarding` when finishing set-up, "TB Gym is open to people aged {N} or older.", read by the trainee and the house's
+staff since CX45b1), and their date of birth can be corrected but never emptied, by them or the staff (400 `intake`, "Your date of birth stays on
 your profile. Change it if it is wrong."; `CK_ClientProfiles_TraineeBirthDate` until the account is closed). Free
 starts with the membership, in the same transaction (SUB-019).
 

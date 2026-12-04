@@ -5,6 +5,7 @@ import { DateInput } from '../../ui/date-input';
 import { Control, Field } from '../../ui/field';
 import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control';
 import type { BodyweightUnit, LengthUnit } from '../../core/api/api.models';
+import { typedPhone } from '../../core/forms/phone-number';
 import {
   SELF_UNKNOWN,
   type IntakeErrors,
@@ -66,7 +67,8 @@ import {
             maxlength="32"
             dir="ltr"
             [value]="values().phoneNumber"
-            (input)="set({ phoneNumber: $any($event.target).value })"
+            (input)="set({ phoneNumber: typedPhone($event) })"
+            (compositionend)="set({ phoneNumber: typedPhone($event) })"
             (blur)="touched.emit('phoneNumber')"
           />
         </app-field>
@@ -83,6 +85,7 @@ import {
         <app-field [label]="heightLabel" [errors]="errors()['heightValue'] ?? null">
           <div class="value-unit">
             <input
+              #heightBox
               appControl
               name="heightValue"
               type="number"
@@ -98,7 +101,9 @@ import {
               [hideLabel]="true"
               [options]="heightUnits"
               [selected]="values().heightUnit"
-              (selectedChange)="set({ heightUnit: $any($event) })"
+              (selectedChange)="
+                emptyOnSwitch({ heightUnit: $any($event), heightValue: null }, heightBox)
+              "
             />
           </div>
         </app-field>
@@ -230,6 +235,7 @@ import {
         <app-field [label]="weightLabel" [errors]="errors()['weightValue'] ?? null">
           <div class="value-unit">
             <input
+              #weightBox
               appControl
               name="weightValue"
               type="number"
@@ -245,7 +251,9 @@ import {
               [hideLabel]="true"
               [options]="weightUnits"
               [selected]="values().weightUnit"
-              (selectedChange)="set({ weightUnit: $any($event) })"
+              (selectedChange)="
+                emptyOnSwitch({ weightUnit: $any($event), weightValue: null }, weightBox)
+              "
             />
           </div>
         </app-field>
@@ -361,8 +369,22 @@ export class IntakeFields {
   protected readonly weighedLabel = $localize`Weighed on`;
   protected readonly weighedHelp = $localize`Today, unless it was another day.`;
 
+  /** The phone box turns other scripts' digits into 0 to 9 as they are typed (CX45b1). */
+  protected readonly typedPhone = typedPhone;
+
   protected set(patch: Partial<IntakeValues>): void {
     this.values.update((current) => ({ ...current, ...patch }));
+  }
+
+  /**
+   * Choosing the other unit empties its box and never converts (the lead's call L36, CX45b1): the app cannot tell a
+   * switch that fixes the label of a number typed in the wrong unit from one that wants it converted, and either guess
+   * would keep a number nobody typed. Nothing stored changes until a save, and focus stays on the switch. The box is
+   * emptied too, for text it held that was no number yet.
+   */
+  protected emptyOnSwitch(patch: Partial<IntakeValues>, box: HTMLInputElement): void {
+    box.value = '';
+    this.set(patch);
   }
 
   /** A number box answers NaN while it holds nothing usable. */

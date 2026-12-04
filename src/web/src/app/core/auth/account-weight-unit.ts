@@ -21,9 +21,10 @@ export class AccountWeightUnit {
   });
 
   /**
-   * A unit picked inside a workout. While the account never chose one, the first pick is saved as the account's,
-   * once: nothing is sent once a unit was chosen or while the first save is on its way. A failed save leaves the
-   * account as it was and is not shown, since the workout keeps the pick either way; a later pick tries again.
+   * A unit picked inside a workout, or the unit of the starting weight a person finished their own set-up with
+   * (CX45b1). While the account never chose one, the first is saved as the account's, once: nothing is sent once a
+   * unit was chosen or while the first save is on its way. A failed save leaves the account as it was and is not
+   * shown, since the workout keeps the pick and the starting weight its unit either way; a later pick tries again.
    */
   adopt(unit: BodyweightUnit): void {
     const user = this.auth.user();

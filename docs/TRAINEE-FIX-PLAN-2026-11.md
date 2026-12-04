@@ -5306,6 +5306,22 @@ Rows add their lines here: the row, the question, what was built, the other way,
   client's too, opens where it was left while the app is open, after the exercise the address names and the one
   holding typed numbers. The other way: workouts of one's own only, as T5a's rule, so a program's opens on its first
   exercise again. Recommendation: keep.
+- **CX45b1 · the leave question's look.** Built: as the kit draws every confirmation, "Stay" as text and "Leave without
+  saving" filled, on My profile as on the player, Settings and the coaches' editors; only its words were checked. The
+  other way: T9c's `tone="danger"` (the answer that acts outlined in the danger colour, neither filled), or a filled
+  "Stay", on every leave question at once. Recommendation: the danger tone everywhere, in a small row of its own, since
+  it reaches every coach's editor.
+- **CX45b1 · a unit switch on Progress's sheets.** Built: Log weight, Correct weight, Correct start and the measurement
+  sheets keep the number on a switch, as the player does (T4, T5b); only the intake's height and weight boxes empty
+  (L36). On a correction sheet the switch is how a unit typed wrong is put right. The other way: empty those boxes too,
+  so every unit switch in the app behaves alike. Recommendation: keep; their entries can be corrected, and a
+  correction sheet would lose the number it was opened to relabel.
+- **CX45b1 · the name Today greets the person by.** Built: nothing. Today and Me greet the person by the account's
+  name, which a name changed on My profile does not reach: the profile's name is per space (`ClientProfile.FirstName`,
+  `LastName`), the account's is one (the coachless code reader's P7). The other way: a name changed on one's own profile
+  renames the account, or Today and Me read the space's profile name. Recommendation: the owner's product call, best
+  with CX13 (phase B), which replaces a trainee's set-up steps; until then a changed name shows on My profile and on
+  staff screens only.
 
 ## 4. Where each finding went
 
@@ -5491,7 +5507,7 @@ true for all.
 | `features/notifications/notifications.html:75` | "When your coach sets up a program, shares a week or leaves a note on a workout, it shows here." | "News about your plan and your account shows here." | as today |
 | `features/account/client-account.html:103`; `features/notifications/notification-preferences.html:56` | "Emails from your coach and quiet hours"; "Email me about my coaching plan" | For everyone: "Emails about your plan and quiet hours"; "Email me about my plan" | the same |
 | `features/account/client-account.html:191` | "Your coaches" | For everyone: "Where you train" | the same |
-| `features/profile/client-profile.html:18, 22, 50` | "A few short questions so your coach can plan for you. …"; "What your coach knows about you. …"; "Your coach has your answers and can plan around them. …" | "A few short questions about you and your training. Your answers are saved as you go."; "Your details and answers. Change anything with Edit."; "Your answers are saved. You can change them any time from Me." | as today |
+| `features/profile/client-profile.html:21, 25, 32, 35, 63, 67` | "A few short questions so your coach can plan for you. …"; "What your coach knows about you. …"; "Your coach has your answers and can plan around them. …" | "A few short questions about you and your training. Your answers are saved at the end of each step."; "Your details and answers. Change your answers with Edit."; "Your answers are saved. You can change them any time from Me." (CX45b1, for everyone: "saved at the end of each step", "Change your answers with Edit.") | as today |
 | `features/intake/intake.models.ts:260, 262, 264`; `intake-fields.ts:312` | "So your coach knows who they are working with."; "What do you want out of coaching? Your coach builds your plan around it."; "So your plan fits the way you live and eat. …"; "So your coach can reach you." | "So TB Gym knows who you are."; "What do you want out of training?"; "All of this is optional."; "So TB Gym can reach you about your plan." | as today |
 | `features/progress/photo-sheets.ts:230, 395, 494`; `entry-sheets.ts:412`; `progress-entries.html:337` | "Your coach can see these photos. …"; "… your coach cannot see it."; "It leaves your coach's view. …"; "Photo removed. Your coach can no longer see it."; "Your coach cannot see these. …" | "TB Gym's coach can see these photos. …"; "… TB Gym's coach cannot see it."; "It leaves TB Gym's coach's view. …"; "Photo removed. TB Gym's coach can no longer see it."; "TB Gym's coach cannot see these. …" | as today |
 | `features/progress/progress-entries.models.ts:55` | "Added by your coach" | "Added by TB Gym" | as today |

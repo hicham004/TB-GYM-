@@ -803,7 +803,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             var young = await N9a1SaveIntakeAsync(caller, url, houseToday.AddYears(-19), self.Version);
             await AssertStatusAsync(young, HttpStatusCode.BadRequest);
             Assert.AreEqual(
-                "This coaching space is open to people aged 21 or older.",
+                "TB Gym is open to people aged 21 or older.",
                 (await RequiredJsonAsync<N9a1Problem>(young)).Errors["intake"].Single(),
                 who);
         }
@@ -824,7 +824,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var under = await N9a1SaveIntakeAsync(trainee.Client, "/api/client-profile/me/intake", houseToday.AddYears(-22), self.Version);
         await AssertStatusAsync(under, HttpStatusCode.BadRequest);
         Assert.AreEqual(
-            "This coaching space is open to people aged 24 or older.",
+            "TB Gym is open to people aged 24 or older.",
             (await RequiredJsonAsync<N9a1Problem>(under)).Errors["intake"].Single());
 
         // The invited client is held to no house age, then or now.

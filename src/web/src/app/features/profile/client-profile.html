@@ -18,20 +18,21 @@
         @if (settingUp()) {
           @if (voice() === 'trainee') {
             <ng-container i18n>
-              A few short questions about you and your training. Your answers are saved as you go.
+              A few short questions about you and your training. Your answers are saved at the end
+              of each step.
             </ng-container>
           } @else {
             <ng-container i18n>
-              A few short questions so your coach can plan for you. Your answers are saved as you
-              go.
+              A few short questions so your coach can plan for you. Your answers are saved at the
+              end of each step.
             </ng-container>
           }
         } @else if (coachVoice()) {
           <ng-container i18n>
-            What your coach knows about you. Change anything with Edit.
+            What your coach knows about you. Change your answers with Edit.
           </ng-container>
         } @else {
-          <ng-container i18n>Your details and answers. Change anything with Edit.</ng-container>
+          <ng-container i18n>Your details and answers. Change your answers with Edit.</ng-container>
         }
       </p>
     </div>

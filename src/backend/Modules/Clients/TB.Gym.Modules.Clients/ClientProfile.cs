@@ -214,6 +214,16 @@ public sealed class ClientProfile : TenantEntity
     {
         ArgumentNullException.ThrowIfNull(input);
         EnsureNotReleased();
+        // A new or changed phone holds 7 to 15 digits (CLI-006, CX45b1). An emptied one passes, and so does the stored
+        // one sent again, so a phone typed before the rule never stops a save of another answer.
+        var typedPhone = string.IsNullOrWhiteSpace(input.PhoneNumber) ? null : input.PhoneNumber.Trim();
+        if (typedPhone is not null &&
+            !string.Equals(typedPhone, PhoneNumber, StringComparison.Ordinal) &&
+            !PhoneNumberRule.Accepts(typedPhone))
+        {
+            throw new ArgumentException(PhoneNumberRule.RefusedWords);
+        }
+
         // A house trainee's date of birth is what sign-up checked against the house's age (CLI-024, T1a): it can be
         // corrected, never emptied, by the trainee or the staff. Refused even when an older row is already empty,
         // so the write never meets the database's own check.

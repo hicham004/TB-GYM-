@@ -92,6 +92,13 @@ internal sealed class InvitationApplicationService(
                 "Client birth date must represent an adult between 18 and 120 years old.");
         }
 
+        // A phone typed on Invite a client holds 7 to 15 digits (CLI-006, CX45b1), refused before anything is stored
+        // or mailed. An invitation made before the rule keeps its phone, and so does the profile its acceptance makes.
+        if (!string.IsNullOrWhiteSpace(request.PhoneNumber) && !PhoneNumberRule.Accepts(request.PhoneNumber.Trim()))
+        {
+            return Invalid("phoneNumber", PhoneNumberRule.RefusedWords);
+        }
+
         if (currentUser.UserId is not { } inviterUserId)
         {
             return new InvitationCommandResult(InvitationCommandStatus.NotFound);

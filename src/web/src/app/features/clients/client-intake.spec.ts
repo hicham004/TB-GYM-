@@ -5,6 +5,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { CoachClientDetails } from '../../core/api/api.models';
+import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { fill, formSummary, press, settle, type } from '../../../testing/dom';
@@ -51,6 +52,8 @@ async function render(
       },
       { provide: CsrfService, useValue: { refresh: vi.fn().mockResolvedValue(undefined) } },
       { provide: TenantStore, useValue: { selectedTenantId: tenantId, isOwner: signal(true) } },
+      // The coach's own account: a client's starting weight never becomes its unit (CX45b1).
+      { provide: AccountWeightUnit, useValue: { adopt: vi.fn(), chosen: signal(null) } },
     ],
   }).compileComponents();
   const context = TestBed.inject(ClientWorkspaceContext);
@@ -65,6 +68,7 @@ async function render(
     context,
     tenantId,
     api: TestBed.inject(ApiClient) as unknown as Record<string, ReturnType<typeof vi.fn>>,
+    units: TestBed.inject(AccountWeightUnit) as unknown as { adopt: ReturnType<typeof vi.fn> },
   };
 }
 
@@ -228,7 +232,7 @@ describe('ClientIntake (the coach’s view)', () => {
   });
 
   it('says what is still needed, and finishes setting up with the starting weight', async () => {
-    const { fixture, host, api, context } = await render(coachView(halfwayProfile()));
+    const { fixture, host, api, context, units } = await render(coachView(halfwayProfile()));
 
     expect(textOf(host.querySelector('.banner-text'))).toBe(
       'Rana has not finished setting up. Their starting weight is the last thing needed.',
@@ -252,6 +256,7 @@ describe('ClientIntake (the coach’s view)', () => {
       measurementDate: '2026-10-10',
     });
     expect(toast()).toContain('Rana has finished setting up.');
+    expect(units.adopt).not.toHaveBeenCalled();
     expect(context.profile()?.onboardingStatus).toBe('Completed');
     await settle(fixture);
     expect(host.querySelector('.setup')).toBeNull();
@@ -312,6 +317,55 @@ describe('ClientIntake (the coach’s view)', () => {
 
     expect(textOf(sheet)).toContain('Clients have to be 18 or older.');
     expect(api['updateClientIntake']).not.toHaveBeenCalled();
+  });
+
+  it('saves a height beside a stored phone that breaks the phone rule, and holds a changed one to it (CX45b1)', async () => {
+    const { fixture, host, api } = await render(
+      coachView(finishedProfile({ phoneNumber: 'call me maybe' })),
+    );
+
+    edit(host, 'about');
+    await settle(fixture);
+    const sheet = dialog()!;
+    fill(sheet, 'Height', '170');
+    await settle(fixture);
+    press(sheet, 'Save changes');
+    await settle(fixture);
+    expect(api['updateClientIntake']).toHaveBeenCalledWith(
+      'client-1',
+      expect.objectContaining({ phoneNumber: 'call me maybe', heightValue: 170 }),
+    );
+
+    edit(host, 'about');
+    await settle(fixture);
+    const again = dialog()!;
+    fill(again, 'Phone number (optional)', 'call me tomorrow');
+    await settle(fixture);
+    press(again, 'Save changes');
+    await settle(fixture);
+    expect(textOf(again)).toContain(
+      'Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces or dashes between groups.',
+    );
+    expect(api['updateClientIntake']).toHaveBeenCalledTimes(1);
+  });
+
+  it('empties the height box when the coach chooses the other unit (CX45b1)', async () => {
+    const { fixture, host, api } = await render();
+
+    edit(host, 'about');
+    await settle(fixture);
+    const sheet = dialog()!;
+    const box = () => sheet.querySelector<HTMLInputElement>('input[name="heightValue"]')!;
+    expect(box().value).not.toBe('');
+    sheet.querySelector<HTMLInputElement>('input[type="radio"][value="Inch"]')!.click();
+    await settle(fixture);
+
+    expect(box().value).toBe('');
+    expect(api['updateClientIntake']).not.toHaveBeenCalled();
+    // The box is emptied, so the sheet holds a change and asks before closing.
+    press(sheet, 'Not now');
+    await settle(fixture);
+    expect(textOf(dialog())).toContain('Close without saving? What you typed will be lost.');
   });
 
   describe('a trainee of TB Gym’s own space off Max, whose Health step is closed (N9c5a)', () => {

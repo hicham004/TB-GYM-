@@ -191,7 +191,21 @@ async function typeBirthDate(page: Page, day: string, month: string, year: strin
 const stepHeading = (page: Page, name: string) =>
   expect(page.locator('#intake-step-heading')).toHaveText(name);
 
-test('a new client answers five short steps, each saved as they go, and is told they are set', async ({
+/** The units sent as the account's own (PUT /api/auth/me/weight-unit), in order, from now on. */
+function accountUnitsSent(page: Page): string[] {
+  const units: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/api/auth/me/weight-unit')) {
+      units.push((request.postDataJSON() as { unit: string }).unit);
+    }
+  });
+  return units;
+}
+
+const PHONE_WORDS =
+  'Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces or dashes between groups.';
+
+test('a new client answers five short steps, each saved at its end, and is told they are set', async ({
   page,
 }) => {
   const writes = await openMyProfile(page, 390);
@@ -202,7 +216,7 @@ test('a new client answers five short steps, each saved as they go, and is told 
   await expect(page.getByLabel('First name')).toHaveValue('Rana');
   // A coach's client reads their coach's words, as before T3.
   await expect(pageLede(page)).toHaveText(
-    'A few short questions so your coach can plan for you. Your answers are saved as you go.',
+    'A few short questions so your coach can plan for you. Your answers are saved at the end of each step.',
   );
   await expect(stepLede(page)).toHaveText('So your coach knows who they are working with.');
   await expect(page.getByText('So your coach can reach you.')).toBeVisible();
@@ -246,9 +260,12 @@ test('a new client answers five short steps, each saved as they go, and is told 
   await expectNoHorizontalOverflow(page);
   await axe(page);
   await page.screenshot({ path: 'test-results/r53b-step-start-390.png', fullPage: true });
+  const units = accountUnitsSent(page);
   await page.getByRole('button', { name: 'Finish setting up' }).click();
 
   await expect(page.getByRole('heading', { name: 'You’re all set, Rana' })).toBeVisible();
+  // The account never chose a unit, so the starting weight's becomes its own (CX45b1).
+  await expect.poll(() => units).toEqual(['Kilogram']);
   await expect(page.getByRole('link', { name: 'Go to Today' })).toBeVisible();
   await expect(page.locator('.done-text')).toHaveText(
     'Your coach has your answers and can plan around them. You can change them any time from Me.',
@@ -355,6 +372,72 @@ test.describe('when the server refuses a step', () => {
     await axe(page);
     await page.screenshot({ path: 'test-results/r53b-step-refused-390.png' });
   });
+});
+
+test('a unit switch empties its box and a phone that is no number stops at Continue (CX45b1)', async ({
+  page,
+}) => {
+  const writes = await openMyProfile(page, 390);
+
+  await page.getByLabel('Phone number (optional)').fill('call me maybe');
+  await typeBirthDate(page, '2', '4', '1996');
+  const height = page.getByLabel('Height', { exact: true });
+  await height.fill('176');
+  const inches = page.getByRole('radio', { name: 'Inches' });
+  await inches.focus();
+  await inches.check();
+  await expect(height).toHaveValue('');
+  await expect(inches).toBeFocused();
+  await expect(page.getByText('Height has to be between')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText(PHONE_WORDS)).toBeVisible();
+  await expect(page.getByText('Enter a height.')).toBeVisible();
+  await expect(page.getByLabel('Phone number (optional)')).toBeFocused();
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({ path: 'test-results/cx45b1-phone-and-unit-390.png', fullPage: true });
+  expect(writes.saved).toEqual([]);
+
+  // A number in the unit now shown, and a phone: saved as typed.
+  await page.getByLabel('Phone number (optional)').fill('+961 70 123 456');
+  await height.fill('69');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await stepHeading(page, 'Your goal');
+  expect(writes.saved).toEqual([
+    expect.objectContaining({
+      phoneNumber: '+961 70 123 456',
+      heightValue: 69,
+      heightUnit: 'Inch',
+    }),
+  ]);
+});
+
+test('the starting weight’s unit becomes the account’s at the person’s own finish (CX45b1)', async ({
+  page,
+}) => {
+  const writes = await openMyProfile(page, 390, {
+    profile: halfwayProfile({ workType: 'Teacher', allergies: 'None' }),
+  });
+  const units = accountUnitsSent(page);
+
+  await stepHeading(page, 'Where you start');
+  const weight = page.getByLabel('Weight', { exact: true });
+  await page.getByRole('radio', { name: 'Pounds' }).check();
+  await weight.fill('172');
+  // Kilograms, then Pounds again: each switch empties the box, nothing converted.
+  await page.getByRole('radio', { name: 'Kilograms' }).check();
+  await expect(weight).toHaveValue('');
+  await page.getByRole('radio', { name: 'Pounds' }).check();
+  await expect(weight).toHaveValue('');
+  await weight.fill('172');
+  await page.getByRole('button', { name: 'Finish setting up' }).click();
+
+  await expect(page.getByRole('heading', { name: 'You’re all set, Rana' })).toBeVisible();
+  expect(writes.completed).toEqual([
+    expect.objectContaining({ initialBodyweightValue: 172, initialBodyweightUnit: 'Pound' }),
+  ]);
+  await expect.poll(() => units).toEqual(['Pound']);
 });
 
 test('a half typed step asks before the person leaves, and stays when they say stay', async ({
@@ -488,7 +571,7 @@ test('a Free trainee answers four steps, without Health, and every save sends th
   await expect(page).toHaveTitle(/^About you \(step 1 of 4\)/);
   // TB Gym's own words, with no coach (T3).
   await expect(pageLede(page)).toHaveText(
-    'A few short questions about you and your training. Your answers are saved as you go.',
+    'A few short questions about you and your training. Your answers are saved at the end of each step.',
   );
   await expect(stepLede(page)).toHaveText('So TB Gym knows who you are.');
   await expect(page.getByText('So TB Gym can reach you about your plan.')).toBeVisible();
@@ -541,7 +624,9 @@ test('a Free trainee answers four steps, without Health, and every save sends th
   await expect(page.locator('[data-health-closed]')).toHaveText(CLOSED_NOTE);
   await expect(page.getByRole('button', { name: 'Edit Your health' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(3);
-  await expect(pageLede(page)).toHaveText('Your details and answers. Change anything with Edit.');
+  await expect(pageLede(page)).toHaveText(
+    'Your details and answers. Change your answers with Edit.',
+  );
 });
 
 test('a Free trainee’s four steps follow dark mode, reflow at 200% text and read right to left', async ({
@@ -582,7 +667,7 @@ test('a Max trainee has all five steps, Health among them, and gives health answ
   await expect(page.locator('.kicker')).toHaveText('Step 4 of 5');
   // Max keeps a coach's words (T3).
   await expect(pageLede(page)).toHaveText(
-    'A few short questions so your coach can plan for you. Your answers are saved as you go.',
+    'A few short questions so your coach can plan for you. Your answers are saved at the end of each step.',
   );
   await expect(page.locator('.privacy')).toHaveText(
     'Only you and your coach can see these answers.',
@@ -849,10 +934,18 @@ test('the coach sees what a client still needs, and finishes setting up with the
   await page.getByRole('button', { name: 'Finish setting up' }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByRole('heading', { name: 'Starting weight' })).toBeVisible();
+  // A unit switch empties the coach's box too (CX45b1).
   await sheet.getByLabel('Weight', { exact: true }).fill('64.2');
+  await sheet.getByRole('radio', { name: 'Pounds' }).check();
+  await expect(sheet.getByLabel('Weight', { exact: true })).toHaveValue('');
+  await sheet.getByRole('radio', { name: 'Kilograms' }).check();
+  await sheet.getByLabel('Weight', { exact: true }).fill('64.2');
+  const units = accountUnitsSent(page);
   await sheet.getByRole('button', { name: 'Finish setting up' }).click();
 
   await expect(page.getByText('Rana has finished setting up.')).toBeVisible();
+  // A client's starting weight never becomes the coach's own unit.
+  expect(units).toEqual([]);
   await expect(page.locator('.setup')).toHaveCount(0);
   expect(writes.completed).toEqual([
     expect.objectContaining({

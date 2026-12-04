@@ -3216,6 +3216,14 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   "Pro · TB Gym's programs"), or "Training with TB Gym" when no plan is named, beside TB Gym's mark or logo and over
   the who-sees sentence; a Max trainee's card stays the coach's. In TB Gym's own space Close your account reads
   "Leave TB Gym and any coach you have, and erase your details."
+- Trainee fix plan CX45b1, My profile (`/profile`): the set-up lede ends "Your answers are saved at the end of each
+  step." ("A few short questions about you and your training." for a trainee; "A few short questions so your coach
+  can plan for you." for a coach's client and a Max trainee), and a finished profile reads "Your details and answers.
+  Change your answers with Edit." ("What your coach knows about you. …" in the coach's voice). In the intake's
+  height and weight boxes, the coach's sheets too, choosing the other unit empties the box and never converts
+  (focus stays on the switch; the step then holds unsaved work); Progress's sheets keep the number. A person's own
+  finish with a starting weight, while the account never chose a unit, makes that weight's unit the account's
+  (`AccountWeightUnit.adopt`, CLI-017); a staff sheet never does.
 
 **My plan and Membership (`/plan`; critique B10a, notes plan N9c2, trainee fix plan CX02b)**
 - A coach's client reads My plan: each plan's brand card (its name, dates, what's included, Sessions so far for a
@@ -3389,6 +3397,12 @@ trainee keeps a coach's client's words where a coach is meant. Staff keep their 
 | End coaching, End coaching permanently | Remove from TB Gym, Remove permanently |
 | Not set up yet, Setting up is not finished | not shown off Max |
 | Nobody needs attention right now, Show all clients (an empty list) | No Free trainee needs attention right now, Show every Free trainee (a tier chosen) |
+
+**The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
+18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or
+older.". The house's own age, on a trainee's profile, reads "TB Gym is open to people aged {N} or older.". A new or
+changed phone that is no number reads "Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces
+or dashes between groups." at its box (CLI-006).
 
 Critique B1 (2026-10-27): coach screens say "workout", never "session", for a day's training, and
 "% of training max"; the client's own screens keep their words until a later pass.

@@ -1542,7 +1542,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(young, HttpStatusCode.BadRequest);
         var problem = await RequiredJsonAsync<N9a1Problem>(young);
         CollectionAssert.AreEqual(N9a1IntakeField, problem.Errors.Keys.ToArray());
-        Assert.AreEqual("This coaching space is open to people aged 23 or older.", problem.Errors["intake"].Single());
+        Assert.AreEqual("TB Gym is open to people aged 23 or older.", problem.Errors["intake"].Single());
         // The house's staff, saving the trainee's intake for them, are held to it as well.
         var byStaff = await N9a1SaveIntakeAsync(
             house.Coach!, $"/api/clients/{trainee.ProfileId}/intake", twentyThreeToday.AddDays(1), self.Version, N9a1HealthMarkers);
@@ -1576,7 +1576,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var between = await N9a1SaveIntakeAsync(trainee.Client, "/api/client-profile/me/intake", houseToday.AddYears(-25), saved.Version);
         await AssertStatusAsync(between, HttpStatusCode.BadRequest);
         Assert.AreEqual(
-            "This coaching space is open to people aged 27 or older.",
+            "TB Gym is open to people aged 27 or older.",
             (await RequiredJsonAsync<N9a1Problem>(between)).Errors["intake"].Single());
         await AssertStatusAsync(
             await N9a1SaveIntakeAsync(trainee.Client, "/api/client-profile/me/intake", houseToday.AddYears(-27), saved.Version),

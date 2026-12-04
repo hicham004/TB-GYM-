@@ -35,6 +35,7 @@ import {
   valuesFromProfile,
   withSavedHealth,
   SELF_UNKNOWN,
+  type IntakeCheck,
   type IntakeSaver,
   type IntakeStepId,
   type IntakeSubject,
@@ -185,9 +186,11 @@ export class IntakeEdit {
    * The date of birth, height and a goal are asked for once a profile is finished; a coach filling in
    * what they know of a client who is still setting up may leave them empty.
    */
-  private readonly check = computed(() => ({
+  private readonly check = computed<IntakeCheck>(() => ({
     today: this.today(),
     required: this.profile().onboardingStatus === 'Completed' || this.subject().kind === 'self',
+    savedPhone: this.saved().phoneNumber,
+    whose: this.subject().kind,
   }));
   private readonly errors = computed(() => stepErrors(this.step(), this.values(), this.check()));
   protected readonly problemCount = computed(() => Object.keys(this.errors()).length);

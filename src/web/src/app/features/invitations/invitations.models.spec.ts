@@ -138,6 +138,19 @@ describe('the invite form', () => {
     ]);
   });
 
+  it('holds a phone, once within 30 characters, to the server’s phone rule (CX45b1)', () => {
+    const words = [
+      'Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces or dashes between groups.',
+    ];
+    expect(check({ phoneNumber: 'call me maybe' })['phoneNumber']).toEqual(words);
+    expect(check({ phoneNumber: '123456' })['phoneNumber']).toEqual(words);
+    expect(check({ phoneNumber: '7'.repeat(16) })['phoneNumber']).toEqual(words);
+    expect(check({ phoneNumber: '70+123456' })['phoneNumber']).toEqual(words);
+    expect(check({ phoneNumber: '+961 70 123 456' })['phoneNumber']).toBeUndefined();
+    expect(check({ phoneNumber: ' (01) 234-567 ' })['phoneNumber']).toBeUndefined();
+    expect(check({ phoneNumber: '   ' })['phoneNumber']).toBeUndefined();
+  });
+
   it('holds the birth date to an adult, and says when it is half typed or impossible', () => {
     expect(adultCutoff(TODAY)).toBe('2008-10-09');
     const born = (birthDate: string) => check({ birthDate, birthStatus: 'valid' })['birthDate'];

@@ -22,8 +22,13 @@ import { ClientProfilePage } from './client-profile';
 interface Options {
   api?: Partial<Record<keyof ApiClient, unknown>>;
   unit?: BodyweightUnit;
+  /** Whether the account already chose its unit (T4b); never, unless a test says so. */
+  chosen?: boolean;
   currentDate?: string;
 }
+
+const PHONE_WORDS =
+  'Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces or dashes between groups.';
 
 async function render(initial: ClientSelfProfile = newProfile(), options: Options = {}) {
   const tenantId = signal<string | null>('tenant-1');
@@ -55,7 +60,18 @@ async function render(initial: ClientSelfProfile = newProfile(), options: Option
           selectedMembership: signal({ tenantName: 'Atlas Performance' }),
         },
       },
-      { provide: AuthStore, useValue: { weightUnit: signal(options.unit ?? 'Kilogram') } },
+      {
+        provide: AuthStore,
+        useValue: {
+          weightUnit: signal(options.unit ?? 'Kilogram'),
+          user: signal({
+            id: 'user-1',
+            weightUnitChosen: options.chosen ?? false,
+            preferredWeightUnit: options.unit ?? 'Kilogram',
+          }),
+          updateWeightUnit: vi.fn(() => Promise.resolve()),
+        },
+      },
     ],
   }).compileComponents();
 
@@ -65,6 +81,7 @@ async function render(initial: ClientSelfProfile = newProfile(), options: Option
     fixture,
     host: fixture.nativeElement as HTMLElement,
     api: TestBed.inject(ApiClient) as unknown as Record<string, ReturnType<typeof vi.fn>>,
+    auth: TestBed.inject(AuthStore) as unknown as { updateWeightUnit: ReturnType<typeof vi.fn> },
     tenantId,
     page: fixture.componentInstance,
   };
@@ -97,7 +114,9 @@ describe('ClientProfilePage', () => {
     const { host } = await render();
 
     expect(textOf(host.querySelector('h1'))).toBe('Set up your profile');
-    expect(textOf(host.querySelector('.lede'))).toContain('Your answers are saved as you go.');
+    expect(textOf(host.querySelector('.lede'))).toContain(
+      'Your answers are saved at the end of each step.',
+    );
     expect(textOf(host.querySelector('.kicker'))).toBe('Step 1 of 5');
     expect(textOf(host.querySelector('#intake-step-heading'))).toBe('About you');
     expect(Array.from(host.querySelectorAll('.progress .name')).map(textOf)).toEqual([
@@ -213,7 +232,7 @@ describe('ClientProfilePage', () => {
   });
 
   it('finishes setting up with the starting weight in the unit they chose, weighed on the workspace’s today', async () => {
-    const { fixture, host, api } = await render(
+    const { fixture, host, api, auth } = await render(
       halfwayProfile({ workType: 'Teacher', allergies: 'None' }),
       { unit: 'Pound' },
     );
@@ -241,6 +260,8 @@ describe('ClientProfilePage', () => {
       measurementDate: '2026-10-10',
     });
     expect(api['updateSelfIntake']).not.toHaveBeenCalled();
+    // The account never chose a unit, so the starting weight's becomes its own (CX45b1, item 9).
+    expect(auth.updateWeightUnit).toHaveBeenCalledExactlyOnceWith('Pound');
     expect(textOf(host.querySelector('#done-heading'))).toBe('You’re all set, Rana');
     expect(host.querySelector('app-intake-steps')).toBeNull();
     expect(host.querySelector('a[href="/"]')).not.toBeNull();
@@ -251,6 +272,119 @@ describe('ClientProfilePage', () => {
     expect(host.querySelector('app-intake-profile')).not.toBeNull();
   });
 
+  it('keeps a unit the account already chose, whatever the starting weight’s (CX45b1)', async () => {
+    const { fixture, host, api, auth } = await render(
+      halfwayProfile({ workType: 'Teacher', allergies: 'None' }),
+      { unit: 'Kilogram', chosen: true },
+    );
+
+    (host.querySelector('input[type="radio"][value="Pound"]') as HTMLInputElement).click();
+    fill(host, 'Weight', '154.5');
+    await settle(fixture);
+    press(host, 'Finish setting up');
+    await settle(fixture);
+
+    expect(api['completeSelfOnboarding']).toHaveBeenCalledWith(
+      expect.objectContaining({ initialBodyweightUnit: 'Pound' }),
+    );
+    expect(auth.updateWeightUnit).not.toHaveBeenCalled();
+  });
+
+  it('adopts no unit when finishing setting up fails (CX45b1)', async () => {
+    const { fixture, host, auth } = await render(
+      halfwayProfile({ workType: 'Teacher', allergies: 'None' }),
+      {
+        unit: 'Pound',
+        api: {
+          completeSelfOnboarding: vi.fn(() =>
+            throwError(() => new HttpErrorResponse({ status: 500 })),
+          ),
+        },
+      },
+    );
+
+    fill(host, 'Weight', '154.5');
+    await settle(fixture);
+    press(host, 'Finish setting up');
+    await settle(fixture);
+
+    expect(textOf(host)).toContain('Setting up could not be finished. Try again.');
+    expect(auth.updateWeightUnit).not.toHaveBeenCalled();
+  });
+
+  it('empties the height box when the other unit is chosen, and saves nothing (CX45b1)', async () => {
+    const { fixture, host, api, page } = await render();
+    const box = () => host.querySelector<HTMLInputElement>('input[name="heightValue"]')!;
+    const unit = (value: string) =>
+      host.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)!;
+
+    fill(host, 'Height', '176');
+    await settle(fixture);
+    // The unit already chosen changes nothing.
+    unit('Centimeter').focus();
+    unit('Centimeter').click();
+    await settle(fixture);
+    expect(box().value).toBe('176');
+
+    // The other unit empties the box and never converts; focus stays on the switch.
+    unit('Inch').focus();
+    unit('Inch').click();
+    await settle(fixture);
+    expect(box().value).toBe('');
+    expect(unit('Inch').checked).toBe(true);
+    expect(document.activeElement).toBe(unit('Inch'));
+    expect(textOf(host)).not.toContain('Height has to be between');
+    expect(api['updateSelfIntake']).not.toHaveBeenCalled();
+
+    // The step holds unsaved work, so leaving asks; the leave question keeps its words and look.
+    const answer = page.canLeave();
+    await settle(fixture);
+    expect(textOf(dialog())).toContain('The answers on this step aren’t saved.');
+    press(dialog()!, 'Stay');
+    expect(await answer).toBe(false);
+  });
+
+  it('empties the starting weight’s box when the other unit is chosen (CX45b1)', async () => {
+    const { fixture, host, api } = await render(
+      halfwayProfile({ workType: 'Teacher', allergies: 'None' }),
+      { unit: 'Pound' },
+    );
+    const box = () => host.querySelector<HTMLInputElement>('input[name="weightValue"]')!;
+
+    fill(host, 'Weight', '172');
+    await settle(fixture);
+    host.querySelector<HTMLInputElement>('input[type="radio"][value="Kilogram"]')!.click();
+    await settle(fixture);
+
+    expect(box().value).toBe('');
+    expect(api['completeSelfOnboarding']).not.toHaveBeenCalled();
+    press(host, 'Finish setting up');
+    await settle(fixture);
+    expect(api['completeSelfOnboarding']).not.toHaveBeenCalled();
+  });
+
+  it('stops a phone that is no number at Continue, in the server’s words (CX45b1)', async () => {
+    const { fixture, host, api } = await render();
+
+    fill(host, 'Phone number (optional)', 'call me maybe');
+    typeDate(host, '2', '4', '1996');
+    fill(host, 'Height', '168');
+    await settle(fixture);
+    press(host, 'Continue');
+    await settle(fixture);
+
+    expect(textOf(host)).toContain(PHONE_WORDS);
+    expect(api['updateSelfIntake']).not.toHaveBeenCalled();
+
+    fill(host, 'Phone number (optional)', '+961 70 123 456');
+    await settle(fixture);
+    press(host, 'Continue');
+    await settle(fixture);
+    expect(api['updateSelfIntake']).toHaveBeenCalledWith(
+      expect.objectContaining({ phoneNumber: '+961 70 123 456' }),
+    );
+  });
+
   it('judges a birth date against the coaching space’s today, not the browser’s', async () => {
     const { fixture, host, api } = await render(newProfile(), { currentDate: '2030-06-15' });
 
@@ -259,7 +393,9 @@ describe('ClientProfilePage', () => {
     await settle(fixture);
     press(host, 'Continue');
     await settle(fixture);
-    expect(textOf(host)).toContain('Clients have to be 18 or older.');
+    // Said to its reader, the person themselves (CX45b1).
+    expect(textOf(host)).toContain('You have to be 18 or older.');
+    expect(textOf(host)).not.toContain('Clients have to be');
     expect(api['updateSelfIntake']).not.toHaveBeenCalled();
 
     typeDate(host, '15', '6', '2012');
@@ -401,7 +537,7 @@ describe('ClientProfilePage', () => {
       const { fixture, host } = await render();
 
       expect(pageLede(host)).toBe(
-        'A few short questions so your coach can plan for you. Your answers are saved as you go.',
+        'A few short questions so your coach can plan for you. Your answers are saved at the end of each step.',
       );
       expect(stepLede(host)).toBe('So your coach knows who they are working with.');
       expect(textOf(host)).toContain('So your coach can reach you.');
@@ -410,7 +546,7 @@ describe('ClientProfilePage', () => {
       TestBed.resetTestingModule();
       const done = await render(finishedProfile());
       expect(pageLede(done.host)).toBe(
-        'What your coach knows about you. Change anything with Edit.',
+        'What your coach knows about you. Change your answers with Edit.',
       );
     });
 
@@ -418,7 +554,7 @@ describe('ClientProfilePage', () => {
       const { fixture, host } = await render(newProfile(TRAINEE));
 
       expect(pageLede(host)).toBe(
-        'A few short questions about you and your training. Your answers are saved as you go.',
+        'A few short questions about you and your training. Your answers are saved at the end of each step.',
       );
       expect(stepLede(host)).toBe('So TB Gym knows who you are.');
       expect(textOf(host)).toContain('So TB Gym can reach you about your plan.');
@@ -449,7 +585,7 @@ describe('ClientProfilePage', () => {
       );
       press(host, 'See my answers');
       await settle(fixture);
-      expect(pageLede(host)).toBe('Your details and answers. Change anything with Edit.');
+      expect(pageLede(host)).toBe('Your details and answers. Change your answers with Edit.');
 
       // The sheets carry the same voice through the answers' cards.
       (host.querySelector('[data-edit="about"]') as HTMLButtonElement).click();
@@ -463,7 +599,7 @@ describe('ClientProfilePage', () => {
         halfwayProfile({ ...MAX, workType: 'Teacher', allergies: 'None' }),
       );
       expect(pageLede(host)).toBe(
-        'A few short questions so your coach can plan for you. Your answers are saved as you go.',
+        'A few short questions so your coach can plan for you. Your answers are saved at the end of each step.',
       );
 
       fill(host, 'Weight', '61');
@@ -475,7 +611,9 @@ describe('ClientProfilePage', () => {
       );
       press(host, 'See my answers');
       await settle(fixture);
-      expect(pageLede(host)).toBe('What your coach knows about you. Change anything with Edit.');
+      expect(pageLede(host)).toBe(
+        'What your coach knows about you. Change your answers with Edit.',
+      );
       (host.querySelector('[data-edit="about"]') as HTMLButtonElement).click();
       await settle(fixture);
       expect(textOf(dialog())).toContain('So your coach can reach you.');
@@ -486,14 +624,16 @@ describe('ClientProfilePage', () => {
       const waiting = await render(finishedProfile(), {
         api: { getSelfProfile: vi.fn(() => held) },
       });
-      expect(pageLede(waiting.host)).toBe('Your details and answers. Change anything with Edit.');
+      expect(pageLede(waiting.host)).toBe(
+        'Your details and answers. Change your answers with Edit.',
+      );
 
       // A coach's client reads their coach's words once the profile answers.
       held.next(finishedProfile());
       held.complete();
       await settle(waiting.fixture);
       expect(pageLede(waiting.host)).toBe(
-        'What your coach knows about you. Change anything with Edit.',
+        'What your coach knows about you. Change your answers with Edit.',
       );
       waiting.fixture.destroy();
       TestBed.resetTestingModule();
@@ -506,7 +646,9 @@ describe('ClientProfilePage', () => {
       expect(textOf(failed.host.querySelector('[role="alert"]'))).toBe(
         'Your profile couldn’t be loaded.',
       );
-      expect(pageLede(failed.host)).toBe('Your details and answers. Change anything with Edit.');
+      expect(pageLede(failed.host)).toBe(
+        'Your details and answers. Change your answers with Edit.',
+      );
     });
   });
 

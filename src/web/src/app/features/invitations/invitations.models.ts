@@ -1,4 +1,5 @@
 import type { ClientInvitation, InvitationStatus } from '../../core/api/api.models';
+import { phoneNumberProblems } from '../../core/forms/phone-number';
 import { dayInZone, houseDay } from '../../core/i18n/house-dates';
 import { initialsOf } from '../../shell/initials';
 import { addYears, adultCutoff, isIsoDate, type IsoDate } from '../../ui/calendar';
@@ -160,6 +161,10 @@ export function inviteErrors(entry: InviteEntry, today: IsoDate): Record<string,
   }
   if (entry.phoneNumber.trim().length > 30) {
     errors['phoneNumber'] = [$localize`Keep it to 30 characters.`];
+  } else {
+    // Every phone here is new: the server holds it to the same rule (CLI-006, CX45b1).
+    const problems = phoneNumberProblems(entry.phoneNumber);
+    if (problems.length > 0) errors['phoneNumber'] = problems;
   }
   if (entry.birthStatus === 'incomplete') {
     errors['birthDate'] = [$localize`Type the day, month and year, or leave all three empty.`];

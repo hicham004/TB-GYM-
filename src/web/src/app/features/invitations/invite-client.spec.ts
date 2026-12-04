@@ -204,6 +204,47 @@ describe('InviteClient', () => {
     );
   });
 
+  it('stops a phone that is no number before sending, at its box (CX45b1)', async () => {
+    const { fixture, host, createInvitation } = await render();
+    await typeRana(fixture, host);
+    fill(host, 'Phone number (optional)', 'call me maybe');
+    await settle(fixture);
+
+    press(host, 'Send invitation');
+    await settle(fixture);
+
+    expect(createInvitation).not.toHaveBeenCalled();
+    expect(reasonFor(field(host, 'Phone number (optional)'))).toBe(
+      'Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces or dashes between groups.',
+    );
+    expect(document.activeElement).toBe(field(host, 'Phone number (optional)'));
+  });
+
+  it('turns an Arabic keyboard’s digits into 0 to 9 as they are typed, the caret kept (CX45b1)', async () => {
+    const { fixture, host, createInvitation } = await render();
+    await typeRana(fixture, host);
+    const box = field(host, 'Phone number (optional)');
+    box.value = '+٩٦١ ٧٠ ١٢٣ ٤٥٦';
+    box.setSelectionRange(4, 4);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(fixture);
+
+    expect(box.value).toBe('+961 70 123 456');
+    expect([box.selectionStart, box.selectionEnd]).toEqual([4, 4]);
+
+    // Persian digits too.
+    box.value = '۰۳ ۱۲۳ ۴۵۶';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(fixture);
+    expect(box.value).toBe('03 123 456');
+
+    press(host, 'Send invitation');
+    await settle(fixture);
+    expect(createInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({ phoneNumber: '03 123 456' }),
+    );
+  });
+
   it('keeps a refusal on screen in the server’s words, with what was typed, and stays open', async () => {
     // As POST /api/invitations answers a refusal: a code and the sentence to show.
     const duplicate = new HttpErrorResponse({
