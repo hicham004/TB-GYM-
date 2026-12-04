@@ -5,6 +5,8 @@ import {
   BASE_1_LISTING,
   BASE_2_LISTING,
   BENCH_ID,
+  HOME_STARTER_LISTING,
+  homeStarter,
   HOUSE_TODAY,
   houseProgram,
   housePlansView,
@@ -32,11 +34,13 @@ import {
   equipmentWord,
   factsLine,
   laterBlock,
+  levelWords,
   liftList,
   maxDetail,
   maxHelp,
   maxProblem,
   maxRefusal,
+  placeWord,
   priceLine,
   programDay,
   proOfferOnSale,
@@ -46,8 +50,10 @@ import {
   runningStranded,
   sessionLine,
   setsText,
+  startHerePrograms,
   startQuestion,
   startRefusal,
+  suitsShown,
   toHouseProgram,
   toHouseProgramStarted,
   toHousePrograms,
@@ -133,6 +139,27 @@ describe('toHousePrograms', () => {
     expect(read.programs[0]).not.toHaveProperty('timesStarted');
   });
 
+  it('reads the staff’s facts, minutes as a number and a blank promise as none (CX19b)', () => {
+    expect(
+      toHouseProgram(
+        starterProgram({ promise: '  Your first 3 weeks. ', minutesPerSession: '45' }),
+      ),
+    ).toMatchObject({
+      promise: 'Your first 3 weeks.',
+      minutesPerSession: 45,
+      level: 'NewToTheGym',
+      place: 'Gym',
+      startsHere: true,
+    });
+    expect(program({ promise: '   ' })).toMatchObject({
+      promise: null,
+      minutesPerSession: null,
+      level: null,
+      place: null,
+      startsHere: false,
+    });
+  });
+
   it('keeps a refusal only where Start is refused, and names one the server left blank', () => {
     expect(program({ canStart: true, refusal: 'house_program_needs_pass' }).refusal).toBeNull();
     expect(program({ canStart: false, refusal: null }).refusal).toBe('unknown');
@@ -210,7 +237,9 @@ describe('a card’s lines', () => {
 
   it('says its weeks and its days a week, in one line', () => {
     expect(factsLine(toHouseProgram(powerbuilding()))).toBe('6 weeks · 2 days a week');
-    expect(factsLine(toHouseProgram(starterProgram()))).toBe('3 weeks · 3 days a week');
+    expect(factsLine(program({ ...starterProgram(), level: null, minutesPerSession: null }))).toBe(
+      '3 weeks · 3 days a week',
+    );
     const [dayA] = houseProgram().sampleWeek;
     expect(factsLine(toHouseProgram(secondBlock({ sampleWeek: [dayA] })))).toBe(
       '1 week · 1 day a week',
@@ -221,6 +250,57 @@ describe('a card’s lines', () => {
     expect(factsLine(toHouseProgram(secondBlock({ loadUnit: 'Pound' })))).toBe(
       '1 week · 2 days a week',
     );
+  });
+
+  it('adds about how long a session takes and whom it is for, each only when known, then at home (CX19b)', () => {
+    expect(factsLine(toHouseProgram(starterProgram()))).toBe(
+      '3 weeks · 3 days a week · about 45 minutes · for people new to the gym',
+    );
+    expect(factsLine(program({ minutesPerSession: 50, level: 'UsedABarbell', weeks: 4 }))).toBe(
+      '4 weeks · 2 days a week · about 50 minutes · for people who’ve used a barbell',
+    );
+    // A home program says so last; its level's words stay the plan's whatever the place.
+    expect(factsLine(toHouseProgram(homeStarter()))).toBe(
+      '3 weeks · 3 days a week · for people new to the gym · at home',
+    );
+    expect(factsLine(program({ minutesPerSession: 30, sampleWeek: [] }))).toBe(
+      '2 weeks · about 30 minutes',
+    );
+    expect(factsLine(program({ place: 'Gym', sampleWeek: [] }))).toBe('2 weeks');
+    expect(factsLine(program({ place: 'Home' }))).toBe('2 weeks · 2 days a week · at home');
+  });
+
+  it('words a level and a place as the coachless plan does', () => {
+    expect(levelWords('NewToTheGym')).toBe('for people new to the gym');
+    expect(levelWords('UsedABarbell')).toBe('for people who’ve used a barbell');
+    expect([placeWord('Home'), placeWord('Gym'), placeWord(null)]).toEqual(['at home', null, null]);
+  });
+
+  it('says whom it suits only on a card with no level, whose words would repeat it', () => {
+    expect(suitsShown(program())).toBe('New to the barbell, two days a week.');
+    expect(suitsShown(toHouseProgram(starterProgram()))).toBeNull();
+    expect(suitsShown(program({ level: 'UsedABarbell' }))).toBeNull();
+  });
+
+  it('stands the programs to start here under Start here in the read’s order, and none on Max', () => {
+    const programs = toHousePrograms(
+      housePrograms({
+        programs: [starterProgram(), homeStarter(), houseProgram(), powerbuilding()],
+      }),
+    ).programs;
+    expect(startHerePrograms(programs, false).map((item) => item.listingId)).toEqual([
+      STARTER_LISTING,
+      HOME_STARTER_LISTING,
+    ]);
+    expect(startHerePrograms(programs, true)).toEqual([]);
+    // It sorts nothing: the read's order stands, a home starter sent first stays first.
+    const reversed = [programs[1], programs[0]];
+    expect(startHerePrograms(reversed, false).map((item) => item.listingId)).toEqual([
+      HOME_STARTER_LISTING,
+      STARTER_LISTING,
+    ]);
+    // A newer version that needs a max takes it out: the read sends startsHere false.
+    expect(startHerePrograms([program({ startsHere: false })], false)).toEqual([]);
   });
 
   it('names each kind of equipment in the reader’s words, and none for the body, nothing or other', () => {

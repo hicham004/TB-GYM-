@@ -1,6 +1,6 @@
-// TB Gym's programs for a trainee (notes plan N9c4, trainee fix plan CX16b): Training's page head, the pass,
-// then one card per program, a run's later block as one line. Brand v2 tokens only, so it follows light or dark mode; logical properties only, so it reads
-// right to left too.
+// TB Gym's programs for a trainee (notes plan N9c4, trainee fix plans CX16b and CX19b): Training's page head, the
+// pass, the programs to start here on Today's hero, then one card per program, a run's later block as one line.
+// Brand v2 tokens only, so it follows light or dark mode; logical properties only, so it reads right to left too.
 :host {
   color: var(--tb-ink);
   display: block;
@@ -127,6 +127,60 @@ h1 {
 .facts {
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+.promise {
+  font-weight: 600;
+}
+
+// ---------- Start here (CX19b) ----------
+
+.start-here {
+  display: grid;
+  gap: var(--space-12);
+}
+.start-here-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+// The page's one serif accent, set as Today's greeting sets the name.
+.start-here-title .serif {
+  font-family: var(--tb-font-serif);
+  font-size: 1.12em;
+  font-style: italic;
+  font-weight: 400;
+}
+// Today's hero: the brand's gradient, its words in the brand's own ink. The kit's tokens are set again inside,
+// so the week's fold, the links and the focus rings follow it with no rules of their own.
+.program.hero {
+  --tb-ink: var(--tb-on-brand);
+  --tb-muted: var(--tb-on-brand-soft);
+  --tb-line: color-mix(in srgb, var(--tb-on-brand) 24%, transparent);
+  --tb-surface-2: color-mix(in srgb, var(--tb-on-brand) 12%, transparent);
+  --tb-accent-ink: var(--tb-on-brand);
+  --tb-focus: var(--tb-on-brand);
+  background: linear-gradient(135deg, var(--tb-brand), var(--tb-brand-strong));
+  border-color: transparent;
+  box-shadow: 0 16px 32px -20px rgb(0 0 0 / 55%);
+  color: var(--tb-on-brand);
+  overflow: hidden;
+  position: relative;
+}
+.program.hero::after {
+  block-size: 15rem;
+  border: 1px solid color-mix(in srgb, var(--tb-on-brand) 18%, transparent);
+  border-radius: 50%;
+  content: '';
+  inline-size: 15rem;
+  inset-block-start: -6rem;
+  inset-inline-end: -5rem;
+  pointer-events: none;
+  position: absolute;
+}
+// The app's ring is the brand in light mode, which the hero would hide.
+.program.hero .tb-button:focus-visible {
+  outline-color: var(--tb-on-brand);
 }
 // A run's later block, under the block before it: a line in the card's own margin, never a card.
 .later {

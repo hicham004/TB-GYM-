@@ -2766,7 +2766,13 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   never `voice()`, so a page's refresh never takes it away): a coach's client, a trainee Max coaches and a
   profile not known have none. It is not a feature, so the plan's answer never hides or shows it. It sits
   after Training, so a trainee's dock is Training · plate · Programs, Progress. The shelf and anything under
-  it are Programs' pages, never Training's: where the dock has no Programs place, no place is lit there. `ui/icon.ts` keeps its glyphs for the
+  it are Programs' pages, never Training's: where the dock has no Programs place, no place is lit there. On the
+  shelf (CX19b), on Free and under Pro, the heading "*Start here.*" ("here." in the serif accent, the page's
+  one) stands over the programs to start here, a gym's first, each on Today's hero gradient with its words in
+  `--tb-on-brand` and, under Pro, its Start in the hero's accent; the other cards follow in the read's order,
+  and on Max there is no heading. A card's fact line reads "{n} weeks · {d} days a week · about {m} minutes ·
+  {level}", each part only when known, then "· at home" for a home program; "Who it's for" stands only on a
+  card with no level. The shelf sorts nothing. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's

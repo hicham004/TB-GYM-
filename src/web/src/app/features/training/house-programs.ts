@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -47,8 +48,10 @@ import {
   runningStranded,
   sessionLine,
   setsText,
+  startHerePrograms,
   startQuestion,
   startRefusal,
+  suitsShown,
   trainingClosed,
   type HouseProgram,
   type HousePrograms as HouseProgramsRead,
@@ -66,9 +69,11 @@ interface MaxRead {
 }
 
 /**
- * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034; trainee fix plan CX16b):
- * under Pro the pass first (and when it ends), then each program the house offers with how long it runs and on
- * how many days, whom it suits, what it needs, its sample week and the maxes it reads, and Start. The trainee
+ * TB Gym's programs for a self-directed trainee of the house (notes plan N9c4, TRN-034; trainee fix plans CX16b
+ * and CX19b): under Pro the pass first (and when it ends), then on Free and under Pro the programs to start here
+ * under "Start here.", drawn on Today's hero; then each program the house offers with what it promises, how long
+ * it runs, on how many days and for how long a session, whom it is for, what it needs, its sample week and the
+ * maxes it reads, and Start. The page draws the read's order and sorts nothing. The trainee
  * types their own maxes in a sheet. On Free nothing stands above the programs but an ask already waiting on TB
  * Gym, and each card ends with what Pro costs ("paying opens soon" while asks are closed, the coachless plan's
  * default 5). A run's later block whose block before stands in its way is one line. The server decides what may
@@ -83,6 +88,7 @@ interface MaxRead {
     ButtonLink,
     EmptyState,
     HouseProgramMaxes,
+    NgTemplateOutlet,
     RouterLink,
     Skeleton,
     UiConfirm,
@@ -213,6 +219,7 @@ export class HousePrograms extends GuardedSheets {
       program,
       later: laterBlock(program, read, this.locale),
       facts: factsLine(program),
+      suits: suitsShown(program),
       needs: equipmentLine(program),
       // With no Pro plan (Free, Max) the maxes are no list to type: one sentence says the weights come from them.
       fromBest: read.pass === null && program.maxes.length > 0,
@@ -238,6 +245,20 @@ export class HousePrograms extends GuardedSheets {
       lastStart: program.lastStartDay ? this.day(program.lastStartDay) : null,
     }));
   });
+
+  /** On Free and under Pro, the programs to start here, drawn first under their heading; none on Max (CX19b). */
+  private readonly startingHere = computed(() => {
+    const read = this.read();
+    if (!read) return new Set<string>();
+    const onMax = this.max() !== null;
+    return new Set(startHerePrograms(read.programs, onMax).map((program) => program.listingId));
+  });
+  protected readonly startHereCards = computed(() =>
+    this.cards().filter((card) => this.startingHere().has(card.program.listingId)),
+  );
+  protected readonly otherCards = computed(() =>
+    this.cards().filter((card) => !this.startingHere().has(card.program.listingId)),
+  );
 
   constructor() {
     super();

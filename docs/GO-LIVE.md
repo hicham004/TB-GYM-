@@ -145,6 +145,11 @@ web container after changing any of the three. Write the privacy note yourself; 
   changes nothing; a refused line says why and the rest load. A sheet with a clip needs uploads on, the photos setup
   (R2 and the ClamAV scanner, `COMPOSE_PROFILES=photos`), so it cannot load on a server set up without photos, nor on
   the test copy; a sheet of links alone needs no photos setup and loads on either.
+- **The house's programs** (TRN-034): as the house's Coach, offer each published program from Programs ("Offer a
+  program") with its facts: whom it suits, what it promises, its level and where it is done (the first run matches
+  people by these two; a program with either not set is listed but never matched), minutes a session and the
+  order trainees read. Mark the starter Start here at a gym and its home version Start here at home (the trainee
+  fix plan's CX19b, CX10b's step 5): one a place, for people new to the gym, with weights picked by feel.
 
 ## Before launch: a test copy on Render
 

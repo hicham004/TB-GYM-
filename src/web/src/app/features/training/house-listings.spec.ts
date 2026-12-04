@@ -174,6 +174,73 @@ describe('Programs trainees can start (notes plan N9c4)', () => {
     expect(textOf(button(host, 'Offer a program'))).toBe('Offer a program');
   });
 
+  it('shows a row’s facts, its Start here pill in the info tone, its order, and why it isn’t under Start here (CX19b)', async () => {
+    const starter = toHouseListing(
+      houseListing({
+        listingId: 'listing-4',
+        templateId: 'template-4',
+        templateName: 'Full Body Starter',
+        runName: null,
+        runPosition: null,
+        promise: 'Your first 3 weeks in a gym, two days a week.',
+        minutesPerSession: 45,
+        level: 'NewToTheGym',
+        place: 'Gym',
+        startsHere: true,
+        shelfOrder: 1,
+      }),
+    );
+    const home = toHouseListing(
+      houseListing({
+        listingId: 'listing-5',
+        templateId: 'template-5',
+        templateName: 'Home Starter',
+        runName: null,
+        runPosition: null,
+        level: 'NewToTheGym',
+        place: 'Home',
+        startsHere: true,
+        needsMax: true,
+      }),
+    );
+    // The server's order, kept: the second row first stays first.
+    const { host } = await render({ list: () => of([home, starter, OFFERED]) });
+
+    expect(Array.from(host.querySelectorAll('.row h3')).map(textOf)).toEqual([
+      'Home Starter',
+      'Full Body Starter',
+      'Strength base',
+    ]);
+    const first = rowOf(host, 'Full Body Starter');
+    const pills = Array.from(first.querySelectorAll('.row-top app-status-pill'));
+    expect(pills.map(textOf)).toEqual(['Offered', 'Start here']);
+    expect(pills[1].classList.contains('info')).toBe(true);
+    expect(pills[1].hasAttribute('data-start-here-pill')).toBe(true);
+    expect(textOf(first.querySelector('[data-order]'))).toBe('Order 1');
+    const promise = first.querySelector('[data-promise]')!;
+    expect(textOf(promise)).toBe('Your first 3 weeks in a gym, two days a week.');
+    expect(promise.getAttribute('dir')).toBe('auto');
+    // The promise stands under the name.
+    expect(first.querySelector('h3')!.nextElementSibling).toBe(promise);
+    expect(textOf(first.querySelector('.facts'))).toBe(
+      '2 weeks · kg about 45 minutes New to the gym At a gym Loads rounded to 2.5 kg, nearest Started 2 times',
+    );
+    expect(first.querySelector('[data-not-starting-here]')).toBeNull();
+
+    const homeRow = rowOf(host, 'Home Starter');
+    expect(textOf(homeRow.querySelector('[data-not-starting-here]'))).toBe(
+      'Not shown under Start here: its newest version works weights out from a max.',
+    );
+    expect(textOf(homeRow.querySelector('.facts'))).toContain('New to the gym At home');
+    expect(homeRow.querySelector('[data-order], [data-promise]')).toBeNull();
+    // A row with no facts has neither pill nor order.
+    const plain = rowOf(host, 'Strength base');
+    expect(plain.querySelectorAll('app-status-pill')).toHaveLength(1);
+    expect(
+      plain.querySelector('[data-order], [data-promise], [data-not-starting-here]'),
+    ).toBeNull();
+  });
+
   it('shows nothing outside TB Gym’s own space, and asks that space once a session', async () => {
     const { host, api } = await render({
       list: () => throwError(() => new HttpErrorResponse({ status: 404 })),

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 import { houseListing, templateSummary } from '../../../testing/program-builder-fixtures';
 import {
+  isLaterBlock,
   listingRow,
   listingTerms,
   nothingToOffer,
@@ -25,8 +26,24 @@ const terms = (overrides: Partial<ListingTerms> = {}): ListingTerms => ({
   runPosition: null,
   loadIncrement: 2.5,
   loadRoundingMode: 'Nearest',
+  promise: '',
+  minutesPerSession: null,
+  level: null,
+  place: null,
+  startsHere: false,
+  shelfOrder: null,
   ...overrides,
 });
+
+/** The six facts as a new listing sends them: none set. */
+const NO_FACTS = {
+  promise: null,
+  minutesPerSession: null,
+  level: null,
+  place: null,
+  startsHere: false,
+  shelfOrder: null,
+};
 
 const conflict = (code: string, message = 'Training data was changed by another request.') =>
   new HttpErrorResponse({ status: 409, error: { code, message } });
@@ -55,6 +72,34 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
     ).toMatchObject({ weeks: null, runPosition: null, templateVersionId: null });
   });
 
+  it('reads the six facts of CX19, a blank promise as none (CX19b)', () => {
+    expect(
+      toHouseListing(
+        houseListing({
+          needsMax: true,
+          promise: ' Your first 3 weeks in a gym. ',
+          minutesPerSession: '45',
+          level: 'NewToTheGym',
+          place: 'Home',
+          startsHere: true,
+          shelfOrder: '3',
+        }),
+      ),
+    ).toMatchObject({
+      needsMax: true,
+      promise: 'Your first 3 weeks in a gym.',
+      minutesPerSession: 45,
+      level: 'NewToTheGym',
+      place: 'Home',
+      startsHere: true,
+      shelfOrder: 3,
+    });
+    expect(toHouseListing(houseListing({ promise: '   ' }))).toMatchObject({
+      ...NO_FACTS,
+      needsMax: false,
+    });
+  });
+
   it('writes a row with its pill, block, weeks and unit, rounding and starts', () => {
     const row = listingRow(toHouseListing(houseListing()), [templateSummary()]);
     expect(row).toMatchObject({
@@ -69,6 +114,14 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       started: 'Started 2 times',
       archived: false,
       mixesUnits: false,
+      // No fact set: nothing more on the row.
+      startHerePill: null,
+      order: null,
+      promise: null,
+      minutes: null,
+      level: null,
+      place: null,
+      notStartingHere: null,
       editLabel: 'Edit for trainees, Strength base',
       withdrawLabel: 'Withdraw, Strength base',
       offerAgainLabel: 'Offer again, Strength base',
@@ -119,6 +172,68 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       [],
     );
     expect(never.weeks).toBe('Not published yet');
+  });
+
+  it('writes a row’s facts: the promise, minutes, level, place, order and the Start here pill (CX19b)', () => {
+    const starter = listingRow(
+      toHouseListing(
+        houseListing({
+          runName: null,
+          runPosition: null,
+          promise: 'Your first 3 weeks in a gym, two days a week.',
+          minutesPerSession: 45,
+          level: 'NewToTheGym',
+          place: 'Gym',
+          startsHere: true,
+          shelfOrder: 1,
+        }),
+      ),
+      [],
+    );
+    expect(starter).toMatchObject({
+      pill: { label: 'Offered', tone: 'success' },
+      startHerePill: { label: 'Start here', tone: 'info' },
+      block: null,
+      order: 'Order 1',
+      promise: 'Your first 3 weeks in a gym, two days a week.',
+      minutes: 'about 45 minutes',
+      level: 'New to the gym',
+      place: 'At a gym',
+      notStartingHere: null,
+    });
+    const lifter = listingRow(
+      toHouseListing(houseListing({ level: 'UsedABarbell', place: 'Home', shelfOrder: 12 })),
+      [],
+    );
+    expect([lifter.level, lifter.place, lifter.order, lifter.startHerePill]).toEqual([
+      'Has used a barbell',
+      'At home',
+      'Order 12',
+      null,
+    ]);
+  });
+
+  it('says why an offered Start here program whose newest version needs a max is not under Start here', () => {
+    const marked = { level: 'NewToTheGym', place: 'Gym', startsHere: true, runName: null } as const;
+    const needing = listingRow(
+      toHouseListing(houseListing({ ...marked, runPosition: null, needsMax: true })),
+      [],
+    );
+    expect(needing.startHerePill).toEqual({ label: 'Start here', tone: 'info' });
+    expect(needing.notStartingHere).toBe(
+      'Not shown under Start here: its newest version works weights out from a max.',
+    );
+    // A max-based program that is no starter, or a withdrawn starter, says nothing of Start here.
+    expect(listingRow(toHouseListing(houseListing({ needsMax: true })), []).notStartingHere).toBe(
+      null,
+    );
+    const withdrawn = listingRow(
+      toHouseListing(
+        houseListing({ ...marked, runPosition: null, needsMax: true, isOffered: false }),
+      ),
+      [],
+    );
+    expect([withdrawn.startHerePill, withdrawn.notStartingHere]).toEqual([null, null]);
   });
 
   it('counts starts in words', () => {
@@ -186,6 +301,61 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
     });
   });
 
+  it('checks the promise and a session’s minutes as the server does (CX19b)', () => {
+    expect(termsErrors(terms({ promise: ` ${'p'.repeat(120)} ` }))).toEqual({});
+    expect(termsErrors(terms({ promise: 'p'.repeat(121) }))).toEqual({
+      promise: ['Keep the promise to 120 characters or fewer.'],
+    });
+    expect(termsErrors(terms({ promise: 'Two\tdays' }))).toEqual({
+      promise: ['Keep the promise to one line.'],
+    });
+    for (const minutes of [9, 181, 45.5, 0]) {
+      expect(termsErrors(terms({ minutesPerSession: minutes }))).toEqual({
+        minutesPerSession: ['A session’s minutes are a whole number from 10 to 180.'],
+      });
+    }
+    for (const minutes of [10, 180, null]) {
+      expect(termsErrors(terms({ minutesPerSession: minutes }))).toEqual({});
+    }
+  });
+
+  it('checks Start here as the server does: someone new’s program, at a place, in no run (CX19b)', () => {
+    const starter = { startsHere: true, level: 'NewToTheGym', place: 'Gym' } as const;
+    expect(termsErrors(terms(starter))).toEqual({});
+    expect(termsErrors(terms({ ...starter, level: null }))).toEqual({
+      startsHere: ['A program to start here is for people new to the gym. Set its level first.'],
+    });
+    expect(termsErrors(terms({ ...starter, level: 'UsedABarbell' }))).toEqual({
+      startsHere: ['A program to start here is for people new to the gym. Set its level first.'],
+    });
+    expect(termsErrors(terms({ ...starter, place: null }))).toEqual({
+      startsHere: ['Say whether it is done at a gym or at home.'],
+    });
+    expect(termsErrors(terms({ ...starter, runName: 'Foundations', runPosition: 1 }))).toEqual({
+      startsHere: ['A program to start here stands on its own. Take it out of its run first.'],
+    });
+    // Unmarked, a level and a place need nothing more.
+    expect(termsErrors(terms({ level: 'UsedABarbell', place: 'Home' }))).toEqual({});
+  });
+
+  it('checks the order from 1 to 99, and none on a run’s later block, whose box is hidden (CX19b)', () => {
+    for (const order of [0, 100, 1.5]) {
+      expect(termsErrors(terms({ shelfOrder: order }))).toEqual({
+        shelfOrder: ['The order is a whole number from 1 to 99.'],
+      });
+    }
+    expect(termsErrors(terms({ shelfOrder: 1 }))).toEqual({});
+    expect(termsErrors(terms({ shelfOrder: 99, runName: 'Foundations', runPosition: 1 }))).toEqual(
+      {},
+    );
+    expect(termsErrors(terms({ shelfOrder: 100, runName: 'Foundations', runPosition: 2 }))).toEqual(
+      {},
+    );
+    expect(isLaterBlock(terms({ runName: 'Foundations', runPosition: 2 }))).toBe(true);
+    expect(isLaterBlock(terms({ runName: 'Foundations', runPosition: 1 }))).toBe(false);
+    expect(isLaterBlock(terms({ runName: '  ', runPosition: 2 }))).toBe(false);
+  });
+
   it('asks for a whole block number from 1 to 52 beside a run, and a run beside a block number', () => {
     expect(termsErrors(terms({ runName: 'Foundations' }))).toEqual({
       runPosition: ['Say which block of the run this is: 1 for the first.'],
@@ -230,6 +400,7 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       loadIncrement: 1.25,
       loadRoundingMode: 'Down',
       version: 4,
+      ...NO_FACTS,
     });
     expect(offerRequest(terms(), null)).toEqual({
       suits: 'Beginners',
@@ -238,8 +409,35 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       loadIncrement: 2.5,
       loadRoundingMode: 'Nearest',
       version: null,
+      ...NO_FACTS,
     });
     expect(singleSpaced('  a  b   c ')).toBe('a b c');
+  });
+
+  it('sends every fact, the promise trimmed, a blank one as none, and no order on a later block (CX19b)', () => {
+    const facts = {
+      promise: '  Your first 3 weeks in a gym. ',
+      minutesPerSession: 45,
+      level: 'NewToTheGym',
+      place: 'Gym',
+      startsHere: true,
+      shelfOrder: 2,
+    } as const;
+    expect(offerRequest(terms(facts), 1)).toMatchObject({
+      promise: 'Your first 3 weeks in a gym.',
+      minutesPerSession: 45,
+      level: 'NewToTheGym',
+      place: 'Gym',
+      startsHere: true,
+      shelfOrder: 2,
+    });
+    expect(offerRequest(terms({ ...facts, promise: '   ' }), 1).promise).toBeNull();
+    expect(
+      offerRequest(terms({ ...facts, runName: 'Foundations', runPosition: 2 }), 1).shelfOrder,
+    ).toBeNull();
+    expect(
+      offerRequest(terms({ ...facts, runName: 'Foundations', runPosition: 1 }), 1).shelfOrder,
+    ).toBe(2);
   });
 
   it('starts a new listing at the defaults, and an existing one at its terms', () => {
@@ -249,6 +447,8 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       runPosition: null,
       loadIncrement: 2.5,
       loadRoundingMode: 'Nearest',
+      ...NO_FACTS,
+      promise: '',
     });
     expect(listingTerms(toHouseListing(houseListing({ loadRoundingMode: 'Up' })))).toEqual({
       suits: 'New to the barbell, two days a week.',
@@ -256,11 +456,44 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
       runPosition: 1,
       loadIncrement: 2.5,
       loadRoundingMode: 'Up',
+      ...NO_FACTS,
+      promise: '',
+    });
+    expect(
+      listingTerms(
+        toHouseListing(
+          houseListing({
+            promise: 'Three weeks.',
+            minutesPerSession: 30,
+            level: 'NewToTheGym',
+            place: 'Home',
+            startsHere: true,
+            shelfOrder: 4,
+          }),
+        ),
+      ),
+    ).toMatchObject({
+      promise: 'Three weeks.',
+      minutesPerSession: 30,
+      level: 'NewToTheGym',
+      place: 'Home',
+      startsHere: true,
+      shelfOrder: 4,
     });
   });
 
   it('puts a refused term under its field, in the server’s words, camel or Pascal', () => {
-    for (const field of ['suits', 'runName', 'runPosition', 'loadIncrement', 'templateId']) {
+    for (const field of [
+      'suits',
+      'promise',
+      'minutesPerSession',
+      'startsHere',
+      'shelfOrder',
+      'runName',
+      'runPosition',
+      'loadIncrement',
+      'templateId',
+    ]) {
       const error = new HttpErrorResponse({
         status: 400,
         error: { errors: { [field]: [`No ${field}.`] } },
@@ -280,6 +513,25 @@ describe('TB Gym’s programs for trainees, as its staff mark them (notes plan N
     expect(offerRefusal(conflict('house_program_run_position_taken', message), true)).toEqual({
       field: 'runPosition',
       message,
+      stale: false,
+    });
+  });
+
+  it('says Start here taken at a place under the box, in the server’s words, and a refused level in the summary (CX19b)', () => {
+    const message =
+      '"Full Body Starter" is already Start here at a gym. Take Start here off it first, or withdraw it.';
+    expect(offerRefusal(conflict('house_program_start_here_taken', message), false)).toEqual({
+      field: 'startsHere',
+      message,
+      stale: false,
+    });
+    const level = new HttpErrorResponse({
+      status: 400,
+      error: { errors: { level: ['Say whether it is for people new to the gym.'] } },
+    });
+    expect(offerRefusal(level, false)).toEqual({
+      field: null,
+      message: 'Say whether it is for people new to the gym.',
       stale: false,
     });
   });

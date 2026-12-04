@@ -860,6 +860,18 @@ const HOUSE_COACH = {
   isHouse: true,
 };
 
+const HOME_TAKEN =
+  '"Home Starter" is already Start here at home. Take Start here off it first, or withdraw it.';
+/** The six facts of CX19 as an offer with none set sends them. */
+const NO_FACTS = {
+  promise: null,
+  minutesPerSession: null,
+  level: null,
+  place: null,
+  startsHere: false,
+  shelfOrder: null,
+};
+const START_HERE = 'Start here: the first program someone new sees at this place';
 const PLACE_TAKEN =
   '"Strength base" is already block 1 of Foundations. Give this one another place, or withdraw that one first.';
 
@@ -931,6 +943,10 @@ async function openHousePrograms(
             message: PLACE_TAKEN,
           });
         }
+        // Another program is already Start here at home (CX19b).
+        if (body.startsHere && body.place === 'Home') {
+          return json(route, 409, { code: 'house_program_start_here_taken', message: HOME_TAKEN });
+        }
         const offered = houseListing({
           listingId: 'listing-2',
           templateId: 'template-2',
@@ -938,6 +954,12 @@ async function openHousePrograms(
           suits: body.suits ?? '',
           runName: body.runName ?? null,
           runPosition: body.runPosition ?? null,
+          promise: body.promise ?? null,
+          minutesPerSession: body.minutesPerSession ?? null,
+          level: body.level ?? null,
+          place: body.place ?? null,
+          startsHere: body.startsHere ?? false,
+          shelfOrder: body.shelfOrder ?? null,
           timesStarted: 0,
           version: 1,
         });
@@ -1021,6 +1043,7 @@ test.describe('TB Gym’s own space: the programs its trainees can start', () =>
         loadIncrement: 2.5,
         loadRoundingMode: 'Nearest',
         version: null,
+        ...NO_FACTS,
       },
       {
         suits: 'Two days a week, any level.',
@@ -1029,6 +1052,7 @@ test.describe('TB Gym’s own space: the programs its trainees can start', () =>
         loadIncrement: 2.5,
         loadRoundingMode: 'Nearest',
         version: null,
+        ...NO_FACTS,
       },
     ]);
 
@@ -1068,6 +1092,100 @@ test.describe('TB Gym’s own space: the programs its trainees can start', () =>
     [390, 844],
     [1440, 900],
   ] as const) {
+    test(`at ${width}px a coach gives a program its facts, hears Start here taken at home under the box, and its row shows them (CX19b)`, async ({
+      page,
+    }) => {
+      const sent = await openHousePrograms(page, width, height);
+      const section = page.locator('app-house-listings');
+
+      await section.getByRole('button', { name: 'Offer a program' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Offer to trainees' });
+      // The six facts after whom it suits, in order, before the run.
+      const labels = await sheet
+        .locator('form')
+        .evaluate((form) =>
+          [...form.querySelectorAll('app-field > label, legend, app-checkbox label')].map((label) =>
+            (label.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          ),
+        );
+      const from = labels.indexOf('Whom it suits');
+      expect(labels.slice(from, from + 9)).toEqual([
+        'Whom it suits',
+        'What it promises (optional)',
+        'Level',
+        'Where',
+        'Minutes a session (optional)',
+        START_HERE,
+        'Order (optional)',
+        'Run (optional)',
+        'Block number',
+      ]);
+      await chooseOption(sheet, 'Program', 'Upper lower');
+      await sheet.getByLabel('Whom it suits').fill('Anyone starting out.');
+      await sheet
+        .getByLabel('What it promises (optional)')
+        .fill('Your first 3 weeks in a gym, two days a week.');
+      await sheet.getByRole('radio', { name: 'New to the gym', exact: true }).check();
+      await sheet.getByRole('radio', { name: 'At home', exact: true }).check();
+      await sheet.getByLabel('Minutes a session (optional)').fill('45');
+      // By keyboard: Space ticks the box.
+      await sheet.getByLabel(START_HERE).focus();
+      await page.keyboard.press('Space');
+      await expect(sheet.getByLabel(START_HERE)).toBeChecked();
+      await sheet.getByLabel('Order (optional)').fill('1');
+      await sheet.getByRole('button', { name: 'Offer to trainees' }).click();
+      await expect(sheet.getByLabel(START_HERE)).toHaveAccessibleDescription(HOME_TAKEN);
+      await expect(sheet.locator('app-form-summary')).toHaveText('Check the fields marked above.');
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await page.screenshot({ path: test.info().outputPath(`cx19b-offer-facts-${width}.png`) });
+
+      // Done at a gym instead: the box's help is back and the offer goes.
+      await sheet.getByRole('radio', { name: 'A gym', exact: true }).check();
+      await expect(sheet.getByLabel(START_HERE)).toHaveAccessibleDescription(
+        'One a place, for people new to the gym, with weights picked by feel.',
+      );
+      await sheet.getByRole('button', { name: 'Offer to trainees' }).click();
+      await expect(sheet).toBeHidden();
+      expect(sent.offers.at(-1)).toEqual({
+        suits: 'Anyone starting out.',
+        runName: null,
+        runPosition: null,
+        loadIncrement: 2.5,
+        loadRoundingMode: 'Nearest',
+        version: null,
+        promise: 'Your first 3 weeks in a gym, two days a week.',
+        minutesPerSession: 45,
+        level: 'NewToTheGym',
+        place: 'Gym',
+        startsHere: true,
+        shelfOrder: 1,
+      });
+
+      const row = houseRow(page, 'Upper lower');
+      await expect(row.locator('.row-top app-status-pill')).toHaveText(['Offered', 'Start here']);
+      await expect(row.locator('[data-order]')).toHaveText('Order 1');
+      await expect(row.locator('[data-promise]')).toHaveText(
+        'Your first 3 weeks in a gym, two days a week.',
+      );
+      await expect(row.locator('.facts')).toContainText('about 45 minutes New to the gym At a gym');
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx19b-house-programs-${width}.png`),
+        fullPage: true,
+      });
+
+      // Block 2 of a run takes no order of its own: the box goes.
+      await houseRow(page, 'Strength base')
+        .getByRole('button', { name: 'Edit for trainees, Strength base' })
+        .click();
+      const edit = page.getByRole('dialog', { name: 'Edit for trainees' });
+      await expect(edit.getByLabel('Order (optional)')).toBeVisible();
+      await edit.getByLabel('Block number').fill('2');
+      await expect(edit.getByLabel('Order (optional)')).toHaveCount(0);
+    });
+
     for (const colorScheme of ['light', 'dark'] as const) {
       test(`the section and its sheet at ${width}px in ${colorScheme} pass axe with no sideways scroll`, async ({
         page,

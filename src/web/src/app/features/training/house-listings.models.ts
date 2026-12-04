@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type {
+  HouseProgramLevel,
   HouseProgramListingView,
+  HouseProgramPlace,
   OfferHouseProgramRequest,
   ProgramTemplateSummary,
   TrainingLoadRoundingMode,
@@ -13,8 +15,10 @@ import { unitLabel } from './training-program.models';
 
 /**
  * TB Gym's programs for its trainees, as its staff mark them (TRN-034, notes plans N9c3 and N9c4): a published
- * program offered with whom it suits, its place in a run of blocks and how its loads round. The server checks
- * every term again and answers 404 outside the house; these mirror its rules so a refusal is rare.
+ * program offered with whom it suits, its place in a run of blocks and how its loads round, and since trainee
+ * plan CX19 six facts the shelf and the first run's match read (a promise, minutes a session, a level, a place,
+ * Start here and the order trainees read). The server checks every term again and answers 404 outside the
+ * house; these mirror its rules so a refusal is rare.
  */
 
 /** The server's limits on a listing's terms (`HouseProgramRules`). */
@@ -24,6 +28,10 @@ export const LISTING_LIMITS = {
   maxRunPosition: 52,
   maxIncrement: 50,
   defaultIncrement: 2.5,
+  promise: 120,
+  minMinutes: 10,
+  maxMinutes: 180,
+  maxShelfOrder: 99,
 } as const;
 
 export const DEFAULT_ROUNDING: TrainingLoadRoundingMode = 'Nearest';
@@ -39,7 +47,16 @@ export interface HouseListing {
   /** Null when the program mixes kg and lb, or has no published version. */
   readonly loadUnit: TrainingLoadUnit | null;
   readonly mixesUnits: boolean;
+  /** Its latest published version works a weight out from a max, which keeps it from under Start here. */
+  readonly needsMax: boolean;
   readonly suits: string;
+  readonly promise: string | null;
+  readonly minutesPerSession: number | null;
+  readonly level: HouseProgramLevel | null;
+  readonly place: HouseProgramPlace | null;
+  /** The mark as stored: the trainees' read leaves it out while `needsMax`. */
+  readonly startsHere: boolean;
+  readonly shelfOrder: number | null;
   readonly runName: string | null;
   readonly runPosition: number | null;
   readonly loadIncrement: number;
@@ -58,7 +75,14 @@ export function toHouseListing(view: HouseProgramListingView): HouseListing {
     weeks: nullableNumeric(view.weeks),
     loadUnit: view.loadUnit,
     mixesUnits: view.mixesUnits,
+    needsMax: view.needsMax,
     suits: view.suits,
+    promise: view.promise?.trim() || null,
+    minutesPerSession: nullableNumeric(view.minutesPerSession),
+    level: view.level,
+    place: view.place,
+    startsHere: view.startsHere,
+    shelfOrder: nullableNumeric(view.shelfOrder),
     runName: view.runName,
     runPosition: nullableNumeric(view.runPosition),
     loadIncrement: numeric(view.loadIncrement),
@@ -78,14 +102,25 @@ export interface ListingRow {
   readonly link: readonly string[];
   readonly offered: boolean;
   readonly pill: { readonly label: string; readonly tone: StatusPillTone };
+  /** "Start here" beside "Offered", while an offered program holds its place's Start here. */
+  readonly startHerePill: { readonly label: string; readonly tone: StatusPillTone } | null;
   /** "Block 2 of Strength Base", or null for a program on its own. */
   readonly block: string | null;
+  /** "Order 1", or null with no order. */
+  readonly order: string | null;
+  readonly promise: string | null;
   readonly suits: string;
   readonly weeks: string;
+  /** "about 45 minutes", the level and the place, each null while not set. */
+  readonly minutes: string | null;
+  readonly level: string | null;
+  readonly place: string | null;
   readonly rounding: string;
   readonly started: string;
   readonly archived: boolean;
   readonly mixesUnits: boolean;
+  /** Why an offered Start here program is not under Start here: its newest version needs a max. */
+  readonly notStartingHere: string | null;
   /** The accessible names of the row's actions: each starts with the words on the button. */
   readonly editLabel: string;
   readonly withdrawLabel: string;
@@ -138,6 +173,21 @@ export function roundingHint(
   return unitWord ? `${unitWord} · ${rounded}` : rounded;
 }
 
+/** "about 45 minutes": how long a session takes, rests included, as the staff typed it. */
+export function minutesWords(minutes: number): string {
+  return $localize`about ${minutes}:minutes: minutes`;
+}
+
+/** A level as the staff's list names it. */
+export function listingLevelWords(level: HouseProgramLevel): string {
+  return level === 'UsedABarbell' ? $localize`Has used a barbell` : $localize`New to the gym`;
+}
+
+/** A place as the staff's list names it. */
+export function listingPlaceWords(place: HouseProgramPlace): string {
+  return place === 'Home' ? $localize`At home` : $localize`At a gym`;
+}
+
 export function startedWords(times: number): string {
   if (times === 0) return $localize`Not started yet`;
   return times === 1 ? $localize`Started once` : $localize`Started ${times}:count: times`;
@@ -165,13 +215,27 @@ export function listingRow(
     pill: listing.isOffered
       ? { label: $localize`Offered`, tone: 'success' }
       : { label: $localize`Withdrawn`, tone: 'neutral' },
+    // The kit's pill has no accent tone: info sets Start here apart from Offered.
+    startHerePill:
+      listing.isOffered && listing.startsHere
+        ? { label: $localize`Start here`, tone: 'info' }
+        : null,
     block: blockWords(listing.runName, listing.runPosition),
+    order: listing.shelfOrder === null ? null : $localize`Order ${listing.shelfOrder}:order:`,
+    promise: listing.promise,
     suits: listing.suits,
     weeks: listingWeeks(listing),
+    minutes: listing.minutesPerSession === null ? null : minutesWords(listing.minutesPerSession),
+    level: listing.level === null ? null : listingLevelWords(listing.level),
+    place: listing.place === null ? null : listingPlaceWords(listing.place),
     rounding: roundingLine(listing.loadIncrement, listing.loadRoundingMode, listing.loadUnit),
     started: startedWords(listing.timesStarted),
     archived: template?.isArchived === true,
     mixesUnits: listing.mixesUnits,
+    notStartingHere:
+      listing.isOffered && listing.startsHere && listing.needsMax
+        ? $localize`Not shown under Start here: its newest version works weights out from a max.`
+        : null,
     editLabel: $localize`Edit for trainees, ${listing.name}:program:`,
     withdrawLabel: $localize`Withdraw, ${listing.name}:program:`,
     offerAgainLabel: $localize`Offer again, ${listing.name}:program:`,
@@ -215,6 +279,12 @@ export interface ListingTerms {
   readonly runPosition: number | null;
   readonly loadIncrement: number | null;
   readonly loadRoundingMode: TrainingLoadRoundingMode;
+  readonly promise: string;
+  readonly minutesPerSession: number | null;
+  readonly level: HouseProgramLevel | null;
+  readonly place: HouseProgramPlace | null;
+  readonly startsHere: boolean;
+  readonly shelfOrder: number | null;
 }
 
 export type ListingErrors = Readonly<Record<string, readonly string[]>>;
@@ -226,6 +296,17 @@ export function singleSpaced(value: string): string {
 
 function hasTwoDecimalsAtMost(value: number): boolean {
   return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+}
+
+/** A control character, a tab or a line break, which the server refuses in a one-line fact. */
+const CONTROL_CHARACTER = /\p{Cc}/u;
+
+/**
+ * A run's later block (its block 2 or more): it follows its first block, so it takes no order of its own and
+ * the sheet hides the box.
+ */
+export function isLaterBlock(terms: Pick<ListingTerms, 'runName' | 'runPosition'>): boolean {
+  return singleSpaced(terms.runName) !== '' && terms.runPosition !== null && terms.runPosition > 1;
 }
 
 /** The server's checks (`HouseProgramRules.Terms`), in its words, so a refusal is rare. */
@@ -274,15 +355,63 @@ export function termsErrors(terms: ListingTerms): ListingErrors {
       $localize`Round loads to a step above 0 and at most ${LISTING_LIMITS.maxIncrement}:max:, with two decimals at most.`,
     ];
   }
+  // The six facts of trainee plan CX19, each optional.
+  const promise = terms.promise.trim();
+  if (CONTROL_CHARACTER.test(promise)) {
+    errors['promise'] = [$localize`Keep the promise to one line.`];
+  } else if (promise.length > LISTING_LIMITS.promise) {
+    errors['promise'] = [
+      $localize`Keep the promise to ${LISTING_LIMITS.promise}:limit: characters or fewer.`,
+    ];
+  }
+  const minutes = terms.minutesPerSession;
+  if (
+    minutes !== null &&
+    (!Number.isInteger(minutes) ||
+      minutes < LISTING_LIMITS.minMinutes ||
+      minutes > LISTING_LIMITS.maxMinutes)
+  ) {
+    errors['minutesPerSession'] = [
+      $localize`A session’s minutes are a whole number from ${LISTING_LIMITS.minMinutes}:min: to ${LISTING_LIMITS.maxMinutes}:max:.`,
+    ];
+  }
+  if (terms.startsHere) {
+    if (terms.level !== 'NewToTheGym') {
+      errors['startsHere'] = [
+        $localize`A program to start here is for people new to the gym. Set its level first.`,
+      ];
+    } else if (terms.place === null) {
+      errors['startsHere'] = [$localize`Say whether it is done at a gym or at home.`];
+    } else if (run !== '') {
+      errors['startsHere'] = [
+        $localize`A program to start here stands on its own. Take it out of its run first.`,
+      ];
+    }
+  }
+  // A later block's box is hidden and sends nothing, so only a shown order is checked.
+  const order = terms.shelfOrder;
+  if (
+    order !== null &&
+    !isLaterBlock(terms) &&
+    (!Number.isInteger(order) || order < 1 || order > LISTING_LIMITS.maxShelfOrder)
+  ) {
+    errors['shelfOrder'] = [
+      $localize`The order is a whole number from 1 to ${LISTING_LIMITS.maxShelfOrder}:max:.`,
+    ];
+  }
   return errors;
 }
 
-/** The PUT's body: a run's place only beside a run, and the version of any listing there is (null for none). */
+/**
+ * The PUT's body: a run's place only beside a run, every fact (a change sends them all, so one left out is
+ * cleared), no order on a run's later block, and the version of any listing there is (null for none).
+ */
 export function offerRequest(
   terms: ListingTerms,
   version: number | null,
 ): OfferHouseProgramRequest {
   const run = singleSpaced(terms.runName);
+  const promise = terms.promise.trim();
   return {
     suits: terms.suits.trim(),
     runName: run === '' ? null : run,
@@ -290,6 +419,12 @@ export function offerRequest(
     loadIncrement: terms.loadIncrement,
     loadRoundingMode: terms.loadRoundingMode,
     version,
+    promise: promise === '' ? null : promise,
+    minutesPerSession: terms.minutesPerSession,
+    level: terms.level,
+    place: terms.place,
+    startsHere: terms.startsHere,
+    shelfOrder: isLaterBlock(terms) ? null : terms.shelfOrder,
   };
 }
 
@@ -302,6 +437,12 @@ export function listingTerms(listing: HouseListing | null): ListingTerms {
         runPosition: listing.runPosition,
         loadIncrement: listing.loadIncrement,
         loadRoundingMode: listing.loadRoundingMode,
+        promise: listing.promise ?? '',
+        minutesPerSession: listing.minutesPerSession,
+        level: listing.level,
+        place: listing.place,
+        startsHere: listing.startsHere,
+        shelfOrder: listing.shelfOrder,
       }
     : {
         suits: '',
@@ -309,6 +450,12 @@ export function listingTerms(listing: HouseListing | null): ListingTerms {
         runPosition: null,
         loadIncrement: LISTING_LIMITS.defaultIncrement,
         loadRoundingMode: DEFAULT_ROUNDING,
+        promise: '',
+        minutesPerSession: null,
+        level: null,
+        place: null,
+        startsHere: false,
+        shelfOrder: null,
       };
 }
 
@@ -321,8 +468,13 @@ export interface ListingRefusal {
   readonly stale: boolean;
 }
 
+// The level and place are chosen, never typed, so the server's word on either goes to the summary.
 const FIELDS = [
   'suits',
+  'promise',
+  'minutesPerSession',
+  'startsHere',
+  'shelfOrder',
   'runName',
   'runPosition',
   'loadIncrement',
@@ -361,6 +513,10 @@ export function offerRefusal(error: unknown, offering: boolean): ListingRefusal 
   if (error instanceof HttpErrorResponse && error.status === 409) {
     if (refused?.code === 'house_program_run_position_taken' && refused.message) {
       return { field: 'runPosition', message: refused.message, stale: false };
+    }
+    // Another offered program is Start here at that place: said under the box, naming it.
+    if (refused?.code === 'house_program_start_here_taken' && refused.message) {
+      return { field: 'startsHere', message: refused.message, stale: false };
     }
     if (refused?.code === 'concurrency_conflict') {
       return { field: null, message: CHANGED_MEANWHILE(), stale: true };

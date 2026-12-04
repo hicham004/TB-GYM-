@@ -10,9 +10,15 @@ import {
   signal,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { ProgramTemplateSummary, TrainingLoadRoundingMode } from '../../core/api/generated';
+import type {
+  HouseProgramLevel,
+  HouseProgramPlace,
+  ProgramTemplateSummary,
+  TrainingLoadRoundingMode,
+} from '../../core/api/generated';
 import { SheetForm } from '../../core/forms/sheet-form';
 import { Button } from '../../ui/button';
+import { Checkbox } from '../../ui/checkbox';
 import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
 import { Control, Field } from '../../ui/field';
 import { FormSummary } from '../../ui/form-summary';
@@ -21,6 +27,7 @@ import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control
 import { UiSelect, type SelectOption } from '../../ui/select';
 import { HouseListingsApi } from './house-listings-api';
 import {
+  isLaterBlock,
   LISTING_LIMITS,
   listingTerms,
   offerableTemplates,
@@ -44,15 +51,21 @@ function kept<T>(stored: () => T) {
   });
 }
 
+/** A segmented choice's value for "Not set", which the request sends as null. */
+const NOT_SET = '';
+
 /**
  * Offering a published program to TB Gym's trainees, or changing its terms (TRN-034, notes plan N9c4): whom
- * it suits, its run and block, and how its loads round. A listing that exists, withdrawn too, sends its
- * version; a new one sends none. The server checks every term again and its words go under their field.
+ * it suits, the six facts of trainee plan CX19 (a promise, the level and place the first run's match reads,
+ * minutes a session, Start here and the order trainees read), its run and block, and how its loads round. A
+ * listing that exists, withdrawn too, sends its version; a new one sends none. The server checks every term
+ * again and its words go under their field.
  */
 @Component({
   selector: 'app-house-listing-sheet',
   imports: [
     Button,
+    Checkbox,
     Control,
     Field,
     FormSummary,
@@ -106,6 +119,105 @@ function kept<T>(stored: () => T) {
           (blur)="attempt.touch('suits')"
         />
       </app-field>
+
+      <app-field
+        [label]="promiseLabel"
+        [help]="promiseHelp"
+        [errors]="shows('promise') ? errors()['promise'] : null"
+      >
+        <input
+          appControl
+          name="promise"
+          type="text"
+          autocomplete="off"
+          dir="auto"
+          [attr.maxlength]="limits.promise"
+          [value]="prefill().promise"
+          (input)="setPromise($any($event.target).value)"
+          (blur)="attempt.touch('promise')"
+        />
+      </app-field>
+
+      <div class="choice">
+        <app-segmented-control
+          [label]="levelLabel"
+          [options]="levelOptions"
+          [selected]="level() ?? notSet"
+          (selectedChange)="setLevel($any($event))"
+        />
+        <p class="help" i18n>
+          The first questions match people to a program by its level and where it is done. With
+          either not set, it is left out of the match.
+        </p>
+      </div>
+
+      <app-segmented-control
+        [label]="placeLabel"
+        [options]="placeOptions"
+        [selected]="place() ?? notSet"
+        (selectedChange)="setWhere($any($event))"
+      />
+
+      <app-field
+        [label]="minutesLabel"
+        [help]="minutesHelp"
+        [errors]="shows('minutesPerSession') ? errors()['minutesPerSession'] : null"
+      >
+        <input
+          appControl
+          name="minutesPerSession"
+          type="number"
+          inputmode="numeric"
+          [attr.min]="limits.minMinutes"
+          [attr.max]="limits.maxMinutes"
+          step="1"
+          [value]="prefill().minutesPerSession ?? ''"
+          (input)="setMinutes($any($event.target).valueAsNumber)"
+          (blur)="attempt.touch('minutesPerSession')"
+        />
+      </app-field>
+
+      <div class="choice">
+        <app-checkbox [label]="startHereLabel">
+          <input
+            type="checkbox"
+            appControl
+            name="startsHere"
+            [checked]="startsHere()"
+            [markInvalid]="shows('startsHere')"
+            [aria-describedby]="shows('startsHere') ? startHereReasonId : startHereHelpId"
+            (change)="setStartsHere($any($event.target).checked)"
+          />
+        </app-checkbox>
+        @if (shows('startsHere')) {
+          <p class="refused" [id]="startHereReasonId">{{ errors()['startsHere']?.[0] }}</p>
+        } @else {
+          <p class="help" [id]="startHereHelpId" i18n>
+            One a place, for people new to the gym, with weights picked by feel.
+          </p>
+        }
+      </div>
+
+      @if (!laterBlock()) {
+        <app-field
+          [label]="orderLabel"
+          [help]="orderHelp"
+          [errors]="shows('shelfOrder') ? errors()['shelfOrder'] : null"
+        >
+          <input
+            appControl
+            name="shelfOrder"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            [attr.max]="limits.maxShelfOrder"
+            step="1"
+            [value]="prefill().shelfOrder ?? ''"
+            (input)="setOrder($any($event.target).valueAsNumber)"
+            (blur)="attempt.touch('shelfOrder')"
+          />
+        </app-field>
+      }
 
       <app-field
         [label]="runLabel"
@@ -238,6 +350,17 @@ function kept<T>(stored: () => T) {
       padding: 0.75rem 0.875rem;
     }
 
+    .choice {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+    }
+
+    .help {
+      color: var(--tb-muted);
+      font-size: 0.875rem;
+    }
+
     .program-line {
       display: flex;
       flex-wrap: wrap;
@@ -300,6 +423,30 @@ export class HouseListingSheet extends SheetForm {
   protected readonly runHelp = $localize`Programs that follow each other share a run’s name.`;
   protected readonly blockLabel = $localize`Block number`;
   protected readonly blockHelp = $localize`Its place in the run: 1 for the first block. Empty for a program on its own.`;
+  protected readonly promiseLabel = $localize`What it promises (optional)`;
+  protected readonly promiseHelp = $localize`One line trainees read under the name, such as “Your first 3 weeks in a gym, two days a week.”`;
+  protected readonly levelLabel = $localize`Level`;
+  protected readonly placeLabel = $localize`Where`;
+  protected readonly notSet = NOT_SET;
+  protected readonly levelOptions: SegmentOption[] = [
+    { value: NOT_SET, label: $localize`Not set` },
+    { value: 'NewToTheGym', label: $localize`New to the gym` },
+    { value: 'UsedABarbell', label: $localize`Has used a barbell` },
+  ];
+  protected readonly placeOptions: SegmentOption[] = [
+    { value: NOT_SET, label: $localize`Not set` },
+    { value: 'Gym', label: $localize`A gym` },
+    { value: 'Home', label: $localize`At home` },
+  ];
+  protected readonly minutesLabel = $localize`Minutes a session (optional)`;
+  protected readonly minutesHelp = $localize`About how long one session takes, rests included, from 10 to 180.`;
+  protected readonly startHereLabel = $localize`Start here: the first program someone new sees at this place`;
+  protected readonly orderLabel = $localize`Order (optional)`;
+  protected readonly orderHelp = $localize`Trainees see the Start here programs first, then 1, 2 and on; programs with no number come after.`;
+  private static nextId = 0;
+  private readonly ids = ++HouseListingSheet.nextId;
+  protected readonly startHereHelpId = `house-listing-start-here-help-${this.ids}`;
+  protected readonly startHereReasonId = `house-listing-start-here-reason-${this.ids}`;
   protected readonly roundingLabel = $localize`Rounding`;
   protected readonly incrementLabel = $localize`Round loads to`;
   protected readonly directionLabel = $localize`Round`;
@@ -360,6 +507,12 @@ export class HouseListingSheet extends SheetForm {
   protected readonly rounding = kept<TrainingLoadRoundingMode>(
     () => this.prefill().loadRoundingMode,
   );
+  protected readonly promise = kept(() => this.prefill().promise);
+  protected readonly minutes = kept(() => this.prefill().minutesPerSession);
+  protected readonly level = kept<HouseProgramLevel | null>(() => this.prefill().level);
+  protected readonly place = kept<HouseProgramPlace | null>(() => this.prefill().place);
+  protected readonly startsHere = kept(() => this.prefill().startsHere);
+  protected readonly order = kept(() => this.prefill().shelfOrder);
   protected readonly roundingOpen = signal(false);
   /** The server's word on a field, shown under it until that field is changed. */
   private readonly refused = signal<Record<string, string[]>>({});
@@ -370,7 +523,15 @@ export class HouseListingSheet extends SheetForm {
     runPosition: this.runPosition(),
     loadIncrement: this.increment(),
     loadRoundingMode: this.rounding(),
+    promise: this.promise(),
+    minutesPerSession: this.minutes(),
+    level: this.level(),
+    place: this.place(),
+    startsHere: this.startsHere(),
+    shelfOrder: this.order(),
   }));
+  /** A run's block 2 or more follows its first block: no order box. */
+  protected readonly laterBlock = computed(() => isLaterBlock(this.terms()));
   protected readonly errors = computed<ListingErrors>(() => {
     const errors: Record<string, readonly string[]> = {
       ...this.refused(),
@@ -398,7 +559,13 @@ export class HouseListingSheet extends SheetForm {
           terms.runName !== stored.runName ||
           terms.runPosition !== stored.runPosition ||
           terms.loadIncrement !== stored.loadIncrement ||
-          terms.loadRoundingMode !== stored.loadRoundingMode,
+          terms.loadRoundingMode !== stored.loadRoundingMode ||
+          terms.promise !== stored.promise ||
+          terms.minutesPerSession !== stored.minutesPerSession ||
+          terms.level !== stored.level ||
+          terms.place !== stored.place ||
+          terms.startsHere !== stored.startsHere ||
+          terms.shelfOrder !== stored.shelfOrder,
       );
     });
   }
@@ -417,16 +584,53 @@ export class HouseListingSheet extends SheetForm {
     this.forget('suits');
   }
 
+  protected setPromise(value: string): void {
+    this.promise.set(value);
+    this.forget('promise');
+  }
+
+  protected setLevel(value: string): void {
+    this.level.set(value === NOT_SET ? null : (value as HouseProgramLevel));
+    this.forget('level');
+    this.forget('startsHere');
+  }
+
+  protected setWhere(value: string): void {
+    this.place.set(value === NOT_SET ? null : (value as HouseProgramPlace));
+    this.forget('place');
+    // Start here is taken a place at a time.
+    this.forget('startsHere');
+  }
+
+  protected setMinutes(value: number): void {
+    this.minutes.set(Number.isFinite(value) ? value : null);
+    this.forget('minutesPerSession');
+  }
+
+  protected setStartsHere(checked: boolean): void {
+    this.startsHere.set(checked);
+    this.attempt.touch('startsHere');
+    this.forget('startsHere');
+  }
+
+  protected setOrder(value: number): void {
+    this.order.set(Number.isFinite(value) ? value : null);
+    this.forget('shelfOrder');
+  }
+
   protected setRun(value: string): void {
     this.runName.set(value);
     this.forget('runName');
-    // A place taken in one run is free in another.
+    // A place taken in one run is free in another; a program in no run may start here.
     this.forget('runPosition');
+    this.forget('startsHere');
+    this.forget('shelfOrder');
   }
 
   protected setPlace(value: number): void {
     this.runPosition.set(Number.isFinite(value) ? value : null);
     this.forget('runPosition');
+    this.forget('shelfOrder');
   }
 
   protected setIncrement(value: number): void {
@@ -477,8 +681,13 @@ export class HouseListingSheet extends SheetForm {
       (error) => {
         const refusal = offerRefusal(error, offering);
         if (refusal.stale) this.stale.emit();
-        // A refused program goes under its select; with the program fixed there is none, so the summary says it.
-        if (refusal.field && (refusal.field !== 'templateId' || !this.fixed())) {
+        // A refused program goes under its select; with the program fixed there is none, so the summary says it,
+        // as it does an order refused on a later block, whose box is hidden.
+        if (
+          refusal.field &&
+          (refusal.field !== 'templateId' || !this.fixed()) &&
+          (refusal.field !== 'shelfOrder' || !this.laterBlock())
+        ) {
           this.refused.set({ [refusal.field]: [refusal.message] });
           this.revealRounding();
           return '';

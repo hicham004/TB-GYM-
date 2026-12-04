@@ -15,6 +15,8 @@ import {
   BASE_1_LISTING,
   BASE_2_LISTING,
   BENCH_ID,
+  HOME_STARTER_LISTING,
+  homeStarter,
   houseProgram,
   housePlansView,
   housePrograms,
@@ -28,6 +30,7 @@ import {
   secondBlock,
   SQUAT_ID,
   STARTER_LISTING,
+  starterProgram,
   startedView,
   typedMaxView,
   underPass,
@@ -265,10 +268,13 @@ describe('HousePrograms', () => {
         ),
       ).toEqual([STARTER_LISTING, BASE_1_LISTING, BASE_2_LISTING, POWER_LISTING]);
 
+      // The starter stands under Start here (CX19b): its name a level lower, its level saying whom it's for.
       const starter = card(host, STARTER_LISTING);
-      expect(textOf(starter.querySelector('h2'))).toBe('Full Body Starter');
-      expect(textOf(starter.querySelector('[data-facts]'))).toBe('3 weeks · 3 days a week');
-      expect(textOf(starter.querySelector('.suits'))).toBe('Who it’s for: Anyone starting out.');
+      expect(textOf(starter.querySelector('h3'))).toBe('Full Body Starter');
+      expect(textOf(starter.querySelector('[data-facts]'))).toBe(
+        '3 weeks · 3 days a week · about 45 minutes · for people new to the gym',
+      );
+      expect(starter.querySelector('.suits')).toBeNull();
       expect(textOf(starter.querySelector('[data-needs]'))).toBe('What you need: dumbbells');
       expect(starter.querySelector('[data-from-best], [data-maxes]')).toBeNull();
 
@@ -329,6 +335,110 @@ describe('HousePrograms', () => {
       expect(host.querySelector('[data-start-program], [data-type-maxes]')).toBeNull();
       expect(host.querySelector('[data-refusal], [data-start-line]')).toBeNull();
       expect(textOf(host)).not.toContain('Started');
+    });
+
+    it('stands the starter under “Start here.” on the hero, its words and Get Pro in the brand’s ink (CX19b)', async () => {
+      const { host } = await render({
+        programs: read(
+          housePrograms({
+            programs: [
+              starterProgram(),
+              homeStarter(),
+              houseProgram(),
+              secondBlock(),
+              powerbuilding(),
+            ],
+          }),
+        ),
+      });
+
+      const section = host.querySelector<HTMLElement>('[data-start-here]')!;
+      const heading = section.querySelector('h2')!;
+      expect(textOf(heading)).toBe('Start here.');
+      // "here." in the serif accent, the page's one.
+      expect(textOf(heading.querySelector('.serif'))).toBe('here.');
+      expect(host.querySelectorAll('.serif')).toHaveLength(1);
+      expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
+      // A gym's first, as the read sends them; both places whatever the trainee's.
+      const heroes = [...section.querySelectorAll<HTMLElement>('[data-program]')];
+      expect(heroes.map((item) => item.getAttribute('data-program'))).toEqual([
+        STARTER_LISTING,
+        HOME_STARTER_LISTING,
+      ]);
+      expect(heroes.every((item) => item.classList.contains('hero'))).toBe(true);
+      expect(textOf(heroes[1].querySelector('[data-facts]'))).toBe(
+        '3 weeks · 3 days a week · for people new to the gym · at home',
+      );
+      // The other cards follow in the read's order, plain, their names a level up.
+      const rest = [...host.querySelectorAll('.programs > li')].filter(
+        (item) => !section.contains(item),
+      );
+      expect(
+        rest.map((item) => item.getAttribute('data-program') ?? item.getAttribute('data-later')),
+      ).toEqual([BASE_1_LISTING, BASE_2_LISTING, POWER_LISTING]);
+      expect(card(host, BASE_1_LISTING).classList.contains('hero')).toBe(false);
+      expect(textOf(card(host, BASE_1_LISTING).querySelector('h2'))).toBe('Strength Base 1');
+      // Free keeps no filled button: the hero's foot is Pro's price and Get Pro, as every card's.
+      expect(textOf(heroes[0].querySelector('[data-price-line]'))).toBe(
+        'With Pro · USD 47.50 for 4 weeks',
+      );
+      expect(heroes[0].querySelector('[data-get-pro]')?.classList.contains('text-link')).toBe(true);
+      expect(host.querySelector('.tb-button--filled, .tb-button--accent')).toBeNull();
+    });
+
+    it('writes a card top to bottom: the name, the promise, the facts, whom it’s for with no level, what it needs (CX19b)', async () => {
+      const { host } = await render({
+        programs: read(
+          housePrograms({
+            programs: [
+              starterProgram(),
+              houseProgram({ promise: 'Squat and row, twice a week.', minutesPerSession: 50 }),
+            ],
+          }),
+        ),
+      });
+
+      const starter = card(host, STARTER_LISTING);
+      const order = ['h3', '[data-promise]', '[data-facts]', '[data-needs]', '.description'].map(
+        (selector) => starter.querySelector(selector)!,
+      );
+      for (let i = 1; i < order.length; i++) {
+        expect(
+          order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
+      const promise = starter.querySelector('[data-promise]')!;
+      expect(textOf(promise)).toBe('Your first 3 weeks in a gym, three days a week.');
+      expect(promise.getAttribute('dir')).toBe('auto');
+      expect(starter.querySelector('.suits')).toBeNull();
+
+      // No level: "Who it's for" stays, after the facts.
+      const first = card(host, BASE_1_LISTING);
+      expect(textOf(first.querySelector('[data-promise]'))).toBe('Squat and row, twice a week.');
+      expect(textOf(first.querySelector('[data-facts]'))).toBe(
+        '2 weeks · 2 days a week · about 50 minutes',
+      );
+      expect(textOf(first.querySelector('.suits'))).toBe(
+        'Who it’s for: New to the barbell, two days a week.',
+      );
+      expect(
+        first
+          .querySelector('[data-facts]')!
+          .compareDocumentPosition(first.querySelector('.suits')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // No promise set: no line for it.
+      expect(card(host, BASE_1_LISTING).querySelectorAll('[data-promise]')).toHaveLength(1);
+    });
+
+    it('draws no Start here heading when no program starts here', async () => {
+      const { host } = await render({
+        programs: read(housePrograms({ programs: [houseProgram(), powerbuilding()] })),
+      });
+
+      expect(host.querySelector('[data-start-here], .hero')).toBeNull();
+      expect(textOf(host)).not.toContain('Start here.');
+      expect(host.querySelectorAll('[data-program]')).toHaveLength(2);
     });
 
     it('draws a run’s later block as one line after its block before, never as a card', async () => {
@@ -463,6 +573,13 @@ describe('HousePrograms', () => {
       expect(host.querySelector('a[href="/plan"], a[href="/messages"]')).toBeNull();
       expect(host.querySelector('[data-start-program], [data-type-maxes]')).toBeNull();
       expect(host.querySelectorAll('[data-program]')).toHaveLength(3);
+      // On Max no Start here: the starter is a card in the read's order, as built (CX19b).
+      expect(host.querySelector('[data-start-here], .hero')).toBeNull();
+      expect(textOf(host)).not.toContain('Start here.');
+      expect(textOf(card(host, STARTER_LISTING).querySelector('h2'))).toBe('Full Body Starter');
+      expect(host.querySelector('.programs > li')?.getAttribute('data-program')).toBe(
+        STARTER_LISTING,
+      );
       // On Max too the maxes are one sentence, and a run's later block one line.
       expect(textOf(card(host, BASE_1_LISTING).querySelector('[data-from-best]'))).toBe(
         'Weights worked out from your best lifts.',
@@ -538,6 +655,24 @@ describe('HousePrograms', () => {
       );
       expect(profiles.getSelfProfile).not.toHaveBeenCalled();
       expect(housePlans.plans).not.toHaveBeenCalled();
+    });
+
+    it('draws Start here under a running Pro pass on Max, with Start in the hero’s accent (CX19b)', async () => {
+      const { host } = await render({
+        self: onMax(),
+        programs: read(
+          underPass({
+            programs: [
+              starterProgram({ canStart: true, refusal: null, lastStartDay: '2026-11-21' }),
+              houseProgram({ canStart: true, refusal: null }),
+            ],
+          }),
+        ),
+      });
+
+      expect(textOf(host.querySelector('[data-start-here] h2'))).toBe('Start here.');
+      const start = card(host, STARTER_LISTING).querySelector('[data-start-program]')!;
+      expect(start.classList.contains('tb-button--accent')).toBe(true);
     });
 
     it('keeps Free’s words when the profile can’t be read', async () => {
@@ -655,6 +790,45 @@ describe('HousePrograms', () => {
       expect(host.querySelector('[data-running-stranded]')).toBeNull();
       expect(housePlans.plans).not.toHaveBeenCalled();
       expect(profiles.getSelfProfile).not.toHaveBeenCalled();
+    });
+
+    it('stands the starter under “Start here.” with its Start in the hero’s accent, the others filled (CX19b)', async () => {
+      const typed = programMax({ value: 140, from: 'Typed', on: '2026-11-12' });
+      const { host, api, fixture } = await render({
+        programs: read(
+          underPass({
+            programs: [
+              starterProgram({ canStart: true, refusal: null, lastStartDay: '2026-11-21' }),
+              houseProgram({ maxes: [typed], canStart: true, refusal: null }),
+            ],
+          }),
+        ),
+      });
+
+      const section = host.querySelector('[data-start-here]')!;
+      expect(textOf(section.querySelector('h2'))).toBe('Start here.');
+      const hero = card(host, STARTER_LISTING);
+      expect(section.contains(hero)).toBe(true);
+      const start = hero.querySelector<HTMLButtonElement>('[data-start-program]')!;
+      expect(textOf(start)).toBe('Start Full Body Starter');
+      expect(start.classList.contains('tb-button--accent')).toBe(true);
+      expect(textOf(hero.querySelector('[data-last-start]'))).toBe(
+        'Last day to start it under this plan: Sat 21 Nov',
+      );
+      const other = card(host, BASE_1_LISTING).querySelector('[data-start-program]')!;
+      expect(other.classList.contains('tb-button--filled')).toBe(true);
+      expect(host.querySelectorAll('.tb-button--accent')).toHaveLength(1);
+      // The hero's sample week opens as any card's, its sessions a level under its name.
+      await toggleFold(fixture, hero, 'Week 1');
+      expect(hero.querySelectorAll('.sessions h4')).toHaveLength(3);
+      expect(hero.querySelector('.sessions h3')).toBeNull();
+
+      start.click();
+      await settle(fixture);
+      expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Start Full Body Starter?');
+      press(dialog()!, 'Not now');
+      await settle(fixture);
+      expect(api.start).not.toHaveBeenCalled();
     });
 
     it('never says “runs until” for a program whose plan ended with a workout of it open', async () => {

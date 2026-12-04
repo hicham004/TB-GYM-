@@ -120,149 +120,191 @@
             data-programs-empty
           />
         } @else {
-          <ul class="programs" role="list">
-            @for (card of cards(); track card.program.listingId) {
-              @if (card.later; as later) {
-                <!-- A run's later block while the block before stands in its way: one line, after that block. -->
-                <li class="later" [attr.data-later]="card.program.listingId">
-                  @if (later.opensOn; as day) {
-                    <p i18n>
-                      <bdi dir="auto">{{ later.name }}</bdi
-                      >: comes after <bdi dir="auto">{{ later.before }}</bdi
-                      >. It opens on {{ day }}.
-                    </p>
-                  } @else {
-                    <p i18n>
-                      <bdi dir="auto">{{ later.name }}</bdi
-                      >: comes after <bdi dir="auto">{{ later.before }}</bdi
-                      >.
-                    </p>
-                  }
-                </li>
-              } @else {
-                <li class="program panel" [attr.data-program]="card.program.listingId">
-                  <div class="program-head">
-                    <h2 class="name">
-                      <bdi dir="auto">{{ card.program.name }}</bdi>
-                    </h2>
-                    <p class="facts" data-facts>{{ card.facts }}</p>
-                    <p class="suits" i18n>
-                      Who it’s for: <bdi dir="auto">{{ card.program.suits }}</bdi>
-                    </p>
-                    @if (card.needs; as needs) {
-                      <p class="needs" data-needs>{{ needs }}</p>
+          @if (startHereCards().length > 0) {
+            <!-- On Free and under Pro: the programs someone new starts with, on Today's hero (CX19b). -->
+            <section class="start-here" aria-labelledby="start-here-title" data-start-here>
+              <h2 id="start-here-title" class="start-here-title" i18n>
+                Start <span class="serif">here.</span>
+              </h2>
+              <ul class="programs" role="list">
+                @for (card of startHereCards(); track card.program.listingId) {
+                  <li
+                    class="program panel hero"
+                    [attr.data-program]="card.program.listingId"
+                    data-starts-here
+                  >
+                    <ng-container
+                      *ngTemplateOutlet="programCard; context: { $implicit: card, hero: true }"
+                    />
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @if (otherCards().length > 0) {
+            <ul class="programs" role="list">
+              @for (card of otherCards(); track card.program.listingId) {
+                @if (card.later; as later) {
+                  <!-- A run's later block while the block before stands in its way: one line, after that block. -->
+                  <li class="later" [attr.data-later]="card.program.listingId">
+                    @if (later.opensOn; as day) {
+                      <p i18n>
+                        <bdi dir="auto">{{ later.name }}</bdi
+                        >: comes after <bdi dir="auto">{{ later.before }}</bdi
+                        >. It opens on {{ day }}.
+                      </p>
+                    } @else {
+                      <p i18n>
+                        <bdi dir="auto">{{ later.name }}</bdi
+                        >: comes after <bdi dir="auto">{{ later.before }}</bdi
+                        >.
+                      </p>
                     }
-                  </div>
-                  @if (card.program.description; as description) {
-                    <p class="description" dir="auto">{{ description }}</p>
-                  }
-
-                  <app-disclosure class="week" label="Week 1" i18n-label data-sample-week>
-                    <ng-template appDisclosureContent>
-                      <ol class="sessions" role="list">
-                        @for (session of card.sessions; track session.key) {
-                          <li>
-                            <h3 class="session" dir="auto">{{ session.line }}</h3>
-                            <ul class="exercises" role="list">
-                              @for (exercise of session.exercises; track exercise.key) {
-                                <li>
-                                  <bdi dir="auto">{{ exercise.name }}</bdi> · {{ exercise.sets }}
-                                  @if (exercise.main) {
-                                    <span class="main" i18n>· main lift</span>
-                                  }
-                                </li>
-                              }
-                            </ul>
-                          </li>
-                        }
-                      </ol>
-                    </ng-template>
-                  </app-disclosure>
-
-                  @if (card.fromBest) {
-                    <p class="from-best" data-from-best i18n>
-                      Weights worked out from your best lifts.
-                    </p>
-                  } @else if (card.maxes.length > 0) {
-                    <div class="maxes" data-maxes>
-                      <p class="maxes-head" i18n>Works its weights out from your max for:</p>
-                      <ul role="list">
-                        @for (max of card.maxes; track max.exerciseId) {
-                          <li [attr.data-max]="max.exerciseId">
-                            <bdi dir="auto">{{ max.name }}</bdi
-                            >: {{ max.detail }}
-                          </li>
-                        }
-                      </ul>
-                      @if (card.typing; as typing) {
-                        <button
-                          appButton
-                          type="button"
-                          variant="outlined"
-                          size="touch"
-                          class="type-maxes"
-                          [attr.aria-label]="typing.name"
-                          (click)="typeMaxes(card.program)"
-                          data-type-maxes
-                        >
-                          {{ typing.label }}
-                        </button>
-                      }
-                    </div>
-                  }
-
-                  @if (foot(); as price) {
-                    <!-- On Free: what Pro costs. One sentence, which wraps whole. -->
-                    <div class="start" data-price-foot>
-                      <p class="price-line" data-price-line>{{ price.text }}</p>
-                      @if (price.getPro) {
-                        <a
-                          class="text-link"
-                          routerLink="/plan"
-                          [attr.aria-label]="card.getProName"
-                          data-get-pro
-                          i18n
-                          >Get {{ proName }}</a
-                        >
-                      }
-                    </div>
-                  } @else if (read()?.pass) {
-                    <div class="start" data-start-line>
-                      @if (card.program.canStart) {
-                        <button
-                          appButton
-                          type="button"
-                          size="touch"
-                          [loading]="starting() === card.program.listingId"
-                          (click)="start(card.program)"
-                          data-start-program
-                        >
-                          <span i18n
-                            >Start <bdi dir="auto">{{ card.program.name }}</bdi></span
-                          >
-                        </button>
-                        @if (card.lastStart; as last) {
-                          <p class="muted" data-last-start i18n>
-                            Last day to start it under this plan: {{ last }}
-                          </p>
-                        }
-                      } @else if (card.refusal; as refusal) {
-                        <p class="refusal" dir="auto" data-refusal>{{ refusal }}</p>
-                      }
-                      @if (problemOf(card.program.listingId); as problem) {
-                        <p class="start-problem" role="alert" data-start-problem>{{ problem }}</p>
-                      }
-                    </div>
-                  }
-                </li>
+                  </li>
+                } @else {
+                  <li class="program panel" [attr.data-program]="card.program.listingId">
+                    <ng-container
+                      *ngTemplateOutlet="programCard; context: { $implicit: card, hero: false }"
+                    />
+                  </li>
+                }
               }
-            }
-          </ul>
+            </ul>
+          }
         }
       }
     }
   }
 </div>
+
+<!-- One program's card. Under "Start here." its name is a level lower, and Start takes the hero's accent. -->
+<ng-template #programCard let-card let-hero="hero">
+  <div class="program-head">
+    @if (hero) {
+      <h3 class="name">
+        <bdi dir="auto">{{ card.program.name }}</bdi>
+      </h3>
+    } @else {
+      <h2 class="name">
+        <bdi dir="auto">{{ card.program.name }}</bdi>
+      </h2>
+    }
+    @if (card.program.promise; as promise) {
+      <p class="promise" dir="auto" data-promise>{{ promise }}</p>
+    }
+    <p class="facts" data-facts>{{ card.facts }}</p>
+    @if (card.suits; as suits) {
+      <p class="suits" i18n>
+        Who it’s for: <bdi dir="auto">{{ suits }}</bdi>
+      </p>
+    }
+    @if (card.needs; as needs) {
+      <p class="needs" data-needs>{{ needs }}</p>
+    }
+  </div>
+  @if (card.program.description; as description) {
+    <p class="description" dir="auto">{{ description }}</p>
+  }
+
+  <app-disclosure class="week" label="Week 1" i18n-label data-sample-week>
+    <ng-template appDisclosureContent>
+      <ol class="sessions" role="list">
+        @for (session of card.sessions; track session.key) {
+          <li>
+            @if (hero) {
+              <h4 class="session" dir="auto">{{ session.line }}</h4>
+            } @else {
+              <h3 class="session" dir="auto">{{ session.line }}</h3>
+            }
+            <ul class="exercises" role="list">
+              @for (exercise of session.exercises; track exercise.key) {
+                <li>
+                  <bdi dir="auto">{{ exercise.name }}</bdi> · {{ exercise.sets }}
+                  @if (exercise.main) {
+                    <span class="main" i18n>· main lift</span>
+                  }
+                </li>
+              }
+            </ul>
+          </li>
+        }
+      </ol>
+    </ng-template>
+  </app-disclosure>
+
+  @if (card.fromBest) {
+    <p class="from-best" data-from-best i18n>Weights worked out from your best lifts.</p>
+  } @else if (card.maxes.length > 0) {
+    <div class="maxes" data-maxes>
+      <p class="maxes-head" i18n>Works its weights out from your max for:</p>
+      <ul role="list">
+        @for (max of card.maxes; track max.exerciseId) {
+          <li [attr.data-max]="max.exerciseId">
+            <bdi dir="auto">{{ max.name }}</bdi
+            >: {{ max.detail }}
+          </li>
+        }
+      </ul>
+      @if (card.typing; as typing) {
+        <button
+          appButton
+          type="button"
+          variant="outlined"
+          size="touch"
+          class="type-maxes"
+          [attr.aria-label]="typing.name"
+          (click)="typeMaxes(card.program)"
+          data-type-maxes
+        >
+          {{ typing.label }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (foot(); as price) {
+    <!-- On Free: what Pro costs. One sentence, which wraps whole. -->
+    <div class="start" data-price-foot>
+      <p class="price-line" data-price-line>{{ price.text }}</p>
+      @if (price.getPro) {
+        <a
+          class="text-link"
+          routerLink="/plan"
+          [attr.aria-label]="card.getProName"
+          data-get-pro
+          i18n
+          >Get {{ proName }}</a
+        >
+      }
+    </div>
+  } @else if (read()?.pass) {
+    <div class="start" data-start-line>
+      @if (card.program.canStart) {
+        <button
+          appButton
+          type="button"
+          size="touch"
+          [variant]="hero ? 'accent' : 'filled'"
+          [loading]="starting() === card.program.listingId"
+          (click)="start(card.program)"
+          data-start-program
+        >
+          <span i18n
+            >Start <bdi dir="auto">{{ card.program.name }}</bdi></span
+          >
+        </button>
+        @if (card.lastStart; as last) {
+          <p class="muted" data-last-start i18n>Last day to start it under this plan: {{ last }}</p>
+        }
+      } @else if (card.refusal; as refusal) {
+        <p class="refusal" dir="auto" data-refusal>{{ refusal }}</p>
+      }
+      @if (problemOf(card.program.listingId); as problem) {
+        <p class="start-problem" role="alert" data-start-problem>{{ problem }}</p>
+      }
+    </div>
+  }
+</ng-template>
 
 <ng-template #startDialog let-dialog>
   @if (question(); as asked) {

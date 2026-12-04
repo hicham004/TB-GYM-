@@ -4,6 +4,8 @@ import type { HousePlansView, HouseProgramsView } from '../src/app/core/api/gene
 import {
   BASE_1_LISTING,
   BASE_2_LISTING,
+  HOME_STARTER_LISTING,
+  homeStarter,
   houseProgram,
   housePlansView,
   housePrograms,
@@ -15,6 +17,7 @@ import {
   secondBlock,
   SQUAT_ID,
   STARTER_LISTING,
+  starterProgram,
   startedView,
   typedMaxView,
 } from '../src/testing/house-program-fixtures';
@@ -32,9 +35,9 @@ import {
 } from './support';
 
 /**
- * TB Gym's programs page (notes plan N9c4, TRN-034; trainee fix plan CX16b) in a real browser: a
- * self-directed trainee of the house reads the programs, the starter first, with how long each runs, whom it
- * suits, what it needs and their week 1; on Free each card ends with Pro's price ("paying opens soon" while
+ * TB Gym's programs page (notes plan N9c4, TRN-034; trainee fix plans CX16b and CX19b) in a real browser: a
+ * self-directed trainee of the house reads the programs, the starter first under "Start here." on the hero, with
+ * what each promises, how long it runs, whom it is for, what it needs and their week 1; on Free each card ends with Pro's price ("paying opens soon" while
  * asks are closed, or Get Pro to Membership); under a pass they type their own max and start a block, which
  * opens Training. No check reads today's date:
  * every day on the page is the read's, and the far-zone project runs these in Kiritimati.
@@ -287,9 +290,17 @@ for (const [width, height] of SIZES) {
       BASE_2_LISTING,
       POWER_LISTING,
     ]);
+    // The starter stands under "Start here." (CX19b), its name a level under the heading.
+    await expect(page.getByRole('heading', { level: 2, name: 'Start here.' })).toBeVisible();
     const starter = card(page, STARTER_LISTING);
-    await expect(starter.getByRole('heading', { level: 2 })).toHaveText('Full Body Starter');
-    await expect(starter.locator('[data-facts]')).toHaveText('3 weeks · 3 days a week');
+    await expect(starter.getByRole('heading', { level: 3 })).toHaveText('Full Body Starter');
+    await expect(starter.locator('[data-promise]')).toHaveText(
+      'Your first 3 weeks in a gym, three days a week.',
+    );
+    await expect(starter.locator('[data-facts]')).toHaveText(
+      '3 weeks · 3 days a week · about 45 minutes · for people new to the gym',
+    );
+    await expect(starter.locator('.suits')).toHaveCount(0);
     await expect(starter.locator('[data-needs]')).toHaveText('What you need: dumbbells');
     await expect(starter.locator('[data-from-best]')).toHaveCount(0);
 
@@ -351,6 +362,117 @@ for (const [width, height] of SIZES) {
     await expect(page.getByRole('heading', { level: 1, name: 'Membership' })).toBeVisible();
   });
 }
+
+/** The shelf with both places' starters first, as the server sends them (CX19a): a gym's, then home's. */
+const BOTH_STARTERS = () =>
+  housePrograms({
+    programs: [starterProgram(), homeStarter(), houseProgram(), secondBlock(), powerbuilding()],
+  });
+
+/** Every word on the hero against the gradient's lighter end, and the accent's Start against it. */
+async function heroContrast(page: Page): Promise<{ words: number; start: number | null }> {
+  return page
+    .locator('[data-starts-here]')
+    .first()
+    .evaluate((hero) => {
+      const rgb = (value: string) => (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]: number[]) => {
+        const lin = (c: number) => {
+          const s = c / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      };
+      const ratio = (a: number[], b: number[]) => {
+        const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+        return (x + 0.05) / (y + 0.05);
+      };
+      // The gradient's lighter stop is the brand: read it from the page's own token.
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--tb-brand)';
+      hero.appendChild(probe);
+      const ground = rgb(getComputedStyle(probe).color);
+      probe.remove();
+      let words = Infinity;
+      const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (!parent || !node.textContent?.trim() || parent.closest('.tb-button--accent')) continue;
+        words = Math.min(words, ratio(rgb(getComputedStyle(parent).color), ground));
+      }
+      const button = hero.querySelector('.tb-button--accent');
+      const start = button ? ratio(rgb(getComputedStyle(button).backgroundColor), ground) : null;
+      return { words, start };
+    });
+}
+
+for (const [width, height] of SIZES) {
+  test(`on Free at ${width}px “Start here.” stands both starters first on the hero, a home one at home (CX19b)`, async ({
+    page,
+  }) => {
+    await openPrograms(page, width, height, { programs: BOTH_STARTERS });
+
+    const section = page.locator('[data-start-here]');
+    await expect(section.getByRole('heading', { level: 2 })).toHaveText('Start here.');
+    await expect(section.locator('.serif')).toHaveText('here.');
+    expect(await listOrder(page)).toEqual([
+      STARTER_LISTING,
+      HOME_STARTER_LISTING,
+      BASE_1_LISTING,
+      BASE_2_LISTING,
+      POWER_LISTING,
+    ]);
+    await expect(section.locator('[data-program]')).toHaveCount(2);
+    await expect(card(page, HOME_STARTER_LISTING).locator('[data-facts]')).toHaveText(
+      '3 weeks · 3 days a week · for people new to the gym · at home',
+    );
+    // The hero's ground is the brand's gradient, and every word on it reads at 4.5:1.
+    const hero = card(page, STARTER_LISTING);
+    expect(await hero.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain(
+      'linear-gradient',
+    );
+    expect((await heroContrast(page)).words).toBeGreaterThanOrEqual(4.5);
+    // Free keeps no filled button: the hero's foot is the price line and Get Pro, a text link.
+    await expect(hero.locator('[data-price-line]')).toHaveText('With Pro · USD 47.50 for 4 weeks');
+    await expect(
+      hero.getByRole('link', { name: 'Get Pro, to start Full Body Starter', exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('app-house-programs .tb-button')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx19b-start-here-free-${width}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('on Free at 360px with 200% text in dark, the hero wraps and its words keep their contrast (CX19b)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openPrograms(page, 360, 780, { programs: BOTH_STARTERS });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+  const hero = card(page, STARTER_LISTING);
+  await expect(hero.locator('[data-promise]')).toBeVisible();
+  // Keyboard: the hero's week opens from the keyboard, its ring in the brand's ink.
+  await hero.locator('summary', { hasText: 'Week 1' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(hero.locator('.sessions h4')).toHaveCount(3);
+  expect(
+    await hero
+      .locator('summary')
+      .evaluate((element) => getComputedStyle(element).outlineStyle !== 'none'),
+  ).toBe(true);
+  expect((await heroContrast(page)).words).toBeGreaterThanOrEqual(4.5);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx19b-start-here-free-360-dark-200.png'),
+    fullPage: true,
+  });
+});
 
 test('on Free at 390px while asks are closed, each card says Pro’s price with paying opens soon, and nothing to press', async ({
   page,
@@ -466,6 +588,11 @@ for (const [width, height] of SIZES) {
     ).toHaveCount(0);
     await expect(page.locator('[data-start-program], [data-type-maxes]')).toHaveCount(0);
     await expect(page.locator('[data-program]')).toHaveCount(3);
+    // On Max no "Start here.": the cards in the read's order, the starter a plain card (CX19b).
+    await expect(page.locator('[data-start-here], .hero')).toHaveCount(0);
+    await expect(
+      card(page, STARTER_LISTING).getByRole('heading', { level: 2, name: 'Full Body Starter' }),
+    ).toBeVisible();
     // On Max no price, no list of maxes: one sentence, and a run's later block as one line.
     await expect(page.locator('[data-price-line], [data-maxes]')).toHaveCount(0);
     await expect(card(page, BASE_1_LISTING).locator('[data-from-best]')).toHaveText(
@@ -672,6 +799,93 @@ test.describe('under a Pro+ pass', () => {
       expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
     });
   }
+});
+
+for (const [width, height] of SIZES) {
+  test(`under Pro at ${width}px the starter stands under “Start here.” with its Start in the hero’s accent (CX19b)`, async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, width, height, {
+      programs: () =>
+        housePrograms({
+          pass: proPass(),
+          programs: [
+            starterProgram({ canStart: true, refusal: null, lastStartDay: '2026-11-21' }),
+            homeStarter({ canStart: true, refusal: null, lastStartDay: '2026-11-21' }),
+            houseProgram({
+              maxes: [programMax({ value: 140, from: 'Typed', on: '2026-11-14' })],
+              canStart: true,
+              refusal: null,
+              lastStartDay: '2026-11-27',
+            }),
+          ],
+        }),
+    });
+
+    await expect(page.locator('[data-start-here] h2')).toHaveText('Start here.');
+    const hero = card(page, STARTER_LISTING);
+    const start = hero.getByRole('button', { name: 'Start Full Body Starter' });
+    await expect(start).toHaveClass(/tb-button--accent/);
+    await expect(
+      card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }),
+    ).toHaveClass(/tb-button--filled/);
+    const contrast = await heroContrast(page);
+    expect(contrast.words).toBeGreaterThanOrEqual(4.5);
+    expect(contrast.start).toBeGreaterThanOrEqual(3);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx19b-start-here-pro-${width}.png`),
+      fullPage: true,
+    });
+
+    // By keyboard: the hero's Start takes focus with a ring in the brand's ink, and opens the question.
+    await start.focus();
+    await page.keyboard.press('Enter');
+    const question = page.getByRole('dialog', { name: 'Start Full Body Starter?' });
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: 'Not now' }).click();
+    await expect(question).toHaveCount(0);
+    expect(scene.starts).toEqual([]);
+  });
+}
+
+test('under Pro at 390px in dark the hero keeps its contrast and its Start’s ring shows (CX19b)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openPrograms(page, 390, 844, {
+    programs: () =>
+      housePrograms({
+        pass: proPass(),
+        programs: [starterProgram({ canStart: true, refusal: null, lastStartDay: '2026-11-21' })],
+      }),
+  });
+
+  const start = card(page, STARTER_LISTING).getByRole('button', {
+    name: 'Start Full Body Starter',
+  });
+  await page.keyboard.press('Tab');
+  await start.focus();
+  const ring = await start.evaluate((element) => getComputedStyle(element).outlineColor);
+  const ink = await start.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--tb-on-brand)';
+    element.parentElement!.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  expect(ring).toBe(ink);
+  const contrast = await heroContrast(page);
+  expect(contrast.words).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.start).toBeGreaterThanOrEqual(3);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx19b-start-here-pro-390-dark.png'),
+    fullPage: true,
+  });
 });
 
 test('with block 1 running, the page says when block 2 opens and how long block 1 holds the days', async ({

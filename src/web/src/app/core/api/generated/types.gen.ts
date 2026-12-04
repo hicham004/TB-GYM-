@@ -2761,6 +2761,8 @@ export type HouseProgramEquipment =
   | 'SpecialtyBar'
   | 'Other';
 
+export type HouseProgramLevel = 'NewToTheGym' | 'UsedABarbell';
+
 export type HouseProgramListingView = {
   listingId: string;
   templateId: string;
@@ -2769,7 +2771,14 @@ export type HouseProgramListingView = {
   weeks: null | number | string;
   loadUnit: null | TrainingLoadUnit;
   mixesUnits: boolean;
+  needsMax: boolean;
   suits: string;
+  promise: null | string;
+  minutesPerSession: null | number | string;
+  level: null | HouseProgramLevel;
+  place: null | HouseProgramPlace;
+  startsHere: boolean;
+  shelfOrder: null | number | string;
   runName: null | string;
   runPosition: null | number | string;
   loadIncrement: number | string;
@@ -2796,6 +2805,8 @@ export type HouseProgramPassView = {
   startDate: string;
   endDateExclusive: string;
 };
+
+export type HouseProgramPlace = 'Gym' | 'Home';
 
 export type HouseProgramRunningView = {
   programId: string;
@@ -2841,6 +2852,11 @@ export type HouseProgramView = {
   name: string;
   description: null | string;
   suits: string;
+  promise: null | string;
+  minutesPerSession: null | number | string;
+  level: null | HouseProgramLevel;
+  place: null | HouseProgramPlace;
+  startsHere: boolean;
   runName: null | string;
   runPosition: null | number | string;
   weeks: number | string;
@@ -3626,6 +3642,12 @@ export type OfferHouseProgramRequest = {
   loadIncrement?: null | number | string;
   loadRoundingMode?: null | TrainingLoadRoundingMode;
   version?: null | number | string;
+  promise?: null | string;
+  minutesPerSession?: null | number | string;
+  level?: null | HouseProgramLevel;
+  place?: null | HouseProgramPlace;
+  startsHere?: boolean;
+  shelfOrder?: null | number | string;
 };
 
 export type OneRepMaxEstimateView = {

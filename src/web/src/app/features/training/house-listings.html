@@ -50,23 +50,52 @@
           <li class="row" [class.withdrawn]="!row.offered">
             <div class="row-top">
               <app-status-pill [label]="row.pill.label" [tone]="row.pill.tone" />
+              @if (row.startHerePill; as startHere) {
+                <app-status-pill
+                  [label]="startHere.label"
+                  [tone]="startHere.tone"
+                  data-start-here-pill
+                />
+              }
               @if (row.block; as block) {
                 <span class="block" dir="auto">{{ block }}</span>
+              }
+              @if (row.order; as order) {
+                <span class="block" data-order>{{ order }}</span>
               }
             </div>
             <h3 class="row-name" dir="auto">
               <a [routerLink]="row.link">{{ row.name }}</a>
             </h3>
+            @if (row.promise; as promise) {
+              <p class="promise" dir="auto" data-promise>{{ promise }}</p>
+            }
             <p class="suits">
               <span i18n>For:</span>&ngsp;<bdi dir="auto">{{ row.suits }}</bdi>
             </p>
             <p class="facts">
               <span>{{ row.weeks }}</span
-              >&ngsp;<span>{{ row.rounding }}</span
+              >&ngsp;
+              @if (row.minutes; as minutes) {
+                <span>{{ minutes }}</span
+                >&ngsp;
+              }
+              @if (row.level; as level) {
+                <span>{{ level }}</span
+                >&ngsp;
+              }
+              @if (row.place; as place) {
+                <span>{{ place }}</span
+                >&ngsp;
+              }
+              <span>{{ row.rounding }}</span
               >&ngsp;<span>{{ row.started }}</span>
             </p>
             @if (row.archived) {
               <p class="note" i18n>Archived: trainees don’t see it.</p>
+            }
+            @if (row.notStartingHere; as why) {
+              <p class="warning" data-not-starting-here>{{ why }}</p>
             }
             @if (row.mixesUnits) {
               <p class="warning" i18n>

@@ -1659,7 +1659,11 @@ at once); withdrawing keeps the mark and frees the place. Database checks hold t
 the two names of each kind, and the start-here and order conditions that need no version. A newer version that works a
 weight out from a max takes a start-here program out of the trainees' slot with nothing written: the trainee's read
 sends `startsHere` false for it, the staff's list (which also carries `shelfOrder`, and `needsMax` on every entry) says
-why, and its stored mark still holds the place.
+why, and its stored mark still holds the place. On screen (CX19b) the staff's offer sheet asks the six after whom it
+suits (no order box on a run's later block, which sends none), checks them as the server does in its words, and puts
+`house_program_start_here_taken` under the Start here box; its list shows each entry's facts, a Start here pill and its
+order, and why a start-here entry with `needsMax` is not under Start here. The trainee's shelf draws the read's order,
+the programs to start here under "Start here." on Free and under Pro (none on Max), and sorts nothing.
 A trainee reads the offered programs (`GET /api/training/me/house-programs`): whom each suits, its run and place, its
 weeks and unit, week 1 as a sample (each session's lifts, set count and reps), each lift that works its weight out from
 a max with the max it would start from, whether it can start today and Start's code if not, the day a block before it

@@ -17,6 +17,7 @@ import {
   segment,
   selectOptionsOf,
   settle,
+  tick,
   toggleFold,
 } from '../../../testing/dom';
 import { houseListing, templateSummary } from '../../../testing/program-builder-fixtures';
@@ -38,6 +39,19 @@ const TEMPLATES: ProgramTemplateSummary[] = [
   templateSummary({ id: 'template-3', name: 'Old block', isArchived: true }),
 ];
 const LISTED = toHouseListing(houseListing());
+/** The six facts of CX19 as a listing with none set sends them. */
+const NO_FACTS = {
+  promise: null,
+  minutesPerSession: null,
+  level: null,
+  place: null,
+  startsHere: false,
+  shelfOrder: null,
+};
+const START_HERE = 'Start here: the first program someone new sees at this place';
+/** The words under the Start here box: its reason, or its help. */
+const underStartHere = (host: HTMLElement) =>
+  textOf(field(host, START_HERE).closest('.choice')?.querySelector('p'));
 
 interface Options {
   fixed?: string | null;
@@ -158,6 +172,7 @@ describe('Offer to trainees (notes plan N9c4)', () => {
       loadIncrement: 2.5,
       loadRoundingMode: 'Nearest',
       version: null,
+      ...NO_FACTS,
     });
     expect(closed).toHaveBeenCalledWith(expect.objectContaining({ templateId: 'template-2' }));
   });
@@ -243,7 +258,237 @@ describe('Offer to trainees (notes plan N9c4)', () => {
       loadIncrement: 2.5,
       loadRoundingMode: 'Nearest',
       version: 3,
+      ...NO_FACTS,
     });
+  });
+
+  it('asks the six facts after whom it suits, in order, each with its help (CX19b)', async () => {
+    const { host } = await render();
+
+    const names = [...host.querySelectorAll('form input[name], form legend')].map(
+      (control) => control.getAttribute('name') ?? textOf(control),
+    );
+    const order = [
+      'suits',
+      'promise',
+      'Level',
+      'Where',
+      'minutesPerSession',
+      'startsHere',
+      'shelfOrder',
+      'runName',
+      'runPosition',
+    ];
+    expect(names.filter((name) => order.includes(name))).toEqual(order);
+    const promise = field(host, 'What it promises (optional)');
+    expect([promise.type, promise.maxLength, promise.dir]).toEqual(['text', 120, 'auto']);
+    expect(under(host, 'What it promises (optional)')).toBe(
+      'One line trainees read under the name, such as “Your first 3 weeks in a gym, two days a week.”',
+    );
+    expect(
+      [...host.querySelectorAll('app-segmented-control')].map((group) =>
+        [...group.querySelectorAll('label')].map(textOf),
+      ),
+    ).toEqual([
+      ['Not set', 'New to the gym', 'Has used a barbell'],
+      ['Not set', 'A gym', 'At home'],
+    ]);
+    expect(segment(host, 'Level', 'Not set').checked).toBe(true);
+    expect(segment(host, 'Where', 'Not set').checked).toBe(true);
+    expect(textOf(host.querySelector('.choice .help'))).toBe(
+      'The first questions match people to a program by its level and where it is done. With either not set, it is left out of the match.',
+    );
+    const minutes = field(host, 'Minutes a session (optional)');
+    expect([minutes.type, minutes.min, minutes.max, minutes.step]).toEqual([
+      'number',
+      '10',
+      '180',
+      '1',
+    ]);
+    expect(under(host, 'Minutes a session (optional)')).toBe(
+      'About how long one session takes, rests included, from 10 to 180.',
+    );
+    const box = field(host, START_HERE);
+    expect([box.type, box.checked]).toEqual(['checkbox', false]);
+    expect(underStartHere(host)).toBe(
+      'One a place, for people new to the gym, with weights picked by feel.',
+    );
+    expect(box.getAttribute('aria-describedby')).toContain(
+      host.querySelector('.choice .help[id]')?.id,
+    );
+    const order1 = field(host, 'Order (optional)');
+    expect([order1.min, order1.max]).toEqual(['1', '99']);
+    expect(under(host, 'Order (optional)')).toBe(
+      'Trainees see the Start here programs first, then 1, 2 and on; programs with no number come after.',
+    );
+  });
+
+  it('sends the six facts, and starts an existing listing at its own', async () => {
+    const { fixture, host, offer, dirty } = await render({
+      fixed: 'template-1',
+      listings: [
+        toHouseListing(
+          houseListing({
+            runName: null,
+            runPosition: null,
+            promise: 'Old promise.',
+            minutesPerSession: 60,
+            level: 'UsedABarbell',
+            place: 'Home',
+            shelfOrder: 5,
+          }),
+        ),
+      ],
+    });
+    expect(field(host, 'What it promises (optional)').value).toBe('Old promise.');
+    expect(segment(host, 'Level', 'Has used a barbell').checked).toBe(true);
+    expect(segment(host, 'Where', 'At home').checked).toBe(true);
+    expect(field(host, 'Minutes a session (optional)').value).toBe('60');
+    expect(field(host, 'Order (optional)').value).toBe('5');
+    expect(dirty).toHaveBeenLastCalledWith(false);
+
+    fill(host, 'What it promises (optional)', '  Your first 3 weeks in a gym, two days a week. ');
+    segment(host, 'Level', 'New to the gym').click();
+    segment(host, 'Where', 'A gym').click();
+    fill(host, 'Minutes a session (optional)', '45');
+    tick(host, START_HERE);
+    fill(host, 'Order (optional)', '1');
+    await settle(fixture);
+    expect(dirty).toHaveBeenLastCalledWith(true);
+    press(host, 'Save');
+    await settle(fixture);
+
+    expect(offer).toHaveBeenCalledWith('template-1', {
+      suits: 'New to the barbell, two days a week.',
+      runName: null,
+      runPosition: null,
+      loadIncrement: 2.5,
+      loadRoundingMode: 'Nearest',
+      version: 3,
+      promise: 'Your first 3 weeks in a gym, two days a week.',
+      minutesPerSession: 45,
+      level: 'NewToTheGym',
+      place: 'Gym',
+      startsHere: true,
+      shelfOrder: 1,
+    });
+
+    // "Not set" clears a level again.
+    segment(host, 'Level', 'Not set').click();
+    await settle(fixture);
+    expect(segment(host, 'Level', 'Not set').checked).toBe(true);
+  });
+
+  it('mirrors the server’s checks on the facts, in its words, and sends nothing', async () => {
+    const { fixture, host, offer } = await render({ fixed: 'template-1' });
+
+    fill(host, 'Minutes a session (optional)', '181');
+    fill(host, 'Order (optional)', '100');
+    press(host, 'Save');
+    await settle(fixture);
+    expect(under(host, 'Minutes a session (optional)')).toBe(
+      'A session’s minutes are a whole number from 10 to 180.',
+    );
+    expect(under(host, 'Order (optional)')).toBe('The order is a whole number from 1 to 99.');
+    expect(offer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field(host, 'Minutes a session (optional)'));
+  });
+
+  it('says why a program can’t start here under the box as it is ticked, in the server’s words', async () => {
+    const { fixture, host, offer } = await render({ fixed: 'template-1' });
+
+    tick(host, START_HERE);
+    await settle(fixture);
+    const box = field(host, START_HERE);
+    expect(underStartHere(host)).toBe(
+      'A program to start here is for people new to the gym. Set its level first.',
+    );
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    segment(host, 'Level', 'New to the gym').click();
+    await settle(fixture);
+    expect(underStartHere(host)).toBe('Say whether it is done at a gym or at home.');
+    segment(host, 'Where', 'A gym').click();
+    await settle(fixture);
+    // Strength base is block 1 of Foundations: a program in a run can't start here.
+    expect(underStartHere(host)).toBe(
+      'A program to start here stands on its own. Take it out of its run first.',
+    );
+    expect(box.getAttribute('aria-describedby')).toContain(
+      host.querySelector('.choice p.refused')?.id,
+    );
+    press(host, 'Save');
+    await settle(fixture);
+    expect(offer).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(box);
+
+    fill(host, 'Run (optional)', '');
+    fill(host, 'Block number', '');
+    await settle(fixture);
+    expect(underStartHere(host)).toBe(
+      'One a place, for people new to the gym, with weights picked by feel.',
+    );
+    expect(box.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('says another program already Start here at the place under the box until a term of it changes', async () => {
+    const message =
+      '"Full Body Starter" is already Start here at a gym. Take Start here off it first, or withdraw it.';
+    const { fixture, host, stale, closed } = await render({
+      fixed: 'template-1',
+      listings: [
+        toHouseListing(
+          houseListing({
+            runName: null,
+            runPosition: null,
+            level: 'NewToTheGym',
+            place: 'Gym',
+          }),
+        ),
+      ],
+      offer: () =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { code: 'house_program_start_here_taken', message },
+            }),
+        ),
+    });
+
+    tick(host, START_HERE);
+    press(host, 'Save');
+    await settle(fixture);
+    expect(underStartHere(host)).toBe(message);
+    expect(textOf(formSummary(host))).toBe('Check the fields marked above.');
+    expect([stale, closed].map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
+
+    segment(host, 'Where', 'At home').click();
+    await settle(fixture);
+    expect(underStartHere(host)).toBe(
+      'One a place, for people new to the gym, with weights picked by feel.',
+    );
+  });
+
+  it('hides Order on a run’s later block and sends none, and shows it on block 1', async () => {
+    const { fixture, host, offer } = await render({
+      fixed: 'template-1',
+      listings: [toHouseListing(houseListing({ shelfOrder: 3 }))],
+    });
+    expect(field(host, 'Order (optional)').value).toBe('3');
+
+    fill(host, 'Block number', '2');
+    await settle(fixture);
+    expect(host.querySelector('input[name="shelfOrder"]')).toBeNull();
+    press(host, 'Save');
+    await settle(fixture);
+    expect(offer).toHaveBeenLastCalledWith(
+      'template-1',
+      expect.objectContaining({ runPosition: 2, shelfOrder: null }),
+    );
+
+    fill(host, 'Block number', '1');
+    await settle(fixture);
+    expect(field(host, 'Order (optional)').value).toBe('3');
   });
 
   it('offers a withdrawn program again with its version', async () => {

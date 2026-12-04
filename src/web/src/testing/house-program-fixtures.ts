@@ -14,10 +14,12 @@ import type {
 
 /**
  * TB Gym's programs as a self-directed trainee of the house reads them (notes plan N9c4), read on Sat
- * 14 Nov 2026, the house's day. "Full Body Starter" needs no max and is in no run, so the server lists it
- * first (CX16a). "Strength Base" is a run of two blocks: block 1 runs two weeks, block 2 one; "Powerbuilding
- * 6" runs six weeks, longer than a four-week Pro+ pass. Their sample week is Day A and Day B, three days
- * apart, with a barbell; the starter's is three days with dumbbells and the body alone.
+ * 14 Nov 2026, the house's day. "Full Body Starter" needs no max, is in no run and is Start here at a gym, with
+ * its promise, minutes and level (CX19), so the server lists it first. "Strength Base" is a run of two blocks:
+ * block 1 runs two weeks, block 2 one; "Powerbuilding 6" runs six weeks, longer than a four-week Pro+ pass.
+ * Neither has a fact. Their sample week is Day A and Day B, three days apart, with a barbell; the starter's
+ * is three days with dumbbells and the body alone. "Home Starter" is its home version, read only where a test
+ * adds it.
  */
 export const HOUSE_TODAY = '2026-11-14';
 
@@ -29,6 +31,7 @@ export const BASE_1_LISTING = '00000000-0000-4000-8000-00000000d101';
 export const BASE_2_LISTING = '00000000-0000-4000-8000-00000000d102';
 export const POWER_LISTING = '00000000-0000-4000-8000-00000000d103';
 export const STARTER_LISTING = '00000000-0000-4000-8000-00000000d104';
+export const HOME_STARTER_LISTING = '00000000-0000-4000-8000-00000000d105';
 
 const SAMPLE_WEEK: HouseProgramSampleSessionView[] = [
   {
@@ -99,6 +102,11 @@ export function houseProgram(overrides: Partial<HouseProgramView> = {}): HousePr
     name: 'Strength Base 1',
     description: 'Squat and row twice a week, adding a little each week.',
     suits: 'New to the barbell, two days a week.',
+    promise: null,
+    minutesPerSession: null,
+    level: null,
+    place: null,
+    startsHere: false,
     runName: 'Strength Base',
     runPosition: 1,
     weeks: 2,
@@ -147,7 +155,10 @@ export function powerbuilding(overrides: Partial<HouseProgramView> = {}): HouseP
   });
 }
 
-/** Three weeks for a beginner, in no run and with no max: three days a week, dumbbells and the body alone. */
+/**
+ * Three weeks for a beginner, in no run and with no max: three days a week, dumbbells and the body alone, about
+ * 45 minutes a session, for people new to the gym, Start here at a gym.
+ */
 export function starterProgram(overrides: Partial<HouseProgramView> = {}): HouseProgramView {
   const session = (name: string, dayOffset: number) => ({
     name,
@@ -178,12 +189,33 @@ export function starterProgram(overrides: Partial<HouseProgramView> = {}): House
     name: 'Full Body Starter',
     description: 'Three short full-body days to learn the moves.',
     suits: 'Anyone starting out.',
+    promise: 'Your first 3 weeks in a gym, three days a week.',
+    minutesPerSession: 45,
+    level: 'NewToTheGym',
+    place: 'Gym',
+    startsHere: true,
     runName: null,
     runPosition: null,
     weeks: 3,
     sampleWeek: [session('Day A', 0), session('Day B', 2), session('Day C', 4)],
     maxes: [],
     equipment: ['Dumbbell', 'Bodyweight'],
+    ...overrides,
+  });
+}
+
+/** The starter's home version: Start here at home, with the body alone and no minutes typed. */
+export function homeStarter(overrides: Partial<HouseProgramView> = {}): HouseProgramView {
+  return starterProgram({
+    listingId: HOME_STARTER_LISTING,
+    templateId: '00000000-0000-4000-8000-00000000e105',
+    templateVersionId: '00000000-0000-4000-8000-00000000f105',
+    name: 'Home Starter',
+    description: null,
+    promise: 'Three weeks at home with nothing to buy.',
+    minutesPerSession: null,
+    place: 'Home',
+    equipment: ['Bodyweight'],
     ...overrides,
   });
 }

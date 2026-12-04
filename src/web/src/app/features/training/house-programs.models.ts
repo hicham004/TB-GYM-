@@ -4,7 +4,9 @@ import { apiErrorMessage } from '../../core/api/api-error';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import type {
   HouseProgramEquipment,
+  HouseProgramLevel,
   HouseProgramMaxSource,
+  HouseProgramPlace,
   HouseProgramMaxView,
   HouseProgramSampleExerciseView,
   HouseProgramSampleSessionView,
@@ -20,8 +22,9 @@ import { addDays, unitLabel } from './training-program.models';
 
 /**
  * TB Gym's programs as a self-directed trainee of the house reads them (notes plan N9c4, TRN-034; trainee fix
- * plan CX16b): how long each runs and on how many days, whom it suits, what it needs, a sample week, the maxes
- * it works its weights out from, and whether it can start now, or on Free what Pro costs. Pure
+ * plans CX16b and CX19b): what each promises, how long it runs, on how many days and for how long a session,
+ * whom it is for, what it needs, a sample week, the maxes it works its weights out from, and whether it can
+ * start now, or on Free what Pro costs; the programs to start here stand first. Pure
  * functions of the server's answer, so every line has a fixed test. The server decides what may start and
  * why not (N9c3); this only says it, in the house's words. Every day comes from the server, never the
  * browser's clock: `today` is the house's day.
@@ -62,6 +65,13 @@ export interface HouseProgram {
   readonly name: string;
   readonly description: string | null;
   readonly suits: string;
+  /** One line under the name (CX19), or null. */
+  readonly promise: string | null;
+  readonly minutesPerSession: number | null;
+  readonly level: HouseProgramLevel | null;
+  readonly place: HouseProgramPlace | null;
+  /** The program someone new starts with at its place; false while its newest version needs a max. */
+  readonly startsHere: boolean;
   readonly runName: string | null;
   readonly runPosition: number | null;
   readonly weeks: number;
@@ -101,8 +111,9 @@ export interface HousePrograms {
   readonly pass: HouseProgramPass | null;
   readonly running: HouseProgramRunning | null;
   /**
-   * In the server's order (TRN-034): first the programs that need no max (a run taken whole, by its first block
-   * offered), then the rest; inside each part runs by run name and block, then the programs in no run by name.
+   * In the server's order (TRN-034, CX19a), which the page never sorts: the programs to start here first, a
+   * gym's before home's; then by the staff's order, a run whole at its first block's; then the rest, those that
+   * need no max first. A run's later blocks always follow their first block.
    */
   readonly programs: readonly HouseProgram[];
 }
@@ -157,6 +168,11 @@ export function toHouseProgram(view: HouseProgramView): HouseProgram {
     name: view.name,
     description: view.description?.trim() || null,
     suits: view.suits.trim(),
+    promise: view.promise?.trim() || null,
+    minutesPerSession: nullableNumber(view.minutesPerSession),
+    level: view.level,
+    place: view.place,
+    startsHere: view.startsHere,
     runName,
     runPosition: runName === null ? null : nullableNumber(view.runPosition),
     weeks: Number(view.weeks),
@@ -208,13 +224,53 @@ export function daysAWeek(program: HouseProgram): number {
   return new Set(program.sampleWeek.map((session) => session.dayOffset)).size;
 }
 
-/** "6 weeks · 3 days a week", "1 week · 1 day a week"; "6 weeks" alone when week 1 holds no session. */
+/** Whom a program is for, in the coachless plan's words, whatever its place. */
+export function levelWords(level: HouseProgramLevel): string {
+  return level === 'UsedABarbell'
+    ? $localize`for people who’ve used a barbell`
+    : $localize`for people new to the gym`;
+}
+
+/** The place a card names: a home program's alone, since a gym is where the others are done. */
+export function placeWord(place: HouseProgramPlace | null): string | null {
+  return place === 'Home' ? $localize`at home` : null;
+}
+
+/**
+ * "4 weeks · 2 days a week · about 50 minutes · for people who’ve used a barbell", each part only when known,
+ * then "· at home" for a home program: "6 weeks" alone when week 1 holds no session and nothing else is set.
+ */
 export function factsLine(program: HouseProgram): string {
-  const weeks = program.weeks === 1 ? $localize`1 week` : $localize`${program.weeks}:weeks: weeks`;
+  const parts = [
+    program.weeks === 1 ? $localize`1 week` : $localize`${program.weeks}:weeks: weeks`,
+  ];
   const days = daysAWeek(program);
-  if (days === 0) return weeks;
-  const perWeek = days === 1 ? $localize`1 day a week` : $localize`${days}:days: days a week`;
-  return `${weeks} · ${perWeek}`;
+  if (days > 0) {
+    parts.push(days === 1 ? $localize`1 day a week` : $localize`${days}:days: days a week`);
+  }
+  if (program.minutesPerSession !== null) {
+    parts.push($localize`about ${program.minutesPerSession}:minutes: minutes`);
+  }
+  if (program.level !== null) parts.push(levelWords(program.level));
+  const place = placeWord(program.place);
+  if (place !== null) parts.push(place);
+  return parts.join(' · ');
+}
+
+/** "Who it’s for" stands on a card with no level alone: the level's words would say it again. */
+export function suitsShown(program: HouseProgram): string | null {
+  return program.level === null ? program.suits : null;
+}
+
+/**
+ * The programs drawn under "Start here." (CX19b), in the read's order: on Free and under Pro those the read
+ * marks to start here (a gym's first, as the server sends them); none on Max, whose coach picks the program.
+ */
+export function startHerePrograms(
+  programs: readonly HouseProgram[],
+  onMax: boolean,
+): readonly HouseProgram[] {
+  return onMax ? [] : programs.filter((program) => program.startsHere);
 }
 
 /** What a kind of equipment is called in "What you need"; null for the kinds that add no word. */
