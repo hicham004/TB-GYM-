@@ -2,7 +2,12 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TB.Gym.Infrastructure.Persistence;
 using TB.Gym.Modules.Training;
 using StrengthLoadUnit = TB.Gym.Modules.Strength.LoadUnit;
 using StrengthMaxKind = TB.Gym.Modules.Strength.StrengthMaxKind;
@@ -71,10 +76,11 @@ public sealed partial class Phase3TrainingWorkflowTests
             ((string?)null, (int?)null, 2.5m, TrainingLoadRoundingMode.Nearest, true, (int?)1, (Guid?)starter.Id),
             (plain.RunName, plain.RunPosition, plain.LoadIncrement, plain.LoadRoundingMode, plain.IsOffered, plain.Weeks, plain.TemplateVersionId));
 
-        // Both staff read every listing, a run first.
+        // Both staff read every listing, the offered ones in the trainees' order: the one that needs no max first
+        // (trainee plan CX19a; it was "a run first" before).
         foreach (var staff in new[] { owner, coach })
         {
-            CollectionAssert.AreEqual(new[] { offered, plain }, await N9c3AListingsAsync(staff));
+            CollectionAssert.AreEqual(new[] { plain, offered }, await N9c3AListingsAsync(staff));
         }
 
         // Terms the rule refuses, each under its own field, and nothing kept.
@@ -139,7 +145,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             "concurrency_conflict",
             (await A7ConflictAsync(await N9c3AOfferAsync(owner, baseOne.TemplateId, "Owner's words", "Base Strength", 1, version: offered.Version))).Code);
         Assert.AreEqual("concurrency_conflict", (await A7ConflictAsync(await N9c3AWithdrawAsync(owner, baseOne.TemplateId, offered.Version))).Code);
-        CollectionAssert.AreEqual(new[] { changed, plain }, await N9c3AListingsAsync(owner), "Only the Coach's change was kept.");
+        CollectionAssert.AreEqual(new[] { plain, changed }, await N9c3AListingsAsync(owner), "Only the Coach's change was kept.");
 
         // Without the antiforgery token: refused and nothing kept.
         owner.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
@@ -153,7 +159,7 @@ public sealed partial class Phase3TrainingWorkflowTests
             await N9c3ACodeAsync(
                 await owner.PostAsJsonAsync($"{N9c3AListingUrl(baseOne.TemplateId)}/withdraw", new { version = changed.Version }),
                 HttpStatusCode.BadRequest));
-        CollectionAssert.AreEqual(new[] { changed, plain }, await N9c3AListingsAsync(owner));
+        CollectionAssert.AreEqual(new[] { plain, changed }, await N9c3AListingsAsync(owner));
 
         // A trainee reads both offered programs, the one that needs no max first (trainee plan CX16a); withdrawn, one
         // leaves their list and stays on the staff's, last.
@@ -430,6 +436,392 @@ public sealed partial class Phase3TrainingWorkflowTests
         var newer = (await N9c3AReadAsync(trainee.Client)).Programs.Single();
         Assert.AreEqual(listing.ListingId, newer.ListingId);
         CollectionAssert.AreEqual(new[] { HouseProgramEquipment.Barbell, HouseProgramEquipment.Cable }, newer.Equipment.ToArray());
+    }
+
+    // ---------- 3c. a listing's facts, Start here and the shelf's order (trainee plan CX19a) ----------
+
+    [TestMethod]
+    public async Task CX19aTheHousesStaffKeepAProgramsFactsAndBothReadsCarryThem()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx19a-facts");
+        var owner = house.Owner;
+        var starter = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Starter", 1, house.RowId));
+        var other = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Other", 1, house.RowId));
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx19a-facts-talia@example.test", "Talia", "Wexford");
+
+        // Every fact kept, the promise trimmed, on the staff's view and the trainee's.
+        var offered = await CX19aOfferedAsync(
+            owner,
+            starter.TemplateId,
+            promise: "  Your first 3 weeks in a gym, two days a week.  ",
+            minutes: 35,
+            level: "NewToTheGym",
+            place: "Gym",
+            startsHere: true,
+            order: 1);
+        Assert.AreEqual(
+            ((string?)"Your first 3 weeks in a gym, two days a week.", (int?)35, (HouseProgramLevel?)HouseProgramLevel.NewToTheGym,
+                (HouseProgramPlace?)HouseProgramPlace.Gym, true, (int?)1, false),
+            (offered.Promise, offered.MinutesPerSession, offered.Level, offered.Place, offered.StartsHere, offered.ShelfOrder, offered.NeedsMax));
+        Assert.AreEqual(offered, (await N9c3AListingsAsync(owner)).Single());
+        var read = (await N9c3AReadAsync(trainee.Client)).Programs.Single();
+        Assert.AreEqual(
+            ((string?)"Your first 3 weeks in a gym, two days a week.", (int?)35, (HouseProgramLevel?)HouseProgramLevel.NewToTheGym,
+                (HouseProgramPlace?)HouseProgramPlace.Gym, true),
+            (read.Promise, read.MinutesPerSession, read.Level, read.Place, read.StartsHere));
+
+        // The level and place by name, as the API writes every kind; the staff's view alone says the order and needsMax.
+        using (var raw = JsonDocument.Parse(await (await trainee.Client.GetAsync(N9c3AReadUrl)).Content.ReadAsStringAsync()))
+        {
+            var program = raw.RootElement.GetProperty("programs")[0];
+            Assert.AreEqual(
+                ("NewToTheGym", "Gym", true, false, false),
+                (program.GetProperty("level").GetString(), program.GetProperty("place").GetString(), program.GetProperty("startsHere").GetBoolean(),
+                    program.TryGetProperty("shelfOrder", out _), program.TryGetProperty("needsMax", out _)));
+        }
+
+        using (var raw = JsonDocument.Parse(await (await owner.GetAsync(N9c3AStaffUrl)).Content.ReadAsStringAsync()))
+        {
+            var listing = raw.RootElement[0];
+            Assert.AreEqual(
+                (1, false, "NewToTheGym"),
+                (listing.GetProperty("shelfOrder").GetInt32(), listing.GetProperty("needsMax").GetBoolean(), listing.GetProperty("level").GetString()));
+        }
+
+        // Each refusal under its own field, and nothing kept.
+        const string startsHereLevel = "A program to start here is for people new to the gym. Set its level first.";
+        const string startsHereAlone = "A program to start here stands on its own. Take it out of its run first.";
+        foreach (var (promise, minutes, level, place, startsHere, order, runName, runPosition, field, message) in
+                 new (string?, int?, string?, string?, bool, int?, string?, int?, string, string)[]
+                 {
+                     ("Two\nlines", null, null, null, false, null, null, null, "promise", "Keep the promise to one line."),
+                     (new string('p', 121), null, null, null, false, null, null, null, "promise", "Keep the promise to 120 characters or fewer."),
+                     (null, 9, null, null, false, null, null, null, "minutesPerSession", "A session's minutes are a whole number from 10 to 180."),
+                     (null, 181, null, null, false, null, null, null, "minutesPerSession", "A session's minutes are a whole number from 10 to 180."),
+                     (null, null, null, "Gym", true, null, null, null, "startsHere", startsHereLevel),
+                     (null, null, "UsedABarbell", "Gym", true, null, null, null, "startsHere", startsHereLevel),
+                     (null, null, "NewToTheGym", null, true, null, null, null, "startsHere", "Say whether it is done at a gym or at home."),
+                     (null, null, "NewToTheGym", "Home", true, null, "Base", 1, "startsHere", startsHereAlone),
+                     (null, null, null, null, false, 0, null, null, "shelfOrder", "The order is a whole number from 1 to 99."),
+                     (null, null, null, null, false, 100, null, null, "shelfOrder", "The order is a whole number from 1 to 99."),
+                     (null, null, null, null, false, 1, "Base", 2, "shelfOrder", "A run's later block follows its first block, so it takes no order of its own."),
+                 })
+        {
+            Assert.AreEqual(
+                message,
+                await A7FieldErrorAsync(
+                    await CX19aOfferAsync(owner, other.TemplateId, promise, minutes, level, place, startsHere, order, runName, runPosition),
+                    field),
+                $"{field}: '{promise}' {minutes} {level} {place} {startsHere} {order} {runName} {runPosition}");
+        }
+
+        // A level or place the API does not know is refused before the rule.
+        await AssertStatusAsync(await CX19aOfferAsync(owner, other.TemplateId, level: "Expert"), HttpStatusCode.BadRequest);
+        await AssertStatusAsync(await CX19aOfferAsync(owner, other.TemplateId, place: "Park"), HttpStatusCode.BadRequest);
+        Assert.AreEqual(1L, await A7ScalarAsync("""SELECT count(*) FROM training."HouseProgramListings" """));
+
+        // A change sends every term again: one with no facts clears them, and the trainee reads none.
+        var cleared = await CX19aOfferedAsync(owner, starter.TemplateId, version: offered.Version);
+        Assert.AreEqual(
+            ((string?)null, (int?)null, (HouseProgramLevel?)null, (HouseProgramPlace?)null, false, (int?)null),
+            (cleared.Promise, cleared.MinutesPerSession, cleared.Level, cleared.Place, cleared.StartsHere, cleared.ShelfOrder));
+        read = (await N9c3AReadAsync(trainee.Client)).Programs.Single();
+        Assert.AreEqual(
+            ((string?)null, (int?)null, (HouseProgramLevel?)null, (HouseProgramPlace?)null, false),
+            (read.Promise, read.MinutesPerSession, read.Level, read.Place, read.StartsHere));
+    }
+
+    [TestMethod]
+    public async Task CX19aStartHereIsOneOfferedAPlaceOnANewcomersProgramOutsideRunsThatNeedsNoMax()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx19a-here", withCoach: true);
+        var owner = house.Owner;
+        var coach = house.House.Coach!;
+        var gymA = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Gym A", 1, house.RowId));
+        var gymB = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Gym B", 1, house.RowId));
+        var homeA = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Home A", 1, house.RowId));
+        var heavy = await PublishProgramAsync(owner, N9c3AProgram("CX19a Heavy", 1, house.SquatId, house.RowId));
+        var block = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Block", 1, house.RowId));
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx19a-here-talia@example.test", "Talia", "Wexford");
+        const string alone = "A program to start here stands on its own. Take it out of its run first.";
+
+        // A program that works a weight out from a max cannot start here; offered plainly, it says it needs one.
+        Assert.AreEqual(
+            "A program to start here picks its weights by feel, so it can't work them out from a max.",
+            await A7FieldErrorAsync(await CX19aOfferAsync(owner, heavy.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true), "startsHere"));
+        var heavyListing = await CX19aOfferedAsync(owner, heavy.TemplateId, level: "NewToTheGym", place: "Gym");
+        Assert.AreEqual((false, true), (heavyListing.StartsHere, heavyListing.NeedsMax));
+
+        // A program in a run, block 1 included, cannot start here, before or after it is offered.
+        Assert.AreEqual(
+            alone,
+            await A7FieldErrorAsync(
+                await CX19aOfferAsync(owner, block.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true, runName: "Base", runPosition: 1),
+                "startsHere"));
+        var blockListing = await CX19aOfferedAsync(owner, block.TemplateId, level: "NewToTheGym", place: "Gym", runName: "Base", runPosition: 1);
+        Assert.AreEqual(
+            alone,
+            await A7FieldErrorAsync(
+                await CX19aOfferAsync(
+                    owner, block.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true, runName: "Base", runPosition: 1, version: blockListing.Version),
+                "startsHere"));
+
+        // One a place: a gym's and a home's both start here; a second at either place is refused with the first's name.
+        var gymAListing = await CX19aOfferedAsync(owner, gymA.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true);
+        var homeAListing = await CX19aOfferedAsync(coach, homeA.TemplateId, level: "NewToTheGym", place: "Home", startsHere: true);
+        Assert.AreEqual((true, true, false), (gymAListing.StartsHere, homeAListing.StartsHere, gymAListing.NeedsMax));
+        Assert.AreEqual(
+            ("house_program_start_here_taken", "\"CX19a Gym A\" is already Start here at a gym. Take Start here off it first, or withdraw it."),
+            await A7ConflictAsync(await CX19aOfferAsync(coach, gymB.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true)));
+        Assert.AreEqual(
+            ("house_program_start_here_taken", "\"CX19a Home A\" is already Start here at home. Take Start here off it first, or withdraw it."),
+            await A7ConflictAsync(await CX19aOfferAsync(owner, gymB.TemplateId, level: "NewToTheGym", place: "Home", startsHere: true)));
+
+        // A run added to a program that starts here is refused while it stays marked.
+        Assert.AreEqual(
+            alone,
+            await A7FieldErrorAsync(
+                await CX19aOfferAsync(
+                    owner, gymA.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true, runName: "Base", runPosition: 2, version: gymAListing.Version),
+                "startsHere"));
+        Assert.AreEqual(1L, await CX19aMarkedAsync("Gym"));
+        Assert.AreEqual(4L, await A7ScalarAsync("""SELECT count(*) FROM training."HouseProgramListings" """), "Nothing kept for Gym B.");
+
+        // Withdrawing frees the place; offered again there, the first finds it taken by the second.
+        var gymAWithdrawn = await N9c3AWithdrawnAsync(owner, gymA.TemplateId, gymAListing.Version);
+        Assert.IsTrue(gymAWithdrawn.StartsHere, "Withdrawing keeps the mark.");
+        var gymBListing = await CX19aOfferedAsync(coach, gymB.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true);
+        Assert.AreEqual(
+            ("house_program_start_here_taken", "\"CX19a Gym B\" is already Start here at a gym. Take Start here off it first, or withdraw it."),
+            await A7ConflictAsync(
+                await CX19aOfferAsync(owner, gymA.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true, version: gymAWithdrawn.Version)));
+        var gymAAgain = await CX19aOfferedAsync(owner, gymA.TemplateId, level: "NewToTheGym", place: "Gym", version: gymAWithdrawn.Version);
+        Assert.AreEqual((true, false), (gymAAgain.IsOffered, gymAAgain.StartsHere));
+        Assert.AreEqual(1L, await CX19aMarkedAsync("Gym"));
+
+        // Gym B's newer version works a weight out from a max: the trainee reads it as no longer starting here, the staff
+        // read why, and nothing was written, so its mark still holds the place.
+        var trainees = await N9c3AReadAsync(trainee.Client);
+        Assert.IsTrue(trainees.Programs.Single(item => item.ListingId == gymBListing.ListingId).StartsHere);
+        await PublishProgramAsync(owner, N9c3AProgram("CX19a Gym B", 1, house.SquatId, house.RowId), gymB, 1);
+        trainees = await N9c3AReadAsync(trainee.Client);
+        Assert.IsFalse(trainees.Programs.Single(item => item.ListingId == gymBListing.ListingId).StartsHere);
+        CollectionAssert.AreEqual(
+            new[] { homeAListing.ListingId },
+            trainees.Programs.Where(item => item.StartsHere).Select(item => item.ListingId).ToArray());
+        var staffRead = await N9c3AListingsAsync(owner);
+        var gymBRead = staffRead.Single(item => item.ListingId == gymBListing.ListingId);
+        Assert.AreEqual((true, true, gymBListing.Version), (gymBRead.StartsHere, gymBRead.NeedsMax, gymBRead.Version));
+        Assert.AreEqual(
+            "house_program_start_here_taken",
+            (await A7ConflictAsync(
+                await CX19aOfferAsync(owner, gymA.TemplateId, level: "NewToTheGym", place: "Gym", startsHere: true, version: gymAAgain.Version))).Code);
+
+        // needsMax on every staff listing: false for the programs with typed weights.
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                (gymAListing.ListingId, false), (gymBListing.ListingId, true), (homeAListing.ListingId, false),
+                (heavyListing.ListingId, true), (blockListing.ListingId, false),
+            },
+            staffRead.Select(item => (item.ListingId, item.NeedsMax)).ToArray());
+    }
+
+    [TestMethod]
+    public async Task CX19aTwoStaffMarkingTwoProgramsAtOnePlaceAtOnceLeaveOneMarked()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx19a-race", withCoach: true);
+        var owner = house.Owner;
+        var coach = house.House.Coach!;
+        var first = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Race One", 1, house.RowId));
+        var second = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Race Two", 1, house.RowId));
+        await RefreshCsrfAsync(owner);
+        await RefreshCsrfAsync(coach);
+
+        // Both pass the check before the save and are held at their inserts, then let go together: the index decides.
+        RequiredInsertBarrier.Arm("training.\"HouseProgramListings\"", 2);
+        HttpResponseMessage byOwner;
+        HttpResponseMessage byCoach;
+        try
+        {
+            var a = owner.PutAsJsonAsync(
+                N9c3AListingUrl(first.TemplateId),
+                new { suits = "Anyone", level = "NewToTheGym", place = "Home", startsHere = true });
+            var b = coach.PutAsJsonAsync(
+                N9c3AListingUrl(second.TemplateId),
+                new { suits = "Anyone", level = "NewToTheGym", place = "Home", startsHere = true });
+            byOwner = await a;
+            byCoach = await b;
+            Assert.AreEqual(2, RequiredInsertBarrier.Arrived, "Both inserts were held.");
+        }
+        finally
+        {
+            RequiredInsertBarrier.Disarm();
+        }
+
+        var answers = new[] { byOwner, byCoach };
+        var won = answers.Single(item => item.StatusCode == HttpStatusCode.OK);
+        var lost = answers.Single(item => item.StatusCode == HttpStatusCode.Conflict);
+        var winner = await ReadSlicePayloadAsync<HouseProgramListingView>(won);
+        var (code, message) = await A7ConflictAsync(lost);
+        Assert.AreEqual("house_program_start_here_taken", code);
+        Assert.AreEqual(
+            $"\"{winner.TemplateName}\" is already Start here at home. Take Start here off it first, or withdraw it.",
+            message);
+        Assert.AreEqual(1L, await CX19aMarkedAsync("Home"));
+        Assert.AreEqual(1L, await A7ScalarAsync("""SELECT count(*) FROM training."HouseProgramListings" """));
+    }
+
+    [TestMethod]
+    public async Task CX19aBothReadsComeInTheShelfsOrderStartHereFirstThenTheOrderThenCX16asRule()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx19a-order");
+        var owner = house.Owner;
+        async Task<(TemplateVersion Version, HouseProgramListingView Listing)> OfferedAsync(
+            object content,
+            string? level = null,
+            string? place = null,
+            bool startsHere = false,
+            int? order = null,
+            string? runName = null,
+            int? runPosition = null)
+        {
+            var version = await PublishProgramAsync(owner, content);
+            return (version, await CX19aOfferedAsync(
+                owner, version.TemplateId, level: level, place: place, startsHere: startsHere, order: order, runName: runName, runPosition: runPosition));
+        }
+
+        // Offered in an order unlike the shelf's: a withdrawn one, programs with no facts, a run whose first block has an
+        // order, an ordered program that needs a max, and the two starters, the home one with the lower order.
+        var withdrawn = await OfferedAsync(N9c3ADirectProgram("CX19a Aardvark", 1, house.RowId));
+        await N9c3AWithdrawnAsync(owner, withdrawn.Version.TemplateId, withdrawn.Listing.Version);
+        var plainHeavy = await OfferedAsync(N9c3AProgram("CX19a Plain Heavy", 1, house.SquatId, house.RowId));
+        var plainLight = await OfferedAsync(N9c3ADirectProgram("CX19a Plain Light", 1, house.RowId));
+        var peakTwo = await OfferedAsync(N9c3AProgram("CX19a Peak Two", 1, house.SquatId, house.RowId), runName: "Peak", runPosition: 2);
+        var peakOne = await OfferedAsync(N9c3ADirectProgram("CX19a Peak One", 1, house.RowId), order: 1, runName: "Peak", runPosition: 1);
+        var ordered = await OfferedAsync(N9c3AProgram("CX19a Ordered", 1, house.SquatId, house.RowId), order: 3);
+        var homeStarter = await OfferedAsync(N9c3ADirectProgram("CX19a Home Starter", 1, house.RowId), "NewToTheGym", "Home", true, 2);
+        var gymStarter = await OfferedAsync(N9c3ADirectProgram("CX19a Gym Starter", 1, house.RowId), "NewToTheGym", "Gym", true, 9);
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx19a-order-talia@example.test", "Talia", "Wexford");
+
+        // Start here first, a gym's before home's whatever their order; then by order, the run Peak whole at its first
+        // block's; then CX16a's rule: no max first.
+        var expected = new[]
+        {
+            gymStarter.Listing.ListingId, homeStarter.Listing.ListingId, peakOne.Listing.ListingId, peakTwo.Listing.ListingId,
+            ordered.Listing.ListingId, plainLight.Listing.ListingId, plainHeavy.Listing.ListingId,
+        };
+        CollectionAssert.AreEqual(expected, (await N9c3AReadAsync(trainee.Client)).Programs.Select(item => item.ListingId).ToArray());
+        CollectionAssert.AreEqual(
+            expected.Append(withdrawn.Listing.ListingId).ToArray(),
+            (await N9c3AListingsAsync(owner)).Select(item => item.ListingId).ToArray(),
+            "The staff's offered ones in the trainees' order, then the withdrawn ones.");
+
+        // The gym starter's newer version needs a max: it no longer starts here, so it takes its place by its order, 9.
+        await PublishProgramAsync(owner, N9c3AProgram("CX19a Gym Starter", 1, house.SquatId, house.RowId), gymStarter.Version, 1);
+        expected =
+        [
+            homeStarter.Listing.ListingId, peakOne.Listing.ListingId, peakTwo.Listing.ListingId, ordered.Listing.ListingId,
+            gymStarter.Listing.ListingId, plainLight.Listing.ListingId, plainHeavy.Listing.ListingId,
+        ];
+        CollectionAssert.AreEqual(expected, (await N9c3AReadAsync(trainee.Client)).Programs.Select(item => item.ListingId).ToArray());
+        CollectionAssert.AreEqual(
+            expected.Append(withdrawn.Listing.ListingId).ToArray(),
+            (await N9c3AListingsAsync(owner)).Select(item => item.ListingId).ToArray());
+    }
+
+    [TestMethod]
+    public async Task CX19aTheDatabaseHoldsTheFactsThatNeedNoVersion()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx19a-checks");
+        var owner = house.Owner;
+        var plain = await CX19aOfferedAsync(owner, (await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Plain", 1, house.RowId))).TemplateId);
+        var blockOne = await CX19aOfferedAsync(
+            owner, (await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Block One", 1, house.RowId))).TemplateId, runName: "Base", runPosition: 1);
+        var blockTwo = await CX19aOfferedAsync(
+            owner, (await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Block Two", 1, house.RowId))).TemplateId, runName: "Base", runPosition: 2);
+        var starter = await CX19aOfferedAsync(
+            owner, (await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Starter", 1, house.RowId))).TemplateId,
+            level: "NewToTheGym", place: "Gym", startsHere: true);
+
+        foreach (var (set, id, why) in new[]
+                 {
+                     ("""SET "StartsHere" = true, "Level" = 'NewToTheGym'""", plain.ListingId, "start here with no place"),
+                     ("""SET "StartsHere" = true, "Level" = 'UsedABarbell', "Place" = 'Home'""", plain.ListingId, "start here for people who've used a barbell"),
+                     ("""SET "StartsHere" = true, "Level" = 'NewToTheGym', "Place" = 'Home'""", blockOne.ListingId, "start here on a program in a run"),
+                     ("""SET "ShelfOrder" = 1""", blockTwo.ListingId, "an order on block 2"),
+                     ("""SET "ShelfOrder" = 100""", plain.ListingId, "an order of 100"),
+                     ("""SET "MinutesPerSession" = 181""", plain.ListingId, "181 minutes"),
+                     ("""SET "MinutesPerSession" = 9""", plain.ListingId, "9 minutes"),
+                     ("""SET "Promise" = '   '""", plain.ListingId, "a blank promise"),
+                     ("""SET "Level" = 'Expert'""", plain.ListingId, "an unknown level"),
+                     ("""SET "Place" = 'Park'""", plain.ListingId, "an unknown place"),
+                 })
+        {
+            var refused = await Assert.ThrowsExactlyAsync<PostgresException>(
+                () => Phase6ExecuteAsync($"""UPDATE training."HouseProgramListings" {set} WHERE "Id" = @id""", ("id", id)),
+                why);
+            Assert.AreEqual("23514", refused.SqlState, $"{why}: {refused.MessageText}");
+        }
+
+        // A second offered start here at a gym: the index; withdrawn, it may carry the mark.
+        var duplicate = await Assert.ThrowsExactlyAsync<PostgresException>(() => Phase6ExecuteAsync(
+            """UPDATE training."HouseProgramListings" SET "StartsHere" = true, "Level" = 'NewToTheGym', "Place" = 'Gym' WHERE "Id" = @id""",
+            ("id", plain.ListingId)));
+        Assert.AreEqual(("23505", "UX_HouseProgramListings_OfferedStartHere"), (duplicate.SqlState, duplicate.ConstraintName));
+        await Phase6ExecuteAsync(
+            """UPDATE training."HouseProgramListings" SET "IsOffered" = false, "StartsHere" = true, "Level" = 'NewToTheGym', "Place" = 'Gym' WHERE "Id" = @id""",
+            ("id", plain.ListingId));
+        Assert.AreEqual(1L, await CX19aMarkedAsync("Gym"));
+        Assert.AreEqual(starter.ListingId, (await N9c3AListingsAsync(owner)).First(item => item.IsOffered && item.StartsHere).ListingId);
+    }
+
+    [TestMethod]
+    public async Task CX19aTheFactsMigrationRevertsWhileNoListingHoldsAFactAndThenStops()
+    {
+        const string columnsSql =
+            """
+            SELECT count(*) FROM information_schema.columns
+            WHERE table_schema = 'training' AND table_name = 'HouseProgramListings'
+              AND column_name IN ('Promise', 'MinutesPerSession', 'Level', 'Place', 'StartsHere', 'ShelfOrder')
+            """;
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx19a-migration");
+        var owner = house.Owner;
+        var program = await PublishProgramAsync(owner, N9c3ADirectProgram("CX19a Migration", 1, house.RowId));
+        var listing = await CX19aOfferedAsync(owner, program.TemplateId);
+        Assert.AreEqual(6L, await A7ScalarAsync(columnsSql));
+
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+        var migrations = context.Database.GetMigrations().ToArray();
+        var migration = migrations.Single(item => item.EndsWith("_HouseProgramListingFacts", StringComparison.Ordinal));
+        var previous = migrations[Array.IndexOf(migrations, migration) - 1];
+        var migrator = context.Database.GetInfrastructure().GetRequiredService<IMigrator>();
+
+        // With a listing that holds no fact: back to the listing as it was, the listing kept; then up again.
+        await migrator.MigrateAsync(previous);
+        Assert.AreEqual(0L, await A7ScalarAsync(columnsSql));
+        Assert.AreEqual(1L, await A7ScalarAsync("""SELECT count(*) FROM training."HouseProgramListings" """));
+        await migrator.MigrateAsync();
+        Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
+        Assert.AreEqual(6L, await A7ScalarAsync(columnsSql));
+
+        // Once a listing holds a fact, the way back stops with a plain message and the migration stays.
+        await CX19aOfferedAsync(owner, program.TemplateId, minutes: 40, version: listing.Version);
+        var thrown = await Assert.ThrowsAsync<Exception>(() => migrator.MigrateAsync(previous));
+        var refused = thrown as PostgresException ?? thrown.InnerException as PostgresException
+            ?? throw new AssertFailedException($"Expected PostgreSQL's refusal, not {thrown}");
+        Assert.AreEqual("55000", refused.SqlState, refused.MessageText);
+        Assert.Contains("roll forward", refused.MessageText);
+        Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
+        Assert.AreEqual(6L, await A7ScalarAsync(columnsSql));
+        Assert.AreEqual((int?)40, (await N9c3AListingsAsync(owner)).Single().MinutesPerSession);
     }
 
     // ---------- 4. the house's own trainee alone ----------
@@ -1364,6 +1756,61 @@ public sealed partial class Phase3TrainingWorkflowTests
         await AssertStatusAsync(response, HttpStatusCode.OK);
         return await ReadSlicePayloadAsync<HouseProgramListingView>(response);
     }
+
+    /// <summary>A listing's terms with trainee plan CX19a's facts, whom it suits "Anyone" and the default rounding.</summary>
+    private static async Task<HttpResponseMessage> CX19aOfferAsync(
+        HttpClient staff,
+        Guid templateId,
+        string? promise = null,
+        int? minutes = null,
+        string? level = null,
+        string? place = null,
+        bool startsHere = false,
+        int? order = null,
+        string? runName = null,
+        int? runPosition = null,
+        uint? version = null)
+    {
+        await RefreshCsrfAsync(staff);
+        return await staff.PutAsJsonAsync(
+            N9c3AListingUrl(templateId),
+            new
+            {
+                suits = "Anyone",
+                runName,
+                runPosition,
+                version,
+                promise,
+                minutesPerSession = minutes,
+                level,
+                place,
+                startsHere,
+                shelfOrder = order,
+            });
+    }
+
+    private static async Task<HouseProgramListingView> CX19aOfferedAsync(
+        HttpClient staff,
+        Guid templateId,
+        string? promise = null,
+        int? minutes = null,
+        string? level = null,
+        string? place = null,
+        bool startsHere = false,
+        int? order = null,
+        string? runName = null,
+        int? runPosition = null,
+        uint? version = null)
+    {
+        var response = await CX19aOfferAsync(staff, templateId, promise, minutes, level, place, startsHere, order, runName, runPosition, version);
+        await AssertStatusAsync(response, HttpStatusCode.OK);
+        return await ReadSlicePayloadAsync<HouseProgramListingView>(response);
+    }
+
+    /// <summary>How many offered listings start here at a place, read from the table.</summary>
+    private Task<long> CX19aMarkedAsync(string place) =>
+        A7ScalarAsync(
+            $"""SELECT count(*) FROM training."HouseProgramListings" WHERE "IsOffered" AND "StartsHere" AND "Place" = '{place}'""");
 
     private static async Task<HttpResponseMessage> N9c3AWithdrawAsync(HttpClient staff, Guid templateId, uint version)
     {

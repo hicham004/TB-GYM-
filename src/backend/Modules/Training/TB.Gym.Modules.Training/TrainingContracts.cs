@@ -382,21 +382,34 @@ public interface ITrainingApplicationService
         CancellationToken cancellationToken);
 }
 
-/// <summary>A listing's terms (TRN-034). <c>Version</c> is the listing's as read; absent or 0 for a new listing.</summary>
+/// <summary>
+/// A listing's terms (TRN-034). <c>Version</c> is the listing's as read; absent or 0 for a new listing. The six facts
+/// after the rounding are trainee plan CX19a's, each optional: a one-line promise, minutes a session (10 to 180), the
+/// level and place <see cref="StarterMatch"/> reads, Start here (one offered a place) and the order trainees read
+/// (1 to 99). A change sends every term again, so a fact left out is cleared.
+/// </summary>
 public sealed record OfferHouseProgramRequest(
     string? Suits,
     string? RunName = null,
     int? RunPosition = null,
     decimal? LoadIncrement = null,
     TrainingLoadRoundingMode? LoadRoundingMode = null,
-    uint? Version = null);
+    uint? Version = null,
+    string? Promise = null,
+    int? MinutesPerSession = null,
+    HouseProgramLevel? Level = null,
+    HouseProgramPlace? Place = null,
+    bool StartsHere = false,
+    int? ShelfOrder = null);
 
 public sealed record WithdrawHouseProgramRequest(uint Version);
 
 /// <summary>
 /// A program the house offers its trainees, as its staff read it (TRN-034). <c>TemplateVersionId</c>, <c>Weeks</c>
 /// and <c>LoadUnit</c> are the latest published version's, which a trainee's Start copies; <c>MixesUnits</c> says its
-/// loaded sets mix kilograms and pounds, so it cannot be started.
+/// loaded sets mix kilograms and pounds, so it cannot be started. <c>NeedsMax</c> says that version works a weight out
+/// from a max, which keeps a start-here program out of the trainees' slot (trainee plan CX19a); <c>StartsHere</c> is
+/// the mark as stored.
 /// </summary>
 public sealed record HouseProgramListingView(
     Guid ListingId,
@@ -406,7 +419,14 @@ public sealed record HouseProgramListingView(
     int? Weeks,
     TrainingLoadUnit? LoadUnit,
     bool MixesUnits,
+    bool NeedsMax,
     string Suits,
+    string? Promise,
+    int? MinutesPerSession,
+    HouseProgramLevel? Level,
+    HouseProgramPlace? Place,
+    bool StartsHere,
+    int? ShelfOrder,
     string? RunName,
     int? RunPosition,
     decimal LoadIncrement,
@@ -428,6 +448,7 @@ public sealed record HouseProgramStartedView(
 /// <summary>
 /// The house's programs for a self-directed trainee (TRN-034). <c>Pass</c> is the Pro+ plan that grants today (none
 /// on Free); <c>Running</c> the program of theirs that holds today or a later day, which a Start must wait for.
+/// <c>Programs</c> come in the shelf's order (<see cref="HouseProgramRules.OrderShelf"/>, trainee plan CX19a).
 /// </summary>
 public sealed record HouseProgramsView(
     DateOnly Today,
@@ -453,7 +474,9 @@ public sealed record HouseProgramRunningView(
 /// start inside the pass that grants today. <c>Maxes</c> lists each lift that works its weight out from a max, with
 /// the max it would start from in the program's unit, or none yet. <c>Equipment</c> names each kind of equipment the
 /// exercises it prescribes use, in any week, never a swap: each kind once, in the library's order, as the library says
-/// now (trainee plan CX16a).
+/// now (trainee plan CX16a). <c>Promise</c>, <c>MinutesPerSession</c>, <c>Level</c> and <c>Place</c> are the staff's
+/// facts, and <c>StartsHere</c> marks the program someone new starts with at its place, false while its latest
+/// version works a weight out from a max (trainee plan CX19a).
 /// </summary>
 public sealed record HouseProgramView(
     Guid ListingId,
@@ -462,6 +485,11 @@ public sealed record HouseProgramView(
     string Name,
     string? Description,
     string Suits,
+    string? Promise,
+    int? MinutesPerSession,
+    HouseProgramLevel? Level,
+    HouseProgramPlace? Place,
+    bool StartsHere,
     string? RunName,
     int? RunPosition,
     int Weeks,

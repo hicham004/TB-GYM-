@@ -512,7 +512,10 @@ the staff, `/api/training/me/house-programs` for the trainee). Start runs in `Tr
 trainee's profile row lock and makes the program through the same snapshot step as Assign program; the Pro+ pass and
 the gate on a program's sessions read the commercial records through `HouseProgramPlans` in Infrastructure, so
 Training references no other module; the equipment a program needs (trainee plan CX16a) is read there from the library's
-`Exercises` and mapped by name to Training's own `HouseProgramEquipment`. A trainee's own max (STR-021) is the Strength module's route
+`Exercises` and mapped by name to Training's own `HouseProgramEquipment`. A listing's facts and the shelf's one order
+(trainee plan CX19a, `HouseProgramRules.OrderShelf`) are Training's too, as is `StarterMatch` 1.0 (TRN-037), a pure rule
+with no route: Infrastructure composes it (CX13a's first run) from Training's listings and their latest versions and the
+person's answers, mapped by name from their own module. A trainee's own max (STR-021) is the Strength module's route
 (`/api/strength/me/maxes`), composed the same way.
 
 Closing an account (CLI-027, notes plan N9e) is Identity's route, record (`identity."AccountClosures"`) and port

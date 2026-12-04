@@ -1646,15 +1646,33 @@ program is written as blocks). The house's Owner or Coach offers a published pro
 program offers). A program that is archived, never published or mixing kg and lb in its loaded sets is refused. The
 list (`GET /api/training/house-programs`, `PUT /api/training/templates/{templateId}/house-listing`, `.../withdraw`) is
 the house's alone (404 elsewhere), each change under the entry's version; withdrawing changes nothing a trainee started.
+Since the trainee fix plan's CX19a a listing also holds six optional facts the staff type, each sent again with every
+change (one left out is cleared): a promise (one line, at most 120 characters), minutes a session (10 to 180, typed,
+never worked out), a level (`NewToTheGym` or `UsedABarbell`) and a place (`Gym` or `Home`), both stored by name and
+read by StarterMatch (TRN-037), Start here, and an order (1 to 99, never on a run's later block, which follows its first).
+Start here marks the program someone new starts with at its place: only on a `NewToTheGym` program with a place, never
+on a program in a run (a starter is followed, never started, so a run's next block could never open from it), and only
+while its latest published version works no weight out from a max ("A program to start here picks its weights by feel,
+so it can't work them out from a max."); one offered a place (a partial unique index; a second answers 409
+`house_program_start_here_taken`, naming the first, checked before the save and again when the index catches two staff
+at once); withdrawing keeps the mark and frees the place. Database checks hold the ranges, a promise that is not blank,
+the two names of each kind, and the start-here and order conditions that need no version. A newer version that works a
+weight out from a max takes a start-here program out of the trainees' slot with nothing written: the trainee's read
+sends `startsHere` false for it, the staff's list (which also carries `shelfOrder`, and `needsMax` on every entry) says
+why, and its stored mark still holds the place.
 A trainee reads the offered programs (`GET /api/training/me/house-programs`): whom each suits, its run and place, its
 weeks and unit, week 1 as a sample (each session's lifts, set count and reps), each lift that works its weight out from
 a max with the max it would start from, whether it can start today and Start's code if not, the day a block before it
 or a running program frees it, the last day it can start inside the Pro+ pass that grants today (none when the block
 is longer than the pass), and the equipment its exercises use (trainee plan CX16a: each kind the library names now for
 the exercises its latest published version prescribes in any week, never a swap, once each in the library's order; an
-archived exercise counts); while Training is closed every program reads `training_closed`. The programs that need no
-max come first, a run taken whole by its first block on the list, then the rest; inside each part runs by name and block,
-then the programs in no run by name; until a listing has an order of its own (CX19). Start (`POST
+archived exercise counts), with the listing's promise, minutes, level, place and whether it starts here now; while
+Training is closed every program reads `training_closed`. Both reads share one order (`HouseProgramRules.OrderShelf`,
+CX19a), each run placed whole by its first block on the list and its later blocks after it by block: the programs that
+start here first, a gym's before home's; then those with an order, by it; then those with none, in CX16a's rule (those
+whose first block works no weight out from a max first, and inside each part runs by name, then the programs in no run
+by name); ties by name, then id. The staff's list gives its offered entries in that order and its withdrawn ones after,
+by name. Start (`POST
 /api/training/me/house-programs/{listingId}/start`, with the version read and an idempotency key bound to the trainee,
 the entry and that version) copies the latest published version as the trainee's own program, as Assign program does
 (TRN-001, TRN-003): from the house's today, under the Pro+ plan that grants today (TRN-011: Free, a plan waiting for its
@@ -1731,6 +1749,25 @@ Training closed: 403; the same person in a coach's space: 404. Routines are tena
 `platform-admin house clear` refuses while one exists. On screen (T10b) a 404 from the list reads as routines switched
 off and shows none of them; while they are on, a workout of one's own is named in its "Finish workout?", and "Update
 {name} to match" compares the workout with its routine as a save would write it, the server deciding either way.
+
+**TRN-037** Matching a person to a starting program (`StarterMatch` 1.0, the trainee fix plan's CX19a, the coachless
+plan's 3.5). A pure, named and versioned rule in Training (`Key` "StarterMatch", `Version` "1.0") with fixed reference
+tests; no copy runs in the browser, and in CX19a no route calls it. Infrastructure composes it (CX13a's first run): it
+puts the candidates together from Training's listings and their latest versions, and maps the person's own coded answers
+to Training's codes by name. Its inputs are plain values: how long the person has trained (`StarterExperience`:
+`NeverOrNotForYears`, `UnderAYear`, `OneToThreeYears`, `MoreThanThreeYears`; required), where (`StarterPlace`: `Gym`,
+`HomeWithDumbbells`, `HomeWithNothing`; optional) and days a week (1 to 7; optional); and the candidates, every offered
+program trainees can see that has both a level and a place and is not a run's later block, each with its level, place,
+start here (as the trainee's read sends it), order, name, id and days a week (week 1's distinct days). The goal is not an
+input: it changes the reveal's words, never the program. It answers in this order: the person's level (never or not for
+years, and under a year, are `NewToTheGym`; a year or more `UsedABarbell`); their place (a gym or none given is `Gym`,
+either home answer `Home`); at their place the candidates at their level (level fit `Matched`), else, for someone at
+`UsedABarbell`, those at `NewToTheGym` (`Below`), never the other way; nothing at their place, the same at the other
+(place fit `NotOffered`; otherwise `Matched`, or `NotAsked` with no place given); among them start here first, then the
+lower order (none last), then name, then id; the days fit, the person's days against the program's (`Fewer`, `Same`,
+`More`, `NotGiven`); and `HomeOffered`, whether a home program that starts here is among the candidates. With no
+candidate it answers no program, with the fits it can still say. The match only suggests: the shelf lists every
+program, and what a trainee starts is theirs to choose. It logs nothing.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

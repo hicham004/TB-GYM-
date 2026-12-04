@@ -11182,6 +11182,10 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsOffered")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Level")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<decimal>("LoadIncrement")
                         .HasPrecision(8, 3)
                         .HasColumnType("numeric(8,3)");
@@ -11190,6 +11194,17 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<int?>("MinutesPerSession")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Promise")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<string>("RunKey")
                         .HasMaxLength(80)
@@ -11201,6 +11216,12 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("RunPosition")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("ShelfOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("StartsHere")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Suits")
                         .IsRequired()
@@ -11233,14 +11254,30 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"IsOffered\" AND \"RunKey\" IS NOT NULL");
 
+                    b.HasIndex(new[] { "TenantId", "Place" }, "UX_HouseProgramListings_OfferedStartHere")
+                        .IsUnique()
+                        .HasFilter("\"IsOffered\" AND \"StartsHere\"");
+
                     b.HasIndex(new[] { "TenantId", "TemplateId" }, "UX_HouseProgramListings_Template")
                         .IsUnique();
 
                     b.ToTable("HouseProgramListings", "training", t =>
                         {
+                            t.HasCheckConstraint("CK_HouseProgramListings_Level", "\"Level\" IS NULL OR \"Level\" IN ('NewToTheGym', 'UsedABarbell')");
+
                             t.HasCheckConstraint("CK_HouseProgramListings_LoadIncrement", "\"LoadIncrement\" > 0 AND \"LoadIncrement\" <= 50");
 
+                            t.HasCheckConstraint("CK_HouseProgramListings_MinutesPerSession", "\"MinutesPerSession\" IS NULL OR \"MinutesPerSession\" BETWEEN 10 AND 180");
+
+                            t.HasCheckConstraint("CK_HouseProgramListings_Place", "\"Place\" IS NULL OR \"Place\" IN ('Gym', 'Home')");
+
+                            t.HasCheckConstraint("CK_HouseProgramListings_Promise", "\"Promise\" IS NULL OR length(btrim(\"Promise\")) > 0");
+
                             t.HasCheckConstraint("CK_HouseProgramListings_Run", "(\"RunName\" IS NULL AND \"RunKey\" IS NULL AND \"RunPosition\" IS NULL) OR (\"RunName\" IS NOT NULL AND \"RunKey\" IS NOT NULL AND \"RunPosition\" IS NOT NULL AND \"RunPosition\" BETWEEN 1 AND 52)");
+
+                            t.HasCheckConstraint("CK_HouseProgramListings_ShelfOrder", "\"ShelfOrder\" IS NULL OR (\"ShelfOrder\" BETWEEN 1 AND 99 AND (\"RunPosition\" IS NULL OR \"RunPosition\" = 1))");
+
+                            t.HasCheckConstraint("CK_HouseProgramListings_StartsHere", "NOT \"StartsHere\" OR (\"Level\" = 'NewToTheGym' AND \"Place\" IS NOT NULL AND \"RunKey\" IS NULL)");
 
                             t.HasCheckConstraint("CK_HouseProgramListings_Suits", "length(btrim(\"Suits\")) > 0");
                         });

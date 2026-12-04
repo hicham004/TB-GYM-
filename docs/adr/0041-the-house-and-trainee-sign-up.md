@@ -152,6 +152,11 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
 - The house's Owner alone reads its trainees' first weeks (4 Dec 2026, the trainee fix plan's CX23a, CLI-030,
   `TraineeCohorts` v1, the lead's call L34): counts only, by the week each sign-up took a place, none for a week of
   fewer than five; a coach's space answers 404, and nothing is written.
+- A house program's listing holds six facts its staff type (4 Dec 2026, the trainee fix plan's CX19a, TRN-034): a
+  promise, minutes a session, a level, a place, Start here (one offered a place, a newcomer's program outside runs that
+  works no weight out from a max) and the shelf's order, which both reads now share. `StarterMatch` 1.0 (TRN-037) is a
+  pure rule in Training that Infrastructure composes from Training's listings and the person's answers, so Training
+  still references no other module.
 
 ## Migration and recovery
 
@@ -173,4 +178,6 @@ check, the trainee's name index and the library's name index narrowed to the lib
 index across the table and drops the rest while no trainee has added an exercise, and stops with "roll forward" once
 one has, since dropping the owner would put a trainee's private exercise in the library. CX02a's `HousePlanNotices`
 widens the outbox's kinds by the house's three plan notices; its `Down` narrows them back while none is queued and
-stops with "roll forward" once one is.
+stops with "roll forward" once one is. CX19a's `HouseProgramListingFacts` adds a listing's six facts, their checks and
+the one-a-place Start here index, rewriting no row; its `Down` drops them while no listing holds a fact and stops with
+"roll forward" once one does, since those are what the staff typed.

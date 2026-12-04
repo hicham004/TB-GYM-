@@ -44,6 +44,27 @@ public sealed class HouseProgramListing : TenantEntity
 
     public bool IsOffered { get; private set; }
 
+    /// <summary>One line trainees read under the name (trainee plan CX19a), or none.</summary>
+    public string? Promise { get; private set; }
+
+    /// <summary>About how long a session takes, rests included, as the staff typed it (10 to 180), or none.</summary>
+    public int? MinutesPerSession { get; private set; }
+
+    /// <summary>Whom it is for, in a form <see cref="StarterMatch"/> reads, or none.</summary>
+    public HouseProgramLevel? Level { get; private set; }
+
+    /// <summary>Where it is done, which <see cref="StarterMatch"/> reads, or none.</summary>
+    public HouseProgramPlace? Place { get; private set; }
+
+    /// <summary>
+    /// The program someone new starts with at its place: one offered a place, on a program for people new to the gym
+    /// with a place and in no run, while its latest published version works no weight out from a max.
+    /// </summary>
+    public bool StartsHere { get; private set; }
+
+    /// <summary>The order trainees read (1 to 99), never on a run's later block; none comes after every number.</summary>
+    public int? ShelfOrder { get; private set; }
+
     public static HouseProgramListing Offer(Guid tenantId, Guid templateId, HouseProgramTerms terms)
     {
         var listing = new HouseProgramListing(tenantId, templateId);
@@ -61,20 +82,67 @@ public sealed class HouseProgramListing : TenantEntity
         RunPosition = terms.RunPosition;
         LoadIncrement = terms.LoadIncrement;
         LoadRoundingMode = terms.LoadRoundingMode;
+        Promise = terms.Promise;
+        MinutesPerSession = terms.MinutesPerSession;
+        Level = terms.Level;
+        Place = terms.Place;
+        StartsHere = terms.StartsHere;
+        ShelfOrder = terms.ShelfOrder;
         IsOffered = true;
     }
 
     public void Withdraw() => IsOffered = false;
 }
 
-/// <summary>Checked terms of a listing; build them with <see cref="HouseProgramRules.Terms"/>.</summary>
+/// <summary>
+/// Checked terms of a listing; build them with <see cref="HouseProgramRules.Terms"/>. The six facts after the rounding
+/// are trainee plan CX19a's, each optional.
+/// </summary>
 public sealed record HouseProgramTerms(
     string Suits,
     string? RunName,
     string? RunKey,
     int? RunPosition,
     decimal LoadIncrement,
-    TrainingLoadRoundingMode LoadRoundingMode);
+    TrainingLoadRoundingMode LoadRoundingMode,
+    string? Promise = null,
+    int? MinutesPerSession = null,
+    HouseProgramLevel? Level = null,
+    HouseProgramPlace? Place = null,
+    bool StartsHere = false,
+    int? ShelfOrder = null);
+
+/// <summary>
+/// Whom a house program is for, in the two words the coachless plan names (trainee plan CX19a): "for people new to the
+/// gym" and "for people who've used a barbell". Stored by name; a third is <see cref="StarterMatch"/>'s version 2.
+/// </summary>
+public enum HouseProgramLevel
+{
+    NewToTheGym = 1,
+    UsedABarbell = 2,
+}
+
+/// <summary>Where a house program is done (trainee plan CX19a). Stored by name.</summary>
+public enum HouseProgramPlace
+{
+    Gym = 1,
+    Home = 2,
+}
+
+/// <summary>
+/// One program as the shelf's order reads it (<see cref="HouseProgramRules.OrderShelf"/>): its run, its order, whether
+/// it starts here as a trainee's read sends it, its place, and whether its own sets work a weight out from a max.
+/// </summary>
+public sealed record HouseProgramShelfEntry(
+    Guid ListingId,
+    string Name,
+    string? RunName,
+    string? RunKey,
+    int? RunPosition,
+    int? ShelfOrder,
+    bool StartsHere,
+    HouseProgramPlace? Place,
+    bool NeedsMax);
 
 /// <summary>
 /// That a trainee started a program from the house's list (TRN-034): the run and place it had then, the plan it was
@@ -200,17 +268,29 @@ public static class HouseProgramRules
     public const decimal DefaultLoadIncrement = 2.5m;
     public const decimal MaximumLoadIncrement = 50m;
     public const TrainingLoadRoundingMode DefaultLoadRoundingMode = TrainingLoadRoundingMode.Nearest;
+    public const int PromiseMaximumLength = 120;
+    public const int MinimumMinutesPerSession = 10;
+    public const int MaximumMinutesPerSession = 180;
+    public const int MaximumShelfOrder = 99;
 
     /// <summary>
     /// Checks a listing's terms. Answers the terms, or the problems by field ("suits", "runName", "runPosition",
-    /// "loadIncrement", "loadRoundingMode") in plain words.
+    /// "loadIncrement", "loadRoundingMode", and CX19a's "promise", "minutesPerSession", "level", "place", "startsHere"
+    /// and "shelfOrder") in plain words. Whether a start-here program's version works a weight out from a max is
+    /// Infrastructure's to check, with the version.
     /// </summary>
     public static (HouseProgramTerms? Terms, IReadOnlyDictionary<string, string> Problems) Terms(
         string? suits,
         string? runName,
         int? runPosition,
         decimal? loadIncrement,
-        TrainingLoadRoundingMode? loadRoundingMode)
+        TrainingLoadRoundingMode? loadRoundingMode,
+        string? promise = null,
+        int? minutesPerSession = null,
+        HouseProgramLevel? level = null,
+        HouseProgramPlace? place = null,
+        bool startsHere = false,
+        int? shelfOrder = null)
     {
         var problems = new Dictionary<string, string>(StringComparer.Ordinal);
         var suitsText = suits?.Trim();
@@ -268,11 +348,120 @@ public static class HouseProgramRules
             problems["loadRoundingMode"] = "Round to the nearest step, down or up.";
         }
 
+        var promiseText = string.IsNullOrWhiteSpace(promise) ? null : promise.Trim();
+        if (promiseText is not null)
+        {
+            if (HasControlCharacter(promiseText))
+            {
+                problems["promise"] = "Keep the promise to one line.";
+            }
+            else if (promiseText.Length > PromiseMaximumLength)
+            {
+                problems["promise"] = $"Keep the promise to {PromiseMaximumLength} characters or fewer.";
+            }
+        }
+
+        if (minutesPerSession is < MinimumMinutesPerSession or > MaximumMinutesPerSession)
+        {
+            problems["minutesPerSession"] =
+                $"A session's minutes are a whole number from {MinimumMinutesPerSession} to {MaximumMinutesPerSession}.";
+        }
+
+        if (level is { } levelValue && !Enum.IsDefined(levelValue))
+        {
+            problems["level"] = "Say whether it is for people new to the gym or for people who've used a barbell.";
+        }
+
+        if (place is { } placeValue && !Enum.IsDefined(placeValue))
+        {
+            problems["place"] = "Say whether it is done at a gym or at home.";
+        }
+
+        // A starter is followed, never started (CX11a1), so a run's next block could never open from it: it stands alone.
+        if (startsHere)
+        {
+            if (level != HouseProgramLevel.NewToTheGym)
+            {
+                problems["startsHere"] = "A program to start here is for people new to the gym. Set its level first.";
+            }
+            else if (place is null)
+            {
+                problems["startsHere"] = "Say whether it is done at a gym or at home.";
+            }
+            else if (run is not null)
+            {
+                problems["startsHere"] = "A program to start here stands on its own. Take it out of its run first.";
+            }
+        }
+
+        if (shelfOrder is { } order)
+        {
+            if (order < 1 || order > MaximumShelfOrder)
+            {
+                problems["shelfOrder"] = $"The order is a whole number from 1 to {MaximumShelfOrder}.";
+            }
+            else if (run is not null && runPosition is > 1)
+            {
+                problems["shelfOrder"] = "A run's later block follows its first block, so it takes no order of its own.";
+            }
+        }
+
         return problems.Count > 0
             ? (null, problems)
-            : (new HouseProgramTerms(suitsText!, run, RunKeyOf(run), run is null ? null : runPosition, increment, rounding),
+            : (new HouseProgramTerms(
+                    suitsText!,
+                    run,
+                    RunKeyOf(run),
+                    run is null ? null : runPosition,
+                    increment,
+                    rounding,
+                    promiseText,
+                    minutesPerSession,
+                    level,
+                    place,
+                    startsHere,
+                    shelfOrder),
                 problems);
     }
+
+    /// <summary>
+    /// The one order of the house's programs (TRN-034, trainee plan CX19a), for the trainee's read and the staff's
+    /// offered listings alike. Each run is placed whole by its first block on the list, its blocks after it by block
+    /// wherever it stands. First the programs that start here, a gym's before home's; then the ones with an order, by
+    /// it; then the ones with none in CX16a's rule: those whose first block works no weight out from a max first, and
+    /// inside each part runs by name, then the programs in no run by name. Ties go by name, then id.
+    /// </summary>
+    public static IReadOnlyList<HouseProgramShelfEntry> OrderShelf(IEnumerable<HouseProgramShelfEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var units = entries
+            .GroupBy(entry => entry.RunKey is null ? "\u0001" + entry.ListingId.ToString("N") : "\u0002" + entry.RunKey, StringComparer.Ordinal)
+            .Select(group => group.OrderBy(entry => entry.RunPosition ?? 0).ThenBy(entry => entry.ListingId).ToArray())
+            .ToArray();
+        return units
+            .OrderBy(unit => ShelfTier(unit[0]))
+            .ThenBy(unit => unit[0].StartsHere && unit[0].RunKey is null ? PlaceRank(unit[0].Place) : 0)
+            .ThenBy(unit => unit[0].ShelfOrder ?? int.MaxValue)
+            // CX16a's rule, which only the programs with no order (and so never one that starts here) still need.
+            .ThenBy(unit => ShelfTier(unit[0]) == 2 && unit[0].NeedsMax ? 1 : 0)
+            .ThenBy(unit => ShelfTier(unit[0]) == 2 && unit[0].RunKey is null ? 1 : 0)
+            .ThenBy(unit => ShelfTier(unit[0]) == 2 ? unit[0].RunName ?? string.Empty : string.Empty, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(unit => ShelfTier(unit[0]) == 2 ? unit[0].RunKey ?? string.Empty : string.Empty, StringComparer.Ordinal)
+            .ThenBy(unit => unit[0].Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(unit => unit[0].ListingId)
+            .SelectMany(unit => unit)
+            .ToArray();
+    }
+
+    private static int ShelfTier(HouseProgramShelfEntry first) =>
+        first.StartsHere && first.RunKey is null ? 0 : first.ShelfOrder is not null ? 1 : 2;
+
+    private static int PlaceRank(HouseProgramPlace? place) => place switch
+    {
+        HouseProgramPlace.Gym => 0,
+        HouseProgramPlace.Home => 1,
+        _ => 2,
+    };
 
     /// <summary>How runs are matched: the name trimmed, single-spaced and lower-case; null for no run.</summary>
     public static string? RunKeyOf(string? runName) =>
@@ -444,4 +633,5 @@ public static class HouseProgramCodes
     public const string NeedsMaxes = "house_program_needs_maxes";
     public const string PositionTaken = "house_program_run_position_taken";
     public const string PlanClosed = "program_plan_closed";
+    public const string StartHereTaken = "house_program_start_here_taken";
 }

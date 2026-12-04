@@ -32,6 +32,25 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_HouseProgramListings_LoadIncrement",
                     "\"LoadIncrement\" > 0 AND \"LoadIncrement\" <= 50");
+                // Trainee plan CX19a's facts: what needs no version is held here too.
+                table.HasCheckConstraint(
+                    "CK_HouseProgramListings_Promise",
+                    "\"Promise\" IS NULL OR length(btrim(\"Promise\")) > 0");
+                table.HasCheckConstraint(
+                    "CK_HouseProgramListings_MinutesPerSession",
+                    "\"MinutesPerSession\" IS NULL OR \"MinutesPerSession\" BETWEEN 10 AND 180");
+                table.HasCheckConstraint(
+                    "CK_HouseProgramListings_Level",
+                    "\"Level\" IS NULL OR \"Level\" IN ('NewToTheGym', 'UsedABarbell')");
+                table.HasCheckConstraint(
+                    "CK_HouseProgramListings_Place",
+                    "\"Place\" IS NULL OR \"Place\" IN ('Gym', 'Home')");
+                table.HasCheckConstraint(
+                    "CK_HouseProgramListings_StartsHere",
+                    "NOT \"StartsHere\" OR (\"Level\" = 'NewToTheGym' AND \"Place\" IS NOT NULL AND \"RunKey\" IS NULL)");
+                table.HasCheckConstraint(
+                    "CK_HouseProgramListings_ShelfOrder",
+                    "\"ShelfOrder\" IS NULL OR (\"ShelfOrder\" BETWEEN 1 AND 99 AND (\"RunPosition\" IS NULL OR \"RunPosition\" = 1))");
             });
             entity.HasKey(item => item.Id);
             entity.Property(item => item.Suits).HasMaxLength(HouseProgramRules.SuitsMaximumLength);
@@ -39,6 +58,9 @@ public sealed partial class GymDbContext
             entity.Property(item => item.RunKey).HasMaxLength(HouseProgramRules.RunNameMaximumLength);
             entity.Property(item => item.LoadIncrement).HasPrecision(8, 3);
             entity.Property(item => item.LoadRoundingMode).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.Promise).HasMaxLength(HouseProgramRules.PromiseMaximumLength);
+            entity.Property(item => item.Level).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.Place).HasConversion<string>().HasMaxLength(16);
             entity.HasIndex(item => new { item.TenantId, item.TemplateId }, DatabaseConstraintNames.OneHouseProgramListing)
                 .IsUnique();
             // Two blocks offered at one place of a run would leave the next block ambiguous (TRN-034).
@@ -47,6 +69,10 @@ public sealed partial class GymDbContext
                     DatabaseConstraintNames.OneOfferedBlockPerRunPlace)
                 .IsUnique()
                 .HasFilter("\"IsOffered\" AND \"RunKey\" IS NOT NULL");
+            // One offered program starts here at each place (trainee plan CX19a); a second is refused with its own code.
+            entity.HasIndex(item => new { item.TenantId, item.Place }, DatabaseConstraintNames.OneOfferedStartHerePerPlace)
+                .IsUnique()
+                .HasFilter("\"IsOffered\" AND \"StartsHere\"");
             entity.HasOne<ProgramTemplate>()
                 .WithMany()
                 .HasForeignKey(item => new { item.TenantId, item.TemplateId })

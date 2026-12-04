@@ -158,6 +158,268 @@ public sealed class N9c3HouseProgramDomainTests
         Assert.AreEqual("loadIncrement,loadRoundingMode,runName,suits", Keys(all));
     }
 
+    // ---------- a listing's facts (trainee plan CX19a) ----------
+
+    [TestMethod]
+    public void CX19aAListingWithNoFactsKeepsNoneAndEveryFactIsKeptAsTyped()
+    {
+        var (none, noProblems) = HouseProgramRules.Terms("Anyone", null, null, null, null);
+        Assert.IsEmpty(noProblems);
+        Assert.AreEqual(
+            ((string?)null, (int?)null, (HouseProgramLevel?)null, (HouseProgramPlace?)null, false, (int?)null),
+            (none!.Promise, none.MinutesPerSession, none.Level, none.Place, none.StartsHere, none.ShelfOrder));
+
+        var (all, problems) = HouseProgramRules.Terms(
+            "Anyone",
+            null,
+            null,
+            null,
+            null,
+            "  Your first 3 weeks in a gym, two days a week.  ",
+            35,
+            HouseProgramLevel.NewToTheGym,
+            HouseProgramPlace.Gym,
+            true,
+            1);
+        Assert.IsEmpty(problems, string.Join("; ", problems.Values));
+        Assert.AreEqual(
+            new HouseProgramTerms(
+                "Anyone",
+                null,
+                null,
+                null,
+                2.5m,
+                TrainingLoadRoundingMode.Nearest,
+                "Your first 3 weeks in a gym, two days a week.",
+                35,
+                HouseProgramLevel.NewToTheGym,
+                HouseProgramPlace.Gym,
+                true,
+                1),
+            all);
+
+        // A promise of spaces alone is none; a run's first block takes an order; a barbell program at home is kept.
+        var (blank, _) = HouseProgramRules.Terms("Anyone", "Base", 1, null, null, " \t ", null, HouseProgramLevel.UsedABarbell, HouseProgramPlace.Home, false, 2);
+        Assert.AreEqual(
+            ((string?)null, (int?)2, (HouseProgramLevel?)HouseProgramLevel.UsedABarbell, (HouseProgramPlace?)HouseProgramPlace.Home, (int?)1),
+            (blank!.Promise, blank.ShelfOrder, blank.Level, blank.Place, blank.RunPosition));
+    }
+
+    [TestMethod]
+    public void CX19aThePromiseIsOneLineOfAtMostOneHundredTwentyCharactersOnceTrimmed()
+    {
+        var longest = new string('p', 120);
+        Assert.AreEqual(longest, Facts(promise: "  " + longest + "  ").Terms!.Promise);
+        Assert.AreEqual(
+            ("promise", "Keep the promise to 120 characters or fewer."),
+            Only(Facts(promise: longest + "p").Problems));
+        foreach (var twoLines in new[] { "Line one\nLine two", "Tab\there", $"Line one{(char)0x2028}Line two", $"Line one{(char)0x2029}Line two" })
+        {
+            Assert.AreEqual(("promise", "Keep the promise to one line."), Only(Facts(promise: twoLines).Problems), twoLines);
+        }
+    }
+
+    [TestMethod]
+    public void CX19aASessionsMinutesAreFromTenToOneHundredEighty()
+    {
+        foreach (var kept in new[] { 10, 11, 50, 179, 180 })
+        {
+            Assert.AreEqual(kept, Facts(minutes: kept).Terms!.MinutesPerSession);
+        }
+
+        foreach (var refused in new[] { int.MinValue, -1, 0, 9, 181, int.MaxValue })
+        {
+            Assert.AreEqual(
+                ("minutesPerSession", "A session's minutes are a whole number from 10 to 180."),
+                Only(Facts(minutes: refused).Problems),
+                $"{refused}");
+        }
+    }
+
+    [TestMethod]
+    public void CX19aALevelAndAPlaceAreTheTwoNamedOrNoneAndAnUnknownOneIsRefused()
+    {
+        Assert.AreEqual(
+            "NewToTheGym UsedABarbell",
+            string.Join(" ", Enum.GetNames<HouseProgramLevel>()),
+            "The database check names the same two.");
+        Assert.AreEqual("Gym Home", string.Join(" ", Enum.GetNames<HouseProgramPlace>()));
+        foreach (var level in Enum.GetValues<HouseProgramLevel>())
+        {
+            Assert.AreEqual(level, Facts(level: level).Terms!.Level);
+        }
+
+        foreach (var place in Enum.GetValues<HouseProgramPlace>())
+        {
+            Assert.AreEqual(place, Facts(place: place).Terms!.Place);
+        }
+
+        foreach (var unknown in new[] { 0, 3, -1 })
+        {
+            Assert.AreEqual(
+                ("level", "Say whether it is for people new to the gym or for people who've used a barbell."),
+                Only(Facts(level: (HouseProgramLevel)unknown).Problems));
+            Assert.AreEqual(("place", "Say whether it is done at a gym or at home."), Only(Facts(place: (HouseProgramPlace)unknown).Problems));
+        }
+    }
+
+    [TestMethod]
+    public void CX19aStartHereIsForANewcomersProgramWithAPlaceThatStandsOutsideRuns()
+    {
+        foreach (var place in Enum.GetValues<HouseProgramPlace>())
+        {
+            var (terms, problems) = HouseProgramRules.Terms("Anyone", null, null, null, null, null, null, HouseProgramLevel.NewToTheGym, place, true);
+            Assert.IsEmpty(problems);
+            Assert.AreEqual((true, (HouseProgramPlace?)place), (terms!.StartsHere, terms.Place));
+        }
+
+        const string level = "A program to start here is for people new to the gym. Set its level first.";
+        Assert.AreEqual(("startsHere", level), Only(Facts(place: HouseProgramPlace.Gym, startsHere: true).Problems), "No level.");
+        Assert.AreEqual(
+            ("startsHere", level),
+            Only(Facts(level: HouseProgramLevel.UsedABarbell, place: HouseProgramPlace.Gym, startsHere: true).Problems),
+            "For people who've used a barbell.");
+        Assert.AreEqual(
+            ("startsHere", "Say whether it is done at a gym or at home."),
+            Only(Facts(level: HouseProgramLevel.NewToTheGym, startsHere: true).Problems),
+            "No place.");
+
+        // Block 1 of a run marked Start here, or a run named on a program marked Start here: one terms, one refusal.
+        const string alone = "A program to start here stands on its own. Take it out of its run first.";
+        foreach (var position in new[] { 1, 2 })
+        {
+            var (terms, problems) = HouseProgramRules.Terms(
+                "Anyone", "Starter Run", position, null, null, null, null, HouseProgramLevel.NewToTheGym, HouseProgramPlace.Gym, true);
+            Assert.IsNull(terms);
+            Assert.AreEqual(("startsHere", alone), Only(problems), $"Block {position}.");
+        }
+
+        // The level is said first, then the place, then the run.
+        var (_, first) = HouseProgramRules.Terms("Anyone", "Starter Run", 1, null, null, null, null, null, null, true);
+        Assert.AreEqual(("startsHere", level), Only(first));
+
+        // Unmarked, a newcomer's program may sit in a run with no place.
+        var (inRun, inRunProblems) = HouseProgramRules.Terms("Anyone", "Starter Run", 1, null, null, null, null, HouseProgramLevel.NewToTheGym);
+        Assert.IsEmpty(inRunProblems);
+        Assert.IsFalse(inRun!.StartsHere);
+    }
+
+    [TestMethod]
+    public void CX19aTheOrderIsFromOneToNinetyNineAndNeverOnARunsLaterBlock()
+    {
+        foreach (var kept in new[] { 1, 2, 98, 99 })
+        {
+            Assert.AreEqual(kept, Facts(order: kept).Terms!.ShelfOrder);
+            Assert.AreEqual(kept, HouseProgramRules.Terms("Anyone", "Base", 1, null, null, shelfOrder: kept).Terms!.ShelfOrder, "A run's first block.");
+        }
+
+        foreach (var refused in new[] { int.MinValue, -1, 0, 100, int.MaxValue })
+        {
+            Assert.AreEqual(("shelfOrder", "The order is a whole number from 1 to 99."), Only(Facts(order: refused).Problems), $"{refused}");
+        }
+
+        foreach (var later in new[] { 2, 3, 52 })
+        {
+            Assert.AreEqual(
+                ("shelfOrder", "A run's later block follows its first block, so it takes no order of its own."),
+                Only(HouseProgramRules.Terms("Anyone", "Base", later, null, null, shelfOrder: 1).Problems),
+                $"Block {later}.");
+        }
+
+        // Every problem at once, each under its field.
+        var (none, all) = HouseProgramRules.Terms(
+            null, "Base", 2, null, null, new string('p', 121), 9, (HouseProgramLevel)7, (HouseProgramPlace)7, true, 1);
+        Assert.IsNull(none);
+        Assert.AreEqual("level,minutesPerSession,place,promise,shelfOrder,startsHere,suits", Keys(all));
+    }
+
+    [TestMethod]
+    public void CX19aAChangeReplacesEveryFactAndWithdrawingKeepsThem()
+    {
+        var listing = HouseProgramListing.Offer(
+            HouseId,
+            TemplateId,
+            HouseProgramRules.Terms("Anyone", null, null, null, null, "Two days a week.", 35, HouseProgramLevel.NewToTheGym, HouseProgramPlace.Home, true, 3).Terms!);
+        Assert.AreEqual(
+            ((string?)"Two days a week.", (int?)35, (HouseProgramLevel?)HouseProgramLevel.NewToTheGym, (HouseProgramPlace?)HouseProgramPlace.Home, true, (int?)3),
+            (listing.Promise, listing.MinutesPerSession, listing.Level, listing.Place, listing.StartsHere, listing.ShelfOrder));
+
+        listing.Withdraw();
+        Assert.AreEqual((false, true, (int?)3), (listing.IsOffered, listing.StartsHere, listing.ShelfOrder), "Withdrawing keeps the facts.");
+
+        listing.Change(Terms("Anyone", null, null, null, null));
+        Assert.AreEqual(
+            ((string?)null, (int?)null, (HouseProgramLevel?)null, (HouseProgramPlace?)null, false, (int?)null, true),
+            (listing.Promise, listing.MinutesPerSession, listing.Level, listing.Place, listing.StartsHere, listing.ShelfOrder, listing.IsOffered),
+            "A change with no facts clears them and offers it again.");
+    }
+
+    // ---------- the shelf's order (trainee plan CX19a) ----------
+
+    [TestMethod]
+    public void CX19aTheShelfPutsStartHereFirstAGymsBeforeHomesThenTheOrderThenCX16asRule()
+    {
+        var homeStarter = Shelf(1, "Home Starter", startsHere: true, place: HouseProgramPlace.Home);
+        var gymStarter = Shelf(2, "Gym Starter", startsHere: true, place: HouseProgramPlace.Gym, order: 5);
+        var orderTwo = Shelf(3, "Ordered Two", order: 2, needsMax: true);
+        var orderOneB = Shelf(4, "Ordered One B", order: 1);
+        var orderOneA = Shelf(5, "ordered one a", order: 1);
+        var heavy = Shelf(6, "Heavy", needsMax: true);
+        var light = Shelf(7, "Light");
+        var lightTwin = Shelf(8, "Light");
+        var baseOne = Shelf(9, "Base One", run: ("Base", 1), needsMax: true);
+        var baseTwo = Shelf(10, "Base Two", run: ("Base", 2));
+        var peakOne = Shelf(11, "Peak One", run: ("Peak", 1), order: 3);
+        var peakTwo = Shelf(12, "Peak Two", run: ("PEAK", 2), needsMax: true);
+
+        var expected = new[]
+        {
+            gymStarter, homeStarter, // start here, a gym's first, whatever its order
+            orderOneA, orderOneB, orderTwo, peakOne, peakTwo, // by order, ties by name; a run whole by its first block's
+            light, lightTwin, // no order and no max: no run here, then by name and id
+            baseOne, baseTwo, heavy, // no order, a max: runs first, then the programs in no run
+        };
+        var shuffled = new[] { peakTwo, heavy, baseTwo, lightTwin, homeStarter, orderTwo, baseOne, light, orderOneB, peakOne, gymStarter, orderOneA };
+        CollectionAssert.AreEqual(expected, HouseProgramRules.OrderShelf(shuffled).ToArray());
+        CollectionAssert.AreEqual(expected, HouseProgramRules.OrderShelf(Enumerable.Reverse(shuffled)).ToArray(), "The same whatever order it is given.");
+
+        Assert.IsEmpty(HouseProgramRules.OrderShelf([]));
+        Assert.ThrowsExactly<ArgumentNullException>(() => HouseProgramRules.OrderShelf(null!));
+    }
+
+    [TestMethod]
+    public void CX19aWithNoFactsTheShelfKeepsCX16asRuleAndARunFollowsItsFirstBlockOnTheList()
+    {
+        // CX16a's reference: no max first, a run whole by its first block, runs by name before the programs in no run.
+        var baseOne = Shelf(1, "Base One", run: ("Base", 1), needsMax: true);
+        var baseTwo = Shelf(2, "Base Two", run: ("Base", 2));
+        var peakOne = Shelf(3, "Peak One", run: ("Peak", 1));
+        var peakTwo = Shelf(4, "Peak Two", run: ("PEAK", 2), needsMax: true);
+        var starter = Shelf(5, "Starter");
+        var heavy = Shelf(6, "Heavy", needsMax: true);
+        CollectionAssert.AreEqual(
+            new[] { peakOne, peakTwo, starter, baseOne, baseTwo, heavy },
+            HouseProgramRules.OrderShelf([heavy, starter, peakTwo, baseTwo, peakOne, baseOne]).ToArray());
+
+        // Block 1 not on the list: block 2 leads its run, and the run goes where block 2 goes.
+        CollectionAssert.AreEqual(
+            new[] { baseTwo, peakOne, peakTwo, starter, heavy },
+            HouseProgramRules.OrderShelf([heavy, starter, peakTwo, baseTwo, peakOne]).ToArray());
+
+        // A run's later block follows its first block wherever that stands, here under an order.
+        var orderedBase = baseOne with { ShelfOrder = 1 };
+        CollectionAssert.AreEqual(
+            new[] { orderedBase, baseTwo, peakOne, peakTwo, starter, heavy },
+            HouseProgramRules.OrderShelf([heavy, starter, peakTwo, baseTwo, peakOne, orderedBase]).ToArray());
+
+        // A start-here mark the trainee's read does not send (its version needs a max) leaves it with the others.
+        var notNow = starter with { StartsHere = false, Place = HouseProgramPlace.Gym };
+        var gymStarter = Shelf(7, "Zulu Starter", startsHere: true, place: HouseProgramPlace.Gym);
+        CollectionAssert.AreEqual(
+            new[] { gymStarter, notNow, heavy },
+            HouseProgramRules.OrderShelf([heavy, notNow, gymStarter]).ToArray());
+    }
+
     // ---------- runs ----------
 
     [TestMethod]
@@ -459,7 +721,7 @@ public sealed class N9c3HouseProgramDomainTests
         Assert.AreEqual(
             "house_program_not_offered house_program_needs_pass house_program_changed house_program_unit " +
             "house_program_block_not_open mesocycle_overlap house_program_does_not_fit house_program_needs_maxes " +
-            "house_program_run_position_taken program_plan_closed",
+            "house_program_run_position_taken program_plan_closed house_program_start_here_taken",
             string.Join(
                 " ",
                 HouseProgramCodes.NotOffered,
@@ -471,7 +733,8 @@ public sealed class N9c3HouseProgramDomainTests
                 HouseProgramCodes.DoesNotFit,
                 HouseProgramCodes.NeedsMaxes,
                 HouseProgramCodes.PositionTaken,
-                HouseProgramCodes.PlanClosed));
+                HouseProgramCodes.PlanClosed,
+                HouseProgramCodes.StartHereTaken));
     }
 
     // ---------- the listing ----------
@@ -607,6 +870,42 @@ public sealed class N9c3HouseProgramDomainTests
 
     private static string Keys(IReadOnlyDictionary<string, string> problems) =>
         string.Join(",", problems.Keys.OrderBy(key => key, StringComparer.Ordinal));
+
+    private static (string Field, string Message) Only(IReadOnlyDictionary<string, string> problems)
+    {
+        Assert.HasCount(1, problems, string.Join("; ", problems.Select(item => $"{item.Key}: {item.Value}")));
+        var only = problems.Single();
+        return (only.Key, only.Value);
+    }
+
+    /// <summary>Terms with no run and the given CX19a facts.</summary>
+    private static (HouseProgramTerms? Terms, IReadOnlyDictionary<string, string> Problems) Facts(
+        string? promise = null,
+        int? minutes = null,
+        HouseProgramLevel? level = null,
+        HouseProgramPlace? place = null,
+        bool startsHere = false,
+        int? order = null) =>
+        HouseProgramRules.Terms("Anyone", null, null, null, null, promise, minutes, level, place, startsHere, order);
+
+    private static HouseProgramShelfEntry Shelf(
+        int id,
+        string name,
+        (string Name, int Position)? run = null,
+        int? order = null,
+        bool startsHere = false,
+        HouseProgramPlace? place = null,
+        bool needsMax = false) =>
+        new(
+            Guid.Parse($"b0000000-0000-0000-0000-{id:D12}"),
+            name,
+            run?.Name,
+            HouseProgramRules.RunKeyOf(run?.Name),
+            run?.Position,
+            order,
+            startsHere,
+            place,
+            needsMax);
 
     private static HouseProgramTerms Terms(
         string suits,

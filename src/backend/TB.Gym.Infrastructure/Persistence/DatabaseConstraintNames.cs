@@ -70,6 +70,10 @@ internal static class DatabaseConstraintNames
     public const string OneOfferedBlockPerRunPlace =
         "UX_HouseProgramListings_OfferedRunPlace";
 
+    /// <summary>One offered program starts here at each place (TRN-034, trainee plan CX19a); a second has its own code.</summary>
+    public const string OneOfferedStartHerePerPlace =
+        "UX_HouseProgramListings_OfferedStartHere";
+
     /// <summary>A trainee's program is started from the house's list once (TRN-034).</summary>
     public const string OneHouseProgramStartPerProgram =
         "UX_HouseProgramStarts_Mesocycle";

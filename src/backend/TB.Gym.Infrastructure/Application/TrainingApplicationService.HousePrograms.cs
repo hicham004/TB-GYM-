@@ -71,7 +71,13 @@ internal sealed partial class TrainingApplicationService
             request.RunName,
             request.RunPosition,
             request.LoadIncrement,
-            request.LoadRoundingMode);
+            request.LoadRoundingMode,
+            request.Promise,
+            request.MinutesPerSession,
+            request.Level,
+            request.Place,
+            request.StartsHere,
+            request.ShelfOrder);
         if (terms is null)
         {
             return new TrainingCommandResult(
@@ -95,6 +101,15 @@ internal sealed partial class TrainingApplicationService
             return Invalid(
                 "templateId",
                 "This program's weights mix kg and lb. Use one unit before offering it to trainees.");
+        }
+
+        // A starter is done with weights picked by feel (trainee plan CX19a): a newer version that needs a max later
+        // only takes it out of the trainees' slot, with nothing written.
+        if (terms.StartsHere && LiftsNeedingMax(version).Any())
+        {
+            return Invalid(
+                "startsHere",
+                "A program to start here picks its weights by feel, so it can't work them out from a max.");
         }
 
         var listing = await dbContext.HouseProgramListings
@@ -127,6 +142,12 @@ internal sealed partial class TrainingApplicationService
             return RunPlaceTaken(other, terms);
         }
 
+        if (terms is { StartsHere: true, Place: { } place } &&
+            await StartingHereAtAsync(place, templateId, cancellationToken) is { } starter)
+        {
+            return StartHereTaken(starter, place);
+        }
+
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -137,10 +158,17 @@ internal sealed partial class TrainingApplicationService
         }
         catch (DbUpdateException exception) when (IsUniqueViolation(exception))
         {
+            // Another member of staff saved the same place at once: the index caught it, so name the one there now.
             dbContext.ChangeTracker.Clear();
-            return terms.RunKey is not null &&
-                   await OfferedAtRunPlaceAsync(terms.RunKey, terms.RunPosition!.Value, templateId, cancellationToken) is { } racing
-                ? RunPlaceTaken(racing, terms)
+            if (terms.RunKey is not null &&
+                await OfferedAtRunPlaceAsync(terms.RunKey, terms.RunPosition!.Value, templateId, cancellationToken) is { } racing)
+            {
+                return RunPlaceTaken(racing, terms);
+            }
+
+            return terms is { StartsHere: true, Place: { } racingPlace } &&
+                   await StartingHereAtAsync(racingPlace, templateId, cancellationToken) is { } racingStarter
+                ? StartHereTaken(racingStarter, racingPlace)
                 : ConcurrencyConflict();
         }
 
@@ -219,23 +247,25 @@ internal sealed partial class TrainingApplicationService
             shown.SelectMany(item => LiftsNeedingMax(versions[item.TemplateId])).Distinct().ToArray(),
             cancellationToken);
         var kinds = await EquipmentKindsAsync(shown.Select(item => versions[item.TemplateId]), cancellationToken);
-        var needsMax = NeedsMaxFirstBlock(shown, versions);
 
-        // TRN-034 (trainee plan CX16a): the programs that need no max first, a run taken whole by its first block on
-        // the list, then the rest; inside each part runs by name and block, then the programs in no run by name, ties
-        // by id. Until a listing has an order of its own (CX19).
-        var programs = shown
+        // TRN-034 (trainee plan CX19a): the shelf's one order, the start-here programs first.
+        var views = shown
             .Select(listing =>
             {
                 var version = versions[listing.TemplateId];
                 var verdict = Evaluate(listing, version, null, access.IsAllowed, pass, facts, today);
-                return (NeedsMax: needsMax[listing.Id], View: new HouseProgramView(
+                return new HouseProgramView(
                     listing.Id,
                     listing.TemplateId,
                     version.Id,
                     version.NameSnapshot,
                     version.DescriptionSnapshot,
                     listing.Suits,
+                    listing.Promise,
+                    listing.MinutesPerSession,
+                    listing.Level,
+                    listing.Place,
+                    StartsHereNow(listing, version),
                     listing.RunName,
                     listing.RunPosition,
                     version.Weeks.Count,
@@ -247,15 +277,11 @@ internal sealed partial class TrainingApplicationService
                     verdict.Code,
                     verdict.OpensOn,
                     verdict.LastStartDay,
-                    facts.Starts.Count(start => start.ListingId == listing.Id)));
+                    facts.Starts.Count(start => start.ListingId == listing.Id));
             })
-            .OrderBy(item => item.NeedsMax ? 1 : 0)
-            .ThenBy(item => item.View.RunName is null ? 1 : 0)
-            .ThenBy(item => item.View.RunName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.View.RunPosition)
-            .ThenBy(item => item.View.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.View.ListingId)
-            .Select(item => item.View)
+            .ToDictionary(view => view.ListingId);
+        var programs = HouseProgramRules.OrderShelf(shown.Select(listing => ShelfEntry(listing, versions[listing.TemplateId], null)))
+            .Select(entry => views[entry.ListingId])
             .ToArray();
         var running = facts.Holding.Length > 0 ? facts.Holding[0] : null;
         return new HouseProgramsView(
@@ -827,7 +853,9 @@ internal sealed partial class TrainingApplicationService
             .GroupBy(item => item.ListingId)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(item => item.Key, item => item.Count, cancellationToken);
-        return listings
+        string NameOf(HouseProgramListing listing) =>
+            templates.TryGetValue(listing.TemplateId, out var template) ? template.Name : string.Empty;
+        var views = listings
             .Select(listing =>
             {
                 versions.TryGetValue(listing.TemplateId, out var version);
@@ -835,12 +863,19 @@ internal sealed partial class TrainingApplicationService
                 return new HouseProgramListingView(
                     listing.Id,
                     listing.TemplateId,
-                    templates.TryGetValue(listing.TemplateId, out var template) ? template.Name : string.Empty,
+                    NameOf(listing),
                     version?.Id,
                     version?.Weeks.Count,
                     unit is { IsMixed: false } ? unit.Unit : null,
                     unit?.IsMixed ?? false,
+                    version is not null && LiftsNeedingMax(version).Any(),
                     listing.Suits,
+                    listing.Promise,
+                    listing.MinutesPerSession,
+                    listing.Level,
+                    listing.Place,
+                    listing.StartsHere,
+                    listing.ShelfOrder,
                     listing.RunName,
                     listing.RunPosition,
                     listing.LoadIncrement,
@@ -849,14 +884,46 @@ internal sealed partial class TrainingApplicationService
                     started.GetValueOrDefault(listing.Id),
                     listing.Version);
             })
-            .OrderByDescending(item => item.IsOffered)
-            .ThenBy(item => item.RunName is null ? 1 : 0)
-            .ThenBy(item => item.RunName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.RunPosition)
-            .ThenBy(item => item.TemplateName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.ListingId)
-            .ToArray();
+            .ToDictionary(view => view.ListingId);
+
+        // TRN-034 (trainee plan CX19a): the offered ones in the trainees' order, then the withdrawn ones by name.
+        var offered = HouseProgramRules.OrderShelf(listings
+                .Where(item => item.IsOffered)
+                .Select(item => ShelfEntry(item, versions.GetValueOrDefault(item.TemplateId), NameOf(item))))
+            .Select(entry => views[entry.ListingId]);
+        var withdrawn = views.Values
+            .Where(item => !item.IsOffered)
+            .OrderBy(item => item.TemplateName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.ListingId);
+        return [.. offered, .. withdrawn];
     }
+
+    /// <summary>
+    /// Whether a listing starts here as a trainee reads it (trainee plan CX19a): marked, and its latest published version
+    /// works no weight out from a max. A newer version that needs one takes it out of the slot with nothing written.
+    /// </summary>
+    private static bool StartsHereNow(HouseProgramListing listing, ProgramTemplateVersion? version) =>
+        listing.StartsHere && version is not null && !LiftsNeedingMax(version).Any();
+
+    /// <summary>
+    /// A listing as the shelf's order reads it: the version's name where there is one (the name trainees read), else
+    /// <paramref name="fallbackName"/>; whether it starts here now; and whether its own sets need a max, from its sets
+    /// rather than the maxes a read names, which a version mixing kg and lb leaves empty (CX16a).
+    /// </summary>
+    private static HouseProgramShelfEntry ShelfEntry(
+        HouseProgramListing listing,
+        ProgramTemplateVersion? version,
+        string? fallbackName) =>
+        new(
+            listing.Id,
+            version?.NameSnapshot ?? fallbackName ?? string.Empty,
+            listing.RunName,
+            listing.RunKey,
+            listing.RunPosition,
+            listing.ShelfOrder,
+            StartsHereNow(listing, version),
+            listing.Place,
+            version is not null && LiftsNeedingMax(version).Any());
 
     /// <summary>Each program's latest published version, its weeks down to its sets; programs never published are absent.</summary>
     private async Task<Dictionary<Guid, ProgramTemplateVersion>> LatestPublishedVersionsAsync(
@@ -911,6 +978,24 @@ internal sealed partial class TrainingApplicationService
             HouseProgramCodes.PositionTaken,
             $"\"{other.Name}\" is already block {terms.RunPosition} of {other.RunName}. Give this one another place, or withdraw that one first.");
 
+    /// <summary>The name of another offered program marked Start here at <paramref name="place"/>, if any (CX19a).</summary>
+    private async Task<string?> StartingHereAtAsync(
+        HouseProgramPlace place,
+        Guid templateId,
+        CancellationToken cancellationToken) =>
+        await (
+            from other in dbContext.HouseProgramListings.AsNoTracking()
+            join template in dbContext.ProgramTemplates.AsNoTracking()
+                on new { other.TenantId, Id = other.TemplateId } equals new { template.TenantId, template.Id }
+            where other.IsOffered && other.StartsHere && other.Place == place && other.TemplateId != templateId
+            select template.Name)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private static TrainingCommandResult StartHereTaken(string otherName, HouseProgramPlace place) =>
+        Conflict(
+            HouseProgramCodes.StartHereTaken,
+            $"\"{otherName}\" is already Start here {(place == HouseProgramPlace.Home ? "at home" : "at a gym")}. Take Start here off it first, or withdraw it.");
+
     private static HouseProgramUnit UnitOf(ProgramTemplateVersion version) =>
         HouseProgramRules.UnitOf(version.Weeks
             .SelectMany(week => week.Sessions)
@@ -920,25 +1005,6 @@ internal sealed partial class TrainingApplicationService
 
     private static IEnumerable<Guid> LiftsNeedingMax(ProgramTemplateVersion version) =>
         LiftsNeedingMaxWithNames(version).Select(item => item.ExerciseId);
-
-    /// <summary>
-    /// Whether each listed program falls in the part that needs a max (trainee plan CX16a): its own lifts decide, from
-    /// its sets rather than the maxes the read names, which a version mixing kg and lb leaves empty; a run's blocks
-    /// all go where its first block on the list goes, so a run is never split.
-    /// </summary>
-    private static Dictionary<Guid, bool> NeedsMaxFirstBlock(
-        IReadOnlyCollection<HouseProgramListing> shown,
-        Dictionary<Guid, ProgramTemplateVersion> versions)
-    {
-        var own = shown.ToDictionary(item => item.Id, item => LiftsNeedingMax(versions[item.TemplateId]).Any());
-        var runs = shown.Where(item => item.RunKey is not null)
-            .GroupBy(item => item.RunKey!, StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => own[group.OrderBy(item => item.RunPosition).ThenBy(item => item.Id).First().Id],
-                StringComparer.Ordinal);
-        return shown.ToDictionary(item => item.Id, item => item.RunKey is { } run ? runs[run] : own[item.Id]);
-    }
 
     /// <summary>
     /// The library's kind of equipment, as it is now, for every exercise the shown versions prescribe (trainee plan
