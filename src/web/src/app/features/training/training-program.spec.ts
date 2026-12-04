@@ -846,7 +846,6 @@ describe('TrainingProgram', () => {
       expect(Array.from(actions.children).map((action) => textOf(action))).toEqual([
         'Start a workout',
         'Browse exercises',
-        'TB Gym’s programs',
       ]);
       expect(getComputedStyle(actions).display).toBe('flex');
       expect(getComputedStyle(actions).flexWrap).toBe('wrap');
@@ -1158,9 +1157,10 @@ describe('TrainingProgram', () => {
       expect(host.querySelectorAll('.history-item')).toHaveLength(2);
       expect(host.querySelector('[data-start-own]')).toBeNull();
       expect(host.querySelector('[data-start-from]')).toBeNull();
-      // Asked once all the same, so the trainee finds TB Gym's programs beside the program.
+      // Asked once all the same; TB Gym's programs are the dock's Programs place, not a link here (CX16b).
       expect(getSelfProfile).toHaveBeenCalledTimes(1);
-      expect(host.querySelector('a[data-house-programs]')).not.toBeNull();
+      expect(host.querySelector('a[data-house-programs]')).toBeNull();
+      expect(host.querySelector('a[href="/training/house-programs"]')).toBeNull();
     });
 
     it('says it couldn’t load the training when the profile cannot be read, starts nothing, and Try again reads it (T3)', async () => {
@@ -1241,24 +1241,20 @@ describe('TrainingProgram', () => {
       };
       return view;
     };
+    /** Any way to TB Gym's programs on Training: since CX16b they are the dock's Programs place alone. */
     const housePrograms = (host: HTMLElement) =>
-      host.querySelectorAll<HTMLAnchorElement>('a[data-house-programs]');
+      host.querySelectorAll<HTMLAnchorElement>(
+        'a[data-house-programs], a[href^="/training/house-programs"]',
+      );
 
-    it('links a trainee to TB Gym’s programs at the program’s foot, outlined, and a coach’s client never', async () => {
+    it('has no link to TB Gym’s programs and draws nothing at a running program’s foot, for anyone (CX16b)', async () => {
       const getSelfProfile = trainee();
-      const { host, textOf } = await render({ getSelfProfile });
-
-      const links = housePrograms(host);
-      expect(links).toHaveLength(1);
-      expect(textOf(links[0])).toBe('TB Gym’s programs');
-      expect(links[0].getAttribute('href')).toBe('/training/house-programs');
-      expect(links[0].classList).toContain('tb-button--outlined');
-      expect(textOf(links[0].closest('.house-next')?.querySelector('p'))).toBe('See what’s next');
-      // After the program's weeks, before the finished workouts.
-      const history = host.querySelector('section[aria-labelledby="history-heading"]')!;
-      expect(
-        links[0].compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      const { host, read } = await render({ getSelfProfile });
+      expect(host.querySelector('.hero')).not.toBeNull();
+      expect(housePrograms(host)).toHaveLength(0);
+      expect(host.querySelector('.house-next')).toBeNull();
+      expect(read()).not.toContain('TB Gym’s programs');
+      expect(read()).not.toContain('See what’s next');
       expect(getSelfProfile).toHaveBeenCalledTimes(1);
       TestBed.resetTestingModule();
 
@@ -1273,17 +1269,23 @@ describe('TrainingProgram', () => {
       expect(housePrograms(unknown.host)).toHaveLength(0);
     });
 
-    it('links a trainee with no program to TB Gym’s programs beside their own workouts, once', async () => {
-      const { host } = await render({
+    it('has no link to TB Gym’s programs beside a trainee’s own workouts, before or after the first (CX16b)', async () => {
+      const first = await render({
+        getMyTrainingProgram: vi.fn(() => of(programView({ program: null }))),
+        getMyWorkoutHistory: vi.fn(() => of(historyPage([]))),
+        getSelfProfile: trainee(),
+      });
+      expect(first.host.querySelector('app-empty-state .own-actions')).not.toBeNull();
+      expect(housePrograms(first.host)).toHaveLength(0);
+      expect(first.host.querySelector('.house-next')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const later = await render({
         getMyTrainingProgram: vi.fn(() => of(programView({ program: null }))),
         getSelfProfile: trainee(),
       });
-
-      const links = housePrograms(host);
-      expect(links).toHaveLength(1);
-      expect(links[0].closest('.own-actions')).not.toBeNull();
-      expect(links[0].getAttribute('href')).toBe('/training/house-programs');
-      expect(host.querySelector('.house-next')).toBeNull();
+      expect(later.host.querySelector('[data-own-row]')).not.toBeNull();
+      expect(housePrograms(later.host)).toHaveLength(0);
     });
 
     it('starts a later session of this week at once and opens the player on it', async () => {
@@ -1509,8 +1511,8 @@ describe('TrainingProgram', () => {
       expect(open.tagName).toBe('DIV');
       expect(textOf(open.querySelector('.session-tag'))).toBe('In progress');
       expect(host.querySelector('a[href^="/training/today?sessionId="]')).toBeNull();
-      // TB Gym's programs stay in reach.
-      expect(housePrograms(host)).toHaveLength(1);
+      // TB Gym's programs are the dock's Programs place (CX16b), not a link here.
+      expect(housePrograms(host)).toHaveLength(0);
     });
 
     describe('workouts of their own whenever no program runs (TRN-033)', () => {
@@ -1534,7 +1536,6 @@ describe('TrainingProgram', () => {
         expect(Array.from(actions.children).map((action) => textOf(action))).toEqual([
           'Start a workout',
           'Browse exercises',
-          'TB Gym’s programs',
         ]);
         const start = actions.querySelector<HTMLButtonElement>('button[data-start-own]')!;
         expect(start.classList).toContain('tb-button--filled');
@@ -1607,7 +1608,8 @@ describe('TrainingProgram', () => {
         });
         expect(running.host.querySelector('[data-start-own], [data-browse-pool]')).toBeNull();
         expect(running.host.querySelector('[data-start-from]')).toBeNull();
-        expect(running.textOf(foot(running.host)?.querySelector('p'))).toBe('See what’s next');
+        // A running program's foot draws nothing (CX16b).
+        expect(foot(running.host)).toBeNull();
         TestBed.resetTestingModule();
 
         const coached = await render({
@@ -1765,7 +1767,6 @@ describe('TrainingProgram', () => {
       expect(Array.from(row.children).map((action) => textOf(action))).toEqual([
         'Start a workout',
         'Browse exercises',
-        'TB Gym’s programs',
       ]);
       expect(row.querySelector('h2, svg')).toBeNull();
       expect(row.querySelector('[data-start-own]')?.classList).toContain('tb-button--filled');
@@ -2103,7 +2104,7 @@ describe('TrainingProgram', () => {
       );
       expect(
         Array.from(empty.querySelector('.own-actions')!.children).map((action) => textOf(action)),
-      ).toEqual(['Start a workout', 'Browse exercises', 'TB Gym’s programs']);
+      ).toEqual(['Start a workout', 'Browse exercises']);
       expect(host.querySelectorAll('[data-start-from]').length).toBeGreaterThan(0);
       expect(read()).not.toContain('Train on your own');
       expect(read()).not.toContain('Nothing assigned yet');
@@ -2140,14 +2141,16 @@ describe('TrainingProgram', () => {
       expect(getOwnCoach).not.toHaveBeenCalled();
     });
 
-    it('offers a trainee Max coaches TB Gym’s programs beside a running program, as a trainee', async () => {
+    it('offers a trainee Max coaches no link to TB Gym’s programs beside a running program: their coach puts it here (CX16b)', async () => {
       const { host } = await render({
         getSelfProfile: max(),
         getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
       });
 
       expect(host.querySelector('.hero')).not.toBeNull();
-      expect(host.querySelector('a[data-house-programs]')).not.toBeNull();
+      expect(host.querySelector('a[data-house-programs]')).toBeNull();
+      expect(host.querySelector('a[href^="/training/house-programs"]')).toBeNull();
+      expect(host.querySelector('.house-next')).toBeNull();
       expect(host.querySelector('[data-start-own]')).toBeNull();
     });
 

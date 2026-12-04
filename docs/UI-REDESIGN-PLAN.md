@@ -2744,12 +2744,18 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   place has its label in `--tb-on-brand` at weight 600 with a 16 × 3 px bar in `--tb-accent` under it, and
   `aria-current` as today; every place keeps the bar's room and the width of its weight-600 label, so
   nothing shifts. The row keeps today's wrap: no label is cut or dropped from 320 px up, at any text size
-  to 200 %. The four drawings (Training a rising block of weeks, Nutrition a fork beside a plate, Progress
-  a line ending in a dot, Messages a speech bubble drawn for the dock in the weight of the other three,
-  since the frame drew the coach in that place; Today's ring went with its place in R7.2b, Today being the
-  plate) are the dock's own inline SVG on
+  to 200 %. The five drawings (Training a rising block of weeks, Programs a clipboard with two short lines
+  and its clip in the accent, Nutrition a fork beside a plate, Progress a line ending in a dot, Messages a
+  speech bubble drawn for the dock in the weight of the others, since the frame drew the coach in that
+  place; Today's ring went with its place in R7.2b, Today being the plate) are the dock's own inline SVG on
   a 24 px grid, hidden from screen readers: plain parts in `currentColor`, the accent part through a class
-  that reads `--tb-accent`. They are pictures, not live data. `ui/icon.ts` keeps its glyphs for the
+  that reads `--tb-accent`. They are pictures, not live data. Programs (the trainee fix plan's CX16b) leads
+  to TB Gym's programs (`/training/house-programs`) and shows only to a trainee of TB Gym's own space whom
+  Max does not coach (Free and Pro), from the profile the dock keeps (`voiceOf(ClientSelfStore.profile())`,
+  never `voice()`, so a page's refresh never takes it away): a coach's client, a trainee Max coaches and a
+  profile not known have none. It is not a feature, so the plan's answer never hides or shows it. It sits
+  after Training, so a trainee's dock is Training · plate · Programs, Progress. The shelf and anything under
+  it are Programs' pages, never Training's: where the dock has no Programs place, no place is lit there. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -2776,8 +2782,11 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   its foot 0.5rem above the dock's, so it stands about 31 px above the dock's top; always at the dock's
   centre, centred by the layout, with no transform on the link (a press or a turn would throw it
   sideways). Its picture is one hidden SVG on an 88-unit grid, word and marks included, never an HTML
-  layer over an SVG one. The shadow is on the link. Four places are two and two, three are one and two,
-  two are one and one, and one place sits after the plate; right to left, "before" is the right. Each
+  layer over an SVG one. The shadow is on the link. Four places are two and two (a trainee's with Food: Training, Programs ·
+  plate · Food, Progress), three are one and two (a trainee's: Training · plate · Programs, Progress),
+  two are one and one, and one place sits after the plate; five (a trainee whose plan keeps Nutrition's and
+  Messages' places, as a Max that lapsed or is paused does, CX16b) are two and three with the plate drawn
+  flat, since a side of three never fits half the dock; right to left, "before" is the right. Each
   side is a list of its own and shares its room by need: an ordinary label stays whole and only the
   coach's first name gives way. While the plate is round the host's box includes its rise, so the
   published height reaches the plate's top (111 px at 390 px wide) and a page's last row, the composer
@@ -2814,7 +2823,7 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   the rise as top margin. The media query's rem is the browser's own text size and does not move with the
   suite's `html { font-size: 200% }`, so the short-window case is tested by height (844 × 390). Everywhere
   else (a 320 px phone, larger text on a phone, a phone on its side, a language whose words do not fit
-  the rim) the same link is drawn flat: a place in the dock's wrapping row, at the plate's position in the
+  the rim, five places beside it) the same link is drawn flat: a place in the dock's wrapping row, at the plate's position in the
   order, with a small plate as its drawing and a label like any place's: "Start", "Today" (a session due
   or a workout begun, on another page), "Continue", "Done", and "Today" for the quiet and the bare plate.
   Where the round plate is the accent disc (START, TODAY, CONTINUE) the place is filled with
@@ -2915,9 +2924,13 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   the places fit one row (every phone at ordinary text), and, from R7.2b, the bare plate; the launch
   frame and the stand-in draw the same, and the failed frame draws the ground with its line and Reload
   and no plate, in the stylesheet's own night tone, with nothing in the accent colour before the brand
-  and the day are known. (2) Then the places, together in one frame, when the plan has answered, or all
-  five when it could not be read or 1.5 s have passed (`ui/drawn-together.ts`), changing once when a late
-  answer differs. (3) Then the coach's place, in one change. (4) The unread dot when its count answers.
+  and the day are known. (2) Then the places, together in one frame, when the plan and the profile have
+  answered (all the plan's places when the plan could not be read), or when 1.5 s have passed
+  (`ui/drawn-together.ts`), changing once when a late answer differs. Since CX16b the places also wait for the profile (`ClientSelfStore.read()` once
+  the first navigation has ended, so the arriving page's own read goes first and the dock shares it: the
+  kept answer or the read in flight, never a new one), so a trainee's Programs
+  arrives with the rest; after the 1.5 s with the profile still out they come without it, and a late
+  trainee answer adds it once. (3) Then the coach's place, in one change. (4) The unread dot when its count answers.
   (5) The plate's look: with no day kept for this space and date, on Today in the frame the card is drawn
   and never before it, elsewhere when the store's answer lands; a day already kept goes on showing while
   Today's card is read and changes, if it changes, in the frame the card is drawn. After (1) nothing

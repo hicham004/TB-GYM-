@@ -95,7 +95,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX08b2 | Staying signed in; the way back · on screen: the bar at `/`, a reset link read first | Split from CX08b by its chat (2026-12-04): items 4 and 8. Q8 (a): the nameless mark brings the bar. Left out: "Open my week" (CX14). | Done · 2026-12-04 · 101925d; two lines added to Waiting for the owner |
 | CX09 | The dock never covers a control | No decision asked. The dock takes the page's ground, which overturns the UI plan's see-through host: listed for the owner to judge after the phase. Left out: the client's pages and sheets on a laptop, and the coach's phone dock. | Done · 2026-12-04 · c941d0f; three lines added to Waiting for the owner |
 | CX16a | A Programs place and the shelf · the server | Default 5: the plans on sale are read while asks are closed, and nobody can ask before the Whish account exists. Left out: nothing. | Done · 2026-12-04 · 83ea7aa; no lines added to Waiting for the owner |
-| CX16b | A Programs place and the shelf · on screen: the dock's place, the shelf from today's data, prices with "paying opens soon" | Q3: "With Pro". Default 5: "paying opens soon" on the shelf and on Membership, no ask possible. Programs in the dock for Free and Pro. Max has no Programs place, since their coach's program stays in Training, and Training's links to the shelf go for every reader. Left out: "Start here", the photo, minutes and promise (CX19); a program's page and Try Day A (CX20); a free start (CX11). | Open |
+| CX16b1 | A Programs place and the shelf · on screen: the dock's Programs place, Training's links to the shelf gone | Split from CX16b by its chat (2026-12-04): builds 1 and 2. Programs in the dock for Free and Pro. Max has no Programs place, since their coach's program stays in Training, and Training's links to the shelf go for every reader. Left out: the shelf from today's data, the models and Membership's "Paying opens soon" (CX16b2). | Open |
+| CX16b2 | A Programs place and the shelf · on screen: the shelf from today's data, prices with "paying opens soon" | Split from CX16b by its chat (2026-12-04): builds 3 to 5. Q3: "With Pro". Default 5: "paying opens soon" on the shelf and on Membership, no ask possible. Left out: "Start here", the photo, minutes and promise (CX19); a program's page and Try Day A (CX20); a free start (CX11). | Open |
 | CX23a | Count the first weeks · the server | Default 14: counting starts in phase A. L34: the house's Owner alone reads it. Left out: "started from" (CX11). | Open |
 | CX23b | Count the first weeks · on screen | The coachless plan's R20, a default: `/train` counted by Plausible, with no cookie, through TB Gym's own address. Left out: percentages and charts. | Open |
 | CX45a | The player's small slips: nothing drawn over the page, the focus ring inside its box, Enter logs a set, two columns on a phone on its side, the place kept while the app is open | No owner decision. Three choices wait in section 3: confirmations heard, not drawn; a phone's Done key logs a set; a program's workout also comes back on the exercise last shown. Left out: the picker on its side (the kit's sheet frame) and "Create account" below a 640 px phone's fold (a long form that scrolls). | Open |
@@ -3495,7 +3496,7 @@ from a swap, an archived exercise counted, each kind once and in order.
 space. `TB.Gym.Domain.Tests`: every `ExerciseEquipment` name has a `HouseProgramEquipment` of the same name. No
 concurrency or idempotency case: nothing is written.
 
-### CX16b · A Programs place and the shelf, on screen
+### CX16b · A Programs place and the shelf, on screen (rows CX16b1 and CX16b2)
 
 **Fixes** the coachless review's L13, and L14 in part (the refusal first, no price, the beginner's program last, the
 eight "not typed yet", block 2 as a full card, "BLOCK 1 OF STRENGTH BASE", "4 weeks · kg"). The coachless plan's R2
@@ -3661,6 +3662,22 @@ on Free goes from Today through the dock's Programs to the shelf, and Membership
 soon"; with the number filled again, "Get Pro"; as a coach's client and a Max trainee, no Programs place. By
 keyboard, the places in order. Stills only as the row's own check: 390 px, 360 px at 200% text, and dark; no gallery
 for the owner.
+
+**Split.** Its chat split it so (2026-12-04), as its small details allow: CX16b1 builds 1 and 2 (the dock's Programs
+place, its drawing, its arrival with the plan and the profile, and `clientTabState`'s rule that the shelf and what is
+under it are Programs' and never Training's; Training's three "TB Gym's programs" links and "See what's next" gone),
+with the UI plan's "The places", "The plate" and "How it arrives", the comment in `shell/client-tabs.ts`,
+ARCHITECTURE.md's client shell paragraph, the notes plan's N9c4 line and `docs/design/r7-dock.html`;
+`client-tabs.spec.ts`, `client-dock-fakes.ts`, `training-program.spec.ts`, `e2e/client-dock.e2e.ts` (a trainee's set
+in the fit loop and at the plate's centre, Programs lit on the shelf and none for Max there, the places held for the
+profile, axe and the target-size check, `programs-place-390.png`; CX09's scene "Training with a program" checks the
+last finished workout now that the testers' "TB Gym's programs" left the page), `e2e/training-program.e2e.ts`'s four
+tests; and its own live pass, with `e2e/notifications.e2e.ts`'s one profile read still holding. The dock reads the profile once the first
+navigation has ended, so the page arriving, which reads it again, asks first and the two share one read. Five places (a trainee whose lapsed or paused Max keeps Nutrition's and Messages' places) are two and three with the plate drawn flat, since a side of three never fits the round dock's half. CX16b2 builds
+3 to 5: the shelf from today's data, `npm run api:generate` and the models, and Membership's "Paying opens soon", with
+UI plan §5's My plan paragraph, `house-programs.spec.ts`, `house-programs.models.spec.ts`, `client-plan.spec.ts` (or
+the house component's spec), the fixtures' `equipment` and starter, `e2e/house-programs.e2e.ts`, `e2e/me.e2e.ts`'s
+Membership, and the live pass of the shelf and Membership with the Whish number emptied, then filled.
 
 ### CX23a · Count the first weeks, the server
 

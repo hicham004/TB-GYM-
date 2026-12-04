@@ -2,11 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import { contrast } from '../src/app/core/theme/color';
 import { finishedProfile, newTraineeProfile } from '../src/testing/intake-fixtures';
+import { housePrograms } from '../src/testing/house-program-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
 import { STATES, TODAY, trainingWeek } from './client-day-fixtures';
 import {
   expect,
+  expectNoHorizontalOverflow,
   HOUSE_FREE_PLANS,
   json,
   mockSession,
@@ -148,6 +150,43 @@ async function openAsClient(
   await page.goto(address);
 }
 
+/** TB Gym's own coaching space, whose trainees train with no coach (notes plan N9a2). */
+const HOUSE = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
+};
+
+/** A trainee of the house on Free: Training alone, a profile of their own, Free on Membership. */
+const ON_FREE = {
+  'GET /api/client-access/me': (route: Route) =>
+    json(
+      route,
+      200,
+      (['Training', 'Nutrition', 'Messaging'] as const).map((feature) =>
+        decision(feature, feature !== 'Training'),
+      ),
+    ),
+  'GET /api/client-profile/me': (route: Route) =>
+    json(route, 200, finishedProfile({ selfDirected: true, houseTier: 'Free' })),
+  'GET /api/client-plan/me': (route: Route) => json(route, 200, HOUSE_FREE_PLANS),
+};
+
+/**
+ * A trainee whose plan keeps Nutrition's and Messages' places (CX16b), as a Max that lapsed or is paused does: five
+ * places, two and three, and a side of three never fits half the dock, so the plate is drawn flat in the row.
+ */
+const TRAINEE_WITH_EVERYTHING = {
+  'GET /api/client-profile/me': ON_FREE['GET /api/client-profile/me'],
+  'GET /api/client-plan/me': ON_FREE['GET /api/client-plan/me'],
+};
+
+/** TB Gym's programs as the shelf reads them (the trainee fix plan's CX16b): the dock's Programs place leads there. */
+const SHELF = {
+  'GET /api/training/me/house-programs': (route: Route) => json(route, 200, housePrograms()),
+};
+
 const dock = (page: Page) => page.locator('app-client-tabs nav.client-tabs');
 /** Every link in the dock: the places and the plate. */
 const places = (page: Page) => page.locator('app-client-tabs nav.client-tabs a');
@@ -190,11 +229,35 @@ function measure(page: Page) {
 
 const WIDTHS = [320, 360, 390, 1440] as const;
 const TEXT = [100, 150, 200] as const;
-const SETS: { name: string; without: Feature[]; count: number }[] = [
+const SETS: {
+  name: string;
+  without: Feature[];
+  count: number;
+  membership?: typeof HOUSE;
+  extra?: Record<string, (route: Route) => Promise<void>>;
+  /** The plate is drawn flat at every width: a side of three. */
+  flat?: true;
+}[] = [
   { name: 'five places', without: [], count: 5 },
   { name: 'four places', without: ['Nutrition'], count: 4 },
   { name: 'three places', without: ['Nutrition', 'Messaging'], count: 3 },
   { name: 'two places', without: ['Training', 'Nutrition', 'Messaging'], count: 2 },
+  // A trainee on Free or Pro (CX16b): Training before the plate, then Programs and Progress.
+  {
+    name: 'a trainee’s places',
+    without: ['Nutrition', 'Messaging'],
+    count: 4,
+    membership: HOUSE,
+    extra: ON_FREE,
+  },
+  {
+    name: 'a trainee’s five places',
+    without: [],
+    count: 6,
+    membership: HOUSE,
+    extra: TRAINEE_WITH_EVERYTHING,
+    flat: true,
+  },
 ];
 
 for (const set of SETS) {
@@ -202,8 +265,14 @@ for (const set of SETS) {
     page,
   }) => {
     test.slow();
-    await openAsClient(page, '/me', { without: set.without });
+    await openAsClient(page, '/me', {
+      without: set.without,
+      membership: set.membership,
+      extra: set.extra,
+    });
     await expect(places(page)).toHaveCount(set.count);
+    if (set.flat)
+      await expect(page.locator('app-client-tabs')).toHaveClass(/(^|\s)plate-flat(\s|$)/);
     await waitForFonts(page);
     for (const direction of ['ltr', 'rtl'] as const) {
       if (direction === 'rtl') await useRtl(page);
@@ -380,6 +449,135 @@ test('holds the places until the plan answers, then draws them in one frame, the
   const after = await page.locator('app-client-tabs').boundingBox();
   expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(after!.height - before!.height)).toBeLessThanOrEqual(1);
+});
+
+// ---------- A trainee's Programs place (the trainee fix plan's CX16b, UI plan §5 M0 "The places") ----------
+
+test('a trainee’s dock is Training before the plate, then Programs and Progress, in that order', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAsClient(page, '/me', { membership: HOUSE, extra: { ...ON_FREE, ...SHELF } });
+  await expect(places(page)).toHaveCount(4);
+  // The page's order is the keyboard's: no place sets its own.
+  expect(
+    await places(page).evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+  ).toEqual(['/training/program', '/', '/training/house-programs', '/progress/dashboard']);
+  expect(await dock(page).locator('[tabindex]').count()).toBe(0);
+  const programs = dock(page).getByRole('link', { name: 'Programs', exact: true });
+  await expect(programs).toHaveAttribute('href', '/training/house-programs');
+  await expect(programs.locator('svg.drawing')).toHaveAttribute('aria-hidden', 'true');
+
+  await programs.click();
+  await expect(page).toHaveURL('/training/house-programs');
+});
+
+test('Programs is the lit place on TB Gym’s programs, and Training is not', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAsClient(page, '/training/house-programs', {
+    membership: HOUSE,
+    extra: { ...ON_FREE, ...SHELF },
+  });
+  const programs = dock(page).getByRole('link', { name: 'Programs', exact: true });
+  await expect(programs).toHaveAttribute('aria-current', 'page');
+  await expect(programs).toHaveClass(/\bselected\b/);
+  const training = dock(page).getByRole('link', { name: 'Training', exact: true });
+  await expect(training).not.toHaveAttribute('aria-current');
+  await expect(training).not.toHaveClass(/\bselected\b/);
+  await page.screenshot({ path: test.info().outputPath('programs-current-390.png') });
+});
+
+test('a trainee Max coaches who types the address of TB Gym’s programs has no Programs place, and none is lit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAsClient(page, '/training/house-programs', {
+    membership: HOUSE,
+    extra: {
+      ...SHELF,
+      'GET /api/client-profile/me': (route: Route) =>
+        json(route, 200, finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+    },
+  });
+  await expect(places(page)).toHaveCount(5);
+  await expect(dock(page).getByRole('link', { name: 'Programs', exact: true })).toHaveCount(0);
+  await expect(dock(page).getByRole('link', { name: 'Training', exact: true })).toBeVisible();
+  await expect(dock(page).locator('a[aria-current]')).toHaveCount(0);
+  await expect(dock(page).locator('a.selected')).toHaveCount(0);
+});
+
+test('holds a trainee’s places until the profile answers too, then draws them with Programs in one frame', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let planAnswered!: () => void;
+  const planDone = new Promise<void>((resolve) => (planAnswered = resolve));
+  await openAsClient(page, '/me', {
+    membership: HOUSE,
+    extra: {
+      ...ON_FREE,
+      'GET /api/client-access/me': async (route: Route) => {
+        await ON_FREE['GET /api/client-access/me'](route);
+        planAnswered();
+      },
+      'GET /api/client-profile/me': async (route: Route) => {
+        await held;
+        await json(route, 200, finishedProfile({ selfDirected: true, houseTier: 'Free' }));
+      },
+    },
+  });
+  await expect(dock(page)).toBeVisible();
+  await planDone;
+  // The plan has answered and the profile has not: the bare plate alone, no place on a guess.
+  await expect(places(page)).toHaveCount(1);
+  // Every count of links the dock shows from here on, to prove the places arrive in one frame.
+  await page.evaluate(() => {
+    const nav = document.querySelector('app-client-tabs nav')!;
+    const seen: number[] = [];
+    (window as unknown as { seen: number[] }).seen = seen;
+    new MutationObserver(() => seen.push(nav.querySelectorAll('a').length)).observe(nav, {
+      childList: true,
+      subtree: true,
+    });
+  });
+  answer();
+  await expect(places(page)).toHaveCount(4);
+  await expect(dock(page).getByRole('link', { name: 'Programs', exact: true })).toBeVisible();
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  expect(seen.filter((count) => count !== 1 && count !== 4)).toEqual([]);
+});
+
+test('axe and the target-size check pass on a trainee’s dock at 390 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAsClient(page, '/me', { membership: HOUSE, extra: ON_FREE });
+  await expect(places(page)).toHaveCount(4);
+  await waitForFonts(page);
+  const result = await new AxeBuilder({ page })
+    .include('app-client-tabs')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect((await personFacing(page, result.violations)).map((violation) => violation.id)).toEqual(
+    [],
+  );
+  await expect(dock(page).getByRole('link', { name: 'Programs', exact: true })).toHaveCount(1);
+});
+
+test('a trainee’s dock on TB Gym’s programs at 390 px matches its baseline', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAsClient(page, '/training/house-programs', {
+    membership: HOUSE,
+    extra: { ...ON_FREE, ...SHELF },
+  });
+  await expect(dock(page).getByRole('link', { name: 'Programs', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await settled(page, '/training/house-programs', 'quiet');
+  await waitForFonts(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator('app-client-tabs')).toHaveScreenshot('programs-place-390.png');
 });
 
 test('the launch frame is the dock’s ground, in its place, with nothing in the accent colour', async ({
@@ -906,12 +1104,18 @@ test('round where the dock has room, flat elsewhere, and the published height re
   }
 });
 
-for (const set of SETS) {
+// Round only: five places draw the plate flat (the next test).
+for (const set of SETS.filter((set) => !set.flat)) {
   test(`${set.name}: the plate stands at the dock’s centre with nothing under it, both directions`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await openAsClient(page, '/me', { without: set.without, day: 'due' });
+    await openAsClient(page, '/me', {
+      without: set.without,
+      day: 'due',
+      membership: set.membership,
+      extra: set.extra,
+    });
     await expect(places(page)).toHaveCount(set.count);
     await settled(page, '/me', 'today');
     for (const direction of ['ltr', 'rtl'] as const) {
@@ -954,6 +1158,60 @@ for (const set of SETS) {
     }
   });
 }
+
+test('a trainee’s five places: the plate is drawn flat, a place in the row in the dock’s order, both directions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAsClient(page, '/me', {
+    day: 'due',
+    membership: HOUSE,
+    extra: TRAINEE_WITH_EVERYTHING,
+  });
+  await expect(places(page)).toHaveCount(6);
+  await settled(page, '/me', 'today');
+  for (const direction of ['ltr', 'rtl'] as const) {
+    if (direction === 'rtl') await useRtl(page);
+    await waitForFonts(page);
+    await expect(plate(page).locator('.round')).toBeHidden();
+    await expect(plate(page).locator('.flat')).toBeVisible();
+    // Row by row in the page's direction: the places before, the plate, the places after.
+    const order = await places(page).evaluateAll(
+      (links, rtl) =>
+        links
+          .map((link) => {
+            const box = link.getBoundingClientRect();
+            return {
+              href: link.getAttribute('href'),
+              middle: box.top + box.height / 2,
+              start: rtl ? -box.right : box.left,
+            };
+          })
+          .sort((one, other) =>
+            Math.abs(one.middle - other.middle) < 8
+              ? one.start - other.start
+              : one.middle - other.middle,
+          )
+          .map((item) => item.href),
+      direction === 'rtl',
+    );
+    expect
+      .soft(order, direction)
+      .toEqual([
+        '/training/program',
+        '/training/house-programs',
+        '/',
+        '/nutrition/today',
+        '/progress/dashboard',
+        '/messages',
+      ]);
+    expect.soft(await measure(page), direction).toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath(`plate-flat-${direction}-five-places.png`),
+      clip: { x: 0, y: 844 - 200, width: 390, height: 200 },
+    });
+  }
+});
 
 /** Every letter of the rim's word has a place on its path, inside the plate. */
 function rimLetters(page: Page) {
@@ -1018,29 +1276,6 @@ for (const [day, at, word, look] of [
 
 // ---------- The dock's ground over the pages a tester found covered (trainee fix plan CX09) ----------
 
-/** TB Gym's own coaching space, whose trainees train with no coach (notes plan N9a2). */
-const HOUSE = {
-  tenantId: '00000000-0000-4000-8000-0000000000f1',
-  tenantName: 'TB Gym coaching space',
-  tenantSlug: 'tb-gym-coaching-space',
-  isHouse: true,
-};
-
-/** A trainee of the house on Free: Training alone, a profile of their own, Free on Membership. */
-const ON_FREE = {
-  'GET /api/client-access/me': (route: Route) =>
-    json(
-      route,
-      200,
-      (['Training', 'Nutrition', 'Messaging'] as const).map((feature) =>
-        decision(feature, feature !== 'Training'),
-      ),
-    ),
-  'GET /api/client-profile/me': (route: Route) =>
-    json(route, 200, finishedProfile({ selfDirected: true, houseTier: 'Free' })),
-  'GET /api/client-plan/me': (route: Route) => json(route, 200, HOUSE_FREE_PLANS),
-};
-
 /** A month of Max and four weeks of Pro, on sale with asks open, as `GET /api/house-plans/me` lists them. */
 const MAX_OFFER = '00000000-0000-4000-8000-0000000000e3';
 const ON_SALE = {
@@ -1084,9 +1319,10 @@ const ON_SALE = {
 
 /**
  * The pages the coachless review found a control under the dock on, each as a trainee on Free: Today with
- * the first-run card ("Save", "Not now"), Membership with Max's price row, and Training with a program
- * ("TB Gym’s programs"). `look` is the plate's on a session day; `ready` waits for the page; `controls` are
- * the testers' controls.
+ * the first-run card ("Save", "Not now"), Membership with Max's price row, and Training with a program (the
+ * testers' "TB Gym’s programs" went to the dock's Programs place in CX16b, so its last finished workout,
+ * now the page's last control). `look` is the plate's on a session day; `ready` waits for the page;
+ * `controls` are the testers' controls.
  */
 const COVERED: {
   name: string;
@@ -1132,8 +1368,8 @@ const COVERED: {
       'GET /api/training/me/program': (route: Route) => json(route, 200, programView()),
       'GET /api/training/me/history': (route: Route) => json(route, 200, historyPage()),
     },
-    ready: (page) => expect(page.locator('a[data-house-programs]')).toBeVisible(),
-    controls: (page) => [page.getByRole('link', { name: 'TB Gym’s programs', exact: true })],
+    ready: (page) => expect(page.locator('a[data-open-workout]').last()).toBeVisible(),
+    controls: (page) => [page.locator('a[data-open-workout]').last()],
   },
 ];
 

@@ -488,14 +488,27 @@ test('a coach’s client’s Training offers no Browse exercises', async ({ page
   await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveCount(0);
 });
 
-test('a trainee with no program finds TB Gym’s programs beside their own workouts (notes plan N9c4)', async ({
+test('a trainee with no program starts their own workouts on Training, and finds TB Gym’s programs in the dock (CX16b)', async ({
   page,
 }) => {
   await openTraineeTraining(page, 390, 844);
 
-  const programs = page.locator('.own-actions').getByRole('link', { name: 'TB Gym’s programs' });
-  await expect(programs).toHaveAttribute('href', '/training/house-programs');
-  await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveCount(1);
+  await expect(page.locator('.own-actions').locator(':scope > *')).toHaveText([
+    'Start a workout',
+    'Browse exercises',
+  ]);
+  await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveCount(0);
+  await expect(page.locator('main a[href^="/training/house-programs"]')).toHaveCount(0);
+  // The dock's Programs place leads there instead, and Training is the lit place.
+  const dock = page.getByRole('navigation', { name: 'Client navigation' });
+  await expect(dock.getByRole('link', { name: 'Programs', exact: true })).toHaveAttribute(
+    'href',
+    '/training/house-programs',
+  );
+  await expect(dock.getByRole('link', { name: 'Training', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   // Start a workout stays the one filled action.
   await expect(page.locator('.own-actions .tb-button--filled')).toHaveCount(1);
   await expectNoHorizontalOverflow(page);
@@ -653,7 +666,7 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
     [390, 844],
     [1440, 900],
   ] as const) {
-    test(`at ${width}px it offers Start now on a later session of this week and TB Gym’s programs at its foot`, async ({
+    test(`at ${width}px it offers Start now on a later session of this week and nothing at its foot`, async ({
       page,
     }) => {
       await openHouseProgram(page, width, height);
@@ -669,10 +682,11 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
         page.locator('.hero').getByRole('link', { name: 'Start workout' }),
       ).toBeVisible();
 
-      const programs = page.getByRole('link', { name: 'TB Gym’s programs' });
-      await expect(programs).toHaveCount(1);
-      await expect(programs).toHaveAttribute('href', '/training/house-programs');
-      await expect(page.locator('.house-next')).toContainText('See what’s next');
+      // TB Gym's programs are the dock's Programs place (CX16b): a running program's foot draws nothing.
+      await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveCount(0);
+      await expect(page.locator('main a[href^="/training/house-programs"]')).toHaveCount(0);
+      await expect(page.locator('.house-next')).toHaveCount(0);
+      await expect(page.getByText('See what’s next')).toHaveCount(0);
       // Beside a program a trainee starts no workout of their own; history stands.
       await expect(page.locator('[data-start-own], [data-start-from]')).toHaveCount(0);
       await expect(page.locator('.history-item')).toHaveCount(2);
@@ -777,11 +791,8 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
       await page.getByRole('button', { name: /Week 2/ }).click();
       await expect(page.locator('#week-2 .session.is-Missed')).toBeVisible();
       await expect(page.getByRole('button', { name: /Do it now/ })).toHaveCount(0);
-      // TB Gym's programs stay in reach, and with no program running a workout of their own.
-      await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveAttribute(
-        'href',
-        '/training/house-programs',
-      );
+      // With no program running, a workout of their own; TB Gym's programs are the dock's place (CX16b).
+      await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveCount(0);
       await expect(
         page.locator('.house-next').getByRole('button', { name: 'Start a workout' }),
       ).toBeVisible();
@@ -829,10 +840,9 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
       'href',
       '/training/pool',
     );
-    await expect(foot.getByRole('link', { name: 'TB Gym’s programs' })).toHaveAttribute(
-      'href',
-      '/training/house-programs',
-    );
+    // Two actions, no third: TB Gym's programs are the dock's Programs place (CX16b).
+    await expect(foot.locator(':scope > *')).toHaveText(['Start a workout', 'Browse exercises']);
+    await expect(page.getByRole('link', { name: 'TB Gym’s programs' })).toHaveCount(0);
     await expect(page.locator('.history-item [data-start-from]')).toHaveCount(2);
     await expectNoHorizontalOverflow(page);
     await axe(page);

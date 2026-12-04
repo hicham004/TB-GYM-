@@ -12,6 +12,8 @@ import {
   fakeClientDay,
   fakeClientSelf,
   keptDay,
+  MAX_TRAINEE_PROFILE,
+  TRAINEE_PROFILE,
 } from '../../testing/client-dock-fakes';
 import { settle } from '../../testing/dom';
 import { fakeClientAccess } from '../../testing/today-fixtures';
@@ -59,7 +61,9 @@ async function render(
   const plate = () => host.querySelector<HTMLAnchorElement>('nav app-today-plate a.plate');
   /** Today, the plate, then the places, as CLIENT_TABS lists them. */
   const tabs = () => [plate(), ...places()].filter((link) => link !== null);
-  return { fixture, host, tabs, places, plate, access, messages, self, coach, day };
+  /** A place by its address, wherever the dock puts it. */
+  const place = (href: string) => host.querySelector<HTMLAnchorElement>(`nav a[href="${href}"]`);
+  return { fixture, host, tabs, places, place, plate, access, messages, self, coach, day };
 }
 
 describe('ClientTabs', () => {
@@ -135,14 +139,14 @@ describe('ClientTabs', () => {
     TestBed.resetTestingModule();
 
     const bodyweight = await render(fakeClientAccess(), 0, '/progress');
-    expect(bodyweight.tabs()[3].getAttribute('aria-current')).toBe('true');
-    expect(bodyweight.tabs()[0].getAttribute('aria-current')).toBeNull();
+    expect(bodyweight.place('/progress/dashboard')?.getAttribute('aria-current')).toBe('true');
+    expect(bodyweight.plate()?.getAttribute('aria-current')).toBeNull();
   });
 
   // UI plan R7.1b: the number leaves the screen and stays in the words a screen reader hears.
   it('marks unread messages with a dot, and counts them in words', async () => {
     const one = await render(fakeClientAccess(), 1);
-    const messages = one.tabs()[4];
+    const messages = one.place('/messages')!;
     const dot = messages.querySelector('.dot');
     expect(dot?.getAttribute('aria-hidden')).toBe('true');
     expect(dot?.textContent?.trim()).toBe('');
@@ -153,19 +157,22 @@ describe('ClientTabs', () => {
     TestBed.resetTestingModule();
 
     const many = await render(fakeClientAccess(), 120);
-    expect(many.tabs()[4].querySelector('.dot')).not.toBeNull();
-    expect(many.tabs()[4].textContent).toContain('120 unread messages');
+    expect(many.place('/messages')?.querySelector('.dot')).not.toBeNull();
+    expect(many.place('/messages')?.textContent).toContain('120 unread messages');
   });
 
   it('has no dot when nothing is unread', async () => {
-    const { tabs } = await render();
-    expect(tabs()[4].querySelector('.dot')).toBeNull();
-    expect(tabs()[4].textContent).not.toContain('unread');
+    const { place } = await render();
+    expect(place('/messages')?.querySelector('.dot')).toBeNull();
+    expect(place('/messages')?.textContent).not.toContain('unread');
   });
 
   it('draws each place as a picture of its own, hidden from screen readers, over its label', async () => {
-    const { places } = await render();
-    expect(places()).toHaveLength(4);
+    const { places, place } = await render(fakeClientAccess(), 0, '/', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    // Every place a person can be given: a trainee with the whole plan has five (CX16b).
+    expect(places()).toHaveLength(5);
     for (const tab of places()) {
       const drawing = tab.querySelector('svg.drawing');
       expect(drawing?.getAttribute('aria-hidden')).toBe('true');
@@ -176,8 +183,8 @@ describe('ClientTabs', () => {
       expect(label.getAttribute('data-text')).toBe(label.textContent?.trim());
     }
     // The accent part of a drawing reads the accent through a class, never a colour of its own.
-    expect(places()[0].querySelector('.acc-fill')).not.toBeNull();
-    expect(places()[0].innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+    expect(place('/training/program')?.querySelector('.acc-fill')).not.toBeNull();
+    for (const tab of places()) expect(tab.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });
 
   /** UI plan §5 M0, "How it arrives": no place appears and then goes. */
@@ -270,7 +277,10 @@ describe('ClientTabs', () => {
 });
 
 describe('clientTabState', () => {
-  const [today, training, , progress] = CLIENT_TABS;
+  const tab = (key: string) => CLIENT_TABS.find((place) => place.key === key)!;
+  const today = tab('today');
+  const training = tab('training');
+  const progress = tab('progress');
 
   it('selects a tab as the page on its own link, ignoring the query', () => {
     expect(clientTabState('/', today)).toBe('page');
@@ -284,6 +294,351 @@ describe('clientTabState', () => {
     expect(clientTabState('/training/workouts/w-1', training)).toBe('section');
     expect(clientTabState('/me', today)).toBeNull();
     expect(clientTabState('/checkins/me', today)).toBeNull();
+  });
+
+  // The trainee fix plan's CX16b: the shelf is Programs' page, what is under it Programs' section, and
+  // Training is lit on neither, whether or not the dock has a Programs place.
+  it('selects Programs on TB Gym’s programs and under them, and never Training there', () => {
+    const programs = tab('programs');
+    expect(clientTabState('/training/house-programs', programs)).toBe('page');
+    expect(clientTabState('/training/house-programs/?from=today', programs)).toBe('page');
+    expect(clientTabState('/training/house-programs/strength-base', programs)).toBe('section');
+    expect(clientTabState('/training/house-programs', training)).toBeNull();
+    expect(clientTabState('/training/house-programs/strength-base', training)).toBeNull();
+    // Elsewhere under /training, Training stays lit and Programs is not.
+    expect(clientTabState('/training/program', programs)).toBeNull();
+    expect(clientTabState('/training/today?sessionId=a', programs)).toBeNull();
+    expect(clientTabState('/training/workouts/w-1', programs)).toBeNull();
+    expect(clientTabState('/training/house-programs-old', programs)).toBeNull();
+    expect(clientTabState('/training/house-programs-old', training)).toBe('section');
+    expect(clientTabState('/training', training)).toBe('section');
+  });
+});
+
+/** The trainee fix plan's CX16b, UI plan §5 M0 "The places": a trainee's place for TB Gym's programs. */
+describe('the Programs place', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  /** What a trainee on Free or Pro has in their plan: Training alone. */
+  const TRAINING_ALONE = { Nutrition: 'NoEntitlement', Messaging: 'NoEntitlement' } as const;
+
+  async function renderHeld(
+    access: ReturnType<typeof fakeClientAccess>,
+    self: ReturnType<typeof fakeClientSelf>,
+  ) {
+    await TestBed.configureTestingModule({
+      imports: [ClientTabs],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: ClientAccessStore, useValue: access },
+        { provide: MessageUnreadStore, useValue: fakeUnread() },
+        { provide: ClientSelfStore, useValue: self },
+        { provide: ClientCoachStore, useValue: fakeClientCoach() },
+        { provide: ClientDayStore, useValue: fakeClientDay() },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ClientTabs);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const hrefs = () =>
+      [...host.querySelectorAll<HTMLAnchorElement>('nav a')].map((link) =>
+        link.getAttribute('href'),
+      );
+    return { fixture, host, hrefs };
+  }
+
+  it('gives a trainee Training before the plate, then Programs and Progress after it, named and drawn', async () => {
+    const { host } = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    const nav = host.querySelector('nav')!;
+    // Three places are one and two (§5 M0, "The plate").
+    expect([...nav.children].map((child) => child.tagName.toLowerCase())).toEqual([
+      'ul',
+      'app-today-plate',
+      'ul',
+    ]);
+    expect(
+      [...nav.querySelectorAll('ul')].map((list) =>
+        [...list.querySelectorAll('a')].map((link) => link.getAttribute('href')),
+      ),
+    ).toEqual([['/training/program'], ['/training/house-programs', '/progress/dashboard']]);
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
+    expect(links.map((link) => link.querySelector('.label')?.textContent?.trim())).toEqual([
+      'Training',
+      'Today',
+      'Programs',
+      'Progress',
+    ]);
+    const programs = nav.querySelector<HTMLAnchorElement>('a[href="/training/house-programs"]')!;
+    // Named by its label alone, as the other places are.
+    expect(programs.getAttribute('aria-label')).toBeNull();
+    expect(programs.textContent?.trim()).toBe('Programs');
+    // Its own drawing on the dock's 24 px grid, hidden, the clip in the accent through a class.
+    const drawing = programs.querySelector('svg.drawing')!;
+    expect(drawing.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(drawing.getAttribute('aria-hidden')).toBe('true');
+    expect(drawing.getAttribute('focusable')).toBe('false');
+    expect(drawing.querySelector('rect.acc-fill')).not.toBeNull();
+    expect(drawing.querySelectorAll('[class]')).toHaveLength(1);
+    expect(programs.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+    expect(programs.innerHTML).not.toMatch(/fill="(?!none|currentColor)/);
+  });
+
+  it('draws the plate flat beside five places, which never fit round, and round beside three', async () => {
+    // A trainee whose Max lapsed or is paused keeps Nutrition's and Messages' places, as does one whose plan
+    // holds them: a side of three never fits half the dock.
+    for (const reasons of [
+      {},
+      { Nutrition: 'Expired', Messaging: 'Expired' },
+      { Nutrition: 'Paused', Messaging: 'Paused' },
+    ] as const) {
+      const five = await render(fakeClientAccess(reasons), 0, '/', {
+        self: fakeClientSelf(TRAINEE_PROFILE),
+      });
+      expect(five.places().map((link) => link.getAttribute('href'))).toEqual([
+        '/training/program',
+        '/training/house-programs',
+        '/nutrition/today',
+        '/progress/dashboard',
+        '/messages',
+      ]);
+      expect(five.host.classList).toContain('plate-flat');
+      expect(five.host.querySelector('app-today-plate')?.classList).toContain('flat-only');
+      TestBed.resetTestingModule();
+    }
+
+    const three = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    expect(three.places()).toHaveLength(3);
+    expect(three.host.classList).not.toContain('plate-flat');
+    expect(three.host.querySelector('app-today-plate')?.classList).not.toContain('flat-only');
+  });
+
+  it('is not a feature: a trainee keeps it whatever the plan says, Training paused or out of it', async () => {
+    for (const reasons of [
+      { ...TRAINING_ALONE, Training: 'Paused' },
+      { ...TRAINING_ALONE, Training: 'NoEntitlement' },
+      {},
+    ] as const) {
+      const { place } = await render(fakeClientAccess(reasons), 0, '/', {
+        self: fakeClientSelf(TRAINEE_PROFILE),
+      });
+      expect(place('/training/house-programs')).not.toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('is never a coach’s client’s, a trainee Max coaches, or a profile not known', async () => {
+    const people = [
+      fakeClientSelf(),
+      fakeClientSelf(MAX_TRAINEE_PROFILE),
+      fakeClientSelf(null, 'failed'),
+    ];
+    for (const self of people) {
+      const { place, places } = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', { self });
+      expect(place('/training/house-programs')).toBeNull();
+      expect(places().map((tab) => tab.getAttribute('href'))).toEqual([
+        '/training/program',
+        '/progress/dashboard',
+      ]);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('lights Programs on the shelf and not Training; with no Programs place, nothing is lit there', async () => {
+    const trainee = await render(fakeClientAccess(TRAINING_ALONE), 0, '/training/house-programs', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    expect(trainee.place('/training/house-programs')?.getAttribute('aria-current')).toBe('page');
+    expect(trainee.place('/training/house-programs')?.classList.contains('selected')).toBe(true);
+    expect(trainee.place('/training/program')?.getAttribute('aria-current')).toBeNull();
+    expect(trainee.place('/training/program')?.classList.contains('selected')).toBe(false);
+    TestBed.resetTestingModule();
+
+    const elsewhere = await render(fakeClientAccess(TRAINING_ALONE), 0, '/training/workouts/w-1', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    expect(elsewhere.place('/training/program')?.getAttribute('aria-current')).toBe('true');
+    expect(elsewhere.place('/training/house-programs')?.getAttribute('aria-current')).toBeNull();
+    TestBed.resetTestingModule();
+
+    // A Max trainee who typed the address: no place is lit, the plate included.
+    const max = await render(fakeClientAccess(), 0, '/training/house-programs', {
+      self: fakeClientSelf(MAX_TRAINEE_PROFILE),
+    });
+    expect(max.tabs().every((link) => link.getAttribute('aria-current') === null)).toBe(true);
+    expect(max.host.querySelectorAll('nav a.selected')).toHaveLength(0);
+  });
+
+  it('holds the places until the plan and the profile have answered, then draws them in one frame', async () => {
+    const access = fakeClientAccess({}, 'loading');
+    const self = fakeClientSelf(null, 'loading');
+    const { fixture, hrefs } = await renderHeld(access, self);
+    expect(hrefs()).toEqual(['/']);
+
+    // The plan alone is not enough.
+    access.set(TRAINING_ALONE);
+    fixture.detectChanges();
+    expect(hrefs()).toEqual(['/']);
+
+    self.answer(TRAINEE_PROFILE);
+    fixture.detectChanges();
+    expect(hrefs()).toEqual([
+      '/training/program',
+      '/',
+      '/training/house-programs',
+      '/progress/dashboard',
+    ]);
+  });
+
+  it('draws at once, Programs with them, when a page is reading the profile again and one is kept', async () => {
+    // A dock drawn as the workout player closes, while Training's arrival reads the profile again: the kept
+    // answer is an answer, so nothing waits for the read, for a trainee or a coach's client.
+    const trainee = await renderHeld(
+      fakeClientAccess(TRAINING_ALONE),
+      fakeClientSelf(TRAINEE_PROFILE, 'loading'),
+    );
+    expect(trainee.hrefs()).toEqual([
+      '/training/program',
+      '/',
+      '/training/house-programs',
+      '/progress/dashboard',
+    ]);
+    TestBed.resetTestingModule();
+
+    const client = await renderHeld(fakeClientAccess(), fakeClientSelf(undefined, 'loading'));
+    expect(client.hrefs()).toEqual([
+      '/training/program',
+      '/nutrition/today',
+      '/',
+      '/progress/dashboard',
+      '/messages',
+    ]);
+  });
+
+  it('waits for the plan too when the profile answers first', async () => {
+    const access = fakeClientAccess({}, 'loading');
+    const self = fakeClientSelf(null, 'loading');
+    const { fixture, hrefs } = await renderHeld(access, self);
+    self.answer(TRAINEE_PROFILE);
+    fixture.detectChanges();
+    // Nothing yet: the plan has not begun to answer what is in it.
+    expect(hrefs()).toEqual(['/']);
+    access.set(TRAINING_ALONE);
+    fixture.detectChanges();
+    expect(hrefs()).toContain('/training/house-programs');
+  });
+
+  it('draws the plan’s places after the wait with the profile out, and a late trainee answer adds Programs once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const self = fakeClientSelf(null, 'loading');
+      const { fixture, hrefs } = await renderHeld(fakeClientAccess(TRAINING_ALONE), self);
+      expect(hrefs()).toEqual(['/']);
+
+      vi.advanceTimersByTime(DRAWN_TOGETHER_PATIENCE_MS - 1);
+      fixture.detectChanges();
+      expect(hrefs()).toEqual(['/']);
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(hrefs()).toEqual(['/training/program', '/', '/progress/dashboard']);
+
+      self.answer(TRAINEE_PROFILE);
+      fixture.detectChanges();
+      expect(hrefs()).toEqual([
+        '/training/program',
+        '/',
+        '/training/house-programs',
+        '/progress/dashboard',
+      ]);
+      // Once: the same answer again changes nothing.
+      self.reading();
+      fixture.detectChanges();
+      self.answer(TRAINEE_PROFILE);
+      fixture.detectChanges();
+      expect(hrefs()).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps Programs while a page reads the profile again, and changes once for an answer that differs', async () => {
+    const self = fakeClientSelf(TRAINEE_PROFILE);
+    const { fixture, place } = await render(fakeClientAccess(TRAINING_ALONE), 0, '/', { self });
+    expect(place('/training/house-programs')).not.toBeNull();
+
+    // A page's refresh: the store reads unknown for its voice, the profile is kept.
+    self.reading();
+    await settle(fixture);
+    expect(place('/training/house-programs')).not.toBeNull();
+    self.answer(TRAINEE_PROFILE);
+    await settle(fixture);
+    expect(place('/training/house-programs')).not.toBeNull();
+
+    // Max booked: their coach's program is in Training, and Programs goes.
+    self.answer(MAX_TRAINEE_PROFILE);
+    await settle(fixture);
+    expect(place('/training/house-programs')).toBeNull();
+    expect(place('/training/program')).not.toBeNull();
+
+    // A read that fails says nothing of who reads: no Programs place on a guess.
+    self.answer(TRAINEE_PROFILE);
+    await settle(fixture);
+    expect(place('/training/house-programs')).not.toBeNull();
+    self.answer(null);
+    await settle(fixture);
+    expect(place('/training/house-programs')).toBeNull();
+  });
+
+  it('reads the profile once on its first draw, the kept answer or the read in flight, and again only in a new space', async () => {
+    const access = fakeClientAccess(TRAINING_ALONE);
+    const self = fakeClientSelf(TRAINEE_PROFILE);
+    const { fixture } = await render(access, 0, '/', { self });
+    expect(self.read).toHaveBeenCalledTimes(1);
+    expect(self.refresh).not.toHaveBeenCalled();
+
+    // The plan read again changes nothing.
+    access.status.set('loading');
+    await settle(fixture);
+    access.set(TRAINING_ALONE);
+    await settle(fixture);
+    expect(self.read).toHaveBeenCalledTimes(1);
+
+    // A change of space: the plan starts over, and the new space's profile is read.
+    access.status.set('idle');
+    await settle(fixture);
+    access.set(TRAINING_ALONE);
+    await settle(fixture);
+    expect(self.read).toHaveBeenCalledTimes(2);
+    expect(self.refresh).not.toHaveBeenCalled();
+  });
+
+  it('drawn before the first navigation has ended, reads the profile only once it has, so the page arriving asks first', async () => {
+    const self = fakeClientSelf(TRAINEE_PROFILE);
+    const { fixture, hrefs } = await renderHeld(fakeClientAccess(TRAINING_ALONE), self);
+    expect(self.read).not.toHaveBeenCalled();
+
+    await TestBed.inject(Router).navigateByUrl('/me');
+    await settle(fixture);
+    expect(self.read).toHaveBeenCalledTimes(1);
+    expect(hrefs()).toContain('/training/house-programs');
+
+    await TestBed.inject(Router).navigateByUrl('/progress/dashboard');
+    await settle(fixture);
+    expect(self.read).toHaveBeenCalledTimes(1);
+    expect(self.refresh).not.toHaveBeenCalled();
+  });
+
+  it('keeps nothing on the device: not the place, not who reads', async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await render(fakeClientAccess(TRAINING_ALONE), 0, '/training/house-programs', {
+      self: fakeClientSelf(TRAINEE_PROFILE),
+    });
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
   });
 });
 
@@ -382,7 +737,9 @@ describe('the coach’s place', () => {
     const paused = await render(fakeClientAccess({ Messaging: 'Paused' }), 0, '/', {
       coach: fakeClientCoach('Lea Khoury', 'named'),
     });
-    expect(paused.self.read).not.toHaveBeenCalled();
+    // The profile is read once, for the Programs place (CX16b); the coach never is.
+    expect(paused.self.read).toHaveBeenCalledTimes(1);
+    expect(paused.self.refresh).not.toHaveBeenCalled();
     expect(paused.coach.read).not.toHaveBeenCalled();
     // A paused plan keeps plain Messages, even with a coach to name.
     expect(messagesPlace(paused.host).querySelector('.disc')).toBeNull();
@@ -496,7 +853,7 @@ describe('the plate in the dock', () => {
   }
 
   it('splits the places either side of it: two and two, one and two, one and one, or one after it', () => {
-    const four = CLIENT_TABS.filter((tab) => tab.key !== 'today');
+    const four = CLIENT_TABS.filter((tab) => tab.key !== 'today' && tab.key !== 'programs');
     expect(sideKeys(dockSides(four))).toEqual([
       ['training', 'nutrition'],
       ['progress', 'messages'],

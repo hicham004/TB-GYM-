@@ -204,8 +204,9 @@ export class TrainingProgram extends GuardedSheets {
   /**
    * Who reads the page (CLI-026), asked once on each arrival, Training open or closed: while no program
    * runs a trainee of TB Gym's own space, Max included, starts workouts of their own here and from their
-   * history (notes plan N9b3), and with one or without it they find TB Gym's programs (N9c4); 'max' is
-   * apart only for its words (T3b), and 'unknown' is when the profile could not say.
+   * history (notes plan N9b3); TB Gym's programs are the dock's Programs place (the trainee fix plan's
+   * CX16b), not a link here. 'max' is apart only for its words (T3b), and 'unknown' is when the profile
+   * could not say.
    */
   protected readonly profile = signal<'trainee' | 'max' | 'coached' | 'unknown' | null>(null);
   /** A trainee Max coaches who has no coach for now: the coach's read answered 404 (N9d1b). */

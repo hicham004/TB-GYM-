@@ -1260,7 +1260,7 @@ html.only .shown {
   The failed frame: <div class="dock fail"><p>The menu couldn’t be loaded.</p><button type="button">Reload</button></div>.
 -->
 <svg class="defs" aria-hidden="true">
-  <!-- THE FIVE DRAWINGS: the dock's own, on a 24 px grid. Plain parts take currentColor; the
+  <!-- THE SIX DRAWINGS: the dock's own, on a 24 px grid. Plain parts take currentColor; the
        accent part reads --tb-accent through a class. They are defined once here to keep this
        file small; in the app each is inline SVG in the dock's own template. -->
   <symbol id="d-today" viewBox="0 0 24 24"><!-- the day's ring -->
@@ -1271,6 +1271,11 @@ html.only .shown {
     <rect x="7.75" y="9.5" width="4" height="11.5" rx="1" fill="currentColor"/>
     <rect class="acc-fill" x="13" y="6" width="4" height="15" rx="1"/>
     <rect x="18.9" y="12.2" width="2.9" height="8.1" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+  </symbol>
+  <symbol id="d-programs" viewBox="0 0 24 24"><!-- a clipboard, its clip in the accent (trainee fix plan CX16b) -->
+    <rect x="4.6" y="4.2" width="14.8" height="17.6" rx="2.6" fill="none" stroke="currentColor" stroke-width="2.1"/>
+    <path d="M8.6 11.6h6.8M8.6 15.8h4.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+    <rect class="acc-fill" x="8.2" y="2" width="7.6" height="4.6" rx="1.4"/>
   </symbol>
   <symbol id="d-nutrition" viewBox="0 0 24 24"><!-- a fork beside a plate -->
     <path d="M2.4 3.6v4.4a2 2 0 0 0 4 0V3.6M4.4 3.6v16.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1368,6 +1373,7 @@ html.only .shown {
 <div class="set gap">
 <figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/" aria-current="page"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-today"/></svg><span class="label" data-text="Today">Today</span></a></li></ul></nav></div></div></div><figcaption>Today, the day’s ring. Here the current place. Twice its size.</figcaption></figure>
 <figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/program"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-training"/></svg><span class="label" data-text="Training">Training</span></a></li></ul></nav></div></div></div><figcaption>Training: a rising block of weeks, one in the accent.</figcaption></figure>
+<figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/training/house-programs"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-programs"/></svg><span class="label" data-text="Programs">Programs</span></a></li></ul></nav></div></div></div><figcaption>Programs: a clipboard with two short lines, its clip in the accent. A trainee's alone, on Free and Pro (trainee fix plan CX16b): Training · plate · Programs, Progress.</figcaption></figure>
 <figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/nutrition/today"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-nutrition"/></svg><span class="label" data-text="Nutrition">Nutrition</span></a></li></ul></nav></div></div></div><figcaption>Nutrition: a fork beside a plate.</figcaption></figure>
 <figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/progress/dashboard"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-progress"/></svg><span class="label" data-text="Progress">Progress</span></a></li></ul></nav></div></div></div><figcaption>Progress: a line ending in a dot.</figcaption></figure>
 <figure><div class="spec one"><div><div class="host"><nav class="dock" aria-label="Client navigation"><ul><li><a class="place" href="#/messages"><svg class="drawing" viewBox="0 0 24 24" aria-hidden="true"><use href="#d-messages"/></svg><span class="label" data-text="Messages">Messages</span></a></li></ul></nav></div></div></div><figcaption>Messages: a speech bubble, plain.</figcaption></figure>

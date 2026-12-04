@@ -11,10 +11,22 @@ import type {
 import type { ClientCoachStatus } from '../app/core/client-self/client-coach.store';
 import type { ClientSelfStatus } from '../app/core/client-self/client-self.store';
 
+/** A trainee of TB Gym's own space whom Max does not coach (Free or Pro): the dock gives them Programs (CX16b). */
+export const TRAINEE_PROFILE: Partial<ClientSelfProfile> = {
+  selfDirected: true,
+  coachedByTheHouse: false,
+};
+
+/** A trainee of TB Gym's own space whom Max coaches today: a client's dock, with no Programs (CX16b). */
+export const MAX_TRAINEE_PROFILE: Partial<ClientSelfProfile> = {
+  selfDirected: true,
+  coachedByTheHouse: true,
+};
+
 /**
- * Fakes of the two stores the client's dock reads for its coach place (UI plan R7.1c), for specs that
- * draw the real dock with no API behind it. By default a coach's client with no coach to name, so the
- * place is the plain Messages drawing.
+ * Fakes of the two stores the client's dock reads for its coach place (UI plan R7.1c) and its Programs
+ * place (CX16b), for specs that draw the real dock with no API behind it. By default a coach's client with
+ * no coach to name, so the place is the plain Messages drawing and there is no Programs place.
  */
 export function fakeClientSelf(
   profile: Partial<ClientSelfProfile> | null = { selfDirected: false, coachedByTheHouse: false },
@@ -27,6 +39,15 @@ export function fakeClientSelf(
     status: statusState,
     read: vi.fn(async () => (statusState() === 'loaded' ? profileState() : null)),
     refresh: vi.fn(async () => (statusState() === 'loaded' ? profileState() : null)),
+    /** Answers as the read would: a profile kept, or a failure with none. */
+    answer(next: Partial<ClientSelfProfile> | null) {
+      profileState.set(next as ClientSelfProfile | null);
+      statusState.set(next === null ? 'failed' : 'loaded');
+    },
+    /** A page reads it again: the profile is kept while the read is out, as the store keeps it. */
+    reading() {
+      statusState.set('loading');
+    },
   };
 }
 

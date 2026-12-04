@@ -268,57 +268,43 @@
         </section>
       }
 
-      <!-- A trainee of TB Gym's own space, Max included, finds TB Gym's programs at the program's foot (notes
-           plan N9c4), and while no program runs starts workouts of their own beside them (TRN-033). -->
-      @if (houseTrainee()) {
+      <!-- While no program runs, a trainee of TB Gym's own space, Max included, starts workouts of their own
+           at the program's foot (TRN-033); a running program's foot draws nothing. TB Gym's programs are the
+           dock's Programs place (the trainee fix plan's CX16b), and Max's program is their coach's. -->
+      @if (ownWorkouts()) {
         <div class="house-next">
-          @if (ownWorkouts()) {
-            <button
-              appButton
-              type="button"
-              size="touch"
-              data-start-own
-              [loading]="startingOwn() === 'new'"
-              [disabled]="startingOwn() !== null && startingOwn() !== 'new'"
-              (click)="startOwn(null)"
-              i18n
-            >
-              Start a workout
-            </button>
-            <a
-              appButton
-              variant="outlined"
-              size="touch"
-              routerLink="/training/pool"
-              data-browse-pool
-              i18n
-              >Browse exercises</a
-            >
-          } @else {
-            <p i18n>See what’s next</p>
-          }
+          <button
+            appButton
+            type="button"
+            size="touch"
+            data-start-own
+            [loading]="startingOwn() === 'new'"
+            [disabled]="startingOwn() !== null && startingOwn() !== 'new'"
+            (click)="startOwn(null)"
+            i18n
+          >
+            Start a workout
+          </button>
           <a
             appButton
             variant="outlined"
             size="touch"
-            routerLink="/training/house-programs"
-            data-house-programs
+            routerLink="/training/pool"
+            data-browse-pool
             i18n
-            >TB Gym’s programs</a
+            >Browse exercises</a
           >
         </div>
-        @if (ownWorkouts()) {
-          @if (ownProblem(); as problem) {
-            @if (problem.from === 'new') {
-              <div class="own-problem">
-                <p class="do-now-problem" role="alert">{{ problem.message }}</p>
-                @if (problem.carryOn) {
-                  <a appButton variant="outlined" size="touch" routerLink="/training/today" i18n
-                    >Carry on</a
-                  >
-                }
-              </div>
-            }
+        @if (ownProblem(); as problem) {
+          @if (problem.from === 'new') {
+            <div class="own-problem">
+              <p class="do-now-problem" role="alert">{{ problem.message }}</p>
+              @if (problem.carryOn) {
+                <a appButton variant="outlined" size="touch" routerLink="/training/today" i18n
+                  >Carry on</a
+                >
+              }
+            </div>
           }
         }
       }
@@ -355,15 +341,6 @@
               i18n
               >Browse exercises</a
             >
-            <a
-              appButton
-              variant="outlined"
-              size="touch"
-              routerLink="/training/house-programs"
-              data-house-programs
-              i18n
-              >TB Gym’s programs</a
-            >
           </div>
         }
         @default {
@@ -390,16 +367,6 @@
                 data-browse-pool
                 i18n
                 >Browse exercises</a
-              >
-              <!-- TB Gym's programs, one at a time under Pro+ (notes plan N9c4). -->
-              <a
-                appButton
-                variant="outlined"
-                size="touch"
-                routerLink="/training/house-programs"
-                data-house-programs
-                i18n
-                >TB Gym’s programs</a
               >
             </div>
           </app-empty-state>

@@ -17,7 +17,7 @@ import { filter, map } from 'rxjs';
 import { ClientAccessStore } from '../core/access/client-access.store';
 import { ClientDayStore } from '../core/client-day/client-day.store';
 import { ClientCoachStore } from '../core/client-self/client-coach.store';
-import { ClientSelfStore } from '../core/client-self/client-self.store';
+import { ClientSelfStore, voiceOf } from '../core/client-self/client-self.store';
 import { MessageUnreadStore } from '../core/messaging/message-unread.store';
 import { rowSwitchedOff } from '../core/motion/motion-switch';
 import { startsFullScreen } from '../core/theme/redesigned-route';
@@ -69,8 +69,8 @@ const TODAY_TAB = CLIENT_TABS.find((tab) => tab.key === 'today')!;
 
 /**
  * The places before the plate and after it (§5 M0, "The plate"): four are two and two, three are one
- * and two, two are one and one, and one place sits after the plate. Right to left, "before" is the
- * right: the layout follows the page's direction.
+ * and two, two are one and one, and one place sits after the plate; five are two and three, with the
+ * plate drawn flat. Right to left, "before" is the right: the layout follows the page's direction.
  */
 export function dockSides(places: readonly ClientTab[]): [ClientTab[], ClientTab[]] {
   const before = Math.floor(places.length / 2);
@@ -81,11 +81,13 @@ export function dockSides(places: readonly ClientTab[]): [ClientTab[], ClientTab
 const RIM_WORDS_FIT = plateForm([RIM_WORDS.start, RIM_WORDS.today, RIM_WORDS.continue]) === 'round';
 
 /**
- * The client's bar, a floating dock (UI plan R7.1b, §5 M0): Training, Nutrition, Progress and Messages
- * either side of Today, which is the plate in its middle (R7.2b). A feature outside the client's plan has
- * no place; a paused or ended one keeps it, and its page says why. Presentation only: every page keeps
- * its guard and every API its own access decision. It is a file of its own, outside the first download
- * (plan R7.1a): App draws it in a deferred block, and nothing that starts with the app may import it.
+ * The client's bar, a floating dock (UI plan R7.1b, §5 M0): Training, Programs, Nutrition, Progress and
+ * Messages either side of Today, which is the plate in its middle (R7.2b). A feature outside the client's
+ * plan has no place; a paused or ended one keeps it, and its page says why. Programs is not a feature: it
+ * shows only to a trainee of TB Gym's own space whom Max does not coach (the trainee fix plan's CX16b),
+ * whatever the plan says. Presentation only: every page keeps its guard and every API its own access
+ * decision. It is a file of its own, outside the first download (plan R7.1a): App draws it in a deferred
+ * block, and nothing that starts with the app may import it.
  */
 @Component({
   selector: 'app-client-tabs',
@@ -93,7 +95,7 @@ const RIM_WORDS_FIT = plateForm([RIM_WORDS.start, RIM_WORDS.today, RIM_WORDS.con
   templateUrl: './client-tabs.html',
   styleUrl: './client-tabs.scss',
   hostDirectives: [ClientTabsBlockSize],
-  host: { '[class.plate-flat]': 'plateFlat' },
+  host: { '[class.plate-flat]': 'flat()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientTabs {
@@ -143,7 +145,14 @@ export class ClientTabs {
   );
 
   /** One of the build's rim words does not fit: the plate is drawn flat for every look. */
-  protected readonly plateFlat = !RIM_WORDS_FIT;
+  private readonly plateFlat = !RIM_WORDS_FIT;
+  /**
+   * The plate drawn flat for every look: a rim word does not fit, or five places stand beside it (a trainee
+   * whose plan holds Nutrition and Messages too, CX16b), since a side of three never fits half the dock.
+   */
+  protected readonly flat = computed(
+    () => this.plateFlat || this.sides().some((side) => side.length > 2),
+  );
   /** Known only once a navigation has ended: before it the plate marks no page. */
   private readonly todayIsThePage = computed(() => {
     const url = this.settled();
@@ -197,19 +206,42 @@ export class ClientTabs {
       previous?.source.returning === true && !source.returning ? this.arrivalOf(source.view) : null,
   });
 
+  /** The plan's read has begun: the space is known, and the dock reads the profile for it. */
+  private readonly started = computed(() => this.access.status() !== 'idle');
+  /** A navigation has ended since the dock was drawn, or had before it: the page is drawn. */
+  private readonly navigated = computed(() => this.settled() !== null);
   /**
-   * The places arrive together (§5 M0, "How it arrives"): once the plan has answered, or all five when
-   * it could not be read or 1.5 s have passed, so nothing is hidden on a guess. Once drawn they change
-   * only when a later answer differs, never while the plan is read again; on a change of coaching
-   * space they go with the old space, and the new space's are held the same way. The plate is drawn
-   * from the start, bare until the day is known.
+   * Who reads the dock has answered (CX16b): the profile is known, its read failed, or a profile is kept
+   * while a page reads it again.
+   */
+  private readonly selfAnswered = computed(() => {
+    const status = this.selves.status();
+    return status === 'loaded' || status === 'failed' || this.selves.profile() !== null;
+  });
+  /**
+   * A trainee of TB Gym's own space whom Max does not coach, from the profile kept (CX16b): never the
+   * store's `voice()`, which reads unknown while a page reads the profile again, so a page's refresh
+   * never takes the Programs place away. An answer that differs (Max booked, a failed read) changes it.
+   */
+  private readonly trainee = computed(() => voiceOf(this.selves.profile()) === 'trainee');
+
+  /**
+   * The places arrive together (§5 M0, "How it arrives"): once the plan and the profile have answered,
+   * a failed read counting as an answer (a failed plan shows all the plan's places, a failed profile no
+   * Programs), or once 1.5 s have passed with either still out, so nothing is hidden on a guess. Once drawn they change only when a later answer differs, never while the plan or the
+   * profile is read again; on a change of coaching space they go with the old space, and the new
+   * space's are held the same way. The plate is drawn from the start, bare until the day is known.
    */
   private readonly placesDrawn = drawnTogether(
-    () => this.access.status() !== 'idle',
-    () => this.access.status() === 'loaded' || this.access.status() === 'failed',
+    () => this.started(),
+    () =>
+      (this.access.status() === 'loaded' || this.access.status() === 'failed') &&
+      this.selfAnswered(),
   );
   protected readonly places = computed(() =>
-    this.placesDrawn() ? visibleClientTabs((feature) => this.access.notInPlan(feature)) : [],
+    this.placesDrawn()
+      ? visibleClientTabs((feature) => this.access.notInPlan(feature), this.trainee())
+      : [],
   );
   /** The places either side of the plate, each a list of its own: Today is the plate. */
   protected readonly sides = computed(() =>
@@ -349,6 +381,14 @@ export class ClientTabs {
         this.days.visit(today, this.afterPlayer);
         this.afterPlayer = false;
       });
+    });
+    // The dock reads who reads it for the Programs place (CX16b): the kept answer or the read in flight,
+    // never a new one, so a page's read and the dock's are one. It waits for the first navigation to end,
+    // so the page arriving, which reads the profile again as it is drawn, asks first and the dock shares
+    // its read instead of answering before it. Again in a new space.
+    effect(() => {
+      if (!this.started() || !this.navigated()) return;
+      untracked(() => void this.selves.read().catch(() => undefined));
     });
     // The place asks last, and only when two things are known: Messaging is open, and the profile,
     // the kept answer or the read in flight, is not a trainee who trains on their own (CLI-026).
