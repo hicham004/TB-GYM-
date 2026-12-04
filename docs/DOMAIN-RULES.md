@@ -812,8 +812,9 @@ priced above nothing, with the name, words, price, currency and length the house
 the house's Whish number, and every ask of theirs; Pro+ before Max, then by name, length and price, trainee plan
 CX02a), asks for one (`POST /api/house-plans/me/asks`), and then says
 they sent its money by Whish, from a name and number they type (`.../asks/{askId}/money-sent`, once an ask). Max
-is asked for the same way while its places are filled, and keeps to them (SUB-021). While the house's Whish number (CLI-023) is empty, or the
-trainee is blocked, the read offers nothing and an ask is refused (409 `house_plan_asks_closed`, `client_blocked`).
+is asked for the same way while its places are filled, and keeps to them (SUB-021). While the house's Whish number (CLI-023) is empty the
+read still lists the plans on sale, with asks closed and no number (trainee plan CX16a; the coachless plan's default 5);
+while the trainee is blocked it offers nothing; either way an ask is refused (409 `house_plan_asks_closed`, `client_blocked`).
 The read carries TB Gym's WhatsApp (`contact`: the number and its hours, CLI-023; decision D11, trainee plan CX02a)
 only while the number is set, the trainee is not blocked, and they have an open ask or a Pro+ or Max plan, not
 cancelled, that ends after the house's today (waiting for payment, running, paused or to come); otherwise none. The
@@ -1603,8 +1604,12 @@ the house's alone (404 elsewhere), each change under the entry's version; withdr
 A trainee reads the offered programs (`GET /api/training/me/house-programs`): whom each suits, its run and place, its
 weeks and unit, week 1 as a sample (each session's lifts, set count and reps), each lift that works its weight out from
 a max with the max it would start from, whether it can start today and Start's code if not, the day a block before it
-or a running program frees it, and the last day it can start inside the Pro+ pass that grants today (none when the block
-is longer than the pass); while Training is closed every program reads `training_closed`. Start (`POST
+or a running program frees it, the last day it can start inside the Pro+ pass that grants today (none when the block
+is longer than the pass), and the equipment its exercises use (trainee plan CX16a: each kind the library names now for
+the exercises its latest published version prescribes in any week, never a swap, once each in the library's order; an
+archived exercise counts); while Training is closed every program reads `training_closed`. The programs that need no
+max come first, a run taken whole by its first block on the list, then the rest; inside each part runs by name and block,
+then the programs in no run by name; until a listing has an order of its own (CX19). Start (`POST
 /api/training/me/house-programs/{listingId}/start`, with the version read and an idempotency key bound to the trainee,
 the entry and that version) copies the latest published version as the trainee's own program, as Assign program does
 (TRN-001, TRN-003): from the house's today, under the Pro+ plan that grants today (TRN-011: Free, a plan waiting for its

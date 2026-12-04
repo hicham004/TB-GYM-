@@ -49,12 +49,40 @@ public sealed partial class Phase3TrainingWorkflowTests
                 ("house_plan_not_on_sale", HousePlanAskRule.NotOnSaleMessage),
                 await A7ConflictAsync(await N9c1AskAsync(amal.Client, space.MaxOfferId)),
                 $"Places {places ?? "empty"}.");
+
+            // With the house's Whish number emptied too, the plans on sale are still read (trainee plan CX16a): Pro+
+            // alone again, never Max, and the ask is refused because asks are closed, which is checked first.
+            await N9a1SettingAsync(house.Admin, N9c1WhishSetting, string.Empty);
+            var closedToo = await N9c1OwnAsync(amal.Client);
+            Assert.AreEqual((false, (string?)null), (closedToo.AsksOpen, closedToo.WhishNumber));
+            Assert.AreEqual(
+                (space.Space.OfferId, HouseTier.ProPlus, (bool?)null),
+                (closedToo.Plans.Single().OfferId, closedToo.Plans.Single().Tier, closedToo.Plans.Single().PlaceOpen),
+                $"Places {places ?? "empty"}, no Whish number: Pro+ alone.");
+            Assert.AreEqual(
+                "house_plan_asks_closed",
+                (await A7ConflictAsync(await N9c1AskAsync(amal.Client, space.MaxOfferId))).Code,
+                $"Places {places ?? "empty"}, no Whish number.");
+            await N9a1SettingAsync(house.Admin, N9c1WhishSetting, N9c1HouseWhish);
         }
 
         Assert.AreEqual(0L, await N9c1AsksOfAsync(amal.ProfileId));
 
-        // Open with two places: Max is listed beside Pro+ with a place open, and the ask is stored with its place open.
+        // Two places with the Whish number empty: Max is listed beside Pro+ with its place worked out as when asks are
+        // open, and still cannot be asked for (trainee plan CX16a).
         await N9c5SetMaxPlacesAsync(space, "2");
+        await N9a1SettingAsync(house.Admin, N9c1WhishSetting, string.Empty);
+        var shown = await N9c1OwnAsync(amal.Client);
+        Assert.AreEqual((false, (string?)null), (shown.AsksOpen, shown.WhishNumber));
+        Assert.AreEqual(
+            (space.MaxOfferId, (bool?)true),
+            (shown.Plans.Single(plan => plan.Tier == HouseTier.Max).OfferId, shown.Plans.Single(plan => plan.Tier == HouseTier.Max).PlaceOpen));
+        Assert.AreEqual(HouseTier.ProPlus, shown.Plans[0].Tier, "Pro+ before Max.");
+        Assert.AreEqual("house_plan_asks_closed", (await A7ConflictAsync(await N9c1AskAsync(amal.Client, space.MaxOfferId))).Code);
+        Assert.AreEqual(0L, await N9c1AsksOfAsync(amal.ProfileId));
+        await N9a1SettingAsync(house.Admin, N9c1WhishSetting, N9c1HouseWhish);
+
+        // Open with two places: Max is listed beside Pro+ with a place open, and the ask is stored with its place open.
         var open = await N9c1OwnAsync(amal.Client);
         Assert.HasCount(2, open.Plans);
         var max = open.Plans.Single(plan => plan.Tier == HouseTier.Max);

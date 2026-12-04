@@ -9,8 +9,9 @@ namespace TB.Gym.Modules.Subscriptions;
 public interface IHousePlanAskService
 {
     /// <summary>
-    /// The signed-in trainee's plans page: the plans they may ask for while asks are open, the house's Whish number
-    /// and every ask of theirs; null when they are not a current self-directed trainee of the house in scope.
+    /// The signed-in trainee's plans page: the plans on sale they may ask for (read while asks are closed too), the
+    /// house's Whish number while asks are open, and every ask of theirs; null when they are not a current
+    /// self-directed trainee of the house in scope.
     /// </summary>
     Task<HousePlansView?> GetOwnAsync(CancellationToken cancellationToken);
 
@@ -74,7 +75,8 @@ public sealed record CloseHousePlanAskRequest(string? Reason);
 /// <param name="WhishNumber">The number to send the money to; null while asks are closed.</param>
 /// <param name="Plans">
 /// The plans on sale that may be asked for: Pro+, and Max while its places are open (SUB-021), Pro+ first, then by
-/// name, length and price; none while asks are closed.
+/// name, length and price. While the house's Whish number is empty they are still listed, with asks closed and no
+/// number (trainee plan CX16a); none while the house has blocked the trainee.
 /// </param>
 /// <param name="Asks">Every ask of the trainee's, newest first.</param>
 /// <param name="Contact">

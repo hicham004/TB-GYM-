@@ -218,13 +218,18 @@ internal sealed partial class TrainingApplicationService
             today,
             shown.SelectMany(item => LiftsNeedingMax(versions[item.TemplateId])).Distinct().ToArray(),
             cancellationToken);
+        var kinds = await EquipmentKindsAsync(shown.Select(item => versions[item.TemplateId]), cancellationToken);
+        var needsMax = NeedsMaxFirstBlock(shown, versions);
 
+        // TRN-034 (trainee plan CX16a): the programs that need no max first, a run taken whole by its first block on
+        // the list, then the rest; inside each part runs by name and block, then the programs in no run by name, ties
+        // by id. Until a listing has an order of its own (CX19).
         var programs = shown
             .Select(listing =>
             {
                 var version = versions[listing.TemplateId];
                 var verdict = Evaluate(listing, version, null, access.IsAllowed, pass, facts, today);
-                return new HouseProgramView(
+                return (NeedsMax: needsMax[listing.Id], View: new HouseProgramView(
                     listing.Id,
                     listing.TemplateId,
                     version.Id,
@@ -237,17 +242,20 @@ internal sealed partial class TrainingApplicationService
                     verdict.Unit,
                     SampleWeek(version),
                     verdict.Maxes,
+                    EquipmentOf(version, kinds),
                     verdict.Code is null,
                     verdict.Code,
                     verdict.OpensOn,
                     verdict.LastStartDay,
-                    facts.Starts.Count(start => start.ListingId == listing.Id));
+                    facts.Starts.Count(start => start.ListingId == listing.Id)));
             })
-            .OrderBy(item => item.RunName is null ? 1 : 0)
-            .ThenBy(item => item.RunName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.RunPosition)
-            .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.ListingId)
+            .OrderBy(item => item.NeedsMax ? 1 : 0)
+            .ThenBy(item => item.View.RunName is null ? 1 : 0)
+            .ThenBy(item => item.View.RunName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.View.RunPosition)
+            .ThenBy(item => item.View.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.View.ListingId)
+            .Select(item => item.View)
             .ToArray();
         var running = facts.Holding.Length > 0 ? facts.Holding[0] : null;
         return new HouseProgramsView(
@@ -912,6 +920,68 @@ internal sealed partial class TrainingApplicationService
 
     private static IEnumerable<Guid> LiftsNeedingMax(ProgramTemplateVersion version) =>
         LiftsNeedingMaxWithNames(version).Select(item => item.ExerciseId);
+
+    /// <summary>
+    /// Whether each listed program falls in the part that needs a max (trainee plan CX16a): its own lifts decide, from
+    /// its sets rather than the maxes the read names, which a version mixing kg and lb leaves empty; a run's blocks
+    /// all go where its first block on the list goes, so a run is never split.
+    /// </summary>
+    private static Dictionary<Guid, bool> NeedsMaxFirstBlock(
+        IReadOnlyCollection<HouseProgramListing> shown,
+        Dictionary<Guid, ProgramTemplateVersion> versions)
+    {
+        var own = shown.ToDictionary(item => item.Id, item => LiftsNeedingMax(versions[item.TemplateId]).Any());
+        var runs = shown.Where(item => item.RunKey is not null)
+            .GroupBy(item => item.RunKey!, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => own[group.OrderBy(item => item.RunPosition).ThenBy(item => item.Id).First().Id],
+                StringComparer.Ordinal);
+        return shown.ToDictionary(item => item.Id, item => item.RunKey is { } run ? runs[run] : own[item.Id]);
+    }
+
+    /// <summary>
+    /// The library's kind of equipment, as it is now, for every exercise the shown versions prescribe (trainee plan
+    /// CX16a), in one query. The workspace's own library rows only: an archived exercise counts, a trainee's own
+    /// exercise is no program's. A library edit changes what the list says, never a started program (TRN-003).
+    /// </summary>
+    private async Task<Dictionary<Guid, HouseProgramEquipment>> EquipmentKindsAsync(
+        IEnumerable<ProgramTemplateVersion> versions,
+        CancellationToken cancellationToken)
+    {
+        var exerciseIds = versions.SelectMany(PrescribedExerciseIds).Distinct().ToArray();
+        if (exerciseIds.Length == 0)
+        {
+            return [];
+        }
+
+        var rows = await dbContext.Exercises.AsNoTracking()
+            .Where(item => exerciseIds.Contains(item.Id))
+            .Select(item => new { item.Id, item.Equipment })
+            .ToListAsync(cancellationToken);
+        // By name: a library kind with no twin here fails loudly (the domain tests pin the two lists as one).
+        return rows.ToDictionary(item => item.Id, item => Enum.Parse<HouseProgramEquipment>(item.Equipment.ToString()));
+    }
+
+    /// <summary>
+    /// What a program needs: each kind of equipment its prescribed exercises use, in every week (shown or not), never
+    /// the swaps it allows; each kind once, in the library's order. An id the library no longer holds adds nothing.
+    /// </summary>
+    private static HouseProgramEquipment[] EquipmentOf(
+        ProgramTemplateVersion version,
+        Dictionary<Guid, HouseProgramEquipment> kinds) =>
+        [.. PrescribedExerciseIds(version)
+            .Distinct()
+            .Where(kinds.ContainsKey)
+            .Select(id => kinds[id])
+            .Distinct()
+            .Order()];
+
+    private static IEnumerable<Guid> PrescribedExerciseIds(ProgramTemplateVersion version) =>
+        version.Weeks
+            .SelectMany(week => week.Sessions)
+            .SelectMany(session => session.Exercises)
+            .Select(exercise => exercise.ExerciseId);
 
     /// <summary>The lifts whose sets work their weight out from a max (STR-002), in the order the program first meets them.</summary>
     private static IEnumerable<(Guid ExerciseId, string Name)> LiftsNeedingMaxWithNames(ProgramTemplateVersion version) =>

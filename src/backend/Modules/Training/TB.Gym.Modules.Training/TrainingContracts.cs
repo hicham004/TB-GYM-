@@ -451,7 +451,9 @@ public sealed record HouseProgramRunningView(
 /// One program on the house's list. <c>Refusal</c> is the code Start would answer today (null when it can start),
 /// <c>OpensOn</c> the day a block before it or a running program frees it, <c>LastStartDay</c> the last day it can
 /// start inside the pass that grants today. <c>Maxes</c> lists each lift that works its weight out from a max, with
-/// the max it would start from in the program's unit, or none yet.
+/// the max it would start from in the program's unit, or none yet. <c>Equipment</c> names each kind of equipment the
+/// exercises it prescribes use, in any week, never a swap: each kind once, in the library's order, as the library says
+/// now (trainee plan CX16a).
 /// </summary>
 public sealed record HouseProgramView(
     Guid ListingId,
@@ -466,11 +468,31 @@ public sealed record HouseProgramView(
     TrainingLoadUnit LoadUnit,
     IReadOnlyList<HouseProgramSampleSessionView> SampleWeek,
     IReadOnlyList<HouseProgramMaxView> Maxes,
+    IReadOnlyList<HouseProgramEquipment> Equipment,
     bool CanStart,
     string? Refusal,
     DateOnly? OpensOn,
     DateOnly? LastStartDay,
     int TimesStarted);
+
+/// <summary>
+/// A kind of equipment a house program needs (TRN-034, trainee plan CX16a). Training references no other module, so
+/// these are the exercise library's ten kinds under the same names and numbers, the numbers giving the library's
+/// order; Infrastructure maps the library's kind to this one by name.
+/// </summary>
+public enum HouseProgramEquipment
+{
+    None = 1,
+    Barbell = 2,
+    Dumbbell = 3,
+    Kettlebell = 4,
+    Machine = 5,
+    Cable = 6,
+    Band = 7,
+    Bodyweight = 8,
+    SpecialtyBar = 9,
+    Other = 10,
+}
 
 public sealed record HouseProgramSampleSessionView(
     string Name,

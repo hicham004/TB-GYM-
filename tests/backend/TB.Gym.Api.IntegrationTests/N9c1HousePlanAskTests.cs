@@ -112,10 +112,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         await N9c1PlanOffSaleAsync(house.Owner, retired);
         var free = (await N9b1FTieredPlansAsync(house.TenantId)).Single(item => item.Tier == HouseTier.Free).Options.Single();
 
-        // Empty, as the house starts: asks are closed, the read names no number and no plan, and an ask is refused.
+        // Empty, as the house starts: asks are closed and the read names no number, and an ask is refused; the plans on
+        // sale are still read (trainee plan CX16a, the coachless plan's default 5), checked against the open read below.
         var closed = await N9c1OwnAsync(trainee.Client);
         Assert.AreEqual((today, false, (string?)null), (closed.Today, closed.AsksOpen, closed.WhishNumber));
-        Assert.IsEmpty(closed.Plans);
         Assert.IsEmpty(closed.Asks);
         var shut = await A7ConflictAsync(await N9c1AskAsync(trainee.Client, space.OfferId));
         Assert.AreEqual("house_plan_asks_closed", shut.Code);
@@ -148,6 +148,10 @@ public sealed partial class Phase3TrainingWorkflowTests
             (eight.ProductId, eight.Tier, eight.Name, eight.OptionLabel, eight.PriceAmount, eight.PriceCurrency, eight.DurationCount, eight.DurationUnit));
         CollectionAssert.AreEqual(N9c1TrainingOnly, open.Plans[0].Features.ToArray());
         CollectionAssert.AreEqual(N9c1TrainingOnly, eight.Features.ToArray());
+        CollectionAssert.AreEqual(
+            open.Plans.Select(CX16aPlanFacts).ToArray(),
+            closed.Plans.Select(CX16aPlanFacts).ToArray(),
+            "While asks were closed the read listed the same two options, in the same order and fields.");
 
         // Asked for anyway, each of the others is not on sale, and nothing is kept.
         foreach (var (offerId, what) in new[]
@@ -169,15 +173,15 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         Assert.AreEqual(0L, await N9c1AsksOfAsync(trainee.ProfileId));
 
-        // Asked while open, then the number emptied: closed again for a new ask, the ask still read, and its money may
-        // still be said sent.
+        // Asked while open, then the number emptied: closed again for a new ask, the plans on sale and the ask still read,
+        // and its money may still be said sent.
         var ask = await N9c1AskedAsync(trainee.Client, space.OfferId);
         Assert.AreEqual(
             new N9a1Setting(N9c1WhishSetting, null, 2),
             await N9a1SettingAsync(house.Admin, N9c1WhishSetting, "   "));
         var again = await N9c1OwnAsync(trainee.Client);
         Assert.AreEqual((false, (string?)null), (again.AsksOpen, again.WhishNumber));
-        Assert.IsEmpty(again.Plans);
+        CollectionAssert.AreEqual(open.Plans.Select(CX16aPlanFacts).ToArray(), again.Plans.Select(CX16aPlanFacts).ToArray());
         Assert.AreEqual(ask, again.Asks.Single());
         Assert.AreEqual("house_plan_asks_closed", (await A7ConflictAsync(await N9c1AskAsync(trainee.Client, eight.OfferId))).Code);
         var sent = await N9c1SayMoneySentAsync(trainee.Client, ask.Id);
@@ -973,6 +977,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         SetTenant(karim, house.TenantId);
         await AssertStatusAsync(await karim.GetAsync(N9c1PlansUrl), HttpStatusCode.Forbidden);
         await AssertStatusAsync(await N9c1AskAsync(karim, space.OfferId), HttpStatusCode.Forbidden);
+        // Nobody signed in, naming the house: refused before anything is read.
+        using var anonymous = CreateClient();
+        SetTenant(anonymous, house.TenantId);
+        await AssertStatusAsync(await anonymous.GetAsync(N9c1PlansUrl), HttpStatusCode.Unauthorized);
 
         // The trainee naming the coaching space's plan: not one of the house's.
         Assert.AreEqual("house_plan_not_on_sale", (await A7ConflictAsync(await N9c1AskAsync(talia.Client, outside.Offers[0].Id))).Code);
@@ -1108,6 +1116,16 @@ public sealed partial class Phase3TrainingWorkflowTests
         {
             Assert.AreEqual("client_blocked", (await A7ConflictAsync(await N9c1AskAsync(talia.Client, offerId))).Code);
         }
+
+        // With the house's Whish number emptied as well (trainee plan CX16a): still no plan read, and the block is the
+        // refusal named.
+        await N9a1SettingAsync(house.Admin, N9c1WhishSetting, "");
+        var pausedAndClosed = await N9c1OwnAsync(talia.Client);
+        Assert.AreEqual((false, (string?)null), (pausedAndClosed.AsksOpen, pausedAndClosed.WhishNumber));
+        Assert.IsEmpty(pausedAndClosed.Plans);
+        Assert.AreEqual(ask, pausedAndClosed.Asks.Single());
+        Assert.AreEqual("client_blocked", (await A7ConflictAsync(await N9c1AskAsync(talia.Client, eight.Id))).Code);
+        await N9a1SettingAsync(house.Admin, N9c1WhishSetting, N9c1HouseWhish);
 
         Assert.AreEqual(1L, await N9c1AsksOfAsync(talia.ProfileId));
 
@@ -1375,6 +1393,11 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         return new N9c1Space(house, plan);
     }
+
+    /// <summary>A plan on sale as the trainee reads it, every field in one line (its features a list, so not the record).</summary>
+    private static string CX16aPlanFacts(HousePlanOfferView plan) =>
+        $"{plan.OfferId} {plan.ProductId} {plan.Tier} {plan.Name} {plan.Description} {plan.OptionLabel} {plan.PriceAmount} " +
+        $"{plan.PriceCurrency} {plan.DurationCount} {plan.DurationUnit} {plan.PlaceOpen} {string.Join('/', plan.Features)}";
 
     private static string N9c1StaffUrl(Guid clientProfileId) =>
         $"/api/commercial/clients/{clientProfileId}/house-plan-asks";

@@ -17,7 +17,8 @@ namespace TB.Gym.Infrastructure.Application;
 /// records its receipt, the exact price only, in one transaction under the staff's idempotency key. Every write of one
 /// trainee's asks takes the trainee's record's row lock first, so two taps, two staff or a tap and a booking are told
 /// apart one after the other; a Max booking or "I've paid" then takes the house's Max lock, so two of them never both
-/// count the last place as theirs. Asks are closed while the house's Whish number is empty (switched off, 12 Nov 2026).
+/// count the last place as theirs. Asks are closed while the house's Whish number is empty (switched off, 12 Nov 2026),
+/// though the plans on sale are still read (trainee plan CX16a).
 /// A booking and a closing tell the trainee in TB Gym's words, in the same transaction (trainee plan CX02a).
 /// </summary>
 internal sealed class HousePlanAskService(
@@ -72,7 +73,9 @@ internal sealed class HousePlanAskService(
 
         var settings = await HouseReader.SettingsAsync(dbContext, tenantContext.TenantId, cancellationToken);
         var open = settings.WhishNumber is not null && !trainee.IsCoachBlocked;
-        var plans = open ? await AskablePlansAsync(settings, cancellationToken) : [];
+        // The plans on sale are read while asks are closed too, with no number to pay (trainee plan CX16a, the coachless
+        // plan's default 5); a blocked trainee reads none.
+        var plans = trainee.IsCoachBlocked ? [] : await AskablePlansAsync(settings, cancellationToken);
         MaxPlaces? places = null;
         if (plans.Any(plan => plan.Tier == HouseTier.Max))
         {

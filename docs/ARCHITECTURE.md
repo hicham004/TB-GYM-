@@ -511,7 +511,8 @@ the staff's entry for a published program; `HouseProgramStart`, append-only, a t
 the staff, `/api/training/me/house-programs` for the trainee). Start runs in `TrainingApplicationService` under the
 trainee's profile row lock and makes the program through the same snapshot step as Assign program; the Pro+ pass and
 the gate on a program's sessions read the commercial records through `HouseProgramPlans` in Infrastructure, so
-Training references no other module. A trainee's own max (STR-021) is the Strength module's route
+Training references no other module; the equipment a program needs (trainee plan CX16a) is read there from the library's
+`Exercises` and mapped by name to Training's own `HouseProgramEquipment`. A trainee's own max (STR-021) is the Strength module's route
 (`/api/strength/me/maxes`), composed the same way.
 
 Closing an account (CLI-027, notes plan N9e) is Identity's route, record (`identity."AccountClosures"`) and port

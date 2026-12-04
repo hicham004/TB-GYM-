@@ -155,10 +155,11 @@ public sealed partial class Phase3TrainingWorkflowTests
                 HttpStatusCode.BadRequest));
         CollectionAssert.AreEqual(new[] { changed, plain }, await N9c3AListingsAsync(owner));
 
-        // A trainee reads both offered programs; withdrawn, one leaves their list and stays on the staff's, last.
+        // A trainee reads both offered programs, the one that needs no max first (trainee plan CX16a); withdrawn, one
+        // leaves their list and stays on the staff's, last.
         using var trainee = await N9a1TraineeAsync(house.TenantId, "n9c3a-offer-talia@example.test", "Talia", "Wexford");
         CollectionAssert.AreEqual(
-            new[] { changed.ListingId, plain.ListingId },
+            new[] { plain.ListingId, changed.ListingId },
             (await N9c3AReadAsync(trainee.Client)).Programs.Select(item => item.ListingId).ToArray());
         await AssertStatusAsync(await N9c3AWithdrawAsync(owner, third.TemplateId, 0), HttpStatusCode.NotFound);
         var withdrawn = await N9c3AWithdrawnAsync(owner, baseOne.TemplateId, changed.Version);
@@ -253,9 +254,12 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(today, read.Today);
         Assert.IsNull(read.Pass, "Free is no pass.");
         Assert.IsNull(read.Running);
-        CollectionAssert.AreEqual(new[] { baseListing.ListingId, plainListing.ListingId }, read.Programs.Select(item => item.ListingId).ToArray(), "A run first.");
+        CollectionAssert.AreEqual(
+            new[] { plainListing.ListingId, baseListing.ListingId },
+            read.Programs.Select(item => item.ListingId).ToArray(),
+            "The program that needs no max first, though the other is a run's (trainee plan CX16a).");
 
-        var program = read.Programs[0];
+        var program = read.Programs[1];
         Assert.AreEqual(
             (baseOne.TemplateId, baseOne.Id, "N9c3 Base One", (string?)"N9c3 Base One: squat by your max, rows by weight", "Lifters with a year of squatting", (string?)"Base", (int?)1),
             (program.TemplateId, program.TemplateVersionId, program.Name, program.Description, program.Suits, program.RunName, program.RunPosition));
@@ -275,8 +279,12 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(
             new HouseProgramMaxView(house.SquatId, N9c3ASquat, TrainingLoadUnit.Kilogram, null, null, null),
             program.Maxes.Single());
-        var plain = read.Programs[1];
+        var plain = read.Programs[0];
         Assert.IsEmpty(plain.Maxes);
+
+        // What each needs (trainee plan CX16a): the squat and the row are both barbell lifts, named once.
+        CollectionAssert.AreEqual(new[] { HouseProgramEquipment.Barbell }, program.Equipment.ToArray());
+        CollectionAssert.AreEqual(new[] { HouseProgramEquipment.Barbell }, plain.Equipment.ToArray());
         Assert.AreEqual(
             ((string?)null, (string?)null, 1, false, (string?)"house_program_needs_pass"),
             (plain.RunName, plain.Description, plain.Weeks, plain.CanStart, plain.Refusal));
@@ -305,6 +313,123 @@ public sealed partial class Phase3TrainingWorkflowTests
 
         Assert.AreEqual(0L, await N9c3AProgramsOfAsync(trainee.ProfileId));
         Assert.AreEqual(0L, await N9c3AStartsOfAsync(trainee.ProfileId));
+    }
+
+    // ---------- 3b. the order and what a program needs (trainee plan CX16a) ----------
+
+    [TestMethod]
+    public async Task CX16aTheProgramsThatNeedNoMaxComeFirstEachRunWholeByItsFirstBlockOnTheList()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx16a-order");
+        var owner = house.Owner;
+        async Task<(TemplateVersion Version, HouseProgramListingView Listing)> OfferedAsync(
+            object content,
+            string? runName = null,
+            int? runPosition = null)
+        {
+            var version = await PublishProgramAsync(owner, content);
+            return (version, await N9c3AOfferedAsync(owner, version.TemplateId, "Anyone", runName, runPosition));
+        }
+
+        // A run whose first block needs a max, one whose first block needs none (its second does, its name typed in
+        // another case), programs in no run either way, and two of one name.
+        var baseOne = await OfferedAsync(N9c3AProgram("CX16a Base One", 1, house.SquatId, house.RowId), "Base", 1);
+        var baseTwo = await OfferedAsync(N9c3ADirectProgram("CX16a Base Two", 1, house.RowId), "Base", 2);
+        var peakOne = await OfferedAsync(N9c3ADirectProgram("CX16a Peak One", 1, house.RowId), "Peak", 1);
+        var peakTwo = await OfferedAsync(N9c3AProgram("CX16a Peak Two", 1, house.SquatId, house.RowId), "PEAK", 2);
+        var starter = await OfferedAsync(N9c3ADirectProgram("CX16a Starter", 1, house.RowId));
+        var heavy = await OfferedAsync(N9c3AProgram("CX16a Heavy", 1, house.SquatId, house.RowId));
+        var twinOne = await OfferedAsync(N9c3ADirectProgram("CX16a Twin", 1, house.RowId));
+        var twinTwo = await OfferedAsync(N9c3ADirectProgram("CX16a Twin", 1, house.RowId));
+        // The heavy program's newest version mixes kg and lb: the read names no max for it (it cannot be started), yet
+        // its sets still need one, so it stays with the programs that do.
+        await PublishProgramAsync(
+            owner,
+            N9c3AProgram("CX16a Heavy", 1, house.SquatId, house.RowId, rowUnit: "Pound"),
+            heavy.Version,
+            1);
+        var twins = new[] { twinOne.Listing.ListingId, twinTwo.Listing.ListingId }.Order().ToArray();
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx16a-order-talia@example.test", "Talia", "Wexford");
+
+        // No max first: the run Peak whole by its first block, then the programs in no run by name, ties by id; then the
+        // run Base, whose first block needs one, then the rest.
+        var read = await N9c3AReadAsync(trainee.Client);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                peakOne.Listing.ListingId, peakTwo.Listing.ListingId, starter.Listing.ListingId, twins[0], twins[1],
+                baseOne.Listing.ListingId, baseTwo.Listing.ListingId, heavy.Listing.ListingId,
+            },
+            read.Programs.Select(item => item.ListingId).ToArray());
+        var heavyRead = read.Programs.Single(item => item.ListingId == heavy.Listing.ListingId);
+        Assert.IsEmpty(heavyRead.Maxes, "A version mixing kg and lb names no max.");
+        Assert.HasCount(1, read.Programs.Single(item => item.ListingId == peakTwo.Listing.ListingId).Maxes, "Peak's second block needs a max.");
+
+        // Base's first block withdrawn: its second, which needs none, now leads the run, and the run moves up whole.
+        await N9c3AWithdrawnAsync(owner, baseOne.Version.TemplateId, baseOne.Listing.Version);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                baseTwo.Listing.ListingId, peakOne.Listing.ListingId, peakTwo.Listing.ListingId, starter.Listing.ListingId,
+                twins[0], twins[1], heavy.Listing.ListingId,
+            },
+            (await N9c3AReadAsync(trainee.Client)).Programs.Select(item => item.ListingId).ToArray());
+    }
+
+    [TestMethod]
+    public async Task CX16aAProgramNamesTheEquipmentItsExercisesUseInEveryWeekOnceEachInTheLibrarysOrder()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9c3AOpenAsync("cx16a-kit");
+        var owner = house.Owner;
+        var cable = await CX16aExerciseAsync(owner, "CX16a Cable Pulldown", "Cable");
+        var band = await CX16aExerciseAsync(owner, "CX16a Band Pull-apart", "Band");
+        var dumbbell = await CX16aExerciseAsync(owner, "CX16a Dumbbell Press", "Dumbbell");
+        var kettlebell = await CX16aExerciseAsync(owner, "CX16a Kettlebell Swing", "Kettlebell");
+
+        // Week 1 a cable lift that allows a band swap, week 2 a dumbbell lift and the two barbell lifts, and week 3,
+        // unshared, a kettlebell lift met nowhere else.
+        var first = await PublishProgramAsync(
+            owner,
+            CX16aProgram(
+                "CX16a Kit",
+                [(cable.Id, band.Id)],
+                [(dumbbell.Id, null), (house.SquatId, null), (house.RowId, null)],
+                [(kettlebell.Id, null)]));
+        var listing = await N9c3AOfferedAsync(owner, first.TemplateId, "Anyone with a full gym");
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx16a-kit-talia@example.test", "Talia", "Wexford");
+
+        // Each kind once, in the library's order, never the band the swap allows; the kettlebell of the unshared third
+        // week counts, though week 1's sample does not show it.
+        var expected = new[]
+        {
+            HouseProgramEquipment.Barbell, HouseProgramEquipment.Dumbbell, HouseProgramEquipment.Kettlebell, HouseProgramEquipment.Cable,
+        };
+        var program = (await N9c3AReadAsync(trainee.Client)).Programs.Single();
+        CollectionAssert.AreEqual(expected, program.Equipment.ToArray());
+        Assert.AreEqual(cable.Id, program.SampleWeek.Single().Exercises.Single().ExerciseId);
+        using (var raw = JsonDocument.Parse(await (await trainee.Client.GetAsync(N9c3AReadUrl)).Content.ReadAsStringAsync()))
+        {
+            Assert.AreEqual(
+                """["Barbell","Dumbbell","Kettlebell","Cable"]""",
+                raw.RootElement.GetProperty("programs")[0].GetProperty("equipment").GetRawText(),
+                "Named, as the API writes every kind.");
+        }
+
+        // The dumbbell lift archived in the library: the program still holds it, so it still counts.
+        await N9c3AArchiveAsync(owner, dumbbell);
+        CollectionAssert.AreEqual(expected, (await N9c3AReadAsync(trainee.Client)).Programs.Single().Equipment.ToArray());
+
+        // A newer version without the kettlebell week: only the version offered now counts.
+        await PublishProgramAsync(
+            owner,
+            CX16aProgram("CX16a Kit", [(cable.Id, band.Id)], [(house.RowId, null)], []),
+            first,
+            1);
+        var newer = (await N9c3AReadAsync(trainee.Client)).Programs.Single();
+        Assert.AreEqual(listing.ListingId, newer.ListingId);
+        CollectionAssert.AreEqual(new[] { HouseProgramEquipment.Barbell, HouseProgramEquipment.Cable }, newer.Equipment.ToArray());
     }
 
     // ---------- 4. the house's own trainee alone ----------
@@ -1442,6 +1567,60 @@ public sealed partial class Phase3TrainingWorkflowTests
             coachNotes = (string?)null,
             manualLoadOverride = (decimal?)null,
         };
+
+    /// <summary>An exercise of the house's library with the given equipment (trainee plan CX16a), active.</summary>
+    private static async Task<Exercise> CX16aExerciseAsync(HttpClient staff, string name, string equipment)
+    {
+        await RefreshCsrfAsync(staff);
+        var response = await staff.PostAsJsonAsync("/api/exercises/", new
+        {
+            name,
+            instructions = "Use controlled technique.",
+            equipment,
+            movementPattern = "VerticalPull",
+            classification = "Strength",
+            muscles = new[] { new { muscle = "Back", role = "Primary" } },
+            tags = ExerciseTags,
+            alternatives = Array.Empty<object>(),
+            mediaAssetIds = Array.Empty<Guid>(),
+        });
+        await AssertStatusAsync(response, HttpStatusCode.OK);
+        return await RequiredJsonAsync<Exercise>(response);
+    }
+
+    /// <summary>
+    /// A program of three weeks (the third unshared), one session a week of the given lifts at a typed 20 kg, each lift
+    /// with the swap it allows, if any (trainee plan CX16a). A week with no lift is left out.
+    /// </summary>
+    private static object CX16aProgram(string name, params (Guid ExerciseId, Guid? Swap)[][] weeks) => new
+    {
+        name,
+        description = (string?)null,
+        weeks = weeks.Select((lifts, index) => (lifts, index)).Where(week => week.lifts.Length > 0).Select(week => new
+        {
+            label = $"Week {week.index + 1}",
+            isPublished = week.index < 2,
+            sessions = new[]
+            {
+                new
+                {
+                    name = $"Day {week.index + 1}",
+                    dayOffset = 0,
+                    coachNotes = (string?)null,
+                    exercises = week.lifts.Select((lift, position) => new
+                    {
+                        exerciseId = lift.ExerciseId,
+                        position = position + 1,
+                        isMainLift = false,
+                        modificationPolicy = "CoachApprovedSwap",
+                        coachNotes = (string?)null,
+                        approvedAlternativeExerciseIds = lift.Swap is { } swap ? new[] { swap } : Array.Empty<Guid>(),
+                        sets = new[] { N9c3ASet(1, "Direct", 8, 10, direct: 20m) },
+                    }).ToArray(),
+                },
+            },
+        }).ToArray(),
+    };
 
     private sealed record N9c3AHouse(N9c1Space Space, Guid SquatId, Guid RowId) : IDisposable
     {
