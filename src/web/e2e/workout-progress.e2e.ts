@@ -333,6 +333,12 @@ for (const width of [390, 1440]) {
     await page.goto('/progress/dashboard');
     await expect(page.getByRole('heading', { name: 'Your weight trend' })).toBeVisible();
     await expect(page.getByText('Back squat')).toBeVisible();
+    // The person counts their weigh-ins, and each weight reads one decimal (CX45b2).
+    await expect(page.locator('.context').filter({ hasText: 'Last weighed' })).toHaveText(
+      'Last weighed 28 Sep · 2 weigh-ins in this period',
+    );
+    await expect(page.locator('.readings .reading-value')).toHaveText(['82.4 kg', '81.5 kg']);
+    await expect(page.locator('.readings .change')).toHaveText('−0.9 kg');
     // Records by strength (T12b): each lift once, its PR with the estimate the server sent, then its
     // heaviest weight; the ⓘ beside the heading says what a record is.
     const records = page.locator('.record-list');

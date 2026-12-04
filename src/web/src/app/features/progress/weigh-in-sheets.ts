@@ -472,7 +472,7 @@ export class MoveWeighIn extends EntrySheet {
   template: `
     <div class="body">
       <p class="about">
-        <strong>{{ row().value }}</strong
+        <strong>{{ typed() }}</strong
         >&ngsp;
         <span class="muted">{{ dayLine() }}</span>
       </p>
@@ -565,6 +565,14 @@ export class WeighInChanges extends EntrySheet implements OnInit {
     () =>
       `${dayWords(this.row().date, this.today(), this.audience().locale)} · ${this.row().addedBy}`,
   );
+  /**
+   * The weight as it was typed ("80.25 kg"), as the earlier values below are: this sheet says which number was first
+   * entered, and a row's own value is rounded to one decimal and in the page's unit (CX45b2).
+   */
+  protected readonly typed = computed(() => {
+    const observation = this.row().observation;
+    return `${quantity(observation.enteredValue, this.audience().locale)} ${massWord(observation.enteredUnit)}`;
+  });
 
   /** Read once the inputs are set: the entry to read is one of them. */
   ngOnInit(): void {

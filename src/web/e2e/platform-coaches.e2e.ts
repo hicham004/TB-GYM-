@@ -405,10 +405,10 @@ for (const width of [390, 1440]) {
       const add = sheetOf(page, 'Add a line');
       await expect(page.getByRole('dialog')).toHaveCount(2);
       await expect(add.locator('.about')).toHaveText('Karim Haddad · Atlas Performance');
-      await expect(add.getByRole('button', { name: /Shown on/ })).toContainText('Oct 9, 2026');
+      await expect(add.getByRole('button', { name: /Shown on/ })).toContainText('Fri 9 Oct');
       await add.getByLabel('What they showed').fill('BSc Sport Science, AUB');
       await chooseDay(add, 'Shown on', '2026-10-05');
-      await expect(add.getByRole('button', { name: /Shown on/ })).toContainText('Oct 5, 2026');
+      await expect(add.getByRole('button', { name: /Shown on/ })).toContainText('Mon 5 Oct');
       await expectNoHorizontalOverflow(page);
       await axe(page);
       await page.screenshot({ path: `test-results/n4a-add-${width}${mode}.png` });
@@ -622,7 +622,7 @@ test('the add sheet worked by keyboard alone, on the space’s day', async ({ pa
   await page.keyboard.press('ArrowLeft');
   await expect(add.locator('button.day[data-date="2026-10-07"]')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(shownOn).toContainText('Oct 7, 2026');
+  await expect(shownOn).toContainText('Wed 7 Oct');
   await expect(shownOn).toBeFocused();
 
   // Back to the words, and Enter sends the form.

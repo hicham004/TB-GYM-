@@ -516,6 +516,24 @@ describe('Changes to a weight', () => {
     expect(host.querySelector('.changes')).toBeNull();
   });
 
+  it('names the weight as it was typed, not as the row rounds it (CX45b2)', async () => {
+    const typed = weighInRows(
+      progressView([
+        observation({ measurementDate: '2026-10-09', valueKilograms: 80.25, enteredValue: 80.25 }),
+      ]),
+      client,
+    )[0];
+    expect(typed.value).toBe('80.3 kg');
+    const { host } = await render(
+      WeighInChanges,
+      { row: typed },
+      { weightHistory: vi.fn(() => of(weightHistory({ previousValues: [] }))) },
+    );
+
+    expect(textOf(host.querySelector('.about strong'))).toBe('80.25 kg');
+    expect(textOf(host)).toContain('This is the number that was first entered.');
+  });
+
   it('carries a moved weigh-in’s trail: the move and the correction made before it (CLIENT-14)', async () => {
     const { host } = await render(
       WeighInChanges,

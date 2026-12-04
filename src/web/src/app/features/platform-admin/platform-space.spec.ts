@@ -511,7 +511,7 @@ describe('Platform billing: one coaching space', () => {
       await chooseDay(view.fixture, sheet, 'First day', '2026-11-01');
       press(sheet, '3 months');
       await settle(view.fixture);
-      expect(textOf(sheet)).toContain('Sun, Jan 31, 2027');
+      expect(textOf(sheet)).toContain('31 Jan 2027');
       press(sheet, 'Grant discount');
       await settle(view.fixture);
 

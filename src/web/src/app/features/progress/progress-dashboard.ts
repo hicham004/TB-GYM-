@@ -1,5 +1,5 @@
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
-import { DatePipe, DecimalPipe, formatNumber } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -56,7 +56,8 @@ import { PhotoCompare } from '../../ui/photo-compare';
 import { BeforeAfterButton } from '../share-cards/before-after-button';
 import { recordListExercises } from '../training/record-marks';
 import { EntrySheets } from './entry-sheets';
-import { weighInRows, type Audience } from './progress-entries.models';
+import { dayWords, weighInRows, type Audience } from './progress-entries.models';
+import { bodyweightShown } from '../../core/units/body-units';
 
 @Component({
   selector: 'app-progress-dashboard',
@@ -146,6 +147,14 @@ export class ProgressDashboardView {
     return view ? addDays(view.toExclusive, -1) : deviceToday();
   });
   protected readonly weights = computed(() => weighInRows(this.progress(), this.audience()));
+  /** "78.0": a body weight as every screen shows it, to one decimal (CX45b2); nothing for none. */
+  protected shown(value: number | null): string {
+    return value === null ? '' : bodyweightShown(value, this.locale);
+  }
+  /** "Wed 2 Dec", with the year for another year: a day as Your entries writes it. */
+  protected day(date: string): string {
+    return dayWords(date, this.today(), this.locale);
+  }
   /** The change beside the weight, in weekly means as "Since start" is (critique B16). */
   protected readonly weightChange = computed(() => {
     const view = this.dashboard();
@@ -432,16 +441,11 @@ export class ProgressDashboardView {
     this.drawn = true;
     this.stopDraw?.();
     const weight = this.entries()[0]?.displayValue ?? null;
-    // Values on the way keep the figure's own decimals, so the digits never grow past the end.
-    const decimals = weight === null ? 0 : Math.min(2, (String(weight).split('.')[1] ?? '').length);
+    // Values on the way keep the figure's one decimal, so the digits never grow past the end.
     const figure =
       weight === null
         ? null
-        : {
-            to: weight,
-            format: (value: number) =>
-              formatNumber(Number(value.toFixed(decimals)), this.locale, '1.0-2'),
-          };
+        : { to: weight, format: (value: number) => bodyweightShown(value, this.locale) };
     afterNextRender(
       () => {
         this.stopDraw = first

@@ -291,6 +291,8 @@ describe('Your entries', () => {
       expect(weighIns).toHaveBeenLastCalledWith(null, 'Kilogram', '2024-10-09', '2025-10-10');
       expect(all(host, '[data-weighin]')).toHaveLength(5);
       expect(textOf(all(host, '[data-weighin] time').at(-1))).toBe('Sat 1 Feb 2025');
+      // A body weight is shown to one decimal (CX45b2), the 84 kg typed as "84.0 kg".
+      expect(textOf(all(host, '[data-weighin] .value').at(-1))).toBe('84.0 kg');
       expect(host.querySelector('[data-earlier-weight]')).toBeNull();
     });
 

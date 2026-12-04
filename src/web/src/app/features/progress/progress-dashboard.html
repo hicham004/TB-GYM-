@@ -103,7 +103,7 @@
           <!-- The number in its own span: it counts up on the first draw (W13) through that span's
                one text node, with the unit left alone. -->
           <strong
-            ><span data-figure>{{ entries()[0].displayValue | number: '1.0-2' }}</span>
+            ><span data-figure>{{ shown(entries()[0].displayValue) }}</span>
             <small>{{ view.displayUnit === 'Kilogram' ? 'kg' : 'lb' }}</small></strong
           >
           @if (range() !== 'all' && weightChange(); as change) {
@@ -117,10 +117,19 @@
             >
           }
         </div>
-        <p class="context" i18n>
-          Last weighed {{ entries()[0].date | date: 'd MMM' }} · {{ entries().length }} of
-          {{ progress()?.days?.length ?? view.windowDayCount }} days recorded
-        </p>
+        <!-- The person counts their weigh-ins; a coach reads how often the client weighs. -->
+        @if (coachMode()) {
+          <p class="context" i18n>
+            Last weighed {{ entries()[0].date | date: 'd MMM' }} · {{ entries().length }} of
+            {{ progress()?.days?.length ?? view.windowDayCount }} days recorded
+          </p>
+        } @else {
+          <p class="context" i18n>
+            Last weighed {{ entries()[0].date | date: 'd MMM' }} ·
+            {entries().length, plural, =1 {1 weigh-in} other {{{ entries().length }} weigh-ins}}
+            in this period
+          </p>
+        }
       } @else if (coachMode()) {
         <p class="empty" dir="auto" i18n>{{ who() }} has no weigh-ins in this period.</p>
       } @else if (view.reach; as reach) {
@@ -166,6 +175,7 @@
           [weeks]="chartWeeks()"
           [unit]="view.displayUnit === 'Kilogram' ? 'kg' : 'lb'"
           [audience]="coachMode() ? 'coach' : 'self'"
+          [today]="today()"
         />
       }
     </section>
@@ -472,9 +482,9 @@
             <ol>
               @for (entry of entries(); track entry.date) {
                 <li>
-                  <time>{{ entry.date | date: 'mediumDate' }}</time
+                  <time [attr.datetime]="entry.date">{{ day(entry.date) }}</time
                   ><strong
-                    >{{ entry.displayValue | number: '1.0-2' }}
+                    >{{ shown(entry.displayValue) }}
                     {{ view.displayUnit === 'Kilogram' ? 'kg' : 'lb' }}</strong
                   >
                 </li>

@@ -242,7 +242,7 @@ describe('ClientProfilePage', () => {
     expect(
       (host.querySelector('input[type="radio"][value="Pound"]') as HTMLInputElement).checked,
     ).toBe(true);
-    expect(textOf(host.querySelector('app-date-field'))).toContain('Oct 10, 2026');
+    expect(textOf(host.querySelector('app-date-field'))).toContain('Sat 10 Oct');
 
     fill(host, 'Weight', '154.5');
     await settle(fixture);

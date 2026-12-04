@@ -1,3 +1,5 @@
+import { formatNumber } from '@angular/common';
+
 /**
  * What the server accepts for a body weight, a height, a girth and a body fat, and how the units
  * convert (ProgressModule, ClientProfile). The screens check a typed number against the same limits in
@@ -27,6 +29,23 @@ export function lengthCentimeters(
   unit: 'Centimeter' | 'Centimetre' | 'Inch',
 ): number {
   return unit === 'Inch' ? value * CENTIMETERS_PER_INCH : value;
+}
+
+/**
+ * A body weight to the tenth a screen shows (PRG-001), half away from zero as the server rounds:
+ * 78.018 is 78.0 and 81.95 is 82.0. The tenth is read from the number's decimal digits, as
+ * `formatNumber` reads them, never from a float times ten (81.95 × 10 is 819.4999…).
+ */
+export function bodyweightTenths(value: number): number {
+  const size = Math.abs(value);
+  const shifted = Number(`${size}e1`);
+  const tenths = Math.round(Number.isFinite(shifted) ? shifted : size * 10);
+  return tenths === 0 ? 0 : (Math.sign(value) * tenths) / 10;
+}
+
+/** "78.0": a body weight as every screen shows it, to one decimal, in the reader's number format. */
+export function bodyweightShown(value: number, locale: string): string {
+  return formatNumber(bodyweightTenths(value), locale, '1.1-1');
 }
 
 /**

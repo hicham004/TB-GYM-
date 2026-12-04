@@ -1,30 +1,32 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { query, settle } from '../../testing/dom';
+import { query, settle, toggleFold } from '../../testing/dom';
 import { TrendChart, type TrendPoint, type TrendWeek } from './trend-chart';
 
 function day(date: string, value: number | null, estimate: number | null): TrendPoint {
   return { date, value, estimate };
 }
 
-async function render(
-  points: TrendPoint[],
-  options: { weeks?: TrendWeek[]; audience?: 'self' | 'coach' } = {},
-): Promise<HTMLElement> {
+interface ChartOptions {
+  weeks?: TrendWeek[];
+  audience?: 'self' | 'coach';
+  unit?: string;
+  today?: string;
+}
+
+async function render(points: TrendPoint[], options: ChartOptions = {}): Promise<HTMLElement> {
   return (await mount(points, options)).host;
 }
 
-async function mount(
-  points: TrendPoint[],
-  options: { weeks?: TrendWeek[]; audience?: 'self' | 'coach' } = {},
-): Promise<{ host: HTMLElement; flush: () => Promise<void> }> {
+async function mount(points: TrendPoint[], options: ChartOptions = {}) {
   const fixture = TestBed.createComponent(TrendChart);
   fixture.componentRef.setInput('points', points);
   fixture.componentRef.setInput('weeks', options.weeks ?? []);
-  fixture.componentRef.setInput('unit', 'kg');
+  fixture.componentRef.setInput('unit', options.unit ?? 'kg');
+  fixture.componentRef.setInput('today', options.today ?? '2026-10-10');
   if (options.audience) fixture.componentRef.setInput('audience', options.audience);
   await settle(fixture);
-  return { host: fixture.nativeElement as HTMLElement, flush: () => settle(fixture) };
+  return { fixture, host: fixture.nativeElement as HTMLElement, flush: () => settle(fixture) };
 }
 
 const read = (host: HTMLElement) => (host.textContent ?? '').replace(/\s+/g, ' ');
@@ -40,7 +42,7 @@ describe('TrendChart', () => {
 
     expect(host.querySelector('.plot')?.classList.contains('compact')).toBe(true);
     expect(texts(host, '.reading-date')).toEqual(['21 Sep', '28 Sep']);
-    expect(texts(host, '.reading-value')).toEqual(['82 kg', '81.5 kg']);
+    expect(texts(host, '.reading-value')).toEqual(['82.0 kg', '81.5 kg']);
     expect(host.querySelector('.change')?.textContent?.trim()).toBe('−0.5 kg');
     expect(host.querySelector('.hint')?.textContent?.trim()).toBe(
       'Log 1 more weigh-in to see your trend line.',
@@ -72,7 +74,50 @@ describe('TrendChart', () => {
   it('shows no sign beside an unchanged weight', async () => {
     const host = await render([day('2026-09-21', 82.3, null), day('2026-09-28', 82.3, null)]);
 
-    expect(host.querySelector('.change')?.textContent?.trim()).toBe('0 kg');
+    expect(host.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
+  });
+
+  it('shows each weight to one decimal and works the change out from the two weights shown', async () => {
+    // 172 lb read in kg is 78.018: "78.0 kg". The change from 77.96 ("78.0") is no change at all,
+    // and from 77.94 ("77.9") it is the 0.1 the two shown weights differ by.
+    const same = await render([day('2026-09-21', 77.96, null), day('2026-09-28', 78.018, null)]);
+    expect(texts(same, '.reading-value')).toEqual(['78.0 kg', '78.0 kg']);
+    expect(same.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
+
+    const up = await render([day('2026-09-21', 77.94, null), day('2026-09-28', 78.018, null)]);
+    expect(texts(up, '.reading-value')).toEqual(['77.9 kg', '78.0 kg']);
+    expect(up.querySelector('.change')?.textContent?.trim()).toBe('+0.1 kg');
+
+    // Half away from zero on the shown digits: 81.95 is 82.0, so 81.95 to 82.04 is no change.
+    const half = await render([day('2026-09-21', 81.95, null), day('2026-09-28', 82.04, null)]);
+    expect(texts(half, '.reading-value')).toEqual(['82.0 kg', '82.0 kg']);
+    expect(half.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
+
+    const down = await render([day('2026-09-21', 82.3, null), day('2026-09-28', 81.9, null)]);
+    expect(down.querySelector('.change')?.textContent?.trim()).toBe('−0.4 kg');
+  });
+
+  it('lists Chart values with each day as the app writes it and each weight to one decimal', async () => {
+    const { fixture, host } = await mount(
+      [
+        day('2025-12-30', 78.018, 78.018),
+        day('2025-12-31', null, null),
+        day('2026-01-02', null, 77.95),
+        day('2026-01-05', 172, 171.954),
+      ],
+      { today: '2026-01-05' },
+    );
+    await toggleFold(fixture, host, 'Chart values');
+
+    const rows = Array.from(host.querySelectorAll('.values tbody tr')).map((row) =>
+      Array.from(row.children).map((cell) => cell.textContent?.trim()),
+    );
+    // A day with neither a weigh-in nor an estimate is left out; another year keeps its year.
+    expect(rows).toEqual([
+      ['30 Dec 2025', '78.0', '78.0'],
+      ['Fri 2 Jan', '—', '78.0'],
+      ['Mon 5 Jan', '172.0', '172.0'],
+    ]);
   });
 
   it('draws the full chart from three weigh-ins, with every series keyed', async () => {
@@ -85,7 +130,7 @@ describe('TrendChart', () => {
     expect(host.querySelector('.hint')).toBeNull();
     // The readings line (W13): the first weigh-in, the change and the latest, over the full chart too.
     expect(texts(host, '.reading-date')).toEqual(['21 Sep', '28 Sep']);
-    expect(texts(host, '.reading-value')).toEqual(['82 kg', '81.5 kg']);
+    expect(texts(host, '.reading-value')).toEqual(['82.0 kg', '81.5 kg']);
     expect(host.querySelector('.change')?.textContent?.trim()).toBe('−0.5 kg');
     expect(legend(host)).toEqual(['Trend estimate', 'Weekly average', 'Weigh-in']);
     expect(host.querySelectorAll('.week-band')).toHaveLength(1);
@@ -166,13 +211,15 @@ describe('TrendChart', () => {
 
       key(host, 'ArrowLeft');
       await flush();
-      expect(slider(host).getAttribute('aria-valuetext')).toBe('Tue 22 Sep · trend 81.95 kg');
-      expect(lastReading(host)).toBe('Tue 22 Sep · trend 81.95 kg');
+      expect(slider(host).getAttribute('aria-valuetext')).toBe('Tue 22 Sep · trend 82.0 kg');
+      expect(lastReading(host)).toBe('Tue 22 Sep · trend 82.0 kg');
+      // 82.0 and 82.0 as shown: no change, and no sign beside it.
+      expect(host.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
 
       key(host, 'Home');
       await flush();
-      expect(slider(host).getAttribute('aria-valuetext')).toBe('Mon 21 Sep · 82 kg');
-      expect(host.querySelector('.change')?.textContent?.trim()).toBe('0 kg');
+      expect(slider(host).getAttribute('aria-valuetext')).toBe('Mon 21 Sep · 82.0 kg');
+      expect(host.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
 
       key(host, 'End');
       await flush();
@@ -195,7 +242,7 @@ describe('TrendChart', () => {
       pointer(host, 'pointerdown', 400);
       await flush();
       expect(slider(host).getAttribute('aria-valuenow')).toBe('1');
-      expect(lastReading(host)).toBe('Tue 22 Sep · trend 81.95 kg');
+      expect(lastReading(host)).toBe('Tue 22 Sep · trend 82.0 kg');
 
       pointer(host, 'pointermove', 790);
       await flush();
@@ -225,8 +272,8 @@ describe('TrendChart', () => {
       expect(slider(host).getAttribute('aria-valuemax')).toBe('1');
       key(host, 'Home');
       await flush();
-      expect(lastReading(host)).toBe('Mon 21 Sep · 82 kg');
-      expect(host.querySelector('.change')?.textContent?.trim()).toBe('0 kg');
+      expect(lastReading(host)).toBe('Mon 21 Sep · 82.0 kg');
+      expect(host.querySelector('.change')?.textContent?.trim()).toBe('0.0 kg');
 
       const single = await render([day('2026-09-28', 81.5, null)]);
       expect(single.querySelector('.scrub')).toBeNull();

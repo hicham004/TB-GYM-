@@ -349,7 +349,9 @@ describe('ProgressDashboardView states', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('6 of 7');
-    expect(text).toContain('1 of 1 days recorded');
+    // The person counts their weigh-ins (CX45b2); a coach reads "1 of 1 days recorded" (below).
+    expect(text.replace(/\s+/g, ' ')).toContain('Last weighed 22 Aug · 1 weigh-in in this period');
+    expect(text).not.toContain('days recorded');
     // The unentitled training section is stated, not silently dropped.
     expect(text).toContain('This subscription has ended.');
     expect(host.querySelectorAll('.photo-tile img')).toHaveLength(1);
@@ -1706,5 +1708,121 @@ describe('ProgressDashboardView, records by strength (T12b)', () => {
     expect(seen(host.querySelector('.record-lines > li'))).toBe(
       'PR · 110 kg × 15 · Sat 15 Aug about 165 kg estimated max',
     );
+  });
+});
+
+/**
+ * Trainee fix plan CX45b2: a body weight to one decimal wherever Progress shows it, the person's weigh-ins counted
+ * plainly (a coach keeps how many days of the period were recorded), and All entries' days as the app writes a day.
+ */
+describe('ProgressDashboardView, weights, weigh-ins and days (CX45b2)', () => {
+  const animate = vi.fn(() => ({ finished: Promise.resolve(), cancel: vi.fn() }));
+
+  beforeEach(() => {
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: animate,
+    });
+  });
+
+  afterEach(() => {
+    animate.mockClear();
+    delete (Element.prototype as { animate?: unknown }).animate;
+    TestBed.resetTestingModule();
+  });
+
+  /** 172 lb read in kg is 78.018 (`BodyweightUnitConverter`); the others are typed in kg. */
+  function progressOf(days: { date: string; value: number }[]) {
+    return of({
+      clientProfileId: 'client-1',
+      timeZoneId: 'Asia/Beirut',
+      weekStartsOn: 'Monday',
+      displayUnit: 'Kilogram',
+      from: '2026-06-01',
+      toExclusive: '2026-08-23',
+      days: days.map((day, index) => ({
+        date: day.date,
+        observation: { id: `obs-${index}` },
+        displayValue: day.value,
+        trendEstimate: day.value,
+      })),
+      weeks: [],
+      trend: TREND,
+    } as never);
+  }
+  const context = (host: HTMLElement) =>
+    Array.from(host.querySelectorAll('.context'))
+      .map((line) => (line.textContent ?? '').replace(/\s+/g, ' ').trim())
+      .find((line) => line.startsWith('Last weighed'));
+
+  it('shows the person their weight to one decimal, counts their weigh-ins and writes All entries’ days', async () => {
+    const { fixture, host } = await renderWith(of(contract()), {
+      getMyProgress: vi.fn(() =>
+        progressOf([
+          { date: '2025-07-01', value: 84 },
+          { date: '2026-08-20', value: 77.96 },
+          { date: '2026-08-22', value: 78.018 },
+        ]),
+      ) as never,
+    });
+
+    expect(query(host, '.weight-figure [data-figure]').textContent).toBe('78.0');
+    expect(context(host)).toBe('Last weighed 22 Aug · 3 weigh-ins in this period');
+    expect(host.textContent).not.toContain('days recorded');
+
+    await toggleFold(fixture, host, 'All entries');
+    const rows = Array.from(host.querySelectorAll('.all-entries li')).map((row) => [
+      row.querySelector('time')?.textContent?.trim(),
+      row.querySelector('time')?.getAttribute('datetime'),
+      row.querySelector('strong')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ]);
+    expect(rows).toEqual([
+      ['Sat 22 Aug', '2026-08-22', '78.0 kg'],
+      ['Thu 20 Aug', '2026-08-20', '78.0 kg'],
+      ['Tue 1 Jul 2025', '2025-07-01', '84.0 kg'],
+    ]);
+  });
+
+  it('counts up to the weight’s own one-decimal words', async () => {
+    const motion = fakeMotion({ allowed: true });
+    const { host, fixture } = await renderWith(
+      of(contract()),
+      { getMyProgress: vi.fn(() => progressOf([{ date: '2026-08-22', value: 78.018 }])) as never },
+      { providers: [provideFakeMotion(motion)] },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settle(fixture);
+
+    expect(context(host)).toBe('Last weighed 22 Aug · 1 weigh-in in this period');
+    const [figure, to, format] = (
+      motion.countUp.mock.calls as unknown as [Element, number, (value: number) => string][]
+    )[0];
+    // The count ends on the figure's own words, "78.0", and every value on the way has one decimal.
+    expect(figure.textContent).toBe('78.0');
+    expect(format(to)).toBe('78.0');
+    expect(format(40.333)).toBe('40.3');
+    expect(format(81.95)).toBe('82.0');
+  });
+
+  it('keeps a coach’s days recorded, with the client’s weight to one decimal', async () => {
+    const { host } = await renderWith(
+      of(contract()),
+      {
+        getClientProgressDashboard: vi.fn(() => of(contract())) as never,
+        getClientProgress: vi.fn(() =>
+          progressOf([{ date: '2026-08-22', value: 78.018 }]),
+        ) as never,
+        getClientTrainingPersonalRecords: vi.fn(() =>
+          of({ isAllowed: false, accessReason: 'Expired', items: [] } as never),
+        ) as never,
+      },
+      { clientId: 'client-9' },
+    );
+
+    expect(query(host, '.weight-figure [data-figure]').textContent).toBe('78.0');
+    expect(context(host)).toBe('Last weighed 22 Aug · 1 of 1 days recorded');
+    expect(host.textContent).not.toContain('in this period ·');
+    expect(host.textContent).not.toContain('weigh-in in this period');
   });
 });

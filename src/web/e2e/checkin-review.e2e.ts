@@ -475,7 +475,7 @@ for (const [width, height] of [
     await kitDateField(sheet, 'Due').locator('button.trigger').click();
     await axe(page);
     await chooseDay(sheet, 'Due', '2026-10-05');
-    await expect(kitDateField(sheet, 'Due').locator('.value')).toHaveText('Mon, Oct 5, 2026');
+    await expect(kitDateField(sheet, 'Due').locator('.value')).toHaveText('Mon 5 Oct');
     await page.screenshot({ path: `test-results/a14b-assign-${width}.png` });
 
     await sheet.getByRole('button', { name: 'Assign check-in' }).click();

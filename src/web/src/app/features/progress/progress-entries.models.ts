@@ -5,6 +5,7 @@ import type { MeasurementType, MeasurementUnit, ProgressPhotoPose } from '../../
 import type { ClientVoice } from '../../core/client-self/client-self.store';
 import {
   BODY_FAT_PERCENT,
+  bodyweightShown,
   CENTIMETERS_PER_INCH,
   GIRTH_CM,
   lengthCentimeters,
@@ -121,7 +122,7 @@ export interface WeighInRow {
   readonly id: string;
   readonly date: string;
   readonly version: number;
-  /** "80.2 kg", in the unit the page shows. */
+  /** "80.2 kg", in the unit the page shows, to one decimal as every body weight is shown. */
   readonly value: string;
   /** "Entered as 176.8 lb" when it was typed in the other unit. */
   readonly entered: string | null;
@@ -144,7 +145,7 @@ export function weighInRows(
       id: observation.id,
       date: day.date,
       version: observation.version,
-      value: `${number(day.displayValue, audience.locale)} ${massWord(unit)}`,
+      value: `${bodyweightShown(day.displayValue, audience.locale)} ${massWord(unit)}`,
       entered:
         observation.enteredUnit === unit
           ? null

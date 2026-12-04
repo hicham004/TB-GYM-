@@ -1,5 +1,7 @@
-import { DatePipe, DecimalPipe, formatDate, formatNumber } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID, signal } from '@angular/core';
+import { houseDay } from '../core/i18n/house-dates';
+import { bodyweightShown, bodyweightTenths } from '../core/units/body-units';
 import { UiDisclosure, UiDisclosureContent } from './disclosure';
 
 export interface TrendPoint {
@@ -43,7 +45,7 @@ const HEIGHT = 240;
 
 @Component({
   selector: 'app-trend-chart',
-  imports: [DatePipe, DecimalPipe, UiDisclosure, UiDisclosureContent],
+  imports: [DatePipe, UiDisclosure, UiDisclosureContent],
   template: `
     <div class="trend-chart">
       @if (hasData()) {
@@ -51,13 +53,11 @@ const HEIGHT = 240;
           <div class="readings">
             <p>
               <span class="reading-date">{{ pair.first.date | date: 'd MMM' }}</span>
-              <span class="reading-value"
-                >{{ pair.first.value | number: '1.0-2' }} {{ unit() }}</span
-              >
+              <span class="reading-value">{{ pair.firstShown }} {{ unit() }}</span>
             </p>
             <span class="change"
-              >{{ pair.delta > 0 ? '+' : pair.delta < 0 ? '−' : ''
-              }}{{ abs(pair.delta) | number: '1.0-2' }} {{ unit() }}</span
+              >{{ pair.delta > 0 ? '+' : pair.delta < 0 ? '−' : '' }}{{ pair.change }}
+              {{ unit() }}</span
             >
             <p class="end" [class.scrubbed]="pair.scrubbed">
               <span class="reading-date">{{
@@ -67,7 +67,7 @@ const HEIGHT = 240;
                 @if (pair.last.estimate) {
                   <span class="estimate-mark" i18n>trend</span>
                 }
-                {{ pair.last.value | number: '1.0-2' }} {{ unit() }}</span
+                {{ pair.lastShown }} {{ unit() }}</span
               >
             </p>
           </div>
@@ -180,11 +180,11 @@ const HEIGHT = 240;
               </tr>
             </thead>
             <tbody>
-              @for (point of visibleRows(); track point.date) {
+              @for (row of valueRows(); track row.date) {
                 <tr>
-                  <th>{{ point.date }}</th>
-                  <td>{{ point.value ?? '—' }}</td>
-                  <td>{{ point.estimate ?? '—' }}</td>
+                  <th>{{ row.day }}</th>
+                  <td>{{ row.value }}</td>
+                  <td>{{ row.estimate }}</td>
                 </tr>
               }
             </tbody>
@@ -395,10 +395,11 @@ export class TrendChart {
   readonly unit = input('kg');
   /** Who is looking: the client is asked to log more, the coach is only told what is needed. */
   readonly audience = input<'self' | 'coach'>('self');
+  /** Today in the page's own days, so Chart values writes a day as the app does ("Wed 2 Dec"). */
+  readonly today = input.required<string>();
   private readonly locale = inject(LOCALE_ID);
   protected readonly width = WIDTH;
   protected readonly height = HEIGHT;
-  protected readonly abs = Math.abs;
   protected readonly scrubLabel = $localize`Weigh-in to read`;
 
   readonly hasData = computed(() =>
@@ -443,7 +444,7 @@ export class TrendChart {
   protected readonly valueText = computed(() => {
     const reading = this.readable()[this.valueNow()];
     if (!reading) return '';
-    const value = `${formatNumber(reading.value, this.locale, '1.0-2')} ${this.unit()}`;
+    const value = `${bodyweightShown(reading.value, this.locale)} ${this.unit()}`;
     return `${formatDate(reading.date, 'EEE d MMM', this.locale)} · ${
       reading.estimate ? `${$localize`trend`} ${value}` : value
     }`;
@@ -458,12 +459,18 @@ export class TrendChart {
     const first = observed[0];
     const scrub = this.scrubbed();
     const last = scrub ?? { ...observed[observed.length - 1], estimate: false };
-    // Rounded to what is shown, so float noise (82.3 - 81.9) never prints a sign beside "0".
+    // The change is worked out from the two weights as shown, a tenth each, so the three numbers
+    // add up and no sign stands beside "0.0"; rounding the tenths' difference drops float noise.
+    const delta =
+      Math.round((bodyweightTenths(last.value) - bodyweightTenths(first.value)) * 10) / 10 || 0;
     return {
       first,
       last,
       scrubbed: scrub !== null,
-      delta: Math.round((last.value - first.value) * 100) / 100,
+      firstShown: bodyweightShown(first.value, this.locale),
+      lastShown: bodyweightShown(last.value, this.locale),
+      delta,
+      change: bodyweightShown(Math.abs(delta), this.locale),
     };
   });
   protected readonly chartLabel = computed(() =>
@@ -566,8 +573,21 @@ export class TrendChart {
       ];
     });
   });
-  readonly visibleRows = computed(() =>
-    this.points().filter((point) => point.value !== null || point.estimate !== null),
+  /** Chart values: each day with a weigh-in or an estimate, written as the app writes a day and a weight. */
+  protected readonly valueRows = computed(() =>
+    this.points().flatMap((point) =>
+      point.value === null && point.estimate === null
+        ? []
+        : [
+            {
+              date: point.date,
+              day: houseDay(point.date, this.locale, this.today()),
+              value: point.value === null ? '—' : bodyweightShown(point.value, this.locale),
+              estimate:
+                point.estimate === null ? '—' : bodyweightShown(point.estimate, this.locale),
+            },
+          ],
+    ),
   );
 
   /** A finger or the mouse lands on the plot: the pointer is held and the nearest day read. */

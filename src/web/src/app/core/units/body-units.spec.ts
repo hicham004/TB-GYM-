@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   BODY_FAT_PERCENT,
+  bodyweightShown,
+  bodyweightTenths,
   GIRTH_CM,
   HEIGHT_CM,
   lengthCentimeters,
@@ -36,5 +38,16 @@ describe('body units', () => {
     expect(weightKilograms(pounds.low, 'Pound')).toBeGreaterThanOrEqual(WEIGHT_KG.min);
     expect(weightKilograms(pounds.high, 'Pound')).toBeLessThanOrEqual(WEIGHT_KG.max);
     expect(rangeInOtherUnit(GIRTH_CM, 2.54)).toEqual({ low: 4, high: 118.1 });
+  });
+
+  it('shows a body weight to one decimal, half away from zero, from its decimal digits', () => {
+    expect(bodyweightShown(78.018, 'en-US')).toBe('78.0');
+    expect(bodyweightShown(81.95, 'en-US')).toBe('82.0');
+    expect(bodyweightShown(172, 'en-US')).toBe('172.0');
+    expect(bodyweightShown(176.37, 'en-US')).toBe('176.4');
+    expect(bodyweightShown(1102.25, 'en-US')).toBe('1,102.3');
+    expect(bodyweightTenths(81.95)).toBe(82);
+    expect(bodyweightTenths(-3.85)).toBe(-3.9);
+    expect(Object.is(bodyweightTenths(-0.04), 0)).toBe(true);
   });
 });

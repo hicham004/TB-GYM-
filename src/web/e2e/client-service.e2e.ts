@@ -460,9 +460,7 @@ test('renewing opens on the plan’s own price option, the day after it ends', a
   const sheet = page.getByRole('dialog', { name: 'Renew plan' });
   await expect(sheet).toBeVisible();
   await expect(sheet.locator('input[value="o-12"]')).toBeChecked();
-  await expect(kitDateField(sheet, 'First day').locator('button.trigger')).toHaveText(
-    'Tue, Oct 13, 2026',
-  );
+  await expect(kitDateField(sheet, 'First day').locator('button.trigger')).toHaveText('Tue 13 Oct');
   await expect(sheet.locator('.run')).toHaveText('Runs Tue 13 Oct 2026 – Mon 4 Jan 2027');
   await axe(page);
   await page.screenshot({ path: 'test-results/r34b-renew-1440.png' });

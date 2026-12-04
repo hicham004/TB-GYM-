@@ -106,7 +106,7 @@ describe('the weigh-ins list', () => {
       client,
     );
 
-    expect(rows[0].value).toBe('176.37 lb');
+    expect(rows[0].value).toBe('176.4 lb');
     expect(rows[0].entered).toBe('Entered as 80 kg');
   });
 

@@ -522,20 +522,20 @@ describe('Platform billing sheets: granting a discount', () => {
 
     press(host, '3 months');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Fri, Jan 8, 2027');
+    expect(shownDay(host, 'Last day')).toBe('8 Jan 2027');
 
     press(host, '6 months');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Thu, Apr 8, 2027');
+    expect(shownDay(host, 'Last day')).toBe('8 Apr 2027');
 
     press(host, 'A year');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Fri, Oct 8, 2027');
+    expect(shownDay(host, 'Last day')).toBe('8 Oct 2027');
 
     await chooseDay(fixture, host, 'First day', '2026-11-01');
     press(host, '3 months');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Sun, Jan 31, 2027');
+    expect(shownDay(host, 'Last day')).toBe('31 Jan 2027');
   });
 
   it('refuses days that overlap a discount still in force, and names that discount', async () => {
@@ -673,20 +673,20 @@ describe('Platform billing sheets: granting extra included clients (notes plan N
 
     press(host, '3 months');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Sun, Jan 31, 2027');
+    expect(shownDay(host, 'Last day')).toBe('31 Jan 2027');
 
     press(host, '2 months');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Thu, Dec 31, 2026');
+    expect(shownDay(host, 'Last day')).toBe('Thu 31 Dec');
 
     press(host, 'One month');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Mon, Nov 30, 2026');
+    expect(shownDay(host, 'Last day')).toBe('Mon 30 Nov');
 
     await chooseDay(fixture, host, 'First day', '2027-01-01');
     press(host, '2 months');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Sun, Feb 28, 2027');
+    expect(shownDay(host, 'Last day')).toBe('28 Feb 2027');
   });
 
   it('moves the last day with a new first day, keeping the whole months chosen', async () => {
@@ -694,13 +694,13 @@ describe('Platform billing sheets: granting extra included clients (notes plan N
 
     // An earlier first day never stretches the grant: one month from it, as the default was.
     await chooseDay(fixture, host, 'First day', '2026-09-01');
-    expect(shownDay(host, 'Last day')).toBe('Wed, Sep 30, 2026');
+    expect(shownDay(host, 'Last day')).toBe('Wed 30 Sep');
 
     press(host, '3 months');
     await settle(fixture);
-    expect(shownDay(host, 'Last day')).toBe('Mon, Nov 30, 2026');
+    expect(shownDay(host, 'Last day')).toBe('Mon 30 Nov');
     await chooseDay(fixture, host, 'First day', '2026-12-01');
-    expect(shownDay(host, 'Last day')).toBe('Sun, Feb 28, 2027');
+    expect(shownDay(host, 'Last day')).toBe('28 Feb 2027');
 
     fill(host, 'Clients', '4');
     fill(host, 'What it is for', 'Brought Karim Haddad');

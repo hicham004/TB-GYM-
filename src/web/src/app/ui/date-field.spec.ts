@@ -76,7 +76,7 @@ describe('DateField', () => {
     TestBed.resetTestingModule();
   });
 
-  it('shows what to do, then the chosen day in words, under its label', async () => {
+  it('shows what to do, then the chosen day as the app writes it, under its label', async () => {
     const view = await render();
     const { fixture, host, component } = view;
 
@@ -87,14 +87,31 @@ describe('DateField', () => {
     component.value.set('2026-10-09');
     await settle(fixture);
 
-    expect(trigger(host).textContent).toContain('Fri, Oct 9, 2026');
+    expect(trigger(host).textContent?.trim()).toBe('Fri 9 Oct');
     // The button is named by the label and the day together, so a screen reader hears both.
     const names = trigger(host)
       .getAttribute('aria-labelledby')!
       .split(' ')
       .map((id) => host.querySelector(`#${id}`)?.textContent?.trim());
-    expect(names).toEqual(['Received on', 'Fri, Oct 9, 2026']);
+    expect(names).toEqual(['Received on', 'Fri 9 Oct']);
     expect(host.querySelector('label')?.getAttribute('for')).toBe(trigger(host).id);
+  });
+
+  it('writes a day of another year than today with its year, as the app does', async () => {
+    const view = await render();
+    view.component.value.set('2025-11-03');
+    await settle(view.fixture);
+    expect(trigger(view.host).textContent?.trim()).toBe('3 Nov 2025');
+
+    // The year is today's own: a field whose today is in 2025 drops it.
+    view.component.today.set('2025-12-31');
+    await settle(view.fixture);
+    expect(trigger(view.host).textContent?.trim()).toBe('Mon 3 Nov');
+
+    view.component.today.set('2026-10-09');
+    view.component.value.set('2026-12-02');
+    await settle(view.fixture);
+    expect(trigger(view.host).textContent?.trim()).toBe('Wed 2 Dec');
   });
 
   it('opens on the chosen month with the chosen day in the tab order and under the keyboard', async () => {
@@ -109,9 +126,8 @@ describe('DateField', () => {
     expect(day(view.host, '2026-11-15').getAttribute('tabindex')).toBe('0');
     expect(day(view.host, '2026-11-14').getAttribute('tabindex')).toBe('-1');
     expect(day(view.host, '2026-11-15').closest('td')?.getAttribute('aria-selected')).toBe('true');
-    expect(day(view.host, '2026-11-15').getAttribute('aria-label')).toBe(
-      'Sunday, November 15, 2026',
-    );
+    // Each day is read aloud day first, with its year.
+    expect(day(view.host, '2026-11-15').getAttribute('aria-label')).toBe('Sunday 15 November 2026');
   });
 
   it('opens on today when nothing is chosen, and marks it', async () => {
@@ -154,7 +170,7 @@ describe('DateField', () => {
     expect(view.component.value()).toBe('2026-10-14');
     expect(view.host.querySelector('.panel')).toBeNull();
     expect(active()).toBe(trigger(view.host));
-    expect(trigger(view.host).textContent).toContain('Wed, Oct 14, 2026');
+    expect(trigger(view.host).textContent?.trim()).toBe('Wed 14 Oct');
     expect(view.component.touched).toHaveBeenCalled();
   });
 

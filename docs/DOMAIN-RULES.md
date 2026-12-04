@@ -2283,7 +2283,9 @@ Version 2 becomes the default only after the review B8c records in ADR 0008.
 
 **PRG-001** A client can have at most one daily bodyweight observation per tenant and local
 calendar date. It records the actual measurement date, value/unit, author, timestamps, and
-correction history.
+correction history. Screens show a body weight to one decimal, half away from zero (`bodyweightShown`,
+trainee fix plan CX45b2); the observation keeps three decimals of a kilogram, with the entered value and unit,
+and a screen that says "Entered as" shows the value as typed.
 
 **PRG-002** "Daily null by default" is represented by no observation row, not a fake row with
 zero/null weight. The UI renders every date in the current period and shows missing dates as

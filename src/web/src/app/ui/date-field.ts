@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import {
   afterNextRender,
   booleanAttribute,
@@ -29,6 +30,7 @@ import {
   toDate,
   type IsoDate,
 } from './calendar';
+import { houseDay } from '../core/i18n/house-dates';
 import { Icon } from './icon';
 
 let nextId = 0;
@@ -46,7 +48,8 @@ interface DayCell {
 
 /**
  * Form/Date field (plan §4: a date is never a raw `<input type="date">`). A field whose button says
- * the chosen day in words and opens a month calendar under it. The calendar sits in the flow of the
+ * the chosen day as the app writes it ("Wed 2 Dec", or "3 Nov 2025" in another year than `today`'s)
+ * and opens a month calendar under it, each of its days read aloud day first. The calendar sits in the flow of the
  * page instead of floating, so it can never be clipped by a sheet or run off a phone.
  *
  * The value is a calendar day, `YYYY-MM-DD`, or `''` for none; nothing here knows a time zone. Pass
@@ -418,20 +421,6 @@ export class DateField {
     this.showsError() ? this.errorId : this.help() ? this.helpId : null,
   );
 
-  private readonly valueFormat = new Intl.DateTimeFormat(this.locale, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-  private readonly dayFormat = new Intl.DateTimeFormat(this.locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
   private readonly monthFormat = new Intl.DateTimeFormat(this.locale, {
     month: 'long',
     year: 'numeric',
@@ -439,7 +428,7 @@ export class DateField {
   });
 
   protected readonly valueText = computed(() =>
-    this.hasValue() ? this.valueFormat.format(toDate(this.value())) : this.placeholder(),
+    this.hasValue() ? houseDay(this.value(), this.locale, this.todayIso()) : this.placeholder(),
   );
   protected readonly panelLabel = computed(
     () => $localize`Choose a day for ${this.label()}:field:`,
@@ -470,7 +459,8 @@ export class DateField {
         selected: day.iso === value,
         today: day.iso === today,
         disabled: this.isOutOfRange(day.iso),
-        label: this.dayFormat.format(toDate(day.iso)),
+        // "Wednesday 2 December 2026": day first, as the app writes a day.
+        label: formatDate(day.iso, 'EEEE d MMMM y', this.locale),
         tabindex: day.iso === focus ? 0 : -1,
       })),
     );

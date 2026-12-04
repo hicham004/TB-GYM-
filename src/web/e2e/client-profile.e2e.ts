@@ -580,6 +580,12 @@ for (const [width, height] of [
     await expect(page.locator('.record-list .record-mark')).toHaveCount(5);
     await expect(page.locator('.records-about-toggle')).toHaveCount(0);
     await expect(page.locator('app-trend-chart')).toBeVisible();
+    // A coach reads how often the client weighs (CX45b2), and the weight to one decimal.
+    const weighed = page.locator('.context').filter({ hasText: 'Last weighed' });
+    await expect(weighed).toContainText('Last weighed 1 Oct · 7 of');
+    await expect(weighed).toContainText('days recorded');
+    await expect(weighed).not.toContainText('in this period');
+    await expect(page.locator('.weight-figure [data-figure]')).toHaveText('71.2');
     // The client's own wording and self-service links are not here.
     await expect(page.getByText('Your weight trend')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Log weight/ })).toHaveCount(0);

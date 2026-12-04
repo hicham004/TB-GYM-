@@ -284,7 +284,7 @@ describe('Assign program', () => {
   it('starts today, and keeps the settings most coaches never touch on one line', async () => {
     const { host } = await render();
 
-    expect(textOf(query(host, 'app-date-field .value'))).toBe('Thu, Oct 1, 2026');
+    expect(textOf(query(host, 'app-date-field .value'))).toBe('Thu 1 Oct');
     const loads = fold(host, 'Load settings');
     expect(textOf(loads.querySelector('.hint'))).toBe('kg · rounded to the nearest 2.5');
     expect(loads.open).toBe(false);
@@ -293,7 +293,7 @@ describe('Assign program', () => {
   it('starts on the day a plan that has not begun starts', async () => {
     const { host } = await render({ enrollments: [plan({ startDate: '2026-10-12' })] });
 
-    expect(textOf(query(host, 'app-date-field .value'))).toBe('Mon, Oct 12, 2026');
+    expect(textOf(query(host, 'app-date-field .value'))).toBe('Mon 12 Oct');
   });
 
   it('asks which plan when there are several that include training', async () => {

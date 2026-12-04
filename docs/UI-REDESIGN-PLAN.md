@@ -1734,7 +1734,9 @@ Tokens are theme-ready from R1, so this costs little later.
   - Workout: `SetRow`, `RestTimer`.
 - Built in R5.2b: `DateField` (the `DatePicker` above, `ui/date-field.ts`) with its calendar maths in `ui/calendar.ts`
   (a day is a `YYYY-MM-DD` string, every step in UTC). Its value is a calendar day, never an instant. `today`,
-  `min`, `max` and `firstDay` are inputs; messages come through `errors` as `app-field` takes them.
+  `min`, `max` and `firstDay` are inputs; messages come through `errors` as `app-field` takes them. Since the
+  trainee fix plan's CX45b2 its button writes the day as `houseDay` does ("Wed 2 Dec", or "3 Nov 2025" in another
+  year than its `today`'s), and each day of its calendar is read aloud day first ("Wednesday 2 December 2026").
 - Built in R5.3a: `DateInput` (`ui/date-input.ts`), the typed date for a day a person knows by heart (a birth
   date): three labelled boxes in one `fieldset` (day, month, year; GOV.UK's pattern), numeric keypad, all three
   marked invalid with the message in words (the screen's submit then focuses the first). Its `value` is `''` or a real
@@ -3157,6 +3159,13 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   the dock and the gap under it).
 - Trainee fix plan CX03b: a trainee's last panel reads "Meal plans" over "Meal plans come with Max, coached by TB
   Gym." (the eyebrow stays); a block of the whole platform and every other reader keep "Nutrition logging".
+- Trainee fix plan CX45b2: a body weight shows to one decimal, half away from zero (PRG-001): the hero and its
+  count-up, the chart's readings, its scrub and its Chart values, All entries and Your entries' rows ("78.0 kg" for
+  172 lb read in kg); the chart's change is worked out from the two weights as shown, so it adds up and no sign
+  stands beside "0.0". What was typed still shows as typed ("Entered as 172 lb"). Under the weight the person reads
+  "Last weighed 2 Dec · 3 weigh-ins in this period"; a coach keeps "12 of 84 days recorded". All entries writes its
+  days as Your entries does ("Wed 2 Dec", the year for another year), and Chart values as the app does.
+  Measurements keep up to two decimals (CX42).
 
 **M6. Check-in**
 - A step-by-step form (one question per screen, a progress bar), photo capture, and a
@@ -3403,6 +3412,12 @@ trainee keeps a coach's client's words where a coach is meant. Staff keep their 
 older.". The house's own age, on a trainee's profile, reads "TB Gym is open to people aged {N} or older.". A new or
 changed phone that is no number reads "Enter a phone number: 7 to 15 digits, with a + in front if you like and spaces
 or dashes between groups." at its box (CLI-006).
+
+**Days and weights** (trainee fix plan CX45b2, 4 Dec 2026). Every date field writes its day as the app does, "Wed 2
+Dec" or "3 Nov 2025", and reads each day aloud as "Wednesday 2 December 2026". Progress shows a body weight to one
+decimal and tells the person "1 weigh-in in this period" or "12 weigh-ins in this period" where a coach reads "12 of
+84 days recorded". Month-first dates outside the profile and Progress wait for a later words pass (the inbox's days,
+workout note times, the Meals day, billing and admin dates).
 
 Critique B1 (2026-10-27): coach screens say "workout", never "session", for a day's training, and
 "% of training max"; the client's own screens keep their words until a later pass.

@@ -5322,6 +5322,23 @@ Rows add their lines here: the row, the question, what was built, the other way,
   renames the account, or Today and Me read the space's profile name. Recommendation: the owner's product call, best
   with CX13 (phase B), which replaces a trainee's set-up steps; until then a changed name shows on My profile and on
   staff screens only.
+- **CX45b2 · the month-first dates left.** Built: every date field and Progress's Chart values write a day as the app
+  does ("Wed 2 Dec", "3 Nov 2025"), and All entries as Your entries does ("Wed 2 Dec", "Mon 3 Nov 2025"); the dates
+  the row leaves keep their month-first look: the inbox's day headings (`notification-inbox.models.ts`), workout note
+  times (`training-read.models.ts` `workoutNoteTime`), the Meals day ("Thursday, August 20, 2026",
+  `today-nutrition.html` `fullDate`), and billing and the platform admin's dates ("Founding since Sep 15, 2026",
+  "Sep 1, 2026 to Nov 30, 2026"). The other way: move them in this row. Recommendation: one small words row before
+  go-live that writes each through `houseDay` or its day-first long form, with its pins; none is wrong, they only
+  differ from the rest.
+- **CX45b2 · measurements' decimals.** Built: a measurement keeps up to two decimals, so a girth typed in inches reads
+  "80.01 cm" and its change "+0.25 since 2 Dec", while a body weight reads one decimal. The other way: one decimal for
+  a girth and a body fat too. Recommendation: one decimal, built with CX42, which redraws Progress's measurement card.
+- **CX45b2 · the calendar on a narrow phone at 200% text (found, not built).** The kit's date field calendar is wider
+  than a 360 px sheet at 200% text: opening it scrolls the sheet sideways and cuts the Sunday column (Log weight's
+  "Day you weighed", seen the same in HEAD's build before this row, `artifacts/trainee-plan/CX45b2/stills-head`). The
+  row changed only the field's words, so it is left as it was. Recommendation: a small kit row that lets the grid's
+  seven columns shrink to the sheet (smaller day cells and gaps under a container query), checked at 320 and 360 px
+  with 200% text.
 
 ## 4. Where each finding went
 

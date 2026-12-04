@@ -492,7 +492,7 @@ test('recording a payment dated a few days ago, through the calendar with the ke
 
   await sheet.getByLabel('Whish or transfer reference').fill('WHISH-42');
   const received = sheet.getByRole('button', { name: /Received on/ });
-  await expect(received).toContainText('Fri, Oct 9, 2026');
+  await expect(received).toContainText('Fri 9 Oct');
   await received.click();
   const today = sheet.locator('button.day[data-date="2026-10-09"]');
   await expect(today).toBeFocused();
@@ -512,7 +512,7 @@ test('recording a payment dated a few days ago, through the calendar with the ke
   await page.keyboard.press('ArrowLeft');
   await expect(sheet.locator('button.day[data-date="2026-10-07"]')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(received).toContainText('Wed, Oct 7, 2026');
+  await expect(received).toContainText('Wed 7 Oct');
   await expect(received).toBeFocused();
 
   await sheet.getByRole('button', { name: 'Record payment' }).click();
@@ -597,7 +597,7 @@ test('granting a discount of a chosen length, then revoking one after asking', a
   await page.keyboard.press('PageDown');
   await expect(sheet.locator('button.day[data-date="2026-12-09"]')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(sheet.getByRole('button', { name: /First day/ })).toContainText('Dec 9, 2026');
+  await expect(sheet.getByRole('button', { name: /First day/ })).toContainText('Wed 9 Dec');
   await sheet.getByRole('button', { name: '6 months' }).click();
   await expectNoHorizontalOverflow(page);
   await axe(page);
@@ -732,7 +732,7 @@ for (const width of [390, 1440]) {
     await expect(mark.locator('[data-founding-terms-sentence]')).toHaveText(
       'The badge is earned once 10 of the space’s clients have an active plan and the space is 2 months old (the terms in force). The discount is separate: grant it on this page too. The space’s prices are not held: no guarantee months are published yet.',
     );
-    await expect(mark.getByRole('button', { name: /Founding since/ })).toContainText('Oct 9, 2026');
+    await expect(mark.getByRole('button', { name: /Founding since/ })).toContainText('Fri 9 Oct');
     // An earlier day, through the calendar; a pasted link as the note must wrap, not widen the page.
     await chooseDay(mark, 'Founding since', '2026-09-15');
     await mark
@@ -912,15 +912,15 @@ for (const width of [390, 1440]) {
       const sheet = page.getByRole('dialog');
       await expect(sheet.getByRole('heading', { name: 'Grant extra clients' })).toBeVisible();
       // Next month alone by default, so one grant is one invoice.
-      await expect(sheet.getByRole('button', { name: /First day/ })).toContainText('Nov 1, 2026');
-      await expect(sheet.getByRole('button', { name: /Last day/ })).toContainText('Nov 30, 2026');
+      await expect(sheet.getByRole('button', { name: /First day/ })).toContainText('Sun 1 Nov');
+      await expect(sheet.getByRole('button', { name: /Last day/ })).toContainText('Mon 30 Nov');
       await expect(sheet.getByLabel('What it is for')).toHaveAccessibleDescription(
         'Only TB Gym’s admin sees it. Say which coach was brought.',
       );
       await sheet.getByLabel('Clients').fill('4');
       await sheet.getByLabel('What it is for').fill('Brought Lea Khoury');
       await sheet.getByRole('button', { name: '3 months' }).click();
-      await expect(sheet.getByRole('button', { name: /Last day/ })).toContainText('Jan 31, 2027');
+      await expect(sheet.getByRole('button', { name: /Last day/ })).toContainText('31 Jan 2027');
       await expectNoHorizontalOverflow(page);
       await axe(page);
       await page.screenshot({ path: `test-results/n11b-grant-${width}-${mode}.png` });
