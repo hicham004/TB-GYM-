@@ -428,7 +428,7 @@ test('on a short phone the composer ends above the dock, with the page’s tone 
   });
   expect(parseFloat(under.height)).toBeGreaterThanOrEqual(dock!.height);
   expect(under.background).toBe(under.page);
-  // A point in the dock's see-through margin finds the composer's ground, not a message.
+  // A point beside the dock finds the dock's ground (trainee fix plan CX09), never a message.
   const behind = await page.evaluate(
     ({ x, y }) => {
       const element = document.elementFromPoint(x, y);

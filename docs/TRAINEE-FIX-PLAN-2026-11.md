@@ -5257,6 +5257,21 @@ Rows add their lines here: the row, the question, what was built, the other way,
   the ended sign-in, CLI-019); for a trainee that is the house. The other way: sign-in returning to `/train`, which
   always opens the house's Today for a house client, and `/train` itself for anyone else signing in on that phone.
   Recommendation: keep.
+- **CX09 · the dock's ground.** The row's own word, which overturns the see-through host the owner passed at R7.2g.
+  Built: the client's dock stands on a band of the page's tone, from the plate's top to the window's foot and across
+  the window, so a page ends at the band's top and nothing shows or is tapped beside or under the dock, on a phone or
+  a laptop. The other way: the see-through float, where a page's rows pass under and beside the dock and a control
+  can sit half under it while the page scrolls. Recommendation: keep the ground; judge it on the phone at the
+  phase's end, with the coach's phone dock, which keeps its see-through host until the owner says otherwise.
+- **CX09 · the coach's phone dock, left out.** The row leaves the coach's phone dock (UI plan R9.3a) as it was: its
+  host stays see-through, so a coach's page still shows and takes taps beside it, and its pinned test is unchanged.
+  The other way: the same ground for the coach's dock, a small change in `shell/coach-dock.scss` and its frame.
+  Recommendation: give it the same ground once the owner keeps the client's, so both docks behave alike.
+- **CX09 · a client's pages and sheets on a laptop, left out.** The coachless review's L7 asks for a laptop-sized
+  page too. Built: only the dock's half; a client's pages keep their phone-wide column (704 to 720 px of 1,440) and
+  sheets stay bottom sheets on a laptop. The other way: wider columns, centred dialogs and a laptop layout for the
+  client's pages, a UI plan question. Recommendation: wait until the owner says how many clients use a laptop;
+  phone first, as the product is.
 
 ## 4. Where each finding went
 

@@ -530,7 +530,12 @@ test('the inbox reflows at 200% text on a phone', async ({ page }) => {
   await expectNoHorizontalOverflow(page);
 });
 
-async function openSettings(page: Page, width: number, dark = false) {
+async function openSettings(
+  page: Page,
+  width: number,
+  dark = false,
+  role: 'coach' | 'client' = 'client',
+) {
   await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
   await page.setViewportSize({ width, height: 900 });
   const saves: unknown[] = [];
@@ -547,10 +552,10 @@ async function openSettings(page: Page, width: number, dark = false) {
     version: 3,
   };
   await mockSession(page, {
-    memberships: [ATLAS_CLIENT],
-    user: MAYA,
+    memberships: role === 'coach' ? [OWNER_MEMBERSHIP] : [ATLAS_CLIENT],
+    user: role === 'coach' ? SIGNED_IN_USER : MAYA,
     extra: {
-      ...inboxHandlers(clientInbox()).handlers,
+      ...inboxHandlers(role === 'coach' ? coachInbox() : clientInbox()).handlers,
       'GET /api/client-access/me': (route) =>
         json(
           route,
@@ -592,6 +597,32 @@ for (const width of [390, 1440]) {
       });
     });
   }
+}
+
+for (const role of ['client', 'coach'] as const) {
+  test(`a ${role}’s settings at 1440px stand in the middle of their column, heading and cards alike, as the inbox does (trainee fix plan CX09)`, async ({
+    page,
+  }) => {
+    await openSettings(page, 1440, false, role);
+    // The page's column: the whole page for a client, beside the Settings list for staff.
+    const column = await page.locator('app-settings-frame .body').boundingBox();
+    const cards = await page.locator('section.preferences').boundingBox();
+    const heading = await page.locator('header.top').boundingBox();
+    const before = cards!.x - column!.x;
+    const after = column!.x + column!.width - (cards!.x + cards!.width);
+    expect(before).toBeGreaterThan(40);
+    expect(Math.abs(before - after)).toBeLessThanOrEqual(1);
+    expect(Math.round(cards!.width)).toBe(640);
+    // The heading stands over the cards, not at the column's edge.
+    expect(Math.abs(heading!.x - cards!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(heading!.width - cards!.width)).toBeLessThanOrEqual(1);
+    if (role === 'client') {
+      // A client's column is the page's, so the room is equal on the window's two sides too.
+      const width = await page.evaluate(() => document.documentElement.clientWidth);
+      expect(Math.abs(cards!.x - (width - cards!.x - cards!.width))).toBeLessThanOrEqual(1);
+    }
+    await page.screenshot({ path: test.info().outputPath(`settings-${role}-1440.png`) });
+  });
 }
 
 test('a quiet window that ends when it starts is refused under Until, which takes focus (WEB-12)', async ({

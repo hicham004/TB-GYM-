@@ -157,6 +157,10 @@ for (const [width, height] of [
       '/account/security',
     );
     await expect(page.getByRole('radio', { name: 'Device' })).toBeChecked();
+    // On a phone and on a laptop alike, so it names no phone alone (trainee fix plan CX09).
+    await expect(page.locator('.pref-hint').first()).toHaveText(
+      'Device follows the light or dark setting of this phone or computer.',
+    );
     // One unit for body weight and lifting weights alike (T4b). Maya never chose one, and kilograms are
     // only the default nobody chose, so neither is picked and the line says so (CLI-017, CX01).
     const weights = page.getByRole('group', { name: 'Weights' });

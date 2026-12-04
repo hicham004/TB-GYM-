@@ -83,11 +83,14 @@
 
 // The row's button never wraps (it grows from nothing), so a row's own line holds the button and its
 // places, and the instructions it opens take the next one.
+// A row scrolled into view for its opened words (trainee plan CX09) stops under the search, which sticks
+// inside the sheet body's 1.5rem padding (ui/modal-surface.ts); its height is measured as it opens.
 .row {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
+  scroll-margin-block-start: calc(var(--picker-top-block-size, 0px) + 1.5rem);
 }
 
 // How to do it (trainee fix plan T7): the info button's place, 48 px wide, kept on every row while some

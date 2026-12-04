@@ -2108,6 +2108,78 @@ test.describe('A workout of one’s own (N9b3)', () => {
     await accessible(page);
   });
 
+  test('the last row’s words open inside the sheet’s body, above Done, its own line under the search (trainee fix plan CX09, B18)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // A list longer than the sheet, the last exercise with TB Gym's words on how to do it.
+    const names = [
+      'Air squat',
+      'Bear crawl',
+      'Box jump',
+      'Burpee',
+      'Crunch',
+      'Dead bug',
+      'Glute bridge',
+      'Jumping jack',
+      'Mountain climber',
+      'Plank',
+      'Push-up',
+    ];
+    const lunge = {
+      ...poolExercise('lunge', 'Walking lunge', 'Bodyweight', 'Squat', 'Quadriceps'),
+      instructions:
+        'Stand tall, feet under the hips.\nStep forward and lower the back knee to just above the floor.\nPush through the front heel to stand, and step through with the other leg.',
+    };
+    const pool = [
+      ...names.map((name, index) =>
+        poolExercise(`bodyweight-${index}`, name, 'Bodyweight', 'Squat', 'Quadriceps'),
+      ),
+      lunge,
+    ];
+    const server = ownServer(ownWorkout(), { pool });
+    await traineeSession(page, server.handlers);
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await page.getByRole('button', { name: 'Add an exercise' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add an exercise' });
+    await expect(sheet.locator('button.pick')).toHaveCount(pool.length);
+    const body = sheet.locator('.tb-modal__body');
+    // The list's foot: the last row shows above Done, and nothing under it.
+    await body.evaluate((element) => (element.scrollTop = element.scrollHeight));
+    const row = pickerRow(sheet, 'Walking lunge');
+    await expect(row).toBeInViewport();
+
+    await row.getByRole('button', { name: 'How to do Walking lunge' }).click();
+    const words = row.locator('p.how');
+    await expect(words).toBeVisible();
+    const view = (await body.boundingBox())!;
+    const shown = (await words.boundingBox())!;
+    const foot = (await sheet.locator('.tb-modal__footer').boundingBox())!;
+    const done = (await sheet.getByRole('button', { name: 'Done', exact: true }).boundingBox())!;
+    expect(shown.y).toBeGreaterThanOrEqual(view.y);
+    expect(shown.y + shown.height).toBeLessThanOrEqual(view.y + view.height + 0.5);
+    expect(shown.y + shown.height).toBeLessThanOrEqual(foot.y + 0.5);
+    expect(shown.y + shown.height).toBeLessThanOrEqual(done.y);
+    // The row's own line stays clear of the search that stays above the list.
+    const search = (await sheet.locator('.top').boundingBox())!;
+    const line = (await row.locator('button.pick').boundingBox())!;
+    expect(line.y).toBeGreaterThanOrEqual(search.y + search.height - 1);
+
+    // Closed again, nothing moves. The body is scrolled up past the words first, so taking their height away
+    // cannot pull its foot, and so its scroll, back up: any scroll on closing would show.
+    await body.evaluate((element, height) => (element.scrollTop -= height + 40), shown.height);
+    const before = await body.evaluate((element) => element.scrollTop);
+    expect(before).toBeGreaterThan(0);
+    // From the keyboard, on the button that kept the focus: a click would scroll the button, now partly under
+    // the body's foot, into view itself.
+    const toggle = row.getByRole('button', { name: 'How to do Walking lunge' });
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(words).toHaveCount(0);
+    expect(await body.evaluate((element) => element.scrollTop)).toBe(before);
+    await accessible(page);
+  });
+
   test('the same exercise picked twice is marked “Added ×2”, said again, and each comes with a set of its own', async ({
     page,
   }) => {

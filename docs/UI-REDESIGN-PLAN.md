@@ -207,10 +207,10 @@ the §5 paragraphs it changes, as its spec says.
 - **The owner's phone, at R7.2g and after R7.2c.** No build chat can see these. Run
   `.\scripts\demo-day.ps1`, scan its QR code and sign in as Maya. At the gate R7.2g, in Safari and as the
   installed app: the gap under the dock over the home indicator; the dock while Safari's own bar hides and
-  returns; a page scrolled by a finger that starts on the dock, and a tap on a row showing through its
-  margin; Messages with the keyboard up (the composer on the keyboard, the dock not over the field, and
-  how much of the thread is left: the composer now stands about 111 px above the window's foot plus the
-  safe area; it was 73 px); the phone on its side; the three words on the rim; a tap on the plate's top
+  returns; a page scrolled by a finger that starts on the dock or on its ground (since the trainee fix plan's
+  CX09 no row shows through the margin; a tap there reaches nothing); Messages with the keyboard up (the
+  composer on the keyboard, the dock not over the field, and how much of the thread is left: the composer now
+  stands about 111 px above the window's foot plus the safe area; it was 73 px); the phone on its side; the three words on the rim; a tap on the plate's top
   edge, above the dock. From R8.1a and R8.1b, a YouTube video, a Short (upright from R8.1b) and a Vimeo video in the workout player's "Watch
   demo" and on a pool exercise: each plays after the press (an iPhone may ask for a second tap), full
   screen works, and the sound stops on leaving. After R7.2c: the workout growing out of the card (iOS 18 or later; a plain cut
@@ -2708,9 +2708,16 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   nothing under `features/` and never `core/motion/motion.ts`; what the bar shares with a page lives in
   `core/`. Nothing new is kept on the device: not the places, the coach's name, the plate's look, the
   workout's name or its counts.
-- **The dock.** The host is the sticky last row of the page's column, as wide as the window, see-through,
-  and takes no taps (`pointer-events: none`); it holds the margins: 12 px each side, 14 px plus the
-  phone's safe area below. The dock inside it takes the taps. So every page still ends above the dock at
+- **The dock.** The host is the sticky last row of the page's column, as wide as the window; it holds the
+  margins: 12 px each side, 14 px plus the phone's safe area below. Since the trainee fix plan's CX09 the
+  host is the dock's ground: it paints the page's tone (`--tb-bg`) over its whole box, from the round
+  plate's top (the dock's top where the plate is flat) to the window's foot, across the window, and takes
+  the taps there, so nothing of a page shows or is reached beside or under the dock (a laptop's
+  phone-wide dock included), a page reads as ending at the ground's top, and every control can be
+  scrolled wholly above it. A tap on the ground reaches nothing; a finger or a wheel there still scrolls
+  the page (nothing sets `touch-action`). The plate's shadow falls on the ground, forced colours make it
+  the system's Canvas, and the client's stand-in and failed frames paint the same ground. The coach's
+  phone dock (R9.3a) keeps a see-through host. So every page still ends above the dock at
   any text size, and the height the host publishes (the dock, the gap under it and the safe area; from
   R7.2b also the plate's rise while the plate is round) keeps serving its five readers, which read it as
   they do now: the page's scroll padding, the chat's composer, the wide chat's height, the check-in
@@ -2731,7 +2738,7 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   while the bar is sticky. So nothing of the page shows under the dock. Not `inset-block-end: 0` with
   padding: a sticky bar cannot leave `<main>`, which ends at the host's top, so at the page's end the bar
   would stand the dock's height too high. Not the bar's own colour: the check-in's bar is white and would
-  hang a white block under its card at the page's end. The dock's host stays see-through on every page.
+  hang a white block under its card at the page's end. The host's ground meets that pseudo-element.
 - **The places.** A place is a 24 px drawing over its label, at least 48 px wide, at least 52 px tall and
   never narrower than its label. Labels are the kit's metadata size in `--tb-on-brand-muted`. The current
   place has its label in `--tb-on-brand` at weight 600 with a 16 × 3 px bar in `--tb-accent` under it, and
@@ -3163,7 +3170,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   text when messaging is not in the plan, left out when the coach cannot be read). Rows lead to My
   profile (rebuilt in R5.3b), Notifications (rebuilt in R5.1c) and Password and security (rebuilt in R5.2a).
   Appearance
-  (Device, Light, Dark) and Weights (kg, lb; "Body weight" until the trainee fix plan's T4b) are inline and
+  (Device, Light, Dark; its line reads "Device follows the light or dark setting of this phone or computer.",
+  trainee fix plan CX09) and Weights (kg, lb; "Body weight" until the trainee fix plan's T4b) are inline and
   save as they are chosen, one at a time, on the account (CLI-017), so they follow the client to a new phone or
   the installed app; a refused save puts the control back and says so. Weights is the starting unit of
   weigh-ins, the Progress screens and, once chosen, the workout player where nothing names a unit (TRN-029

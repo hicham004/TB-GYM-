@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Observable, of, Subject, throwError } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type {
   ExerciseClassification,
@@ -891,6 +891,57 @@ describe('PoolPicker, how to do each exercise (trainee fix plan T7)', () => {
       'Step forward and lower the back knee.\nPush through the front heel to stand.',
     );
     expect(lunge.lastElementChild?.classList).toContain('how');
+  });
+
+  it('scrolls a row whose words open to the sheet body’s nearest edge, at once, and not when they close (trainee fix plan CX09, B18)', async () => {
+    // jsdom draws nothing, so it has no scrollIntoView: a stand-in records who asked and how.
+    const scrolled = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Element.prototype.scrollIntoView = function (
+      this: Element,
+      options?: boolean | ScrollIntoViewOptions,
+    ) {
+      scrolled(this, options);
+    };
+    onTestFinished(() => {
+      if (original) Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+    const { fixture, host } = await render({
+      search: () => of(poolPage([POOL_SPLIT_SQUAT, POOL_WALKING_LUNGE])),
+    });
+    // The search above the list is measured as the words open: the row stops under it.
+    const top = query<HTMLElement>(host, '.top');
+    vi.spyOn(top, 'offsetHeight', 'get').mockReturnValue(57);
+
+    howButton(host, 'Walking lunge').click();
+    await settle(fixture);
+
+    const lunge = rowOf(host, 'Walking lunge');
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled).toHaveBeenCalledWith(lunge, {
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: 'instant',
+    });
+    expect(lunge.querySelector('p.how')).not.toBeNull();
+    expect(host.style.getPropertyValue('--picker-top-block-size')).toBe('57px');
+
+    // Closing asks nothing to move.
+    howButton(host, 'Walking lunge').click();
+    await settle(fixture);
+    expect(lunge.querySelector('p.how')).toBeNull();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+
+    // Another row's words bring their own row into view.
+    howButton(host, 'Split squat').click();
+    await settle(fixture);
+    expect(scrolled).toHaveBeenCalledTimes(2);
+    expect(scrolled).toHaveBeenLastCalledWith(rowOf(host, 'Split squat'), {
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: 'instant',
+    });
   });
 
   it('draws instructions as text, never as markup', async () => {

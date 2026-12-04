@@ -304,8 +304,31 @@ export class PoolPicker {
 
   protected toggleHow(exercise: PoolExerciseView): void {
     const opened = new Set(this.opened());
-    if (!opened.delete(exercise.id)) opened.add(exercise.id);
+    const opening = !opened.delete(exercise.id);
+    if (opening) opened.add(exercise.id);
     this.opened.set(opened);
+    if (opening) this.showHow(exercise);
+  }
+
+  /**
+   * Opened words show inside the sheet body's view, above its foot (the coachless review's B18; trainee
+   * fix plan CX09): once drawn, their row is scrolled to the nearest edge, at once. Nothing moves when
+   * the row and its words already show. The row's scroll margin is the search that stays above the list
+   * (`--picker-top-block-size`), so where the row and its words are taller than the room under the
+   * search, the row's own line stays in view just under it.
+   */
+  private showHow(exercise: PoolExerciseView): void {
+    const host = this.host.nativeElement;
+    const top = host.querySelector<HTMLElement>('.top');
+    if (top) host.style.setProperty('--picker-top-block-size', `${top.offsetHeight}px`);
+    afterNextRender(
+      () =>
+        host
+          .querySelector(`[id="${this.howId(exercise)}"]`)
+          ?.closest('li')
+          ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' }),
+      { injector: this.injector },
+    );
   }
 
   /** "How to do Back Squat": the info button's name, which says whose instructions it opens. */

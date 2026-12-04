@@ -1,12 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { contrast } from '../src/app/core/theme/color';
-import { finishedProfile } from '../src/testing/intake-fixtures';
+import { finishedProfile, newTraineeProfile } from '../src/testing/intake-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
 import { STATES, TODAY, trainingWeek } from './client-day-fixtures';
 import {
   expect,
+  HOUSE_FREE_PLANS,
   json,
   mockSession,
   pastTheEdge,
@@ -83,7 +84,14 @@ async function openAsClient(
   options: {
     without?: Feature[];
     unreadMessages?: number;
-    membership?: Partial<{ brandColor: string | null; accentColor: string | null }>;
+    membership?: Partial<{
+      brandColor: string | null;
+      accentColor: string | null;
+      tenantId: string;
+      tenantName: string;
+      tenantSlug: string;
+      isHouse: boolean;
+    }>;
     holdAccess?: Promise<void>;
     /** The day the plate shows: a rest day unless said. */
     day?: DayName;
@@ -241,26 +249,85 @@ test('the dock floats at the window’s foot: 12 px from the sides, 14 px above 
   expect(Math.abs(wide!.x * 2 + wide!.width - 1440)).toBeLessThanOrEqual(1);
 });
 
-test('a tap in the dock’s see-through margin reaches the page under it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openAsClient(page, '/me');
-  await expect(places(page)).toHaveCount(5);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
-  const ground = await dock(page).boundingBox();
-  const under = await page.evaluate(
-    ({ x, y }) => {
-      const element = document.elementFromPoint(x, y);
-      return { inDock: element?.closest('app-client-tabs') !== null, tag: element?.tagName };
-    },
-    { x: 5, y: ground!.y + ground!.height / 2 },
-  );
-  expect(under.inDock).toBe(false);
-  const onDock = await page.evaluate(
-    ({ x, y }) => document.elementFromPoint(x, y)?.closest('nav.client-tabs') !== null,
-    { x: ground!.x + 30, y: ground!.y + ground!.height / 2 },
-  );
-  expect(onDock).toBe(true);
-});
+/**
+ * The page's tone as the shell paints it, read through a probe: the colour the dock's ground must be
+ * (trainee fix plan CX09).
+ */
+function pageTone(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'var(--tb-bg)';
+    document.body.append(probe);
+    const tone = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return tone;
+  });
+}
+
+/**
+ * Every point of the dock's ground, a 6 px grid over the host's box outside the dock and the plate: what
+ * finds the page rather than the ground, and how many points were tried.
+ */
+function groundPoints(page: Page) {
+  return page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('app-client-tabs')!;
+    const box = host.getBoundingClientRect();
+    const dock = host.querySelector('nav.client-tabs')!.getBoundingClientRect();
+    const plate = host.querySelector('a.plate')!.getBoundingClientRect();
+    const within = (rect: DOMRect, x: number, y: number) =>
+      x >= rect.left - 1 && x <= rect.right + 1 && y >= rect.top - 1 && y <= rect.bottom + 1;
+    const misses: string[] = [];
+    let points = 0;
+    for (let y = Math.ceil(box.top) + 1; y < box.bottom - 1; y += 6) {
+      for (let x = 1; x < innerWidth - 1; x += 6) {
+        if (within(dock, x, y) || within(plate, x, y)) continue;
+        points++;
+        const found = document.elementFromPoint(x, y);
+        if (!found || !host.contains(found)) {
+          misses.push(`${x},${Math.round(y)}: ${found?.tagName ?? 'nothing'}`);
+        }
+      }
+    }
+    return { points, misses, ground: getComputedStyle(host).backgroundColor };
+  });
+}
+
+for (const direction of ['ltr', 'rtl'] as const) {
+  test(`${direction}: every point of the dock’s ground finds the ground, never the page under it, in the page’s tone`, async ({
+    page,
+  }) => {
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await openAsClient(page, '/me');
+      await expect(places(page)).toHaveCount(5);
+      if (direction === 'rtl') await useRtl(page);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+      const found = await groundPoints(page);
+      expect(found.points, `${width} px`).toBeGreaterThan(50);
+      expect(found.misses, `${width} px`).toEqual([]);
+      expect(found.ground).toBe(await pageTone(page));
+      // The dock and the plate keep their own taps.
+      const ground = await dock(page).boundingBox();
+      const onDock = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('nav.client-tabs') !== null,
+        { x: ground!.x + 30, y: ground!.y + ground!.height / 2 },
+      );
+      expect(onDock).toBe(true);
+      const disc = await plate(page).boundingBox();
+      const onPlate = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('a.plate') !== null,
+        { x: disc!.x + disc!.width / 2, y: disc!.y + 6 },
+      );
+      expect(onPlate).toBe(true);
+      // A tap on the ground reaches nothing: the address stays.
+      await page.mouse.click(4, ground!.y + ground!.height / 2);
+      await expect(page).toHaveURL('/me');
+    }
+  });
+}
 
 test('the current place is its label, its weight and its bar, and every label keeps its width', async ({
   page,
@@ -348,6 +415,7 @@ test('the launch frame is the dock’s ground, in its place, with nothing in the
     const plate = getComputedStyle(element, '::after');
     return {
       ground: ground.backgroundColor,
+      tone: getComputedStyle(element).backgroundColor,
       night,
       accent,
       html: element.outerHTML,
@@ -360,6 +428,8 @@ test('the launch frame is the dock’s ground, in its place, with nothing in the
     };
   });
   expect(look.ground).not.toBe('rgba(0, 0, 0, 0)');
+  // The frame stands on the dock's own ground, the page's tone, and takes the taps there (CX09).
+  expect(look.tone).toBe(await pageTone(page));
   expect(look.plate.content).not.toBe('none');
   expect(look.plate.width).toBe('88px');
   expect(look.plate.background).toBe(look.ground);
@@ -367,6 +437,11 @@ test('the launch frame is the dock’s ground, in its place, with nothing in the
   // Nothing drawn in it: no place, no mark, so nothing in the accent colour.
   expect(look.html).not.toContain('<a');
   const frameBox = await frame.boundingBox();
+  const onFrame = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('.frame-tabs') !== null,
+    { x: 4, y: frameBox!.y + frameBox!.height - 20 },
+  );
+  expect(onFrame).toBe(true);
 
   release();
   await expect(places(page)).toHaveCount(5);
@@ -941,6 +1016,135 @@ for (const [day, at, word, look] of [
   });
 }
 
+// ---------- The dock's ground over the pages a tester found covered (trainee fix plan CX09) ----------
+
+/** TB Gym's own coaching space, whose trainees train with no coach (notes plan N9a2). */
+const HOUSE = {
+  tenantId: '00000000-0000-4000-8000-0000000000f1',
+  tenantName: 'TB Gym coaching space',
+  tenantSlug: 'tb-gym-coaching-space',
+  isHouse: true,
+};
+
+/** A trainee of the house on Free: Training alone, a profile of their own, Free on Membership. */
+const ON_FREE = {
+  'GET /api/client-access/me': (route: Route) =>
+    json(
+      route,
+      200,
+      (['Training', 'Nutrition', 'Messaging'] as const).map((feature) =>
+        decision(feature, feature !== 'Training'),
+      ),
+    ),
+  'GET /api/client-profile/me': (route: Route) =>
+    json(route, 200, finishedProfile({ selfDirected: true, houseTier: 'Free' })),
+  'GET /api/client-plan/me': (route: Route) => json(route, 200, HOUSE_FREE_PLANS),
+};
+
+/** A month of Max and four weeks of Pro, on sale with asks open, as `GET /api/house-plans/me` lists them. */
+const MAX_OFFER = '00000000-0000-4000-8000-0000000000e3';
+const ON_SALE = {
+  today: '2026-09-21',
+  asksOpen: true,
+  whishNumber: '+961 70 123456',
+  plans: [
+    {
+      offerId: MAX_OFFER,
+      productId: '00000000-0000-4000-8000-0000000000e4',
+      tier: 'Max',
+      name: 'Max',
+      description:
+        'TB Gym coaches you: your program, your food, a check-in each week and messages.',
+      optionLabel: '4 weeks',
+      priceAmount: 60,
+      priceCurrency: 'USD',
+      durationCount: 4,
+      durationUnit: 'Week',
+      features: ['Training', 'Nutrition', 'CheckIns', 'Messaging'],
+      placeOpen: true,
+    },
+    {
+      offerId: '00000000-0000-4000-8000-0000000000e1',
+      productId: '00000000-0000-4000-8000-0000000000e0',
+      tier: 'ProPlus',
+      name: 'Pro',
+      description:
+        'A program TB Gym writes for you, changed every block, and a check-in each week.',
+      optionLabel: '4 weeks',
+      priceAmount: 47.5,
+      priceCurrency: 'USD',
+      durationCount: 4,
+      durationUnit: 'Week',
+      features: ['Training', 'CheckIns'],
+    },
+  ],
+  asks: [],
+  contact: null,
+};
+
+/**
+ * The pages the coachless review found a control under the dock on, each as a trainee on Free: Today with
+ * the first-run card ("Save", "Not now"), Membership with Max's price row, and Training with a program
+ * ("TB Gym’s programs"). `look` is the plate's on a session day; `ready` waits for the page; `controls` are
+ * the testers' controls.
+ */
+const COVERED: {
+  name: string;
+  address: string;
+  look: string;
+  extra: Record<string, (route: Route) => Promise<void>>;
+  ready: (page: Page) => Promise<void>;
+  controls: (page: Page) => Locator[];
+}[] = [
+  {
+    name: 'Today with the first-run card',
+    address: '/',
+    look: 'start',
+    extra: {
+      ...ON_FREE,
+      'GET /api/client-profile/me': (route: Route) => json(route, 200, newTraineeProfile()),
+    },
+    ready: (page) =>
+      expect(page.getByRole('heading', { name: 'Three quick questions', level: 2 })).toBeVisible(),
+    controls: (page) => [
+      page.locator('app-today-first-run').getByRole('button', { name: 'Save', exact: true }),
+      page.locator('app-today-first-run').getByRole('button', { name: 'Not now', exact: true }),
+    ],
+  },
+  {
+    name: 'Membership with Max’s price',
+    address: '/plan',
+    look: 'today',
+    extra: {
+      ...ON_FREE,
+      'GET /api/house-plans/me': (route: Route) => json(route, 200, ON_SALE),
+    },
+    ready: (page) =>
+      expect(page.getByRole('heading', { name: 'Membership', level: 1 })).toBeVisible(),
+    controls: (page) => [page.locator(`li.option[data-offer="${MAX_OFFER}"]`)],
+  },
+  {
+    name: 'Training with a program',
+    address: '/training/program',
+    look: 'today',
+    extra: {
+      ...ON_FREE,
+      'GET /api/training/me/program': (route: Route) => json(route, 200, programView()),
+      'GET /api/training/me/history': (route: Route) => json(route, 200, historyPage()),
+    },
+    ready: (page) => expect(page.locator('a[data-house-programs]')).toBeVisible(),
+    controls: (page) => [page.getByRole('link', { name: 'TB Gym’s programs', exact: true })],
+  },
+];
+
+/** A page of `COVERED`, opened as a trainee of the house on a session day, drawn whole with its dock. */
+async function openCovered(page: Page, scene: (typeof COVERED)[number]) {
+  await openAsClient(page, scene.address, { day: 'due', membership: HOUSE, extra: scene.extra });
+  await scene.ready(page);
+  await settled(page, scene.address, scene.look);
+  await waitForFonts(page);
+}
+
 for (const [address, look] of [
   ['/', 'start'],
   ['/me', 'today'],
@@ -949,17 +1153,128 @@ for (const [address, look] of [
     await page.setViewportSize({ width: 390, height: 844 });
     await openAsClient(page, address, { day: 'due' });
     await settled(page, address, look);
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const ends = await page.evaluate(() => {
-      const main = document.querySelector('main')!;
-      const last = [...main.querySelectorAll<HTMLElement>('*')]
-        .filter((element) => element.getClientRects().length > 0)
-        .reduce((lowest, element) => Math.max(lowest, element.getBoundingClientRect().bottom), 0);
-      const top = document.querySelector('app-client-tabs a.plate')!.getBoundingClientRect().top;
-      return { last, top };
-    });
-    expect(ends.last).toBeLessThanOrEqual(ends.top + 1);
+    expect(await lastRowAndPlate(page)).toMatchObject({ above: true });
   });
+}
+
+for (const scene of COVERED.slice(1)) {
+  test(`on ${scene.name} the page’s last row ends at or above the plate’s top`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openCovered(page, scene);
+    expect(await lastRowAndPlate(page)).toMatchObject({ above: true });
+  });
+}
+
+/** At the page's end: the lowest edge of anything drawn in <main>, and whether it stands above the plate. */
+async function lastRowAndPlate(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  return page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    const last = [...main.querySelectorAll<HTMLElement>('*')]
+      .filter((element) => element.getClientRects().length > 0)
+      .reduce((lowest, element) => Math.max(lowest, element.getBoundingClientRect().bottom), 0);
+    const top = document.querySelector('app-client-tabs a.plate')!.getBoundingClientRect().top;
+    return { last, top, above: last <= top + 1 };
+  });
+}
+
+/**
+ * Every link, button and form control of the page whose box meets the dock's host and shows there: a
+ * point of the meeting (a 3 × 3 grid) that finds the page rather than the dock's ground.
+ */
+function shownBesideTheDock(page: Page) {
+  return page.evaluate(() => {
+    const host = document.querySelector<HTMLElement>('app-client-tabs')!;
+    const ground = host.getBoundingClientRect();
+    const shown: string[] = [];
+    const controls = document.querySelectorAll<HTMLElement>(
+      'main :is(a[href], button, input, select, textarea, summary, [role="button"], [tabindex="0"])',
+    );
+    for (const control of controls) {
+      for (const rect of control.getClientRects()) {
+        const top = Math.max(rect.top, ground.top, 0);
+        const bottom = Math.min(rect.bottom, ground.bottom, innerHeight);
+        const left = Math.max(rect.left, ground.left, 0);
+        const right = Math.min(rect.right, ground.right, innerWidth);
+        if (bottom - top < 1 || right - left < 1) continue;
+        const misses = [0.1, 0.5, 0.9].flatMap((down) =>
+          [0.1, 0.5, 0.9].filter((across) => {
+            const found = document.elementFromPoint(
+              left + (right - left) * across,
+              top + (bottom - top) * down,
+            );
+            return !found || !host.contains(found);
+          }),
+        );
+        if (misses.length > 0) {
+          const name = (control.getAttribute('aria-label') ?? control.textContent ?? '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 40);
+          shown.push(`${control.tagName.toLowerCase()} "${name}" at ${Math.round(top)} px`);
+        }
+      }
+    }
+    return shown;
+  });
+}
+
+const GROUND_SIZES = [
+  { name: '390 × 844', width: 390, height: 844, text: 100 },
+  { name: '360 × 800 at 200 % text', width: 360, height: 800, text: 200 },
+  { name: '1440 × 900', width: 1440, height: 900, text: 100 },
+  { name: '1920 × 1080', width: 1920, height: 1080, text: 100 },
+] as const;
+
+for (const scene of COVERED) {
+  for (const size of GROUND_SIZES) {
+    for (const mode of ['light', 'dark'] as const) {
+      test(`${scene.name} at ${size.name}, ${mode}: no control shows beside or under the dock, and each is scrolled wholly above its ground`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: mode });
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openCovered(page, scene);
+        if (size.text !== 100) {
+          await page.evaluate((text) => {
+            document.documentElement.style.fontSize = `${text}%`;
+          }, size.text);
+        }
+        await expect(places(page).nth(1)).toBeVisible();
+        expect(await groundPoints(page).then((found) => found.ground)).toBe(await pageTone(page));
+
+        // At first paint, a third and two thirds of the way down, and at the page's end.
+        for (const share of [0, 1 / 3, 2 / 3, 1]) {
+          await page.evaluate((share) => {
+            const room = document.documentElement.scrollHeight - innerHeight;
+            window.scrollTo(0, Math.round(room * share));
+          }, share);
+          expect
+            .soft(await shownBesideTheDock(page), `scrolled ${Math.round(share * 100)} %`)
+            .toEqual([]);
+        }
+
+        // The testers' controls: reached by scrolling, and then wholly above the ground.
+        for (const control of scene.controls(page)) {
+          await control.evaluate((element) => element.scrollIntoView({ block: 'nearest' }));
+          const box = await control.boundingBox();
+          const ground = await page.locator('app-client-tabs').boundingBox();
+          expect(box, String(control)).not.toBeNull();
+          // Within a pixel each way: 200 % text lays boxes out in fractions of one.
+          expect(box!.y).toBeGreaterThanOrEqual(-1);
+          expect(box!.y + box!.height).toBeLessThanOrEqual(ground!.y + 1);
+        }
+        if (size.width === 390 && mode === 'light') {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.screenshot({
+            path: test.info().outputPath(`ground-${scene.address.replace(/\W+/g, '-')}-390.png`),
+          });
+        }
+      });
+    }
+  }
 }
 
 test('the keyboard reaches the places before the plate, the plate, then the places after it', async ({

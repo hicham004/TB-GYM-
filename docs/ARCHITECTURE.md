@@ -800,9 +800,12 @@ and the staff's Programs, Meal plans or Check-ins to review; `/training/programs
 trainee of the house to TB Gym's programs and any other client to Training. The redirects run before the sign-in
 guard, so `core/auth/own-page.ts` sends a visitor signed out to sign-in with the bare address to come back to.
 Since UI plan R7.1b the tabs are
-a floating dock: the host stays the sticky last row of the page's column, see-through and taking no taps,
-the night dock inset inside it; its places wait for the plan's answer (all five after 1.5 s or a failure),
-and unread is a dot whose count is in words. Since R7.1c its Messages place shows the coach (initials over
+a floating dock: the host stays the sticky last row of the page's column, the night dock inset inside it.
+Since trainee fix plan CX09 the host is the dock's ground: it paints the page's tone (`--tb-bg`) from the
+round plate's top (the dock's top where the plate is flat) to the window's foot, across the window, and takes
+the taps there, so no control shows or answers beside the dock; the client's stand-in and failed frames
+paint the same ground, and the coach's phone dock keeps its see-through host. Its places wait for the plan's
+answer (all five after 1.5 s or a failure), and unread is a dot whose count is in words. Since R7.1c its Messages place shows the coach (initials over
 the first name) where Messaging is open and `GET /api/client-profile/me/coach` names one; that read is one
 shared `ClientCoachStore` (core/client-self) for the dock and the six pages that name the coach, kept per
 space and session, read again after a minute away or on Try again, and never asked by the dock for a trainee

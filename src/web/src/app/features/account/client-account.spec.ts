@@ -182,6 +182,9 @@ async function render(
 const radio = (host: HTMLElement, value: string) =>
   host.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)!;
 const alert = (host: HTMLElement) => host.querySelector('[role="alert"]')?.textContent?.trim();
+/** The line under Appearance, the first preference. */
+const themeHint = (host: HTMLElement) =>
+  host.querySelectorAll('.pref-hint')[0]?.textContent?.replace(/\s+/g, ' ').trim();
 /** The line under Weights, the second preference. */
 const unitHint = (host: HTMLElement) =>
   host.querySelectorAll('.pref-hint')[1]?.textContent?.replace(/\s+/g, ' ').trim();
@@ -1075,6 +1078,10 @@ describe('ClientAccount preferences', () => {
     expect(radio(host, 'system').checked).toBe(true);
     expect(radio(host, 'Kilogram').checked).toBe(true);
     expect(host.querySelector('fieldset legend')?.textContent).toBe('Appearance');
+    // A laptop reads it too, so it names no phone alone (trainee fix plan CX09).
+    expect(themeHint(host)).toBe(
+      'Device follows the light or dark setting of this phone or computer.',
+    );
   });
 
   it('names the unit Weights and says it is where body weight and lifting weights start (T4b)', async () => {

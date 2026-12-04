@@ -111,6 +111,24 @@ test.describe('when the tabs’ file cannot be fetched', () => {
     });
     expect(contrast(colours.ground, colours.line)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(colours.ground, colours.reload)).toBeGreaterThanOrEqual(4.5);
+    // The frame stands on the dock's ground as the dock does (trainee fix plan CX09): the page's tone across
+    // the window, and a tap beside the row finds the frame, never the page.
+    const ground = await frame.evaluate((element) => {
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = 'var(--tb-bg)';
+      document.body.append(probe);
+      const tone = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const { y, height } = element.getBoundingClientRect();
+      const found = document.elementFromPoint(4, y + height / 2);
+      return {
+        own: getComputedStyle(element).backgroundColor,
+        tone,
+        found: found?.closest('.frame-tabs') !== null,
+      };
+    });
+    expect(ground.own).toBe(ground.tone);
+    expect(ground.found).toBe(true);
     const scan = await new AxeBuilder({ page })
       .include('.frame-tabs-failed')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

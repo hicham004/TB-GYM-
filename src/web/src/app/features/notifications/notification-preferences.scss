@@ -10,10 +10,18 @@
   box-sizing: border-box;
   min-inline-size: 0;
 }
+// The heading and the cards share one column, centred in the page's own column as the inbox is (trainee
+// plan CX09): the whole page for a client, beside the Settings list for staff. As wide as it may be, since
+// the frame's body is a flex column, where auto margins would shrink it to its content.
+.top,
+.preferences {
+  inline-size: 100%;
+  margin-inline: auto;
+  max-inline-size: 40rem;
+}
 .preferences {
   display: grid;
   gap: var(--space-16);
-  max-inline-size: 40rem;
 }
 h1,
 h2,

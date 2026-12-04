@@ -2,9 +2,13 @@
 // stays the sticky last row of the page's column, as wide as the window: it keeps its own place at
 // the end of the page, so enlarged or translated labels can make it taller without the last row of
 // any page ending up underneath it, and the height it publishes (the dock, the gap under it and the
-// safe area) keeps serving the pinned parts above it. It is see-through and takes no taps; it holds
-// the margins, and the dock inside it takes the taps. Never position: fixed.
+// safe area) keeps serving the pinned parts above it. Never position: fixed.
+// The host is the dock's ground (trainee plan CX09): the page's tone over its whole box, from the round
+// plate's top (the dock's top where the plate is flat) to the window's foot, across the window, and it
+// takes the taps there, so nothing of a page shows or is reached beside or under the dock. A page reads
+// as ending at the ground's top and scrolls under it. Forced colours make the ground the system's Canvas.
 :host {
+  background-color: var(--tb-bg);
   // The round plate (R7.2b, §5 M0 "The plate"): 5.5rem wide in a 6rem slot, its foot 0.5rem above the
   // dock's inner foot, so it stands about 31 px above the dock's top.
   --plate: 5.5rem;
@@ -18,7 +22,6 @@
   inset-block-end: 0;
   padding-block-end: calc(14px + env(safe-area-inset-bottom, 0px));
   padding-inline: 12px;
-  pointer-events: none;
   position: sticky;
   z-index: 20;
 }
@@ -43,7 +46,6 @@
   // Grows with its labels.
   min-block-size: 66px;
   padding-inline: 6px;
-  pointer-events: auto;
 }
 
 // Equal places while they fit; with enlarged or long labels a place never shrinks below its label, so

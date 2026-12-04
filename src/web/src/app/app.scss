@@ -145,6 +145,14 @@ main[data-mode] {
   z-index: 20;
 }
 
+// The client's frame, failed or not, paints the page's tone over its whole box and takes the taps, as the
+// dock's host does (trainee plan CX09), so nothing changes when the dock's file arrives. The coach's phone
+// dock keeps its see-through host, and so does its frame.
+.frame-tabs:not(.frame-coach-dock) {
+  background-color: var(--tb-bg);
+  pointer-events: auto;
+}
+
 .frame-tabs::before,
 .frame-tabs-row {
   background-color: var(--tb-night);
