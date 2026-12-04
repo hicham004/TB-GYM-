@@ -102,6 +102,23 @@ public sealed class WorkoutExecution : TenantEntity
     /// </summary>
     public Guid? SourceRoutineId { get; private set; }
 
+    /// <summary>
+    /// The house session a coach's workout was started from (TRN-038, the trainee fix plan's CX11a2): a session of TB Gym's
+    /// program, whose immutable version the workout reads live as its guide (ADR 0007). Null on every other workout. Set at
+    /// the start and never changed, as the history trigger keeps it; a database check sets it with
+    /// <see cref="SourceTemplateId"/> and only on a workout of one's own with no routine.
+    /// </summary>
+    public Guid? SourceTemplateSessionId { get; private set; }
+
+    /// <summary>The program of <see cref="SourceTemplateSessionId"/>, set with it, so a try is counted once a program.</summary>
+    public Guid? SourceTemplateId { get; private set; }
+
+    /// <summary>The follow of TB Gym's starter a coach's workout is a session of; null on a try and on every other workout.</summary>
+    public Guid? StarterFollowId { get; private set; }
+
+    /// <summary>A coach's workout (TRN-038): a workout of one's own started from a house session.</summary>
+    public bool IsCoachWorkout => SourceTemplateSessionId is not null;
+
     /// <summary>The name the workout reads under: its own name, else its session's (or the rule's "Workout").</summary>
     public string DisplayName => OwnName ?? SessionNameSnapshot;
 
@@ -168,10 +185,75 @@ public sealed class WorkoutExecution : TenantEntity
         new(tenantId, clientProfileId, timeZoneId, now, name, sourceRoutineId);
 
     /// <summary>
+    /// Starts a coach's workout (TRN-038, the trainee fix plan's CX11a2): a workout of one's own on the house's day, named
+    /// after <paramref name="session"/> (<see cref="CoachWorkoutRule.WorkoutName"/>), keeping the session, its program and,
+    /// for a session of the starter, the follow. Its exercises are the session's in their order, those named in
+    /// <paramref name="inUse"/> alone (the house's pool now, by the name it has there; LIB-004), each with as many empty
+    /// sets as the session writes, warm-ups included, and naming the program's exercise it came from. Nothing prescribed
+    /// is copied: the guide is read live from the version. The caller refuses a start with no exercise left.
+    /// </summary>
+    public static WorkoutExecution StartFromHouseSession(
+        Guid tenantId,
+        Guid clientProfileId,
+        string timeZoneId,
+        DateTimeOffset now,
+        Guid templateId,
+        ProgramTemplateSession session,
+        Guid? starterFollowId,
+        IReadOnlyDictionary<Guid, string> inUse)
+    {
+        // A follow comes only with a session, as a database check keeps it.
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(inUse);
+        if (templateId == Guid.Empty || session.Id == Guid.Empty)
+        {
+            throw new ArgumentException("A coach's workout names its session and its program.");
+        }
+
+        if (starterFollowId == Guid.Empty)
+        {
+            throw new ArgumentException("A follow id cannot be empty.", nameof(starterFollowId));
+        }
+
+        var execution = new WorkoutExecution(
+            tenantId,
+            clientProfileId,
+            timeZoneId,
+            now,
+            CoachWorkoutRule.WorkoutName(session.Name),
+            null)
+        {
+            SourceTemplateSessionId = session.Id,
+            SourceTemplateId = templateId,
+            StarterFollowId = starterFollowId,
+        };
+        foreach (var exercise in session.Exercises.OrderBy(item => item.Position).ThenBy(item => item.Id))
+        {
+            if (inUse.TryGetValue(exercise.ExerciseId, out var name))
+            {
+                execution.AddOwnExercise(exercise.ExerciseId, name, exercise.Sets.Count, exercise.Id);
+            }
+        }
+
+        return execution;
+    }
+
+    /// <summary>
     /// Adds an exercise to a workout of one's own, after the others, with that many empty sets (TRN-033). The caller
     /// has checked that it is in use in the house's pool. It is its own prescribed exercise, so no swap opens on it.
     /// </summary>
-    public WorkoutExercisePerformance AddOwnExercise(Guid exerciseId, string exerciseName, int emptySets = 0)
+    public WorkoutExercisePerformance AddOwnExercise(Guid exerciseId, string exerciseName, int emptySets = 0) =>
+        AddOwnExercise(exerciseId, exerciseName, emptySets, null);
+
+    /// <summary>
+    /// <see cref="AddOwnExercise(Guid, string, int)"/>, naming the program's exercise of a coach's workout's session it
+    /// came from (TRN-038), only at its start.
+    /// </summary>
+    private WorkoutExercisePerformance AddOwnExercise(
+        Guid exerciseId,
+        string exerciseName,
+        int emptySets,
+        Guid? sourceTemplateExerciseId)
     {
         EnsureOwnInProgress();
         if (emptySets is < 0 or > OwnWorkoutRule.MaximumSetsPerExercise)
@@ -191,7 +273,8 @@ public sealed class WorkoutExecution : TenantEntity
             Id,
             exerciseId,
             exerciseName,
-            exercises.Count == 0 ? 1 : exercises.Max(item => item.Position) + 1);
+            exercises.Count == 0 ? 1 : exercises.Max(item => item.Position) + 1,
+            sourceTemplateExerciseId);
         for (var count = 0; count < emptySets; count++)
         {
             exercise.AddOwnSet();
@@ -522,14 +605,17 @@ public sealed class WorkoutExercisePerformance : TenantEntity
         Guid workoutExecutionId,
         Guid exerciseId,
         string exerciseName,
-        int position)
+        int position,
+        Guid? sourceTemplateExerciseId)
         : base(tenantId)
     {
-        if (workoutExecutionId == Guid.Empty || exerciseId == Guid.Empty || position < 1)
+        if (workoutExecutionId == Guid.Empty || exerciseId == Guid.Empty || position < 1 ||
+            sourceTemplateExerciseId == Guid.Empty)
         {
             throw new ArgumentException("The workout, the exercise and a position are required.");
         }
 
+        SourceTemplateExerciseId = sourceTemplateExerciseId;
         var name = TrainingText.Required(exerciseName, 160, nameof(exerciseName));
         WorkoutExecutionId = workoutExecutionId;
         PrescribedExerciseId = exerciseId;
@@ -544,6 +630,12 @@ public sealed class WorkoutExercisePerformance : TenantEntity
 
     /// <summary>The prescription it was started from; null on a workout of one's own, where nothing is prescribed.</summary>
     public Guid? ExercisePrescriptionId { get; private set; }
+
+    /// <summary>
+    /// On a coach's workout (TRN-038, CX11a2), the program's exercise of its session this one came from, whose guide it
+    /// reads; null on an exercise added later and on every other workout. Never changed, as the exercise trigger keeps it.
+    /// </summary>
+    public Guid? SourceTemplateExerciseId { get; private set; }
 
     public Guid PrescribedExerciseId { get; private set; }
 
@@ -584,8 +676,9 @@ public sealed class WorkoutExercisePerformance : TenantEntity
         Guid workoutExecutionId,
         Guid exerciseId,
         string exerciseName,
-        int position) =>
-        new(tenantId, workoutExecutionId, exerciseId, exerciseName, position);
+        int position,
+        Guid? sourceTemplateExerciseId = null) =>
+        new(tenantId, workoutExecutionId, exerciseId, exerciseName, position, sourceTemplateExerciseId);
 
     internal WorkoutSetPerformance AddOwnSet()
     {

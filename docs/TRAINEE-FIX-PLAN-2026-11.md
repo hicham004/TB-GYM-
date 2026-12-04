@@ -8801,6 +8801,12 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   workout of one's own with its guide, and its once-check, which counts discarded and removed tries. Nothing links to
   it; CX20 draws the button. The other way: build both in CX20 once Q7 is answered. Recommendation: keep; under Q7
   (b), CX20 takes the try's branch out.
+- **CX11a2 · a starter's session named with its week when it refuses.** Built: past one week, 409
+  `starter_session_done` names each session with its week, "You did Day A of week 1 already. Your next one is Day B of
+  week 1.", since a starter's weeks repeat the same session names; the next is the first session not done, by week and
+  then place in the week. A one-week program's words name the session alone. The other way: the session's name alone,
+  as the row's words read. Recommendation: keep; the name alone would answer "Your next one is Day A" to someone who
+  just did a Day A.
 - **CX11b2 · a guided set starts at the guide's reps.** Built: the reps box starts at the guide's lowest reps, and the
   guide's rest runs the rest clock. The weight starts as in any workout of one's own, never from the guide's typed
   weight, so the guide never picks kg or lb. The other way: the guide beside empty boxes, or the guide's typed weight

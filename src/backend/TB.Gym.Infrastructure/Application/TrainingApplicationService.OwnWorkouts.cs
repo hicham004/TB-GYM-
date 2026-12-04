@@ -31,6 +31,14 @@ internal sealed partial class TrainingApplicationService
             return new TrainingCommandResult(TrainingCommandStatus.Forbidden);
         }
 
+        // From a session of TB Gym's program, a coach's workout (TRN-038, CX11a2): one source at a time.
+        if (request.FromHouseSessionId is { } fromHouseSessionId)
+        {
+            return request.FromWorkoutId is not null || request.FromRoutineId is not null
+                ? Invalid(CoachWorkoutRule.SourceField, CoachWorkoutRule.OneSourceMessage)
+                : await StartFromHouseSessionAsync(client, fromHouseSessionId, cancellationToken);
+        }
+
         // From one of the client's routines (TRN-036): not found while the house keeps routines switched off, or for a
         // routine that is not theirs; then refused, counted and started as any start is.
         WorkoutRoutine? routine = null;
@@ -57,38 +65,10 @@ internal sealed partial class TrainingApplicationService
             }
         }
 
-        if (await dbContext.WorkoutExecutions.AsNoTracking().AnyAsync(
-                item => item.ClientProfileId == client.Id &&
-                        item.TrainingSessionId == null &&
-                        item.Status == WorkoutExecutionStatus.InProgress,
-                cancellationToken))
+        var (refusal, now, houseZone) = await OwnStartCheckAsync(client.Id, cancellationToken);
+        if (refusal is not null)
         {
-            return OwnWorkoutInProgress();
-        }
-
-        // With no exercise in use there is nothing to log (T4): refused before anything is stored, so the day's count
-        // stays as it was. The request's workspace is the house here, so the tenant filter reads the house's library.
-        if (!await HousePool.InUse(dbContext).AnyAsync(cancellationToken))
-        {
-            return Conflict(
-                "exercise_library_empty",
-                "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back soon.");
-        }
-
-        // Ten a house day at most (OwnWorkoutRule): with one unfinished at a time, the count cannot be raced past. The
-        // day is the one the workout starts on, worked out from the one instant it is stamped with (`WorkoutDay` v1, T8).
-        var now = clock.UtcNow;
-        var houseZone = (await CalendarAsync(cancellationToken)).TimeZoneId;
-        var today = WorkoutDayRule.Of(now, houseZone);
-        if (await dbContext.WorkoutExecutions.AsNoTracking().CountAsync(
-                item => item.ClientProfileId == client.Id &&
-                        item.TrainingSessionId == null &&
-                        item.StartedOn == today,
-                cancellationToken) >= OwnWorkoutRule.MaximumStartedPerDay)
-        {
-            return Conflict(
-                "own_workout_daily_limit",
-                $"You have started {OwnWorkoutRule.MaximumStartedPerDay} workouts today, the most one day holds. Start the next one tomorrow.");
+            return refusal;
         }
 
         var execution = WorkoutExecution.StartOwn(
@@ -324,6 +304,57 @@ internal sealed partial class TrainingApplicationService
                 request.Version,
                 () => dbContext.Remove(execution.RemoveOwnSet(setPerformanceId)),
                 cancellationToken);
+    }
+
+    /// <summary>
+    /// A start's own checks (TRN-033), in their order: one unfinished at a time, a library holding an exercise in use, and
+    /// ten a house day. With none refusing, the instant the workout starts at and the house's zone, read once.
+    /// </summary>
+    private async Task<(TrainingCommandResult? Refusal, DateTimeOffset Now, string HouseZone)> OwnStartCheckAsync(
+        Guid clientProfileId,
+        CancellationToken cancellationToken)
+    {
+        if (await dbContext.WorkoutExecutions.AsNoTracking().AnyAsync(
+                item => item.ClientProfileId == clientProfileId &&
+                        item.TrainingSessionId == null &&
+                        item.Status == WorkoutExecutionStatus.InProgress,
+                cancellationToken))
+        {
+            return (OwnWorkoutInProgress(), default, string.Empty);
+        }
+
+        // With no exercise in use there is nothing to log (T4): refused before anything is stored, so the day's count
+        // stays as it was. The request's workspace is the house here, so the tenant filter reads the house's library.
+        if (!await HousePool.InUse(dbContext).AnyAsync(cancellationToken))
+        {
+            return (
+                Conflict(
+                    "exercise_library_empty",
+                    "TB Gym hasn't added any exercises yet, so there is nothing to log. Check back soon."),
+                default,
+                string.Empty);
+        }
+
+        // Ten a house day at most (OwnWorkoutRule): with one unfinished at a time, the count cannot be raced past. The
+        // day is the one the workout starts on, worked out from the one instant it is stamped with (`WorkoutDay` v1, T8).
+        var now = clock.UtcNow;
+        var houseZone = (await CalendarAsync(cancellationToken)).TimeZoneId;
+        var today = WorkoutDayRule.Of(now, houseZone);
+        if (await dbContext.WorkoutExecutions.AsNoTracking().CountAsync(
+                item => item.ClientProfileId == clientProfileId &&
+                        item.TrainingSessionId == null &&
+                        item.StartedOn == today,
+                cancellationToken) >= OwnWorkoutRule.MaximumStartedPerDay)
+        {
+            return (
+                Conflict(
+                    "own_workout_daily_limit",
+                    $"You have started {OwnWorkoutRule.MaximumStartedPerDay} workouts today, the most one day holds. Start the next one tomorrow."),
+                default,
+                string.Empty);
+        }
+
+        return (null, now, houseZone);
     }
 
     /// <summary>
@@ -742,6 +773,10 @@ internal sealed partial class TrainingApplicationService
                 .Distinct()
                 .ToListAsync(cancellationToken)).ToHashSet()
             : [];
+        // A coach's workout reads its session's guide live from the immutable version (TRN-038); any other, nothing more.
+        var (source, guides) = execution.IsCoachWorkout
+            ? await ReadCoachWorkoutGuideAsync(execution, cancellationToken)
+            : (null, new Dictionary<Guid, SessionGuideExerciseView>());
         return (new OwnWorkoutView(
             execution.Id,
             execution.DisplayName,
@@ -774,10 +809,12 @@ internal sealed partial class TrainingApplicationService
                                 set.ClientNote,
                                 corrected.Contains(set.Id))),
                         ],
-                        instructions.GetValueOrDefault(exercise.ActualExerciseId))),
+                        instructions.GetValueOrDefault(exercise.ActualExerciseId),
+                        exercise.SourceTemplateExerciseId is { } from ? guides.GetValueOrDefault(from) : null)),
             ],
             [.. notes.Select(ToView)],
-            execution.SourceRoutineId), newest.Count > WorkoutNote.NewestRead);
+            execution.SourceRoutineId,
+            source), newest.Count > WorkoutNote.NewestRead);
     }
 
     private void TrackOwnAsAdded(WorkoutExercisePerformance exercise)

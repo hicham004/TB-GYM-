@@ -1221,7 +1221,8 @@ also holds TB Gym's starter as workouts of one's own (TRN-038): a follow is no m
 reps/load/exertion/completion/note are separate fields. Completed execution and performance
 rows cannot be rewritten even when templates or future prescriptions change. A workout of one's own
 (TRN-033) snapshots no prescription: each exercise is its own prescribed one and its sets hold nothing
-prescribed. While it runs, an exercise added by mistake (with its sets) or an exercise's last set may be
+prescribed; a coach's workout (TRN-038) names the house session it came from and reads that immutable version live as
+its guide, never copying it. While it runs, an exercise added by mistake (with its sets) or an exercise's last set may be
 deleted: the only workout rows ever deleted, and never a row of a program's workout. Since the trainee fix
 plan's T7 a program also keeps how to do each of its exercises, prescribed and approved swaps alike: Assign
 program and the house's Start copy the library's instructions into `training."ProgramExerciseInstructions"`,
@@ -1597,7 +1598,9 @@ snapshot.
 ADR 0007). A current client of the house (ADR 0041) with Training open, whatever they are on, starts a workout with
 no program behind it (`POST /api/training/me/workouts`): empty, or from one of their finished workouts, whose
 exercises still in the pool come in their order, each with as many empty sets as were done there (at least one), or
-from one of their routines (`fromRoutineId`, TRN-036, never with `fromWorkoutId`: 400); nothing is carried in as
+from one of their routines (`fromRoutineId`, TRN-036, never with `fromWorkoutId`: 400), or, for a self-directed
+trainee, from a session of TB Gym's program (`fromHouseSessionId`, a coach's workout, TRN-038, with its source
+columns, checks and guard); nothing is carried in as
 prescribed, and a workout with no exercise left to copy is refused. Elsewhere the route
 answers 404, and with Training closed 403. One unfinished at a time (a partial unique index; a second start answers
 409 `own_workout_in_progress`) and at most ten started on one of the house's days (409 `own_workout_daily_limit`),
@@ -1819,8 +1822,38 @@ in the house and a guard trigger lets an insert in only live, for a self-directe
 Start here of its program and a published version of that program; a live follow changes only its first day and its
 end, an ended one nothing, and none is deleted. No notice is raised (NOT-035) and nothing is logged but ids. A
 trainee who left keeps the follow on the old profile; one who comes back has a new profile and none (CLI-024).
-CX11a2 is to run a follow's sessions as coach's workouts: workouts of one's own started from the starter's sessions,
-with their sets and reps as a guide.
+Coach's workouts (CX11a2, with the coachless plan's R13 and R15): `POST /api/training/me/workouts { fromHouseSessionId }`
+starts a workout of one's own from a session of TB Gym's program, never with another source (400 `fromHouseSessionId`,
+"Start from one thing at a time."). After the start's 404 and 403 the session is read for a current self-directed
+trainee of the house alone (a client the house invited, and anyone else, 404) and is one of two kinds: a session of
+their live follow's version, any week, refused 409 `starter_session_done` once this follow holds a finished workout of
+it ("You did {session} already. Your next one is {next}.", or "…, and every session of {program} is done."; past one
+week a session reads "Day A of week 2"); or a try, the first session of week 1 of the latest published version of an
+offered program, not archived and not marked Start here, refused 409 `try_day_used` once the trainee holds a try of
+that program whatever its status ("You tried {session} of {program} already. The whole program comes with Pro.").
+A session of an offered start-here program's latest version that is not of their follow answers 409
+`starter_not_followed`, "Start {program} from its card first."; anything else 404. Then the start's own checks in
+their order (one unfinished, the library, ten a day), and last 409 `house_session_empty` when none of the session's
+moves is in the library now, with nothing stored. The workout is named after the session (cut at 60 characters with
+"…"), keeps the session, its program and its follow, and holds the session's moves still in the library, in order,
+each with as many empty sets as the session writes, warm-ups included, and naming the program's exercise it came
+from. Nothing prescribed is stored: every read of it (the start's and each change's answer, Today's unfinished one,
+the workout's page) carries `source` and each exercise's `guide`, `SessionGuide` v1 read live from the immutable
+version (the session's note; each exercise's note, set counts, reps range and, where its working sets agree, the rest,
+a typed weight and "could lift about", the top of the reps plus 10 − RPE rounded down; each set's own lines; no weight
+worked out from a max, a last time + step set's or none), in two tagged queries; history and the workout's page name
+its program. It is a workout of one's own in every other way: one unfinished, the day's ten, finished, discarded,
+removed and corrected as any (discarding or removing frees a starter session, never a try), counted wherever one is,
+saved as a routine or started again with its exercises and set counts alone, and no source. Nothing dates it: the
+starter's sessions are done any day and in any order. A try is once a profile, so a trainee who comes back may try
+again. A live follow whose every session is done no longer refuses a follow: the new one ends it (`FollowedAgain`) in
+the same transaction. Database checks keep the session and program together, a follow only with them and only on a
+workout of one's own with no routine, and a workout exercise's source on an exercise of one's own; a guard at insert
+(`training.guard_workout_house_source()`) keeps the session a published version's of its program, a follow the
+trainee's own live follow of that version, a try the first session of week 1, and the row in the house; the history
+triggers freeze the new columns; `UX_WorkoutExecutions_StarterSessionOnce` holds a follow's session once while running
+or finished and `UX_WorkoutExecutions_OneTryPerProgram` a try once a program, every status counted. Try Day A's server
+half waits for its button (CX20, the coachless plan's Q7).
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

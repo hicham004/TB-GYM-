@@ -87,6 +87,24 @@ internal static class DatabaseConstraintNames
         "UX_StarterFollows_Key";
 
     /// <summary>
+    /// A session of a follow of TB Gym's starter is done once while its workout runs or is finished (TRN-038, trainee plan
+    /// CX11a2); a second start answers <c>starter_session_done</c>, and a discarded or removed one frees the session.
+    /// </summary>
+    public const string OneStarterSessionWorkout =
+        "UX_WorkoutExecutions_StarterSessionOnce";
+
+    /// <summary>
+    /// Try Day A once a program a trainee, whatever became of the try (TRN-038, CX11a2; the coachless plan's R15); a second
+    /// answers <c>try_day_used</c>.
+    /// </summary>
+    public const string OneTryPerProgram =
+        "UX_WorkoutExecutions_OneTryPerProgram";
+
+    /// <summary>The guard a coach's workout's source passes at its insert (TRN-038, CX11a2), named in its refusals.</summary>
+    public const string WorkoutHouseSourceGuard =
+        "guard_workout_house_source";
+
+    /// <summary>
     /// One update of a program's training maxes per idempotency key (STR-002). A retry that loses the
     /// race to the first answers with the first one's result.
     /// </summary>

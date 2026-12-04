@@ -466,6 +466,19 @@ public sealed partial class GymDbContext
             entity.HasIndex(item => new { item.TenantId, item.ClientProfileId }, "UX_WorkoutExecutions_OneOwnInProgress")
                 .IsUnique()
                 .HasFilter("\"TrainingSessionId\" IS NULL AND \"Status\" = 'InProgress'");
+            // A coach's workout (TRN-038, CX11a2): a session of a follow is done once while it runs or is finished, so a
+            // discarded or removed one frees it; a try is once a program, every status counted (the coachless plan's R15).
+            entity.HasIndex(
+                    item => new { item.TenantId, item.StarterFollowId, item.SourceTemplateSessionId },
+                    DatabaseConstraintNames.OneStarterSessionWorkout)
+                .IsUnique()
+                .HasFilter("\"StarterFollowId\" IS NOT NULL AND \"Status\" IN ('InProgress', 'Completed')");
+            entity.HasIndex(
+                    item => new { item.TenantId, item.ClientProfileId, item.SourceTemplateId },
+                    DatabaseConstraintNames.OneTryPerProgram)
+                .IsUnique()
+                .HasFilter("\"SourceTemplateSessionId\" IS NOT NULL AND \"StarterFollowId\" IS NULL");
+            entity.HasIndex(item => new { item.TenantId, item.SourceTemplateSessionId });
             entity.HasOne<ClientProfile>()
                 .WithMany()
                 .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
@@ -479,6 +492,22 @@ public sealed partial class GymDbContext
             entity.HasOne<TrainingSession>()
                 .WithMany()
                 .HasForeignKey(item => new { item.TenantId, item.TrainingSessionId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The house session a coach's workout came from, its program and its follow (TRN-038, CX11a2).
+            entity.HasOne<ProgramTemplateSession>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.SourceTemplateSessionId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProgramTemplate>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.SourceTemplateId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StarterFollow>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.StarterFollowId })
                 .HasPrincipalKey(item => new { item.TenantId, item.Id })
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(item => item.Exercises)
@@ -517,6 +546,11 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_WorkoutExecutions_OwnName",
                     $"(\"TrainingSessionId\" IS NULL OR (\"OwnName\" IS NULL AND \"SourceRoutineId\" IS NULL)) AND (\"OwnName\" IS NULL OR (char_length(\"OwnName\") BETWEEN 1 AND {WorkoutRoutineRule.MaximumNameLength} AND \"OwnName\" = btrim(\"OwnName\")))");
+                // A coach's workout (TRN-038, CX11a2) names its session and program together, a follow only with them, and
+                // is a workout of one's own with no routine behind it.
+                table.HasCheckConstraint(
+                    "CK_WorkoutExecutions_HouseSource",
+                    "(\"SourceTemplateSessionId\" IS NULL) = (\"SourceTemplateId\" IS NULL) AND (\"StarterFollowId\" IS NULL OR \"SourceTemplateSessionId\" IS NOT NULL) AND (\"SourceTemplateSessionId\" IS NULL OR (\"TrainingSessionId\" IS NULL AND \"SourceRoutineId\" IS NULL))");
             });
             ConfigureTenantEntity(entity);
         });
@@ -531,6 +565,12 @@ public sealed partial class GymDbContext
             entity.Property(item => item.CoachNotesSnapshot).HasMaxLength(2_000);
             entity.HasIndex(item => new { item.TenantId, item.WorkoutExecutionId, item.Position }).IsUnique();
             entity.HasIndex(item => new { item.TenantId, item.ActualExerciseId, item.WorkoutExecutionId });
+            // The program's exercise a coach's workout's exercise came from (TRN-038, CX11a2), whose guide it reads.
+            entity.HasOne<ProgramTemplateExercise>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.SourceTemplateExerciseId })
+                .HasPrincipalKey(item => new { item.TenantId, item.Id })
+                .OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(item => item.Sets)
                 .WithOne()
                 .HasForeignKey(item => new { item.TenantId, item.WorkoutExercisePerformanceId })
@@ -556,6 +596,10 @@ public sealed partial class GymDbContext
                 table.HasCheckConstraint(
                     "CK_WorkoutExercisePerformances_OwnIsItsOwnPrescription",
                     "\"ExercisePrescriptionId\" IS NOT NULL OR (NOT \"WasSubstituted\" AND \"ActualExerciseId\" = \"PrescribedExerciseId\" AND \"ModificationPolicySnapshot\" = 'Locked' AND NOT \"IsMainLiftSnapshot\" AND \"CoachNotesSnapshot\" IS NULL)");
+                // Only an exercise of one's own names a house session's exercise (TRN-038, CX11a2).
+                table.HasCheckConstraint(
+                    "CK_WorkoutExercisePerformances_SourceIsOwn",
+                    "\"SourceTemplateExerciseId\" IS NULL OR \"ExercisePrescriptionId\" IS NULL");
             });
             ConfigureTenantEntity(entity);
         });

@@ -56,6 +56,13 @@ internal sealed partial class TrainingApplicationService
 
                 return result;
             }
+            catch (DbUpdateConcurrencyException)
+            {
+                // A stop of the follow ended meanwhile, as the new one was to end it: read again, then follow.
+                await transaction.RollbackAsync(cancellationToken);
+                dbContext.ChangeTracker.Clear();
+                return ConcurrencyConflict();
+            }
             catch (DbUpdateException exception) when (IsUniqueViolation(exception))
             {
                 // The lock makes it rare: another trainee's follow under the same key, or a live follow the lock missed.
@@ -129,7 +136,10 @@ internal sealed partial class TrainingApplicationService
         return Followed(await FollowViewAsync(follow, cancellationToken));
     }
 
-    /// <summary>A follow's checks and write, under the trainee's row lock; true once it was written.</summary>
+    /// <summary>
+    /// A follow's checks and write, under the trainee's row lock; true once it was written, with the live follow it ends
+    /// when every session of that one is done (CX11a2).
+    /// </summary>
     private async Task<(TrainingCommandResult Result, bool Followed)> FollowUnderLockAsync(
         FollowStarterRequest request,
         CancellationToken cancellationToken)
@@ -189,9 +199,24 @@ internal sealed partial class TrainingApplicationService
             return (Conflict(HouseProgramCodes.Changed, ProgramChangedMessage), false);
         }
 
-        if (await LiveFollowNameAsync(client.Id, cancellationToken) is { } liveName)
+        // A live follow refuses another while one of its sessions is not done. Once every one is, the new follow ends it
+        // in this transaction (`FollowedAgain`, CX11a2): the starter run again, as the coachless plan's week 3 offer has it.
+        var live = await dbContext.StarterFollows
+            .SingleOrDefaultAsync(item => item.ClientProfileId == client.Id && item.EndedAtUtc == null, cancellationToken);
+        if (live is not null)
         {
-            return (Conflict(StarterFollowRule.FollowedCode, StarterFollowRule.FollowedMessage(liveName)), false);
+            if (!await EveryStarterSessionDoneAsync(live, cancellationToken))
+            {
+                return (
+                    Conflict(
+                        StarterFollowRule.FollowedCode,
+                        StarterFollowRule.FollowedMessage((await FollowViewAsync(live, cancellationToken)).ProgramName)),
+                    false);
+            }
+
+            // Saved first, so the one live follow a trainee is free for the new one.
+            live.EndFollowedAgain(clock.UtcNow);
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         var follow = StarterFollow.Follow(

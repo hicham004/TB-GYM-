@@ -50,7 +50,8 @@ internal sealed partial class TrainingApplicationService
                 access.Reason.ToString(),
                 null,
                 own,
-                null,
+                // A coach's workout names its session's program (TRN-038); any other workout of one's own has none.
+                own.Source?.ProgramName,
                 execution.StartedOn,
                 null,
                 summary,

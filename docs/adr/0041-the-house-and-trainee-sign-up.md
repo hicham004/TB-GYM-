@@ -169,7 +169,10 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   is TB Gym's starter: any self-directed trainee follows it free, on Free, Pro+ or Max, and its sessions run as
   workouts of their own. A follow (`training."StarterFollows"`) is no mesocycle and stands on no enrollment, so no
   coverage, overlap or money rule moves, Start refuses the starter, a follow never blocks a paying trainee's program,
-  and it outlives Free's yearly renewal. A trigger keeps follows in the house.
+  and it outlives Free's yearly renewal. A trigger keeps follows in the house. Since CX11a2 the starter's sessions run
+  as coach's workouts, read with their guide, and a follow whose every session is done may be followed again. Try Day A
+  (the coachless plan's R15, once a program whatever became of it) is built on the server and waits for Q7's button
+  (CX20).
 
 ## Migration and recovery
 
@@ -195,4 +198,7 @@ stops with "roll forward" once one is. CX19a's `HouseProgramListingFacts` adds a
 the one-a-place Start here index, rewriting no row; its `Down` drops them while no listing holds a fact and stops with
 "roll forward" once one does, since those are what the staff typed. CX11a1's `StarterFollows` adds the follows' table, its
 guard and its house trigger; its `Down` drops them while nobody has followed the starter and stops with "roll forward"
-once someone has.
+once someone has. CX11a2's `CoachWorkouts` adds a workout's house session, program and follow and an exercise's
+program exercise, their checks, guard and indexes, and the history triggers that freeze them; its `Down` restores
+T10a's and T9a's triggers and drops the rest while no workout names a house session, and stops with "roll forward"
+once one does.

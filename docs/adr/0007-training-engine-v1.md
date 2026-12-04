@@ -87,6 +87,12 @@ workout row is still never deleted. Amended the same day by T9b: a finished work
 ones kept in an append-only table by the set's trigger; this ADR's "completion corrections" are those, for a workout
 of one's own alone. A program's finished workout stays immutable.
 
+Amended 4 Dec 2026 (trainee fix plan CX11a2, TRN-038): a coach's workout is a workout of one's own started from a
+session of TB Gym's program. It snapshots no prescription: it names the session, its program and the starter's follow
+(and each exercise the program's exercise it came from), frozen by the history triggers, and reads its guide
+(`SessionGuide` v1) live from that immutable version on every read. A template edit makes a new version, so the guide
+never changes under a workout, and nothing prescribed is stored that would need a snapshot.
+
 Strength max observations are append-only and distinguish tested 1RM, estimated 1RM, and
 coach working max, with date, unit, source, method key/version, and evidence reference. Every
 calculated lift receives a mesocycle working-max snapshot. Phase 3 deliberately performs no

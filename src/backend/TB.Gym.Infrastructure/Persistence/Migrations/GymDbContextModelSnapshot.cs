@@ -12648,8 +12648,6 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("TenantId", "Id");
-
                     b.HasIndex("TenantId", "ListingId");
 
                     b.HasIndex("TenantId", "TemplateId");
@@ -12922,11 +12920,20 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("SourceRoutineId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("SourceTemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SourceTemplateSessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("StartedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateOnly>("StartedOn")
                         .HasColumnType("date");
+
+                    b.Property<Guid?>("StarterFollowId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -12957,6 +12964,10 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "MesocycleId");
 
+                    b.HasIndex("TenantId", "SourceTemplateId");
+
+                    b.HasIndex("TenantId", "SourceTemplateSessionId");
+
                     b.HasIndex("TenantId", "TrainingSessionId")
                         .IsUnique();
 
@@ -12968,9 +12979,19 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"TrainingSessionId\" IS NULL AND \"Status\" = 'InProgress'");
 
+                    b.HasIndex(new[] { "TenantId", "ClientProfileId", "SourceTemplateId" }, "UX_WorkoutExecutions_OneTryPerProgram")
+                        .IsUnique()
+                        .HasFilter("\"SourceTemplateSessionId\" IS NOT NULL AND \"StarterFollowId\" IS NULL");
+
+                    b.HasIndex(new[] { "TenantId", "StarterFollowId", "SourceTemplateSessionId" }, "UX_WorkoutExecutions_StarterSessionOnce")
+                        .IsUnique()
+                        .HasFilter("\"StarterFollowId\" IS NOT NULL AND \"Status\" IN ('InProgress', 'Completed')");
+
                     b.ToTable("WorkoutExecutions", "training", t =>
                         {
                             t.HasCheckConstraint("CK_WorkoutExecutions_CompletedState", "\"Status\" <> 'Completed' OR \"CompletedAtUtc\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_WorkoutExecutions_HouseSource", "(\"SourceTemplateSessionId\" IS NULL) = (\"SourceTemplateId\" IS NULL) AND (\"StarterFollowId\" IS NULL OR \"SourceTemplateSessionId\" IS NOT NULL) AND (\"SourceTemplateSessionId\" IS NULL OR (\"TrainingSessionId\" IS NULL AND \"SourceRoutineId\" IS NULL))");
 
                             t.HasCheckConstraint("CK_WorkoutExecutions_MutationSequence", "\"MutationSequence\" >= 0");
 
@@ -13136,6 +13157,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<Guid?>("SourceTemplateExerciseId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -13161,6 +13185,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "SourceTemplateExerciseId");
+
                     b.HasIndex("TenantId", "ActualExerciseId", "WorkoutExecutionId");
 
                     b.HasIndex("TenantId", "WorkoutExecutionId", "Position")
@@ -13169,6 +13195,8 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.ToTable("WorkoutExercisePerformances", "training", t =>
                         {
                             t.HasCheckConstraint("CK_WorkoutExercisePerformances_OwnIsItsOwnPrescription", "\"ExercisePrescriptionId\" IS NOT NULL OR (NOT \"WasSubstituted\" AND \"ActualExerciseId\" = \"PrescribedExerciseId\" AND \"ModificationPolicySnapshot\" = 'Locked' AND NOT \"IsMainLiftSnapshot\" AND \"CoachNotesSnapshot\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_WorkoutExercisePerformances_SourceIsOwn", "\"SourceTemplateExerciseId\" IS NULL OR \"ExercisePrescriptionId\" IS NULL");
 
                             t.HasCheckConstraint("CK_WorkoutExercisePerformances_Substitution", "(NOT \"WasSubstituted\" AND \"ActualExerciseId\" = \"PrescribedExerciseId\") OR (\"WasSubstituted\" AND \"ActualExerciseId\" <> \"PrescribedExerciseId\" AND \"ModificationPolicySnapshot\" = 'CoachApprovedSwap')");
                         });
@@ -16111,6 +16139,24 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("TB.Gym.Modules.Training.ProgramTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceTemplateId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TB.Gym.Modules.Training.ProgramTemplateSession", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceTemplateSessionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TB.Gym.Modules.Training.StarterFollow", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "StarterFollowId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TB.Gym.Modules.Training.TrainingSession", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "TrainingSessionId")
@@ -16147,6 +16193,12 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TB.Gym.Modules.Training.WorkoutExercisePerformance", b =>
                 {
+                    b.HasOne("TB.Gym.Modules.Training.ProgramTemplateExercise", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SourceTemplateExerciseId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TB.Gym.Modules.Training.WorkoutExecution", null)
                         .WithMany("Exercises")
                         .HasForeignKey("TenantId", "WorkoutExecutionId")

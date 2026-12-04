@@ -4,8 +4,9 @@ namespace TB.Gym.Domain.Tests;
 
 /// <summary>
 /// The trainee fix plan's CX11a1, following TB Gym's starter (TRN-038): a follow's first day falls from the house's today
-/// to six days on; a stop ends it once, with its reason beside its end; and the words a refusal uses. Every id and day is
-/// the tests' own.
+/// to six days on; a stop ends it once, with its reason beside its end; and the words a refusal uses. CX11a2's coach's
+/// workouts: <see cref="SessionGuide"/> v1's fixed reference cases, and a workout started from a house session, its name,
+/// its moves and their sets. Every id and day is the tests' own.
 /// </summary>
 [TestClass]
 public sealed class CX11CoachWorkoutDomainTests
@@ -108,6 +109,272 @@ public sealed class CX11CoachWorkoutDomainTests
             (StarterFollowRule.FollowedCode, StarterFollowRule.FollowedMessage("Full Body Starter")));
     }
 
+    // ---------- CX11a2: SessionGuide v1 ----------
+
+    private static readonly Guid Squat = Guid.Parse("0193a000-0000-7000-8000-000000000011");
+    private static readonly Guid Row = Guid.Parse("0193a000-0000-7000-8000-000000000012");
+    private static readonly Guid Press = Guid.Parse("0193a000-0000-7000-8000-000000000013");
+    private static readonly DateTimeOffset Now = new(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
+
+    [TestMethod]
+    public void CX11a2TheGuideGivesATypedWeightAloneOfEveryWeightChoice()
+    {
+        // One set of each weight choice: only a weight the coach typed shows, with its unit.
+        var guide = SessionGuide.Of(Exercise(
+            Squat,
+            "Keep your chest up.",
+            Set(1, TrainingLoadStrategy.Direct, 8, 8, direct: 60m),
+            Set(2, TrainingLoadStrategy.PercentageWorkingMax, 5, 5, percentage: 75m),
+            Set(3, TrainingLoadStrategy.RpeBasedEpley, 5, 5, rpe: 8m),
+            Set(4, TrainingLoadStrategy.RpeChart, 5, 5, rpe: 8m),
+            Set(5, TrainingLoadStrategy.LastTimeStep, 8, 8, direct: 50m, step: 2.5m),
+            Set(6, TrainingLoadStrategy.None, 8, 8)));
+        CollectionAssert.AreEqual(
+            new (decimal?, TrainingLoadUnit?)[]
+            {
+                (60m, TrainingLoadUnit.Kilogram), (null, null), (null, null), (null, null), (null, null), (null, null),
+            },
+            guide.Sets.Select(set => (set.Weight, set.WeightUnit)).ToArray());
+        Assert.AreEqual(
+            ("Keep your chest up.", 6, 0, (int?)5, (int?)8, (decimal?)null, (TrainingLoadUnit?)null),
+            (guide.Note, guide.WorkingSetCount, guide.WarmUpSetCount, guide.RepetitionsLow, guide.RepetitionsHigh, guide.Weight,
+                guide.WeightUnit),
+            "Mixed weights give the exercise none.");
+
+        // A share of a max alone gives no weight anywhere, even when every set agrees.
+        var share = SessionGuide.Of(Exercise(
+            Squat,
+            null,
+            Set(1, TrainingLoadStrategy.PercentageWorkingMax, 5, 5, percentage: 70m),
+            Set(2, TrainingLoadStrategy.PercentageWorkingMax, 5, 5, percentage: 70m)));
+        Assert.AreEqual(((decimal?)null, (TrainingLoadUnit?)null), (share.Weight, share.WeightUnit));
+        Assert.IsTrue(share.Sets.All(set => set.Weight is null && set.WeightUnit is null));
+
+        // A typed weight with its unit, every working set alike: the exercise gives it too.
+        var pounds = SessionGuide.Of(Exercise(
+            Press,
+            null,
+            Set(1, TrainingLoadStrategy.Direct, 10, 10, direct: 45m, unit: TrainingLoadUnit.Pound),
+            Set(2, TrainingLoadStrategy.Direct, 10, 10, direct: 45m, unit: TrainingLoadUnit.Pound)));
+        Assert.AreEqual(((decimal?)45m, (TrainingLoadUnit?)TrainingLoadUnit.Pound), (pounds.Weight, pounds.WeightUnit));
+    }
+
+    [TestMethod]
+    public void CX11a2TheGuideCountsWarmUpsApartAndReadsTheRepsAndRestOfTheWorkingSets()
+    {
+        // A warm-up of 40 kg × 8, then 3 working sets of 8 to 12 resting 90 s: the warm-up is counted apart and keeps its
+        // own lines; the range and the rest are the working sets'.
+        var guide = SessionGuide.Of(Exercise(
+            Row,
+            null,
+            Set(1, TrainingLoadStrategy.Direct, 8, 8, direct: 40m, warmUp: true, rest: 60, tempo: "2-0-1", note: "Easy."),
+            Set(2, TrainingLoadStrategy.Direct, 8, 12, direct: 50m, rest: 90),
+            Set(3, TrainingLoadStrategy.Direct, 10, 12, direct: 50m, rest: 90),
+            Set(4, TrainingLoadStrategy.Direct, 8, 10, direct: 50m, rest: 90)));
+        Assert.AreEqual(
+            (3, 1, (int?)8, (int?)12, (int?)90, (decimal?)50m, (TrainingLoadUnit?)TrainingLoadUnit.Kilogram, (int?)null),
+            (guide.WorkingSetCount, guide.WarmUpSetCount, guide.RepetitionsLow, guide.RepetitionsHigh, guide.RestSeconds,
+                guide.Weight, guide.WeightUnit, guide.CouldLiftAbout));
+        var warmUp = guide.Sets[0];
+        Assert.AreEqual(
+            (1, true, (int?)8, (int?)8, (decimal?)40m, (int?)60, "2-0-1", "Easy."),
+            (warmUp.Position, warmUp.IsWarmUp, warmUp.RepetitionsMinimum, warmUp.RepetitionsMaximum, warmUp.Weight,
+                warmUp.RestSeconds, warmUp.Tempo, warmUp.Note));
+        Assert.IsFalse(guide.Sets[1].IsWarmUp);
+
+        // Rests that differ give the exercise none; each set keeps its own.
+        var mixedRest = SessionGuide.Of(Exercise(
+            Row,
+            null,
+            Set(1, TrainingLoadStrategy.None, 8, 8, rest: 60),
+            Set(2, TrainingLoadStrategy.None, 8, 8, rest: 120)));
+        Assert.IsNull(mixedRest.RestSeconds);
+        CollectionAssert.AreEqual(new int?[] { 60, 120 }, mixedRest.Sets.Select(set => set.RestSeconds).ToArray());
+
+        // Only warm-ups: read as the sample week reads them, every set counted.
+        var warmUpsOnly = SessionGuide.Of(Exercise(Row, null, Set(1, TrainingLoadStrategy.None, 10, 15, warmUp: true)));
+        Assert.AreEqual((0, 1, (int?)10, (int?)15), (warmUpsOnly.WorkingSetCount, warmUpsOnly.WarmUpSetCount, warmUpsOnly.RepetitionsLow, warmUpsOnly.RepetitionsHigh));
+    }
+
+    [TestMethod]
+    public void CX11a2CouldLiftAboutIsTheTopOfTheRepsPlusTheRepsLeftRoundedDown()
+    {
+        // 10 reps at RPE 8 could be about 12; at RPE 7.5 about 12.5, so 12; a range's top is read.
+        Assert.AreEqual(12, SessionGuide.Of(Exercise(Squat, null, Set(1, TrainingLoadStrategy.None, 10, 10, rpe: 8m))).CouldLiftAbout);
+        Assert.AreEqual(12, SessionGuide.Of(Exercise(Squat, null, Set(1, TrainingLoadStrategy.None, 10, 10, rpe: 7.5m))).CouldLiftAbout);
+        Assert.AreEqual(12, SessionGuide.Of(Exercise(Squat, null, Set(1, TrainingLoadStrategy.None, 8, 10, rpe: 8m))).CouldLiftAbout);
+        Assert.AreEqual(
+            ((decimal?)7.5m, (decimal?)2.5m),
+            (SessionGuide.Of(Exercise(Squat, null, Set(1, TrainingLoadStrategy.None, 10, 10, rpe: 7.5m))).Sets[0].Rpe,
+                SessionGuide.Of(Exercise(Squat, null, Set(1, TrainingLoadStrategy.None, 10, 10, rpe: 7.5m))).Sets[0].RepsLeft));
+
+        // Every working set giving the same: the exercise says it, the warm-up left out.
+        var alike = SessionGuide.Of(Exercise(
+            Squat,
+            null,
+            Set(1, TrainingLoadStrategy.None, 5, 5, warmUp: true),
+            Set(2, TrainingLoadStrategy.None, 10, 10, rpe: 8m),
+            Set(3, TrainingLoadStrategy.None, 9, 9, rpe: 7m)));
+        Assert.AreEqual(12, alike.CouldLiftAbout, "10 at 8 and 9 at 7 both say 12.");
+
+        // Mixed efforts: no exercise line; each set keeps its RPE and reps left. No RPE: none.
+        var mixed = SessionGuide.Of(Exercise(
+            Squat,
+            null,
+            Set(1, TrainingLoadStrategy.None, 10, 10, rpe: 8m),
+            Set(2, TrainingLoadStrategy.None, 10, 10, rpe: 9m)));
+        Assert.IsNull(mixed.CouldLiftAbout);
+        CollectionAssert.AreEqual(
+            new (decimal?, decimal?)[] { (8m, 2m), (9m, 1m) },
+            mixed.Sets.Select(set => (set.Rpe, set.RepsLeft)).ToArray());
+        Assert.IsNull(SessionGuide.Of(Exercise(Squat, null, Set(1, TrainingLoadStrategy.None, 10, 10))).CouldLiftAbout);
+        Assert.AreEqual(("SessionGuide", 1), (SessionGuide.Key, SessionGuide.Version));
+    }
+
+    // ---------- CX11a2: a workout started from a house session ----------
+
+    [TestMethod]
+    public void CX11a2AWorkoutFromAHouseSessionIsNamedAfterItAndTakesItsMovesInUseWithTheirSets()
+    {
+        var session = Session(
+            "Day A",
+            Lift(Squat, null, Set(1, TrainingLoadStrategy.Direct, 8, 8, direct: 40m, warmUp: true), Set(2, TrainingLoadStrategy.None, 5, 5), Set(3, TrainingLoadStrategy.None, 5, 5)),
+            Lift(Row, null, Set(1, TrainingLoadStrategy.None, 10, 12)),
+            Lift(Press, null, Set(1, TrainingLoadStrategy.None, 8, 8), Set(2, TrainingLoadStrategy.None, 8, 8)));
+        var follow = Guid.Parse("0193a000-0000-7000-8000-000000000021");
+
+        // The press left the library: left out. The rest keep their order, the library's names and the sets written,
+        // warm-ups included, each naming the program's exercise it came from; nothing is prescribed.
+        var workout = WorkoutExecution.StartFromHouseSession(
+            Tenant,
+            Profile,
+            "Asia/Beirut",
+            Now,
+            Template,
+            session,
+            follow,
+            new Dictionary<Guid, string> { [Squat] = "Back Squat", [Row] = "Seated Row" });
+        var program = session.Exercises.OrderBy(item => item.Position).ToArray();
+        Assert.AreEqual(
+            ("Day A", (Guid?)session.Id, (Guid?)Template, (Guid?)follow, true, true),
+            (workout.DisplayName, workout.SourceTemplateSessionId, workout.SourceTemplateId, workout.StarterFollowId,
+                workout.IsOwn, workout.IsCoachWorkout));
+        CollectionAssert.AreEqual(
+            new[] { ("Back Squat", 1, 3, (Guid?)program[0].Id), ("Seated Row", 2, 1, (Guid?)program[1].Id) },
+            workout.Exercises.Select(item => (item.ActualExerciseName, item.Position, item.Sets.Count, item.SourceTemplateExerciseId)).ToArray());
+        Assert.IsTrue(workout.Exercises.SelectMany(item => item.Sets).All(set =>
+            set.SetPrescriptionId is null && set.PrescribedRepetitionsMinimum is null && set.PrescribedLoad is null &&
+            set.PrescribedTargetRpe is null && !set.IsCompleted));
+        Assert.AreEqual((new DateOnly(2026, 12, 4), WorkoutExecutionStatus.InProgress), (workout.StartedOn, workout.Status));
+
+        // A try names no follow; an exercise added later names no session's exercise.
+        var tried = WorkoutExecution.StartFromHouseSession(Tenant, Profile, "Asia/Beirut", Now, Template, session, null, new Dictionary<Guid, string> { [Row] = "Seated Row" });
+        Assert.IsNull(tried.StarterFollowId);
+        Assert.IsNull(tried.AddOwnExercise(Press, "Overhead Press").SourceTemplateExerciseId);
+
+        // None in use: an empty workout, which the start refuses before anything is stored.
+        Assert.IsEmpty(WorkoutExecution.StartFromHouseSession(Tenant, Profile, "Asia/Beirut", Now, Template, session, follow, new Dictionary<Guid, string>()).Exercises);
+    }
+
+    [TestMethod]
+    public void CX11a2AWorkoutsNameIsItsSessionsCutAtSixtyWithAnEllipsis()
+    {
+        Assert.AreEqual("Day A", CoachWorkoutRule.WorkoutName("  Day A  "));
+        var sixty = new string('a', 60);
+        Assert.AreEqual(sixty, CoachWorkoutRule.WorkoutName(sixty));
+        var long0 = "Full body strength day " + new string('b', 100);
+        var cut = CoachWorkoutRule.WorkoutName(long0);
+        Assert.AreEqual((60, true, long0[..59] + "…"), (cut.Length, cut.EndsWith('…'), cut));
+
+        // A space at the cut is trimmed before the ellipsis; a character of two halves is never split.
+        Assert.AreEqual(new string('c', 58) + "…", CoachWorkoutRule.WorkoutName(new string('c', 58) + " " + new string('d', 20)));
+        var emoji = new string('e', 58) + "🏋" + new string('f', 10);
+        Assert.AreEqual(new string('e', 58) + "…", CoachWorkoutRule.WorkoutName(emoji));
+
+        // Named so, a workout carries it whole, as the database's 60 keeps it.
+        var session = Session(long0, Lift(Squat, null, Set(1, TrainingLoadStrategy.None, 5, 5)));
+        Assert.AreEqual(cut, WorkoutExecution.StartFromHouseSession(Tenant, Profile, "Asia/Beirut", Now, Template, session, null, new Dictionary<Guid, string> { [Squat] = "Squat" }).OwnName);
+    }
+
+    [TestMethod]
+    public void CX11a2AFollowComesOnlyWithASessionAndTheRefusalsSayWhatHappened()
+    {
+        var follow = Guid.Parse("0193a000-0000-7000-8000-000000000021");
+        Assert.ThrowsExactly<ArgumentNullException>(() => WorkoutExecution.StartFromHouseSession(
+            Tenant, Profile, "Asia/Beirut", Now, Template, null!, follow, new Dictionary<Guid, string>()));
+        var session = Session("Day A", Lift(Squat, null, Set(1, TrainingLoadStrategy.None, 5, 5)));
+        Assert.ThrowsExactly<ArgumentException>(() => WorkoutExecution.StartFromHouseSession(
+            Tenant, Profile, "Asia/Beirut", Now, Guid.Empty, session, follow, new Dictionary<Guid, string>()));
+        Assert.ThrowsExactly<ArgumentException>(() => WorkoutExecution.StartFromHouseSession(
+            Tenant, Profile, "Asia/Beirut", Now, Template, session, Guid.Empty, new Dictionary<Guid, string>()));
+
+        Assert.AreEqual(
+            "You did Day A already. Your next one is Day B.",
+            CoachWorkoutRule.SessionDoneMessage("Day A", "Day B", "Full Body Starter"));
+        Assert.AreEqual(
+            "You did Day C of week 6 already, and every session of Full Body Starter is done.",
+            CoachWorkoutRule.SessionDoneMessage(CoachWorkoutRule.SessionLabel("Day C", 6, true), null, "Full Body Starter"));
+        Assert.AreEqual(
+            "You tried Day A of Strength Base 1 already. The whole program comes with Pro.",
+            CoachWorkoutRule.TryUsedMessage("Day A", "Strength Base 1", "Pro"));
+        Assert.AreEqual("Start Full Body Starter from its card first.", CoachWorkoutRule.NotFollowedMessage("Full Body Starter"));
+        Assert.AreEqual(
+            "None of Day A's moves is in TB Gym's exercise library now, so there is nothing to start.",
+            CoachWorkoutRule.EmptyMessage("Day A"));
+        Assert.AreEqual(("Day A", "Day A of week 2"), (CoachWorkoutRule.SessionLabel("Day A", 1, false), CoachWorkoutRule.SessionLabel("Day A", 2, true)));
+    }
+
     private static StarterFollow Follow(DateOnly startsOn) =>
         StarterFollow.Follow(Tenant, Profile, Listing, Template, Version, startsOn, Today, Key);
+
+    /// <summary>The first session of a published one-week program holding these exercises, in their order.</summary>
+    private static ProgramTemplateSession Session(string name, params ExercisePrescriptionBlueprint[] exercises) =>
+        ProgramTemplateVersion.Create(
+                Tenant,
+                Template,
+                1,
+                new ProgramBlueprint(
+                    "Full Body Starter",
+                    null,
+                    [new TrainingWeekBlueprint("Week 1", true, [new TrainingSessionBlueprint(name, 0, "Go steady.", [.. exercises.Select((item, index) => item with { Position = index + 1 })])])]),
+                true,
+                Now)
+            .Weeks.Single().Sessions.Single();
+
+    /// <summary>One exercise of a published program, read as the server reads a session's.</summary>
+    private static ProgramTemplateExercise Exercise(Guid exerciseId, string? note, params SetPrescriptionBlueprint[] sets) =>
+        Session("Day A", Lift(exerciseId, note, sets)).Exercises.Single();
+
+    private static ExercisePrescriptionBlueprint Lift(Guid exerciseId, string? note, params SetPrescriptionBlueprint[] sets) =>
+        new(exerciseId, "Program's name", 1, false, PrescriptionModificationPolicy.Locked, note, [], [], sets);
+
+    private static SetPrescriptionBlueprint Set(
+        int position,
+        TrainingLoadStrategy strategy,
+        int repsMin,
+        int repsMax,
+        decimal? direct = null,
+        decimal? percentage = null,
+        decimal? rpe = null,
+        decimal? step = null,
+        TrainingLoadUnit unit = TrainingLoadUnit.Kilogram,
+        bool warmUp = false,
+        int? rest = null,
+        string? tempo = null,
+        string? note = null) =>
+        new(
+            position,
+            warmUp ? TrainingSetType.WarmUp : TrainingSetType.Normal,
+            repsMin,
+            repsMax,
+            strategy,
+            direct,
+            strategy == TrainingLoadStrategy.None ? null : unit,
+            percentage,
+            step,
+            rpe,
+            ExertionDisplayPreference.Rpe,
+            rest,
+            tempo,
+            note);
 }

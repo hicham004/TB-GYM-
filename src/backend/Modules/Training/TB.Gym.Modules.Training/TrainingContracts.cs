@@ -1668,7 +1668,10 @@ public sealed record ClientWorkoutHistoryPage(
     string PersonalRecordRuleKey,
     int PersonalRecordRuleVersion);
 
-/// <param name="ProgramName">The program's name; empty on a workout of one's own, which no program holds.</param>
+/// <param name="ProgramName">
+/// The program's name; on a coach's workout (TRN-038) the name its program's version has; empty on any other workout of
+/// one's own, which no program holds.
+/// </param>
 /// <param name="Date">The session's planned day; on a workout of one's own the day it was started.</param>
 /// <param name="StartedOn">
 /// The day the workout was done (`WorkoutDay` v1, TRN-035, trainee fix plan T8), by which the history is ordered, newest
@@ -1810,7 +1813,16 @@ public sealed record CompleteWorkoutRequest(uint Version, string? Name = null);
 /// One of the client's routines to start from (TRN-036): its exercises still in the library, in their order, each with
 /// its sets, empty; the workout takes the routine's name. Never sent with <paramref name="FromWorkoutId"/>.
 /// </param>
-public sealed record StartOwnWorkoutRequest(Guid? FromWorkoutId = null, Guid? FromRoutineId = null);
+/// <param name="FromHouseSessionId">
+/// A session of TB Gym's program to start a coach's workout from (TRN-038, the trainee fix plan's CX11a2): one of the
+/// self-directed trainee's followed starter, or a try of an offered program's Day A. Its moves still in the library come in
+/// its order, each with as many empty sets as the session writes, and the workout takes the session's name. Never sent
+/// with another source (400 <c>fromHouseSessionId</c>).
+/// </param>
+public sealed record StartOwnWorkoutRequest(
+    Guid? FromWorkoutId = null,
+    Guid? FromRoutineId = null,
+    Guid? FromHouseSessionId = null);
 
 /// <summary>A routine saved from a finished workout of one's own (TRN-036, the trainee fix plan's T10a).</summary>
 /// <param name="Name">Its name, 1 to 60 characters, once per client whatever its case.</param>
@@ -1895,6 +1907,10 @@ public sealed record CorrectWorkoutSetRequest(
 /// </param>
 /// <param name="Date">The house's day it was started on, which history, records and last time read as its day.</param>
 /// <param name="Version">The version every change to it sends back.</param>
+/// <param name="Source">
+/// The house session a coach's workout was started from (TRN-038, CX11a2), read live from its immutable version; null on
+/// every other workout of one's own.
+/// </param>
 public sealed record OwnWorkoutView(
     Guid WorkoutExecutionId,
     string Name,
@@ -1905,7 +1921,66 @@ public sealed record OwnWorkoutView(
     uint Version,
     IReadOnlyList<OwnWorkoutExerciseView> Exercises,
     IReadOnlyList<WorkoutNoteView> Notes,
-    Guid? SourceRoutineId = null);
+    Guid? SourceRoutineId = null,
+    CoachWorkoutSourceView? Source = null);
+
+/// <summary>
+/// Where a coach's workout came from (TRN-038, the trainee fix plan's CX11a2): its session, by the session's own name and
+/// note, in its program's week, as the program's version names them. Nothing of it is stored in the workout.
+/// </summary>
+/// <param name="FollowId">The follow of the starter it is a session of; null on a try.</param>
+/// <param name="GuideRule">The rule its exercises' guides follow (<c>SessionGuide</c>).</param>
+public sealed record CoachWorkoutSourceView(
+    CoachWorkoutKind Kind,
+    Guid SessionId,
+    string SessionName,
+    string? SessionNote,
+    string ProgramName,
+    int WeekNumber,
+    Guid? FollowId,
+    string GuideRule,
+    int GuideVersion);
+
+/// <summary>
+/// <c>SessionGuide</c> v1's guide to one exercise of a house session (TRN-038): what the session writes for it, never
+/// stored, never worked out from a max.
+/// </summary>
+/// <param name="ProgramExerciseId">The program's exercise the workout's exercise came from.</param>
+/// <param name="RepetitionsLow">The lowest reps of its working sets (every set when none is a working set).</param>
+/// <param name="RepetitionsHigh">The highest reps of those sets.</param>
+/// <param name="RestSeconds">The rest, when every one of those sets gives the same.</param>
+/// <param name="Weight">A typed weight, when every one of those sets gives the same; never one worked out from a max.</param>
+/// <param name="CouldLiftAbout">
+/// The top of the reps plus the reps left (10 − RPE), rounded down, when every one of those sets gives the same.
+/// </param>
+public sealed record SessionGuideExerciseView(
+    Guid ProgramExerciseId,
+    string? Note,
+    int WorkingSetCount,
+    int WarmUpSetCount,
+    int? RepetitionsLow,
+    int? RepetitionsHigh,
+    int? RestSeconds,
+    decimal? Weight,
+    TrainingLoadUnit? WeightUnit,
+    int? CouldLiftAbout,
+    IReadOnlyList<SessionGuideSetView> Sets);
+
+/// <summary>One set of a house session as <c>SessionGuide</c> v1 reads it (TRN-038).</summary>
+/// <param name="Weight">A typed weight alone; null for one worked out from a max, a last time + step set's, or none.</param>
+/// <param name="RepsLeft">The reps the RPE leaves (10 − RPE, STR-003); null with no RPE.</param>
+public sealed record SessionGuideSetView(
+    int Position,
+    bool IsWarmUp,
+    int? RepetitionsMinimum,
+    int? RepetitionsMaximum,
+    decimal? Weight,
+    TrainingLoadUnit? WeightUnit,
+    decimal? Rpe,
+    decimal? RepsLeft,
+    int? RestSeconds,
+    string? Tempo,
+    string? Note);
 
 /// <param name="MediaAssetIds">The exercise's demos in the pool that open now (MED-017), in the house's order.</param>
 /// <param name="PreviousPerformance">
@@ -1915,6 +1990,10 @@ public sealed record OwnWorkoutView(
 /// How to do the exercise as the pool reads it now, as its demos are (MED-017, TRN-012); null when it has none or is no
 /// longer in use.
 /// </param>
+/// <param name="Guide">
+/// On a coach's workout (TRN-038), what its session writes for the exercise (<c>SessionGuide</c> v1); null on an exercise
+/// added later and on every other workout of one's own.
+/// </param>
 public sealed record OwnWorkoutExerciseView(
     Guid PerformanceId,
     Guid ExerciseId,
@@ -1923,7 +2002,8 @@ public sealed record OwnWorkoutExerciseView(
     IReadOnlyList<Guid> MediaAssetIds,
     PreviousExercisePerformanceView? PreviousPerformance,
     IReadOnlyList<OwnWorkoutSetView> Sets,
-    string? Instructions = null);
+    string? Instructions = null,
+    SessionGuideExerciseView? Guide = null);
 
 /// <param name="IsCorrected">
 /// The set was corrected after its workout was finished (ADR 0042, T9b), so its page can say so; false on a running

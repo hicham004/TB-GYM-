@@ -522,7 +522,13 @@ person's answers, mapped by name from their own module. A trainee's own max (STR
 no mesocycle, so `TrainingCoveragePolicy` never weighs it. Its table carries `tenancy.assert_house_row()` and a guard
 trigger (`training.guard_starter_follow()`): an insert only live, for a self-directed profile, an offered listing marked
 Start here of its program and a published version of that program; a live follow changes only its first day and its
-end, an ended one nothing, and none is deleted.
+end, an ended one nothing, and none is deleted. A coach's workout (CX11a2) is a `WorkoutExecution` of one's own that
+names its house session, program and follow (`SourceTemplateSessionId`, `SourceTemplateId`, `StarterFollowId`, and an
+exercise's `SourceTemplateExerciseId`, all composite keys), with `CK_WorkoutExecutions_HouseSource`, a guard at insert
+(`training.guard_workout_house_source()`), the history triggers freezing the columns, and two partial unique indexes (a
+follow's session once while running or finished; a try once a program). Its guide is `SessionGuide` v1, a pure
+Training rule read live from the version in two tagged queries (`coach-workout-source`, `coach-workout-guide`); the
+try's refusal names the tier through `HouseTierNames`, which Infrastructure reads.
 
 Closing an account (CLI-027, notes plan N9e) is Identity's route, record (`identity."AccountClosures"`) and port
 (`IAccountClosureService`), composed by `AccountClosureService` in Infrastructure, because it reaches every module that

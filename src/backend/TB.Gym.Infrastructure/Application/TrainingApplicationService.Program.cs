@@ -297,7 +297,8 @@ internal sealed partial class TrainingApplicationService
 
         // Finished workouts are the client's own immutable facts (TRN-012, TRN-015), so later
         // publishing changes do not hide them; the personal-records read counts them the same way.
-        // A workout of one's own (TRN-033) has no program, so the program is joined when there is one.
+        // A workout of one's own (TRN-033) has no program, so the program is joined when there is one; a coach's workout
+        // (TRN-038) names its session's program as that version names it, in the same query.
         var page = await (
             from execution in dbContext.WorkoutExecutions.AsNoTracking()
             join block in dbContext.TrainingMesocycles.AsNoTracking()
@@ -307,7 +308,21 @@ internal sealed partial class TrainingApplicationService
             where execution.ClientProfileId == client.Id && execution.Status == WorkoutExecutionStatus.Completed
             // By the day each was done (`WorkoutDay` v1, T8), so the days read newest first down the page.
             orderby execution.StartedOn descending, execution.CompletedAtUtc descending, execution.Id descending
-            select new { execution.Id, ProgramName = block == null ? null : block.Name })
+            select new
+            {
+                execution.Id,
+                ProgramName = block != null
+                    ? block.Name
+                    : execution.SourceTemplateSessionId == null
+                        ? null
+                        : (from session in dbContext.ProgramTemplateSessions
+                           join week in dbContext.ProgramTemplateWeeks
+                               on new { session.TenantId, Id = session.TemplateWeekId } equals new { week.TenantId, week.Id }
+                           join version in dbContext.ProgramTemplateVersions
+                               on new { week.TenantId, Id = week.TemplateVersionId } equals new { version.TenantId, version.Id }
+                           where session.TenantId == execution.TenantId && session.Id == execution.SourceTemplateSessionId
+                           select version.NameSnapshot).FirstOrDefault(),
+            })
             .Skip(skip).Take(HistoryPageSize + 1).ToListAsync(cancellationToken);
         var shown = page.Take(HistoryPageSize).ToArray();
         var ids = shown.Select(item => item.Id).ToArray();
