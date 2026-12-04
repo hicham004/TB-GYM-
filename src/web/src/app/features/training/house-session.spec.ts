@@ -14,6 +14,7 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { REDESIGNED } from '../../core/theme/redesigned-route';
 import { settle } from '../../../testing/dom';
+import { fakeHealthCheck } from '../../../testing/health-check';
 import { access } from '../../../testing/exercise-fixtures';
 import {
   houseSessionView,
@@ -44,6 +45,8 @@ interface Options {
   readonly start?: (id: string) => Observable<unknown>;
   /** The navigation's state the page was opened with. */
   readonly from?: 'programs';
+  /** The health self-check (CX15): faked to go on unless told; 'real' runs the gate and its sheet in the house. */
+  readonly healthCheck?: ReturnType<typeof fakeHealthCheck> | 'real';
 }
 
 async function render(options: Options = {}) {
@@ -70,6 +73,13 @@ async function render(options: Options = {}) {
     return Promise.resolve();
   });
   const changed = vi.fn();
+  const health = options.healthCheck ?? fakeHealthCheck();
+  if (options.healthCheck === undefined && health !== 'real') {
+    health.fake.ask.mockImplementation(async () => {
+      calls.push('health');
+      return true;
+    });
+  }
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
@@ -83,8 +93,18 @@ async function render(options: Options = {}) {
       { provide: OwnWorkoutApi, useValue: ownApi },
       { provide: ApiClient, useValue: api },
       { provide: CsrfService, useValue: { refresh } },
-      { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-house') } },
-      { provide: AuthStore, useValue: { user: signal({ email: 'trainee@example.com' }) } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: signal('tenant-house'),
+          selectedMembership: signal({ tenantId: 'tenant-house', isHouse: true }),
+        },
+      },
+      {
+        provide: AuthStore,
+        useValue: { user: signal({ id: 'account-1', email: 'trainee@example.com' }) },
+      },
+      ...(health === 'real' ? [] : [health.provider]),
       {
         provide: ClientDayStore,
         useValue: { day: signal({ localDate: '2026-11-14' }), changed },
@@ -112,6 +132,7 @@ async function render(options: Options = {}) {
     changed,
     calls,
     navigate,
+    health: health === 'real' ? null : health.fake,
     settle: () => settle(harness.fixture),
   };
 }
@@ -232,13 +253,91 @@ describe('HouseSessionPage, a session of TB Gym’s program before it starts (CX
     page.host.querySelector<HTMLButtonElement>('[data-start-session]')!.click();
     await page.settle();
 
-    expect(page.calls).toEqual(['refresh', 'start']);
+    // The health self-check first, before the token and the start (CX15).
+    expect(page.calls).toEqual(['health', 'refresh', 'start']);
     expect(page.ownApi.startFromHouseSession).toHaveBeenCalledExactlyOnceWith(DAY_A);
     expect(page.changed).toHaveBeenCalledOnce();
     expect(page.navigate).toHaveBeenCalledWith(['/training/today'], {
       queryParams: { sessionId: 'own-day-a' },
     });
     expect(TestBed.inject(Router).url).toBe('/training/today?sessionId=own-day-a');
+  });
+
+  describe('the health self-check (CX15)', () => {
+    afterEach(() => {
+      document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+      sessionStorage.clear();
+      localStorage.clear();
+    });
+
+    it('closed, sends nothing, and Start works again', async () => {
+      const health = fakeHealthCheck(false);
+      const page = await render({ healthCheck: health });
+      const start = () => page.host.querySelector<HTMLButtonElement>('[data-start-session]')!;
+
+      start().click();
+      await page.settle();
+      expect(health.fake.ask).toHaveBeenCalledTimes(1);
+      expect(page.calls).toEqual([]);
+      expect(start().disabled).toBe(false);
+      start().click();
+      await page.settle();
+      expect(health.fake.ask).toHaveBeenCalledTimes(2);
+      expect(page.ownApi.startFromHouseSession).not.toHaveBeenCalled();
+    });
+
+    it('asks once for two quick taps', async () => {
+      let answer!: (goOn: boolean) => void;
+      const health = fakeHealthCheck(() => new Promise<boolean>((resolve) => (answer = resolve)));
+      const page = await render({ healthCheck: health });
+      const start = page.host.querySelector<HTMLButtonElement>('[data-start-session]')!;
+
+      start.click();
+      start.click();
+      await page.settle();
+      expect(health.fake.ask).toHaveBeenCalledTimes(1);
+      answer(true);
+      await page.settle();
+      expect(page.ownApi.startFromHouseSession).toHaveBeenCalledOnce();
+    });
+
+    it('opens the questions for a trainee; three No open the player', async () => {
+      const page = await render({ healthCheck: 'real' });
+      // No profile read is faked here, so it counts as not known: asked in TB Gym's own space.
+      page.host.querySelector<HTMLButtonElement>('[data-start-session]')!.click();
+      await page.settle();
+      await page.settle();
+      const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
+      expect(textOf(sheet.querySelector('.tb-modal__title'))).toBe('Before you start');
+      expect(page.ownApi.startFromHouseSession).not.toHaveBeenCalled();
+      sheet
+        .querySelectorAll('fieldset')
+        .forEach((group) => group.querySelector<HTMLInputElement>('input[value="no"]')!.click());
+      await page.settle();
+      Array.from(sheet.querySelectorAll<HTMLButtonElement>('button'))
+        .find((button) => textOf(button) === 'Continue')!
+        .click();
+      await page.settle();
+      await page.settle();
+
+      expect(page.ownApi.startFromHouseSession).toHaveBeenCalledExactlyOnceWith(DAY_A);
+      expect(TestBed.inject(Router).url).toBe('/training/today?sessionId=own-day-a');
+    });
+
+    it('goes straight on where this phone keeps a date', async () => {
+      const today = new Date();
+      sessionStorage.setItem(
+        'tb.me:account-1:health-check',
+        `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
+      );
+      const page = await render({ healthCheck: 'real' });
+      page.host.querySelector<HTMLButtonElement>('[data-start-session]')!.click();
+      await page.settle();
+      await page.settle();
+
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(page.ownApi.startFromHouseSession).toHaveBeenCalledOnce();
+    });
   });
 
   it('sends one start for two quick taps', async () => {

@@ -175,6 +175,10 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   (CX20). Since CX11a3 a follow keeps its paused house weeks and moved sessions as dates alone, beside it, its first day
   moves until a session is begun, and the starter and each of its sessions are read before a start; none of them is a
   date operation of a mesocycle or dates a workout.
+- The health self-check (the coachless plan's default 16 and R21; the trainee fix plan's CX15, CLI-031) opens once built
+  under the owner's word of 2 Dec 2026, with plan-final's words for the lawyer to adjust: three questions before a
+  session TB Gym hands over or one of its programs, on Free and Pro alone, only the date kept and only on the phone. It
+  is a prompt the screens give, not a server check, and the Health step below Max stays closed.
 
 ## Migration and recovery
 

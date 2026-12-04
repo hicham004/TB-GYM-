@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { config, of, Subject, throwError } from 'rxjs';
@@ -38,6 +38,7 @@ import {
   settle,
   toggleFold,
 } from '../../../testing/dom';
+import { fakeHealthCheck } from '../../../testing/health-check';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
   COACH_WORKOUT_ID,
@@ -223,6 +224,8 @@ interface Options {
   readonly accountUnit?: 'Kilogram' | 'Pound' | null;
   /** The address's query, as the exercise page's "Add to your workout" opens the player (T5a). */
   readonly route?: Record<string, string>;
+  /** Providers a test adds, such as the health self-check faked (CX15). */
+  readonly providers?: Provider[];
 }
 
 async function render(options: Options = {}) {
@@ -296,6 +299,7 @@ async function render(options: Options = {}) {
             },
           ]
         : []),
+      ...(options.providers ?? []),
     ],
   }).compileComponents();
 
@@ -4499,5 +4503,52 @@ describe('TodayTraining, a workout of one’s own: the place kept and Enter (tra
         expect.objectContaining({ repetitions: 5, load: 800, loadUnit: 'Kilogram' }),
       );
     });
+  });
+});
+
+describe('TodayTraining, the health self-check’s stop line (the trainee fix plan’s CX15)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  const stopLine = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-stop-line]');
+
+  it('never asks before a workout of one’s own, and never gives one the stop line', async () => {
+    const health = fakeHealthCheck();
+    const { fixture, host, own } = await render({
+      today: ownDay(null),
+      providers: [health.provider],
+    });
+
+    press(host, 'Start a workout');
+    await settle(fixture);
+    expect(own.start).toHaveBeenCalledOnce();
+    expect(health.fake.ask).not.toHaveBeenCalled();
+    expect(health.fake.shown).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+
+    // Even with a line owed to it, a workout of one's own (from a routine, or a past workout) has none.
+    const owed = fakeHealthCheck();
+    owed.fake.owe('own-1');
+    const running = await render({ providers: [owed.provider] });
+    expect(stopLine(running.host)).toBeNull();
+    expect(owed.fake.shown).not.toHaveBeenCalled();
+  });
+
+  it('gives a coach’s workout shown after the questions the stop line', async () => {
+    const health = fakeHealthCheck();
+    health.fake.owe(COACH_WORKOUT_ID);
+    const { host } = await render({
+      today: ownDay(coachWorkoutView()),
+      providers: [health.provider],
+    });
+
+    expect(health.fake.shown).toHaveBeenCalledWith(COACH_WORKOUT_ID);
+    expect(textOf(stopLine(host))).toBe(
+      'Stop at once and get medical help if you feel chest pain, faintness, dizziness or unusual shortness of breath.',
+    );
+    expect(stopLine(host)!.getAttribute('role')).toBe('note');
   });
 });

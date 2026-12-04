@@ -36,6 +36,8 @@ import { Skeleton } from '../../ui/skeleton';
 import { HousePlansApi } from '../account/house-plans-api';
 import { openAskOf, type HousePlans } from '../account/house-plans.models';
 import { byCoach } from '../house/house-coach-card';
+import { HealthCheck } from './health-check';
+import { overFortyFiveLine, overFortyFiveWords } from './health-check.models';
 import { HouseProgramMaxes } from './house-program-maxes-sheet';
 import { HouseProgramsApi } from './house-programs-api';
 import {
@@ -130,6 +132,9 @@ export class HousePrograms extends GuardedSheets {
   private readonly tenants = inject(TenantStore);
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  /** The health self-check, asked after Start's question and before the start is sent (CX15). */
+  private readonly healthCheck = inject(HealthCheck);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly noticeLine = viewChild<ElementRef<HTMLElement>>('notice');
@@ -170,7 +175,7 @@ export class HousePrograms extends GuardedSheets {
   private readonly waitingForCoach = signal(false);
   /** The program whose Start is on its way. */
   protected readonly starting = signal<string | null>(null);
-  /** The Start question is open: a second press opens no second one. */
+  /** Start's question or the self-check after it is open: a second press opens no second one. */
   private confirming = false;
   protected readonly startProblem = signal<{ listingId: string; message: string } | null>(null);
   /** The start-here program whose follow or stop is on its way (CX11b1). */
@@ -182,6 +187,8 @@ export class HousePrograms extends GuardedSheets {
   protected readonly question = signal<{
     title: string;
     message: string;
+    /** The over-45 line under Start's question (CX15), or none. */
+    note?: string | null;
     confirm: string;
     cancel: string;
   } | null>(null);
@@ -319,7 +326,7 @@ export class HousePrograms extends GuardedSheets {
         void this.load();
       }
     });
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
   }
 
   protected confirmDialog(): TemplateRef<unknown> {
@@ -376,21 +383,35 @@ export class HousePrograms extends GuardedSheets {
     });
   }
 
-  /** The press on Start: asks once, then starts it from the house's day and opens Training. */
+  /**
+   * The press on Start: asks once, with the over-45 line for a program worked out from maxes, then the health
+   * self-check (CX15), then starts it from the house's day and opens Training. The question and the self-check are
+   * asked before the lane is taken, and a second press opens neither again until both have answered.
+   */
   protected async start(program: HouseProgram): Promise<void> {
     const read = this.read();
     // Asked before the lane is taken: a second run in the lane would cancel the first.
     if (!read || this.confirming || this.starting() !== null) return;
-    const words = startQuestion(program, read.today, this.locale);
-    this.question.set({ ...words, confirm: $localize`Start program`, cancel: this.startCancel });
     this.confirming = true;
-    const dialog = this.dialogs.open<boolean>(this.startDialog(), {
-      title: words.title,
-      closeLabel: $localize`Close`,
-    });
-    const answer = await firstValueFrom(dialog.closed);
-    this.confirming = false;
-    if (answer !== true) return;
+    try {
+      const words = startQuestion(program, read.today, this.locale);
+      const note = await this.overFortyFive(program, read.today);
+      this.question.set({
+        ...words,
+        note,
+        confirm: $localize`Start program`,
+        cancel: this.startCancel,
+      });
+      const dialog = this.dialogs.open<boolean>(this.startDialog(), {
+        title: words.title,
+        closeLabel: $localize`Close`,
+      });
+      if ((await firstValueFrom(dialog.closed)) !== true) return;
+      // Closed, the self-check sends nothing and Start works again.
+      if (!(await this.healthCheck.ask({ until: this.destroyRef }))) return;
+    } finally {
+      this.confirming = false;
+    }
 
     await this.scope.run('start', async (owner) => {
       this.starting.set(program.listingId);
@@ -434,6 +455,20 @@ export class HousePrograms extends GuardedSheets {
         if (owner.current) this.starting.set(null);
       }
     });
+  }
+
+  /**
+   * The over-45 line under Start's question (CX15, plan-final 3.10): for a trainee the self-check asks, a program worked
+   * out from maxes, and the profile's birth date and training background (the rule's one place); none otherwise, or
+   * when the profile cannot be read.
+   */
+  private async overFortyFive(program: HouseProgram, today: string): Promise<string | null> {
+    if (program.maxes.length === 0) return null;
+    const profile = await this.self.read().catch(() => null);
+    if (voiceOf(profile) !== 'trainee') return null;
+    return overFortyFiveLine(profile?.birthDate, profile?.trainingBackground, today, true)
+      ? overFortyFiveWords()
+      : null;
   }
 
   /**

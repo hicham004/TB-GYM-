@@ -20,6 +20,9 @@ import { ModalFooter } from './modal-footer';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <p class="message" dir="auto">{{ message() }}</p>
+    @if (note(); as line) {
+      <p class="message note" dir="auto">{{ line }}</p>
+    }
     <ng-template appModalFooter>
       <div class="actions">
         <button appButton type="button" variant="text" [size]="size()" (click)="answer.emit(false)">
@@ -82,5 +85,7 @@ export class UiConfirm {
   readonly cancelLabel = input.required<string>();
   readonly size = input<ButtonSize>('pointer');
   readonly tone = input<'default' | 'danger'>('default');
+  /** An optional second line under the message, such as the over-45 line under Start (the trainee fix plan's CX15). */
+  readonly note = input<string | null>(null);
   readonly answer = output<boolean>();
 }

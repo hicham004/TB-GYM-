@@ -14,6 +14,7 @@ import {
   LOCALE_ID,
   signal,
   TemplateRef,
+  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -113,6 +114,8 @@ import {
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestClock } from './rest-clock';
+import { HealthCheck } from './health-check';
+import { handedOver, stopLineWords } from './health-check.models';
 import { type KeptWorkout, WorkoutMemory } from './workout-memory';
 import { RestTimer } from './rest-timer';
 import { buzzSet, planSetMoment, playSetMoment, recordToast, savedRecordKind } from './set-moment';
@@ -524,6 +527,11 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly now = signal(Date.now());
   /** The rest between sets, which outlives the player (UI plan R7.3): only Finish and Discard end it here. */
   private readonly rests = inject(RestClock);
+  /** The health self-check before a program's session starts, and the stop line it leaves owed (CX15). */
+  private readonly healthCheck = inject(HealthCheck);
+  /** The self-check is open over Start workout: a second press opens no second one. */
+  private askingHealth = false;
+  protected readonly stopLineWords = stopLineWords();
   protected readonly unitOptions = UNIT_OPTIONS;
   protected readonly selectedSession = signal(
     this.route?.snapshot.queryParamMap.get('sessionId') ?? null,
@@ -714,6 +722,14 @@ export class TodayTraining implements HoldsUnsavedWork {
       if (workout === null || (this.isOwn(workout) && !coachWorkoutSource(workout))) return;
       this.rests.showing(workout.sessionId, exercise?.performanceId ?? null);
     });
+    // The first workout TB Gym hands over that the player shows in progress after the self-check takes its stop line
+    // (CX15): a program's session, or a coach's workout; a workout of one's own with no source never does.
+    effect(() => {
+      const workout = this.activeWorkout();
+      const id = workout?.workoutExecutionId;
+      if (!workout || !id || workout.status !== 'InProgress' || !handedOver(workout)) return;
+      untracked(() => this.healthCheck.shown(id));
+    });
     // The exercise shown in a running workout, of one's own or a program's, is kept while the app is open, so the
     // player comes back to it (CX45a). Only once the workout's opening exercise has been picked: a read's first frame
     // never writes another exercise over the place kept.
@@ -771,7 +787,35 @@ export class TodayTraining implements HoldsUnsavedWork {
     });
   }
 
+  /** Whether this workout carries the self-check's stop line (CX15): the one that took it, while it runs. */
+  protected stopLineShown(workout: ClientWorkoutView): boolean {
+    const id = workout.workoutExecutionId;
+    return (
+      id !== null &&
+      workout.status === 'InProgress' &&
+      handedOver(workout) &&
+      this.healthCheck.stopLineFor() === id
+    );
+  }
+
+  /**
+   * Start workout on a program's session: the health self-check for a trainee first (CX15), dark over the player and
+   * through its Back, each read inside the player's limit; closed, nothing starts. Then the start, as one write.
+   */
   protected async start(workout: ClientWorkoutView): Promise<void> {
+    if (this.busy() || this.askingHealth) return;
+    this.askingHealth = true;
+    try {
+      const goOn = await this.healthCheck.ask({
+        mode: 'dark',
+        closeOnNavigation: false,
+        within: (pending) => new PlayerDeadline().settle(pending),
+        until: this.destroyRef,
+      });
+      if (!goOn) return;
+    } finally {
+      this.askingHealth = false;
+    }
     return this.scope.run('start', async (owner) => {
       await owner.wait(
         this.runWrite(async (generation, limit, reread) => {

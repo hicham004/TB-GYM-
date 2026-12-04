@@ -294,7 +294,8 @@ asked: the reset page asks it as it opens ("Checking your link…") and answers 
 the spent link's notice and no form, and a check that cannot reach the server offers Try again (CX08b).
 The phone rule (CX08b): a page keeps something about a person in the browser only through `KeptOnThisPhone`, under
 the account's id, in local storage while the browser holds the mark and in session storage otherwise, so an unticked
-sign-in keeps nothing past the browser (first run's "Not now" is the one such thing). It is wiped, with the mark, at
+sign-in keeps nothing past the browser (first run's "Not now" and the health self-check's date, CLI-031, are the only
+such things). It is wiped, with the mark, at
 sign-out, at Sign out everywhere, when the account closes and when a session is found ended (an ended session
 cleared, or a check the API answers with nobody; a page served pre-rendered asks nothing and a failed check learns
 nothing, so neither wipes); another account's things go when someone else signs in, and a tab whose session ended
@@ -600,7 +601,8 @@ intake and onboarding routes and on the staff's, while an answer kept as it is, 
 field save as before. Answers saved on Max are kept when it ends, read by the trainee and by the coach who coaches
 them, never by an Owner who does not (CLI-013). A coach's client is never affected. The trainee's own profile read and
 the staff's read of a client say `healthStepOpen`, so the screens leave the step out. The health consent is not asked
-on Max (ADR 0041; the lawyer's question).
+on Max (ADR 0041; the lawyer's question). Below Max the Health step stays closed, and the only health questions asked
+are the self-check's (CLI-031, CX15), whose answers never leave the phone.
 
 **CLI-029** A coach's registration goes through the trainees' door (trainee fix plan T2c, D19, L1; ADR 0002).
 `POST /api/auth/register/coach` takes the name, the email, the space's name and its region, and no password and no
@@ -646,6 +648,30 @@ read-only workspace still reads it. Where each count came from ("started from", 
 for v2. The house's Owner reads it on First weeks (`/month/first-weeks`, CX23b), linked from This month in the house
 alone: a row a week, "3 so far" for a count still running, "Fewer than 5 joined" or "Nobody joined" across a quiet
 week, and no percentage. Typed in any other space the address is the not-found page.
+
+**CLI-031** The health self-check (the trainee fix plan's CX15; the coachless plan's default 16 and R21; the owner's
+word of 2 Dec 2026: open once built, plan-final's words, the lawyer adjusting them later). Before a session TB Gym
+hands over (a program's session, or a coach's workout, TRN-038) or one of its programs starts, the screens ask a
+trainee of TB Gym's own space whom Max does not coach (Free and Pro), and anyone there whose profile could not be read,
+three Yes-or-No questions in a sheet titled "Before you start": medical supervision or a heart, blood-pressure,
+diabetes or kidney caution; chest pain, dizziness, fainting or unusual breathlessness when active; pregnancy, or
+recovery from an illness, injury or operation. Three No go on. Yes to the second, whatever the others say, stops:
+"Please don't start yet. …", and only "My doctor has cleared me" goes on. Yes to the first or third alone says "Check
+with your doctor before you start. …", and "My doctor said yes" goes on. Closing the sheet starts nothing. It is asked
+at the shelf's Start (after its question), Training's Do it now (after its question) and Start now, the player's Start
+workout and the page before a session's Start; never before a workout of one's own, a routine, Start from this workout
+or Add to your workout, and never for following the starter. A coach's client and a Max trainee are never asked.
+Only the date it was passed (the house's day) is kept, on this phone under CLI-019's phone rule
+(`tb.me:<account id>:health-check`): no answer and no state leaves the sheet, and no request, log, analytics event
+or notice carries either. It asks again once the house's day reaches that date plus one year (a 29 February from 28
+February), and on a new phone, after a sign-out and, for someone not kept signed in, in a new tab. Start's question
+for a program worked out from maxes adds "You're over 45 and new to hard training. …" for such a trainee 45 or older
+on the house's day (`ageOn`) whose training background is "New to it" or "Under a year" (plan-final 3.10; one pure
+rule, `overFortyFiveLine`). After the questions, the first session TB Gym hands over that the player shows in
+progress carries one quiet line, "Stop at once and get medical help if you feel chest pain, faintness, dizziness or
+unusual shortness of breath.", while it runs and the app stays open. It is a prompt the screens give, not a check the
+server keeps: the server starts a session or a program without it, since it holds neither the answers nor the date.
+It is never called the PAR-Q and copies none of its wording.
 
 ## 3. Products, enrollments, payments, programs, and access
 
@@ -1735,7 +1761,8 @@ finished, with what was logged), and Today, Upcoming and the week leave out the 
 begun (one still to begin waits for its plan's first day, TRN-023). What was logged stays the trainee's, readable in
 history (TRN-012); a coaching space is unchanged. "Pro+" here is the tier screens call Pro (SUB-019, trainee plan CX03a):
 Start's refusal reads "Starting a program needs Pro. Free stays yours, with everything you logged.", and a block Start
-closes is now cancelled "Its Pro plan was cancelled; …".
+closes is now cancelled "Its Pro plan was cancelled; …". On screen Start asks the health self-check after its question
+(CLI-031, CX15), and its question says the over-45 line for a program worked out from maxes.
 
 **TRN-035** The day a workout was done (`WorkoutDay` v1, the trainee fix plan's T8, the lead's call L5). It is the
 calendar day of the instant the workout was started, in its program's snapshotted time zone, or the house's for a

@@ -296,6 +296,11 @@
             </p>
           }
           <div class="player-body">
+            <!-- The first workout TB Gym hands over after the health self-check (CX15): one quiet line above the
+                 exercise, on that workout alone while it runs, until the app reloads. Never a live region. -->
+            @if (stopLineShown(workout)) {
+              <p class="stop-line" role="note" data-stop-line>{{ stopLineWords }}</p>
+            }
             @if (own && !workout.exercises.length) {
               <section class="own-empty" aria-labelledby="own-empty-heading">
                 @if (readOnly) {

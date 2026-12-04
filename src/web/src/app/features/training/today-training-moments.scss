@@ -88,3 +88,11 @@
   outline: 2px solid var(--tb-brand, #153d33);
   outline-offset: 1px;
 }
+// The self-check's stop line (CX15): one quiet line in the flow above the exercise, full width (it spans a phone on its
+// side's two columns, since it sits outside them), in the unit note's colour, which keeps 4.5:1 on the night ground.
+.stop-line {
+  margin-block: 0 0.75rem;
+  color: #c7d6cc;
+  font-size: var(--text-compact-size);
+  overflow-wrap: anywhere;
+}

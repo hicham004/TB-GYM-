@@ -18,6 +18,7 @@ import type {
   ClientWorkoutView,
   RecordSetActualRequest,
   WorkoutFinishSummaryView,
+  WorkoutExecutionView,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
 import { confirmBeforeLeaving } from '../../core/forms/leave-guard';
@@ -36,6 +37,7 @@ import {
   settle,
   toggleFold,
 } from '../../../testing/dom';
+import { fakeHealthCheck } from '../../../testing/health-check';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { personalRecord, programSummary } from '../../../testing/share-card-fixtures';
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
@@ -505,6 +507,171 @@ describe('TodayTraining interactions', () => {
     await settle(fixture);
 
     expect(api.startMyWorkout).toHaveBeenCalledWith('session-1');
+  });
+
+  describe('the health self-check before a program’s session starts (CX15)', () => {
+    const STOP =
+      'Stop at once and get medical help if you feel chest pain, faintness, dizziness or unusual shortness of breath.';
+    const trainee = () => of(finishedProfile({ selfDirected: true }));
+    const notStarted = () =>
+      day({
+        workouts: [workout({ workoutExecutionId: null, status: null, executionVersion: null })],
+      });
+    /** The day before the start, and the workout running once it was sent. */
+    function startedOnce() {
+      let started = false;
+      return {
+        getMyTrainingToday: vi.fn(() => of(started ? day() : notStarted())),
+        startMyWorkout: vi.fn(() => {
+          started = true;
+          // The player reads the day again after a start; the start's own answer is not read.
+          return of({} as WorkoutExecutionView);
+        }),
+      };
+    }
+    const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]');
+    const stopLine = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-stop-line]');
+
+    afterEach(() => {
+      sessionStorage.clear();
+      localStorage.clear();
+    });
+
+    it('asks a trainee dark over the player before the start; three No start it, and the session shows the stop line', async () => {
+      const reads = startedOnce();
+      const { fixture, host, api } = await render(
+        { ...reads, getSelfProfile: vi.fn(trainee) },
+        notStarted(),
+        undefined,
+        undefined,
+        HOUSE,
+      );
+
+      press(host, 'Start workout');
+      await settle(fixture);
+      await settle(fixture);
+      expect(sheet()!.querySelector('.tb-modal__title')!.textContent!.trim()).toBe(
+        'Before you start',
+      );
+      expect(sheet()!.closest('.cdk-overlay-pane')!.getAttribute('data-mode')).toBe('dark');
+      expect(api.startMyWorkout).not.toHaveBeenCalled();
+      sheet()!
+        .querySelectorAll('fieldset')
+        .forEach((group) => group.querySelector<HTMLInputElement>('input[value="no"]')!.click());
+      await settle(fixture);
+      press(sheet()!, 'Continue');
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(api.startMyWorkout).toHaveBeenCalledExactlyOnceWith('session-1');
+      const line = stopLine(host)!;
+      expect(line.textContent!.trim()).toBe(STOP);
+      expect(line.getAttribute('role')).toBe('note');
+      expect(line.hasAttribute('aria-live')).toBe(false);
+      // In the flow above the exercise shown, inside the player's body.
+      expect(line.parentElement!.classList).toContain('player-body');
+      expect(
+        line.compareDocumentPosition(host.querySelector('section.workout-exercise')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('starts nothing when the sheet is closed, and Start workout works again', async () => {
+      const reads = startedOnce();
+      const { fixture, host, api } = await render(
+        { ...reads, getSelfProfile: vi.fn(trainee) },
+        notStarted(),
+        undefined,
+        undefined,
+        HOUSE,
+      );
+
+      press(host, 'Start workout');
+      await settle(fixture);
+      await settle(fixture);
+      sheet()!.querySelector<HTMLButtonElement>('.tb-modal__header button')!.click();
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(sheet()).toBeNull();
+      expect(api.startMyWorkout).not.toHaveBeenCalled();
+      expect(stopLine(host)).toBeNull();
+      expect(button(host, 'Start workout').disabled).toBe(false);
+    });
+
+    it('never asks a coach’s client, whose session shows no stop line', async () => {
+      const reads = startedOnce();
+      const { fixture, host, api } = await render(reads, notStarted());
+
+      press(host, 'Start workout');
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(sheet()).toBeNull();
+      expect(api.startMyWorkout).toHaveBeenCalledExactlyOnceWith('session-1');
+      expect(stopLine(host)).toBeNull();
+    });
+
+    it('shows the stop line on the workout that took it, again when shown again, and on no other', async () => {
+      const health = fakeHealthCheck();
+      health.fake.owe('execution-1');
+      const first = await render(
+        { getSelfProfile: vi.fn(trainee) },
+        day(),
+        undefined,
+        undefined,
+        HOUSE,
+        [health.provider],
+      );
+      expect(stopLine(first.host)!.textContent!.trim()).toBe(STOP);
+      expect(health.fake.shown).toHaveBeenCalledWith('execution-1');
+
+      // The player shown again while the app stays open.
+      first.fixture.destroy();
+      const again = TestBed.createComponent(TodayTraining);
+      await settle(again);
+      expect(stopLine(again.nativeElement as HTMLElement)).not.toBeNull();
+      again.destroy();
+      TestBed.resetTestingModule();
+
+      // Another workout running: no line.
+      const other = fakeHealthCheck();
+      other.fake.owe('execution-1');
+      const next = await render(
+        { getSelfProfile: vi.fn(trainee) },
+        day({ workouts: [workout({ workoutExecutionId: 'execution-2' })] }),
+        undefined,
+        undefined,
+        HOUSE,
+        [other.provider],
+      );
+      expect(stopLine(next.host)).toBeNull();
+      TestBed.resetTestingModule();
+
+      // Finished: no line.
+      const done = fakeHealthCheck();
+      done.fake.owe('execution-1');
+      const finished = await render(
+        { getSelfProfile: vi.fn(trainee) },
+        day({ workouts: [workout({ status: 'Completed' })] }),
+        undefined,
+        undefined,
+        HOUSE,
+        [done.provider],
+      );
+      expect(stopLine(finished.host)).toBeNull();
+      TestBed.resetTestingModule();
+
+      // A reload: a fresh app owes no line.
+      const reloaded = await render(
+        { getSelfProfile: vi.fn(trainee) },
+        day(),
+        undefined,
+        undefined,
+        HOUSE,
+      );
+      expect(stopLine(reloaded.host)).toBeNull();
+    });
   });
 
   it('adds a workout note and clears the box', async () => {

@@ -7,9 +7,21 @@ import {
   starterSessionId,
 } from '../src/testing/house-program-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
-import { ownExerciseView, ownWorkoutView } from '../src/testing/own-workout-fixtures';
+import {
+  coachSourceView,
+  ownExerciseView,
+  ownWorkoutView,
+} from '../src/testing/own-workout-fixtures';
 import { personFacing } from './axe-target-size';
 import { demoHandlers, pictureGrant } from './demo-clip-support';
+import {
+  answerHealthCheck,
+  healthCheckKey,
+  healthSheet,
+  houseWorkspace,
+  keepHealthCheck,
+  keptOnThisPhone,
+} from './health-check';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -24,8 +36,8 @@ import {
  * A session of TB Gym's program before it starts (the trainee fix plan's CX11b1, TRN-038) in a real browser: its
  * program and week, its moves with the sets, reps and rest the session writes, "could lift about" once, last time,
  * each move's demo and how it is done, and one filled action at its foot. Start opens the player on a workout of
- * one's own named after it, after an antiforgery read of its own. No check reads today's date: every day on the
- * page is the read's.
+ * one's own named after it, after an antiforgery read of its own. A trainee this phone has not seen answer the health
+ * self-check first (CX15); the others keep its date. No check reads today's date: every day on the page is the read's.
  */
 
 type Handler = (route: Route) => Promise<void> | void;
@@ -62,8 +74,11 @@ async function openSession(
   width: number,
   height: number,
   view: HouseSessionView = houseSessionView(),
+  options: { asksHealthCheck?: boolean } = {},
 ): Promise<Scene> {
   await page.setViewportSize({ width, height });
+  // This phone answered the health self-check today unless the test asks it (CX15).
+  if (!options.asksHealthCheck) await keepHealthCheck(page, TRAINEE.id, HOUSE_TODAY);
   const scene: Scene = { calls: [], starts: [] };
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -84,6 +99,7 @@ async function openSession(
     'GET /api/client-profile/me': (route) =>
       json(route, 200, finishedProfile({ selfDirected: true })),
     [`GET /api/training/me/house-sessions/${DAY_A}`]: (route) => json(route, 200, view),
+    ...houseWorkspace(HOUSE_TODAY),
     ...demoHandlers(Buffer.alloc(0), GRANTS),
     // Start, as CX11a3's server answers it: a workout of one's own named after the session, its moves in it.
     'POST /api/training/me/workouts': (route) => {
@@ -93,6 +109,7 @@ async function openSession(
         name: 'Day A',
         date: HOUSE_TODAY,
         version: 1,
+        source: coachSourceView({ sessionId: DAY_A }),
         exercises: [ownExerciseView({ sets: [] })],
       });
       return json(route, 200, workout);
@@ -228,6 +245,58 @@ test('Start opens the player on a workout named after the session, after an anti
   await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
   expect(scene.starts).toEqual([{ fromHouseSessionId: DAY_A }]);
   expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+  // The date was kept: nothing asked, so no stop line either.
+  await expect(page.locator('[data-stop-line]')).toHaveCount(0);
+});
+
+test('on Free at 390px Start Day A asks the health self-check first; three No open the player with the stop line (CX15)', async ({
+  page,
+}) => {
+  const scene = await openSession(page, 390, 844, houseSessionView(), { asksHealthCheck: true });
+  scene.calls.splice(0);
+
+  await page.getByRole('button', { name: 'Start Day A', exact: true }).click();
+  const sheet = healthSheet(page);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('fieldset')).toHaveCount(3);
+  expect(scene.starts).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({ path: test.info().outputPath('cx15-session-sheet-390.png') });
+
+  await answerHealthCheck(page);
+  await expect(page).toHaveURL(`/training/today?sessionId=${STARTED}`);
+  await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+  await expect(page.locator('[data-stop-line]')).toHaveText(
+    'Stop at once and get medical help if you feel chest pain, faintness, dizziness or unusual shortness of breath.',
+  );
+  expect(scene.starts).toEqual([{ fromHouseSessionId: DAY_A }]);
+  expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+  const kept = await keptOnThisPhone(page);
+  expect(Object.entries(kept).filter(([key]) => key.includes('health'))).toEqual([
+    [healthCheckKey(TRAINEE.id), HOUSE_TODAY],
+  ]);
+  await page.screenshot({ path: test.info().outputPath('cx15-player-stop-line-390.png') });
+});
+
+test('closed, the health self-check starts nothing and Start Day A asks again (CX15)', async ({
+  page,
+}) => {
+  const scene = await openSession(page, 390, 844, houseSessionView(), { asksHealthCheck: true });
+  const start = page.getByRole('button', { name: 'Start Day A', exact: true });
+
+  await start.click();
+  await expect(healthSheet(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(healthSheet(page)).toHaveCount(0);
+  await expect(start).toBeFocused();
+  expect(scene.starts).toEqual([]);
+  expect(Object.keys(await keptOnThisPhone(page)).filter((key) => key.includes('health'))).toEqual(
+    [],
+  );
+
+  await start.click();
+  await expect(healthSheet(page)).toBeVisible();
 });
 
 test('at 360px with 200% text in dark, the session wraps inside the screen', async ({ page }) => {

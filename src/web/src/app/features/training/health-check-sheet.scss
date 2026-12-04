@@ -1,0 +1,92 @@
+// The health self-check's sheet (CX15). The kit's segmented control is not used: its legend is small and muted and its
+// answers 40 px, while these questions read in ink at the body's size and their answers are 48 px, as the player's
+// sheets' answers are (T5b, UI plan §5 M2). The sheet's mode (dark over the player) gives every token here.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.lede {
+  color: var(--tb-muted);
+  margin: 0;
+}
+
+.question {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+legend {
+  color: var(--tb-ink);
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--text-body-line-height);
+  margin-block-end: var(--space-8);
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.answer {
+  align-items: center;
+  border: 1px solid var(--tb-line-strong);
+  border-radius: var(--tb-radius-control);
+  box-sizing: border-box;
+  color: var(--tb-ink);
+  cursor: pointer;
+  display: flex;
+  flex: 1 1 7rem;
+  gap: var(--space-12);
+  min-block-size: 48px;
+  min-inline-size: 0;
+  padding-block: var(--space-8);
+  padding-inline: var(--space-16);
+
+  &:has(input:checked) {
+    background: var(--tb-accent-soft);
+    border-color: var(--tb-accent-ink);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--tb-focus);
+    outline-offset: 2px;
+  }
+}
+
+.answer input {
+  accent-color: var(--tb-accent-ink);
+  block-size: 1.25rem;
+  flex: none;
+  inline-size: 1.25rem;
+  margin: 0;
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.missing {
+  color: var(--tb-danger);
+  font-size: var(--text-compact-size);
+  margin-block: var(--space-8) 0;
+}
+
+.state {
+  border-inline-start: 3px solid var(--tb-accent-ink);
+  color: var(--tb-ink);
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding-inline-start: var(--space-12);
+
+  &:focus {
+    outline: none;
+  }
+}

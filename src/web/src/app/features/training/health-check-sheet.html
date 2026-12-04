@@ -1,0 +1,94 @@
+<p class="lede" i18n="@@healthCheck.lede">Three questions. Only the date stays on this phone.</p>
+@for (question of questions; track question.key) {
+  @let name = id + '-' + question.key;
+  @let flagged = missing() === question.key;
+  <fieldset class="question" [attr.aria-describedby]="flagged ? name + '-missing' : null">
+    <legend>{{ question.text }}</legend>
+    <div class="answers">
+      <label class="answer">
+        <input
+          type="radio"
+          [name]="name"
+          value="yes"
+          [checked]="answers()[question.key] === 'yes'"
+          (change)="pick(question.key, 'yes')"
+        />
+        <span i18n="@@healthCheck.yes">Yes</span>
+      </label>
+      <label class="answer">
+        <input
+          type="radio"
+          [name]="name"
+          value="no"
+          [checked]="answers()[question.key] === 'no'"
+          (change)="pick(question.key, 'no')"
+        />
+        <span i18n="@@healthCheck.no">No</span>
+      </label>
+    </div>
+    @if (flagged) {
+      <p class="missing" [id]="name + '-missing'" i18n="@@healthCheck.missing">
+        Answer all three questions first.
+      </p>
+    }
+  </fieldset>
+}
+@switch (shown()) {
+  @case ('stop') {
+    <p #stateLine class="state" tabindex="-1" i18n="@@healthCheck.stop">
+      Please don’t start yet. Chest pain, dizziness or fainting when you’re active needs a doctor’s
+      check before any exercise, even an easy one. When your doctor says you can train, tap
+      <strong>My doctor has cleared me</strong>. Your week will be here.
+    </p>
+  }
+  @case ('check') {
+    <p #stateLine class="state" tabindex="-1" i18n="@@healthCheck.check">
+      Check with your doctor before you start. If they say yes, start at an easy pace and build up
+      slowly.
+    </p>
+  }
+}
+
+<ng-template appModalFooter>
+  @switch (shown()) {
+    @case ('stop') {
+      <button
+        appButton
+        type="button"
+        variant="outlined"
+        size="touch"
+        data-health-cleared
+        (click)="cleared()"
+        i18n="@@healthCheck.cleared"
+      >
+        My doctor has cleared me
+      </button>
+    }
+    @case ('check') {
+      <button
+        appButton
+        type="button"
+        variant="outlined"
+        size="touch"
+        data-health-cleared
+        (click)="cleared()"
+        i18n="@@healthCheck.saidYes"
+      >
+        My doctor said yes
+      </button>
+    }
+    @default {
+      <button
+        appButton
+        type="button"
+        variant="filled"
+        size="touch"
+        data-health-continue
+        (click)="proceed()"
+        i18n="@@healthCheck.continue"
+      >
+        Continue
+      </button>
+    }
+  }
+</ng-template>

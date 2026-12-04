@@ -419,6 +419,7 @@
     <app-confirm
       size="touch"
       [message]="asked.message"
+      [note]="asked.note ?? null"
       [confirmLabel]="asked.confirm"
       [cancelLabel]="asked.cancel"
       (answer)="dialog.close($event)"

@@ -2784,7 +2784,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   first session's page); "{done} of {total} sessions done" with "Open {session}" or "Carry on", and the text button
   "Stop {program}" (asked in the kit's dialog, then a toast); "All {total} sessions done on {day}." with "Run it
   again, a little heavier"; or "You follow {program}." with no button. Its filled button is the hero's accent, and
-  "Free", the lines and Stop are `--tb-on-brand`. `ui/icon.ts` keeps its glyphs for the
+  "Free", the lines and Stop are `--tb-on-brand`. A program's Start (trainee fix plan CX15) asks "Start {program}?",
+  with "You're over 45 and new to hard training. …" under it for a program worked out from maxes when the trainee's
+  birth date and first-run answer say so, then the health self-check (§5 M2) before anything is sent. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -3111,6 +3113,16 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   ✓ starts the guide's rest, the dock's plate counting it; a set beyond the guide has no line and no rest. Finish asks
   for no name, and history and its page name the program as a program's workout does. The words are
   `features/training/session-guide.models.ts`, shared with the shelf's session page.
+- **The health self-check** (the trainee fix plan's CX15, CLI-031): before a session TB Gym hands over starts (a
+  program's session, or a coach's workout) a trainee of TB Gym's own space whom Max does not coach (Free and Pro) is
+  asked three Yes-or-No questions in the kit's sheet, "Before you start", "Three questions. Only the date stays on this
+  phone.": each a group of two native radios, the question in ink at the body's size, each answer 48 px; Continue is
+  filled and never disabled ("Answer all three questions first." under the first one left), and after a yes the state's
+  sentence takes focus with one outlined button in Continue's place, "My doctor has cleared me" or "My doctor said yes".
+  Over the player the sheet is dark and stays through Back, which closes it alone, starting nothing (CX05b1). Only the
+  date stays on the phone, for a year. The first such workout the player then shows in progress carries one quiet line
+  above the exercise, outside its two columns on a phone on its side, `role="note"`: "Stop at once and get medical
+  help if you feel chest pain, faintness, dizziness or unusual shortness of breath."
 
 **M3. Training**
 - The program overview (week x of y, sessions done/missed) and history with PRs.
@@ -3137,6 +3149,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   time, its demo and "How to do it" folded; and one filled action, "Start {session}", which opens the player on a
   workout of one's own named after it. Done, a try used, the starter not followed and every other refusal are said
   before a tap, from the server's read.
+- Trainee fix plan CX15: a trainee's Do it now (after its question) and Start now, and the page before a session's
+  "Start {session}", ask the health self-check first (§5 M2); closed, nothing starts and the button works again.
 
 **M4. Nutrition day**
 - A **day strip** instead of a date input.
@@ -3422,6 +3436,7 @@ appendix A.
 | Your coaches *(Me, for everyone)* | Where you train |
 | *(no tier)* | Free, Pro, Max, from `core/i18n/house-tier-names.ts` (Q3, trainee fix plan CX03a); never "Pro+", the code's `ProPlus` |
 | Ask for Pro+ *(retired)* | On the programs page, Pro's price at each card's foot: "With Pro · {price} for {length}", then "Get Pro", or " · paying opens soon" while it can't be asked for (trainee fix plan CX16b); Membership's "Paying opens soon" in place of Ask for |
+| *(no health questions)* | The health self-check is "Before you start" (trainee fix plan CX15), never "the PAR-Q" |
 | Not in your plan. Ask your coach. *(Meals, Check-ins, Messages)* | Meal plans, Check-ins, Messages "come with Max", with Max's line (trainee fix plan CX03b); "TB Gym has paused your access, so … closed." |
 | *(the initials alone, on Today)* | The initials over "Me" *(TB Gym's own space, for everyone there; CX03b)* |
 | Self-directed · {space} *(retired)* | No mark on Today; Me's card reads "Free · training with TB Gym", "Pro · TB Gym's programs" or "Training with TB Gym" |

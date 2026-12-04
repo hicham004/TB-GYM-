@@ -34,6 +34,14 @@ import { finishedProfile } from '../src/testing/intake-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
 import {
+  answerHealthCheck,
+  healthCheckKey,
+  healthSheet,
+  houseWorkspace,
+  keepHealthCheck,
+  keptOnThisPhone,
+} from './health-check';
+import {
   expect,
   expectNoHorizontalOverflow,
   json,
@@ -49,8 +57,9 @@ import {
  * what each promises, how long it runs, whom it is for, what it needs and their week 1; on Free each card ends with Pro's price ("paying opens soon" while
  * asks are closed, or Get Pro to Membership); under a pass they type their own max and start a block, which
  * opens Training. TB Gym's starter is free on any plan (CX11b1): its card says Free and Start today, which follows it and
- * opens its first session's page, then how many sessions are done and the next one to open. No check reads today's date:
- * every day on the page is the read's, and the far-zone project runs these in Kiritimati.
+ * opens its first session's page, then how many sessions are done and the next one to open. A trainee this phone has not
+ * seen answer the health self-check before a program starts (CX15); the others keep its date. No check reads today's
+ * date: every day on the page is the read's, and the far-zone project runs these in Kiritimati.
  */
 
 type Handler = (route: Route) => Promise<void> | void;
@@ -128,6 +137,10 @@ interface Options {
   readonly coach?: { firstName: string; lineOne: string | null; lineTwo: string | null };
   /** TB Gym's starter as the trainee follows it (CX11b1); none followed unless told. */
   readonly starter?: StarterView;
+  /** What their profile says beside who coaches them: a birth date and a training background (CX15). */
+  readonly profile?: Parameters<typeof finishedProfile>[0];
+  /** This phone has not answered the health self-check (CX15); it keeps today's date unless told. */
+  readonly asksHealthCheck?: boolean;
 }
 
 interface Scene {
@@ -176,6 +189,7 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
         route,
         200,
         finishedProfile({
+          ...options.profile,
           selfDirected: options.selfDirected ?? true,
           coachedByTheHouse: options.coachedByTheHouse ?? false,
         }),
@@ -190,6 +204,8 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
       return json(route, 200, options.programs ? options.programs(scene) : housePrograms());
     },
     'GET /api/house-plans/me': (route) => json(route, 200, options.plans ?? housePlansView()),
+    // The house's day, which the health self-check counts its year on (CX15).
+    ...houseWorkspace(HOUSE_TODAY),
     // TB Gym's starter (CX11b1): read beside the programs, followed from its card, stopped there.
     'GET /api/training/me/starter': (route) => json(route, 200, scene.starter),
     'POST /api/training/me/starter': (route) => {
@@ -258,6 +274,7 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
         free: { name: 'Free', since: '2026-11-01', status: 'Active', features: ['Training'] },
       }),
   };
+  if (!options.asksHealthCheck) await keepHealthCheck(page, TRAINEE.id, HOUSE_TODAY);
   await mockSession(page, {
     memberships: [options.membership ?? HOUSE],
     user: TRAINEE,
@@ -1408,4 +1425,167 @@ test('at 390px the page and its sheet follow dark mode and stay on the screen at
   await expectNoHorizontalOverflow(page);
   await expectNoAxeViolations(page);
   await page.screenshot({ path: test.info().outputPath('n9c4-maxes-390-dark-200.png') });
+});
+
+test.describe('the health self-check before a program starts (CX15)', () => {
+  /** Fifty on the house's day, and new to hard training (T4b's first-run answer). */
+  const newAt50 = {
+    birthDate: `${Number(HOUSE_TODAY.slice(0, 4)) - 50}${HOUSE_TODAY.slice(4)}`,
+    trainingBackground: 'New to it',
+  };
+  const OVER_45 =
+    'You’re over 45 and new to hard training. A check with a doctor or a qualified exercise professional is wise before this program.';
+
+  /** Under Pro with the max typed: Start's question, then Start program, which opens the self-check. */
+  async function startBlockOne(page: Page): Promise<void> {
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    await page
+      .getByRole('dialog', { name: 'Start Strength Base 1?' })
+      .getByRole('button', { name: 'Start program' })
+      .click();
+    await expect(healthSheet(page)).toBeVisible();
+  }
+
+  test('at 390px a trainee of 50 new to hard training reads the over-45 line, answers three No, and block 1 starts', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, {
+      programs: () => passRead(140),
+      profile: newAt50,
+      asksHealthCheck: true,
+    });
+    forgetLoadCalls(scene);
+
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    const question = page.getByRole('dialog', { name: 'Start Strength Base 1?' });
+    await expect(question.locator('.message')).toHaveText([
+      'It runs 2 weeks, from today until Fri 27 Nov. One program at a time: TB Gym’s other programs wait until it ends.',
+      OVER_45,
+    ]);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-question-over-45-390.png') });
+    await question.getByRole('button', { name: 'Start program' }).click();
+
+    const sheet = healthSheet(page);
+    await expect(sheet).toContainText('Three questions. Only the date stays on this phone.');
+    await expect(sheet.locator('legend')).toHaveText([
+      'Has a doctor told you to exercise only with medical supervision, or to be careful because of your heart, blood pressure, diabetes or kidneys?',
+      'Do you get chest pain, dizziness, fainting or unusual breathlessness when you’re active?',
+      'Are you pregnant, or recovering from an illness, injury or operation?',
+    ]);
+    await expect(sheet).not.toContainText('PAR-Q');
+    expect(scene.starts).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-sheet-390.png') });
+
+    // Continue with nothing answered says so under the first question, and puts focus there.
+    await sheet.getByRole('button', { name: 'Continue' }).click();
+    await expect(sheet.locator('.missing')).toHaveText('Answer all three questions first.');
+    await expect(
+      sheet.locator('fieldset').first().getByRole('radio', { name: 'Yes' }),
+    ).toBeFocused();
+    expect(scene.starts).toEqual([]);
+
+    await answerHealthCheck(page);
+    await expect(page).toHaveURL(/\/training\/program$/);
+    expect(scene.starts).toHaveLength(1);
+    expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+    // Only the date stays on this phone: no answer, under the account's own name.
+    const kept = await keptOnThisPhone(page);
+    expect(Object.entries(kept).filter(([key]) => key.includes('health'))).toEqual([
+      [healthCheckKey(TRAINEE.id), HOUSE_TODAY],
+    ]);
+    expect(JSON.stringify(kept)).not.toMatch(/chest|doctor|pregnan|supervision|"(yes|no)"/i);
+  });
+
+  test('at 390px by keyboard, Yes to chest pain stops the start: only “My doctor has cleared me” goes on, and Escape starts nothing', async ({
+    page,
+  }) => {
+    const scene = await openPrograms(page, 390, 844, {
+      programs: () => passRead(140),
+      asksHealthCheck: true,
+    });
+    await startBlockOne(page);
+    const sheet = healthSheet(page);
+    const groups = sheet.locator('fieldset');
+
+    await groups.nth(0).getByRole('radio', { name: 'Yes' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(groups.nth(0).getByRole('radio', { name: 'No' })).toBeChecked();
+    await page.keyboard.press('Tab');
+    await expect(groups.nth(1).getByRole('radio', { name: 'Yes' })).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(groups.nth(1).getByRole('radio', { name: 'Yes' })).toBeChecked();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
+    await expect(groups.nth(2).getByRole('radio', { name: 'No' })).toBeChecked();
+    await page.keyboard.press('Tab');
+    await expect(sheet.getByRole('button', { name: 'Continue' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const state = sheet.locator('.state');
+    await expect(state).toHaveText(
+      'Please don’t start yet. Chest pain, dizziness or fainting when you’re active needs a doctor’s check before any exercise, even an easy one. When your doctor says you can train, tap My doctor has cleared me. Your week will be here.',
+    );
+    await expect(state).toBeFocused();
+    await expect(sheet.getByRole('button', { name: 'My doctor has cleared me' })).toBeVisible();
+    await expect(
+      sheet.getByRole('button', { name: /^(Continue|My doctor said yes)$/ }),
+    ).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-sheet-stop-390.png') });
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    expect(scene.starts).toEqual([]);
+    expect(
+      Object.keys(await keptOnThisPhone(page)).filter((key) => key.includes('health')),
+    ).toEqual([]);
+    await expect(
+      card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }),
+    ).toBeEnabled();
+  });
+
+  test('at 360px with 200% text in dark, the sheet and its doctor’s line wrap inside the screen', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openPrograms(page, 360, 780, { programs: () => passRead(140), asksHealthCheck: true });
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    await startBlockOne(page);
+    const sheet = healthSheet(page);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-sheet-360-dark-200.png') });
+
+    for (const [index, answer] of (['Yes', 'No', 'No'] as const).entries()) {
+      await sheet.locator('fieldset').nth(index).getByRole('radio', { name: answer }).check();
+    }
+    await sheet.getByRole('button', { name: 'Continue' }).click();
+    await expect(sheet.locator('.state')).toHaveText(
+      'Check with your doctor before you start. If they say yes, start at an easy pace and build up slowly.',
+    );
+    await expect(sheet.getByRole('button', { name: 'My doctor said yes' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-sheet-check-360-dark-200.png') });
+  });
+
+  test('a trainee Max coaches is asked nothing before a start', async ({ page }) => {
+    const scene = await openPrograms(page, 390, 844, {
+      programs: () => passRead(140),
+      coachedByTheHouse: true,
+      asksHealthCheck: true,
+    });
+    await card(page, BASE_1_LISTING).getByRole('button', { name: 'Start Strength Base 1' }).click();
+    await page
+      .getByRole('dialog', { name: 'Start Strength Base 1?' })
+      .getByRole('button', { name: 'Start program' })
+      .click();
+    await expect(page).toHaveURL(/\/training\/program$/);
+    expect(scene.starts).toHaveLength(1);
+    await expect(healthSheet(page)).toHaveCount(0);
+  });
 });

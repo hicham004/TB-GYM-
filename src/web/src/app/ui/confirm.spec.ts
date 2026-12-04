@@ -25,6 +25,20 @@ class Inline {
   template: `
     <app-confirm
       size="touch"
+      message="It runs 2 weeks, from today until Fri 27 Nov."
+      note="You’re over 45 and new to hard training."
+      confirmLabel="Start program"
+      cancelLabel="Not now"
+    />
+  `,
+})
+class WithNote {}
+
+@Component({
+  imports: [UiConfirm],
+  template: `
+    <app-confirm
+      size="touch"
       message="3 of 4 sets logged. You can’t change this workout afterwards."
       confirmLabel="Confirm finish"
       cancelLabel="Keep training"
@@ -104,6 +118,21 @@ describe('UiConfirm', () => {
     expect(buttons.map((button) => button.type)).toEqual(['button', 'button']);
     expect(buttons[0].classList).toContain('tb-button--text');
     expect(buttons[1].classList).toContain('tb-button--filled');
+  });
+
+  it('draws an optional second line under the message, and none where it is not set (CX15)', async () => {
+    const { host } = await render(WithNote);
+    expect(Array.from(host.querySelectorAll('.message')).map(words)).toEqual([
+      'It runs 2 weeks, from today until Fri 27 Nov.',
+      'You’re over 45 and new to hard training.',
+    ]);
+
+    TestBed.resetTestingModule();
+    const { host: plain } = await render(Inline);
+    expect(Array.from(plain.querySelectorAll('.message')).map(words)).toEqual([
+      'Cancel this program? Maya keeps the workouts she has done.',
+    ]);
+    expect(plain.querySelector('.note')).toBeNull();
   });
 
   it('draws both answers 48 px high with size touch, on a client’s screen, and keeps the pointer size by default (T5b)', async () => {

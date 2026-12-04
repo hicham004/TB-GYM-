@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   LOCALE_ID,
@@ -26,6 +27,7 @@ import { Skeleton } from '../../ui/skeleton';
 import { NotFound } from '../not-found/not-found';
 import { ExerciseDemo } from './exercise-demo';
 import { poolExerciseIdFrom } from './exercise-pool.models';
+import { HealthCheck } from './health-check';
 import { toHouseSession, type HouseSession } from './house-session.models';
 import { OwnWorkoutApi } from './own-workout-api';
 import { ownRefusal, ownTrainingClosedWords, startRefusalWords } from './own-workout.models';
@@ -77,6 +79,11 @@ export class HouseSessionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly tenants = inject(TenantStore);
   private readonly locale = inject(LOCALE_ID);
+  private readonly destroyRef = inject(DestroyRef);
+  /** The health self-check before a coach's workout starts (CX15). */
+  private readonly healthCheck = inject(HealthCheck);
+  /** The self-check is open: a second press opens no second one. */
+  private asking = false;
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
 
   private readonly sessionId = toSignal(
@@ -139,11 +146,20 @@ export class HouseSessionPage {
     });
   }
 
-  /** "Start {session}": one antiforgery read, the workout started from the session, then the player on it. */
+  /**
+   * "Start {session}": the health self-check for a trainee (CX15), one antiforgery read, the workout started from the
+   * session, then the player on it. The self-check closed sends nothing, and the button works again.
+   */
   protected async start(): Promise<void> {
     const session = this.session();
     // Asked before the lane is taken: a second run in the lane would cancel the first.
-    if (!session || session.foot.kind !== 'start' || this.working()) return;
+    if (!session || session.foot.kind !== 'start' || this.working() || this.asking) return;
+    this.asking = true;
+    try {
+      if (!(await this.healthCheck.ask({ until: this.destroyRef }))) return;
+    } finally {
+      this.asking = false;
+    }
     return this.scope.run('start', async (owner) => {
       this.working.set(true);
       this.problem.set(null);

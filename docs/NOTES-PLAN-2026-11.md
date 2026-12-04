@@ -1299,6 +1299,7 @@ On Free and Pro a trainee is their own coach. On Pro+ and Max they follow the tr
 - Own routines and Pro (28, 32), the Find a coach list (35, plan Step 4), the shared log (Step 6): later steps, each a row of its own when the owner opens it.
 - A new max a trainee's logged sets suggest, accepted with one tap: needs the owner, who took suggested maxes out of the app (decision 19's note, 7 Nov 2026; N10a and N10b took them out, N10b with their rule, BestLoggedSet v1, which git and ADR 0036 keep).
 - A readiness screen for people training without a coach: only if the lawyer says so; TB Gym's own questions, written with a qualified reviewer.
+  Built by the trainee fix plan's CX15 under the owner's word of 2 December 2026 (open once built, the lawyer adjusting the words later): the health self-check, CLI-031.
 - The front-desk role (C8 slice 2) and its two small choices.
 - Any price, discount, refund, cancellation-window or retention rule, and every legal wording: needs the owner and the lawyer; never written in code or docs.
 - Buying the 3D motion library and reading its licence: the owner's step, after its free sample is tried (C20; 12 Nov 2026: wanted, not bought yet). N9b4 builds the looping clip and N9b6 the command that loads the library; when the pool opens to strangers is the owner's, since sign-up is theirs to turn on.

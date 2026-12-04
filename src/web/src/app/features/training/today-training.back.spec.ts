@@ -533,6 +533,26 @@ describe('the phone’s Back over the workout player (CX05b)', () => {
         '.player-top button[aria-label="More for this workout"]',
       );
 
+    it('closes the health self-check over Start workout as its × does: nothing starts, and the player stays (CX15)', async () => {
+      const player = await render({
+        today: programDay([workout({ workoutExecutionId: null, status: null })]),
+        house: true,
+      });
+      press(player.host(), 'Start workout');
+      await settle(player.fixture);
+      await settle(player.fixture);
+      expect(titleOf(top())).toBe('Before you start');
+
+      await player.back();
+      await settle(player.fixture);
+      expect(top()).toBeNull();
+      expect(player.api.startMyWorkout).not.toHaveBeenCalled();
+      expect(player.host().querySelector('[data-stop-line]')).toBeNull();
+      stayed(player);
+      expect(button(player.host(), 'Start workout').disabled).toBe(false);
+      await leavesOnNextBack(player);
+    });
+
     it('closes the picker, focus back on Add an exercise, then leaves on the next Back', async () => {
       const player = await render({ today: ownDay(), house: true });
       press(player.host(), 'Add an exercise');

@@ -4,6 +4,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -35,6 +36,7 @@ import { UiSheet } from '../../ui/sheet';
 import { Skeleton } from '../../ui/skeleton';
 import type { ShareFact } from '../share-cards/share-card.models';
 import { ShareSheet, shareSheetTitle } from '../share-cards/share-sheet';
+import { HealthCheck } from './health-check';
 import { OwnWorkoutApi } from './own-workout-api';
 import { ownRefusal, shownWorkoutName, startRefusalWords } from './own-workout.models';
 import { RoutineNameSheet } from './routine-name-sheet';
@@ -126,6 +128,11 @@ export class TrainingProgram extends GuardedSheets {
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  /** The health self-check before a session of TB Gym's program starts (CX15). */
+  private readonly healthCheck = inject(HealthCheck);
+  /** Do it now's question or the self-check is open: a second press opens neither again. */
+  private startAsking = false;
   private loadedTenantId: string | null = null;
   /**
    * A notice's link (R5.1c): `?week=3` opens that week, `?workout=<id>` shows that finished workout.
@@ -429,11 +436,11 @@ export class TrainingProgram extends GuardedSheets {
   }
 
   /**
-   * "Do it now": asks once, starts the missed session's workout and opens the player on it. The
-   * server decides whether it still may (TRN-020 v2) and says why not, under the session.
+   * "Do it now": asks once, then the health self-check for a trainee (CX15), starts the missed session's workout and
+   * opens the player on it. The server decides whether it still may (TRN-020 v2) and says why not, under the session.
    */
   protected async doItNow(session: ProgramSession): Promise<void> {
-    if (this.starting() !== null) return;
+    if (this.starting() !== null || this.startAsking) return;
     const planned = formatDate(session.date + 'T12:00:00', 'EEE d MMM', this.locale);
     // Only someone with a coach is told their coach sees it: a trainee of their own has none (T3b).
     this.doItNowMessage.set(
@@ -441,21 +448,33 @@ export class TrainingProgram extends GuardedSheets {
         ? $localize`It was planned for ${planned}:day:. Done now, it counts as done late, and your coach sees that.`
         : $localize`It was planned for ${planned}:day:. Done now, it counts as done late.`,
     );
-    const dialog = this.dialogs.open<boolean>(this.doItNowDialog(), {
-      title: $localize`Do ${session.name}:session: now?`,
-      closeLabel: $localize`Close`,
-    });
-    if ((await firstValueFrom(dialog.closed)) !== true) return;
+    this.startAsking = true;
+    try {
+      const dialog = this.dialogs.open<boolean>(this.doItNowDialog(), {
+        title: $localize`Do ${session.name}:session: now?`,
+        closeLabel: $localize`Close`,
+      });
+      if ((await firstValueFrom(dialog.closed)) !== true) return;
+      if (!(await this.healthCheck.ask({ until: this.destroyRef }))) return;
+    } finally {
+      this.startAsking = false;
+    }
     return this.startSession(session);
   }
 
   /**
    * "Start now": a later session of this week that a trainee of TB Gym's own space may do before its
-   * day (TRN-020, notes plan N9c3). Nothing is asked: it counts on its own day, never late. The player
-   * plays only started workouts, so it is started here first, then opened.
+   * day (TRN-020, notes plan N9c3). It asks no question of its own, since it counts on its own day, never late; the
+   * health self-check may (CX15). The player plays only started workouts, so it is started here first, then opened.
    */
-  protected startEarly(session: ProgramSession): Promise<void> {
-    if (this.starting() !== null) return Promise.resolve();
+  protected async startEarly(session: ProgramSession): Promise<void> {
+    if (this.starting() !== null || this.startAsking) return;
+    this.startAsking = true;
+    try {
+      if (!(await this.healthCheck.ask({ until: this.destroyRef }))) return;
+    } finally {
+      this.startAsking = false;
+    }
     return this.startSession(session);
   }
 

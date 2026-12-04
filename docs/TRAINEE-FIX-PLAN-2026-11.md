@@ -8851,6 +8851,13 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   this is a safety prompt a person answers about themselves. The other way: the server keeps the day the check was
   passed and refuses a start without one. That holds a fact about the person's answers on the server, which R21 ruled
   out and the lawyer would read first. Recommendation: keep.
+- **CX15 · the stop line after a start the server refused.** Built: the line is owed once the questions are answered
+  to go on, so when the start that followed is refused (the program changed, a workout already open), the next session
+  TB Gym hands over that the player shows, while the app stays open, carries it. The other way: owe it only to the
+  start that asked. Recommendation: keep: the person was asked, and the line belongs to their first session after.
+- **CX15 · "Answer all three questions first." goes once that question is answered.** Built: the line under the first
+  question left goes as soon as it has an answer; pressing Continue again names the next one left. The other way: keep
+  it until Continue is pressed again. Recommendation: keep.
 - **CX13a · who reads a trainee's answers.** Built: the named coach reads them on the private side, as T4b's goal is
   read today, and no staff route changes them. The who-can-see sentence (D6) names what a trainee logs, not their
   answers, and it is the lawyer's to reword. The other way: nobody at TB Gym reads them. Recommendation: keep, and

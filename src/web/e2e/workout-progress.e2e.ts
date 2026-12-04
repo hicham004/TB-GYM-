@@ -37,6 +37,7 @@ import {
   YOUTUBE_FRAME,
   YOUTUBE_WATCH,
 } from './demo-clip-support';
+import { answerHealthCheck, healthSheet, houseWorkspace } from './health-check';
 import { expect, json, mockSession, SIGNED_IN_USER, test, waitForFonts } from './support';
 import { docsPicture } from './docs-pictures';
 import { trainingWeek } from './client-day-fixtures';
@@ -3576,5 +3577,112 @@ test.describe('Demo clips in a workout of one’s own (N9b4)', () => {
     await playAll.click();
     await expectPlaying(video);
     await expect(playAll).toHaveText('Pause demos');
+  });
+});
+
+test.describe('The health self-check over the player (the trainee fix plan’s CX15)', () => {
+  /** Full Body Strength as the player shows it before its start: nothing running yet. */
+  const planned = {
+    ...workout,
+    workoutExecutionId: null,
+    status: null,
+    startedAtUtc: null,
+    executionVersion: null,
+  };
+  const STOP_LINE =
+    'Stop at once and get medical help if you feel chest pain, faintness, dizziness or unusual shortness of breath.';
+
+  /** A Pro trainee's program session on the player, before Start workout; the starts sent. */
+  async function openPlanned(page: Page, width: number, height: number): Promise<unknown[]> {
+    await page.setViewportSize({ width, height });
+    const sent: unknown[] = [];
+    await traineeSession(page, {
+      ...houseWorkspace('2026-09-30'),
+      'GET /api/training/me/today': (route) =>
+        json(route, 200, {
+          isAllowed: true,
+          accessReason: 'Granted',
+          localDate: '2026-09-30',
+          workouts: [sent.length > 0 ? workout : planned],
+          ownWorkout: null,
+        }),
+      'GET /api/training/me/upcoming': (route) => json(route, 200, nothingUnfinished),
+      'POST /api/training/me/sessions/session-1/start': (route) => {
+        sent.push(route.request().postDataJSON());
+        return json(route, 200, {
+          id: 'workout-1',
+          status: 'InProgress',
+          version: 1,
+          startedAtUtc: '2026-09-30T08:00:00Z',
+          completedAtUtc: null,
+        });
+      },
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:30:00Z') });
+    await page.goto('/training/today');
+    await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
+    await waitForFonts(page);
+    return sent;
+  }
+
+  test('at 390px Start workout asks first in the night’s colours; three No start it, and the stop line leads the workout', async ({
+    page,
+  }) => {
+    const sent = await openPlanned(page, 390, 844);
+
+    await page.getByRole('button', { name: 'Start workout' }).click();
+    await expect(healthSheet(page)).toBeVisible();
+    await expectDark(page, 'Before you start');
+    expect(sent).toEqual([]);
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-player-sheet-390.png') });
+
+    await answerHealthCheck(page);
+    const line = page.locator('[data-stop-line]');
+    await expect(line).toHaveText(STOP_LINE);
+    await expect(line).toHaveAttribute('role', 'note');
+    expect(sent).toEqual([{}]);
+    await expect(page.getByRole('heading', { level: 2, name: 'Back squat' })).toBeVisible();
+    // The line comes first in the workout, before its first exercise.
+    const [lineTop, exerciseTop] = await Promise.all([
+      line.evaluate((element) => element.getBoundingClientRect().top),
+      page
+        .getByRole('heading', { level: 2, name: 'Back squat' })
+        .evaluate((element) => element.getBoundingClientRect().top),
+    ]);
+    expect(lineTop).toBeLessThan(exerciseTop);
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-player-stop-line-390.png') });
+  });
+
+  test('at 360px with 200% text the sheet and the stop line wrap inside the screen', async ({
+    page,
+  }) => {
+    await openPlanned(page, 360, 780);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+    await page.getByRole('button', { name: 'Start workout' }).click();
+    await expect(healthSheet(page)).toBeVisible();
+    expect(await pastTheEdge(page, '.tb-modal-pane fieldset, .tb-modal-pane label')).toEqual([]);
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-player-sheet-360-200.png') });
+
+    await answerHealthCheck(page);
+    await expect(page.locator('[data-stop-line]')).toHaveText(STOP_LINE);
+    expect(await pastTheEdge(page, '[data-stop-line]')).toEqual([]);
+    await accessible(page);
+    await page.screenshot({ path: test.info().outputPath('cx15-player-stop-line-360-200.png') });
+  });
+
+  test('closed, nothing starts and no stop line shows', async ({ page }) => {
+    const sent = await openPlanned(page, 390, 844);
+    const start = page.getByRole('button', { name: 'Start workout' });
+
+    await start.click();
+    await healthSheet(page).getByRole('button', { name: 'Close' }).click();
+    await expect(healthSheet(page)).toHaveCount(0);
+    await expect(start).toBeFocused();
+    expect(sent).toEqual([]);
+    await expect(page.locator('[data-stop-line]')).toHaveCount(0);
   });
 });

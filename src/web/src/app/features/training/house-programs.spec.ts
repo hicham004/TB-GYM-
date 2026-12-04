@@ -19,6 +19,7 @@ import {
   followedStarter,
   followingHomeStarter,
   HOME_STARTER_LISTING,
+  HOUSE_TODAY,
   homeStarter,
   houseProgram,
   housePlansView,
@@ -41,7 +42,9 @@ import {
   typedMaxView,
   underPass,
 } from '../../../testing/house-program-fixtures';
+import { fakeHealthCheck } from '../../../testing/health-check';
 import { finishedProfile } from '../../../testing/intake-fixtures';
+import { AuthStore } from '../../core/auth/auth.store';
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans, type HousePlans } from '../account/house-plans.models';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
@@ -78,7 +81,14 @@ interface Answers {
   readonly starter?: Answer<Starter>;
   readonly follow?: (listingId: string, versionId: string, startsOn: string) => Observable<Starter>;
   readonly stop?: (followId: string, version: number) => Observable<Starter>;
+  /**
+   * The health self-check (CX15): faked to go on unless told; 'real' runs the gate itself in TB Gym's own space, with
+   * its sheet, for the account `ACCOUNT`.
+   */
+  readonly healthCheck?: ReturnType<typeof fakeHealthCheck> | 'real';
 }
+
+const ACCOUNT = 'account-1';
 
 /** TB Gym's coach as the card names them (CX19c); made up. */
 const RAMI: HouseCoach = {
@@ -145,6 +155,13 @@ async function render(answers: Answers = {}) {
     session: vi.fn(),
   };
   const toast = { show: vi.fn() };
+  const gate = answers.healthCheck ?? fakeHealthCheck();
+  if (answers.healthCheck === undefined && gate !== 'real') {
+    gate.fake.ask.mockImplementation(() => {
+      calls.push('health');
+      return Promise.resolve(true);
+    });
+  }
   const coachCard = signal<HouseCoach | null>(null);
   const houseCoach = {
     card: coachCard.asReadonly(),
@@ -169,9 +186,17 @@ async function render(answers: Answers = {}) {
       { provide: ApiClient, useValue: profiles },
       { provide: CsrfService, useValue: csrf },
       { provide: UiToast, useValue: toast },
-      { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-house') } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: signal('tenant-house'),
+          selectedMembership: signal({ tenantId: 'tenant-house', isHouse: true }),
+        },
+      },
       { provide: HouseCoachStore, useValue: houseCoach },
       { provide: HOUSE_COACH_PHOTO_SOURCE, useValue: answers.photo ?? null },
+      { provide: AuthStore, useValue: { user: signal({ id: ACCOUNT }) } },
+      ...(gate === 'real' ? [] : [gate.provider]),
     ],
   }).compileComponents();
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -190,6 +215,7 @@ async function render(answers: Answers = {}) {
     calls,
     toast,
     navigate,
+    health: gate === 'real' ? null : gate.fake,
     settle: () => settle(fixture),
   };
 }
@@ -1033,12 +1059,194 @@ describe('HousePrograms', () => {
       expect(listingId).toBe(BASE_1_LISTING);
       expect(request.templateVersionId).toBe(houseProgram().templateVersionId);
       expect(request.idempotencyKey).toMatch(UUID);
-      expect(calls).toEqual(['csrf', 'start']);
+      // The health self-check after the question, before anything is sent (CX15).
+      expect(calls).toEqual(['health', 'csrf', 'start']);
       expect(toast.show).toHaveBeenCalledWith(
         'Strength Base 1 started. Its sessions are on Today and Training.',
         { tone: 'success' },
       );
       expect(navigate).toHaveBeenCalledWith(['/training/program']);
+    });
+
+    describe('the health self-check (CX15)', () => {
+      afterEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+      });
+
+      const birthday = (yearsAgo: number) =>
+        `${Number(HOUSE_TODAY.slice(0, 4)) - yearsAgo}${HOUSE_TODAY.slice(4)}`;
+      const newAt50 = () =>
+        of(
+          finishedProfile({
+            selfDirected: true,
+            birthDate: birthday(50),
+            trainingBackground: 'New to it',
+          }),
+        );
+      const fieldsets = () => Array.from(dialog()!.querySelectorAll('fieldset'));
+
+      it('is asked after “Start program” and before the start is sent; closed, nothing is sent and Start works again', async () => {
+        const health = fakeHealthCheck(false);
+        const { host, api, csrf, settle } = await render({
+          programs: read(underPass()),
+          healthCheck: health,
+        });
+
+        press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+        await settle();
+        expect(health.fake.ask).not.toHaveBeenCalled();
+        press(dialog()!, 'Start program');
+        await settle();
+        await settle();
+        expect(health.fake.ask).toHaveBeenCalledTimes(1);
+        expect(api.start).not.toHaveBeenCalled();
+        expect(csrf.refresh).not.toHaveBeenCalled();
+
+        press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+        await settle();
+        expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Start Strength Base 1?');
+      });
+
+      it('opens one question for two presses while the self-check is open', async () => {
+        let answer!: (goOn: boolean) => void;
+        const health = fakeHealthCheck(() => new Promise<boolean>((resolve) => (answer = resolve)));
+        const { host, api, settle } = await render({
+          programs: read(underPass()),
+          healthCheck: health,
+        });
+
+        press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+        await settle();
+        press(dialog()!, 'Start program');
+        await settle();
+        card(host, BASE_1_LISTING)
+          .querySelector<HTMLButtonElement>('[data-start-program]')!
+          .click();
+        await settle();
+        expect(dialog()).toBeNull();
+        expect(health.fake.ask).toHaveBeenCalledTimes(1);
+
+        answer(true);
+        await settle();
+        await settle();
+        expect(api.start).toHaveBeenCalledTimes(1);
+      });
+
+      it('asks the questions in the page’s sheet; three No start the program', async () => {
+        const { host, api, settle } = await render({
+          programs: read(underPass()),
+          healthCheck: 'real',
+        });
+
+        press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+        await settle();
+        press(dialog()!, 'Start program');
+        await settle();
+        await settle();
+        expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Before you start');
+        expect(api.start).not.toHaveBeenCalled();
+        for (const group of fieldsets())
+          group.querySelector<HTMLInputElement>('input[value="no"]')!.click();
+        await settle();
+        press(dialog()!, 'Continue');
+        await settle();
+        await settle();
+
+        expect(api.start).toHaveBeenCalledTimes(1);
+        expect(sessionStorage.getItem(`tb.me:${ACCOUNT}:health-check`)).toMatch(
+          /^\d{4}-\d{2}-\d{2}$/,
+        );
+      });
+
+      it('goes straight on where this phone keeps a date', async () => {
+        const kept = new Date();
+        sessionStorage.setItem(
+          `tb.me:${ACCOUNT}:health-check`,
+          `${kept.getFullYear()}-${String(kept.getMonth() + 1).padStart(2, '0')}-${String(kept.getDate()).padStart(2, '0')}`,
+        );
+        const { host, api, settle } = await render({
+          programs: read(underPass()),
+          healthCheck: 'real',
+        });
+
+        press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+        await settle();
+        press(dialog()!, 'Start program');
+        await settle();
+        await settle();
+        expect(dialog()).toBeNull();
+        expect(api.start).toHaveBeenCalledTimes(1);
+      });
+
+      it('says the over-45 line in the question of a program worked out from maxes', async () => {
+        const { host, settle } = await render({ programs: read(underPass()), self: newAt50 });
+
+        press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+        await settle();
+        const lines = Array.from(dialog()!.querySelectorAll('.message')).map(textOf);
+        expect(lines).toEqual([
+          'It runs 2 weeks, from today until Fri 27 Nov. One program at a time: TB Gym’s other programs wait until it ends.',
+          'You’re over 45 and new to hard training. A check with a doctor or a qualified exercise professional is wise before this program.',
+        ]);
+      });
+
+      it('says no over-45 line for a program that needs no max, for a younger trainee or one who has trained', async () => {
+        const noMax = underPass({
+          programs: [
+            houseProgram({ maxes: [], canStart: true, refusal: null, lastStartDay: '2026-11-27' }),
+          ],
+        });
+        const first = await render({ programs: read(noMax), self: newAt50 });
+        press(card(first.host, BASE_1_LISTING), 'Start Strength Base 1');
+        await first.settle();
+        expect(dialog()!.querySelectorAll('.message')).toHaveLength(1);
+        document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+        TestBed.resetTestingModule();
+
+        for (const profile of [
+          finishedProfile({
+            selfDirected: true,
+            birthDate: birthday(44),
+            trainingBackground: 'New to it',
+          }),
+          finishedProfile({
+            selfDirected: true,
+            birthDate: birthday(50),
+            trainingBackground: '1 to 3 years',
+          }),
+          finishedProfile({ selfDirected: true, birthDate: null, trainingBackground: 'New to it' }),
+        ]) {
+          const { host, settle } = await render({
+            programs: read(underPass()),
+            self: () => of(profile),
+          });
+          press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+          await settle();
+          expect(dialog()!.querySelectorAll('.message')).toHaveLength(1);
+          document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+          TestBed.resetTestingModule();
+        }
+      });
+
+      it('says no over-45 line to a trainee Max coaches, who can still start under a Pro plan', async () => {
+        const { host, settle } = await render({
+          programs: read(underPass()),
+          self: () =>
+            of(
+              finishedProfile({
+                selfDirected: true,
+                coachedByTheHouse: true,
+                birthDate: birthday(50),
+                trainingBackground: 'New to it',
+              }),
+            ),
+        });
+
+        press(card(host, BASE_1_LISTING), 'Start Strength Base 1');
+        await settle();
+        expect(dialog()!.querySelectorAll('.message')).toHaveLength(1);
+      });
     });
 
     it('starts nothing on Not now, and opens one question for two presses', async () => {

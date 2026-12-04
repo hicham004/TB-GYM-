@@ -20,6 +20,14 @@ import {
 } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
 import {
+  answerHealthCheck,
+  healthCheckKey,
+  healthSheet,
+  houseWorkspace,
+  keepHealthCheck,
+  keptOnThisPhone,
+} from './health-check';
+import {
   expect,
   expectNoHorizontalOverflow,
   json,
@@ -628,8 +636,11 @@ async function openHouseProgram(
   options: {
     planGrants?: boolean;
     extra?: Record<string, (route: Route) => Promise<void> | void>;
+    /** This phone has not answered the health self-check (CX15); it keeps the day's date unless told. */
+    asksHealthCheck?: boolean;
   } = {},
 ) {
+  if (!options.asksHealthCheck) await keepHealthCheck(page, user.id, '2026-09-30');
   const calls: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -648,6 +659,7 @@ async function openHouseProgram(
         json(route, 200, finishedProfile({ selfDirected: true })),
       'GET /api/training/me/upcoming': (route: Route) =>
         json(route, 200, upcoming(options.planGrants ?? true)),
+      ...houseWorkspace('2026-09-30'),
       ...options.extra,
     },
   });
@@ -742,6 +754,54 @@ test.describe('a trainee’s program of TB Gym’s (notes plan N9c4)', () => {
     expect(calls.slice(0, start)).toContain('GET /api/auth/csrf');
     expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
       'POST /api/training/me/sessions/s7/start',
+    ]);
+  });
+
+  test('Start now asks the health self-check first; three No start the session and the player says the stop line (CX15)', async ({
+    page,
+  }) => {
+    const sent: unknown[] = [];
+    const calls = await openHouseProgram(page, 390, 844, {
+      asksHealthCheck: true,
+      extra: {
+        'POST /api/training/me/sessions/s7/start': (route: Route) => {
+          sent.push(route.request().postDataJSON());
+          return json(route, 200, {
+            id: 'w-s7',
+            status: 'InProgress',
+            version: 1,
+            startedAtUtc: '2026-09-30T08:00:00Z',
+            completedAtUtc: null,
+          });
+        },
+        'GET /api/training/me/today': (route: Route) => json(route, 200, startedEarly),
+      },
+    });
+
+    const startNow = page.getByRole('button', { name: START_NOW_UPPER_B });
+    await startNow.click();
+    const sheet = healthSheet(page);
+    await expect(sheet).toBeVisible();
+    expect(sent).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(startNow).toBeFocused();
+    expect(sent).toEqual([]);
+
+    await startNow.click();
+    await answerHealthCheck(page);
+    await expect(page).toHaveURL('/training/today?sessionId=s7');
+    await expect(page.getByRole('heading', { level: 1, name: 'Upper B' })).toBeVisible();
+    await expect(page.locator('[data-stop-line]')).toHaveText(
+      'Stop at once and get medical help if you feel chest pain, faintness, dizziness or unusual shortness of breath.',
+    );
+    expect(sent).toEqual([{}]);
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
+      'POST /api/training/me/sessions/s7/start',
+    ]);
+    const kept = await keptOnThisPhone(page);
+    expect(Object.entries(kept).filter(([key]) => key.includes('health'))).toEqual([
+      [healthCheckKey(user.id), '2026-09-30'],
     ]);
   });
 

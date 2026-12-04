@@ -14,7 +14,9 @@ import type {
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { button, field, fill, menuChoices, press, query, settle } from '../../../testing/dom';
+import { fakeHealthCheck } from '../../../testing/health-check';
 import { finishedProfile } from '../../../testing/intake-fixtures';
+import { AuthStore } from '../../core/auth/auth.store';
 import { ownWorkout } from '../../../testing/own-workout-day-fixtures';
 import {
   routineExerciseView,
@@ -63,8 +65,14 @@ async function render(
   url = '/',
   /** Overrides any `OwnWorkoutApi` method: a workout of one's own (notes plan N9b3). */
   own: Record<string, unknown> = {},
+  /**
+   * The health self-check (CX15): faked to go on unless told; 'real' runs the gate itself, with its sheet, in TB Gym's
+   * own space when `house` says so (a coach's space otherwise).
+   */
+  gate: { healthCheck?: ReturnType<typeof fakeHealthCheck> | 'real'; house?: boolean } = {},
 ) {
   const selectedTenantId = signal<string | null>('tenant-1');
+  const health = gate.healthCheck ?? fakeHealthCheck();
   const client = {
     getMyTrainingProgram: vi.fn(() => of(programView())),
     getMyWorkoutHistory: vi.fn(() => of(historyPage())),
@@ -89,10 +97,18 @@ async function render(
       provideRouter([]),
       { provide: ApiClient, useValue: client },
       { provide: OwnWorkoutApi, useValue: ownApi },
-      { provide: TenantStore, useValue: { selectedTenantId } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId,
+          selectedMembership: signal({ tenantId: 'tenant-1', isHouse: gate.house ?? false }),
+        },
+      },
       { provide: ClientAccessStore, useValue: access },
       { provide: ShareCardMaker, useValue: fakeShareCardMaker() },
       { provide: CsrfService, useValue: { refresh: vi.fn().mockResolvedValue(undefined) } },
+      { provide: AuthStore, useValue: { user: signal({ id: 'account-1' }) } },
+      ...(health === 'real' ? [] : [health.provider]),
     ],
   }).compileComponents();
   // A notice's link arrives in the address (`?week=2`), read when the page is created.
@@ -1538,6 +1554,140 @@ describe('TrainingProgram', () => {
       expect(host.querySelector('a[href^="/training/today?sessionId="]')).toBeNull();
       // TB Gym's programs are the dock's Programs place (CX16b), not a link here.
       expect(housePrograms(host)).toHaveLength(0);
+    });
+
+    describe('the health self-check before a session starts (CX15)', () => {
+      afterEach(() => {
+        document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+        sessionStorage.clear();
+        localStorage.clear();
+      });
+
+      it('asks after Do it now’s question and before the start; closed, nothing is sent', async () => {
+        const health = fakeHealthCheck(false);
+        const startMyWorkout = vi.fn(() => of({ id: 'w-s4' }));
+        const { host, settle } = await render(
+          { getSelfProfile: trainee(), startMyWorkout },
+          undefined,
+          undefined,
+          undefined,
+          { healthCheck: health },
+        );
+        const navigate = navigation();
+
+        host.querySelector<HTMLButtonElement>('#week-row-2 .week-row')!.click();
+        await settle();
+        host.querySelector<HTMLButtonElement>('#week-2 button.do-now')!.click();
+        await settle();
+        expect(health.fake.ask).not.toHaveBeenCalled();
+        press(dialog()!, 'Start workout');
+        await settle();
+        await settle();
+
+        expect(health.fake.ask).toHaveBeenCalledTimes(1);
+        expect(startMyWorkout).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        // Do it now works again.
+        host.querySelector<HTMLButtonElement>('#week-2 button.do-now')!.click();
+        await settle();
+        expect(dialog()).not.toBeNull();
+      });
+
+      it('asks before Start now’s start; closed, nothing is sent and the button works again', async () => {
+        const health = fakeHealthCheck(false);
+        const startMyWorkout = vi.fn(() => of({ id: 'w-s7' }));
+        const { host, settle } = await render(
+          {
+            getMyTrainingProgram: vi.fn(() => of(early())),
+            getSelfProfile: trainee(),
+            startMyWorkout,
+          },
+          undefined,
+          undefined,
+          undefined,
+          { healthCheck: health },
+        );
+        const startNow = () => host.querySelector<HTMLButtonElement>('button[data-start-early]')!;
+
+        startNow().click();
+        await settle();
+        expect(health.fake.ask).toHaveBeenCalledTimes(1);
+        expect(startMyWorkout).not.toHaveBeenCalled();
+        startNow().click();
+        await settle();
+        expect(health.fake.ask).toHaveBeenCalledTimes(2);
+      });
+
+      it('opens the questions for a trainee in TB Gym’s own space; three No start the session', async () => {
+        const startMyWorkout = vi.fn(() => of({ id: 'w-s7' }));
+        const { host, settle, textOf } = await render(
+          {
+            getMyTrainingProgram: vi.fn(() => of(early())),
+            getSelfProfile: trainee(),
+            startMyWorkout,
+          },
+          undefined,
+          undefined,
+          undefined,
+          { healthCheck: 'real', house: true },
+        );
+        const navigate = navigation();
+
+        host.querySelector<HTMLButtonElement>('button[data-start-early]')!.click();
+        await settle();
+        await settle();
+        expect(textOf(dialog()!.querySelector('.tb-modal__title'))).toBe('Before you start');
+        expect(startMyWorkout).not.toHaveBeenCalled();
+        dialog()!
+          .querySelectorAll('fieldset')
+          .forEach((group) => group.querySelector<HTMLInputElement>('input[value="no"]')!.click());
+        await settle();
+        press(dialog()!, 'Continue');
+        await settle();
+        await settle();
+
+        expect(startMyWorkout).toHaveBeenCalledExactlyOnceWith('s7');
+        expect(navigate).toHaveBeenCalledWith(['/training/today'], {
+          queryParams: { sessionId: 's7' },
+        });
+      });
+
+      it('never asks a coach’s client or a Max trainee', async () => {
+        const startMyWorkout = vi.fn(() => of({ id: 'w-s4' }));
+        const client = await render({ startMyWorkout }, undefined, undefined, undefined, {
+          healthCheck: 'real',
+        });
+        client.host.querySelector<HTMLButtonElement>('#week-row-2 .week-row')!.click();
+        await client.settle();
+        client.host.querySelector<HTMLButtonElement>('#week-2 button.do-now')!.click();
+        await client.settle();
+        press(dialog()!, 'Start workout');
+        await client.settle();
+        await client.settle();
+        expect(dialog()).toBeNull();
+        expect(startMyWorkout).toHaveBeenCalledTimes(1);
+        TestBed.resetTestingModule();
+
+        const maxStart = vi.fn(() => of({ id: 'w-s7' }));
+        const max = await render(
+          {
+            getMyTrainingProgram: vi.fn(() => of(early())),
+            getSelfProfile: vi.fn(() =>
+              of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+            ),
+            startMyWorkout: maxStart,
+          },
+          undefined,
+          undefined,
+          undefined,
+          { healthCheck: 'real', house: true },
+        );
+        max.host.querySelector<HTMLButtonElement>('button[data-start-early]')!.click();
+        await max.settle();
+        await max.settle();
+        expect(dialog()).toBeNull();
+        expect(maxStart).toHaveBeenCalledExactlyOnceWith('s7');
+      });
     });
 
     describe('workouts of their own whenever no program runs (TRN-033)', () => {
