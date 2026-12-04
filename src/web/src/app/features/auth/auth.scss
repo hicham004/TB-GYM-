@@ -27,6 +27,12 @@
   overflow-wrap: anywhere;
 }
 
+// A heading takes focus when the page's answer changes (a link's check passing on Try again, Check your email): it is
+// not a keyboard stop, so it draws no ring, as a route's heading draws none.
+.auth-title:focus {
+  outline: none;
+}
+
 .auth-title em {
   @include accent;
   -webkit-box-decoration-break: clone;

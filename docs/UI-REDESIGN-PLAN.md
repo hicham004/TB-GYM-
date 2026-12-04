@@ -1888,7 +1888,9 @@ Tokens are theme-ready from R1, so this costs little later.
   rule (CLI-019, trainee fix plan CX08b): kept under the account, past the browser only for a trainee who stays signed
   in, and wiped at sign-out. A trainee's password page offers "Keep me signed in on this phone", ticked, with "Not your
   phone? Untick this." under it; sign-in's "Keep me signed in" starts ticked, with the same line, on a phone that holds
-  the mark, and its button reads "Getting ready…" until the app is live. Not built: iPhone startup images (iOS shows its own
+  the mark, and its button reads "Getting ready…" until the app is live. At `/` such a phone, with nobody signed in, is
+  greeted once the app is live by a "Welcome back." bar floating over the window's foot ("Open Today →" to sign-in,
+  Hide), and the reset page reads its link ("Checking your link…") before it asks a password. Not built: iPhone startup images (iOS shows its own
   launch screen until the page paints; not tested without a device), push and offline use.
 
 ---

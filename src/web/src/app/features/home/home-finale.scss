@@ -39,7 +39,9 @@
 
 .finale__inner {
   @include wrap;
-  padding-block-end: 56px;
+  // The way back's bar (CX08b) floats over the window's foot: the page's end gains its room, so the last links
+  // never sit under it.
+  padding-block-end: calc(56px + var(--home-way-back-block-size, 0px));
   position: relative;
 }
 

@@ -5249,6 +5249,14 @@ Rows add their lines here: the row, the question, what was built, the other way,
   stay signed in sees the first run again in a new tab, and once more after closing the browser. The other way: local
   storage for everyone, wiped at sign-out, which keeps it past the browser on a phone that is not theirs.
   Recommendation: keep, as the row's rule says.
+- **CX08b2 · "Open Today" until CX14.** The plan's words for the bar are "Open my week", and Today is not the week
+  yet. Built: the bar reads "Welcome back." and "Open Today →"; CX14 changes the link's words when Today becomes the
+  week. The other way: "Open my week" now. Recommendation: keep.
+- **CX08b2 · where "Open Today" lands.** The row says it opens sign-in. Built: sign-in with no return address, as the
+  homepage's own Sign in, so the person lands on Today in the space they were last in (the chosen workspace outlives
+  the ended sign-in, CLI-019); for a trainee that is the house. The other way: sign-in returning to `/train`, which
+  always opens the house's Today for a house client, and `/train` itself for anyone else signing in on that phone.
+  Recommendation: keep.
 
 ## 4. Where each finding went
 

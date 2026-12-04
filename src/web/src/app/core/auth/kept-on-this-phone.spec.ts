@@ -118,6 +118,20 @@ describe('KeptOnThisPhone (trainee fix plan CX08b, the phone rule)', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it('unmarks the phone: the mark goes, and what is kept moves to session storage, so it no longer outlives the browser', () => {
+    localStorage.setItem(KEPT_SIGNED_IN, '1');
+    localStorage.setItem('tb.me:user-rana:first-run.not-now', 'closed');
+    localStorage.setItem('tb-gym.active-tenant', 'house');
+    const kept = TestBed.inject(KeptOnThisPhone);
+
+    kept.unmark();
+
+    expect(kept.marked()).toBe(false);
+    expect(storedKeys(localStorage)).toEqual(['tb-gym.active-tenant']);
+    expect(sessionStorage.getItem('tb.me:user-rana:first-run.not-now')).toBe('closed');
+    expect(kept.read(RANA, 'first-run.not-now')).toBe('closed');
+  });
+
   it('removes the first run’s old keys once, at start, and nothing else', () => {
     localStorage.setItem('tb.first-run.not-now:user-rana', 'closed');
     localStorage.setItem('tb.first-run.not-now:user-omar', 'closed');
@@ -141,6 +155,7 @@ describe('KeptOnThisPhone (trainee fix plan CX08b, the phone rule)', () => {
       kept.keep(RANA, 'first-run.not-now', 'closed');
       kept.signedIn(RANA, true);
       kept.forgetOthers(RANA);
+      kept.unmark();
       kept.wipe();
     }).not.toThrow();
     expect(kept.read(RANA, 'first-run.not-now')).toBeNull();
@@ -159,6 +174,7 @@ describe('KeptOnThisPhone (trainee fix plan CX08b, the phone rule)', () => {
     expect(() => {
       kept.keep(RANA, 'first-run.not-now', 'closed');
       kept.signedIn(RANA, true);
+      kept.unmark();
       kept.wipe();
     }).not.toThrow();
     expect(kept.read(RANA, 'first-run.not-now')).toBeNull();

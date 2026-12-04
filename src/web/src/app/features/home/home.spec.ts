@@ -1,4 +1,4 @@
-import { signal, type DestroyRef } from '@angular/core';
+import { PLATFORM_ID, signal, type DestroyRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -8,6 +8,7 @@ import { query, settle } from '../../../testing/dom';
 import { TEST_PLACEHOLDERS } from '../../../testing/placeholder-fixtures';
 import { ApiClient } from '../../core/api/api-client';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KEPT_SIGNED_IN } from '../../core/auth/kept-on-this-phone';
 import { CsrfService } from '../../core/security/csrf.service';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
@@ -81,6 +82,8 @@ function fakeMotion() {
 interface Opening {
   readonly signedIn?: boolean;
   readonly placeholders?: PlaceholderSet | null;
+  /** The build-time render, which has no browser (and so no storage). */
+  readonly server?: boolean;
 }
 
 /** The page's doubles, and the session's answer: `user` is who is signed in, nobody by default. */
@@ -106,6 +109,7 @@ function setUp(opening: Opening = {}) {
       },
       { provide: WebsiteAnalytics, useValue: analytics },
       { provide: TrainSignUpOpen, useValue: trainSignUp },
+      ...(opening.server ? [{ provide: PLATFORM_ID, useValue: 'server' }] : []),
     ],
   });
   TestBed.overrideComponent(Home, {
@@ -213,6 +217,8 @@ describe('Home', () => {
     vi.unstubAllGlobals();
     history.replaceState(null, '', '/');
     for (const tag of robots()) tag.remove();
+    localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('counts the visit once it is drawn in the browser, at the homepage’s address, until the page closes', async () => {
@@ -584,5 +590,68 @@ describe('Home', () => {
       BACK_TO_TODAY,
       BACK_TO_TODAY,
     ]);
+  });
+
+  describe('the way back (trainee fix plan CX08b, Q8)', () => {
+    const bar = (host: HTMLElement) => host.querySelector<HTMLElement>('app-home-way-back');
+
+    it('greets a phone holding the mark once the page is live, first after the skip link', async () => {
+      localStorage.setItem(KEPT_SIGNED_IN, '1');
+      const { host } = await render();
+
+      const shown = bar(host);
+      expect(shown).not.toBeNull();
+      const order = Array.from(query(host, '.home').children).map((child) =>
+        child.tagName.toLowerCase(),
+      );
+      expect(order).toEqual(['a', 'app-home-way-back', 'app-home-header', 'div']);
+      expect(query(shown!, 'section').getAttribute('aria-label')).toBe('Welcome back');
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('greets nobody without the mark', async () => {
+      const { host } = await render();
+
+      expect(bar(host)).toBeNull();
+    });
+
+    it('greets nobody signed in, even on a phone holding the mark', async () => {
+      localStorage.setItem(KEPT_SIGNED_IN, '1');
+      const { host } = await render({ signedIn: true });
+
+      expect(bar(host)).toBeNull();
+    });
+
+    it('greets nobody at /about, a visitor or someone signed in', async () => {
+      localStorage.setItem(KEPT_SIGNED_IN, '1');
+      const visitor = await renderAbout();
+      expect(bar(visitor.host)).toBeNull();
+      TestBed.resetTestingModule();
+
+      const signedIn = await renderAbout({ signedIn: true });
+      expect(bar(signedIn.host)).toBeNull();
+      expect(localStorage.getItem(KEPT_SIGNED_IN)).toBe('1');
+    });
+
+    it('draws no bar in the build-time render, which cannot see the mark', async () => {
+      localStorage.setItem(KEPT_SIGNED_IN, '1');
+      const { host } = await render({ server: true });
+
+      expect(bar(host)).toBeNull();
+    });
+
+    it('goes with Hide, taking the mark with it, and the focus moves on to the header’s first link', async () => {
+      localStorage.setItem(KEPT_SIGNED_IN, '1');
+      const { fixture, host } = await render();
+      const hide = query<HTMLButtonElement>(bar(host)!, 'button');
+      hide.focus();
+
+      hide.click();
+      await settle(fixture);
+
+      expect(bar(host)).toBeNull();
+      expect(localStorage.getItem(KEPT_SIGNED_IN)).toBeNull();
+      expect(document.activeElement).toBe(query(host, 'app-home-header a.brand'));
+    });
   });
 });

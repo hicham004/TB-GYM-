@@ -277,7 +277,8 @@ and confirming with `keepSignedIn` signs in for 30 days, unticked for the browse
 as the person's own choice, as sign-in's box; no other page offers it, so a coach's registration signs in for the
 browser session. A reset link is read without being spent (`POST /api/auth/reset-password/check`: 204, or the
 reset's own 400 alike for a spent link, a made-up code and an unknown or empty account) before a new password is
-asked.
+asked: the reset page asks it as it opens ("Checking your link…") and answers a spent or made-up link at once with
+the spent link's notice and no form, and a check that cannot reach the server offers Try again (CX08b).
 The phone rule (CX08b): a page keeps something about a person in the browser only through `KeptOnThisPhone`, under
 the account's id, in local storage while the browser holds the mark and in session storage otherwise, so an unticked
 sign-in keeps nothing past the browser (first run's "Not now" is the one such thing). It is wiped, with the mark, at
@@ -288,7 +289,11 @@ because another account signed in from another tab drops only its own account's 
 display settings hold nothing about the person and keep their own keys. The mark, `tb.kept-signed-in`, holds "1" and
 no name, id or email: it is set after a sign-in kept on this phone by someone who trains with TB Gym (the password
 page's box ticked, or sign-in's box ticked by an account with a Client membership of the house) and removed by any
-other sign-in. Sign-in's "Keep me signed in" starts ticked where the mark is, with "Not your phone? Untick this.". A
+other sign-in. At `/`, with nobody signed in and the mark there, once the app is live, a bar "Welcome back." floats
+over the window's foot with "Open Today →", which opens sign-in, and Hide, which removes the mark (what is kept moves
+to session storage, as the rule asks); it is never drawn at `/about`, for someone signed in or in the build-time
+render, and the page's end gains its room. Sign-in's "Keep me signed in" starts ticked where the mark is, with "Not
+your phone? Untick this.". A
 sign-in whose return address is `/train` or under it opens Today in the house for such an account. From the third
 wrong password on the page, the refusal says that five in a row lock the account for 15 minutes.
 Sign out everywhere and a password reset end every session of the account at once, and a password change every

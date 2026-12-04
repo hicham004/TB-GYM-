@@ -84,6 +84,22 @@ export class KeptOnThisPhone {
     }
   }
 
+  /**
+   * The person asked not to be greeted on this phone (the bar at `/`, CX08b): the mark goes, and what is kept about
+   * them moves to session storage, since local storage holds it only while the mark is there.
+   */
+  unmark(): void {
+    const local = this.local();
+    if (!local) return;
+    guarded(() => local.removeItem(KEPT_SIGNED_IN), undefined);
+    const session = this.session();
+    for (const key of keysOf(local).filter((key) => key.startsWith(PERSON))) {
+      const value = guarded(() => local.getItem(key), null);
+      if (value !== null && session) guarded(() => session.setItem(key, value), undefined);
+      guarded(() => local.removeItem(key), undefined);
+    }
+  }
+
   /** The browser is signed in to this account: whatever is kept for another account goes. */
   forgetOthers(accountId: string): void {
     const own = `${PERSON}${accountId}:`;

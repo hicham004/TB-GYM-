@@ -664,3 +664,47 @@ test.describe('sign-in, taken over in place', () => {
     await expect(page.locator('.launch')).toHaveCount(0);
   });
 });
+
+test.describe('the way back, on a phone that kept a trainee signed in (trainee fix plan CX08b)', () => {
+  // A production visitor's pre-rendered page asks nothing. This development build asks for the session, and the
+  // answer fails here: that learns nothing and so wipes nothing, as nothing is asked in production. It logs the
+  // request.
+  test.use({ allowedConsoleErrors: { patterns: [/status of 503 .*\/api\/auth\/me/] } });
+
+  test('gets the finished homepage with no bar in it, then the bar once the app is live, and the hero’s heading never moves', async ({
+    page,
+    request,
+  }) => {
+    const html = await (await request.get('/')).text();
+    expect(pageText(html)).not.toMatch(/Welcome back/);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem('tb.kept-signed-in', '1'));
+    await mockSignedOut(page, { 'GET /api/auth/me': (route) => route.fulfill({ status: 503 }) });
+    // The app's entry waits until the page the build rendered has been measured.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/main.js', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/', { waitUntil: 'commit' });
+
+    const heading = page.getByRole('heading', { level: 1, name: HEADLINE });
+    await expect(heading).toBeVisible();
+    await waitForFonts(page);
+    const before = (await heading.boundingBox())!;
+    await expect(page.getByRole('region', { name: 'Welcome back' })).toHaveCount(0);
+    release();
+
+    const bar = page.getByRole('region', { name: 'Welcome back' });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole('link', { name: 'Open Today' })).toHaveAttribute(
+      'href',
+      '/auth/sign-in',
+    );
+    const after = (await heading.boundingBox())!;
+    expect(after.x).toBeCloseTo(before.x, 0);
+    expect(after.y).toBeCloseTo(before.y, 0);
+  });
+});

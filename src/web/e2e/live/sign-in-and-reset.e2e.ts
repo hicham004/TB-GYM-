@@ -12,8 +12,9 @@ import {
 
 /**
  * Sign-in and password recovery against the real API: a wrong password is answered in plain
- * words, forgot-password answers a known and an unknown address identically (NOT-029), a bad
- * reset token fails safely and offers a new link in place of the form (AUTH-7), a locked account is
+ * words, forgot-password answers a known and an unknown address identically (NOT-029), a made-up
+ * reset link is read before any password is typed and answered with a new link in place of the form (AUTH-7,
+ * CX08b), a locked account is
  * told so even with the right password (AUTH-2), and a session ended from another device takes the
  * open app to sign-in and back (WEB-1). The last two use a new account, so no demo account is locked
  * or signed out.
@@ -130,29 +131,34 @@ test('forgot password answers the same for a known and an unknown address', asyn
   ).toBeVisible();
 });
 
-test('a bad reset token fails safely and offers a new link instead of a dead form', async ({
+test('a made-up reset link is answered before any password is typed, with a new link instead of a form', async ({
   page,
 }) => {
+  const resets: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/reset-password') resets.push(request.url());
+  });
+  // The page reads the link as it opens, without spending it (CX08a, CX08b): the antiforgery token reaches the
+  // anonymous check, and the server's answer is the reset's own.
+  const checked = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/auth/reset-password/check',
+  );
   await page.goto(
     '/auth/reset-password?userId=0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0&code=Q0ZESjhub3R2YWxpZA',
   );
-  const password = 'Live-Reset-2026!';
-  await page.getByLabel('New password', { exact: true }).fill(password);
-  const reset = page.waitForResponse((response) =>
-    response.url().includes('/api/auth/reset-password'),
-  );
-  await page.getByRole('button', { name: 'Update password' }).click();
-  expect((await reset).status()).toBe(400);
+  expect((await checked).status()).toBe(400);
   // The link's own fault, in the app's words (audit AUTH-6), and the way on in place of a form that
-  // could never succeed (AUTH-7).
+  // could never succeed (AUTH-7), before anything was typed.
   const notice = page.locator('[data-spent-link]');
   await expect(notice).toHaveText(
     'This reset link has expired or was already used. Ask for a new one.',
   );
   await expect(notice).toBeFocused();
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
-  // The spent token leaves the address bar by history replacement.
-  expect(page.url()).not.toContain('code=');
+  await expect(page.getByRole('button', { name: 'Update password' })).toHaveCount(0);
+  expect(resets).toEqual([]);
+  // The refused token leaves the address bar by history replacement.
+  await expect.poll(() => page.url()).not.toContain('code=');
   await page.getByRole('link', { name: 'Request a new reset link' }).click();
   await expect(page).toHaveURL(/\/auth\/forgot-password$/);
   await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible();

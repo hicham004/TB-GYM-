@@ -1,0 +1,78 @@
+@use 'home-shared' as *;
+
+:host {
+  display: block;
+}
+
+// Floats over the foot of the window, under the header and its Menu (40) and the skip link (60), in the homepage's
+// own colours: night ground, cream words, the lime arrow. Every colour is the page's own, so a dark phone changes
+// nothing, as it changes nothing else on the homepage.
+.way-back {
+  align-items: center;
+  background: var(--home-night);
+  border: 1px solid var(--home-hair);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgb(10 15 13 / 28%);
+  color: var(--home-cream);
+  column-gap: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  // The same gap the bar publishes with its height (`GAP` in home-way-back.ts).
+  inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px));
+  inset-inline: 12px;
+  margin-inline: auto;
+  max-inline-size: 560px;
+  padding-block: 4px;
+  padding-inline: 20px 8px;
+  position: fixed;
+  z-index: 30;
+  @include dark-focus;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: way-back-in 320ms var(--home-ease) both;
+  }
+}
+
+.way-back__hello {
+  font-size: 0.97rem;
+  font-weight: 500;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.way-back__open {
+  @include quiet;
+  color: var(--home-cream);
+
+  .quiet__mark {
+    color: var(--home-lime);
+  }
+}
+
+// A quiet word at the bar's end; every part of the button is set, so a dark phone's native button never shows.
+.way-back__hide {
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  color: var(--home-dim);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.92rem;
+  margin-inline-start: auto;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding-inline: 12px;
+
+  &:hover {
+    color: var(--home-cream);
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+}
+
+@keyframes way-back-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}

@@ -582,6 +582,183 @@ test('homepage mirrors cleanly in right-to-left layout', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();
 });
 
+// ---- The way back (trainee fix plan CX08b, Q8) ----
+
+/**
+ * The homepage on a phone holding the mark of a trainee's kept sign-in, with nobody signed in. In production the page
+ * is served pre-rendered and asks nothing; the development server asks for the session on every page, and an answer
+ * of nobody wipes the mark (CLI-019), so here the check fails, which learns nothing and wipes nothing. The mark is set
+ * once per tab, so a reload after Hide finds it gone.
+ */
+async function openMarkedHome(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('e2e.marked')) return;
+    sessionStorage.setItem('e2e.marked', '1');
+    localStorage.setItem('tb.kept-signed-in', '1');
+  });
+  await openHome(page, { 'GET /api/auth/me': (route) => route.fulfill({ status: 503 }) });
+}
+
+const wayBack = (page: Page) => page.getByRole('region', { name: 'Welcome back' });
+
+/** At the page's end, the last link of its foot stops above the bar, which floats over the window's foot. */
+async function expectFootClearOfTheBar(page: Page): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect
+    .poll(async () => {
+      const bar = (await wayBack(page).boundingBox())!;
+      const last = (await page.locator('.foot__links a').last().boundingBox())!;
+      return last.y + last.height <= bar.y;
+    })
+    .toBe(true);
+}
+
+test.describe('the way back', () => {
+  // The session check that fails on purpose logs its request.
+  test.use({ allowedConsoleErrors: { patterns: [/status of 503 .*\/api\/auth\/me/] } });
+
+  test('greets a phone that kept a trainee signed in at 390px, over the foot of the window, and the page’s end clears it', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openMarkedHome(page);
+
+    const bar = wayBack(page);
+    await expect(bar).toBeVisible();
+    await expect(bar.locator('p')).toHaveText('Welcome back.');
+    await expect(bar.getByRole('link', { name: 'Open Today' })).toHaveAttribute(
+      'href',
+      '/auth/sign-in',
+    );
+    await expect(bar.getByRole('button', { name: 'Hide' })).toBeVisible();
+    // It floats at the window's foot (the built spec checks that the hero's heading never moves when it arrives).
+    const box = (await bar.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(844 - 12);
+    expect(box.x).toBeGreaterThanOrEqual(12);
+    expect(box.x + box.width).toBeLessThanOrEqual(390 - 12);
+    // It takes no focus by itself.
+    expect(await bar.evaluate((region) => region.contains(document.activeElement))).toBe(false);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('way-back-390.png') });
+    const accessibility = await new AxeBuilder({ page }).analyze();
+    expect(accessibility.violations).toEqual([]);
+
+    await expectFootClearOfTheBar(page);
+    await page.screenshot({ path: testInfo.outputPath('way-back-390-foot.png') });
+  });
+
+  test('fits a 360px phone at 200% text, its parts apart, and the page’s end still clears it', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openMarkedHome(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+    const bar = wayBack(page);
+    await expect(bar).toBeVisible();
+    const parts = [
+      bar.locator('p'),
+      bar.getByRole('link', { name: 'Open Today' }),
+      bar.getByRole('button', { name: 'Hide' }),
+    ];
+    const boxes = await Promise.all(parts.map(async (part) => (await part.boundingBox())!));
+    for (const [index, one] of boxes.entries()) {
+      expect(one.x).toBeGreaterThanOrEqual(0);
+      expect(one.x + one.width).toBeLessThanOrEqual(360);
+      for (const other of boxes.slice(index + 1)) {
+        const apart =
+          one.x + one.width <= other.x ||
+          other.x + other.width <= one.x ||
+          one.y + one.height <= other.y ||
+          other.y + other.height <= one.y;
+        expect(apart).toBe(true);
+      }
+    }
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('way-back-360-200.png') });
+    await expectFootClearOfTheBar(page);
+    await page.screenshot({ path: testInfo.outputPath('way-back-360-200-foot.png') });
+  });
+
+  test('keeps the homepage’s own night colours on a dark phone', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await openMarkedHome(page);
+
+    const bar = wayBack(page);
+    await expect(bar).toHaveCSS('background-color', 'rgb(10, 15, 13)');
+    await expect(bar.getByRole('button', { name: 'Hide' })).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
+    await page.screenshot({ path: testInfo.outputPath('way-back-390-dark.png') });
+    const accessibility = await new AxeBuilder({ page }).analyze();
+    expect(accessibility.violations).toEqual([]);
+  });
+
+  test('comes first after the skip link by keyboard, and Hide removes the mark, the bar and its room', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openMarkedHome(page);
+    await expect(wayBack(page)).toBeVisible();
+
+    // From the skip link, the page's first stop, the bar comes next, before the header.
+    await page.locator('.skip-link').focus();
+    await page.keyboard.press('Tab');
+    await expect(wayBack(page).getByRole('link', { name: 'Open Today' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(wayBack(page).getByRole('button', { name: 'Hide' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(wayBack(page)).toHaveCount(0);
+    await expect(page.locator('a.brand')).toBeFocused();
+    expect(await page.evaluate(() => localStorage.getItem('tb.kept-signed-in'))).toBeNull();
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue('--home-way-back-block-size'),
+      ),
+    ).toBe('');
+
+    await page.reload();
+    await expect(page.locator('#week')).toHaveAttribute('data-motion', /running|off/);
+    await expect(wayBack(page)).toHaveCount(0);
+  });
+
+  test('Open Today opens sign-in, its box ticked from the same mark', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openMarkedHome(page);
+
+    await wayBack(page).getByRole('link', { name: 'Open Today' }).click();
+
+    await expect(page).toHaveURL(/\/auth\/sign-in$/);
+    await expect(page.getByRole('checkbox', { name: /Keep me signed in/ })).toBeChecked();
+    await expect(page.getByText('Not your phone? Untick this.')).toBeVisible();
+  });
+
+  test('greets nobody once the session check says nobody is signed in: that wipes the mark', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem('tb.kept-signed-in', '1'));
+    await openHome(page);
+
+    await expect(wayBack(page)).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('tb.kept-signed-in'))).toBeNull();
+  });
+
+  test('greets nobody without the mark', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openHome(page, { 'GET /api/auth/me': (route) => route.fulfill({ status: 503 }) });
+
+    await expect(wayBack(page)).toHaveCount(0);
+  });
+});
+
 // ---- Talk to us for gyms (UI plan R6.2g) ----
 
 for (const width of [1440, 390]) {

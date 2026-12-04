@@ -7,12 +7,14 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { preloadHomeFaces } from './home-faces';
 import { HomeFinale } from './home-finale';
@@ -22,6 +24,7 @@ import { HomeMotion } from './home-motion';
 import { HOME_PLACEHOLDERS } from './home-placeholder';
 import { HomeRows } from './home-rows';
 import { HomeTalk } from './home-talk';
+import { HomeWayBack } from './home-way-back';
 import { HomeWeek } from './home-week';
 import { HomeWho } from './home-who';
 
@@ -41,7 +44,7 @@ import { HomeWho } from './home-who';
  */
 @Component({
   selector: 'app-home',
-  imports: [HomeHeader, HomeHero, HomeWeek, HomeRows, HomeWho, HomeTalk, HomeFinale],
+  imports: [HomeHeader, HomeHero, HomeWeek, HomeRows, HomeWho, HomeTalk, HomeFinale, HomeWayBack],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   providers: [HomeMotion],
@@ -59,6 +62,8 @@ export class Home {
   private readonly rows = viewChild.required(HomeRows);
   private readonly who = viewChild.required(HomeWho);
   private readonly auth = inject(AuthStore);
+  private readonly kept = inject(KeptOnThisPhone);
+  private readonly injector = inject(Injector);
 
   /**
    * The page's own address: the homepage's, or `/about` inside the app. Every link within the page
@@ -87,6 +92,13 @@ export class Home {
    */
   protected readonly live = signal(false);
 
+  /**
+   * The way back (trainee fix plan CX08b, Q8): this phone holds the mark of a sign-in kept by someone who trains with
+   * TB Gym, and nobody is signed in, so the bar greets them. Read once the app is live, at the homepage's own address
+   * alone: the build cannot see the mark, and a pre-rendered page that finds it learns that the kept sign-in ran out.
+   */
+  protected readonly wayBack = signal(false);
+
   constructor() {
     preloadHomeFaces();
     this.destroyRef.onDestroy(() => this.motion.stop());
@@ -103,6 +115,7 @@ export class Home {
     }
     afterNextRender(() => {
       this.live.set(true);
+      this.wayBack.set(this.page === '/' && this.kept.marked());
       // One count per opening (notes plan N1), at the homepage's own address alone, so another
       // address for this page counts nothing; publicHomeGuard lets only a visitor in. A section link
       // reuses this page, so a fragment counts nothing more.
@@ -114,6 +127,17 @@ export class Home {
         page: this.host,
       });
     });
+  }
+
+  /** Hide went with the bar: the focus it held moves on to what follows the bar, the header's first link. */
+  protected hideWayBack(focused: boolean): void {
+    this.wayBack.set(false);
+    if (!focused) return;
+    afterNextRender(
+      () =>
+        this.header().host.querySelector<HTMLElement>('a[href]')?.focus({ preventScroll: true }),
+      { injector: this.injector },
+    );
   }
 
   // The header takes the tone of the section under its bottom edge: clear while the hero still

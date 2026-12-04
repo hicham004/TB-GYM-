@@ -6,6 +6,12 @@ import type { AbstractControl, ValidationErrors } from '@angular/forms';
  * and restates the rule, because a field's error replaces its help text (docs/FRONTEND-DESIGN-SYSTEM.md).
  * They describe only what the browser can check; the server's own answers are shown as it words them.
  */
+/**
+ * A real action link's `userId` is a GUID. Anything else cannot be read by the server (400 `request_invalid`, never a
+ * spent link), so a link page asks nothing and answers it as a spent link.
+ */
+export const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function requiredReason(control: AbstractControl, message: string): string[] {
   return control.hasError('required') ? [message] : [];
 }

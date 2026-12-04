@@ -1,5 +1,8 @@
 <div class="home tb-theme" [class.home--live]="live()">
   <a class="skip-link" [attr.href]="skipTo" i18n>Skip to content</a>
+  @if (wayBack() && !signedIn()) {
+    <app-home-way-back (hid)="hideWayBack($event)" />
+  }
   <app-home-header
     [under]="headerTone()"
     [current]="section()"

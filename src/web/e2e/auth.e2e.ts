@@ -50,6 +50,11 @@ async function signedOutWith(page: Page, method: string, path: string, status: n
   );
 }
 
+/** The reset page reads its link before it asks a password (CX08b): this one checks out, so the form follows. */
+async function resetLinkChecksOut(page: Page): Promise<void> {
+  await page.route('**/api/auth/reset-password/check', (route) => route.fulfill({ status: 204 }));
+}
+
 async function ready(page: Page): Promise<void> {
   await expect(page.locator('h1')).toBeVisible();
   await waitForFonts(page);
@@ -124,7 +129,10 @@ const SCREENS: {
         code: 'invalid_or_expired_token',
         message: 'This reset link has expired or was already used. Ask for a new one.',
       });
-      await page.goto('/auth/reset-password?userId=user-1&code=reset-code');
+      await resetLinkChecksOut(page);
+      await page.goto(`/auth/reset-password?userId=${ACCOUNT_ID}&code=reset-code`);
+      // The link is read first (CX08b): the form, not "Checking your link…", is the page to check.
+      await expect(page.getByRole('button', { name: 'Update password' })).toBeVisible();
     },
     fail: async (page) => {
       // One box (CX07b): the reveal shows what was typed, so nothing asks for it twice.
@@ -633,6 +641,66 @@ test.describe('the email steps and one password box (CX07b)', () => {
     await page.screenshot({ path: test.info().outputPath('forgot-answer-390.png') });
   });
 
+  test('the reset page reads its link before asking a password, and answers a spent one at once (CX08b)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockSignedOut(page);
+    const resets: string[] = [];
+    const checks: string[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path === '/api/auth/reset-password') resets.push(path);
+      if (path === '/api/auth/reset-password/check') checks.push(path);
+    });
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/auth/reset-password/check', async (route) => {
+      await answered;
+      await json(route, 400, {
+        code: 'invalid_or_expired_token',
+        message: 'This reset link has expired or was already used. Ask for a new one.',
+      });
+    });
+
+    await page.goto(`/auth/reset-password?userId=${ACCOUNT_ID}&code=reset-code`);
+    await ready(page);
+    await expect(page.locator('.auth-muted[role="status"]')).toHaveText('Checking your link…');
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    answer();
+
+    const notice = page.locator('[data-spent-link]');
+    await expect(notice).toHaveText(
+      'This reset link has expired or was already used. Ask for a new one.',
+    );
+    await expect(notice).toBeFocused();
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Update password' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Request a new reset link' })).toHaveAttribute(
+      'href',
+      '/auth/forgot-password',
+    );
+    await expect(page.getByRole('link', { name: 'Return to sign in' })).toHaveAttribute(
+      'href',
+      '/auth/sign-in',
+    );
+    await expect.poll(() => new URL(page.url()).searchParams.get('code')).toBeNull();
+    expect(checks).toHaveLength(1);
+    expect(resets).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await expectAccessible(page);
+    await page.screenshot({ path: test.info().outputPath('reset-spent-early-390.png') });
+
+    // An id that is no account's cannot be read by the server: the page asks nothing and answers it as spent.
+    await page.goto('/auth/reset-password?userId=user-1&code=reset-code');
+    await ready(page);
+    await expect(notice).toHaveText(
+      'This reset link has expired or was already used. Ask for a new one.',
+    );
+    expect(checks).toHaveLength(1);
+    expect(resets).toEqual([]);
+  });
+
   test('the reset page keeps a refused password in its one box until it changes', async ({
     page,
   }) => {
@@ -643,7 +711,8 @@ test.describe('the email steps and one password box (CX07b)', () => {
       status: 400,
       errors: { identity: [words] },
     });
-    await page.goto('/auth/reset-password?userId=user-1&code=reset-code');
+    await resetLinkChecksOut(page);
+    await page.goto(`/auth/reset-password?userId=${ACCOUNT_ID}&code=reset-code`);
     await ready(page);
     await expect(page.locator('input[type="password"]')).toHaveCount(1);
     await expect(page.getByLabel('Confirm new password')).toHaveCount(0);

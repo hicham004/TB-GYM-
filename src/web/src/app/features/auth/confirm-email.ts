@@ -29,15 +29,10 @@ import { PasswordReveal } from '../../ui/password-reveal';
 import { LegalAcceptance } from '../legal/legal-acceptance';
 import { LEGAL_ACCEPTANCE_REQUIRED, LegalChoices, toLegalToAccept } from '../legal/legal.models';
 import { AuthFrame } from './auth-frame';
-import { newPasswordReasons, passwordRefusals } from './auth-reasons';
+import { ACCOUNT_ID, newPasswordReasons, passwordRefusals } from './auth-reasons';
 import { ConfirmEmailApi } from './confirm-email-api';
 import { ConfirmationLinkResend } from './confirmation-link-resend';
 
-/**
- * A real link's `userId` is a GUID. Anything else cannot be read by the server (400 `request_invalid`, never a spent
- * link), so the page asks nothing and offers the email page instead.
- */
-const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SPENT_LINK = 'invalid_or_expired_token';
 /** A link the server refused, or one it could never read: in the page's words, not as an error (CX07b). */
 const USED_OR_OLD = $localize`This link was already used, or it’s more than a day old.`;
