@@ -8,7 +8,10 @@
   <header class="player-top">
     <a [routerLink]="closeTarget().link" class="round" [attr.aria-label]="closeTarget().label">×</a>
     <div>
-      @if (isOwn(activeWorkout())) {
+      <!-- A coach's workout names its program and week over its session's name (CX11b2). -->
+      @if (coachEyebrow(); as program) {
+        <p class="eyebrow coach-eyebrow" dir="auto">{{ program }}</p>
+      } @else if (isOwn(activeWorkout())) {
         <p class="eyebrow" i18n>YOUR OWN WORKOUT</p>
       } @else {
         <p class="eyebrow" i18n>YOUR WORKOUT</p>
@@ -327,6 +330,15 @@
                         @if (exercise.wasSubstituted) {
                           <p dir="auto" i18n>Prescribed: {{ exercise.prescribedExerciseName }}</p>
                         }
+                        <!-- A coach's workout's exercise, as its guide counts it (CX11b2). -->
+                        @if (guideLines(workout, exercise); as guide) {
+                          @if (guide.sets) {
+                            <p class="guide-sets">{{ guide.sets }}</p>
+                          }
+                          @if (guide.couldLift) {
+                            <p class="guide-could-lift">{{ guide.couldLift }}</p>
+                          }
+                        }
                       </div>
                     </header>
                     <!-- Its demo plays like a GIF under its name (notes plan N9b4): muted, looping, small,
@@ -574,8 +586,15 @@
                               Log set
                             </button>
                           }
-                          <!-- Nothing is prescribed in a workout of one's own, so it has no target. -->
-                          @if (!own) {
+                          <!-- Nothing is prescribed in a workout of one's own, so it has no target; a coach's
+                             workout's set reads its guide where a program's reads its target (CX11b2). -->
+                          @if (own) {
+                            @if (guideLine(workout, exercise, set); as guide) {
+                              <p class="prescription guide-line">
+                                <span i18n>Guide:</span> {{ guide }}
+                              </p>
+                            }
+                          } @else {
                             <p class="prescription">
                               <span i18n>Target:</span> {{ prescribedReps(set) }}
                               <span i18n>reps</span>

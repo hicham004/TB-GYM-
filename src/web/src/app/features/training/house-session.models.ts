@@ -1,4 +1,4 @@
-import { formatDate, formatNumber } from '@angular/common';
+import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import type {
   CoachWorkoutKind,
@@ -6,13 +6,17 @@ import type {
   HouseSessionView,
   PreviousExercisePerformanceView,
   SessionGuideExerciseView,
-  TrainingLoadUnit,
   WorkoutExecutionStatus,
 } from '../../core/api/generated';
 import { houseTierName } from '../../core/i18n/house-tier-names';
-import { programDay, repsText } from './house-programs.models';
+import { programDay } from './house-programs.models';
 import { startRefusalWords } from './own-workout.models';
-import { unitLabel } from './training-program.models';
+import {
+  couldLiftWords,
+  guideSetsCount,
+  guideWeightWords,
+  restWords,
+} from './session-guide.models';
 
 /**
  * A session of TB Gym's program read before it starts (TRN-038, trainee fix plan CX11b1, on CX11a3's read; the
@@ -87,60 +91,19 @@ export interface HouseSession {
 const nullableNumber = (value: null | number | string | undefined): number | null =>
   value === null || value === undefined || value === '' ? null : Number(value);
 
-/** "rest 1:30", "rest 0:45". */
-export function restWords(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  const clock = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-  return $localize`rest ${clock}:clock:`;
-}
-
-/** A weight in its unit: "20 kg", "22.5 lb". */
-function weightWords(weight: number, unit: TrainingLoadUnit | null, locale: string): string {
-  const amount = formatNumber(weight, locale, '1.0-2');
-  return unit ? `${amount} ${unitLabel(unit)}` : amount;
-}
-
 /**
  * A move's sets as its guide writes them: "2 × 8–10" ("3 sets" with no reps), then "+ 1 warm-up set", then
- * "rest 1:30" and a typed weight where every working set gives the same.
+ * "rest 1:30" and a typed weight where every working set gives the same (the words are `session-guide.models`').
  */
 export function setsLine(guide: SessionGuideExerciseView, locale: string): string {
-  const working = Number(guide.workingSetCount);
-  const warmUps = Number(guide.warmUpSetCount);
-  const reps = repsText(
-    nullableNumber(guide.repetitionsLow),
-    nullableNumber(guide.repetitionsHigh),
-  );
   const parts: string[] = [];
-  if (working > 0) {
-    let line =
-      reps !== null
-        ? `${working} × ${reps}`
-        : working === 1
-          ? $localize`1 set`
-          : $localize`${working}:sets: sets`;
-    if (warmUps > 0) {
-      line +=
-        warmUps === 1
-          ? $localize` + 1 warm-up set`
-          : $localize` + ${warmUps}:warmUps: warm-up sets`;
-    }
-    parts.push(line);
-  } else if (warmUps > 0) {
-    parts.push(
-      warmUps === 1 ? $localize`1 warm-up set` : $localize`${warmUps}:warmUps: warm-up sets`,
-    );
-  }
+  const count = guideSetsCount(guide);
+  if (count !== null) parts.push(count);
   const rest = nullableNumber(guide.restSeconds);
   if (rest !== null) parts.push(restWords(rest));
   const weight = nullableNumber(guide.weight);
-  if (weight !== null) parts.push(weightWords(weight, guide.weightUnit ?? null, locale));
+  if (weight !== null) parts.push(guideWeightWords(weight, guide.weightUnit ?? null, locale));
   return parts.join(' · ');
-}
-
-/** "Pick a weight you could lift about 12 times." */
-export function couldLiftWords(times: number): string {
-  return $localize`Pick a weight you could lift about ${times}:times: times.`;
 }
 
 /** Last time, as the player's exercise line says it: "Last time · 26 Nov", then "60 kg × 8". */
@@ -151,7 +114,7 @@ export function lastTimeOf(
   if (!previous) return null;
   const load = nullableNumber(previous.bestLoad);
   const reps = nullableNumber(previous.repetitions);
-  const weight = load === null ? '—' : weightWords(load, previous.unit, locale);
+  const weight = load === null ? '—' : guideWeightWords(load, previous.unit, locale);
   return {
     day: $localize`Last time · ${formatDate(`${previous.date}T12:00:00`, 'd MMM', locale)}:day:`,
     line: `${weight} × ${reps ?? '—'}`,

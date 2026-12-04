@@ -23,6 +23,7 @@ import { UiToast } from '../../ui/toast';
 import { button, field, fill, menuChoices, press, query, settle } from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
+  coachWorkoutView,
   loggedOwnSetView,
   ownExerciseView,
   ownSetView,
@@ -408,6 +409,39 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
       });
       expect(api.getMyUpcomingTraining).toHaveBeenCalledTimes(1);
       expect(host.querySelector('[data-start-from]')).not.toBeNull();
+    });
+  });
+
+  describe('a coach’s workout (the trainee fix plan’s CX11b2, TRN-038)', () => {
+    it('names its program in the kicker and keeps its session’s name, its actions still one’s own', async () => {
+      const { host } = await render({
+        get: () =>
+          of(
+            ownDetail({
+              own: coachWorkoutView({
+                status: 'Completed',
+                completedAtUtc: '2026-11-13T07:15:00Z',
+                version: 7,
+                exercises: [
+                  ownExerciseView({
+                    performanceId: 'coach-goblet',
+                    sets: [loggedOwnSetView({ performanceId: 'coach-goblet-set-1' })],
+                  }),
+                ],
+              }),
+              programName: 'Full Body Starter',
+            }),
+          ),
+      });
+
+      const kicker = query<HTMLElement>(host, '.kicker');
+      expect(textOf(kicker)).toBe('Full Body Starter');
+      expect(kicker.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
+      expect(host.textContent).not.toContain('Your own workout');
+      expect(textOf(query(host, 'h1'))).toBe('Day A');
+      // Removed, corrected and saved as a routine as any workout of one's own (T9c, T10b).
+      expect(workoutMore(host)).not.toBeNull();
+      expect(host.querySelector('.target')).toBeNull();
     });
   });
 

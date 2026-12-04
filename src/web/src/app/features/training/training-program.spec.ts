@@ -1111,6 +1111,31 @@ describe('TrainingProgram', () => {
       expect(own.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
     });
 
+    it('names a coach’s workout’s program as a program’s workout does, and its session’s name as it is (CX11b2)', async () => {
+      const { host, textOf, spoken } = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: trainee(),
+        getMyWorkoutHistory: vi.fn(() =>
+          of(
+            historyPage([
+              ownItem({
+                workoutExecutionId: 'own-coach-1',
+                name: 'Day A',
+                programName: 'Full Body Starter',
+              }),
+            ]),
+          ),
+        ),
+      });
+
+      const meta = host.querySelector('.history-meta')!;
+      expect(spoken(meta)).toBe('12 of 12 sets, 4,250 kg lifted, 52 min, Full Body Starter');
+      expect(meta.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
+      expect(textOf(host.querySelector('.history-top strong'))).toBe('Day A');
+      // Its actions stay a workout of one's own's: started again from history.
+      expect(host.querySelector('[data-start-from]')).not.toBeNull();
+    });
+
     it('reads "Your workout" for one of their own nobody named, and every other name as it is (trainee fix plan CX03b2)', async () => {
       const { host, textOf } = await render({
         getMyTrainingProgram: noProgram(),

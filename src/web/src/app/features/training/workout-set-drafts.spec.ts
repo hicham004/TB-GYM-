@@ -11,6 +11,7 @@ import type {
   WorkoutSetSaveView,
 } from '../../core/api/generated';
 import {
+  coachWorkoutView,
   loggedOwnSetView,
   ownExerciseView,
   ownSetView,
@@ -951,6 +952,141 @@ describe('workout set drafts', () => {
           far(after(ownSetView({ actualLoad: 800, actualLoadUnit: 'Kilogram' })), 800),
         ).toEqual({ load: 800, heaviest: 80, unit: 'Kilogram' });
       });
+    });
+  });
+
+  describe('a guided set of a coach’s workout (PrescriptionThenLastTime v4, trainee fix plan CX11b2)', () => {
+    const coachDay = (view = coachWorkoutView()): ClientTrainingDayResult => ({
+      isAllowed: true,
+      accessReason: 'Granted',
+      localDate: '2026-11-13',
+      workouts: [ownWorkoutAsPlayed(view)],
+    });
+    /** Day A with Goblet squat's sets as given: the guide holds three, a warm-up of 10 and two of 10–12. */
+    const withGobletSets = (sets: OwnWorkoutSetView[]) => {
+      const view = coachWorkoutView();
+      return coachDay({ ...view, exercises: [{ ...view.exercises[0], sets }, view.exercises[1]] });
+    };
+
+    it('starts its reps at the guide’s lowest, and never takes the guide’s typed weight or unit', () => {
+      const day = coachDay();
+      const drafts = reconcileWorkoutSetDrafts(day, {});
+
+      // Nothing done before: the guide's reps, no weight and no unit.
+      expect(drafts['coach-goblet-set-1']).toMatchObject({
+        actualRepetitions: 10,
+        actualLoad: null,
+        actualLoadUnit: null,
+        dirty: false,
+      });
+      expect(drafts['coach-goblet-set-2']).toMatchObject({
+        actualRepetitions: 10,
+        actualLoad: null,
+        actualLoadUnit: null,
+        dirty: false,
+      });
+      // Dumbbell row's guide types 12 kg: it is read as words, never the box's weight or the workout's unit.
+      expect(drafts['coach-row-set-1']).toMatchObject({
+        actualRepetitions: 8,
+        actualLoad: null,
+        actualLoadUnit: null,
+      });
+      expect(startingWorkoutUnit(day.workouts[0], drafts)).toBeNull();
+    });
+
+    it('starts its weight from last time in the workout’s unit, the reps still the guide’s', () => {
+      const view = coachWorkoutView();
+      const day = coachDay({
+        ...view,
+        exercises: [
+          {
+            ...view.exercises[0],
+            previousPerformance: lastTime([
+              { position: 2, repetitions: 12, load: 20, loadUnit: 'Kilogram', rpe: null },
+            ]),
+          },
+          view.exercises[1],
+        ],
+      });
+      const drafts = reconcileWorkoutSetDrafts(day, {});
+
+      expect(drafts['coach-goblet-set-2']).toMatchObject({
+        actualRepetitions: 10,
+        actualLoad: 20,
+        actualLoadUnit: 'Kilogram',
+      });
+      // In pounds, last time's kilograms bring no weight; the guide's reps stay.
+      expect(withWorkoutUnit(drafts, day.workouts[0], 'Pound')['coach-goblet-set-2']).toMatchObject(
+        { actualRepetitions: 10, actualLoad: null, actualLoadUnit: 'Pound', dirty: false },
+      );
+    });
+
+    it('takes the set above’s weight, says "Same as set 1" only while the boxes hold its numbers, and a set beyond the guide starts as T5a’s', () => {
+      const sets = (firstReps: number) => [
+        loggedOwnSetView({
+          performanceId: 'coach-goblet-set-1',
+          position: 1,
+          actualRepetitions: firstReps,
+          actualLoad: 16,
+        }),
+        ownSetView({ performanceId: 'coach-goblet-set-2', position: 2 }),
+        ownSetView({ performanceId: 'coach-goblet-set-3', position: 3 }),
+        // A fourth set added in the player: beyond the guide.
+        ownSetView({ performanceId: 'coach-goblet-set-4', position: 4 }),
+      ];
+      const same = withGobletSets(sets(10));
+      const sameDrafts = reconcileWorkoutSetDrafts(same, {});
+      const workout = same.workouts[0];
+      const goblet = workout.exercises[0];
+
+      expect(sameDrafts['coach-goblet-set-2']).toMatchObject({
+        actualRepetitions: 10,
+        actualLoad: 16,
+        actualLoadUnit: 'Kilogram',
+      });
+      expect(
+        copiedSetNumber(workout, goblet, goblet.sets[1], sameDrafts['coach-goblet-set-2']),
+      ).toBe(1);
+
+      const more = withGobletSets(sets(12));
+      const moreDrafts = reconcileWorkoutSetDrafts(more, {});
+      const moreGoblet = more.workouts[0].exercises[0];
+      // The guide's 10 against set 1's 12: the boxes hold other numbers, so they say so no more.
+      expect(moreDrafts['coach-goblet-set-3']).toMatchObject({
+        actualRepetitions: 10,
+        actualLoad: 16,
+      });
+      expect(
+        copiedSetNumber(
+          more.workouts[0],
+          moreGoblet,
+          moreGoblet.sets[2],
+          moreDrafts['coach-goblet-set-3'],
+        ),
+      ).toBeNull();
+      // Beyond the guide a set starts from the set logged above it, reps and weight.
+      expect(moreDrafts['coach-goblet-set-4']).toMatchObject({
+        actualRepetitions: 12,
+        actualLoad: 16,
+        actualLoadUnit: 'Kilogram',
+      });
+    });
+
+    it('keeps typed reps over the guide: its starting reps are never counted as typed', () => {
+      const day = coachDay();
+      const typed = updateWorkoutSetDraft(
+        reconcileWorkoutSetDrafts(day, {}),
+        'coach-goblet-set-2',
+        {
+          actualRepetitions: 12,
+        },
+      );
+
+      expect(reconcileWorkoutSetDrafts(day, typed)['coach-goblet-set-2']).toMatchObject({
+        actualRepetitions: 12,
+        dirty: true,
+      });
+      expect(reconcileWorkoutSetDrafts(day, {})['coach-goblet-set-3'].dirty).toBe(false);
     });
   });
 });

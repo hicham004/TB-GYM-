@@ -18,6 +18,7 @@ import type {
 import { openAskOf, type HouseOffer, type HousePlans } from '../account/house-plans.models';
 import { duration, price } from '../commercial/products.models';
 import { ownTrainingClosedWords } from './own-workout.models';
+import { repsText } from './session-guide.models';
 import { addDays, unitLabel } from './training-program.models';
 
 /**
@@ -415,14 +416,8 @@ export function sessionLine(session: HouseSampleSession): string {
   return $localize`Day ${session.dayOffset + 1}:day: · ${session.name}:session:`;
 }
 
-/** A set's reps: "5", "8–12", or null when the program asks for none. */
-export function repsText(minimum: number | null, maximum: number | null): string | null {
-  if (minimum === null && maximum === null) return null;
-  if (minimum === null || maximum === null || minimum === maximum) {
-    return String(minimum ?? maximum);
-  }
-  return `${minimum}–${maximum}`;
-}
+/** A set's reps: "5", "8–12", or null when the program asks for none (the guide's words share it, CX11b2). */
+export { repsText };
 
 /** "3 × 5", "2 × 8–12", or "3 sets" when the program asks for no reps. */
 export function setsText(exercise: HouseSampleExercise): string {

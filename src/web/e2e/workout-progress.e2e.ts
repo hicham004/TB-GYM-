@@ -12,6 +12,8 @@ import type {
 } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
+  coachSourceView,
+  gobletGuideView,
   keptOwnExercise,
   ownExercisesList,
   routinesView,
@@ -2640,6 +2642,129 @@ test.describe('A workout of one’s own (N9b3)', () => {
 
   // Trainee fix plan T5a, the player's basics (items 1 to 7): what a trainee meets first in a workout
   // of their own. The account chose kg, so nothing asks for a unit.
+  test.describe('a coach’s workout (the trainee fix plan’s CX11b2, TRN-038)', () => {
+    /**
+     * Day A of Full Body Starter, started from its session: Goblet squat's warm-up of 10 (rest 1:00) and two sets of
+     * 10–12 leaving about 2 (rest 1:30), its guide read live with the workout; nothing prescribed, no last time.
+     */
+    const coachWorkout = (): OwnWorkoutView => ({
+      ...ownWorkout(
+        [
+          {
+            ...ownExercise(POOL[0], 1, [
+              ownSet('goblet', 1),
+              ownSet('goblet', 2),
+              ownSet('goblet', 3),
+            ]),
+            guide: gobletGuideView(),
+          },
+        ],
+        3,
+      ),
+      name: 'Day A',
+      source: coachSourceView(),
+    });
+    const routinesOn = {
+      'GET /api/training/me/routines': (route: Route) => json(route, 200, routinesView([])),
+    };
+    /** Each pair of the boxes `selector` finds that cross one another by more than a pixel. */
+    const crossing = (page: Page, selector: string) =>
+      page.evaluate((selector) => {
+        const boxes = [...document.querySelectorAll<HTMLElement>(selector)].map((element) => ({
+          name: `${element.className} "${element.textContent?.trim().slice(0, 30)}"`,
+          box: element.getBoundingClientRect(),
+        }));
+        const crossed: string[] = [];
+        boxes.forEach((a, index) =>
+          boxes.slice(index + 1).forEach((b) => {
+            const wide = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+            const tall = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+            if (wide > 1 && tall > 1) crossed.push(`${a.name} × ${b.name}`);
+          }),
+        );
+        return crossed;
+      }, selector);
+
+    test('at 390px it names its program and week, reads its guide, rests on it and finishes with no name box', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const server = ownServer(coachWorkout());
+      await traineeSession(page, { ...server.handlers, ...routinesOn });
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+
+      await expect(page.locator('.player-top .eyebrow')).toHaveText('Full Body Starter · Week 1');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Day A');
+      await expect(page.locator('.guide-sets')).toHaveText('2 × 10–12 + 1 warm-up set');
+      await expect(page.locator('.guide-could-lift')).toHaveText(
+        'Pick a weight you could lift about 14 times.',
+      );
+      await expect(page.locator('.exercise-about .coach-note')).toHaveText('Sit back, chest up.');
+      await expect(page.locator('.guide-line')).toHaveText([
+        'Guide: warm-up · 10 reps · rest 1:00',
+        'Guide: 10–12 reps · about 2 reps left · rest 1:30',
+        'Guide: 10–12 reps · about 2 reps left · rest 1:30',
+      ]);
+      await expect(page.getByText('Target:')).toHaveCount(0);
+      // The reps start at the guide's lowest; nothing done before, so no weight (TRN-029 v4).
+      const sets = page.locator('.set-card');
+      await expect(sets.nth(1).getByRole('spinbutton', { name: 'Actual repetitions' })).toHaveValue(
+        '10',
+      );
+      await expect(sets.nth(1).getByRole('spinbutton', { name: 'Actual weight' })).toHaveValue('');
+      await waitForFonts(page);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath('cx11b2-guide-390.png'),
+        fullPage: true,
+      });
+
+      // ✓ on the warm-up: its guide's rest runs, a minute.
+      await sets.nth(0).getByRole('button', { name: 'Log set' }).click();
+      await expect(page.locator('[role="timer"]')).toContainText(/0:5\d|1:00/);
+      expect(setPuts(server)).toEqual([`PUT ${OWN_ROUTE}/sets/set-goblet-1`]);
+      await accessible(page);
+      await page.screenshot({ path: test.info().outputPath('cx11b2-rest-390.png') });
+
+      // Finish asks no name: the workout keeps its session's. The guide's reps were never typed, so nothing waits.
+      await page.getByRole('button', { name: 'Finish workout' }).click();
+      const question = page.getByRole('dialog', { name: 'Finish workout?' });
+      await expect(question).toBeVisible();
+      await expect(question.getByRole('textbox')).toHaveCount(0);
+      await question.getByRole('button', { name: 'Confirm finish' }).click();
+      await expect(page.locator('.finish-summary')).toBeVisible();
+      expect(server.writes.at(-1)).toEqual({
+        route: `POST ${OWN_ROUTE}/complete`,
+        body: { version: 4 },
+      });
+    });
+
+    test('at 360px with 200% text its eyebrow, guide and set lines wrap inside the screen, none over another', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 780 });
+      const server = ownServer(coachWorkout());
+      await traineeSession(page, server.handlers);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.locator('.guide-sets')).toBeVisible();
+      await waitForFonts(page);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+      await expect(page.locator('.guide-line')).toHaveCount(3);
+      const guide =
+        '.player-top .eyebrow, .player-top h1, .exercise-heading h2, .guide-sets, .guide-could-lift, .exercise-about .coach-note';
+      expect.soft(await pastTheEdge(page, `${guide}, .guide-line`)).toEqual([]);
+      expect.soft(await crossing(page, guide)).toEqual([]);
+      await page.screenshot({
+        path: test.info().outputPath('cx11b2-guide-360-200.png'),
+        fullPage: true,
+      });
+      await accessible(page);
+    });
+  });
+
   test.describe('the player’s basics (T5a)', () => {
     const kg = { weightUnitChosen: true };
     const load = (scope: Page | Locator) =>

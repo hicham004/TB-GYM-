@@ -83,3 +83,23 @@
     justify-self: start;
   }
 }
+
+// A coach's workout (the trainee fix plan's CX11b2): the eyebrow keeps the program's own capitals, so its letters sit
+// closer; under the exercise's name its guide's sets and reps, then how heavy to pick, in the player's muted words.
+.coach-eyebrow {
+  letter-spacing: 0.02em;
+}
+.guide-sets,
+.guide-could-lift {
+  margin: 0.15rem 0 0;
+  color: #c7d6cc;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.guide-sets {
+  color: #fff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

@@ -541,6 +541,9 @@ On the web (CX11b1) the starter's calls (read, follow with a key made once a tap
 each write waits for `CsrfService.refresh()`. The shelf reads the starter beside its programs when it shows Start here,
 and the page before a session is the lazy `/training/house-sessions/:sessionId` (`features/training/house-session.*`).
 The first download was 482.64 kB before and 482.64 kB after.
+In the player (CX11b2) a coach's workout's guide is mapped from the server's view in `ownWorkoutAsPlayed`; its words
+are the lazy `features/training/session-guide.models.ts`, shared with the page before a session. The first download was
+482.64 kB before and 482.64 kB after; the player's lazy chunk went from 198.99 kB to 200.84 kB.
 
 Closing an account (CLI-027, notes plan N9e) is Identity's route, record (`identity."AccountClosures"`) and port
 (`IAccountClosureService`), composed by `AccountClosureService` in Infrastructure, because it reaches every module that

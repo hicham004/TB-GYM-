@@ -1,4 +1,5 @@
 import type {
+  CoachWorkoutSourceView,
   ExercisePoolExerciseResult,
   ExercisePoolPage,
   OwnExercisesView,
@@ -7,6 +8,8 @@ import type {
   OwnWorkoutSetView,
   OwnWorkoutView,
   PoolExerciseView,
+  SessionGuideExerciseView,
+  SessionGuideSetView,
   WorkoutNoteView,
   WorkoutRoutineExerciseView,
   WorkoutRoutinesView,
@@ -167,6 +170,144 @@ export function ownWorkoutView(overrides: Partial<OwnWorkoutView> = {}): OwnWork
     notes: [],
     ...overrides,
   };
+}
+
+/**
+ * A coach's workout (TRN-038, the trainee fix plan's CX11a2 and CX11b2): week 1's Day A of the followed Full Body
+ * Starter, started from its session at version 3. Goblet squat has a warm-up set (10 reps, rest 1:00) and two working
+ * sets of 10–12 reps leaving about 2 (RPE 8), rest 1:30, so "could lift about 14", with a note on the move and on its
+ * last set; Dumbbell row has two sets of 8 at a typed 12 kg, rest 1:00, tempo 3-1-1. Nothing in it is prescribed: the
+ * guide is read live from the session.
+ */
+export const COACH_WORKOUT_ID = 'own-coach-1';
+
+export function coachSourceView(
+  overrides: Partial<CoachWorkoutSourceView> = {},
+): CoachWorkoutSourceView {
+  return {
+    kind: 'Starter',
+    sessionId: 'starter-session-a',
+    sessionName: 'Day A',
+    sessionNote: 'Easy does it: the first week teaches the moves.',
+    programName: 'Full Body Starter',
+    weekNumber: 1,
+    followId: 'starter-follow-1',
+    guideRule: 'SessionGuide',
+    guideVersion: 1,
+    ...overrides,
+  };
+}
+
+/** One set's guide: a working set of 10–12 reps leaving about 2 (RPE 8), rest 1:30, unless told. */
+export function guideSetView(overrides: Partial<SessionGuideSetView> = {}): SessionGuideSetView {
+  return {
+    position: 1,
+    isWarmUp: false,
+    repetitionsMinimum: 10,
+    repetitionsMaximum: 12,
+    weight: null,
+    weightUnit: null,
+    rpe: 8,
+    repsLeft: 2,
+    restSeconds: 90,
+    tempo: null,
+    note: null,
+    ...overrides,
+  };
+}
+
+/** Goblet squat's guide: a warm-up set, then 2 × 10–12 at RPE 8, rest 1:30, "could lift about 14". */
+export function gobletGuideView(
+  overrides: Partial<SessionGuideExerciseView> = {},
+): SessionGuideExerciseView {
+  return {
+    programExerciseId: 'program-exercise-goblet',
+    note: 'Sit back, chest up.',
+    workingSetCount: 2,
+    warmUpSetCount: 1,
+    repetitionsLow: 10,
+    repetitionsHigh: 12,
+    restSeconds: 90,
+    weight: null,
+    weightUnit: null,
+    couldLiftAbout: 14,
+    sets: [
+      guideSetView({
+        position: 1,
+        isWarmUp: true,
+        repetitionsMinimum: 10,
+        repetitionsMaximum: 10,
+        rpe: null,
+        repsLeft: null,
+        restSeconds: 60,
+      }),
+      guideSetView({ position: 2 }),
+      guideSetView({ position: 3, note: 'Last one: slow on the way down.' }),
+    ],
+    ...overrides,
+  };
+}
+
+/** Dumbbell row's guide: 2 × 8 at a typed 12 kg, rest 1:00, tempo 3-1-1, no effort and so no "could lift". */
+export function rowGuideView(
+  overrides: Partial<SessionGuideExerciseView> = {},
+): SessionGuideExerciseView {
+  const set = (position: number) =>
+    guideSetView({
+      position,
+      repetitionsMinimum: 8,
+      repetitionsMaximum: 8,
+      weight: 12,
+      weightUnit: 'Kilogram',
+      rpe: null,
+      repsLeft: null,
+      restSeconds: 60,
+      tempo: '3-1-1',
+    });
+  return {
+    programExerciseId: 'program-exercise-row',
+    note: null,
+    workingSetCount: 2,
+    warmUpSetCount: 0,
+    repetitionsLow: 8,
+    repetitionsHigh: 8,
+    restSeconds: 60,
+    weight: 12,
+    weightUnit: 'Kilogram',
+    couldLiftAbout: null,
+    sets: [set(1), set(2)],
+    ...overrides,
+  };
+}
+
+/** Day A as every read of it answers while it runs: its source, and each exercise with its empty sets and guide. */
+export function coachWorkoutView(overrides: Partial<OwnWorkoutView> = {}): OwnWorkoutView {
+  const sets = (exercise: string, count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      ownSetView({ performanceId: `${exercise}-set-${index + 1}`, position: index + 1 }),
+    );
+  return ownWorkoutView({
+    workoutExecutionId: COACH_WORKOUT_ID,
+    name: 'Day A',
+    version: 3,
+    source: coachSourceView(),
+    exercises: [
+      ownExerciseView({
+        performanceId: 'coach-goblet',
+        sets: sets('coach-goblet', 3),
+        guide: gobletGuideView(),
+      }),
+      ownExerciseView({
+        performanceId: 'coach-row',
+        exerciseId: POOL_DUMBBELL_ROW.id,
+        exerciseName: POOL_DUMBBELL_ROW.name,
+        position: 2,
+        sets: sets('coach-row', 2),
+        guide: rowGuideView(),
+      }),
+    ],
+    ...overrides,
+  });
 }
 
 /** The trainee's own note: on the whole workout, or on the exercise it names. */

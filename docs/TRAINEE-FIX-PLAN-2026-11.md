@@ -8832,6 +8832,15 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   guide's rest runs the rest clock. The weight starts as in any workout of one's own, never from the guide's typed
   weight, so the guide never picks kg or lb. The other way: the guide beside empty boxes, or the guide's typed weight
   too, in its own unit only. Recommendation: keep, so one tap logs a set as the guide says.
+- **CX11b2 · the exercise's line counts its warm-up sets, and a set's line keeps the guide's range.** The row writes
+  "{sets} × {reps}" and "Guide: 10 reps · …". Built: "2 × 10–12 + 1 warm-up set", the page before a session's own
+  words (CX11b1, `session-guide.models.ts`), and "Guide: 10–12 reps · about 2 reps left · rest 1:30", a warm-up's
+  line starting "warm-up". The other way: working sets alone, and the lowest reps alone, as the box starts.
+  Recommendation: keep: the player says what the page before it said, and the box already starts at the lowest.
+- **CX11b2 · a guided set's effort as reps left, "no reps left" at RPE 10.** Built: the guide's effort in TB Gym's
+  own words (CX03b2): "about 2 reps left", "about 1 rep left", "no reps left", never RPE's number. The other way:
+  "How hard 8", as the set's More options name the box. Recommendation: keep: reps left is the one a trainee can
+  aim at.
 - **CX15 · only the date, only on this phone.** Built: the self-check keeps only the day it was passed, under the
   account on this phone (R21; CLI-019's phone rule, CX08b1). So it asks again on a new phone, after a sign-out, after
   a year and, for someone not kept signed in, in a new tab and once the browser has closed (session storage belongs to

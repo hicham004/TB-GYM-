@@ -548,8 +548,9 @@
                     <span class="tb-visually-hidden">, </span>
                     <span i18n>{{ item.minutes }} min</span>
                   }
-                  <!-- A workout of one's own has no program to name (TRN-033). -->
-                  @if (item.isOwn) {
+                  <!-- A workout of one's own has no program to name (TRN-033); a coach's workout names its
+                       program as a program's workout does (TRN-038, CX11b2). -->
+                  @if (item.isOwn && !item.programName) {
                     <span aria-hidden="true"> · </span>
                     <span class="tb-visually-hidden">, </span>
                     <span i18n>Your own workout</span>

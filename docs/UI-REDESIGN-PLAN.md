@@ -3000,7 +3000,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   the look held under focus). At zero the plate shows the begun workout's look again. "Rest is over" is
   said once: by the card in the player, by a hidden line in the dock's own file elsewhere, which is in the
   page before the rest ends. With reduced motion the ring steps, as the rest card's does. A workout of
-  one's own has no rest, so the plate never counts for it.
+  one's own has no rest, so the plate never counts for it, but for a coach's workout, which rests on its guide's
+  clock (the trainee fix plan's CX11b2).
   Built in R7.3 (2026-11-25): the clock is `features/training/rest-clock.ts` (`RestClock`; its own
   `TenantAsyncScope` ends a rest on a space switch, a sign-out or an ended session). The store's record
   (`ClientDayStore.rest`, `PlateRest`) also carries the rest's length and the workout's name, for the
@@ -3103,6 +3104,13 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   refusals in the same words; the library, an exercise's page and the picker say "Front of thighs", "Back of
   thighs", "Inner thighs" and "Outer thighs"; a workout of one's own that nobody named is "Your workout" (the server
   keeps storing "Workout"). A coach's client and the coaches' library keep "Load", "RPE", "Reps left" and the anatomy.
+- **A coach's workout** (the trainee fix plan's CX11b2, TRN-038): the player's eyebrow reads "{program} · Week {n}"
+  (" · Try" for a Try); under the exercise's name its guide reads "2 × 10–12 + 1 warm-up set" and "Pick a weight you
+  could lift about 14 times.", the coach's note in the note's place, and under each set "Guide: 10–12 reps · about 2
+  reps left · rest 1:30" with the set's own note. A guided set's reps start at the guide's lowest (TRN-029 v4) and its
+  ✓ starts the guide's rest, the dock's plate counting it; a set beyond the guide has no line and no rest. Finish asks
+  for no name, and history and its page name the program as a program's workout does. The words are
+  `features/training/session-guide.models.ts`, shared with the shelf's session page.
 
 **M3. Training**
 - The program overview (week x of y, sessions done/missed) and history with PRs.
@@ -3422,6 +3430,7 @@ appendix A.
 | RPE (optional), Reps left (optional) | How hard (optional), "RPE, 5 to 10 in half steps"; Reps you had left (optional) |
 | Quadriceps, Hamstrings, Adductors, Abductors *(the coaches' library)* | Front of thighs, Back of thighs, Inner thighs, Outer thighs *(TB Gym's library, an exercise's page, the picker)* |
 | Workout *(a workout of one's own nobody named, as stored)* | Your workout |
+| Target: *(a program's set, in the player)* | Guide: *(a coach's workout's set, CX11b2; the guide is never a prescription)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
 trainee as one (`trainee`, on Max too), with the tier's name from `core/i18n/house-tier-names.ts` (Q3); a Max

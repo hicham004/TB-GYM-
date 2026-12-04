@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { HouseSessionView } from '../../core/api/generated';
 import { houseSessionView, sessionMove } from '../../../testing/house-program-fixtures';
-import {
-  lastTimeOf,
-  restWords,
-  sessionLede,
-  setsLine,
-  toHouseSession,
-} from './house-session.models';
+import { lastTimeOf, sessionLede, setsLine, toHouseSession } from './house-session.models';
+import { restWords } from './session-guide.models';
 
 const TODAY = '2026-11-14';
 const read = (overrides: Partial<HouseSessionView> = {}) =>

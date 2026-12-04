@@ -1508,8 +1508,8 @@ changed or removed session as it was before. An edit is reviewed and applied in 
 kept until it is applied (owner's question, decided 2026-10-06, ADR 0036). The grid reads each set's
 saved weight, and a set changed in the edit its share until then (critique B15, STR-018).
 
-**TRN-029** Where a set starts in the workout player (`PrescriptionThenLastTime` v3, R5.4a, UI review of
-2026-10-11; v2 notes plan N6a; v3 trainee fix plan T4b, the unit's order). A set not yet logged starts at what the coach prescribed, the load with
+**TRN-029** Where a set starts in the workout player (`PrescriptionThenLastTime` v4, R5.4a, UI review of
+2026-10-11; v2 notes plan N6a; v3 trainee fix plan T4b, the unit's order; v4 CX11b2, a coach's workout's guide). A set not yet logged starts at what the coach prescribed, the load with
 its unit and the reps (the lowest of a range), so one tap logs it as prescribed. Last time's numbers on
 the same set (the same position, on the exercise done now) fill only what the prescription leaves open, a
 load only in the set's own unit; otherwise the field stays empty. A swapped exercise keeps the prescribed
@@ -1520,7 +1520,10 @@ reps: its reps box starts empty, taking neither the prescribed reps nor last tim
 says "Type your reps first." and sends nothing; its load starts as any set's. In a workout of one's own
 (trainee fix plan T5a) a set that last time has nothing for starts from the nearest set logged above it on the
 exercise, its load again only in the workout's unit; while its boxes hold that set's numbers the line beside them
-reads "Same as set 1" instead of "Last time —", and sets not touched below a set just logged pick it up. The workout's kg or lb
+reads "Same as set 1" instead of "Last time —", and sets not touched below a set just logged pick it up. In a coach's
+workout (v4, TRN-038) a guided set's reps start at its guide's lowest, as a program's set's start at its prescription,
+while its weight and unit start as any set of one's own, so the guide never picks the unit; a set beyond the guide
+starts as T5a's, and the guide's reps, like a prescription's, never count as typed. The workout's kg or lb
 choice (v3) starts on the unit tapped in this workout, else the prescribed unit, else the unit of this
 workout's last logged load, else the unit last time's loads brought into the sets, else the account's unit
 once chosen (CLI-017), else on neither (TRN-016), where ✓ on a typed load asks for it (CX01). The first unit a person picks in a workout while their
@@ -1648,7 +1651,8 @@ workout. Database checks keep its program and session empty together, its exerci
 nothing prescribed, and the workout triggers refuse any other shape. The house keeps its mark while it holds one, or a routine
 (`platform-admin house clear` refuses), so a workout of one's own never sits in an ordinary coach's space. On
 screen (notes plan N9b3) a self-directed trainee's Today and Training offer "Start a workout", Today "Carry on" while one
-is unfinished, and history "Start from this workout"; the player shows nothing prescribed, its sets starting at last
+is unfinished, and history "Start from this workout"; the player shows nothing prescribed (but for a coach's workout's
+guide, TRN-038, CX11b2), its sets starting at last
 time's numbers in the unit the workout shows (TRN-029, which nothing prescribed leaves open; once known, the unit holds
 for every set as a chosen one does), and asks before a finish with nothing logged. Since T5a ✓ with neither reps nor
 a weight says "Type your reps first." and sends nothing; a weight more than twice last time's heaviest set of the
@@ -1892,6 +1896,14 @@ of {total} sessions done" with "Open {session}" or "Carry on" and "Stop {program
 little heavier" once finished, or "You follow {program}." beside another followed. The page before a session
 (`/training/house-sessions/:sessionId`) says what the read says and starts a session only through "Start {session}",
 after a fresh antiforgery token; every word comes from the server's reads.
+In the player and history (CX11b2): a coach's workout reads "{program} · Week {n}" ("… · Try" on a try) over its
+session's name; under each guided move its sets and reps ("2 × 10–12 + 1 warm-up set") and "Pick a weight you could
+lift about {k} times.", its note where a coach's note shows; each guided set "Guide:" where a program's set reads
+"Target:" (warm-up, reps, a typed weight in words, "about 2 reps left", rest, tempo), and a set or move beyond the
+guide none. Its reps start at the guide (TRN-029 v4) and a guided set's rest runs the rest's clock as a program's set's
+does (the workout's id, its name and the exercise shown, so the plate opens the player there); any other set of one's
+own rests on nothing. Its finish asks no name, so it keeps the session's; history's row and the workout's page name
+its program where they say "Your own workout" of any other, and its actions stay a workout of one's own's.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

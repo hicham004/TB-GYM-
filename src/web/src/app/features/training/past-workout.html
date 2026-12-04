@@ -54,7 +54,8 @@
         <header class="head">
           <div class="head-text">
             <p class="kicker">
-              @if (current.own) {
+              <!-- A coach's workout names its program as a program's workout does (CX11b2). -->
+              @if (current.own && !current.programName) {
                 <ng-container i18n>Your own workout</ng-container>
               } @else {
                 <bdi dir="auto">{{ current.programName }}</bdi>

@@ -76,6 +76,8 @@ import { VideoPlayer } from './video-player';
 import { OwnWorkoutApi } from './own-workout-api';
 import {
   changeRefusalWords,
+  coachWorkoutSource,
+  exerciseGuide,
   exerciseHasNote,
   isOwnWorkout,
   landingExerciseIndex,
@@ -85,10 +87,17 @@ import {
   discardRefusalWords,
   ownRefusal,
   ownWorkoutAsPlayed,
+  setGuide,
   shownWorkoutName,
   startRefusalWords,
   type OwnPlayedWorkout,
 } from './own-workout.models';
+import {
+  coachWorkoutEyebrow,
+  couldLiftWords,
+  guideSetsCount,
+  guideSetWords,
+} from './session-guide.models';
 import { PlatesSheet } from './plates-sheet';
 import { FinishQuestion, type FinishAnswer } from './finish-question';
 import { FinishRoutine } from './finish-routine';
@@ -698,11 +707,11 @@ export class TodayTraining implements HoldsUnsavedWork {
       }
     });
     // A rest of the workout on screen belongs to the exercise shown, so the plate opens the player
-    // where it was left (UI plan R7.3).
+    // where it was left (UI plan R7.3): a program's workout, or a coach's, whose guided sets rest (CX11b2).
     effect(() => {
       const workout = this.activeWorkout();
       const exercise = this.activeExercise();
-      if (workout === null || this.isOwn(workout)) return;
+      if (workout === null || (this.isOwn(workout) && !coachWorkoutSource(workout))) return;
       this.rests.showing(workout.sessionId, exercise?.performanceId ?? null);
     });
     // The exercise shown in a running workout, of one's own or a program's, is kept while the app is open, so the
@@ -1629,8 +1638,11 @@ export class TodayTraining implements HoldsUnsavedWork {
         }
         if (cannotLog()) return;
       }
-      // A workout of one's own has no rest (R7.3): its sets carry none.
-      const rest = isOwnWorkout(workout) ? 0 : Number(set.restSeconds ?? 0);
+      // A workout of one's own has no rest (R7.3): its sets carry none. A guided set of a coach's workout rests on
+      // its guide (CX11b2), owned as a program's set's rest is; a set beyond the guide rests on nothing.
+      const rest = isOwnWorkout(workout)
+        ? Number(setGuide(workout, exercise, set)?.restSeconds ?? 0)
+        : Number(set.restSeconds ?? 0);
       // Still inside the tap: a phone plays the rest's closing tone only once a tap allowed sound.
       if (rest > 0) this.rests.prepareSound();
       this.updateSetDraft(set, { isCompleted: true });
@@ -1847,6 +1859,38 @@ export class TodayTraining implements HoldsUnsavedWork {
     return shownWorkoutName(workout.name, isOwnWorkout(workout));
   }
 
+  /** A coach's workout's eyebrow (CX11b2): "Full Body Starter · Week 1", over its session's name. */
+  protected readonly coachEyebrow = computed(() => {
+    const source = coachWorkoutSource(this.activeWorkout());
+    return source ? coachWorkoutEyebrow(source) : null;
+  });
+
+  /**
+   * A guided exercise's lines under its name (CX11b2): "3 × 10–12" and "Pick a weight you could lift about 14 times.",
+   * each where its guide gives it; null on any other exercise.
+   */
+  protected guideLines(
+    workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
+  ): { readonly sets: string | null; readonly couldLift: string | null } | null {
+    const guide = exerciseGuide(workout, exercise);
+    if (!guide) return null;
+    const times = nullableNumeric(guide.couldLiftAbout);
+    const sets = guideSetsCount(guide);
+    const couldLift = times === null ? null : couldLiftWords(times);
+    return sets || couldLift ? { sets, couldLift } : null;
+  }
+
+  /** A guided set's line, read after "Guide:" (CX11b2); null on a set beyond the guide or one it says nothing of. */
+  protected guideLine(
+    workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
+    set: ClientSetView,
+  ): string | null {
+    const guide = setGuide(workout, exercise, set);
+    return guide ? guideSetWords(guide, this.locale) : null;
+  }
+
   private workoutHint(workout: ClientWorkoutView, startedFor: string | undefined): string {
     if (isOwnWorkout(workout)) {
       return workout.status === 'Completed'
@@ -2042,10 +2086,12 @@ export class TodayTraining implements HoldsUnsavedWork {
         }`
       : counted;
     // While the house keeps routines, a workout of one's own is named as it is finished (T10b, T10a's item 4); a
-    // read of them still under way is waited for, so a quick Finish never asks without the name.
-    if (isOwnWorkout(workout) && this.routinesPending) await this.routinesPending;
+    // read of them still under way is waited for, so a quick Finish never asks without the name. A coach's workout
+    // keeps its session's name, so it asks none (CX11b2).
+    const nameable = isOwnWorkout(workout) && !workout.source;
+    if (nameable && this.routinesPending) await this.routinesPending;
     if (!this.ownsContext(generation)) return;
-    const named = isOwnWorkout(workout) && this.routines() !== null;
+    const named = nameable && this.routines() !== null;
     let name: string | null = null;
     if (named) {
       const answer = await this.askFinishOwn(message, workout.name);

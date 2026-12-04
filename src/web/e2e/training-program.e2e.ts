@@ -3,6 +3,7 @@ import type { Locator, Page, Route } from '@playwright/test';
 import type { OwnWorkoutView } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import {
+  coachSourceView,
   POOL_BENCH_PRESS,
   POOL_PLANK,
   poolPage,
@@ -1139,6 +1140,49 @@ for (const [width, height] of [
     });
   });
 }
+
+test('at 390px a coach’s workout reads its program on history’s row and on its page, as a program’s does (CX11b2)', async ({
+  page,
+}) => {
+  const coachFinished = {
+    ...ownFinished,
+    name: 'Day A',
+    programName: 'Full Body Starter',
+  };
+  const past = ownPast();
+  await openTraineeTraining(page, 390, 844, {
+    'GET /api/training/me/history': (route: Route) =>
+      json(route, 200, historyPage([coachFinished, historyItem()])),
+    [PAST_ROUTE]: (route: Route) =>
+      json(route, 200, {
+        ...past,
+        own: { ...past.own, name: 'Day A', source: coachSourceView() },
+        programName: 'Full Body Starter',
+      }),
+  });
+
+  const row = page.locator('.history-item').nth(0);
+  await expect(row.locator('.history-top strong')).toHaveText('Day A');
+  await expect(row.locator('.history-meta bdi')).toHaveText('Full Body Starter');
+  await expect(row.locator('.history-meta')).not.toContainText('Your own workout');
+  // Its actions stay a workout of one's own's.
+  await expect(row.locator('[data-start-from]')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('cx11b2-history-390.png') });
+
+  await row.locator('a.history-top').click();
+  await expect(page).toHaveURL('/training/workouts/own-past');
+  await expect(page.getByRole('heading', { level: 1, name: 'Day A', exact: true })).toBeVisible();
+  await expect(page.locator('.kicker')).toHaveText('Full Body Starter');
+  await expect(page.getByRole('button', { name: 'Start from this workout' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More for this workout' })).toBeVisible();
+  await waitForFonts(page);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx11b2-past-workout-390.png'),
+    fullPage: true,
+  });
+});
 
 test('at 390px in dark mode and at 200% text a past workout’s page keeps its words apart (T9c)', async ({
   page,

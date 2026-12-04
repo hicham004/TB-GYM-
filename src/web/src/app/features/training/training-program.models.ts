@@ -88,7 +88,10 @@ export interface HistoryRecord {
 export interface HistoryWorkout {
   readonly id: string;
   readonly name: string;
-  /** Empty on a workout of one's own, which no program holds (TRN-033). */
+  /**
+   * Empty on a workout of one's own, which no program holds (TRN-033), but for a coach's workout, which names the
+   * program its session came from (TRN-038, CX11b2).
+   */
   readonly programName: string;
   readonly isOwn: boolean;
   /** The day the workout was done (`WorkoutDay` v1, T8): the day it was started. */

@@ -40,6 +40,9 @@ import {
 } from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
+  COACH_WORKOUT_ID,
+  coachSourceView,
+  coachWorkoutView,
   keptOwnExercise,
   loggedOwnSetView,
   ownExercisesList,
@@ -3500,6 +3503,212 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       expect(shown(host)).toEqual(['EXERCISE 1 OF 1', 'Goblet squat']);
       expect(host.querySelector('app-demo-clip')).toBeNull();
       expect(host.textContent).not.toContain('Watch demo');
+    });
+  });
+});
+
+describe('TodayTraining, a coach’s workout and its guide (the trainee fix plan’s CX11b2, TRN-038)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** Day A's set as the server answers ✓: logged with the reps and weight given, at version 4. */
+  const coachSaved = (setPerformanceId: string, overrides: Partial<WorkoutSetSaveView> = {}) =>
+    saved({
+      workoutExecutionId: COACH_WORKOUT_ID,
+      setPerformanceId,
+      executionVersion: 4,
+      actualRepetitions: 10,
+      actualLoad: null,
+      actualLoadUnit: null,
+      ...overrides,
+    });
+  const guideLines = (host: HTMLElement) =>
+    setCards(host).map((card) => textOf(card.querySelector('.guide-line')));
+
+  it('names its program and week over its session’s name, and reads its guide under each move and on each set', async () => {
+    const { fixture, host } = await render({ today: ownDay(coachWorkoutView()) });
+
+    expect(eyebrow(host)).toBe('Full Body Starter · Week 1');
+    expect(query(host, '.player-top .eyebrow').getAttribute('dir')).toBe('auto');
+    expect(textOf(query(host, '.player-top h1'))).toBe('Day A');
+    expect(shown(host)).toEqual(['EXERCISE 1 OF 2', 'Goblet squat']);
+    expect(textOf(query(host, '.guide-sets'))).toBe('2 × 10–12 + 1 warm-up set');
+    expect(textOf(query(host, '.guide-could-lift'))).toBe(
+      'Pick a weight you could lift about 14 times.',
+    );
+    // Its note shows where a coach's note does, and its last set's under that set.
+    expect(textOf(query(host, '.exercise-about .coach-note'))).toBe('Sit back, chest up.');
+    expect(guideLines(host)).toEqual([
+      'Guide: warm-up · 10 reps · rest 1:00',
+      'Guide: 10–12 reps · about 2 reps left · rest 1:30',
+      'Guide: 10–12 reps · about 2 reps left · rest 1:30',
+    ]);
+    expect(textOf(setCards(host)[2].querySelector('.coach-note'))).toBe(
+      'Last one: slow on the way down.',
+    );
+    expect(host.textContent).not.toContain('Target:');
+    // The reps start at the guide's lowest (TRN-029 v4); nothing done before, so no weight and no unit.
+    const [warmUp, first] = setCards(host);
+    expect(field(warmUp, 'Actual repetitions').value).toBe('10');
+    expect(field(first, 'Actual repetitions').value).toBe('10');
+    expect(field(first, 'Actual weight').value).toBe('');
+    expect(field(host, 'kg').checked).toBe(false);
+    expect(field(host, 'lb').checked).toBe(false);
+
+    // The row's guide types 12 kg: words on its sets, never the box's weight or the workout's unit.
+    press(host, 'Next exercise →');
+    await settle(fixture);
+    expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Dumbbell row']);
+    expect(textOf(query(host, '.guide-sets'))).toBe('2 × 8');
+    expect(host.querySelector('.guide-could-lift')).toBeNull();
+    expect(host.querySelector('.exercise-about .coach-note')).toBeNull();
+    expect(guideLines(host)).toEqual([
+      'Guide: 8 reps · 12 kg · rest 1:00 · tempo 3-1-1',
+      'Guide: 8 reps · 12 kg · rest 1:00 · tempo 3-1-1',
+    ]);
+    expect(field(setCards(host)[0], 'Actual repetitions').value).toBe('8');
+    expect(field(setCards(host)[0], 'Actual weight').value).toBe('');
+  });
+
+  it('names a try as one in its eyebrow', async () => {
+    const { host } = await render({
+      today: ownDay(
+        coachWorkoutView({
+          source: coachSourceView({ kind: 'Try', programName: 'Strength Base 1', followId: null }),
+        }),
+      ),
+    });
+
+    expect(eyebrow(host)).toBe('Strength Base 1 · Week 1 · Try');
+  });
+
+  it('rests on a guided set’s guide, the rest owned as a program’s: the workout’s id, its name and the exercise', async () => {
+    const { fixture, host, api } = await render({
+      today: ownDay(coachWorkoutView()),
+      api: {
+        recordMyTrainingSet: vi.fn(() => of(coachSaved('coach-goblet-set-1'))),
+      },
+    });
+    const rests = TestBed.inject(RestClock);
+
+    press(setCards(host)[0], 'Log set');
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+      COACH_WORKOUT_ID,
+      'coach-goblet-set-1',
+      expect.objectContaining({ repetitions: 10, load: null, loadUnit: null, version: 3 }),
+    );
+    expect(rests.remaining()).toBe(60);
+    expect(TestBed.inject(ClientDayStore).rest()).toMatchObject({
+      total: 60,
+      sessionId: COACH_WORKOUT_ID,
+      name: 'Day A',
+      exercise: 'coach-goblet',
+    });
+    expect(query(host, '[role="timer"]').textContent).toMatch(/0:59|1:00/);
+  });
+
+  it('tells the rest’s clock which exercise is shown, so the plate opens the player where it was left', async () => {
+    const showing = vi.spyOn(RestClock.prototype, 'showing');
+    const { fixture, host } = await render({ today: ownDay(coachWorkoutView()) });
+
+    expect(showing).toHaveBeenLastCalledWith(COACH_WORKOUT_ID, 'coach-goblet');
+    press(host, 'Next exercise →');
+    await settle(fixture);
+    expect(showing).toHaveBeenLastCalledWith(COACH_WORKOUT_ID, 'coach-row');
+
+    // The plate's address names the exercise: the player opens on it.
+    TestBed.resetTestingModule();
+    document.body.replaceChildren();
+    const reopened = await render({
+      today: ownDay(coachWorkoutView()),
+      route: { sessionId: COACH_WORKOUT_ID, exercise: 'coach-row' },
+    });
+    expect(shown(reopened.host)).toEqual(['EXERCISE 2 OF 2', 'Dumbbell row']);
+  });
+
+  it('never tells the rest’s clock of a workout of one’s own with no session behind it', async () => {
+    const showing = vi.spyOn(RestClock.prototype, 'showing');
+    const { fixture, host } = await render();
+
+    press(setCards(host)[0], 'Log set');
+    await settle(fixture);
+
+    expect(showing).not.toHaveBeenCalled();
+    expect(TestBed.inject(RestClock).remaining()).toBe(0);
+  });
+
+  it('starts no rest on a set beyond the guide, which reads no guide line', async () => {
+    const view = coachWorkoutView();
+    const logged = (position: number) =>
+      loggedOwnSetView({
+        performanceId: `coach-goblet-set-${position}`,
+        position,
+        actualLoad: 16,
+      });
+    const today = ownDay({
+      ...view,
+      exercises: [
+        {
+          ...view.exercises[0],
+          sets: [
+            logged(1),
+            logged(2),
+            logged(3),
+            ownSetView({ performanceId: 'coach-goblet-set-4', position: 4 }),
+          ],
+        },
+        view.exercises[1],
+      ],
+    });
+    const { fixture, host, api } = await render({
+      today,
+      api: {
+        recordMyTrainingSet: vi.fn(() =>
+          of(coachSaved('coach-goblet-set-4', { actualLoad: 16, actualLoadUnit: 'Kilogram' })),
+        ),
+      },
+    });
+
+    expect(guideLines(host)).toEqual([
+      'Guide: warm-up · 10 reps · rest 1:00',
+      'Guide: 10–12 reps · about 2 reps left · rest 1:30',
+      'Guide: 10–12 reps · about 2 reps left · rest 1:30',
+      '',
+    ]);
+    // Beyond the guide it starts from the set logged above it (T5a): its "Same as set 3".
+    const fourth = setCards(host)[3];
+    expect(textOf(query(fourth, '.set-copied'))).toBe('Same as set 3');
+    press(fourth, 'Log set');
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).toHaveBeenCalledOnce();
+    expect(TestBed.inject(RestClock).remaining()).toBe(0);
+  });
+
+  it('finishes with no name box while the house keeps routines: it keeps its session’s name', async () => {
+    const routines = vi.fn<OwnWorkoutApi['routines']>(() => of(routinesView([])));
+    const { fixture, host, api } = await render({
+      today: ownDay(coachWorkoutView()),
+      own: { routines },
+      api: {
+        completeMyWorkout: vi.fn(() => of({ ...finished(), id: COACH_WORKOUT_ID, version: 4 })),
+      },
+    });
+
+    press(host, 'Finish workout');
+    await settle(fixture);
+    expect(textOf(query(dialog()!, 'h2'))).toBe('Finish workout?');
+    expect(dialog()!.querySelector('input')).toBeNull();
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith(COACH_WORKOUT_ID, {
+      version: 3,
     });
   });
 });

@@ -62,7 +62,7 @@ export interface PastWorkoutView {
   /** Still running: the page says so and opens the player. */
   readonly running: boolean;
   readonly name: string;
-  /** A program's name, for the kicker; null on one's own workout. */
+  /** A program's name, for the kicker; null on one's own workout, but a coach's workout's (CX11b2). */
   readonly programName: string | null;
   /** The day it was done (T8's `startedOn`). */
   readonly doneOn: string | null;
@@ -189,7 +189,8 @@ export function mapPastWorkout(
         own: true,
         running,
         name: own.name,
-        programName: null,
+        // A coach's workout names the program its session came from, as a program's does (TRN-038, CX11b2).
+        programName: own.source?.programName || null,
         doneOn: doneOn ?? own.date,
         plannedFor: null,
         minutes: !running && seconds !== null && seconds >= 60 ? Math.round(seconds / 60) : null,

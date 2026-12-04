@@ -2,6 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 import type { ClientWorkoutView } from '../../core/api/generated';
 import {
+  coachSourceView,
+  coachWorkoutView,
+  gobletGuideView,
   loggedOwnSetView,
   ownExerciseView,
   ownSetView,
@@ -11,7 +14,9 @@ import {
 } from '../../../testing/own-workout-fixtures';
 import {
   changeRefusalWords,
+  coachWorkoutSource,
   discardRefusalWords,
+  exerciseGuide,
   exerciseHasNote,
   isOwnWorkout,
   landingExerciseIndex,
@@ -22,6 +27,7 @@ import {
   ownWorkoutAsPlayed,
   poolExerciseDetail,
   poolMuscleLabel,
+  setGuide,
   shownWorkoutName,
   startRefusalWords,
 } from './own-workout.models';
@@ -69,6 +75,9 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
     expect(ownWorkoutAsPlayed(view)).toEqual({
       own: true,
       sourceRoutineId: null,
+      // No session behind it, so no guide (CX11b2).
+      source: null,
+      guides: {},
       sessionId: 'own-1',
       mesocycleId: '',
       workoutExecutionId: 'own-1',
@@ -219,6 +228,102 @@ describe('a workout of one’s own in the player (notes plan N9b3, TRN-033)', ()
   it('holds the server’s limits, so the buttons say so before it refuses', () => {
     expect(OWN_EXERCISE_LIMIT).toBe(40);
     expect(OWN_SET_LIMIT).toBe(20);
+  });
+});
+
+describe('a coach’s workout in the player (the trainee fix plan’s CX11b2, TRN-038)', () => {
+  it('carries its session and each exercise’s guide, by the exercise, with nothing prescribed', () => {
+    const played = ownWorkoutAsPlayed(coachWorkoutView());
+
+    expect(played.source).toEqual(coachSourceView());
+    expect(played.name).toBe('Day A');
+    expect(Object.keys(played.guides)).toEqual(['coach-goblet', 'coach-row']);
+    expect(played.guides['coach-goblet']).toEqual(gobletGuideView());
+    // The guide's notes show where a coach's notes do: on the exercise and on its last set.
+    const [goblet, row] = played.exercises;
+    expect(goblet.coachNotes).toBe('Sit back, chest up.');
+    expect(goblet.sets.map((set) => set.coachNotes)).toEqual([
+      null,
+      null,
+      'Last one: slow on the way down.',
+    ]);
+    expect(row.coachNotes).toBeNull();
+    // Its numbers never become a prescription: no reps, weight, unit, effort or rest to log against.
+    for (const set of [...goblet.sets, ...row.sets]) {
+      expect(set).toMatchObject({
+        prescribedRepetitionsMinimum: null,
+        prescribedRepetitionsMaximum: null,
+        prescribedLoad: null,
+        prescribedLoadUnit: null,
+        prescribedTargetRpe: null,
+        restSeconds: null,
+        tempo: null,
+      });
+    }
+    expect(coachWorkoutSource(played)).toEqual(coachSourceView());
+  });
+
+  it('reads a set’s guide by its place among the exercise’s sets, the guide’s sets ordered by position', () => {
+    const guide = gobletGuideView();
+    const view = coachWorkoutView();
+    // The server's guide sets in another order: the mapping puts them back in theirs.
+    const played = ownWorkoutAsPlayed({
+      ...view,
+      exercises: [
+        { ...view.exercises[0], guide: { ...guide, sets: [...guide.sets].reverse() } },
+        view.exercises[1],
+      ],
+    });
+    const [goblet] = played.exercises;
+
+    expect(exerciseGuide(played, goblet)?.programExerciseId).toBe('program-exercise-goblet');
+    expect(goblet.sets.map((set) => setGuide(played, goblet, set)?.isWarmUp)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(setGuide(played, goblet, goblet.sets[2])?.note).toBe('Last one: slow on the way down.');
+  });
+
+  it('gives a set added beyond the guide, and an exercise added later, no guide', () => {
+    const view = coachWorkoutView();
+    const played = ownWorkoutAsPlayed({
+      ...view,
+      exercises: [
+        {
+          ...view.exercises[0],
+          sets: [
+            ...view.exercises[0].sets,
+            ownSetView({ performanceId: 'coach-goblet-set-4', position: 4 }),
+          ],
+        },
+        ownExerciseView({ performanceId: 'added-later', position: 3, guide: null }),
+      ],
+    });
+    const [goblet, added] = played.exercises;
+
+    expect(setGuide(played, goblet, goblet.sets[3])).toBeNull();
+    expect(exerciseGuide(played, added)).toBeNull();
+    expect(setGuide(played, added, added.sets[0])).toBeNull();
+    expect(Object.keys(played.guides)).toEqual(['coach-goblet']);
+  });
+
+  it('reads no source and no guide on a workout with no session, nor on a program’s workout', () => {
+    // A guide with no source is no coach's workout: nothing of it is read.
+    const played = ownWorkoutAsPlayed(
+      ownWorkoutView({ exercises: [ownExerciseView({ guide: gobletGuideView() })] }),
+    );
+    const [exercise] = played.exercises;
+
+    expect(played.source).toBeNull();
+    expect(played.guides).toEqual({});
+    expect(exercise.coachNotes).toBeNull();
+    expect(exerciseGuide(played, exercise)).toBeNull();
+    expect(setGuide(played, exercise, exercise.sets[0])).toBeNull();
+
+    const program = { ...played, own: undefined } as unknown as ClientWorkoutView;
+    expect(coachWorkoutSource(program)).toBeNull();
+    expect(exerciseGuide(program, exercise)).toBeNull();
   });
 });
 

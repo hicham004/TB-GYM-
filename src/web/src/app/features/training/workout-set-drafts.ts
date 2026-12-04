@@ -8,7 +8,7 @@ import type {
   TrainingLoadUnit,
   WorkoutSetSaveView,
 } from '../../core/api/generated';
-import { isOwnWorkout } from './own-workout.models';
+import { isOwnWorkout, setGuide } from './own-workout.models';
 import { nullableNumeric } from './training-builder.models';
 
 export interface WorkoutSetDraft {
@@ -59,7 +59,14 @@ export function reconcileWorkoutSetDrafts(
         const draft = current[set.performanceId];
         next[set.performanceId] = draft?.dirty
           ? draft
-          : draftFromSet(set, exercise, draft?.revision ?? 0, unit, own);
+          : draftFromSet(
+              set,
+              exercise,
+              draft?.revision ?? 0,
+              unit,
+              own,
+              guidedReps(workout, exercise, set),
+            );
       }
     }
   }
@@ -88,7 +95,14 @@ export function withWorkoutUnit(
       const draft = set.performanceId ? current[set.performanceId] : undefined;
       if (!draft || keepsLoggedUnit(set)) continue;
       if (!draft.dirty) {
-        next[set.performanceId!] = draftFromSet(set, exercise, draft.revision, unit, own);
+        next[set.performanceId!] = draftFromSet(
+          set,
+          exercise,
+          draft.revision,
+          unit,
+          own,
+          guidedReps(workout, exercise, set),
+        );
       } else if (!blank(draft.actualLoad) && draft.actualLoadUnit !== unit) {
         // A new revision, so a save already on its way for the old unit cannot settle this draft. A draft
         // with no load sends no unit, so it has nothing to relabel and a save on its way still settles it.
@@ -456,8 +470,9 @@ function draftFromSet(
   revision: number,
   unit: TrainingLoadUnit | null = null,
   own = false,
+  guided: number | null = null,
 ): WorkoutSetDraft {
-  const start = set.isCompleted ? null : startingValues(set, exercise, unit, own);
+  const start = set.isCompleted ? null : startingValues(set, exercise, unit, own, guided);
   const saved =
     set.isCompleted || (set.actualLoad != null && (!unit || set.actualLoadUnit === unit));
   return {
@@ -486,12 +501,16 @@ function draftFromSet(
  * ones nor last time's, so ✓ asks for the reps done; its load starts as any set's.
  * Trainee fix plan T5a: a set of one's own that last time has nothing for starts from the nearest set
  * logged above it, its load again only in the workout's unit.
+ * Version 4 (trainee fix plan CX11b2, TRN-029): a guided set of a coach's workout starts its reps at its guide's
+ * lowest, as a program's set starts at its prescription; its weight and unit start as any set of one's own, so the
+ * guide never picks the unit.
  */
 function startingValues(
   set: ClientSetView,
   exercise: ClientExerciseView,
   chosenUnit: TrainingLoadUnit | null,
   own: boolean,
+  guided: number | null = null,
 ) {
   const previous =
     previousSetFor(exercise, set) ?? (own ? setAboveAsPrevious(exercise, set) : null);
@@ -507,11 +526,24 @@ function startingValues(
       ? null
       : (set.prescribedRepetitionsMinimum ??
         set.prescribedRepetitionsMaximum ??
+        guided ??
         previous?.repetitions ??
         null),
     load: coachLoad ?? previousLoad?.load ?? null,
     loadUnit: unit ?? previousLoad?.loadUnit ?? null,
   };
+}
+
+/** The reps a guided set of a coach's workout starts at (v4): its guide's lowest, else its only number; else none. */
+function guidedReps(
+  workout: ClientWorkoutView,
+  exercise: ClientExerciseView,
+  set: ClientSetView,
+): number | null {
+  const guide = setGuide(workout, exercise, set);
+  return guide
+    ? (nullableNumeric(guide.repetitionsMinimum) ?? nullableNumeric(guide.repetitionsMaximum))
+    : null;
 }
 
 /** The set logged above, read as last time's set is, so its load follows the same unit rule. */

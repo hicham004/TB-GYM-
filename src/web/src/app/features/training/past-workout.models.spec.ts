@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientWorkoutDetailResult } from '../../core/api/generated';
 import {
+  coachWorkoutView,
   loggedOwnSetView,
   ownExerciseView,
   ownWorkoutView,
@@ -133,6 +134,27 @@ describe('a past workout’s page, as it reads the server (trainee fix plan T9c)
     expect(read.workout.version).toBe(7);
     expect(read.workout.minutes).toBeNull();
     expect(read.workout.actions).toEqual({ canRemove: true, canCorrect: true });
+  });
+
+  it('names a coach’s workout’s program, as a program’s workout does, its actions still one’s own (CX11b2)', () => {
+    const read = mapPastWorkout(
+      detail({
+        own: coachWorkoutView({ status: 'Completed', version: 9 }),
+        programName: 'Full Body Starter',
+      }),
+      'en-GB',
+    );
+    if (!read?.allowed) throw new Error('A workout was expected.');
+    expect(read.workout).toMatchObject({
+      own: true,
+      name: 'Day A',
+      programName: 'Full Body Starter',
+      actions: { canRemove: true, canCorrect: true },
+    });
+    // A workout of one's own with no session behind it names none.
+    const plain = mapPastWorkout(detail(), 'en-GB');
+    if (!plain?.allowed) throw new Error('A workout was expected.');
+    expect(plain.workout.programName).toBeNull();
   });
 
   it('answers closed Training with its reason, and a read with no workout as none', () => {

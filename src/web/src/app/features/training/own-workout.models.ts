@@ -1,11 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type {
+  ClientExerciseView,
   ClientSetView,
   ClientWorkoutView,
+  CoachWorkoutSourceView,
   MuscleGroup,
   OwnWorkoutView,
   PoolExerciseView,
+  SessionGuideExerciseView,
+  SessionGuideSetView,
 } from '../../core/api/generated';
 import { exerciseEquipmentLabel, muscleGroupLabel } from '../../core/i18n/display-labels';
 import { trainingReadAccessLabel } from './training-read.models';
@@ -19,6 +23,16 @@ export type OwnPlayedWorkout = ClientWorkoutView & {
   readonly own: true;
   /** The routine it was started from (T10a), whose finish screen offers "Update {name} to match" (T10b). */
   readonly sourceRoutineId: string | null;
+  /**
+   * A coach's workout's session (TRN-038, the trainee fix plan's CX11a2): its program, week and kind; null on any
+   * other workout of one's own.
+   */
+  readonly source: CoachWorkoutSourceView | null;
+  /**
+   * Each guided exercise's guide (`SessionGuide` v1, CX11b2), by the exercise's performance id, its sets in their
+   * order; an exercise added later has none. Read live from the session each time, never stored (ADR 0007).
+   */
+  readonly guides: Readonly<Record<string, SessionGuideExerciseView>>;
 };
 
 /** The server's limits (TRN-024, TRN-033), so the buttons say so before the server refuses. */
@@ -59,10 +73,29 @@ export function poolMuscleLabel(value: MuscleGroup): string {
   }
 }
 
+/**
+ * The server's read of a workout of one's own as the player plays it. Nothing in it is prescribed; a coach's workout
+ * (CX11b2) also carries its source and each exercise's guide, whose notes show where a coach's notes do, and the guide's
+ * numbers stay apart from the prescribed fields, so they never pick a weight or a unit.
+ */
 export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
+  const source = view.source ?? null;
+  const guides: Record<string, SessionGuideExerciseView> = {};
+  if (source) {
+    for (const exercise of view.exercises) {
+      if (exercise.guide) {
+        guides[exercise.performanceId] = {
+          ...exercise.guide,
+          sets: [...exercise.guide.sets].sort((a, b) => Number(a.position) - Number(b.position)),
+        };
+      }
+    }
+  }
   return {
     own: true,
     sourceRoutineId: view.sourceRoutineId ?? null,
+    source,
+    guides,
     sessionId: view.workoutExecutionId,
     mesocycleId: '',
     workoutExecutionId: view.workoutExecutionId,
@@ -75,49 +108,54 @@ export function ownWorkoutAsPlayed(view: OwnWorkoutView): OwnPlayedWorkout {
     notes: view.notes,
     exercises: [...view.exercises]
       .sort((a, b) => Number(a.position) - Number(b.position))
-      .map((exercise) => ({
-        prescriptionId: exercise.performanceId,
-        performanceId: exercise.performanceId,
-        prescribedExerciseId: exercise.exerciseId,
-        prescribedExerciseName: exercise.exerciseName,
-        actualExerciseId: exercise.exerciseId,
-        actualExerciseName: exercise.exerciseName,
-        wasSubstituted: false,
-        modificationPolicy: 'Locked',
-        alternatives: [],
-        coachNotes: null,
-        mediaAssetIds: exercise.mediaAssetIds,
-        previousPerformance: exercise.previousPerformance,
-        weightNote: null,
-        // How to do it, as the pool reads it now (TRN-012, trainee fix plan T7).
-        instructions: exercise.instructions ?? null,
-        sets: [...exercise.sets]
-          .sort((a, b) => Number(a.position) - Number(b.position))
-          .map((set) => ({
-            prescriptionId: set.performanceId,
-            performanceId: set.performanceId,
-            position: set.position,
-            setType: 'Normal',
-            prescribedRepetitionsMinimum: null,
-            prescribedRepetitionsMaximum: null,
-            prescribedLoad: null,
-            prescribedLoadUnit: null,
-            loadStrategy: null,
-            loadStep: null,
-            prescribedTargetRpe: null,
-            prescribedTargetRir: null,
-            restSeconds: null,
-            tempo: null,
-            coachNotes: null,
-            actualRepetitions: set.actualRepetitions,
-            actualLoad: set.actualLoad,
-            actualLoadUnit: set.actualLoadUnit,
-            actualRpe: set.actualRpe,
-            actualRir: set.actualRir,
-            isCompleted: set.isCompleted,
-            clientNote: set.clientNote,
-          })),
-      })),
+      .map((exercise) => {
+        const guide = guides[exercise.performanceId] ?? null;
+        return {
+          prescriptionId: exercise.performanceId,
+          performanceId: exercise.performanceId,
+          prescribedExerciseId: exercise.exerciseId,
+          prescribedExerciseName: exercise.exerciseName,
+          actualExerciseId: exercise.exerciseId,
+          actualExerciseName: exercise.exerciseName,
+          wasSubstituted: false,
+          modificationPolicy: 'Locked' as const,
+          alternatives: [],
+          // A coach's workout's exercise note, where a program's coach note shows (CX11b2).
+          coachNotes: guide?.note?.trim() || null,
+          mediaAssetIds: exercise.mediaAssetIds,
+          previousPerformance: exercise.previousPerformance,
+          weightNote: null,
+          // How to do it, as the pool reads it now (TRN-012, trainee fix plan T7).
+          instructions: exercise.instructions ?? null,
+          sets: [...exercise.sets]
+            .sort((a, b) => Number(a.position) - Number(b.position))
+            .map((set, index) => ({
+              prescriptionId: set.performanceId,
+              performanceId: set.performanceId,
+              position: set.position,
+              setType: 'Normal' as const,
+              prescribedRepetitionsMinimum: null,
+              prescribedRepetitionsMaximum: null,
+              prescribedLoad: null,
+              prescribedLoadUnit: null,
+              loadStrategy: null,
+              loadStep: null,
+              prescribedTargetRpe: null,
+              prescribedTargetRir: null,
+              restSeconds: null,
+              tempo: null,
+              // The guide's note on this set (CX11b2), where a program's coach note on a set shows.
+              coachNotes: guide?.sets[index]?.note?.trim() || null,
+              actualRepetitions: set.actualRepetitions,
+              actualLoad: set.actualLoad,
+              actualLoadUnit: set.actualLoadUnit,
+              actualRpe: set.actualRpe,
+              actualRir: set.actualRir,
+              isCompleted: set.isCompleted,
+              clientNote: set.clientNote,
+            })),
+        };
+      }),
   };
 }
 
@@ -125,6 +163,37 @@ export function isOwnWorkout(
   workout: ClientWorkoutView | null | undefined,
 ): workout is OwnPlayedWorkout {
   return (workout as Partial<OwnPlayedWorkout> | null | undefined)?.own === true;
+}
+
+/** A coach's workout's session (CX11b2): set on a workout of one's own started from a house session alone. */
+export function coachWorkoutSource(
+  workout: ClientWorkoutView | null | undefined,
+): CoachWorkoutSourceView | null {
+  return isOwnWorkout(workout) ? (workout.source ?? null) : null;
+}
+
+/** The guide of an exercise of a coach's workout (CX11b2); null for any other exercise or workout. */
+export function exerciseGuide(
+  workout: ClientWorkoutView | null | undefined,
+  exercise: ClientExerciseView,
+): SessionGuideExerciseView | null {
+  if (!isOwnWorkout(workout) || !workout.source || !exercise.performanceId) return null;
+  return workout.guides?.[exercise.performanceId] ?? null;
+}
+
+/**
+ * A set's own guide lines (CX11b2): the guide's set in the same place of the exercise's sets, which the start made one
+ * for each set the session writes, warm-ups included. A set added beyond them has none.
+ */
+export function setGuide(
+  workout: ClientWorkoutView | null | undefined,
+  exercise: ClientExerciseView,
+  set: ClientSetView,
+): SessionGuideSetView | null {
+  const guide = exerciseGuide(workout, exercise);
+  if (!guide) return null;
+  const index = exercise.sets.findIndex((item) => item.performanceId === set.performanceId);
+  return index >= 0 ? (guide.sets[index] ?? null) : null;
 }
 
 /**
