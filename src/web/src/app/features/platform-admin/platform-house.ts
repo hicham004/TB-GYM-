@@ -208,8 +208,8 @@ export class PlatformHouse extends GuardedSheets {
 /**
  * What emptying a setting does, in the toast: sign-up closes, Free's Progress has no limit, the platform's
  * room, asks for a paid plan close, Max closes (N9c5a), routines are switched off (T10b), exercises of one's own
- * are (T11b), or trainees see no WhatsApp number or the number alone (CX02b). A case for every setting, so a new
- * one does not compile without its own.
+ * are (T11b), trainees see no WhatsApp number or the number alone (CX02b), or no coach card or a card without
+ * that line (CX19c). A case for every setting, so a new one does not compile without its own.
  */
 function emptiedWords(setting: HouseSetting, label: string): string {
   switch (setting) {
@@ -232,5 +232,10 @@ function emptiedWords(setting: HouseSetting, label: string): string {
       return $localize`${label}:setting: is now empty, so trainees see no WhatsApp number.`;
     case 'ContactWhatsAppHours':
       return $localize`${label}:setting: is now empty, so trainees see the number alone.`;
+    case 'CoachCardName':
+      return $localize`${label}:setting: is now empty, so trainees see no coach card.`;
+    case 'CoachCardLineOne':
+    case 'CoachCardLineTwo':
+      return $localize`${label}:setting: is now empty, so the coach card leaves it out.`;
   }
 }

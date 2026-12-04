@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using TB.Gym.SharedKernel;
 
 namespace TB.Gym.Modules.Tenancy;
@@ -101,6 +102,19 @@ public enum HouseSetting
     /// When TB Gym answers on that WhatsApp number, as the admin typed it on one line. Empty shows the number alone.
     /// </summary>
     ContactWhatsAppHours = 10,
+
+    /// <summary>
+    /// The first name on TB Gym's coach card (CLI-026, the trainee fix plan's CX19c, the owner's Q2 (a) of 3 Dec 2026),
+    /// filled only once the coach agreed in writing to a public name and photo. Empty shows no card, no name and no
+    /// photo anywhere.
+    /// </summary>
+    CoachCardName = 11,
+
+    /// <summary>The card's first line, such as true qualifications and years. Empty leaves it out.</summary>
+    CoachCardLineOne = 12,
+
+    /// <summary>The card's second line, in the coach's own words. Empty leaves it out.</summary>
+    CoachCardLineTwo = 13,
 }
 
 /// <summary>What a setting's typed value comes to: the stored form, or why it is refused.</summary>
@@ -114,7 +128,7 @@ public sealed record HouseSettingValue(bool IsValid, string? Value, string? Erro
 }
 
 /// <summary>What each house setting may hold. A value is kept as text, in the one form this rule writes.</summary>
-public static class HouseSettingRule
+public static partial class HouseSettingRule
 {
     public const int ValueMaximumLength = 200;
 
@@ -198,6 +212,24 @@ public static class HouseSettingRule
     public const string ContactWhatsAppHoursRefusal =
         "Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.";
 
+    /// <summary>The longest first name the coach card shows.</summary>
+    public const int CoachCardNameMaximumLength = 40;
+
+    public const string CoachCardNameRefusal =
+        "Enter the coach's first name on one line, 40 characters at most, or leave it empty, which shows no card.";
+
+    /// <summary>The longest line the coach card shows under the name.</summary>
+    public const int CoachCardLineMaximumLength = 120;
+
+    public const string CoachCardLineRefusal = "Enter one line of 120 characters at most, or leave it empty.";
+
+    /// <summary>
+    /// For a card line holding one of the words ADR 0039 keeps out of what TB Gym says about a coach (the list
+    /// <c>CoachCertificateLine</c> refuses in the Identity module, which Tenancy cannot reach; a test keeps the two alike).
+    /// </summary>
+    public const string CoachCardLineWordsRefusal =
+        "Say what the coach did and for how long. TB Gym doesn't call its coach verified, licensed, qualified or approved.";
+
     public const string UnknownSettingRefusal = "Choose one of the house's settings.";
 
     /// <summary>The value as it is stored: trimmed, empty as none, a number without leading zeros.</summary>
@@ -228,6 +260,10 @@ public static class HouseSettingRule
                 WholeNumber(text, 1, MaximumOwnExercises, OwnExercisesPerTraineeRefusal),
             HouseSetting.ContactWhatsApp => ContactWhatsApp(text),
             HouseSetting.ContactWhatsAppHours => ContactWhatsAppHours(text),
+            HouseSetting.CoachCardName => OneLine(text, CoachCardNameMaximumLength)
+                ? HouseSettingValue.Of(text)
+                : HouseSettingValue.Refused(CoachCardNameRefusal),
+            HouseSetting.CoachCardLineOne or HouseSetting.CoachCardLineTwo => CoachCardLine(text),
             _ => HouseSettingValue.Refused(UnknownSettingRefusal),
         };
     }
@@ -301,10 +337,42 @@ public static class HouseSettingRule
     /// characters at most.
     /// </summary>
     private static HouseSettingValue ContactWhatsAppHours(string text) =>
-        text.Length <= ContactWhatsAppHoursMaximumLength &&
-        !text.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029')
+        OneLine(text, ContactWhatsAppHoursMaximumLength)
             ? HouseSettingValue.Of(text)
             : HouseSettingValue.Refused(ContactWhatsAppHoursRefusal);
+
+    /// <summary>
+    /// A coach card's line, kept as typed once trimmed: one line of 120 characters at most, holding none of ADR 0039's
+    /// words. The words are looked for with invisible format characters taken out, so a soft hyphen cannot hide one;
+    /// what is stored is what was typed.
+    /// </summary>
+    private static HouseSettingValue CoachCardLine(string text)
+    {
+        if (!OneLine(text, CoachCardLineMaximumLength))
+        {
+            return HouseSettingValue.Refused(CoachCardLineRefusal);
+        }
+
+        var visible = string.Concat(text.Where(character =>
+            char.GetUnicodeCategory(character) != UnicodeCategory.Format));
+        return RefusedCoachWords().IsMatch(visible)
+            ? HouseSettingValue.Refused(CoachCardLineWordsRefusal)
+            : HouseSettingValue.Of(text);
+    }
+
+    /// <summary>
+    /// One line of at most <paramref name="maximumLength"/> characters: no line break, tab or other control character,
+    /// and no line or paragraph separator.
+    /// </summary>
+    private static bool OneLine(string text, int maximumLength) =>
+        text.Length <= maximumLength &&
+        !text.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029');
+
+    /// <summary>ADR 0039's whole words, as <c>CoachCertificateLine</c> refuses them in a coach's certificate line.</summary>
+    [GeneratedRegex(
+        @"\b(?:verified|licensed|qualified|approved|physiotherapists?|physical[\s\p{Pd}]+therapists?|physios?)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RefusedCoachWords();
 
     private static HouseSettingValue WholeNumber(string text, int minimum, int maximum, string refusal) =>
         text.Length <= 9 &&
@@ -326,7 +394,10 @@ public sealed record HouseSettings(
     int? RoutinesOnFree = null,
     int? OwnExercisesPerTrainee = null,
     string? ContactWhatsApp = null,
-    string? ContactWhatsAppHours = null)
+    string? ContactWhatsAppHours = null,
+    string? CoachCardName = null,
+    string? CoachCardLineOne = null,
+    string? CoachCardLineTwo = null)
 {
     public static HouseSettings Empty { get; } = new(null, null);
 
@@ -347,7 +418,26 @@ public sealed record HouseSettings(
             HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.RoutinesOnFree)),
             HouseSettingRule.Number(values.GetValueOrDefault(HouseSetting.OwnExercisesPerTrainee)),
             values.GetValueOrDefault(HouseSetting.ContactWhatsApp),
-            values.GetValueOrDefault(HouseSetting.ContactWhatsAppHours));
+            values.GetValueOrDefault(HouseSetting.ContactWhatsAppHours),
+            values.GetValueOrDefault(HouseSetting.CoachCardName),
+            values.GetValueOrDefault(HouseSetting.CoachCardLineOne),
+            values.GetValueOrDefault(HouseSetting.CoachCardLineTwo));
+    }
+}
+
+/// <summary>
+/// TB Gym's coach card (CLI-026, the trainee fix plan's CX19c, the owner's Q2 (a) of 3 Dec 2026): the first name and
+/// the two lines the house's settings hold. Shown only once the name is filled; a line left empty is left out.
+/// </summary>
+public static class HouseCoachCard
+{
+    /// <summary>The card the settings make, or none while the name is empty.</summary>
+    public static HouseCoachCardView? From(HouseSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.CoachCardName is { } name
+            ? new HouseCoachCardView(name, settings.CoachCardLineOne, settings.CoachCardLineTwo)
+            : null;
     }
 }
 

@@ -27,6 +27,7 @@ const WAITING_FULL: TrainSignUp = {
   formStamp: null,
   caller: 'Waiting',
   waitingUntil: '2026-12-20',
+  coach: null,
 };
 
 const HOUSE = {

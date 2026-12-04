@@ -32,6 +32,7 @@ const OPEN: TrainSignUp = {
   formStamp: 'stamp-1',
   caller: null,
   waitingUntil: null,
+  coach: null,
 };
 
 const FULL: TrainSignUp = { ...OPEN, status: 'Full', opensAgainOn: '2026-11-23', formStamp: null };

@@ -39,6 +39,9 @@ import { finishedProfile } from '../../../testing/intake-fixtures';
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans, type HousePlans } from '../account/house-plans.models';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
+import type { HouseCoach } from '../../core/house/house-coach';
+import { HOUSE_COACH_PHOTO_SOURCE, type HouseCoachPhoto } from '../../core/house/house-coach-photo';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { HousePrograms } from './house-programs';
 import { HouseProgramsApi } from './house-programs-api';
 import {
@@ -59,7 +62,20 @@ interface Answers {
   readonly coach?: Answer<OwnCoachView>;
   readonly start?: (listingId: string, request: unknown) => Observable<HouseProgramStarted>;
   readonly recordMax?: (request: unknown) => Observable<StrengthMaxView>;
+  /** TB Gym's coach card as the store reads it (CX19c): none unless told, or a read that fails. */
+  readonly houseCoach?: HouseCoach | null | 'fails';
+  /** The photo the build carries, through its token: none unless told, never a real face. */
+  readonly photo?: HouseCoachPhoto | null;
 }
+
+/** TB Gym's coach as the card names them (CX19c); made up. */
+const RAMI: HouseCoach = {
+  firstName: 'Rami',
+  lineOne: 'Personal trainer since 2015',
+  lineTwo: null,
+};
+/** A stand-in for the coach's photo: a file name, never a face. */
+const PHOTO: HouseCoachPhoto = { src: '/images/house/coach-test.webp', width: 288, height: 288 };
 
 const read = (view: HouseProgramsView) => () => of(toHousePrograms(view));
 const refuse =
@@ -101,6 +117,20 @@ async function render(answers: Answers = {}) {
     }),
   };
   const toast = { show: vi.fn() };
+  const coachCard = signal<HouseCoach | null>(null);
+  const houseCoach = {
+    card: coachCard.asReadonly(),
+    read: vi.fn(() => {
+      const answer = answers.houseCoach ?? null;
+      if (answer === 'fails') {
+        const failed = Promise.reject(new HttpErrorResponse({ status: 500 }));
+        failed.catch(() => undefined);
+        return failed;
+      }
+      coachCard.set(answer);
+      return Promise.resolve(answer);
+    }),
+  };
   await TestBed.configureTestingModule({
     imports: [HousePrograms],
     providers: [
@@ -111,6 +141,8 @@ async function render(answers: Answers = {}) {
       { provide: CsrfService, useValue: csrf },
       { provide: UiToast, useValue: toast },
       { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-house') } },
+      { provide: HouseCoachStore, useValue: houseCoach },
+      { provide: HOUSE_COACH_PHOTO_SOURCE, useValue: answers.photo ?? null },
     ],
   }).compileComponents();
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -123,6 +155,7 @@ async function render(answers: Answers = {}) {
     api,
     housePlans,
     profiles,
+    houseCoach,
     csrf,
     calls,
     toast,
@@ -1509,6 +1542,90 @@ describe('HousePrograms', () => {
       const { host } = await render({ programs: read(housePrograms()) });
 
       expect(host.querySelector('[data-type-maxes]')).toBeNull();
+    });
+  });
+
+  describe('TB Gym’s coach by name (the trainee fix plan’s CX19c)', () => {
+    const shelf = read(
+      housePrograms({
+        programs: [starterProgram(), homeStarter(), houseProgram(), powerbuilding()],
+      }),
+    );
+    /** What stands right under a card's name: its "by" line, or what the card says next. */
+    const underName = (item: HTMLElement) => item.querySelector('.name')!.nextElementSibling;
+
+    it('names the coach in the lede and under every program’s name, once the house names one', async () => {
+      const { host, houseCoach } = await render({ programs: shelf, houseCoach: RAMI });
+
+      expect(houseCoach.read).toHaveBeenCalledTimes(1);
+      expect(textOf(host.querySelector('.lede'))).toBe(
+        'Written by Rami, TB Gym’s coach. You follow one at a time.',
+      );
+      expect(host.querySelector('.lede bdi')?.getAttribute('dir')).toBe('auto');
+      const cards = [...host.querySelectorAll<HTMLElement>('[data-program]')];
+      expect(cards).toHaveLength(4);
+      for (const item of cards) {
+        const by = underName(item)!;
+        expect(by.hasAttribute('data-by-coach')).toBe(true);
+        expect(textOf(by)).toBe('by Rami');
+      }
+      // One person only: no lines of the card, no tier name and no second coach on the shelf.
+      expect(textOf(host)).not.toContain('Personal trainer since 2015');
+    });
+
+    it('asks no coach outside TB Gym’s own space, where the programs answer 404', async () => {
+      const { host, houseCoach } = await render({ programs: refuse(404), houseCoach: RAMI });
+
+      expect(houseCoach.read).not.toHaveBeenCalled();
+      expect(textOf(host.querySelector('.lede'))).toBe(
+        'Programs written by TB Gym’s coach. You follow one at a time.',
+      );
+    });
+
+    it('keeps the plain lede and no “by” while the house names no coach, or the read fails', async () => {
+      for (const houseCoach of [null, 'fails'] as const) {
+        const { host } = await render({ programs: shelf, houseCoach, photo: PHOTO });
+
+        expect(textOf(host.querySelector('.lede'))).toBe(
+          'Programs written by TB Gym’s coach. You follow one at a time.',
+        );
+        expect(host.querySelector('[data-by-coach]')).toBeNull();
+        // No name, no photo: the photo never shows on its own.
+        expect(host.querySelector('img')).toBeNull();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('shows the coach’s photo at 40 px beside “by” on Start here’s cards alone, once the build has one', async () => {
+      const { host } = await render({ programs: shelf, houseCoach: RAMI, photo: PHOTO });
+
+      const section = host.querySelector<HTMLElement>('[data-start-here]')!;
+      const heroes = [...section.querySelectorAll<HTMLElement>('[data-program]')];
+      expect(heroes).toHaveLength(2);
+      for (const hero of heroes) {
+        const face = underName(hero)!.querySelector<HTMLImageElement>('img[data-coach-photo]')!;
+        expect(face.getAttribute('src')).toBe(PHOTO.src);
+        expect(face.getAttribute('alt')).toBe('');
+        expect(face.getAttribute('width')).toBe('40');
+        expect(face.getAttribute('height')).toBe('40');
+      }
+      const others = [...host.querySelectorAll<HTMLElement>('[data-program]')].filter(
+        (item) => !section.contains(item),
+      );
+      expect(others.length).toBeGreaterThan(0);
+      for (const item of others) {
+        expect(textOf(underName(item))).toBe('by Rami');
+        expect(item.querySelector('img')).toBeNull();
+      }
+    });
+
+    it('needs no photo for “by”: with none, Start here’s cards read it alone, never with initials', async () => {
+      const { host } = await render({ programs: shelf, houseCoach: RAMI });
+
+      for (const hero of host.querySelectorAll<HTMLElement>('[data-start-here] [data-program]')) {
+        expect(underName(hero)!.querySelector('img')).toBeNull();
+        expect(textOf(underName(hero))).toBe('by Rami');
+      }
     });
   });
 });

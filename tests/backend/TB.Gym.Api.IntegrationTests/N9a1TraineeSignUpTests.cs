@@ -1719,6 +1719,57 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.Contains($"House sign-up {stored.Id} was stored.", log);
     }
 
+    /// <summary>
+    /// The trainee fix plan's CX19c (the owner's Q2 (a)): the public read carries TB Gym's coach card while sign-up is
+    /// open or full and the name is filled, and nothing of it while closed, to a stranger or to someone signed in.
+    /// </summary>
+    [TestMethod]
+    public async Task CX19TheStatusReadCarriesTheCoachsCardWhileOpenOrFullAndNeverWhileClosed()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("cx19-card", signUpsPerWeek: "1");
+        using var visitor = CreateClient();
+
+        // Open, with the card's settings empty, then with its lines alone: no card.
+        Assert.AreEqual(("Open", (N9a1CoachCard?)null), N9a1StatusCard(await N9a1StatusAsync(visitor)));
+        await N9a1SettingAsync(house.Admin, "CoachCardLineOne", "Personal trainer since 2015");
+        Assert.AreEqual(("Open", (N9a1CoachCard?)null), N9a1StatusCard(await N9a1StatusAsync(visitor)));
+
+        // The name filled: the card, each line as it stands.
+        await N9a1SettingAsync(house.Admin, "CoachCardName", "Hadi");
+        var card = new N9a1CoachCard("Hadi", "Personal trainer since 2015", null);
+        Assert.AreEqual(("Open", (N9a1CoachCard?)card), N9a1StatusCard(await N9a1StatusAsync(visitor)));
+        await N9a1SettingAsync(house.Admin, "CoachCardLineTwo", "I start everyone light.");
+        card = card with { LineTwo = "I start everyone light." };
+        Assert.AreEqual(("Open", (N9a1CoachCard?)card), N9a1StatusCard(await N9a1StatusAsync(visitor)));
+
+        // The week's one place taken: full, still with the card, to the stranger and to the trainee signed in.
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "n9a1-cx19-card-talia@example.test", "Talia", "Wexford");
+        Assert.AreEqual(("Full", (N9a1CoachCard?)card), N9a1StatusCard(await N9a1StatusAsync(visitor)));
+        var signedIn = await N9a1StatusAsync(trainee.Client);
+        Assert.AreEqual(("Full", (N9a1CoachCard?)card, "Joined"), (signedIn.Status, signedIn.Coach, signedIn.CallerSignUp));
+
+        // Closed: nothing of the house, the card included, whoever asks.
+        await N9a1SettingAsync(house.Admin, N9a1PlacesSetting, "0");
+        foreach (var (client, who) in new[] { (visitor, "a stranger"), (trainee.Client, "the trainee signed in") })
+        {
+            var closed = await N9a1StatusAsync(client);
+            Assert.AreEqual(
+                ("Closed", (string?)null, (N9a1CoachCard?)null),
+                (closed.Status, closed.WorkspaceName, closed.Coach),
+                who);
+        }
+
+        // Open again with the name emptied: no card, the lines kept for when it is filled again.
+        await N9a1SettingAsync(house.Admin, N9a1PlacesSetting, "5");
+        await N9a1SettingAsync(house.Admin, "CoachCardName", null);
+        Assert.AreEqual(("Open", (N9a1CoachCard?)null), N9a1StatusCard(await N9a1StatusAsync(visitor)));
+        var raw = await (await visitor.GetAsync(N9a1SignUpUrl)).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Personal trainer since 2015", raw, StringComparison.Ordinal);
+    }
+
+    private static (string Status, N9a1CoachCard? Coach) N9a1StatusCard(N9a1Status status) => (status.Status, status.Coach);
+
     // ---------- helpers the next rows reuse ----------
 
     /// <summary>
@@ -2176,6 +2227,7 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     /// <param name="CallerSignUp">For someone signed in: "Joined", "Waiting", or nothing to say.</param>
     /// <param name="WaitingUntil">With "Waiting": the last house day the waiting sign-up is kept (T1a).</param>
+    /// <param name="Coach">TB Gym's coach card, while open or full with its name filled (CX19c).</param>
     private sealed record N9a1Status(
         string Status,
         string? WorkspaceName,
@@ -2184,7 +2236,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         DateOnly? OpensAgainOn,
         string? FormStamp,
         string? CallerSignUp,
-        DateOnly? WaitingUntil = null);
+        DateOnly? WaitingUntil = null,
+        N9a1CoachCard? Coach = null);
+
+    private sealed record N9a1CoachCard(string FirstName, string? LineOne, string? LineTwo);
 
     /// <summary>Any answer of the sign-up route: the accepted body, or a refusal's code with what it carries.</summary>
     private sealed record N9a1Answer(

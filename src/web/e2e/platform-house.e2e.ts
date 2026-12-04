@@ -41,7 +41,15 @@ type Setting =
   | 'RoutinesOnFree'
   | 'OwnExercisesPerTrainee'
   | 'ContactWhatsApp'
-  | 'ContactWhatsAppHours';
+  | 'ContactWhatsAppHours'
+  | 'CoachCardName'
+  | 'CoachCardLineOne'
+  | 'CoachCardLineTwo';
+
+/** The server's refusal of words a coach's certificate line refuses too (ADR 0039, CX19c), as it words it. */
+const COACH_WORDS_REFUSAL =
+  "Say what the coach did and for how long. TB Gym doesn't call its coach verified, licensed, qualified or approved.";
+const COACH_WORDS = /\b(?:verified|licensed|qualified|approved|physio)/i;
 
 /** A Whish number in the one form the server keeps (CLI-023): each run of spaces one, none after the +. */
 function whishForm(value: string | null): string | null {
@@ -183,6 +191,10 @@ class HouseRecord {
     }
     const body = request.postDataJSON() as { value: string | null; expectedVersion: number };
     this.puts.push({ setting: change[1], body });
+    // The coach card's lines refuse a certificate line's words, as the server does (CX19c).
+    if (/^CoachCardLine/.test(change[1]) && body.value !== null && COACH_WORDS.test(body.value)) {
+      return json(route, 400, { status: 400, errors: { value: [COACH_WORDS_REFUSAL] } });
+    }
     if (this.house === null) {
       return json(route, 409, {
         code: 'house_not_set',
@@ -1201,6 +1213,167 @@ for (const width of [390, 1440]) {
     ]);
   });
 }
+
+// The trainee fix plan's CX19c (Q2 (a)): TB Gym's coach on the card, last as the server lists them, never set.
+const coachCardSettings = (): SettingView[] => [
+  ...allSettings(),
+  ...(['CoachCardName', 'CoachCardLineOne', 'CoachCardLineTwo'] as const).map((setting) => ({
+    setting,
+    value: null,
+    version: 0,
+    changedAtUtc: null,
+    changedByUserId: null,
+    changedByName: null,
+  })),
+];
+const COACH_NAME_LABEL = 'Coach on the card: first name';
+const COACH_NAME_CHANGE = 'Change the coach’s first name on the card';
+const COACH_NAME_HELP =
+  'The first name trainees read on TB Gym’s coach card and as “by {name}” under each program. Fill it only once the coach has agreed to a public photo and name. Empty shows no card.';
+const COACH_NAME_REASON =
+  'Enter the coach’s first name on one line, 40 characters at most, or leave it empty, which shows no card.';
+const COACH_LINE_LABEL = 'Coach on the card: first line';
+const COACH_LINE_CHANGE = 'Change the card’s first line';
+const COACH_LINE_TWO_LABEL = 'Coach on the card: second line';
+const COACH_LINE_TWO_CHANGE = 'Change the card’s second line';
+const coachSheet = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true });
+
+test.describe('TB Gym’s coach card, a refused line included', () => {
+  // The server's refusal of a certificate's words is a 400 the browser logs on its own (CX19c).
+  test.use({
+    allowedConsoleErrors: {
+      patterns: [/status of 400 .*\/api\/platform-admin\/house\/settings\/CoachCardLine/],
+    },
+  });
+
+  for (const width of [390, 1440]) {
+    test(`the coach card’s first name and two lines at ${width}px are set in their sheets, a certificate’s words refused under the box, and emptied with what trainees then see (CX19c)`, async ({
+      page,
+    }) => {
+      const record = await openHouse(page, width, {
+        record: new HouseRecord({ settings: coachCardSettings() }),
+      });
+      const rows = page.locator('[data-settings] li[data-setting]');
+      await expect(rows.nth(-3)).toHaveAttribute('data-setting', 'CoachCardName');
+      await expect(rows.nth(-2)).toHaveAttribute('data-setting', 'CoachCardLineOne');
+      await expect(rows.last()).toHaveAttribute('data-setting', 'CoachCardLineTwo');
+      const name = settingRow(page, 'CoachCardName');
+      const lineOne = settingRow(page, 'CoachCardLineOne');
+      const lineTwo = settingRow(page, 'CoachCardLineTwo');
+      await expect(name.locator('strong')).toHaveText(COACH_NAME_LABEL);
+      await expect(lineOne.locator('strong')).toHaveText(COACH_LINE_LABEL);
+      await expect(lineTwo.locator('strong')).toHaveText(COACH_LINE_TWO_LABEL);
+      for (const row of [name, lineOne, lineTwo]) {
+        await expect(row.locator('[data-value]')).toHaveText('Empty');
+        await expect(row.locator('[data-changed]')).toHaveText('Never set');
+      }
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+
+      // The first name: 41 characters are refused under the box before anything is sent.
+      await name.getByRole('button', { name: COACH_NAME_CHANGE }).click();
+      const nameSheet = coachSheet(page, COACH_NAME_CHANGE);
+      const nameBox = nameSheet.getByLabel(COACH_NAME_LABEL);
+      await expect(nameSheet.locator('[data-in-force]')).toHaveText(
+        'In force now: Empty · Never set',
+      );
+      await expect(nameSheet).toContainText(COACH_NAME_HELP);
+      await expect(nameBox).toHaveAttribute('maxlength', '40');
+      await expect(nameBox).toHaveAttribute('dir', 'auto');
+      await nameBox.evaluate((input: HTMLInputElement) => input.removeAttribute('maxlength'));
+      await nameBox.fill('R'.repeat(41));
+      await nameSheet.getByRole('button', { name: 'Save' }).click();
+      await expect(nameSheet.getByText(COACH_NAME_REASON)).toBeVisible();
+      await expect(nameBox).toHaveAttribute('aria-invalid', 'true');
+      expect(record.puts).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx19c-house-coach-name-sheet-${width}.png`),
+      });
+
+      await nameBox.fill('  Rami ');
+      await nameSheet.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page.getByText('Coach on the card: first name is now Rami.')).toBeVisible();
+      await expect(name.locator('[data-value]')).toHaveText('Rami');
+
+      // The first line: a certificate's words come back refused, in the server's words, under the box.
+      await lineOne.getByRole('button', { name: COACH_LINE_CHANGE }).click();
+      const lineSheet = coachSheet(page, COACH_LINE_CHANGE);
+      const lineBox = lineSheet.getByLabel(COACH_LINE_LABEL);
+      await expect(lineBox).toHaveAttribute('maxlength', '120');
+      await lineBox.fill('Licensed personal trainer');
+      await lineSheet.getByRole('button', { name: 'Save' }).click();
+      await expect(lineSheet.getByText(COACH_WORDS_REFUSAL)).toBeVisible();
+      await expect(lineBox).toHaveValue('Licensed personal trainer');
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx19c-house-coach-line-refused-${width}.png`),
+      });
+      await lineBox.fill('Personal trainer since 2015');
+      await lineSheet.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(lineOne.locator('[data-value]')).toHaveText('Personal trainer since 2015');
+
+      await lineTwo.getByRole('button', { name: COACH_LINE_TWO_CHANGE }).click();
+      await coachSheet(page, COACH_LINE_TWO_CHANGE)
+        .getByLabel(COACH_LINE_TWO_LABEL)
+        .fill('I write every block around the lifts you already know.');
+      await coachSheet(page, COACH_LINE_TWO_CHANGE).getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(lineTwo.locator('[data-value]')).toHaveText(
+        'I write every block around the lifts you already know.',
+      );
+      await expectNoHorizontalOverflow(page);
+      await axe(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx19c-house-coach-${width}.png`),
+        fullPage: true,
+      });
+
+      // Emptied, each says what trainees then see.
+      await lineOne.getByRole('button', { name: COACH_LINE_CHANGE }).click();
+      await coachSheet(page, COACH_LINE_CHANGE).getByLabel(COACH_LINE_LABEL).fill('');
+      await coachSheet(page, COACH_LINE_CHANGE).getByRole('button', { name: 'Save' }).click();
+      await expect(
+        page.getByText(
+          'Coach on the card: first line is now empty, so the coach card leaves it out.',
+        ),
+      ).toBeVisible();
+      await name.getByRole('button', { name: COACH_NAME_CHANGE }).click();
+      await coachSheet(page, COACH_NAME_CHANGE).getByLabel(COACH_NAME_LABEL).fill('');
+      await coachSheet(page, COACH_NAME_CHANGE).getByRole('button', { name: 'Save' }).click();
+      await expect(
+        page.getByText(
+          'Coach on the card: first name is now empty, so trainees see no coach card.',
+        ),
+      ).toBeVisible();
+      await expect(name.locator('[data-value]')).toHaveText('Empty');
+      expect(record.puts).toEqual([
+        { setting: 'CoachCardName', body: { value: 'Rami', expectedVersion: 0 } },
+        {
+          setting: 'CoachCardLineOne',
+          body: { value: 'Licensed personal trainer', expectedVersion: 0 },
+        },
+        {
+          setting: 'CoachCardLineOne',
+          body: { value: 'Personal trainer since 2015', expectedVersion: 0 },
+        },
+        {
+          setting: 'CoachCardLineTwo',
+          body: {
+            value: 'I write every block around the lifts you already know.',
+            expectedVersion: 0,
+          },
+        },
+        { setting: 'CoachCardLineOne', body: { value: null, expectedVersion: 1 } },
+        { setting: 'CoachCardName', body: { value: null, expectedVersion: 1 } },
+      ]);
+    });
+  }
+});
 
 test('Platform billing’s House link opens the page, and its own link leads back', async ({
   page,

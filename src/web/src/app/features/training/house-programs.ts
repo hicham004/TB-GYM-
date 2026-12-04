@@ -19,6 +19,8 @@ import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { ClientCoachStore } from '../../core/client-self/client-coach.store';
+import { HOUSE_COACH_PHOTO_SOURCE } from '../../core/house/house-coach-photo';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { ClientSelfStore, voiceOf } from '../../core/client-self/client-self.store';
 import { houseTierName } from '../../core/i18n/house-tier-names';
@@ -33,6 +35,7 @@ import { EmptyState } from '../../ui/empty-state';
 import { Skeleton } from '../../ui/skeleton';
 import { HousePlansApi } from '../account/house-plans-api';
 import { openAskOf, type HousePlans } from '../account/house-plans.models';
+import { byCoach } from '../house/house-coach-card';
 import { HouseProgramMaxes } from './house-program-maxes-sheet';
 import { HouseProgramsApi } from './house-programs-api';
 import {
@@ -107,6 +110,8 @@ export class HousePrograms extends GuardedSheets {
   private readonly days = inject(ClientDayStore);
   /** The coach, read once for every client page that names them and the dock (UI plan R7.1c). */
   private readonly coaches = inject(ClientCoachStore);
+  /** TB Gym's coach card, read once per space and session (CX19c): the lede and each card name them. */
+  private readonly houseCoach = inject(HouseCoachStore);
   private readonly profiles = inject(ApiClient);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
@@ -132,6 +137,10 @@ export class HousePrograms extends GuardedSheets {
   protected readonly proName = houseTierName('ProPlus');
   protected readonly maxName = houseTierName('Max');
   protected readonly startCancel = $localize`Not now`;
+  /** The coach's first name while the house names one (CX19c), and the photo the build carries, if any. */
+  protected readonly coachName = computed(() => this.houseCoach.card()?.firstName ?? null);
+  protected readonly coachPhoto = inject(HOUSE_COACH_PHOTO_SOURCE);
+  protected readonly byCoach = byCoach;
 
   protected readonly state = signal<PageState>('loading');
   protected readonly read = signal<HouseProgramsRead | null>(null);
@@ -305,6 +314,9 @@ export class HousePrograms extends GuardedSheets {
           this.present(null, null, null, 'closed');
           return;
         }
+        // Only a trainee of the house reads the coach's name (CX19c). It comes when it comes: the list never
+        // waits for it, and a failed read names nobody.
+        void this.houseCoach.read();
         // What the house sells, and whether Max coaches them, matter only with no pass: under one there
         // is nothing to ask for. Both are read at once, so Free waits for no second round trip.
         const [plans, max]: [HousePlans | null, MaxRead | null] =

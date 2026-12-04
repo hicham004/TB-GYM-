@@ -6,6 +6,7 @@ import type {
   TraineeSignUpStatus,
   TraineeSignUpStatusView,
 } from '../../core/api/generated';
+import { type HouseCoach, toHouseCoach } from '../../core/house/house-coach';
 import { deviceTimeZoneId, timeZoneOption } from '../../core/i18n/time-zones';
 import type { DateInputMissing, DateInputStatus } from '../../ui/date-input';
 
@@ -26,6 +27,8 @@ export interface TrainSignUp {
   readonly caller: TraineeCallerSignUp | null;
   /** The house's last calendar day a waiting sign-up is kept, `YYYY-MM-DD`; only for the person waiting. */
   readonly waitingUntil: string | null;
+  /** TB Gym's coach card (CX19c): only while open or full, and only once the admin has filled the name. */
+  readonly coach: HouseCoach | null;
 }
 
 export function toTrainSignUp(view: TraineeSignUpStatusView): TrainSignUp {
@@ -40,6 +43,7 @@ export function toTrainSignUp(view: TraineeSignUpStatusView): TrainSignUp {
     formStamp: view.formStamp ?? null,
     caller: view.callerSignUp ?? null,
     waitingUntil: view.waitingUntil ?? null,
+    coach: view.status === 'Closed' ? null : toHouseCoach(view.coach),
   };
 }
 
@@ -53,6 +57,7 @@ export const CLOSED_SIGN_UP: TrainSignUp = {
   formStamp: null,
   caller: null,
   waitingUntil: null,
+  coach: null,
 };
 
 /**

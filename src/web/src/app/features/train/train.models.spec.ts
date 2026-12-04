@@ -53,6 +53,7 @@ describe('toTrainSignUp', () => {
       formStamp: 'stamp-1',
       caller: null,
       waitingUntil: null,
+      coach: null,
     });
   });
 
@@ -72,6 +73,18 @@ describe('toTrainSignUp', () => {
       toTrainSignUp({ status: 'Closed', callerSignUp: 'Waiting', waitingUntil: '2027-02-14' }),
     ).toEqual({ ...CLOSED_SIGN_UP, caller: 'Waiting', waitingUntil: '2027-02-14' });
     expect(toTrainSignUp({ status: 'Open' }).waitingUntil).toBeNull();
+  });
+
+  it('keeps TB Gym’s coach while open or full, trimmed, and never while closed (CX19c)', () => {
+    const coach = { firstName: ' Rami ', lineOne: 'Personal trainer since 2015', lineTwo: null };
+    const kept = { firstName: 'Rami', lineOne: 'Personal trainer since 2015', lineTwo: null };
+
+    expect(toTrainSignUp({ status: 'Open', coach }).coach).toEqual(kept);
+    expect(toTrainSignUp({ status: 'Full', coach }).coach).toEqual(kept);
+    expect(toTrainSignUp({ status: 'Closed', coach }).coach).toBeNull();
+    expect(toTrainSignUp({ status: 'Open', coach: null }).coach).toBeNull();
+    expect(toTrainSignUp({ status: 'Open' }).coach).toBeNull();
+    expect(toTrainSignUp({ status: 'Open', coach: { ...coach, firstName: ' ' } }).coach).toBeNull();
   });
 
   it('reads the age whether the server writes it as a number or as text, and drops one that is no number', () => {
@@ -97,6 +110,7 @@ describe('CLOSED_SIGN_UP', () => {
       formStamp: null,
       caller: null,
       waitingUntil: null,
+      coach: null,
     });
   });
 });

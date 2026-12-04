@@ -68,6 +68,10 @@ public sealed record TraineeAdmissionResult(int Admitted, int Skipped);
 /// With <see cref="TraineeCallerSignUp.Waiting"/>: the last house day the waiting sign-up is kept, after which the
 /// Worker removes it (D13, L4).
 /// </param>
+/// <param name="Coach">
+/// TB Gym's coach card (CX19c), while sign-up is open or full and the house's settings hold the coach's name; never
+/// while closed.
+/// </param>
 public sealed record TraineeSignUpStatusView(
     TraineeSignUpStatus Status,
     string? WorkspaceName = null,
@@ -76,7 +80,36 @@ public sealed record TraineeSignUpStatusView(
     DateOnly? OpensAgainOn = null,
     string? FormStamp = null,
     TraineeCallerSignUp? CallerSignUp = null,
-    DateOnly? WaitingUntil = null);
+    DateOnly? WaitingUntil = null,
+    HouseCoachCardView? Coach = null);
+
+/// <summary>
+/// TB Gym's coach card (CLI-026, the trainee fix plan's CX19c): the first name and up to two lines, as the house's
+/// settings hold them (<see cref="HouseCoachCard"/>). The photo is a file of the web build, never part of this.
+/// </summary>
+/// <param name="LineOne">The first line, or null while that setting is empty.</param>
+/// <param name="LineTwo">The second line, or null while that setting is empty.</param>
+public sealed record HouseCoachCardView(string FirstName, string? LineOne, string? LineTwo);
+
+/// <summary>TB Gym's coach card for a current client of the house (CX19c).</summary>
+public interface IHouseCoachCardService
+{
+    Task<HouseCoachCardRead> GetOwnAsync(CancellationToken cancellationToken);
+}
+
+/// <param name="Card">With <see cref="HouseCoachCardReadStatus.Card"/>: the card.</param>
+public sealed record HouseCoachCardRead(HouseCoachCardReadStatus Status, HouseCoachCardView? Card = null);
+
+public enum HouseCoachCardReadStatus
+{
+    /// <summary>Outside the house, or not a current client there.</summary>
+    NotFound = 1,
+
+    /// <summary>The house's settings hold no coach's name, so there is no card.</summary>
+    Empty = 2,
+
+    Card = 3,
+}
 
 public enum TraineeCallerSignUp
 {

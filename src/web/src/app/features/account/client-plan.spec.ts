@@ -18,6 +18,8 @@ import type {
 } from '../../core/api/generated';
 import type { ClientSelfProfile } from '../../core/api/api.models';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
+import type { HouseCoach } from '../../core/house/house-coach';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { NotificationStore } from '../../core/notifications/notification.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -104,6 +106,8 @@ const sentRequest = {
 interface Reader {
   readonly kept?: ClientSelfProfile;
   readonly read?: ClientSelfProfile | null;
+  /** TB Gym's coach card as the store reads it (CX19c): none unless a test says. */
+  readonly houseCoach?: HouseCoach | null;
 }
 
 async function render(
@@ -134,6 +138,14 @@ async function render(
     status: signal(reader.kept ? 'loaded' : 'idle'),
     read: vi.fn(() => Promise.resolve(reader.kept ?? reader.read ?? null)),
   };
+  const coachCard = signal<HouseCoach | null>(null);
+  const houseCoach = {
+    card: coachCard.asReadonly(),
+    read: vi.fn(() => {
+      coachCard.set(reader.houseCoach ?? null);
+      return Promise.resolve(reader.houseCoach ?? null);
+    }),
+  };
   await TestBed.configureTestingModule({
     imports: [ClientPlanPage],
     providers: [
@@ -145,6 +157,7 @@ async function render(
       { provide: TenantStore, useValue: { selectedTenantId } },
       { provide: ClientSelfStore, useValue: self },
       { provide: NotificationStore, useValue: { unread } },
+      { provide: HouseCoachStore, useValue: houseCoach },
     ],
     // A trainee's part is deferred (CX02b): drawn as in the app, once its chunk has loaded.
     deferBlockBehavior: DeferBlockBehavior.Playthrough,
@@ -162,6 +175,7 @@ async function render(
     selectedTenantId,
     unread,
     self,
+    houseCoach,
   };
 }
 
@@ -663,11 +677,20 @@ async function renderTrainee(
   house: Partial<Record<'plans' | 'ask' | 'moneySent', ReturnType<typeof vi.fn>>> = {},
   ...plans: OwnPlanView[]
 ) {
+  return renderTraineeWithCoach(null, house, ...plans);
+}
+
+/** A trainee's Membership while the house names `houseCoach` on its card (CX19c). */
+async function renderTraineeWithCoach(
+  houseCoach: HouseCoach | null,
+  house: Partial<Record<'plans' | 'ask' | 'moneySent', ReturnType<typeof vi.fn>>> = {},
+  ...plans: OwnPlanView[]
+) {
   return render(
     () => of(traineeView(...plans)),
     {},
     { plans: vi.fn(() => of(houseRead())), ...house },
-    { read: finishedProfile({ selfDirected: true, houseTier: 'Free' }) },
+    { read: finishedProfile({ selfDirected: true, houseTier: 'Free' }), houseCoach },
   );
 }
 
@@ -1397,6 +1420,48 @@ describe('ClientPlanPage for a trainee asking for Max (notes plan N9c5b)', () =>
     ]);
     expect(host.querySelector('[data-place-line], .option button')).toBeNull();
     expect(text(host)).not.toContain('You can still ask');
+  });
+
+  it('names TB Gym’s coach under Max’s name alone, once the house names one (CX19c)', async () => {
+    const rami: HouseCoach = {
+      firstName: 'Rami',
+      lineOne: 'Personal trainer since 2015',
+      lineTwo: 'I write every block around the lifts you already know.',
+    };
+    const { host, houseCoach } = await renderTraineeWithCoach(rami, {
+      plans: vi.fn(() => of(withMax())),
+    });
+
+    expect(houseCoach.read).toHaveBeenCalled();
+    const offers = [...host.querySelectorAll<HTMLElement>('article.offer')];
+    expect(offers.map((offer) => text(offer.querySelector('h3')!))).toEqual(['Pro+', 'Max']);
+    const card = offers[1].querySelector<HTMLElement>('app-house-coach-card')!;
+    expect(card.previousElementSibling?.tagName).toBe('H3');
+    expect(text(card.querySelector('[data-coach-name]')!)).toBe('Rami, TB Gym’s coach');
+    expect([...card.querySelectorAll('[data-coach-line]')].map((line) => text(line))).toEqual([
+      'Personal trainer since 2015',
+      'I write every block around the lifts you already know.',
+    ]);
+    expect(card.querySelector('img')).toBeNull();
+    // One person, on Max's group alone.
+    expect(host.querySelectorAll('app-house-coach-card')).toHaveLength(1);
+    expect(offers[0].querySelector('app-house-coach-card')).toBeNull();
+  });
+
+  it('shows no coach card while the house names none, and reads none while Max is not on sale', async () => {
+    const unnamed = await renderTraineeWithCoach(null, { plans: vi.fn(() => of(withMax())) });
+    expect(unnamed.houseCoach.read).toHaveBeenCalled();
+    expect(unnamed.host.querySelector('app-house-coach-card')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const rami: HouseCoach = { firstName: 'Rami', lineOne: null, lineTwo: null };
+    const noMax = await renderTraineeWithCoach(rami, {
+      plans: vi.fn(() => of(houseRead({ plans: [offerView(), EIGHT_WEEKS] }))),
+    });
+    expect(noMax.host.querySelectorAll('article.offer')).toHaveLength(1);
+    expect(noMax.houseCoach.read).not.toHaveBeenCalled();
+    expect(noMax.host.querySelector('app-house-coach-card')).toBeNull();
+    expect(text(noMax.host)).not.toContain('Rami');
   });
 
   it('says nothing of places while a Max place is open, or when the read does not say', async () => {

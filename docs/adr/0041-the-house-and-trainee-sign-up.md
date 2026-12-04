@@ -157,6 +157,13 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   works no weight out from a max) and the shelf's order, which both reads now share. `StarterMatch` 1.0 (TRN-037) is a
   pure rule in Training that Infrastructure composes from Training's listings and the person's answers, so Training
   still references no other module.
+- TB Gym's coach is named on one card (the owner's Q2 (a) of 3 Dec 2026, the trainee fix plan's CX19c), which changes
+  decision 25's note that a trainee's screens name the house and never a person. Three house settings hold the first
+  name and two lines, empty until the coach agrees in writing; the card is one pure rule in Tenancy (`HouseCoachCard`).
+  The public status read carries it while sign-up is open or full, and `GET /api/house/coach`, composed in
+  Infrastructure from Tenancy's settings and the caller's current profile, gives it to any current client of the
+  house. The photo ships as a static file of the web build, never a media asset. No migration: settings are stored by
+  name.
 
 ## Migration and recovery
 

@@ -131,6 +131,21 @@ h1 {
 .promise {
   font-weight: 600;
 }
+// "by {name}" under the name (CX19c); on Start here's cards the coach's photo stands beside it.
+.by {
+  align-items: center;
+  color: var(--tb-muted);
+  display: flex;
+  font-size: 0.875rem;
+  gap: var(--space-8);
+}
+.by-face {
+  block-size: 40px;
+  border-radius: 50%;
+  flex: none;
+  inline-size: 40px;
+  object-fit: cover;
+}
 
 // ---------- Start here (CX19b) ----------
 

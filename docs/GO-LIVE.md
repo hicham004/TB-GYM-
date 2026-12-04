@@ -150,6 +150,12 @@ web container after changing any of the three. Write the privacy note yourself; 
   people by these two; a program with either not set is listed but never matched), minutes a session and the
   order trainees read. Mark the starter Start here at a gym and its home version Start here at home (the trainee
   fix plan's CX19b, CX10b's step 5): one a place, for people new to the gym, with weights picked by feel.
+- **TB Gym's coach card** (CLI-026, the trainee fix plan's CX19c, CX10b's step 6): only once the coach has agreed in
+  writing to a public name and photo. Put the photo, a square WebP of at least 144 px, in
+  `src/web/public/images/house/` and set `HOUSE_COACH_PHOTO` (`src/web/src/app/core/house/house-coach-photo.ts`) to
+  its file and size, in a small commit of its own, then deploy. Then fill the House page's three card settings: the
+  coach's first name and the two lines (true qualifications and years; a sentence in the coach's own words). An
+  empty name shows no card, no "by {name}" and no photo anywhere; an empty line is left out.
 
 ## Before launch: a test copy on Render
 

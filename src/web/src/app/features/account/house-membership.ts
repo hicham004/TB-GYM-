@@ -21,6 +21,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
 import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -48,6 +49,7 @@ import {
   type HousePlans,
   type OpenAskCard,
 } from './house-plans.models';
+import { HouseCoachCard } from '../house/house-coach-card';
 import { OwnPlanCard } from './own-plan-card';
 
 /** Where the house's part of the page stands: none outside it (the server's 404), or its read. */
@@ -88,6 +90,7 @@ const STILL_TO_END: ReadonlySet<string> = new Set([
   selector: 'app-house-membership',
   imports: [
     Button,
+    HouseCoachCard,
     HousePlanAskSheet,
     HousePlanPaidSheet,
     NgTemplateOutlet,
@@ -102,6 +105,8 @@ const STILL_TO_END: ReadonlySet<string> = new Set([
 })
 export class HouseMembership {
   private readonly housePlans = inject(HousePlansApi);
+  /** TB Gym's coach card, read only once Max is on sale here (CX19c). */
+  private readonly houseCoach = inject(HouseCoachStore);
   private readonly sheets = inject(UiSheet);
   private readonly toast = inject(UiToast);
   private readonly locale = inject(LOCALE_ID);
@@ -159,6 +164,8 @@ export class HouseMembership {
     if (!house || openAskOf(house.asks) !== null) return [];
     return planGroups(house.plans, this.locale);
   });
+  /** The coach on Max's card, while the house names one (CX19c). */
+  protected readonly coach = this.houseCoach.card;
   /** Whether an option may be asked for: the server opens asks once the house's Whish number is filled. */
   protected readonly asksOpen = computed(() => this.house()?.asksOpen === true);
   protected readonly earlier = computed(() => {
@@ -184,6 +191,12 @@ export class HouseMembership {
 
   constructor() {
     void this.read(false);
+    // The coach card is read once Max is among the plans to add, never before: no other place here shows it.
+    effect(() => {
+      if (this.groups().some((group) => group.tier === 'Max')) {
+        untracked(() => void this.houseCoach.read());
+      }
+    });
     let seen: number | null = null;
     effect(() => {
       const asked = this.refresh();

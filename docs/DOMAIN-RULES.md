@@ -414,7 +414,10 @@ off, TRN-036). Since T11a: how many exercises of their own a trainee keeps, the 
 keeps them switched off, LIB-008). Since CX02a (decision D11): TB Gym's WhatsApp number, in the website's own form (a +
 and 7 to 15 digits, the first not 0, kept with nothing between them; spaces typed between groups are dropped; empty
 shows trainees no contact, SUB-020), and when TB Gym answers there (kept as typed once trimmed, one line of 80
-characters at most; empty shows the number alone). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
+characters at most; empty shows the number alone). Since CX19c (the owner's Q2 (a)): TB Gym's coach card, a first name
+(1 to 40 characters) and two lines (up to 120 characters each), each kept as typed once trimmed, on one line, the lines
+refusing ADR 0039's words as a coach's certificate line does (CLI-021); an empty name shows no card, no "by {name}" and
+no photo anywhere, and an empty line is left out (CLI-026). Sign-up reads its own two alone, beside the house's library (CLI-024 v2). The rows
 are the house's alone: a trigger refuses one for any other workspace.
 
 **CLI-024** Trainee sign-up v2 (`TraineeSignUp`; decisions 24, 25 and 34). `POST /api/auth/register/trainee` is
@@ -425,7 +428,9 @@ nothing to log; the signed-in join, the confirmation and the Worker's admission 
 proven while the library is empty waits and is let in once an exercise is back. The platform admin's House page reads
 how many exercises are in use and how many documents a person who signs up is asked to accept, and says at none that
 sign-up stays closed (T4b); `GET` on the same address
-tells the public page open, full for the week or closed, and for a closed sign-up nothing of the house; sign-in draws
+tells the public page open, full for the week or closed, and for a closed sign-up nothing of the house (while open or
+full it also carries TB Gym's coach card, `coach`, once CLI-023's settings hold the coach's name, from the settings it
+already reads; the trainee fix plan's CX19c); sign-in draws
 its one link to `/train` from it once the app has started, only while it is not closed (T4b, D7), and the homepage
 draws three for a visitor (a line under the hero, the phone Menu's last item and the facts) in the HTML the build
 writes, whatever sign-up's state, and asks nothing (the trainee fix plan's CX06b, Q5);
@@ -538,6 +543,15 @@ Their screens take TB Gym's words from that one read (trainee plan T3b; words tr
 known, never a coach's): they are told "TB Gym's coach can see what you log" on `/train`, on Me and on the photo
 sheets (decision D6: the house's staff may open what a trainee logs), and a note in a program's workout is a note
 kept with the workout that nobody at TB Gym is told of (D11), which the server already makes true.
+Decision 25's note (a trainee's screens name the house, never a person) changed with the owner's Q2 (a) of 3 Dec 2026
+(the trainee fix plan's CX19c): once CLI-023's coach card holds a name, TB Gym's coach's card (the photo, the first
+name, "TB Gym's coach" and up to two lines) shows on `/train` below its first screen, on the programs page ("Written
+by {name}, TB Gym's coach." and "by {name}" on each program, the photo on the Start here cards) and under Max on
+Membership. Any current client of the house reads it on `GET /api/house/coach` (204 while the name is empty, 404
+outside the house, 403 for staff, a former client and another space's member); neither read logs it. It never shows
+on Food, in the dock, in a tier's name, in a notice or in an email (NOT-006). The photo is a static file of the web
+build (`HOUSE_COACH_PHOTO`, none until the owner's word, CX10b), never a media asset, so MED-016 to MED-018 do not
+reach it; with no photo the card shows no face and never initials. Me's who-can-see sentence keeps its words.
 While a trainee's Max plan grants (SUB-019's tier, SUB-021; notes plan N9c5, the owner's word of 11 Nov 2026: Max is
 TB Gym coaching them) the house coaches them as a coach's client is coached, read on the server each time from the
 house's day and never stored: Coach attention reads them as any client (without the plan lines, their money asks

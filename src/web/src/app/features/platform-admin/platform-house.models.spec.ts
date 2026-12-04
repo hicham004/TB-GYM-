@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { HouseSetting } from '../../core/api/generated';
 import {
   emptyHouse,
+  HOUSE_COACH_LINE_ONE,
+  HOUSE_COACH_LINE_TWO,
+  HOUSE_COACH_NAME,
   HOUSE_ID,
   HOUSE_NAME,
   HOUSE_WHATSAPP_HOURS,
@@ -9,6 +12,7 @@ import {
   HOUSE_WHISH_NUMBER,
   houseAdmin,
   houseSetting,
+  houseWithCoachCard,
   houseWithContact,
   houseWithEverySetting,
   noHouse,
@@ -215,6 +219,22 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       ]);
     });
 
+    it('keeps the coach card’s first name and two lines last, in the server’s order, now that the page has words for them (CX19c)', () => {
+      const read = toHouseAdmin(houseWithCoachCard());
+
+      expect(read.settings.map((row) => row.setting).slice(-4)).toEqual([
+        'ContactWhatsAppHours',
+        'CoachCardName',
+        'CoachCardLineOne',
+        'CoachCardLineTwo',
+      ]);
+      expect(read.settings.slice(-3).map((row) => [row.setting, row.value, row.version])).toEqual([
+        ['CoachCardName', HOUSE_COACH_NAME, 1],
+        ['CoachCardLineOne', HOUSE_COACH_LINE_ONE, 1],
+        ['CoachCardLineTwo', HOUSE_COACH_LINE_TWO, 1],
+      ]);
+    });
+
     it('has no house, no settings and no sign-up while no space is marked', () => {
       expect(toHouseAdmin(noHouse())).toEqual({ house: null, settings: [], signUp: null });
     });
@@ -225,6 +245,9 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       const words = houseSettingWords();
 
       expect(Object.keys(words).sort()).toEqual([
+        'CoachCardLineOne',
+        'CoachCardLineTwo',
+        'CoachCardName',
         'ContactWhatsApp',
         'ContactWhatsAppHours',
         'FreeProgressDays',
@@ -344,6 +367,35 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
           'Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.',
         maxLength: 80,
       });
+      // The trainee fix plan's CX19c (Q2 (a)): TB Gym's coach on the card, a first name of 40 and two lines of 120.
+      expect(words.CoachCardName).toEqual({
+        kind: 'text',
+        form: 'line',
+        label: 'Coach on the card: first name',
+        inSentence: 'the coach’s first name on the card',
+        help: 'The first name trainees read on TB Gym’s coach card and as “by {name}” under each program. Fill it only once the coach has agreed to a public photo and name. Empty shows no card.',
+        reason:
+          'Enter the coach’s first name on one line, 40 characters at most, or leave it empty, which shows no card.',
+        maxLength: 40,
+      });
+      expect(words.CoachCardLineOne).toEqual({
+        kind: 'text',
+        form: 'line',
+        label: 'Coach on the card: first line',
+        inSentence: 'the card’s first line',
+        help: 'True qualifications and years, such as “Personal trainer since 2015”. Empty leaves it out.',
+        reason: 'Enter one line of 120 characters at most, or leave it empty.',
+        maxLength: 120,
+      });
+      expect(words.CoachCardLineTwo).toEqual({
+        kind: 'text',
+        form: 'line',
+        label: 'Coach on the card: second line',
+        inSentence: 'the card’s second line',
+        help: 'A sentence in the coach’s own words. Empty leaves it out.',
+        reason: 'Enter one line of 120 characters at most, or leave it empty.',
+        maxLength: 120,
+      });
     });
 
     it('keeps a number setting’s bounds and unit, and a text setting’s form and longest form, by its kind', () => {
@@ -364,6 +416,9 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
         [1, 50, 'count'],
         ['whatsApp', 24],
         ['line', 80],
+        ['line', 40],
+        ['line', 120],
+        ['line', 120],
       ]);
     });
 
@@ -528,7 +583,15 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
   });
 
   describe('a text setting, each by its own rule (CX02b)', () => {
-    const text = (setting: 'WhishNumber' | 'ContactWhatsApp' | 'ContactWhatsAppHours') => {
+    const text = (
+      setting:
+        | 'WhishNumber'
+        | 'ContactWhatsApp'
+        | 'ContactWhatsAppHours'
+        | 'CoachCardName'
+        | 'CoachCardLineOne'
+        | 'CoachCardLineTwo',
+    ) => {
       const words = houseSettingWords()[setting];
       if (words.kind !== 'text') throw new Error(`${setting} is not a text setting.`);
       return words;
@@ -552,6 +615,22 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
       expect(textSettingForm(text('ContactWhatsAppHours'), 'a'.repeat(81))).toBeNull();
       expect(textSettingForm(text('ContactWhatsApp'), 'Mon to Sat')).toBeNull();
       expect(textSettingForm(text('WhishNumber'), 'Mon to Sat')).toBeNull();
+    });
+
+    it('takes the coach’s first name on one line of 40 and each card line on one of 120, trimmed (CX19c)', () => {
+      expect(textSettingForm(text('CoachCardName'), '  Rami  ')).toBe('Rami');
+      expect(textSettingForm(text('CoachCardName'), 'a'.repeat(40))).toBe('a'.repeat(40));
+      expect(textSettingForm(text('CoachCardName'), 'a'.repeat(41))).toBeNull();
+      expect(textSettingForm(text('CoachCardName'), 'Rami\nKhoury')).toBeNull();
+      expect(textSettingForm(text('CoachCardName'), '')).toBe('');
+      for (const line of ['CoachCardLineOne', 'CoachCardLineTwo'] as const) {
+        expect(textSettingForm(text(line), ` ${HOUSE_COACH_LINE_ONE} `)).toBe(HOUSE_COACH_LINE_ONE);
+        expect(textSettingForm(text(line), 'a'.repeat(120))).toBe('a'.repeat(120));
+        expect(textSettingForm(text(line), 'a'.repeat(121))).toBeNull();
+        const separated = `Since 2015${String.fromCharCode(0x2029)}Barbell`;
+        expect(textSettingForm(text(line), separated)).toBeNull();
+        expect(textSettingForm(text(line), '')).toBe('');
+      }
     });
 
     it('reads an empty box as empty, whatever the setting', () => {

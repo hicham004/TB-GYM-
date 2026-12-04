@@ -203,6 +203,8 @@ export async function mockSession(
       ? {
           'GET /api/client-plan/me': (route: Route) => json(route, 200, HOUSE_FREE_PLANS),
           'GET /api/house-plans/me': (route: Route) => json(route, 200, HOUSE_PLANS_OFF),
+          // The shelf and Max on Membership read TB Gym's coach card (CX19c): none named, unless the spec says.
+          'GET /api/house/coach': (route: Route) => route.fulfill({ status: 204 }),
         }
       : {}),
     // The coach's plate reads the day off Today (UI plan R9.2b): a coaching space with nobody waiting,

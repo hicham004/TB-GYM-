@@ -145,6 +145,10 @@
           <h3 class="offer-name" [id]="'offer-' + group.productId" dir="auto">
             {{ group.name }}
           </h3>
+          <!-- Max's group alone names the coach who coaches on it, once the house names one (CX19c). -->
+          @if (group.tier === 'Max' && coach(); as card) {
+            <app-house-coach-card class="offer-coach" [coach]="card" />
+          }
           @if (group.description; as description) {
             <p class="description" dir="auto">{{ description }}</p>
           }

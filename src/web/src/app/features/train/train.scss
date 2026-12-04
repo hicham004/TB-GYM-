@@ -90,6 +90,11 @@
   margin: 0;
 }
 
+// TB Gym's coach (CX19c) stands apart from the heading under it.
+.train-coach {
+  margin-block-end: var(--space-12);
+}
+
 .train-arrow {
   display: inline-block;
 }

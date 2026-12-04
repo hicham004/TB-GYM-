@@ -1,7 +1,15 @@
 <div class="house-programs tb-theme">
   <header class="page-head">
     <h1 #heading tabindex="-1" i18n>Programs</h1>
-    <p class="lede" i18n>Programs written by TB Gym’s coach. You follow one at a time.</p>
+    <!-- Once the house names its coach (CX19c), the lede names them; the own-workouts half waits for CX20. -->
+    @if (coachName(); as name) {
+      <p class="lede" data-lede-coach i18n>
+        Written by <bdi dir="auto">{{ name }}</bdi
+        >, TB Gym’s coach. You follow one at a time.
+      </p>
+    } @else {
+      <p class="lede" i18n>Programs written by TB Gym’s coach. You follow one at a time.</p>
+    }
   </header>
 
   @switch (state()) {
@@ -188,6 +196,24 @@
       <h2 class="name">
         <bdi dir="auto">{{ card.program.name }}</bdi>
       </h2>
+    }
+    <!-- "by {name}" under every program's name once the house names its coach; their photo on Start here's (CX19c). -->
+    @if (coachName(); as name) {
+      <p class="by" data-by-coach>
+        @if (hero && coachPhoto; as face) {
+          <img
+            class="by-face"
+            [src]="face.src"
+            width="40"
+            height="40"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            data-coach-photo
+          />
+        }
+        <bdi dir="auto">{{ byCoach(name) }}</bdi>
+      </p>
     }
     @if (card.program.promise; as promise) {
       <p class="promise" dir="auto" data-promise>{{ promise }}</p>

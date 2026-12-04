@@ -2878,6 +2878,79 @@ test.describe('a trainee’s Membership while every place on Max is taken (notes
     });
   });
 
+  for (const [width, height, mode] of [
+    [390, 844, 'system'],
+    [1440, 900, 'system'],
+    [390, 844, 'dark'],
+  ] as const) {
+    test(`at ${width}px, ${mode}, Max names TB Gym’s coach on its card under its name, and Pro+ names nobody (CX19c)`, async ({
+      page,
+    }) => {
+      await openTraineePlan(page, {
+        width,
+        height,
+        house: ASKS_ON_FULL,
+        user: { preferredThemeMode: mode },
+        extra: {
+          'GET /api/house/coach': (route) =>
+            json(route, 200, {
+              firstName: 'Rami',
+              lineOne: 'Personal trainer since 2015',
+              lineTwo: 'I write every block around the lifts you already know.',
+            }),
+        },
+      });
+
+      const add = page.getByRole('region', { name: 'Plans you can add' });
+      const max = add.getByRole('article', { name: 'Max', exact: true });
+      const card = max.locator('h3 + app-house-coach-card');
+      await expect(card.locator('[data-coach-name]')).toHaveText('Rami, TB Gym’s coach');
+      await expect(card.locator('[data-coach-line]')).toHaveText([
+        'Personal trainer since 2015',
+        'I write every block around the lifts you already know.',
+      ]);
+      // The build ships no photo, and no initials stand in for one.
+      await expect(card.locator('img')).toHaveCount(0);
+      await expect(page.locator('app-house-coach-card')).toHaveCount(1);
+      await expect(
+        add.getByRole('article', { name: 'Pro+', exact: true }).locator('app-house-coach-card'),
+      ).toHaveCount(0);
+      if (mode === 'dark') await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolationsWhereReached(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx19c-plan-max-coach-${width}-${mode}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('Max’s coach card wraps inside the screen at 200% text on a 360px phone (CX19c)', async ({
+    page,
+  }) => {
+    await openTraineePlan(page, {
+      width: 360,
+      house: ASKS_ON_FULL,
+      extra: {
+        'GET /api/house/coach': (route) =>
+          json(route, 200, {
+            firstName: 'Rami',
+            lineOne: 'Personal trainer since 2015',
+            lineTwo: null,
+          }),
+      },
+    });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const max = page.getByRole('article', { name: 'Max', exact: true });
+    const card = max.locator('app-house-coach-card');
+    await expect(card).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    const box = (await max.boundingBox())!;
+    const inner = (await card.boundingBox())!;
+    expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  });
+
   test('the full Max card and its Ask for keep inside the screen at 200% text', async ({
     page,
   }) => {

@@ -42,6 +42,14 @@ public sealed class N9a1HouseSignUpDomainTests
     private const string ContactWhatsAppHoursSentence =
         "Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.";
 
+    private const string CoachCardNameSentence =
+        "Enter the coach's first name on one line, 40 characters at most, or leave it empty, which shows no card.";
+
+    private const string CoachCardLineSentence = "Enter one line of 120 characters at most, or leave it empty.";
+
+    private const string CoachCardWordsSentence =
+        "Say what the coach did and for how long. TB Gym doesn't call its coach verified, licensed, qualified or approved.";
+
     private const string NamesRequiredSentence = "First and last names are required.";
 
     private const string NamesTooLongSentence = "First and last names cannot exceed 100 characters.";
@@ -98,7 +106,7 @@ public sealed class N9a1HouseSignUpDomainTests
     {
         // Each change row keeps the setting it changed, so a setting's number is never given to another.
         Assert.AreEqual(
-            "SignUpsPerWeek 1, MinimumSignUpAge 2, FreeProgressDays 3, MediaStorageGigabytes 4, WhishNumber 5, MaxPlaces 6, RoutinesOnFree 7, OwnExercisesPerTrainee 8, ContactWhatsApp 9, ContactWhatsAppHours 10",
+            "SignUpsPerWeek 1, MinimumSignUpAge 2, FreeProgressDays 3, MediaStorageGigabytes 4, WhishNumber 5, MaxPlaces 6, RoutinesOnFree 7, OwnExercisesPerTrainee 8, ContactWhatsApp 9, ContactWhatsAppHours 10, CoachCardName 11, CoachCardLineOne 12, CoachCardLineTwo 13",
             string.Join(", ", Enum.GetValues<HouseSetting>().Select(setting => $"{setting} {(int)setting}")));
         Assert.AreEqual(
             (10_000, 18, 100),
@@ -315,10 +323,200 @@ public sealed class N9a1HouseSignUpDomainTests
                 HouseId, HouseSetting.ContactWhatsAppHours, 1, new string('x', 81), AdminUserId, Now)).PersonMessage());
     }
 
+    // ---- TB Gym's coach card (the trainee fix plan's CX19c, the owner's Q2 (a)) ----
+
+    [TestMethod]
+    public void CX19TheCoachsFirstNameIsKeptTrimmedOnOneLineOfFortyCharactersAtMost()
+    {
+        var forty = "Hadi" + new string('a', 36);
+        var arabic = string.Concat((char)0x0647, (char)0x0627, (char)0x062F, (char)0x064A);
+        var withJoiner = "Nour" + (char)0x200C + "a";
+        (string Typed, string Stored)[] kept =
+        [
+            ("Hadi", "Hadi"),
+            ("  Hadi  ", "Hadi"),
+            ("Jean  Marc", "Jean  Marc"),
+            (forty, forty),
+            (arabic, arabic),
+            (withJoiner, withJoiner),
+            ("Verified", "Verified"),
+        ];
+        foreach (var (typed, stored) in kept)
+        {
+            Assert.AreEqual(HouseSettingValue.Of(stored), HouseSettingRule.Normalize(HouseSetting.CoachCardName, typed), typed);
+        }
+
+        string[] refused =
+        [
+            forty + "b",
+            "Hadi" + (char)10 + "Saad",
+            "Hadi" + (char)13 + (char)10 + "Saad",
+            "Hadi" + (char)9 + "Saad",
+            "Hadi" + (char)0x2028 + "Saad",
+            "Hadi" + (char)0x2029 + "Saad",
+            "Hadi" + (char)0 + "Saad",
+        ];
+        foreach (var typed in refused)
+        {
+            Assert.AreEqual(
+                HouseSettingValue.Refused(CoachCardNameSentence),
+                HouseSettingRule.Normalize(HouseSetting.CoachCardName, typed),
+                typed);
+        }
+
+        Assert.AreEqual(
+            (40, CoachCardNameSentence),
+            (HouseSettingRule.CoachCardNameMaximumLength, HouseSettingRule.CoachCardNameRefusal));
+    }
+
+    [TestMethod]
+    public void CX19ACardsLineIsKeptAsTypedOnOneLineOfAHundredAndTwentyCharactersAtMost()
+    {
+        var hundredTwenty = "Personal trainer since 2015" + new string('.', 93);
+        foreach (var setting in new[] { HouseSetting.CoachCardLineOne, HouseSetting.CoachCardLineTwo })
+        {
+            Assert.AreEqual(HouseSettingValue.Of(hundredTwenty), HouseSettingRule.Normalize(setting, hundredTwenty), $"{setting}");
+            Assert.AreEqual(
+                HouseSettingValue.Of("I coach  beginners, slowly."),
+                HouseSettingRule.Normalize(setting, "  I coach  beginners, slowly. "),
+                $"{setting}: trimmed, and kept as typed inside.");
+            string[] refused =
+            [
+                hundredTwenty + "!",
+                "Since 2015" + (char)10 + "Ten years",
+                "Since 2015" + (char)9 + "Ten years",
+                "Since 2015" + (char)0x2028 + "Ten years",
+                "Since 2015" + (char)0x2029 + "Ten years",
+            ];
+            foreach (var typed in refused)
+            {
+                Assert.AreEqual(
+                    HouseSettingValue.Refused(CoachCardLineSentence),
+                    HouseSettingRule.Normalize(setting, typed),
+                    $"{setting}: {typed}");
+            }
+        }
+
+        Assert.AreEqual(
+            (120, CoachCardLineSentence, CoachCardWordsSentence),
+            (HouseSettingRule.CoachCardLineMaximumLength, HouseSettingRule.CoachCardLineRefusal, HouseSettingRule.CoachCardLineWordsRefusal));
+    }
+
+    /// <summary>
+    /// ADR 0039's words, refused in a card's line exactly as a coach's certificate line refuses them in the Identity
+    /// module, whose pattern is private: each case goes through both, and both answer alike.
+    /// </summary>
+    [TestMethod]
+    public void CX19ACardsLineRefusesTheWordsACoachsCertificateLineRefusesAndNoOthers()
+    {
+        var softHyphen = ((char)0x00AD).ToString();
+        string[] refused =
+        [
+            "Verified coach since 2015",
+            "A licensed trainer",
+            "QUALIFIED in strength",
+            "Approved by the federation",
+            "A physiotherapist too",
+            "Two physiotherapists on call",
+            "Physical therapist",
+            "physical-therapists",
+            "physical " + (char)0x2013 + " therapist",
+            "Ask the physio",
+            "physios welcome",
+            "veri" + softHyphen + "fied",
+        ];
+        foreach (var typed in refused)
+        {
+            foreach (var setting in new[] { HouseSetting.CoachCardLineOne, HouseSetting.CoachCardLineTwo })
+            {
+                Assert.AreEqual(
+                    HouseSettingValue.Refused(CoachCardWordsSentence),
+                    HouseSettingRule.Normalize(setting, typed),
+                    $"{setting}: {typed}");
+            }
+
+            Assert.AreEqual(
+                CoachCertificateText.WhatRefused,
+                Assert.ThrowsExactly<ArgumentException>(() => CoachCertificateLine.NormalizeWhat(typed)).PersonMessage(),
+                $"The certificate line refuses it too: {typed}");
+        }
+
+        string[] allowed =
+        [
+            "Personal trainer since 2015",
+            "Ten years of coaching beginners",
+            "Physique coach since 2019",
+            "Unverified claims are not made here",
+            "Approvals take a week",
+            "Therapist-free strength work",
+        ];
+        foreach (var typed in allowed)
+        {
+            Assert.AreEqual(
+                HouseSettingValue.Of(typed),
+                HouseSettingRule.Normalize(HouseSetting.CoachCardLineOne, typed),
+                typed);
+            Assert.AreEqual(typed, CoachCertificateLine.NormalizeWhat(typed), $"The certificate line keeps it too: {typed}");
+        }
+    }
+
+    [TestMethod]
+    public void CX19TheCardShowsOnlyOnceItsNameIsFilledAndLeavesAnEmptyLineOut()
+    {
+        Assert.IsNull(HouseCoachCard.From(HouseSettings.Empty), "Every setting empty: no card.");
+        Assert.IsNull(
+            HouseCoachCard.From(HouseSettings.From(
+            [
+                new(HouseSetting.CoachCardLineOne, "Personal trainer since 2015"),
+                new(HouseSetting.CoachCardLineTwo, "I start everyone light."),
+            ])),
+            "The lines alone make no card: the name is what shows it.");
+        Assert.AreEqual(
+            new HouseCoachCardView("Hadi", null, null),
+            HouseCoachCard.From(HouseSettings.From([new(HouseSetting.CoachCardName, "Hadi")])));
+        Assert.AreEqual(
+            new HouseCoachCardView("Hadi", null, "I start everyone light."),
+            HouseCoachCard.From(HouseSettings.From(
+            [
+                new(HouseSetting.CoachCardName, "Hadi"),
+                new(HouseSetting.CoachCardLineTwo, "I start everyone light."),
+            ])));
+        var settings = HouseSettings.From(
+        [
+            new(HouseSetting.CoachCardName, "Hadi"),
+            new(HouseSetting.CoachCardLineOne, "Personal trainer since 2015"),
+            new(HouseSetting.CoachCardLineTwo, "I start everyone light."),
+            new(HouseSetting.ContactWhatsApp, "+96170123456"),
+        ]);
+        Assert.AreEqual(
+            ("Hadi", "Personal trainer since 2015", "I start everyone light."),
+            (settings.CoachCardName, settings.CoachCardLineOne, settings.CoachCardLineTwo));
+        Assert.AreEqual(
+            new HouseCoachCardView("Hadi", "Personal trainer since 2015", "I start everyone light."),
+            HouseCoachCard.From(settings));
+        Assert.AreEqual(
+            (null, null, null),
+            (HouseSettings.Empty.CoachCardName, HouseSettings.Empty.CoachCardLineOne, HouseSettings.Empty.CoachCardLineTwo));
+    }
+
+    [TestMethod]
+    public void CX19TheCardsSettingsAreRecordedOnlyInTheirStoredForm()
+    {
+        Assert.AreEqual("Hadi", HouseSettingChange.Record(HouseId, HouseSetting.CoachCardName, 1, "  Hadi ", AdminUserId, Now).Value);
+        Assert.IsNull(HouseSettingChange.Record(HouseId, HouseSetting.CoachCardLineTwo, 2, "   ", AdminUserId, Now).Value);
+        var tooLong = Assert.ThrowsExactly<ArgumentException>(() =>
+            HouseSettingChange.Record(HouseId, HouseSetting.CoachCardName, 1, new string('x', 41), AdminUserId, Now));
+        Assert.AreEqual((CoachCardNameSentence, "value"), (tooLong.PersonMessage(), tooLong.ParamName));
+        Assert.AreEqual(
+            CoachCardWordsSentence,
+            Assert.ThrowsExactly<ArgumentException>(() => HouseSettingChange.Record(
+                HouseId, HouseSetting.CoachCardLineOne, 1, "Licensed coach", AdminUserId, Now)).PersonMessage());
+    }
+
     [TestMethod]
     public void AnUndefinedSettingIsRefusedWhateverIsTyped()
     {
-        HouseSetting[] undefined = [(HouseSetting)0, (HouseSetting)11, (HouseSetting)(-1), (HouseSetting)int.MaxValue];
+        HouseSetting[] undefined = [(HouseSetting)0, (HouseSetting)14, (HouseSetting)(-1), (HouseSetting)int.MaxValue];
         string?[] typed = [null, "", "7", "19", "seven"];
 
         foreach (var setting in undefined)
@@ -432,7 +630,7 @@ public sealed class N9a1HouseSignUpDomainTests
         Assert.AreEqual(SignUpsPerWeekSentence, Refused(HouseSetting.SignUpsPerWeek, "-1").PersonMessage());
         Assert.AreEqual(MinimumSignUpAgeSentence, Refused(HouseSetting.MinimumSignUpAge, "17").PersonMessage());
         Assert.AreEqual(MinimumSignUpAgeSentence, Refused(HouseSetting.MinimumSignUpAge, "101").PersonMessage());
-        Assert.AreEqual(UnknownSettingSentence, Refused((HouseSetting)11, "9").PersonMessage());
+        Assert.AreEqual(UnknownSettingSentence, Refused((HouseSetting)14, "9").PersonMessage());
         Assert.AreEqual(UnknownSettingSentence, Refused((HouseSetting)0, null).PersonMessage());
         Assert.AreEqual("value", Refused(HouseSetting.MinimumSignUpAge, "17").ParamName);
     }

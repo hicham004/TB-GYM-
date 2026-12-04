@@ -7,6 +7,8 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { button, field, fill, leave, press, settle } from '../../../testing/dom';
 import {
   emptyHouse,
+  HOUSE_COACH_LINE_ONE,
+  HOUSE_COACH_NAME,
   HOUSE_WHATSAPP_HOURS,
   HOUSE_WHATSAPP_NUMBER,
   HOUSE_WHISH_NUMBER,
@@ -978,6 +980,102 @@ describe('Changing one of the house’s settings (notes plan N9a2)', () => {
         expect(closed).toEqual([]);
         TestBed.resetTestingModule();
       }
+    });
+  });
+
+  describe('TB Gym’s coach on the card (the trainee fix plan’s CX19c)', () => {
+    const NAME_LABEL = 'Coach on the card: first name';
+    const LINE_LABEL = 'Coach on the card: first line';
+    const NAME_REASON =
+      'Enter the coach’s first name on one line, 40 characters at most, or leave it empty, which shows no card.';
+    const LINE_REASON = 'Enter one line of 120 characters at most, or leave it empty.';
+    /** The server's refusal of words a certificate line refuses too (ADR 0039), as it words it. */
+    const WORDS_REFUSAL =
+      "Say what the coach did and for how long. TB Gym doesn't call its coach verified, licensed, qualified or approved.";
+    const never = (setting: HouseSetting) => toHouseSetting({ setting, value: null, version: 0 });
+
+    it('asks for the first name in a box of 40, with words saying when to fill it', async () => {
+      const { host } = await render({ start: never('CoachCardName') });
+
+      const input = field(host, NAME_LABEL);
+      expect(input).toBe(box(host));
+      expect(input.type).toBe('text');
+      expect(input.getAttribute('dir')).toBe('auto');
+      expect(input.getAttribute('maxlength')).toBe('40');
+      expect(support(host)).toBe(
+        'The first name trainees read on TB Gym’s coach card and as “by {name}” under each program. Fill it only once the coach has agreed to a public photo and name. Empty shows no card.',
+      );
+    });
+
+    it('sends the name and each line trimmed, at version 0 while never set', async () => {
+      for (const [setting, label, typed, sent] of [
+        ['CoachCardName', NAME_LABEL, `  ${HOUSE_COACH_NAME} `, HOUSE_COACH_NAME],
+        ['CoachCardLineOne', LINE_LABEL, ` ${HOUSE_COACH_LINE_ONE}  `, HOUSE_COACH_LINE_ONE],
+      ] as const) {
+        const { fixture, host, api, closed } = await render({ start: never(setting) });
+
+        expect(support(host)).not.toBe('');
+        fill(host, label, typed);
+        await settle(fixture);
+        press(host, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).toHaveBeenCalledWith(setting, sent, 0);
+        expect(closed).toHaveLength(1);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('refuses a name of 41 characters or a line of 121, or a tab or paragraph separator inside, and says why before sending', async () => {
+      for (const [setting, label, typed, reason] of [
+        ['CoachCardName', NAME_LABEL, 'a'.repeat(41), NAME_REASON],
+        ['CoachCardName', NAME_LABEL, 'Rami\tKhoury', NAME_REASON],
+        ['CoachCardLineOne', LINE_LABEL, 'a'.repeat(121), LINE_REASON],
+        [
+          'CoachCardLineOne',
+          LINE_LABEL,
+          `Since 2015${String.fromCharCode(0x2029)}Barbell`,
+          LINE_REASON,
+        ],
+      ] as const) {
+        const { fixture, host, api, closed } = await render({ start: never(setting) });
+
+        fill(host, label, typed);
+        await settle(fixture);
+        press(host, 'Save');
+        await settle(fixture);
+
+        expect(api.changeSetting).not.toHaveBeenCalled();
+        expect(errorUnder(host)).toBe(reason);
+        expect(closed).toEqual([]);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('shows the server’s refusal of a verified or licensed coach under the line, with what was typed', async () => {
+      const { fixture, host, closed } = await render(
+        { start: never('CoachCardLineOne') },
+        {
+          changeSetting: vi.fn(() =>
+            throwError(
+              () =>
+                new HttpErrorResponse({
+                  status: 400,
+                  error: { errors: { value: [WORDS_REFUSAL] } },
+                }),
+            ),
+          ),
+        },
+      );
+
+      fill(host, LINE_LABEL, 'Licensed coach since 2015');
+      await settle(fixture);
+      press(host, 'Save');
+      await settle(fixture);
+
+      expect(errorUnder(host)).toBe(WORDS_REFUSAL);
+      expect(box(host).value).toBe('Licensed coach since 2015');
+      expect(closed).toEqual([]);
     });
   });
 });

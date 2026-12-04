@@ -825,6 +825,43 @@ export function houseWithContact(
   };
 }
 
+/** TB Gym's coach as the card names them (the trainee fix plan's CX19c); made up. */
+export const HOUSE_COACH_NAME = 'Rami';
+export const HOUSE_COACH_LINE_ONE = 'Personal trainer since 2015';
+export const HOUSE_COACH_LINE_TWO = 'I write every block around the lifts you already know.';
+
+/**
+ * The house with all thirteen settings in the server's order (CX19c): `houseWithContact`'s ten, then the coach
+ * card's first name and two lines, each set by Samir Aoun on Thu 12 Nov, or never set when given as null.
+ */
+export function houseWithCoachCard(
+  name: string | null = HOUSE_COACH_NAME,
+  lineOne: string | null = HOUSE_COACH_LINE_ONE,
+  lineTwo: string | null = HOUSE_COACH_LINE_TWO,
+): HouseAdminView {
+  const house = houseWithContact();
+  const card = (setting: HouseSettingView['setting'], value: string | null): HouseSettingView =>
+    value === null
+      ? houseSetting({
+          setting,
+          value: null,
+          version: 0,
+          changedAtUtc: null,
+          changedByUserId: null,
+          changedByName: null,
+        })
+      : houseSetting({ setting, value, version: 1, changedAtUtc: '2026-11-12T08:00:00Z' });
+  return {
+    ...house,
+    settings: [
+      ...house.settings,
+      card('CoachCardName', name),
+      card('CoachCardLineOne', lineOne),
+      card('CoachCardLineTwo', lineTwo),
+    ],
+  };
+}
+
 /** The house before anyone filled its settings: each empty at version 0, so sign-up is closed. */
 export function emptyHouse(): HouseAdminView {
   const house = houseAdmin();

@@ -393,13 +393,22 @@ public sealed class T1aWaitingLineDomainTests
     [TestMethod]
     public void TheStatusReadsLastDayIsAddedLastAndSaysNothingUnlessTold()
     {
-        var last = typeof(TraineeSignUpStatusView).GetConstructors().Single().GetParameters()[^1];
+        // Added after every older one, and followed only by TB Gym's coach card (the trainee fix plan's CX19c).
+        var parameters = typeof(TraineeSignUpStatusView).GetConstructors().Single().GetParameters();
+        var day = parameters[^2];
+        var coach = parameters[^1];
 
-        Assert.AreEqual(nameof(TraineeSignUpStatusView.WaitingUntil), last.Name);
-        Assert.AreEqual(typeof(DateOnly?), last.ParameterType);
-        Assert.IsTrue(last.HasDefaultValue);
-        Assert.IsNull(last.DefaultValue);
-        Assert.IsNull(new TraineeSignUpStatusView(TraineeSignUpStatus.Closed).WaitingUntil);
+        Assert.AreEqual(nameof(TraineeSignUpStatusView.WaitingUntil), day.Name);
+        Assert.AreEqual(typeof(DateOnly?), day.ParameterType);
+        Assert.IsTrue(day.HasDefaultValue);
+        Assert.IsNull(day.DefaultValue);
+        Assert.AreEqual(nameof(TraineeSignUpStatusView.Coach), coach.Name);
+        Assert.AreEqual(typeof(HouseCoachCardView), coach.ParameterType);
+        Assert.IsTrue(coach.HasDefaultValue);
+        Assert.IsNull(coach.DefaultValue);
+        var closed = new TraineeSignUpStatusView(TraineeSignUpStatus.Closed);
+        Assert.IsNull(closed.WaitingUntil);
+        Assert.IsNull(closed.Coach);
     }
 
     // ---- the date of birth stays (CLI-024) ----

@@ -7457,6 +7457,9 @@ Every number is a house setting, empty until the platform admin fills it (CLI-02
 | Exercises of one's own | T11 | 7 (D4) | The feature is switched off |
 | Contact WhatsApp | CX02a (was T13a) | The owner's | No contact is shown |
 | WhatsApp hours | CX02a | The owner's | The number shows alone |
+| Coach on the card: first name | CX19c | The owner's, with {Coach}'s written yes | No card, no "by {name}" and no photo anywhere |
+| Coach on the card: first line | CX19c | The owner's, with {Coach}'s written yes | The line is left out |
+| Coach on the card: second line | CX19c | The owner's, with {Coach}'s written yes | The line is left out |
 | Days a Max offer is kept | T20a | The owner's | An offer has no last day |
 | Days an unpaid ask is kept | T20a | The owner's | An ask never runs out, as today |
 | The Whish account's name | T19 | The owner's | Nothing is shown under the number |

@@ -2772,7 +2772,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   `--tb-on-brand` and, under Pro, its Start in the hero's accent; the other cards follow in the read's order,
   and on Max there is no heading. A card's fact line reads "{n} weeks · {d} days a week · about {m} minutes ·
   {level}", each part only when known, then "· at home" for a home program; "Who it's for" stands only on a
-  card with no level. The shelf sorts nothing. `ui/icon.ts` keeps its glyphs for the
+  card with no level. The shelf sorts nothing. Once the house's card settings hold TB Gym's coach's first name
+  (trainee fix plan CX19c, Q2 (a)), the lede reads "Written by {name}, TB Gym's coach. You follow one at a time.",
+  every card reads "by {name}" under its name, and a Start here card shows the coach's 40 px round photo beside it
+  when the web build holds one; with no name the shelf names nobody. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -3254,7 +3257,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   of chips and each option's length and price on one line; Pro adds "See the programs". While asks are closed (no
   Whish number yet; trainee fix plan CX16b, the coachless plan's default 5) the plans on sale still show, each option
   with the muted "Paying opens soon" in place of its Ask for and Max with no "You can still ask" line: nothing opens or
-  is sent.
+  is sent. Max's group shows TB Gym's coach's card under the plan's name once the house's settings hold the name
+  (trainee fix plan CX19c, Q2 (a); the Max application, until CX40 redraws it).
 - TB Gym's WhatsApp (D11), while the house sends it, once on the page: on the open ask, else under the first paid plan
   still to end, else after the plans; "Something wrong, or it's taking long?" once the money was said sent, else
   "Questions about your plan?", then the hours and "Please don't send health details on WhatsApp." The number is a
@@ -3344,7 +3348,10 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   visitor: the drawn bar, "Train with TB Gym. *Free.*", one 56px lime pill to the form ("Create my free
   account"), Sign in in the header, then Who sees what, Lebanon and a way to the coaches' homepage. Full
   reads "This week's places are taken. We open more on Monday."; closed reads "Sign-up opens soon.". The
-  page stays light on a dark phone; a dark signed-out page waits for the owner.
+  page stays light on a dark phone; a dark signed-out page waits for the owner. Since the trainee fix plan's CX19c
+  (Q2 (a)) TB Gym's coach's card (a 72 px round photo when the web build holds one, "{name}, TB Gym's coach" and up to
+  two lines) stands first below the first screen, above Who sees what, once the live read answers open or full with
+  the coach's name; it is never in the pre-rendered HTML and moves nothing on the first screen.
 
 ---
 

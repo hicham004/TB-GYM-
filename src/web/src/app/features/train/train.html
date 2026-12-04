@@ -100,6 +100,10 @@
       }
     </div>
     <div class="train-below">
+      <!-- TB Gym's coach (CX19c): once the read names one, while open or full; never in the build's HTML. -->
+      @if (view?.coach; as coach) {
+        <app-house-coach-card class="train-coach" [coach]="coach" />
+      }
       <h2 class="auth-subtitle" i18n>Who sees what</h2>
       <!-- Word for word (T3b): the lawyer's to change. -->
       <p class="auth-hint" data-who-sees>{{ coachSees }}</p>

@@ -112,6 +112,8 @@ interface Options {
   readonly start?: (scene: Scene) => { status: number; body: unknown };
   /** How a typed max answers; 200 unless told. */
   readonly max?: (body: { value: number }) => { status: number; body: unknown };
+  /** TB Gym's coach card (CX19c); none named (204) unless told. */
+  readonly coach?: { firstName: string; lineOne: string | null; lineTwo: string | null };
 }
 
 interface Scene {
@@ -161,6 +163,8 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
       return json(route, 200, options.programs ? options.programs(scene) : housePrograms());
     },
     'GET /api/house-plans/me': (route) => json(route, 200, options.plans ?? housePlansView()),
+    'GET /api/house/coach': (route) =>
+      options.coach ? json(route, 200, options.coach) : route.fulfill({ status: 204 }),
     [`POST /api/training/me/house-programs/${BASE_1_LISTING}/start`]: (route) => {
       scene.starts.push(route.request().postDataJSON());
       const answer = options.start?.(scene) ?? { status: 200, body: startedView() };
@@ -446,6 +450,56 @@ for (const [width, height] of SIZES) {
     });
   });
 }
+
+/** TB Gym's coach as the card names them (trainee fix plan CX19c); made up. */
+const RAMI_CARD = { firstName: 'Rami', lineOne: 'Personal trainer since 2015', lineTwo: null };
+
+for (const [width, height] of SIZES) {
+  test(`on Free at ${width}px the lede names TB Gym’s coach and every card reads “by” them under its name (CX19c)`, async ({
+    page,
+  }) => {
+    await openPrograms(page, width, height, { programs: BOTH_STARTERS, coach: RAMI_CARD });
+
+    await expect(page.locator('.lede')).toHaveText(
+      'Written by Rami, TB Gym’s coach. You follow one at a time.',
+    );
+    const cards = page.locator('[data-program]');
+    await expect(cards.first()).toBeVisible();
+    const count = await cards.count();
+    expect(count).toBeGreaterThanOrEqual(4);
+    await expect(page.locator('[data-program] .name + [data-by-coach]')).toHaveText(
+      Array<string>(count).fill('by Rami'),
+    );
+    // The build ships no photo: Start here's cards read "by" alone, with no initials.
+    await expect(page.locator('[data-program] img')).toHaveCount(0);
+    // One person only: no line of the card on the shelf.
+    await expect(page.locator('app-house-programs')).not.toContainText('Personal trainer');
+    expect((await heroContrast(page)).words).toBeGreaterThanOrEqual(4.5);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx19c-shelf-coach-${width}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('on Free at 360px with 200% text in dark, “by” and the lede wrap inside the screen (CX19c)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openPrograms(page, 360, 780, { programs: BOTH_STARTERS, coach: RAMI_CARD });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+  await expect(page.locator('[data-by-coach]').first()).toHaveText('by Rami');
+  expect((await heroContrast(page)).words).toBeGreaterThanOrEqual(4.5);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx19c-shelf-coach-360-dark-200.png'),
+    fullPage: true,
+  });
+});
 
 test('on Free at 360px with 200% text in dark, the hero wraps and its words keep their contrast (CX19b)', async ({
   page,

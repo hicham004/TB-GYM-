@@ -430,6 +430,9 @@ public sealed partial class Phase3TrainingWorkflowTests
                 new N9a1HouseSetting("OwnExercisesPerTrainee", null, 0, null, null, null),
                 new N9a1HouseSetting("ContactWhatsApp", null, 0, null, null, null),
                 new N9a1HouseSetting("ContactWhatsAppHours", null, 0, null, null, null),
+                new N9a1HouseSetting("CoachCardName", null, 0, null, null, null),
+                new N9a1HouseSetting("CoachCardLineOne", null, 0, null, null, null),
+                new N9a1HouseSetting("CoachCardLineTwo", null, 0, null, null, null),
             },
             empty.Settings);
         Assert.AreEqual("Closed", empty.SignUp!.Status);
@@ -509,6 +512,9 @@ public sealed partial class Phase3TrainingWorkflowTests
                 new N9a1HouseSetting("OwnExercisesPerTrainee", null, 0, null, null, null),
                 new N9a1HouseSetting("ContactWhatsApp", null, 0, null, null, null),
                 new N9a1HouseSetting("ContactWhatsAppHours", null, 0, null, null, null),
+                new N9a1HouseSetting("CoachCardName", null, 0, null, null, null),
+                new N9a1HouseSetting("CoachCardLineOne", null, 0, null, null, null),
+                new N9a1HouseSetting("CoachCardLineTwo", null, 0, null, null, null),
             },
             (await N9a1HouseReadAsync(rami)).Settings);
     }
@@ -612,6 +618,95 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.AreEqual((version, saved.Value, winner.Item2), (stored[^1].Sequence, stored[^1].Value, stored[^1].ChangedByUserId));
             Assert.AreEqual(saved, (await N9a1HouseReadAsync(other)).Settings.Single(item => item.Setting == N9a1PlacesSetting));
         }
+    }
+
+    /// <summary>
+    /// The trainee fix plan's CX19c: the coach card's three settings on the platform admin's route, the admin's alone,
+    /// each kept in its stored form with who changed it and when, refused in the setting's own words, and a stale page
+    /// refused.
+    /// </summary>
+    [TestMethod]
+    public async Task CX19TheCoachCardsSettingsAreThePlatformAdminsAloneAndKeptInTheirStoredFormWithEveryChange()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("cx19-admin", withCoach: true);
+        var adminId = await N9a1UserIdAsync(house.Admin);
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "n9a1-cx19-admin-talia@example.test", "Talia", "Wexford");
+        var before = await N9a1StoredChangesAsync(house.TenantId);
+
+        // Signed out: 401. The house's Owner, its Coach and a trainee: 403. Nothing kept.
+        using var visitor = CreateClient();
+        await AssertStatusAsync(
+            await visitor.PutAsJsonAsync($"{N9a1HouseUrl}/settings/CoachCardName", new { value = "Hadi", expectedVersion = 0 }),
+            HttpStatusCode.Unauthorized);
+        foreach (var (client, who) in new[] { (house.Owner, "the Owner"), (house.Coach!, "the Coach"), (trainee.Client, "a trainee") })
+        {
+            await AssertStatusAsync(await N9a1PutSettingAsync(client, "CoachCardName", "Hadi", 0), HttpStatusCode.Forbidden);
+            await AssertStatusAsync(await client.GetAsync(N9a1HouseUrl), HttpStatusCode.Forbidden);
+        }
+
+        CollectionAssert.AreEqual(before, await N9a1StoredChangesAsync(house.TenantId));
+
+        // Refused in each setting's words, nothing kept.
+        foreach (var (setting, typed, words) in new[]
+        {
+            ("CoachCardName", new string('h', 41), HouseSettingRule.CoachCardNameRefusal),
+            ("CoachCardName", "Hadi\nSaad", HouseSettingRule.CoachCardNameRefusal),
+            ("CoachCardLineOne", new string('x', 121), HouseSettingRule.CoachCardLineRefusal),
+            ("CoachCardLineOne", "Since 2015\tTen years", HouseSettingRule.CoachCardLineRefusal),
+            ("CoachCardLineOne", "A licensed personal trainer", HouseSettingRule.CoachCardLineWordsRefusal),
+            ("CoachCardLineTwo", "Verified by TB Gym", HouseSettingRule.CoachCardLineWordsRefusal),
+            ("CoachCardLineTwo", "Ask the physio first", HouseSettingRule.CoachCardLineWordsRefusal),
+        })
+        {
+            var refused = await N9a1PutSettingAsync(house.Admin, setting, typed, 0);
+            await AssertStatusAsync(refused, HttpStatusCode.BadRequest);
+            var problem = await RequiredJsonAsync<N9a1Problem>(refused);
+            CollectionAssert.AreEqual(N9a1ValueField, problem.Errors.Keys.ToArray(), typed);
+            Assert.AreEqual(words, problem.Errors["value"].Single(), $"{setting}: {typed}");
+        }
+
+        CollectionAssert.AreEqual(before, await N9a1StoredChangesAsync(house.TenantId));
+
+        // Kept trimmed, each as its own change 1 with who made it and when.
+        var at = RequiredTestClock.UtcNow;
+        var name = await N9a1ChangedAsync(house.Admin, "CoachCardName", "  Hadi ", 0);
+        Assert.AreEqual(
+            ("CoachCardName", (string?)"Hadi", 1, (DateTimeOffset?)at, (Guid?)adminId),
+            (name.Setting, name.Value, name.Version, name.ChangedAtUtc, name.ChangedByUserId));
+        Assert.AreEqual(
+            ("Personal trainer since 2015", 1),
+            await N9a1ValueAndVersionAsync(house.Admin, "CoachCardLineOne", " Personal trainer since 2015 ", 0));
+        Assert.AreEqual(
+            ("I start everyone light,  then add.", 1),
+            await N9a1ValueAndVersionAsync(house.Admin, "CoachCardLineTwo", "I start everyone light,  then add.", 0));
+
+        // A page that read the name before that change: refused, and nothing kept.
+        var stale = await N9a1PutSettingAsync(house.Admin, "CoachCardName", "Rami", 0);
+        Assert.AreEqual("house_setting_changed", (await N9a1AnswerAsync(stale, HttpStatusCode.Conflict)).Code);
+
+        // Emptied: a change of its own.
+        Assert.AreEqual((null, 2), await N9a1ValueAndVersionAsync(house.Admin, "CoachCardName", "   ", 1));
+        var stored = (await N9a1StoredChangesAsync(house.TenantId)).Where(item => item.Setting.StartsWith("CoachCard", StringComparison.Ordinal)).ToArray();
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                new N9a1StoredChange("CoachCardName", 1, "Hadi", adminId, at),
+                new N9a1StoredChange("CoachCardName", 2, null, adminId, at),
+                new N9a1StoredChange("CoachCardLineOne", 1, "Personal trainer since 2015", adminId, at),
+                new N9a1StoredChange("CoachCardLineTwo", 1, "I start everyone light,  then add.", adminId, at),
+            },
+            stored);
+    }
+
+    private static async Task<(string? Value, int Version)> N9a1ValueAndVersionAsync(
+        HttpClient admin,
+        string setting,
+        string? value,
+        int expectedVersion)
+    {
+        var saved = await N9a1ChangedAsync(admin, setting, value, expectedVersion);
+        return (saved.Value, saved.Version);
     }
 
     [TestMethod]

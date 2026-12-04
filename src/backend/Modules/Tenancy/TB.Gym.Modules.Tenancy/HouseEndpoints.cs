@@ -186,6 +186,28 @@ public static class HouseEndpoints
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // TB Gym's coach card for a current client of the house (CX19c). The client policy refuses staff, a former
+        // client and a member of another space naming the house; outside the house the card is missing (404), and
+        // while its name is empty there is none (204).
+        endpoints.MapGet("/api/house/coach", async (
+            IHouseCoachCardService service,
+            CancellationToken cancellationToken) =>
+        {
+            var read = await service.GetOwnAsync(cancellationToken);
+            return read.Status switch
+            {
+                HouseCoachCardReadStatus.Card => Results.Ok(read.Card),
+                HouseCoachCardReadStatus.Empty => Results.NoContent(),
+                _ => Results.NotFound(),
+            };
+        })
+        .RequireAuthorization(AuthorizationPolicies.TenantClient)
+        .WithName("GetHouseCoachCard")
+        .WithTags(TenancyModule.Name)
+        .Produces<HouseCoachCardView>()
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status404NotFound);
+
         return endpoints;
     }
 

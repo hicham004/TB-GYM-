@@ -302,7 +302,8 @@ internal sealed class TraineeSignUpService(
             status == TraineeSignUpStatus.Full ? week.EndsOnExclusive : null,
             status == TraineeSignUpStatus.Open ? stamps.Issue(now) : null,
             caller.Kind,
-            caller.WaitingUntil);
+            caller.WaitingUntil,
+            HouseCoachCard.From(settings));
     }
 
     public async Task<TraineeRegistrationResult> RegisterAsync(

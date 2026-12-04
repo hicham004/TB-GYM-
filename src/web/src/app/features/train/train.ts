@@ -24,6 +24,7 @@ import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
 import { AuthFrame } from '../auth/auth-frame';
+import { HouseCoachCard } from '../house/house-coach-card';
 import { TrainApi } from './train-api';
 import { writeTrainHead } from './train-head';
 import { fullSentence, houseClock, houseMembership, type TrainSignUp } from './train.models';
@@ -38,14 +39,15 @@ const BACK_HERE: Params = { returnUrl: '/train' };
  * it, is the open page with its one way in, so it shows before the app is live and a crawler that may
  * not fetch `/api/` still finds it. Once live it reads where sign-up stands (CLI-024) and settles: full
  * or closed changes the pill's place alone, and a read that fails leaves the page as drawn. Someone
- * signed in gets the app's shell, waits for the read, and signs up with the account they have.
+ * signed in gets the app's shell, waits for the read, and signs up with the account they have. Once the
+ * read names TB Gym's coach (open or full, CX19c), their card stands above "Who sees what".
  * Search engines are told to leave it out while sign-up is closed. A visitor's visit is counted once the
  * page is live and the session has answered, as What changed's is (CX23b, WEB-003): its path and campaign
  * tags alone, never at build time and never for someone signed in.
  */
 @Component({
   selector: 'app-train',
-  imports: [AuthFrame, Button, ButtonLink, RouterLink],
+  imports: [AuthFrame, Button, ButtonLink, HouseCoachCard, RouterLink],
   templateUrl: './train.html',
   styleUrls: ['../auth/auth.scss', './train.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

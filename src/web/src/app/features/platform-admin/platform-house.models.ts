@@ -114,6 +114,12 @@ export const WHATSAPP_NUMBER_BOX_LENGTH = 24;
 /** The longest the WhatsApp hours may be, as the server allows: one line beside the number. */
 export const WHATSAPP_HOURS_MAXIMUM_LENGTH = 80;
 
+/** The longest the coach's first name on TB Gym's coach card may be, as the server allows (CX19c). */
+export const COACH_CARD_NAME_MAXIMUM_LENGTH = 40;
+
+/** The longest each of the coach card's two lines may be, as the server allows (CX19c). */
+export const COACH_CARD_LINE_MAXIMUM_LENGTH = 120;
+
 interface HouseSettingWordsBase {
   readonly label: string;
   /** The label inside a sentence: "Change new sign-ups a week". */
@@ -254,6 +260,33 @@ export function houseSettingWords(): Record<HouseSetting, HouseSettingWords> {
       help: $localize`When TB Gym answers there, as trainees read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.`,
       reason: $localize`Enter when TB Gym answers on WhatsApp, on one line of 80 characters at most, or leave it empty.`,
       maxLength: WHATSAPP_HOURS_MAXIMUM_LENGTH,
+    },
+    CoachCardName: {
+      kind: 'text',
+      form: 'line',
+      label: $localize`Coach on the card: first name`,
+      inSentence: $localize`the coach’s first name on the card`,
+      help: $localize`The first name trainees read on TB Gym’s coach card and as “by {name}” under each program. Fill it only once the coach has agreed to a public photo and name. Empty shows no card.`,
+      reason: $localize`Enter the coach’s first name on one line, 40 characters at most, or leave it empty, which shows no card.`,
+      maxLength: COACH_CARD_NAME_MAXIMUM_LENGTH,
+    },
+    CoachCardLineOne: {
+      kind: 'text',
+      form: 'line',
+      label: $localize`Coach on the card: first line`,
+      inSentence: $localize`the card’s first line`,
+      help: $localize`True qualifications and years, such as “Personal trainer since 2015”. Empty leaves it out.`,
+      reason: $localize`Enter one line of 120 characters at most, or leave it empty.`,
+      maxLength: COACH_CARD_LINE_MAXIMUM_LENGTH,
+    },
+    CoachCardLineTwo: {
+      kind: 'text',
+      form: 'line',
+      label: $localize`Coach on the card: second line`,
+      inSentence: $localize`the card’s second line`,
+      help: $localize`A sentence in the coach’s own words. Empty leaves it out.`,
+      reason: $localize`Enter one line of 120 characters at most, or leave it empty.`,
+      maxLength: COACH_CARD_LINE_MAXIMUM_LENGTH,
     },
   };
 }

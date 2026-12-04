@@ -29,9 +29,17 @@ const OPEN: TrainSignUp = {
   formStamp: 'stamp-1',
   caller: null,
   waitingUntil: null,
+  coach: null,
 };
 
 const FULL: TrainSignUp = { ...OPEN, status: 'Full', opensAgainOn: '2026-11-23', formStamp: null };
+
+/** TB Gym's coach as the status read names them while open or full (CX19c); made up. */
+const RAMI = {
+  firstName: 'Rami',
+  lineOne: 'Personal trainer since 2015',
+  lineTwo: 'I write every block around the lifts you already know.',
+};
 
 const MEMBER = {
   id: 'user-1',
@@ -481,6 +489,56 @@ describe('Train', () => {
   });
 
   // CX06a: the build renders the page with no browser and no server behind it.
+  describe('TB Gym’s coach on the card (the trainee fix plan’s CX19c)', () => {
+    it('stands first under the first screen, above Who sees what, once the read names them, open or full', async () => {
+      for (const answer of [OPEN, FULL]) {
+        const { host } = await render({ ...answer, coach: RAMI });
+
+        const below = query(host, '.train-below');
+        const card = query(below, '[data-coach-card]');
+        expect(below.firstElementChild).toBe(card);
+        expect(card.nextElementSibling?.tagName).toBe('H2');
+        expect(textOf(card.nextElementSibling)).toBe('Who sees what');
+        expect(textOf(query(card, '[data-coach-name]'))).toBe('Rami, TB Gym’s coach');
+        expect(Array.from(card.querySelectorAll('[data-coach-line]')).map(textOf)).toEqual([
+          RAMI.lineOne,
+          RAMI.lineTwo,
+        ]);
+        // The build ships no photo, and no initials stand in for one.
+        expect(card.querySelector('img')).toBeNull();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('shows none while closed, while the house names no coach, or while the read fails', async () => {
+      for (const answer of [
+        CLOSED_SIGN_UP,
+        OPEN,
+        FULL,
+        () => throwError(() => new HttpErrorResponse({ status: 503 })),
+      ]) {
+        const { host } = await render(answer);
+
+        expect(host.querySelector('[data-coach-card]')).toBeNull();
+        expect(host.textContent).not.toContain('Rami');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('is never in the build’s HTML, which reads nothing', async () => {
+      const { host, status } = await render({ ...OPEN, coach: RAMI }, { platform: 'server' });
+
+      expect(status).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-coach-card]')).toBeNull();
+    });
+
+    it('stands under the form’s way in for someone signed in too', async () => {
+      const { host } = await render({ ...OPEN, coach: RAMI }, { user: MEMBER });
+
+      expect(query(query(host, '.train-below'), '[data-coach-card]')).toBeTruthy();
+    });
+  });
+
   describe('the build-time render', () => {
     /** The coaches' head, as index.html gives every page. */
     function coachesHead() {

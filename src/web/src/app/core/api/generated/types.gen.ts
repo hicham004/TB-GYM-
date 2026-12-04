@@ -2677,6 +2677,12 @@ export type HouseAdminView = {
   signUp: null | HouseSignUpView;
 };
 
+export type HouseCoachCardView = {
+  firstName: string;
+  lineOne: null | string;
+  lineTwo: null | string;
+};
+
 export type HouseContactView = {
   whatsAppNumber: string;
   hours: null | string;
@@ -2881,7 +2887,10 @@ export type HouseSetting =
   | 'RoutinesOnFree'
   | 'OwnExercisesPerTrainee'
   | 'ContactWhatsApp'
-  | 'ContactWhatsAppHours';
+  | 'ContactWhatsAppHours'
+  | 'CoachCardName'
+  | 'CoachCardLineOne'
+  | 'CoachCardLineTwo';
 
 export type HouseSettingView = {
   setting: HouseSetting;
@@ -5092,6 +5101,7 @@ export type TraineeSignUpStatusView = {
   formStamp?: null | string;
   callerSignUp?: null | TraineeCallerSignUp;
   waitingUntil?: null | string;
+  coach?: null | HouseCoachCardView;
 };
 
 export type TraineeTier = 'Free' | 'ProPlus' | 'Max';
@@ -5922,6 +5932,34 @@ export type RegisterTraineeResponses = {
 };
 
 export type RegisterTraineeResponse = RegisterTraineeResponses[keyof RegisterTraineeResponses];
+
+export type GetHouseCoachCardData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/house/coach';
+};
+
+export type GetHouseCoachCardErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetHouseCoachCardResponses = {
+  /**
+   * OK
+   */
+  200: HouseCoachCardView;
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type GetHouseCoachCardResponse =
+  GetHouseCoachCardResponses[keyof GetHouseCoachCardResponses];
 
 export type GetPublicClientInvitationData = {
   body?: never;

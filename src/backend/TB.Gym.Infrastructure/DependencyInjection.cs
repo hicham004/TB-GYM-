@@ -185,6 +185,8 @@ public static class DependencyInjection
         // A confirmation link sent again, on its own or through password recovery (T1a), for coaches and trainees.
         services.AddScoped<IConfirmationLinkRequests, ConfirmationLinkService>();
         services.AddScoped<IHouseAdminService, HouseAdminService>();
+        // TB Gym's coach card for the house's clients (CX19c): the house's settings and the caller's profile.
+        services.AddScoped<IHouseCoachCardService, HouseCoachCardService>();
         services.AddTraineeSignUps(configuration);
         services.AddScoped<ITeamApplicationService, TeamApplicationService>();
         services.AddScoped<IInvitationApplicationService, InvitationApplicationService>();

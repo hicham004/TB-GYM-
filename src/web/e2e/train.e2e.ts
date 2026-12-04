@@ -1507,6 +1507,80 @@ test('/train on a dark phone keeps its light page, its ink bar and a light brows
   });
 });
 
+/** TB Gym's coach as the status read names them while open or full (trainee fix plan CX19c); made up. */
+const RAMI_CARD = {
+  firstName: 'Rami',
+  lineOne: 'Personal trainer since 2015',
+  lineTwo: 'I write every block around the lifts you already know.',
+};
+
+test('/train names TB Gym’s coach first under the first screen once read, open or full and never closed, at 390px, at 200% text on 360px and on a dark phone', async ({
+  page,
+}) => {
+  let status: object = openStatus({ coach: RAMI_CARD });
+  await asVisitor(page, () => status);
+  await open(page, '/train', 390);
+
+  const card = page.locator('.train-below > [data-coach-card]:first-child');
+  await expect(card).toBeVisible();
+  await expect(card.locator('[data-coach-name]')).toHaveText('Rami, TB Gym’s coach');
+  await expect(card.locator('[data-coach-line]')).toHaveText([
+    RAMI_CARD.lineOne,
+    RAMI_CARD.lineTwo,
+  ]);
+  // The build ships no photo; no initials stand in for one.
+  await expect(card.locator('img')).toHaveCount(0);
+  await expect(page.locator('.train-below > [data-coach-card] + h2')).toHaveText('Who sees what');
+  // Below the pill and its line, not on the first screen's way in.
+  const hint = await page.getByText(NO_CARD).boundingBox();
+  const cardBox = await card.boundingBox();
+  expect(cardBox!.y).toBeGreaterThan(hint!.y + hint!.height);
+  await expectNoHorizontalOverflow(page);
+  await expectAccessible(page);
+  await page.screenshot({ path: test.info().outputPath('train-coach-390.png'), fullPage: true });
+
+  status = { ...FULL, coach: RAMI_CARD };
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-full]')).toBeVisible();
+  await expect(card).toBeVisible();
+
+  // Closed, the server names no coach, and the page shows none.
+  status = CLOSED;
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-closed]')).toBeVisible();
+  await expect(page.locator('[data-coach-card]')).toHaveCount(0);
+
+  status = openStatus({ coach: RAMI_CARD });
+  await open(page, '/train', 360);
+  await bigText(page);
+  await expect(card).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectNoOverlappingWords(page);
+  await page.screenshot({
+    path: test.info().outputPath('train-coach-200-360.png'),
+    fullPage: true,
+  });
+
+  // A dark phone: the card keeps the light page's ink.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, '/train', 390);
+  await expect(card).toBeVisible();
+  const colour = (selector: string) =>
+    card
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).color);
+  expect(await colour('[data-coach-name]')).toBe('rgb(24, 45, 39)');
+  expect(await colour('[data-coach-line]')).toBe('rgb(79, 96, 87)');
+  await expectAccessible(page);
+  await page.screenshot({
+    path: test.info().outputPath('train-coach-dark-390.png'),
+    fullPage: true,
+  });
+});
+
 /** Today's waiting screen in the given state: its words, and the tap or the clock line it carries. */
 async function expectWaiting(page: Page, status: keyof typeof WAITING): Promise<Locator> {
   const waiting = page.locator('[data-trainee-waiting]');

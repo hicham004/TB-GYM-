@@ -148,6 +148,10 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+// TB Gym's coach under Max's name (CX19c).
+.offer-coach {
+  margin-block: var(--space-4);
+}
 
 // The staff's own words, in the lines they wrote them.
 .description {
