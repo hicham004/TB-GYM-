@@ -71,6 +71,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(
             ((string?)"Base Strength", (int?)1, 5m, TrainingLoadRoundingMode.Down, true, 0),
             (offered.RunName, offered.RunPosition, offered.LoadIncrement, offered.LoadRoundingMode, offered.IsOffered, offered.TimesStarted));
+        Assert.AreEqual(0, offered.TimesFollowed, "No follow of TB Gym's starter counts on a program that is none (trainee plan CX11a1).");
         var plain = await N9c3AOfferedAsync(coach, starter.TemplateId, "Anyone starting out");
         Assert.AreEqual(
             ((string?)null, (int?)null, 2.5m, TrainingLoadRoundingMode.Nearest, true, (int?)1, (Guid?)starter.Id),
@@ -280,6 +281,14 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(new HouseProgramSampleExerciseView(house.SquatId, N9c3ASquat, true, 3, 5, 5), program.SampleWeek[0].Exercises.Single());
         Assert.AreEqual(("Pull", 2), (program.SampleWeek[1].Name, program.SampleWeek[1].DayOffset));
         Assert.AreEqual(new HouseProgramSampleExerciseView(house.RowId, N9c3ARow, false, 2, 8, 12), program.SampleWeek[1].Exercises.Single());
+
+        // Each session by its id in the program, so a screen can open Day A (trainee plan CX11a1).
+        CollectionAssert.AreEqual(
+            await CX11aWeekOneSessionsAsync(baseOne.Id),
+            program.SampleWeek.Select(item => item.SessionId).ToArray());
+        CollectionAssert.AreEqual(
+            await CX11aWeekOneSessionsAsync(starter.Id),
+            read.Programs[0].SampleWeek.Select(item => item.SessionId).ToArray());
 
         // The max the squat by share needs, not given yet; the rows by weight need none.
         Assert.AreEqual(
@@ -821,6 +830,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.Contains("roll forward", refused.MessageText);
         Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
         Assert.AreEqual(6L, await A7ScalarAsync(columnsSql));
+
+        // Up again: the later migrations (CX11a1's follows) went back before this one stopped the way.
+        await migrator.MigrateAsync();
         Assert.AreEqual((int?)40, (await N9c3AListingsAsync(owner)).Single().MinutesPerSession);
     }
 

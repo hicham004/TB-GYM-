@@ -380,6 +380,20 @@ public interface ITrainingApplicationService
         Guid listingId,
         StartHouseProgramRequest request,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A self-directed trainee of the house follows TB Gym's starter, an offered program marked Start here, from a day
+    /// this week, with no plan (TRN-038, the trainee fix plan's CX11a1).
+    /// </summary>
+    Task<TrainingCommandResult> FollowStarterAsync(
+        FollowStarterRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>The trainee stops following the starter; a follow already ended answers as it stands (TRN-038).</summary>
+    Task<TrainingCommandResult> StopStarterFollowAsync(
+        Guid followId,
+        StopStarterFollowRequest request,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -409,7 +423,8 @@ public sealed record WithdrawHouseProgramRequest(uint Version);
 /// and <c>LoadUnit</c> are the latest published version's, which a trainee's Start copies; <c>MixesUnits</c> says its
 /// loaded sets mix kilograms and pounds, so it cannot be started. <c>NeedsMax</c> says that version works a weight out
 /// from a max, which keeps a start-here program out of the trainees' slot (trainee plan CX19a); <c>StartsHere</c> is
-/// the mark as stored.
+/// the mark as stored. <c>TimesStarted</c> counts the programs trainees started from it, <c>TimesFollowed</c> the
+/// follows of it as TB Gym's starter, ended ones included (TRN-038, trainee plan CX11a1).
 /// </summary>
 public sealed record HouseProgramListingView(
     Guid ListingId,
@@ -433,6 +448,7 @@ public sealed record HouseProgramListingView(
     TrainingLoadRoundingMode LoadRoundingMode,
     bool IsOffered,
     int TimesStarted,
+    int TimesFollowed,
     uint Version);
 
 /// <summary>Start: the version the trainee read, and a key bound to the trainee, the listing and that version.</summary>
@@ -444,6 +460,34 @@ public sealed record HouseProgramStartedView(
     string Name,
     DateOnly StartDate,
     DateOnly EndDateExclusive);
+
+/// <summary>
+/// Follow TB Gym's starter (TRN-038): the listing marked Start here, the version the trainee read, the house's day they
+/// start on (today to six days on), and a key bound to the trainee, the listing, that version and that day.
+/// </summary>
+public sealed record FollowStarterRequest(
+    Guid ListingId,
+    Guid TemplateVersionId,
+    DateOnly StartsOn,
+    Guid IdempotencyKey);
+
+/// <summary>Stop following the starter: the follow's version as read.</summary>
+public sealed record StopStarterFollowRequest(uint Version);
+
+/// <summary>
+/// A follow of TB Gym's starter (TRN-038): the listing, the program and the version followed, kept for good, the
+/// program's name as that version has it, the house's day it starts on, and its end once ended.
+/// </summary>
+public sealed record StarterFollowView(
+    Guid FollowId,
+    uint Version,
+    Guid ListingId,
+    Guid TemplateId,
+    Guid TemplateVersionId,
+    string ProgramName,
+    DateOnly StartsOn,
+    DateTimeOffset? EndedAtUtc,
+    StarterFollowEndReason? EndReason);
 
 /// <summary>
 /// The house's programs for a self-directed trainee (TRN-034). <c>Pass</c> is the Pro+ plan that grants today (none
@@ -522,7 +566,9 @@ public enum HouseProgramEquipment
     Other = 10,
 }
 
+/// <summary>A session of week 1: <c>SessionId</c> is the program's session, so a screen can open Day A (CX11a1).</summary>
 public sealed record HouseProgramSampleSessionView(
+    Guid SessionId,
     string Name,
     int DayOffset,
     IReadOnlyList<HouseProgramSampleExerciseView> Exercises);
@@ -1949,7 +1995,8 @@ public sealed record TrainingCommandResult(
     HouseProgramStartedView? HouseProgramStarted = null,
     ClientWorkoutDetailResult? WorkoutDetail = null,
     WorkoutRoutineView? Routine = null,
-    WorkoutRoutinesView? Routines = null);
+    WorkoutRoutinesView? Routines = null,
+    StarterFollowView? StarterFollow = null);
 
 public enum TrainingCommandStatus
 {

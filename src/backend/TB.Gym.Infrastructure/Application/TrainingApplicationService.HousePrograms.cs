@@ -17,6 +17,10 @@ internal sealed partial class TrainingApplicationService
 {
     private const string TraineeStartReason = "Started by the trainee from the house's programs.";
 
+    /// <summary>Start's words for a version no longer the latest, which a follow of the starter uses too (CX11a1).</summary>
+    private const string ProgramChangedMessage =
+        "TB Gym changed this program since you read it. Read it again, then start it.";
+
     private (Guid TenantId, long Minute, WorkspaceCalendar Calendar)? calendarCache;
 
     /// <summary>
@@ -501,6 +505,13 @@ internal sealed partial class TrainingApplicationService
                 "TB Gym no longer offers this program. Pick another from the list.");
         }
 
+        // TB Gym's starter is followed, never copied as a dated program (TRN-038, CX11a1). By the stored mark: one whose
+        // newer version needs a max, out of the trainee's slot, is not started either.
+        if (listing.StartsHere)
+        {
+            return Refuse(StarterFollowRule.StarterCode, StarterFollowRule.StarterMessage);
+        }
+
         if (pass is null)
         {
             return Refuse(
@@ -510,9 +521,7 @@ internal sealed partial class TrainingApplicationService
 
         if (askedVersionId is { } asked && asked != version.Id)
         {
-            return Refuse(
-                HouseProgramCodes.Changed,
-                "TB Gym changed this program since you read it. Read it again, then start it.");
+            return Refuse(HouseProgramCodes.Changed, ProgramChangedMessage);
         }
 
         if (unit.IsMixed)
@@ -853,6 +862,12 @@ internal sealed partial class TrainingApplicationService
             .GroupBy(item => item.ListingId)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(item => item.Key, item => item.Count, cancellationToken);
+        // TB Gym's starter followed (TRN-038, CX11a1), ended follows included, in one grouped count.
+        var followed = await dbContext.StarterFollows.AsNoTracking()
+            .Where(item => listingIds.Contains(item.ListingId))
+            .GroupBy(item => item.ListingId)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(item => item.Key, item => item.Count, cancellationToken);
         string NameOf(HouseProgramListing listing) =>
             templates.TryGetValue(listing.TemplateId, out var template) ? template.Name : string.Empty;
         var views = listings
@@ -882,6 +897,7 @@ internal sealed partial class TrainingApplicationService
                     listing.LoadRoundingMode,
                     listing.IsOffered,
                     started.GetValueOrDefault(listing.Id),
+                    followed.GetValueOrDefault(listing.Id),
                     listing.Version);
             })
             .ToDictionary(view => view.ListingId);
@@ -1058,7 +1074,10 @@ internal sealed partial class TrainingApplicationService
             .GroupBy(exercise => exercise.ExerciseId)
             .Select(group => (group.Key, group.First().ExerciseNameSnapshot));
 
-    /// <summary>Week 1 as a trainee reads it before starting: each session's lifts, how many sets and the reps asked.</summary>
+    /// <summary>
+    /// Week 1 as a trainee reads it before starting: each session, by its id in the program (CX11a1), with its lifts, how
+    /// many sets and the reps asked.
+    /// </summary>
     private static HouseProgramSampleSessionView[] SampleWeek(ProgramTemplateVersion version)
     {
         var first = version.Weeks.OrderBy(week => week.WeekNumber).FirstOrDefault();
@@ -1066,6 +1085,7 @@ internal sealed partial class TrainingApplicationService
             ? []
             : first.Sessions.OrderBy(session => session.Position)
                 .Select(session => new HouseProgramSampleSessionView(
+                    session.Id,
                     session.Name,
                     session.DayOffset,
                     session.Exercises.OrderBy(exercise => exercise.Position)

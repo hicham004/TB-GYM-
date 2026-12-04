@@ -11,10 +11,15 @@ public sealed partial class GymDbContext
 
     public DbSet<HouseProgramStart> HouseProgramStarts => Set<HouseProgramStart>();
 
+    public DbSet<StarterFollow> StarterFollows => Set<StarterFollow>();
+
     /// <summary>
     /// The house's programs for its trainees (TRN-034, notes plan N9c3): the Training module's, tenant-owned like any
     /// other row and kept in the house alone by a trigger. A listing is a mutable setting with a row version; a start
-    /// is append-only and checked by a trigger to name the trainee's own program under their own Pro+ plan.
+    /// is append-only and checked by a trigger to name the trainee's own program under their own Pro+ plan. A follow of
+    /// TB Gym's starter (TRN-038, trainee plan CX11a1) names an offered start-here listing and a published version of its
+    /// program; a trigger keeps it in the house, lets a live one change only its first day and its end, and freezes an
+    /// ended one.
     /// </summary>
     private void ConfigureHousePrograms(ModelBuilder builder)
     {
@@ -120,6 +125,50 @@ public sealed partial class GymDbContext
                 .WithMany()
                 .HasForeignKey(item => new { item.TenantId, item.EnrollmentId })
                 .HasPrincipalKey(enrollment => new { enrollment.TenantId, enrollment.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ConfigureTenantEntity(entity);
+        });
+
+        builder.Entity<StarterFollow>(entity =>
+        {
+            entity.ToTable("StarterFollows", "training", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_StarterFollows_End",
+                    "(\"EndedAtUtc\" IS NULL AND \"EndReason\" IS NULL) OR " +
+                    "(\"EndedAtUtc\" IS NOT NULL AND \"EndReason\" IS NOT NULL AND \"EndReason\" IN ('Stopped', 'FollowedAgain'))");
+                table.HasCheckConstraint("CK_StarterFollows_MutationSequence", "\"MutationSequence\" >= 0");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Ignore(item => item.IsLive);
+            entity.Property(item => item.StartsOn).HasColumnType("date");
+            entity.Property(item => item.EndReason).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.MutationSequence);
+            entity.HasIndex(item => new { item.TenantId, item.ClientProfileId }, DatabaseConstraintNames.OneLiveStarterFollow)
+                .IsUnique()
+                .HasFilter("\"EndedAtUtc\" IS NULL");
+            entity.HasIndex(item => new { item.TenantId, item.IdempotencyKey }, DatabaseConstraintNames.OneStarterFollowPerKey)
+                .IsUnique();
+            entity.HasIndex(item => new { item.TenantId, item.ListingId });
+            entity.HasOne<ClientProfile>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ClientProfileId })
+                .HasPrincipalKey(client => new { client.TenantId, client.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<HouseProgramListing>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.ListingId })
+                .HasPrincipalKey(listing => new { listing.TenantId, listing.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProgramTemplate>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.TemplateId })
+                .HasPrincipalKey(template => new { template.TenantId, template.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProgramTemplateVersion>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.TemplateVersionId })
+                .HasPrincipalKey(version => new { version.TenantId, version.Id })
                 .OnDelete(DeleteBehavior.Restrict);
             ConfigureTenantEntity(entity);
         });

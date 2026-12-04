@@ -613,6 +613,42 @@ public static class TrainingEndpoints
         .Produces(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // The trainee follows TB Gym's starter, the program marked Start here, with no plan, and stops it (TRN-038,
+        // trainee plan CX11a1). Not found outside the house and for anyone but its own self-directed trainee.
+        client.MapPost("/starter", async (
+            FollowStarterRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.FollowStarterAsync(request, cancellationToken));
+        })
+        .WithName("FollowMyStarter")
+        .Produces<StarterFollowView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        client.MapPost("/starter/{followId:guid}/stop", async (
+            Guid followId,
+            StopStarterFollowRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.StopStarterFollowAsync(followId, request, cancellationToken));
+        })
+        .WithName("StopMyStarter")
+        .Produces<StarterFollowView>()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
         coach.MapGet("/clients/{clientProfileId:guid}/workouts/{workoutExecutionId:guid}", async (
             Guid clientProfileId,
             Guid workoutExecutionId,
@@ -1134,6 +1170,7 @@ public static class TrainingEndpoints
                 (object?)result.WorkoutDetail ??
                 (object?)result.Routine ??
                 (object?)result.Routines ??
+                (object?)result.StarterFollow ??
                 result.WorkoutExecution),
             TrainingCommandStatus.NotFound => Results.NotFound(),
             TrainingCommandStatus.Forbidden => Results.Forbid(),

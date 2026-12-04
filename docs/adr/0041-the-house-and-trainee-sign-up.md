@@ -164,6 +164,12 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   Infrastructure from Tenancy's settings and the caller's current profile, gives it to any current client of the
   house. The photo ships as a static file of the web build, never a media asset. No migration: settings are stored by
   name.
+- Decision D1 (one starter program on Free) is built as the coachless plan's default 2 (4 Dec 2026, the trainee fix
+  plan's CX11a1 to CX11b2, in place of T17's Free enrollment; TRN-038). The offered program the staff mark Start here
+  is TB Gym's starter: any self-directed trainee follows it free, on Free, Pro+ or Max, and its sessions run as
+  workouts of their own. A follow (`training."StarterFollows"`) is no mesocycle and stands on no enrollment, so no
+  coverage, overlap or money rule moves, Start refuses the starter, a follow never blocks a paying trainee's program,
+  and it outlives Free's yearly renewal. A trigger keeps follows in the house.
 
 ## Migration and recovery
 
@@ -187,4 +193,6 @@ one has, since dropping the owner would put a trainee's private exercise in the 
 widens the outbox's kinds by the house's three plan notices; its `Down` narrows them back while none is queued and
 stops with "roll forward" once one is. CX19a's `HouseProgramListingFacts` adds a listing's six facts, their checks and
 the one-a-place Start here index, rewriting no row; its `Down` drops them while no listing holds a fact and stops with
-"roll forward" once one does, since those are what the staff typed.
+"roll forward" once one does, since those are what the staff typed. CX11a1's `StarterFollows` adds the follows' table, its
+guard and its house trigger; its `Down` drops them while nobody has followed the starter and stops with "roll forward"
+once someone has.

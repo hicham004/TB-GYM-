@@ -587,7 +587,7 @@ the one change that row ever takes (SUB-020), the ask and its booking staying; t
 once (MED-020); a sign-up still waiting is deleted; and the account is emptied as CLI-025 empties one (a reserved
 address, no name, phone or password, locked, every session and link spent), so it can never sign in again and its
 email may sign up as a new person. Kept under the anonymous record, as SYS-004 asks: payments, plans, workouts,
-routines (TRN-036), exercises of their own (LIB-008), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
+follows of TB Gym's starter (TRN-038), routines (TRN-036), exercises of their own (LIB-008), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
 `identity."AccountClosures"` row records whose account, when, who closed it and the counts; logs carry counts only.
 A closed account takes nothing new: the database refuses, at commit, an active membership, a client record or an
 upload for it, so a join, an invitation's acceptance or an upload under way when it closed cannot put the person back.
@@ -841,7 +841,9 @@ not stop. The trainee's plan read names Free apart, with the day it started and 
 carries the covering row's dates). Free raises no plan notice, is never the plan to renew (SUB-014), never names the
 client's plan on the Clients row or page reads while another plan or a pack runs (when it does name the row's plan,
 the row says so, `isHouseFree`, and names no end, trainee plan T15), and never covers a program
-(TRN-011): a program needs another plan of the house, which it sells as Pro+ or Max. Since notes plan N9c3 a program's
+(TRN-011): a program needs another plan of the house, which it sells as Pro+ or Max. It holds TB Gym's starter as
+workouts of one's own (TRN-038, the trainee fix plan's CX11a1), followed free on every tier, and a follow outlives
+Free's yearly renewal. Since notes plan N9c3 a program's
 sessions in the house open only while the plan it sits under grants (TRN-034), not whenever Training is open. Nobody books, renews, pauses, resumes, cancels, edits or
 reprices Free by hand (409 `house_free_plan`); it ends only with the relationship (ADR 0027), and someone who comes
 back through sign-up gets a new profile and a new Free, while one the house invites back gets none, as no client it
@@ -1212,7 +1214,8 @@ authorize zero or multiple sequential mesocycles. A mesocycle must fit fully ins
 enrollment. Phase 3 rejects overlapping primary mesocycles in application code and PostgreSQL;
 supplemental mesocycles are reserved but disabled. The house's Free never covers a program (SUB-019): it holds a
 trainee's own workouts, and a program needs another plan. A self-directed trainee starts a program themselves only
-under the Pro+ plan that grants that day, wholly inside its dates (TRN-034).
+under the Pro+ plan that grants that day, wholly inside its dates (TRN-034). Since the trainee fix plan's CX11a1 Free
+also holds TB Gym's starter as workouts of one's own (TRN-038): a follow is no mesocycle and stands on no enrollment.
 
 **TRN-012** Starting execution snapshots exercise identity and every prescribed set. Actual
 reps/load/exertion/completion/note are separate fields. Completed execution and performance
@@ -1248,7 +1251,9 @@ correct it.
 
 **TRN-014** One Training-owned coverage policy authorizes every date-changing operation:
 assignment, rescheduling, and progression apply. Preview exposes projected overflow, but the
-backend always recomputes on apply. Rejection is atomic and leaves the mesocycle unchanged.
+backend always recomputes on apply. Rejection is atomic and leaves the mesocycle unchanged. A follow of TB Gym's
+starter (TRN-038) is no date-changing operation of a mesocycle: it holds no enrollment's days, so the policy never
+weighs it.
 
 **TRN-015** Completing the last programmed session may make the mesocycle terminal, but the
 completed workout remains visible in the client's read model on its scheduled local date (the program's
@@ -1679,7 +1684,7 @@ suits (no order box on a run's later block, which sends none), checks them as th
 order, and why a start-here entry with `needsMax` is not under Start here. The trainee's shelf draws the read's order,
 the programs to start here under "Start here." on Free and under Pro (none on Max), and sorts nothing.
 A trainee reads the offered programs (`GET /api/training/me/house-programs`): whom each suits, its run and place, its
-weeks and unit, week 1 as a sample (each session's lifts, set count and reps), each lift that works its weight out from
+weeks and unit, week 1 as a sample (each session's id, lifts, set count and reps), each lift that works its weight out from
 a max with the max it would start from, whether it can start today and Start's code if not, the day a block before it
 or a running program frees it, the last day it can start inside the Pro+ pass that grants today (none when the block
 is longer than the pass), and the equipment its exercises use (trainee plan CX16a: each kind the library names now for
@@ -1690,14 +1695,16 @@ CX19a), each run placed whole by its first block on the list and its later block
 start here first, a gym's before home's; then those with an order, by it; then those with none, in CX16a's rule (those
 whose first block works no weight out from a max first, and inside each part runs by name, then the programs in no run
 by name); ties by name, then id. The staff's list gives its offered entries in that order and its withdrawn ones after,
-by name. Start (`POST
+by name, each entry with its starts and, since CX11a1, its follows of the starter (`timesFollowed`, TRN-038). Start (`POST
 /api/training/me/house-programs/{listingId}/start`, with the version read and an idempotency key bound to the trainee,
 the entry and that version) copies the latest published version as the trainee's own program, as Assign program does
 (TRN-001, TRN-003): from the house's today, under the Pro+ plan that grants today (TRN-011: Free, a plan waiting for its
 money, paused or ended never), every week published and shown (TRN-006), in the version's unit, never converted. It
 raises no program-assigned notice (NOT-035), and its Assigned event says the trainee started it. It is refused in this
 order: Training closed (403); the entry withdrawn, the program archived or unpublished (409
-`house_program_not_offered`); no Pro+ pass (`house_program_needs_pass`); the version read no longer the latest
+`house_program_not_offered`); an offered entry marked Start here, TB Gym's starter, which is followed and never started
+(`house_program_starter`, TRN-038, by the stored mark, so one whose latest version needs a max too); no Pro+ pass
+(`house_program_needs_pass`); the version read no longer the latest
 (`house_program_changed`); kg and lb mixed (`house_program_unit`); a run's later block before the trainee started the
 block before it, or before that program's dates have ended (`house_program_block_not_open`: the block before is the
 program offered at the place before, whatever the run is called now, or one started under the run's name at that place;
@@ -1786,6 +1793,34 @@ lower order (none last), then name, then id; the days fit, the person's days aga
 `More`, `NotGiven`); and `HomeOffered`, whether a home program that starts here is among the candidates. With no
 candidate it answers no program, with the fits it can still say. The match only suggests: the shelf lists every
 program, and what a trainee starts is theirs to choose. It logs nothing.
+
+**TRN-038** Coach's workouts and the followed starter (the trainee fix plan's CX11a1; decision D1 built as the
+coachless plan's default 2, ADR 0041). TB Gym's starter is an offered program its staff mark Start here (TRN-034), one
+a place, so a gym's and a home's may both be one; no field, setting or index is added for it. A current self-directed
+trainee of the house follows it for free, Max included: `POST /api/training/me/starter { listingId, templateVersionId,
+startsOn, idempotencyKey }` records a follow (`training."StarterFollows"`) of that listing, its program and the latest
+published version, kept for good (a later version reaches only the next follow, as no template edit reaches an
+assigned program), from a house day from today to six days on. A follow is no mesocycle and stands on no enrollment:
+it writes no enrollment, payment, program or start, holds no day a plan pays for (TRN-014's policy and the GiST
+overlap never weigh it), never refuses a program's Start, which never asks about it, may run beside a program of the
+trainee's, and outlives Free's yearly renewal (SUB-019). It is refused in this order: 404 for anyone else and for a
+listing not found; 400 for an empty key; then, under the trainee's row lock, the key read first (the same trainee,
+listing, version and day answer the first follow as it stands, two retries at once included; any other payload under
+it 409 `idempotency_conflict`); Training closed 403; a day outside the window 400 "Pick a day from today to {day}.";
+a listing that is not an offered start-here program now (withdrawn, its program archived or unpublished, or its
+latest version working a weight out from a max) 409 `starter_not_offered`, "TB Gym's starter isn't offered now. Pick
+a program from the list."; a version no longer the latest 409 `house_program_changed`, in Start's words; a live follow
+of theirs, of either place, 409 `starter_followed`, "You've started {program} already. Carry on with it, or stop it to
+start again from week 1." (one live follow a trainee, a partial unique index). `POST
+/api/training/me/starter/{followId}/stop { version }` ends it (`Stopped`); an ended follow answers as it stands,
+whatever version comes; another person's 404, Training closed 403, a stale version 409 `concurrency_conflict`. Both
+writes validate antiforgery, refuse a released trainee and count against the routine limit. A trigger keeps the rows
+in the house and a guard trigger lets an insert in only live, for a self-directed profile, an offered listing marked
+Start here of its program and a published version of that program; a live follow changes only its first day and its
+end, an ended one nothing, and none is deleted. No notice is raised (NOT-035) and nothing is logged but ids. A
+trainee who left keeps the follow on the old profile; one who comes back has a new profile and none (CLI-024).
+CX11a2 is to run a follow's sessions as coach's workouts: workouts of one's own started from the starter's sessions,
+with their sets and reps as a guide.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

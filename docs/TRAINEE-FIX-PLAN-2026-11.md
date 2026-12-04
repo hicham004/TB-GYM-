@@ -7494,7 +7494,7 @@ each is the owner's to overturn.
 | L19 | No Max offer or booking while the house has no Coach. | Allow it. | T20a |
 | L20 | One mailbox takes one place a week, worked out for Gmail, Proton and Fastmail only, whose own help pages say a tag reaches the same mailbox. | No rule at all, which OWASP's advice leans to; or every domain, which is unsafe. | T2a |
 | L21 | The first run asks three things. "Days a week" waits. | Ask it now: no field holds it and nothing uses it. | T4 |
-| L22 | The starter program leads a new trainee's Today. | "Start a workout" leads. | T17 |
+| L22 | The starter program leads a new trainee's Today. | "Start a workout" leads. | CX13c, CX14b |
 | L23 | The house's numbers page is for its staff, not the platform admin. | The admin's House page. | T23 |
 | L24 | No kit-wide danger button; the closing dialog styles its own. | A new kit variant, which reaches coaches' dialogs. | T2b |
 | L25 | The password rule drops the four kinds and checks a list of common passwords. The length stays 12. For coaches too. | Keep the four kinds; or NIST's 15 characters. | T2a |
@@ -7634,7 +7634,8 @@ each is the owner's to overturn.
 - The lawyer: the consumer terms; the age sentence; the who-can-see sentence (D6); the closing dialog's
   promise; the health consent on Max; whether a calorie-counted meal plan needs a licence.
 - The trainer partner: read the training-max sentence (T16b); write "who it suits" and "What trainees read
-  about it" for each program; pick the starter program (T17).
+  about it" for each program; pick the starter program, which the staff then mark Start here (CX11a1 to CX11b2, not
+  T17).
 - Whish, before any trainee pays. Open a corporate account: Whish's terms keep a personal account, and its
   payment link, for non-commercial use, and the link is paid by card at 3%. Make one test transfer to see
   what the sender's receipt shows. Ask Whish in writing whether a note can go with a transfer, and what Whish

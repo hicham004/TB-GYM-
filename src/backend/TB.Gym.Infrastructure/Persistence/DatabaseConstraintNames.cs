@@ -78,6 +78,14 @@ internal static class DatabaseConstraintNames
     public const string OneHouseProgramStartPerProgram =
         "UX_HouseProgramStarts_Mesocycle";
 
+    /// <summary>One live follow of TB Gym's starter a trainee (TRN-038, trainee plan CX11a1); a second answers <c>starter_followed</c>.</summary>
+    public const string OneLiveStarterFollow =
+        "UX_StarterFollows_OneLive";
+
+    /// <summary>A follow's idempotency key is used once in a workspace (TRN-038); another payload under it is refused.</summary>
+    public const string OneStarterFollowPerKey =
+        "UX_StarterFollows_Key";
+
     /// <summary>
     /// One update of a program's training maxes per idempotency key (STR-002). A retry that loses the
     /// race to the first answers with the first one's result.
