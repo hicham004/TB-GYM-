@@ -614,7 +614,19 @@ public static class TrainingEndpoints
         .ProducesProblem(StatusCodes.Status409Conflict);
 
         // The trainee follows TB Gym's starter, the program marked Start here, with no plan, and stops it (TRN-038,
-        // trainee plan CX11a1). Not found outside the house and for anyone but its own self-directed trainee.
+        // trainee plan CX11a1). Not found outside the house and for anyone but its own self-directed trainee. Since CX11a3
+        // both answer with the starter's read, as every change of the follow's days does.
+        client.MapGet("/starter", async (
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var starter = await service.GetMyStarterAsync(cancellationToken);
+            return starter is null ? Results.NotFound() : Results.Ok(starter);
+        })
+        .WithName("GetMyStarter")
+        .Produces<StarterView>()
+        .Produces(StatusCodes.Status404NotFound);
+
         client.MapPost("/starter", async (
             FollowStarterRequest request,
             HttpContext context,
@@ -626,7 +638,7 @@ public static class TrainingEndpoints
             return ToResult(await service.FollowStarterAsync(request, cancellationToken));
         })
         .WithName("FollowMyStarter")
-        .Produces<StarterFollowView>()
+        .Produces<StarterView>()
         .ProducesValidationProblem()
         .Produces(StatusCodes.Status403Forbidden)
         .Produces(StatusCodes.Status404NotFound)
@@ -644,10 +656,117 @@ public static class TrainingEndpoints
             return ToResult(await service.StopStarterFollowAsync(followId, request, cancellationToken));
         })
         .WithName("StopMyStarter")
-        .Produces<StarterFollowView>()
+        .Produces<StarterView>()
         .Produces(StatusCodes.Status403Forbidden)
         .Produces(StatusCodes.Status404NotFound)
         .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // The follow's days, kept as dates alone (TRN-038, trainee plan CX11a3; the coachless plan's default 10): its first
+        // day, a paused house week and a moved session. Each answers with the starter's read.
+        client.MapPut("/starter/{followId:guid}/starts-on", async (
+            Guid followId,
+            MoveStarterStartRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.MoveStarterStartAsync(followId, request, cancellationToken));
+        })
+        .WithName("MoveMyStarterStart")
+        .Produces<StarterView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        client.MapPut("/starter/{followId:guid}/pauses/{weekOf}", async (
+            Guid followId,
+            DateOnly weekOf,
+            StarterDayChangeRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.PauseStarterWeekAsync(followId, weekOf, request, cancellationToken));
+        })
+        .WithName("PauseMyStarterWeek")
+        .Produces<StarterView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        client.MapDelete("/starter/{followId:guid}/pauses/{weekOf}", async (
+            Guid followId,
+            DateOnly weekOf,
+            [FromBody] StarterDayChangeRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.ResumeStarterWeekAsync(followId, weekOf, request, cancellationToken));
+        })
+        .WithName("ResumeMyStarterWeek")
+        .Produces<StarterView>()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        client.MapPut("/starter/{followId:guid}/moves/{sessionId:guid}", async (
+            Guid followId,
+            Guid sessionId,
+            MoveStarterSessionRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.MoveStarterSessionAsync(followId, sessionId, request, cancellationToken));
+        })
+        .WithName("MoveMyStarterSession")
+        .Produces<StarterView>()
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        client.MapDelete("/starter/{followId:guid}/moves/{sessionId:guid}", async (
+            Guid followId,
+            Guid sessionId,
+            [FromBody] StarterDayChangeRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.PutBackStarterSessionAsync(followId, sessionId, request, cancellationToken));
+        })
+        .WithName("PutBackMyStarterSession")
+        .Produces<StarterView>()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // A session of TB Gym's program read before it starts: the page START opens (TRN-038, trainee plan CX11a3).
+        client.MapGet("/house-sessions/{sessionId:guid}", async (
+            Guid sessionId,
+            ITrainingApplicationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var session = await service.GetMyHouseSessionAsync(sessionId, cancellationToken);
+            return session is null ? Results.NotFound() : Results.Ok(session);
+        })
+        .WithName("GetMyHouseSession")
+        .Produces<HouseSessionView>()
+        .Produces(StatusCodes.Status404NotFound);
 
         coach.MapGet("/clients/{clientProfileId:guid}/workouts/{workoutExecutionId:guid}", async (
             Guid clientProfileId,
@@ -1170,7 +1289,7 @@ public static class TrainingEndpoints
                 (object?)result.WorkoutDetail ??
                 (object?)result.Routine ??
                 (object?)result.Routines ??
-                (object?)result.StarterFollow ??
+                (object?)result.Starter ??
                 result.WorkoutExecution),
             TrainingCommandStatus.NotFound => Results.NotFound(),
             TrainingCommandStatus.Forbidden => Results.Forbid(),

@@ -36,9 +36,10 @@ internal sealed partial class TrainingApplicationService
         }
 
         var tenantId = tenantContext.TenantId;
+        var (_, today) = trainee.Value;
         var clientId = trainee.Value.Client.Id;
         var strategy = dbContext.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        var refusal = await strategy.ExecuteAsync<TrainingCommandResult?>(async () =>
         {
             dbContext.ChangeTracker.Clear();
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -77,6 +78,9 @@ internal sealed partial class TrainingApplicationService
                     : Conflict("idempotency_conflict", FollowKeyReused);
             }
         });
+
+        // A follow, or its key replayed, answers with the starter's read as it stands once committed (CX11a3).
+        return refusal ?? FollowedNow(await StarterReadAsync(clientId, today, cancellationToken));
     }
 
     public async Task<TrainingCommandResult> StopStarterFollowAsync(
@@ -91,6 +95,7 @@ internal sealed partial class TrainingApplicationService
             return NotFound();
         }
 
+        var (_, today) = trainee.Value;
         var clientId = trainee.Value.Client.Id;
         var follow = await dbContext.StarterFollows
             .SingleOrDefaultAsync(item => item.Id == followId && item.ClientProfileId == clientId, cancellationToken);
@@ -102,7 +107,7 @@ internal sealed partial class TrainingApplicationService
         // What already stands writes nothing, whatever version comes, so a repeated stop answers as the first did.
         if (!follow.IsLive)
         {
-            return Followed(await FollowViewAsync(follow, cancellationToken));
+            return FollowedNow(await StarterReadAsync(clientId, today, cancellationToken));
         }
 
         if (!(await GetTrainingAccessAsync(clientId, cancellationToken)).IsAllowed)
@@ -129,18 +134,18 @@ internal sealed partial class TrainingApplicationService
             var now = await dbContext.StarterFollows.AsNoTracking()
                 .SingleOrDefaultAsync(item => item.Id == followId, cancellationToken);
             return now is { IsLive: false }
-                ? Followed(await FollowViewAsync(now, cancellationToken))
+                ? FollowedNow(await StarterReadAsync(clientId, today, cancellationToken))
                 : ConcurrencyConflict();
         }
 
-        return Followed(await FollowViewAsync(follow, cancellationToken));
+        return FollowedNow(await StarterReadAsync(clientId, today, cancellationToken));
     }
 
     /// <summary>
-    /// A follow's checks and write, under the trainee's row lock; true once it was written, with the live follow it ends
-    /// when every session of that one is done (CX11a2).
+    /// A follow's checks and write, under the trainee's row lock: the refusal, or null once it stands (written, or its key
+    /// replayed); true once it was written, with the live follow it ends when every session of that one is done (CX11a2).
     /// </summary>
-    private async Task<(TrainingCommandResult Result, bool Followed)> FollowUnderLockAsync(
+    private async Task<(TrainingCommandResult? Refusal, bool Followed)> FollowUnderLockAsync(
         FollowStarterRequest request,
         CancellationToken cancellationToken)
     {
@@ -156,10 +161,12 @@ internal sealed partial class TrainingApplicationService
             .SingleOrDefaultAsync(item => item.IdempotencyKey == request.IdempotencyKey, cancellationToken);
         if (earlier is not null)
         {
-            // The same trainee, listing, version and day replay the first follow, as it stands; anything else reused it.
+            // The same trainee, listing, version and day replay the first follow, answered as the starter's read stands
+            // (CX11a3); anything else reused it. The day is the follow's own, which may have moved since (CX11a3): a retry
+            // comes before the follow's answer gives a version to move it with, so a later one is refused, never kept.
             return earlier.ClientProfileId == client.Id && earlier.ListingId == request.ListingId &&
                    earlier.TemplateVersionId == request.TemplateVersionId && earlier.StartsOn == request.StartsOn
-                ? (Followed(await FollowViewAsync(earlier, cancellationToken)), false)
+                ? (null, false)
                 : (Conflict("idempotency_conflict", FollowKeyReused), false);
         }
 
@@ -210,7 +217,7 @@ internal sealed partial class TrainingApplicationService
                 return (
                     Conflict(
                         StarterFollowRule.FollowedCode,
-                        StarterFollowRule.FollowedMessage((await FollowViewAsync(live, cancellationToken)).ProgramName)),
+                        StarterFollowRule.FollowedMessage(await FollowedProgramNameAsync(live, cancellationToken))),
                     false);
             }
 
@@ -230,7 +237,7 @@ internal sealed partial class TrainingApplicationService
             request.IdempotencyKey);
         dbContext.StarterFollows.Add(follow);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return (Followed(FollowView(follow, latest.NameSnapshot)), true);
+        return (null, true);
     }
 
     /// <summary>The program's name, as its followed version has it, of the trainee's live follow; null with none.</summary>
@@ -242,13 +249,12 @@ internal sealed partial class TrainingApplicationService
          select version.NameSnapshot)
         .SingleOrDefaultAsync(cancellationToken);
 
-    private async Task<StarterFollowView> FollowViewAsync(StarterFollow follow, CancellationToken cancellationToken) =>
-        FollowView(
-            follow,
-            await dbContext.ProgramTemplateVersions.AsNoTracking()
-                .Where(item => item.Id == follow.TemplateVersionId)
-                .Select(item => item.NameSnapshot)
-                .SingleAsync(cancellationToken));
+    /// <summary>The program's name as the follow's version has it.</summary>
+    private Task<string> FollowedProgramNameAsync(StarterFollow follow, CancellationToken cancellationToken) =>
+        dbContext.ProgramTemplateVersions.AsNoTracking()
+            .Where(item => item.Id == follow.TemplateVersionId)
+            .Select(item => item.NameSnapshot)
+            .SingleAsync(cancellationToken);
 
     private static StarterFollowView FollowView(StarterFollow follow, string programName) =>
         new(
@@ -262,6 +268,7 @@ internal sealed partial class TrainingApplicationService
             follow.EndedAtUtc,
             follow.EndReason);
 
-    private static TrainingCommandResult Followed(StarterFollowView view) =>
-        new(TrainingCommandStatus.Success, StarterFollow: view);
+    /// <summary>Success, answered with the starter's read (CX11a3).</summary>
+    private static TrainingCommandResult FollowedNow(StarterView view) =>
+        new(TrainingCommandStatus.Success, Starter: view);
 }

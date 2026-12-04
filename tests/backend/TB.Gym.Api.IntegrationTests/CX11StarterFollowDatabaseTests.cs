@@ -13,7 +13,10 @@ namespace TB.Gym.Api.IntegrationTests;
 /// offered listing marked Start here, by a self-directed profile, at a published version of that listing's program, and
 /// nothing else; a live follow changes only its first day and its end, an ended one nothing, and none is deleted; the end
 /// and its reason go together; one live follow a trainee and each key once; the rows stay in the house; and the migration,
-/// which reverts while no follow exists and then refuses. Every name and address is invented.
+/// which reverts while no follow exists and then refuses. CX11a3's paused weeks and moved sessions: one a week and one a
+/// session, a moved session of the follow's version, only a move's day changing, nothing of them written, changed or
+/// deleted once the follow ends, the rows the house's alone, and their migration's way down refused once one exists.
+/// Every name and address is invented.
 /// </summary>
 public sealed partial class Phase3TrainingWorkflowTests
 {
@@ -180,9 +183,10 @@ public sealed partial class Phase3TrainingWorkflowTests
         await CX11aDAssertGuardAsync(CX11aDNeverDeleted, """DELETE FROM training."StarterFollows" WHERE "Id" = @id""", byId);
         Assert.AreEqual(2L, await A7ScalarAsync("""SELECT count(*) FROM training."StarterFollows" """));
 
-        // The route answers the follow ended as it stands.
-        var stopped = await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version);
-        Assert.AreEqual((today.AddDays(2), (StarterFollowEndReason?)StarterFollowEndReason.Stopped), (stopped.StartsOn, stopped.EndReason));
+        // The route answers the starter's read, with no follow live, and the row stays ended as it stands (CX11a3).
+        Assert.IsNull((await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version)).Follow);
+        var ended = await CX11aEndOfAsync(follow.FollowId);
+        Assert.AreEqual((today.AddDays(2), (StarterFollowEndReason?)StarterFollowEndReason.Stopped), (ended.StartsOn, ended.EndReason));
     }
 
     [TestMethod]
@@ -248,7 +252,179 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
         Assert.AreEqual(4L, await A7ScalarAsync(schemaSql));
         Assert.AreEqual(1L, await CX11aLiveFollowsOfAsync(talia.ProfileId));
-        Assert.AreEqual(follow.FollowId, (await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version)).FollowId);
+        Assert.IsNull((await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version)).Follow);
+        Assert.AreEqual(0L, await CX11aLiveFollowsOfAsync(talia.ProfileId));
+    }
+
+    // ---------- CX11a3: a follow's paused weeks and moved sessions ----------
+
+    private const string CX11a3DPauseSql =
+        """
+        INSERT INTO training."StarterFollowPauses" ("Id", "TenantId", "StarterFollowId", "WeekOf")
+        VALUES (@id, @tenant, @follow, @day)
+        """;
+
+    private const string CX11a3DMoveSql =
+        """
+        INSERT INTO training."StarterFollowMoves" ("Id", "TenantId", "StarterFollowId", "TemplateSessionId", "MovedTo")
+        VALUES (@id, @tenant, @follow, @session, @day)
+        """;
+
+    [TestMethod]
+    public async Task CX11a3DADayIsOneAWeekOrASessionOfTheFollowsVersionOnlyItsDayMovesAndEndedItIsFrozen()
+    {
+        var today = N9b1FStartAtMidday();
+        using var setup = await CX11a2HouseAsync("a3d-rows");
+        var tenant = setup.House.TenantId;
+        using var talia = await N9a1TraineeAsync(tenant, "cx11a3-d-rows-talia@example.test", "Talia", "Wexford", address: "198.51.100.231");
+        var follow = await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today, Guid.NewGuid());
+        var sessions = await CX11a2SessionsAsync(setup.Starter.Id);
+        var plainDayA = (await CX11a2SessionsAsync(setup.Plain.Id))[0];
+        var (pauseId, moveId) = (Guid.NewGuid(), Guid.NewGuid());
+
+        (string Name, object Value)[] Pause(DateOnly weekOf, Guid? id = null) =>
+            [("id", id ?? Guid.NewGuid()), ("tenant", tenant), ("follow", follow.FollowId), ("day", weekOf)];
+        (string Name, object Value)[] Move(Guid session, DateOnly movedTo, Guid? id = null) =>
+            [("id", id ?? Guid.NewGuid()), ("tenant", tenant), ("follow", follow.FollowId), ("session", session), ("day", movedTo)];
+
+        // One a week and one a session: the second refused by the unique index.
+        await Phase6ExecuteAsync(CX11a3DPauseSql, Pause(today, pauseId));
+        var week = await CX11aDRefusedAsync(CX11a3DPauseSql, Pause(today));
+        Assert.AreEqual(("23505", (string?)DatabaseConstraintNames.OneStarterPausePerWeek), (week.SqlState, week.ConstraintName));
+        await Phase6ExecuteAsync(CX11a3DMoveSql, Move(sessions[1], today, moveId));
+        var session = await CX11aDRefusedAsync(CX11a3DMoveSql, Move(sessions[1], today.AddDays(1)));
+        Assert.AreEqual(("23505", (string?)DatabaseConstraintNames.OneStarterMovePerSession), (session.SqlState, session.ConstraintName));
+
+        // A moved session is one of the follow's version, not another program's.
+        await CX11aDAssertGuardAsync("A moved day names a session of the version its follow follows", CX11a3DMoveSql, Move(plainDayA, today));
+
+        // A pause keeps its week and a move its session, its follow and its creation; the move's day alone changes.
+        const string onlyTheDay = "A paused week keeps its week and a moved day its session; only the day moves";
+        foreach (var (table, change) in new[]
+        {
+            ("StarterFollowPauses", "\"WeekOf\" = \"WeekOf\" + 7"),
+            ("StarterFollowPauses", "\"CreatedAtUtc\" = now() - interval '1 day'"),
+            ("StarterFollowMoves", $"\"TemplateSessionId\" = '{sessions[3]}'"),
+            ("StarterFollowMoves", "\"StarterFollowId\" = gen_random_uuid()"),
+        })
+        {
+            var id = table == "StarterFollowPauses" ? pauseId : moveId;
+            await CX11aDAssertGuardAsync(onlyTheDay, $"""UPDATE training."{table}" SET {change} WHERE "Id" = @id""", [("id", id)]);
+        }
+
+        await Phase6ExecuteAsync(
+            """UPDATE training."StarterFollowMoves" SET "MovedTo" = "MovedTo" + 2, "UpdatedAtUtc" = now() WHERE "Id" = @id""",
+            ("id", moveId));
+        Assert.AreEqual(
+            1L,
+            await N9c3ACountAsync(
+                $"""SELECT count(*) FROM training."StarterFollowMoves" WHERE "Id" = @id AND "MovedTo" = '{N9c3ADay(today.AddDays(2))}'""",
+                moveId));
+
+        // Under a live follow a pause is taken back and a move put back.
+        var spare = Guid.NewGuid();
+        await Phase6ExecuteAsync(CX11a3DPauseSql, Pause(today.AddDays(7), spare));
+        await Phase6ExecuteAsync("""DELETE FROM training."StarterFollowPauses" WHERE "Id" = @id""", ("id", spare));
+        await Phase6ExecuteAsync(CX11a3DMoveSql, Move(sessions[2], today, spare));
+        await Phase6ExecuteAsync("""DELETE FROM training."StarterFollowMoves" WHERE "Id" = @id""", ("id", spare));
+
+        // Ended, nothing of either is written, changed or deleted.
+        Assert.IsNull((await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version)).Follow);
+        const string frozen = "The days of an ended follow of the starter stay as they were";
+        foreach (var (sql, parameters) in new (string, (string Name, object Value)[])[]
+        {
+            (CX11a3DPauseSql, Pause(today.AddDays(14))),
+            (CX11a3DMoveSql, Move(sessions[2], today)),
+            ("""UPDATE training."StarterFollowPauses" SET "UpdatedAtUtc" = now() WHERE "Id" = @id""", [("id", pauseId)]),
+            ("""UPDATE training."StarterFollowMoves" SET "MovedTo" = "MovedTo" + 1 WHERE "Id" = @id""", [("id", moveId)]),
+            ("""DELETE FROM training."StarterFollowPauses" WHERE "Id" = @id""", [("id", pauseId)]),
+            ("""DELETE FROM training."StarterFollowMoves" WHERE "Id" = @id""", [("id", moveId)]),
+        })
+        {
+            await CX11aDAssertGuardAsync(frozen, sql, parameters);
+        }
+
+        Assert.AreEqual((1L, 1L), await CX11a3DaysOfAsync(follow.FollowId));
+    }
+
+    [TestMethod]
+    public async Task CX11a3DAFollowsDaysBelongToTheHouseAlone()
+    {
+        var today = N9b1FStartAtMidday();
+        using var setup = await CX11a2HouseAsync("a3d-house");
+        using var talia = await N9a1TraineeAsync(setup.House.TenantId, "cx11a3-d-house-talia@example.test", "Talia", "Wexford", address: "198.51.100.232");
+        var follow = await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today, Guid.NewGuid());
+        var session = (await CX11a2SessionsAsync(setup.Starter.Id))[1];
+        using var coach = CreateClient();
+        var outside = await RegisterCoachAsync(coach, "cx11a3-d-house-zeina@example.test", "Zeina Aoun", "CX11a3 House Gym");
+
+        // In a coach's space, refused before anything else is weighed.
+        await CX11aDAssertGuardAsync(
+            "StarterFollowPauses rows belong to the house alone",
+            CX11a3DPauseSql,
+            [("id", Guid.NewGuid()), ("tenant", outside), ("follow", follow.FollowId), ("day", today)]);
+        await CX11aDAssertGuardAsync(
+            "StarterFollowMoves rows belong to the house alone",
+            CX11a3DMoveSql,
+            [("id", Guid.NewGuid()), ("tenant", outside), ("follow", follow.FollowId), ("session", session), ("day", today)]);
+        Assert.AreEqual(
+            0L,
+            await A7ScalarAsync("""SELECT (SELECT count(*) FROM training."StarterFollowPauses") + (SELECT count(*) FROM training."StarterFollowMoves")"""));
+    }
+
+    [TestMethod]
+    public async Task CX11a3DTheDaysMigrationRevertsWhileNoDayIsKeptAndThenStops()
+    {
+        const string schemaSql =
+            """
+            SELECT (SELECT count(*) FROM pg_tables WHERE schemaname = 'training' AND tablename IN ('StarterFollowPauses', 'StarterFollowMoves'))
+                 + (SELECT count(*) FROM pg_proc AS p JOIN pg_namespace AS n ON n.oid = p.pronamespace
+                    WHERE n.nspname = 'training' AND p.proname = 'guard_starter_follow_day')
+                 + (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN (
+                    'TR_StarterFollowPauses_House', 'TR_StarterFollowPauses_Protect',
+                    'TR_StarterFollowMoves_House', 'TR_StarterFollowMoves_Protect'))
+            """;
+        var today = N9b1FStartAtMidday();
+        using var setup = await CX11a2HouseAsync("a3d-migration");
+        var thisWeek = await CX11a3WeekEndsTodayAsync(setup.House.TenantId, today);
+        using var talia = await N9a1TraineeAsync(setup.House.TenantId, "cx11a3-d-migration-talia@example.test", "Talia", "Wexford", address: "198.51.100.233");
+        var follow = await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today, Guid.NewGuid());
+        var dayB = (await CX11a2SessionsAsync(setup.Starter.Id))[1];
+        Assert.AreEqual(7L, await A7ScalarAsync(schemaSql));
+
+        await using var scope = RequiredFactory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<GymDbContext>();
+        var migrations = context.Database.GetMigrations().ToArray();
+        var migration = migrations.Single(item => item.EndsWith("_StarterDays", StringComparison.Ordinal));
+        var previous = migrations[Array.IndexOf(migrations, migration) - 1];
+        var migrator = context.Database.GetInfrastructure().GetRequiredService<IMigrator>();
+
+        async Task AssertStopsAsync(string what)
+        {
+            var thrown = await Assert.ThrowsAsync<Exception>(() => migrator.MigrateAsync(previous));
+            var refused = thrown as PostgresException ?? thrown.InnerException as PostgresException
+                ?? throw new AssertFailedException($"{what}: expected PostgreSQL's refusal, not {thrown}");
+            Assert.AreEqual("55000", refused.SqlState, $"{what}: {refused.MessageText}");
+            Assert.Contains("roll forward", refused.MessageText);
+            Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
+            Assert.AreEqual(7L, await A7ScalarAsync(schemaSql), what);
+        }
+
+        // With no day kept: back to the schema before it, the follow kept; then up again.
+        await migrator.MigrateAsync(previous);
+        Assert.AreEqual(0L, await A7ScalarAsync(schemaSql));
+        Assert.AreEqual(1L, await CX11aLiveFollowsOfAsync(talia.ProfileId));
+        await migrator.MigrateAsync();
+        Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
+        Assert.AreEqual(7L, await A7ScalarAsync(schemaSql));
+
+        // A paused week stops the way back; taken back, a moved session stops it too, and both stay as they are.
+        var paused = await CX11a3OkAsync(CX11a3PauseAsync(talia.Client, follow.FollowId, thisWeek, follow.Version));
+        await AssertStopsAsync("a paused week");
+        var back = await CX11a3OkAsync(CX11a3ResumeAsync(talia.Client, follow.FollowId, thisWeek, paused.Follow!.Version));
+        await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, follow.FollowId, dayB, today, back.Follow!.Version));
+        await AssertStopsAsync("a moved session");
+        Assert.AreEqual((0L, 1L), await CX11a3DaysOfAsync(follow.FollowId));
     }
 
     /// <summary>PostgreSQL's refusal of <paramref name="sql"/>, whatever it is.</summary>

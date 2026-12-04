@@ -104,6 +104,18 @@ internal static class DatabaseConstraintNames
     public const string WorkoutHouseSourceGuard =
         "guard_workout_house_source";
 
+    /// <summary>A house week is paused once in a follow of the starter (TRN-038, trainee plan CX11a3).</summary>
+    public const string OneStarterPausePerWeek =
+        "UX_StarterFollowPauses_OneAWeek";
+
+    /// <summary>A session of a follow of the starter is moved once; a second move replaces the first (CX11a3).</summary>
+    public const string OneStarterMovePerSession =
+        "UX_StarterFollowMoves_OneASession";
+
+    /// <summary>The guard a follow's paused week and moved day pass (TRN-038, CX11a3), named in its refusals.</summary>
+    public const string StarterFollowDayGuard =
+        "guard_starter_follow_day";
+
     /// <summary>
     /// One update of a program's training maxes per idempotency key (STR-002). A retry that loses the
     /// race to the first answers with the first one's result.

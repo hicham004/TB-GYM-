@@ -587,7 +587,7 @@ the one change that row ever takes (SUB-020), the ask and its booking staying; t
 once (MED-020); a sign-up still waiting is deleted; and the account is emptied as CLI-025 empties one (a reserved
 address, no name, phone or password, locked, every session and link spent), so it can never sign in again and its
 email may sign up as a new person. Kept under the anonymous record, as SYS-004 asks: payments, plans, workouts,
-follows of TB Gym's starter (TRN-038), routines (TRN-036), exercises of their own (LIB-008), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
+follows of TB Gym's starter with their paused weeks and moved sessions (TRN-038), routines (TRN-036), exercises of their own (LIB-008), records, maxes, check-ins, messages, notes, weigh-ins and every append-only history. One append-only
 `identity."AccountClosures"` row records whose account, when, who closed it and the counts; logs carry counts only.
 A closed account takes nothing new: the database refuses, at commit, an active membership, a client record or an
 upload for it, so a join, an invitation's acceptance or an upload under way when it closed cannot put the person back.
@@ -1254,7 +1254,7 @@ correct it.
 assignment, rescheduling, and progression apply. Preview exposes projected overflow, but the
 backend always recomputes on apply. Rejection is atomic and leaves the mesocycle unchanged. A follow of TB Gym's
 starter (TRN-038) is no date-changing operation of a mesocycle: it holds no enrollment's days, so the policy never
-weighs it.
+weighs it, nor its first day moved, a week paused or a session moved (CX11a3).
 
 **TRN-015** Completing the last programmed session may make the mesocycle terminal, but the
 completed workout remains visible in the client's read model on its scheduled local date (the program's
@@ -1854,6 +1854,37 @@ trainee's own live follow of that version, a try the first session of week 1, an
 triggers freeze the new columns; `UX_WorkoutExecutions_StarterSessionOnce` holds a follow's session once while running
 or finished and `UX_WorkoutExecutions_OneTryPerProgram` a try once a program, every status counted. Try Day A's server
 half waits for its button (CX20, the coachless plan's Q7).
+The starter's days (CX11a3, the coachless plan's default 10). `GET /api/training/me/starter` reads the live follow
+(`StarterView`): each session of its version by week and place, with its `dayOffset`, the moves a start would take now,
+its state (`NotStarted`, `InProgress`, `Done`: this follow's workout of it decides, a discarded or removed one counting
+nothing, TRN-020), the day it was done (TRN-035) and the day it was moved to; the next not done, the counts,
+`isFinished` and `finishedOn` (the last one's day); and the paused weeks. With Training closed it carries the reason
+alone, with no live follow nothing; it is one tagged query each for the follow, its sessions, workouts, pauses and
+moves, and follow and stop answer with it. Under the follow's version (each change moves it; a stale one 409
+`concurrency_conflict`; a change that writes nothing answers 200 whatever version comes, two at once included):
+`PUT …/starter/{followId}/starts-on { startsOn, version }` moves the first day from today to six days on, in the
+follow's words, until a session of it runs or is done (409 `starter_begun`, "You've begun {program}, so its first day
+stays."); `PUT …/pauses/{weekOf}` pauses a house week named by its first day by the house's `WeekStartsOn` (400 "Name
+the week by its first day, a {weekday}."), this week or one of the next three and none before the first day's (400
+"Pause this week or one of the next three."), and `DELETE` takes it back until the week is over (409
+`starter_week_over`, "That week is over, so it stays as it was."); `PUT …/moves/{sessionId} { movedTo, version }` moves
+a session of the follow's version (else 404) to a day from today to six days on (400 "Move it to a day from today to
+{day}."), not in a paused week (400 "That week is paused."), a second move replacing the first, and `DELETE` puts it
+back; a session running or done keeps its day both ways (409 `starter_session_begun`, "You've begun {session}, so its
+day stays."). An ended follow answers 409 `starter_ended`, "You stopped {program}, so its days stay as they were." The
+days are dates alone (`StarterFollowPauses`, `StarterFollowMoves`), with no reason; a pause takes a week holding a moved
+session, a later first day keeps an earlier pause, and neither refuses a start nor dates a workout (TRN-035): what they
+show and count is CX14a's. Each route answers 404 outside the house and for another person's follow, 403 with Training
+closed; the writes validate antiforgery and refuse a released trainee. Triggers keep the rows in the house, a moved
+session one of the follow's version, a row's week and session as written, and all of it frozen once the follow ends.
+`GET /api/training/me/house-sessions/{sessionId}` reads a session before it starts (`HouseSessionView`): one of the
+trainee's follow, a try's Day A, or any session of an offered start-here program's latest version they do not follow;
+its program, week, name and note; each move with the library's name now (else the program's), whether it is in use,
+its demos and words as a workout of one's own reads them, last time before the house's today and its `SessionGuide` v1
+guide; this follow's running or finished workout of it, or the try's while it is in the record; whether a try is held;
+and the code a start would answer now, in the start's order (`starter_not_followed`, `starter_session_done`,
+`try_day_used`, `own_workout_in_progress`, `exercise_library_empty`, `own_workout_daily_limit`,
+`house_session_empty`). With Training closed it carries the reason alone, and it writes nothing.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

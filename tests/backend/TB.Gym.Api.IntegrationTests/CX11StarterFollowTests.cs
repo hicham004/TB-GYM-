@@ -157,15 +157,24 @@ public sealed partial class Phase3TrainingWorkflowTests
             "concurrency_conflict",
             (await A7ConflictAsync(await CX11aStopAsync(talia.Client, follow.FollowId, follow.Version + 1))).Code);
 
-        // Its own version stops it, now; stopped twice, under any version, it answers the same and writes nothing.
+        // Its own version stops it, now: the answer is the starter's read with no follow live (CX11a3), and the row is
+        // ended as stopped. Stopped twice, under any version, it answers the same and writes nothing; the key replayed
+        // answers the read as it stands.
         var stopped = await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version);
-        Assert.AreNotEqual(follow.Version, stopped.Version);
+        Assert.AreEqual((true, (StarterFollowView?)null, 0, 0), (stopped.IsAllowed, stopped.Follow, stopped.SessionCount, stopped.Sessions.Count));
+        var end = await CX11aEndOfAsync(follow.FollowId);
         Assert.AreEqual(
-            follow with { Version = stopped.Version, EndedAtUtc = RequiredTestClock.UtcNow, EndReason = StarterFollowEndReason.Stopped },
-            stopped);
-        Assert.AreEqual(stopped, await CX11aStoppedAsync(talia.Client, follow.FollowId, 0));
-        Assert.AreEqual(stopped, await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version));
-        Assert.AreEqual(stopped, await CX11aFollowedAsync(talia.Client, gymListing.ListingId, gym.Id, today.AddDays(6), key), "The key answers the follow as it stands.");
+            ((DateTimeOffset?)RequiredTestClock.UtcNow, (StarterFollowEndReason?)StarterFollowEndReason.Stopped, today.AddDays(6)),
+            end);
+        foreach (var version in new uint[] { 0, follow.Version })
+        {
+            Assert.IsNull((await CX11aStoppedAsync(talia.Client, follow.FollowId, version)).Follow, $"{version}");
+            Assert.AreEqual(end, await CX11aEndOfAsync(follow.FollowId), $"{version}");
+        }
+
+        var replayed = await CX11aStarterOkAsync(await CX11aFollowAsync(talia.Client, gymListing.ListingId, gym.Id, today.AddDays(6), key));
+        Assert.IsNull(replayed.Follow, "The key answers the starter's read as it stands.");
+        Assert.AreEqual(1L, await CX11aFollowsOfAsync(talia.ProfileId));
 
         // Stopped, either starter can be followed again: the home one, from today.
         var again = await CX11aFollowedAsync(talia.Client, homeListing.ListingId, home.Id, today, Guid.NewGuid());
@@ -217,7 +226,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         }
 
         await AssertStatusAsync(byFirst, HttpStatusCode.OK);
-        var first = await ReadSlicePayloadAsync<StarterFollowView>(byFirst);
+        var first = (await ReadSlicePayloadAsync<StarterView>(byFirst)).Follow!;
         Assert.AreEqual(gymListing.ListingId, first.ListingId);
         Assert.AreEqual(
             ("starter_followed", $"You've started {CX11aGymStarter} already. Carry on with it, or stop it to start again from week 1."),
@@ -236,8 +245,8 @@ public sealed partial class Phase3TrainingWorkflowTests
             await AssertStatusAsync(answer, HttpStatusCode.OK);
         }
 
-        var once = await ReadSlicePayloadAsync<StarterFollowView>(answers[0]);
-        Assert.AreEqual(once, await ReadSlicePayloadAsync<StarterFollowView>(answers[1]));
+        var once = (await ReadSlicePayloadAsync<StarterView>(answers[0])).Follow!;
+        Assert.AreEqual(once, (await ReadSlicePayloadAsync<StarterView>(answers[1])).Follow);
         Assert.AreEqual((homeListing.ListingId, today.AddDays(3)), (once.ListingId, once.StartsOn));
         Assert.AreEqual((2L, 1L), (await CX11aFollowsOfAsync(talia.ProfileId), await CX11aLiveFollowsOfAsync(talia.ProfileId)));
     }
@@ -309,7 +318,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var before = await CX11aMoneyRowsAsync();
         var follow = await CX11aFollowedAsync(talia.Client, gymListing.ListingId, gym.Id, today, Guid.NewGuid());
         Assert.AreEqual(before, await CX11aMoneyRowsAsync(), "The follow.");
-        var stopped = await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version);
+        Assert.IsNull((await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version)).Follow);
         Assert.AreEqual(before, await CX11aMoneyRowsAsync(), "The stop.");
 
         // A live follow never blocks a Pro program's Start, and a running program never blocks a follow.
@@ -320,7 +329,6 @@ public sealed partial class Phase3TrainingWorkflowTests
         await CX11aStoppedAsync(talia.Client, live.FollowId, live.Version);
         await CX11aFollowedAsync(talia.Client, gymListing.ListingId, gym.Id, today.AddDays(1), Guid.NewGuid());
         Assert.AreEqual((3L, 1L), (await CX11aFollowsOfAsync(talia.ProfileId), await CX11aLiveFollowsOfAsync(talia.ProfileId)));
-        Assert.AreNotEqual(follow.Version, stopped.Version);
 
         // On Free, a follow outlives Free's yearly renewal: still live on the renewed row's first day, and stopped then.
         var jadFollow = await CX11aFollowedAsync(jad.Client, gymListing.ListingId, gym.Id, today, Guid.NewGuid());
@@ -330,8 +338,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.HasCount(2, await N9b1FRowsAsync(jad.ProfileId));
         N9b1FSetHouseDay(free.EndDateExclusive);
         Assert.AreEqual(1L, await CX11aLiveFollowsOfAsync(jad.ProfileId));
-        var jadStopped = await CX11aStoppedAsync(jad.Client, jadFollow.FollowId, jadFollow.Version);
-        Assert.AreEqual((StarterFollowEndReason?)StarterFollowEndReason.Stopped, jadStopped.EndReason);
+        await CX11aStoppedAsync(jad.Client, jadFollow.FollowId, jadFollow.Version);
+        Assert.AreEqual((StarterFollowEndReason?)StarterFollowEndReason.Stopped, (await CX11aEndOfAsync(jadFollow.FollowId)).EndReason);
         Assert.AreEqual(0L, await N9c3AProgramsOfAsync(jad.ProfileId));
     }
 
@@ -398,10 +406,12 @@ public sealed partial class Phase3TrainingWorkflowTests
                 await talia.Client.PostAsJsonAsync(CX11aStopUrl(follow.FollowId), new { version = follow.Version }),
                 HttpStatusCode.BadRequest));
 
-        // Blocked: Training is closed, so neither write goes through; the first key still answers its follow.
+        // Blocked: Training is closed, so neither write goes through; the first key still answers, with the starter's read
+        // giving the reason alone (CX11a3).
         await N9c1RelationshipAsync(house.Owner, talia.ProfileId, "block");
         await AssertBothAsync(talia.Client, HttpStatusCode.Forbidden, "blocked");
-        Assert.AreEqual(follow, await CX11aFollowedAsync(talia.Client, gymListing.ListingId, gym.Id, today, key));
+        var closed = await CX11aStarterOkAsync(await CX11aFollowAsync(talia.Client, gymListing.ListingId, gym.Id, today, key));
+        Assert.AreEqual((false, (StarterFollowView?)null), (closed.IsAllowed, closed.Follow));
         await N9c1RelationshipAsync(house.Owner, talia.ProfileId, "unblock");
 
         // Nothing was written for anyone else, and the follow stands.
@@ -443,16 +453,21 @@ public sealed partial class Phase3TrainingWorkflowTests
         return await trainee.PostAsJsonAsync(CX11aFollowUrl, CX11aBody(listingId, templateVersionId, startsOn, key));
     }
 
+    /// <summary>A follow that stands, as the starter's read names it live (CX11a3).</summary>
     private static async Task<StarterFollowView> CX11aFollowedAsync(
         HttpClient trainee,
         Guid listingId,
         Guid templateVersionId,
         DateOnly startsOn,
-        Guid key)
+        Guid key) =>
+        (await CX11aStarterOkAsync(await CX11aFollowAsync(trainee, listingId, templateVersionId, startsOn, key))).Follow
+        ?? throw new AssertFailedException("The follow's answer names no live follow.");
+
+    /// <summary>A 200 answering with the starter's read (CX11a3).</summary>
+    private static async Task<StarterView> CX11aStarterOkAsync(HttpResponseMessage response)
     {
-        var response = await CX11aFollowAsync(trainee, listingId, templateVersionId, startsOn, key);
         await AssertStatusAsync(response, HttpStatusCode.OK);
-        return await ReadSlicePayloadAsync<StarterFollowView>(response);
+        return await ReadSlicePayloadAsync<StarterView>(response);
     }
 
     private static async Task<HttpResponseMessage> CX11aStopAsync(HttpClient trainee, Guid followId, uint version)
@@ -461,11 +476,24 @@ public sealed partial class Phase3TrainingWorkflowTests
         return await trainee.PostAsJsonAsync(CX11aStopUrl(followId), new { version });
     }
 
-    private static async Task<StarterFollowView> CX11aStoppedAsync(HttpClient trainee, Guid followId, uint version)
+    /// <summary>A stop that stands, answered with the starter's read as it stands after it (CX11a3).</summary>
+    private static async Task<StarterView> CX11aStoppedAsync(HttpClient trainee, Guid followId, uint version) =>
+        await CX11aStarterOkAsync(await CX11aStopAsync(trainee, followId, version));
+
+    /// <summary>A follow's end and first day as the database holds them.</summary>
+    private async Task<(DateTimeOffset? EndedAtUtc, StarterFollowEndReason? EndReason, DateOnly StartsOn)> CX11aEndOfAsync(Guid followId)
     {
-        var response = await CX11aStopAsync(trainee, followId, version);
-        await AssertStatusAsync(response, HttpStatusCode.OK);
-        return await ReadSlicePayloadAsync<StarterFollowView>(response);
+        await using var connection = new NpgsqlConnection(RequiredDatabaseConnection);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """SELECT "EndedAtUtc", "EndReason", "StartsOn" FROM training."StarterFollows" WHERE "Id" = @id""";
+        command.Parameters.AddWithValue("id", followId);
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.IsTrue(await reader.ReadAsync(), "No such follow.");
+        return (
+            reader.IsDBNull(0) ? null : reader.GetFieldValue<DateTimeOffset>(0),
+            reader.IsDBNull(1) ? null : Enum.Parse<StarterFollowEndReason>(reader.GetString(1)),
+            reader.GetFieldValue<DateOnly>(2));
     }
 
     private Task<long> CX11aFollowsOfAsync(Guid clientProfileId) => N9c3ACountAsync(

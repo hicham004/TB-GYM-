@@ -172,7 +172,9 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   and it outlives Free's yearly renewal. A trigger keeps follows in the house. Since CX11a2 the starter's sessions run
   as coach's workouts, read with their guide, and a follow whose every session is done may be followed again. Try Day A
   (the coachless plan's R15, once a program whatever became of it) is built on the server and waits for Q7's button
-  (CX20).
+  (CX20). Since CX11a3 a follow keeps its paused house weeks and moved sessions as dates alone, beside it, its first day
+  moves until a session is begun, and the starter and each of its sessions are read before a start; none of them is a
+  date operation of a mesocycle or dates a workout.
 
 ## Migration and recovery
 
@@ -201,4 +203,5 @@ guard and its house trigger; its `Down` drops them while nobody has followed the
 once someone has. CX11a2's `CoachWorkouts` adds a workout's house session, program and follow and an exercise's
 program exercise, their checks, guard and indexes, and the history triggers that freeze them; its `Down` restores
 T10a's and T9a's triggers and drops the rest while no workout names a house session, and stops with "roll forward"
-once one does.
+once one does. CX11a3's `StarterDays` adds a follow's paused weeks and moved sessions, their indexes, house triggers and
+guard; its `Down` drops them while no week is paused and no session moved, and stops with "roll forward" once one is.

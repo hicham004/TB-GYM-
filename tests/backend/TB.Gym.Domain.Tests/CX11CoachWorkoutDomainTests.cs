@@ -6,7 +6,9 @@ namespace TB.Gym.Domain.Tests;
 /// The trainee fix plan's CX11a1, following TB Gym's starter (TRN-038): a follow's first day falls from the house's today
 /// to six days on; a stop ends it once, with its reason beside its end; and the words a refusal uses. CX11a2's coach's
 /// workouts: <see cref="SessionGuide"/> v1's fixed reference cases, and a workout started from a house session, its name,
-/// its moves and their sets. Every id and day is the tests' own.
+/// its moves and their sets. CX11a3's days: a house week named by its first day, a pause this week or one of the next
+/// three, a session moved from today to six days on, the first day moved in its window, each change moving the follow's
+/// version, and an ended follow's days kept as they were. Every id and day is the tests' own.
 /// </summary>
 [TestClass]
 public sealed class CX11CoachWorkoutDomainTests
@@ -17,6 +19,7 @@ public sealed class CX11CoachWorkoutDomainTests
     private static readonly Guid Template = Guid.Parse("0193a000-0000-7000-8000-000000000004");
     private static readonly Guid Version = Guid.Parse("0193a000-0000-7000-8000-000000000005");
     private static readonly Guid Key = Guid.Parse("0193a000-0000-7000-8000-000000000006");
+    private static readonly Guid HouseSession = Guid.Parse("0193a000-0000-7000-8000-000000000007");
     private static readonly DateOnly Today = new(2026, 12, 4);
 
     [TestMethod]
@@ -322,6 +325,135 @@ public sealed class CX11CoachWorkoutDomainTests
             "None of Day A's moves is in TB Gym's exercise library now, so there is nothing to start.",
             CoachWorkoutRule.EmptyMessage("Day A"));
         Assert.AreEqual(("Day A", "Day A of week 2"), (CoachWorkoutRule.SessionLabel("Day A", 1, false), CoachWorkoutRule.SessionLabel("Day A", 2, true)));
+    }
+
+    [TestMethod]
+    public void CX11a3AHouseWeekIsNamedByItsFirstDayAndAPauseIsThisWeekOrOneOfTheNextThree()
+    {
+        // Fri 4 Dec 2026 falls in the Monday week of Mon 30 Nov, the Sunday week of the 29th, the Saturday week of the
+        // 28th, and the Friday week that starts today.
+        var monday = new DateOnly(2026, 11, 30);
+        Assert.AreEqual(
+            (monday, new DateOnly(2026, 11, 29), new DateOnly(2026, 11, 28), Today),
+            (StarterDaysRule.WeekOf(Today, DayOfWeek.Monday), StarterDaysRule.WeekOf(Today, DayOfWeek.Sunday),
+                StarterDaysRule.WeekOf(Today, DayOfWeek.Saturday), StarterDaysRule.WeekOf(Today, DayOfWeek.Friday)));
+
+        // This week and the next three; not the fourth, not last week.
+        foreach (var weeks in new[] { 0, 1, 2, 3 })
+        {
+            Assert.IsNull(StarterDaysRule.PauseRefusal(monday.AddDays(7 * weeks), Today, Today, DayOfWeek.Monday), $"{weeks} weeks on");
+        }
+
+        foreach (var weekOf in new[] { monday.AddDays(28), monday.AddDays(-7) })
+        {
+            Assert.AreEqual(
+                "Pause this week or one of the next three.",
+                StarterDaysRule.PauseRefusal(weekOf, Today, Today, DayOfWeek.Monday),
+                $"{weekOf}");
+        }
+
+        // A follow starting Wed 9 Dec pauses neither this week nor any before its own, and its own week and on.
+        var startsOn = new DateOnly(2026, 12, 9);
+        Assert.AreEqual(
+            StarterDaysRule.PauseWindowMessage,
+            StarterDaysRule.PauseRefusal(monday, startsOn, Today, DayOfWeek.Monday));
+        Assert.IsNull(StarterDaysRule.PauseRefusal(monday.AddDays(7), startsOn, Today, DayOfWeek.Monday));
+
+        // A day that is no week's first, in the house's words for its first weekday.
+        Assert.AreEqual(
+            ("Name the week by its first day, a Monday.", "Name the week by its first day, a Saturday."),
+            (StarterDaysRule.PauseRefusal(Today, Today, Today, DayOfWeek.Monday),
+                StarterDaysRule.PauseRefusal(monday, Today, Today, DayOfWeek.Saturday)));
+
+        // A week is over once its seventh day is past.
+        Assert.AreEqual(
+            (false, false, true),
+            (StarterDaysRule.WeekIsOver(monday, Today), StarterDaysRule.WeekIsOver(monday, new DateOnly(2026, 12, 6)),
+                StarterDaysRule.WeekIsOver(monday, new DateOnly(2026, 12, 7))));
+    }
+
+    [TestMethod]
+    public void CX11a3ASessionMovesFromTodayToSixDaysOnAndEachChangeMovesTheFollowsVersion()
+    {
+        foreach (var (days, inWindow) in new[] { (0, true), (6, true), (7, false), (-1, false) })
+        {
+            Assert.AreEqual(inWindow, StarterDaysRule.MoveInWindow(Today.AddDays(days), Today), $"{days} days on");
+        }
+
+        Assert.AreEqual("Move it to a day from today to Thu 10 Dec 2026.", StarterDaysRule.MoveWindowMessage(Today));
+
+        // Moved, moved again to the same day (nothing), then to another (replaced): the follow's sequence moves with each.
+        var follow = Follow(Today);
+        var move = StarterFollowMove.Move(follow, HouseSession, Today.AddDays(6), Today);
+        Assert.AreEqual(
+            (follow.Id, HouseSession, Today.AddDays(6), 1L),
+            (move.StarterFollowId, move.TemplateSessionId, move.MovedTo, (long)follow.MutationSequence));
+        Assert.IsFalse(move.MoveTo(follow, Today.AddDays(6), Today));
+        Assert.IsTrue(move.MoveTo(follow, Today, Today));
+        Assert.AreEqual((Today, 2L), (move.MovedTo, (long)follow.MutationSequence));
+
+        // Out of its window, or under another follow: refused, nothing changed.
+        var late = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => move.MoveTo(follow, Today.AddDays(7), Today));
+        StringAssert.StartsWith(late.Message, StarterDaysRule.MoveWindowMessage(Today));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => StarterFollowMove.Move(follow, HouseSession, Today.AddDays(-1), Today));
+        Assert.ThrowsExactly<ArgumentException>(() => move.MoveTo(Follow(Today), Today.AddDays(1), Today));
+        Assert.ThrowsExactly<ArgumentException>(() => StarterFollowMove.Move(follow, Guid.Empty, Today, Today));
+        Assert.AreEqual((Today, 2L), (move.MovedTo, (long)follow.MutationSequence));
+
+        // A week paused; one that is no week's first refused in its words.
+        var monday = new DateOnly(2026, 11, 30);
+        var pause = StarterFollowPause.Pause(follow, monday, Today, DayOfWeek.Monday);
+        Assert.AreEqual((follow.Id, monday, 3L), (pause.StarterFollowId, pause.WeekOf, (long)follow.MutationSequence));
+        var notFirst = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => StarterFollowPause.Pause(follow, Today, Today, DayOfWeek.Monday));
+        StringAssert.StartsWith(notFirst.Message, "Name the week by its first day, a Monday.");
+
+        // A pause taken back or a move put back is recorded on the follow alone.
+        follow.RecordDayChange();
+        Assert.AreEqual(4L, (long)follow.MutationSequence);
+    }
+
+    [TestMethod]
+    public void CX11a3AStartDayMovesInItsWindowAndAnEndedFollowKeepsItsDays()
+    {
+        var follow = Follow(Today.AddDays(1));
+        Assert.IsFalse(follow.MoveStart(Today.AddDays(1), Today));
+        Assert.AreEqual(0L, (long)follow.MutationSequence);
+        Assert.IsTrue(follow.MoveStart(Today.AddDays(6), Today));
+        Assert.AreEqual((Today.AddDays(6), 1L), (follow.StartsOn, (long)follow.MutationSequence));
+        foreach (var day in new[] { Today.AddDays(7), Today.AddDays(-1) })
+        {
+            var refused = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => follow.MoveStart(day, Today));
+            StringAssert.StartsWith(refused.Message, "Pick a day from today to Thu 10 Dec 2026.");
+        }
+
+        Assert.AreEqual((Today.AddDays(6), 1L), (follow.StartsOn, (long)follow.MutationSequence));
+
+        // The words the routes answer with.
+        Assert.AreEqual(
+            ("You've begun Full Body Starter, so its first day stays.",
+                "You've begun Day A of week 2, so its day stays.",
+                "You stopped Full Body Starter, so its days stay as they were."),
+            (StarterDaysRule.BegunMessage("Full Body Starter"),
+                StarterDaysRule.SessionBegunMessage(CoachWorkoutRule.SessionLabel("Day A", 2, true)),
+                StarterDaysRule.EndedMessage("Full Body Starter")));
+
+        // Ended, nothing of its days changes.
+        var move = StarterFollowMove.Move(follow, HouseSession, Today, Today);
+        follow.Stop(Now);
+        foreach (var (what, change) in new (string, Action)[]
+        {
+            ("its first day", () => follow.MoveStart(Today, Today)),
+            ("a change recorded", follow.RecordDayChange),
+            ("a pause", () => StarterFollowPause.Pause(follow, new DateOnly(2026, 12, 7), Today, DayOfWeek.Monday)),
+            ("a move", () => StarterFollowMove.Move(follow, Template, Today, Today)),
+            ("a move again", () => move.MoveTo(follow, Today.AddDays(1), Today)),
+        })
+        {
+            Assert.ThrowsExactly<InvalidOperationException>(change, what);
+        }
+
+        Assert.AreEqual((Today.AddDays(6), 3L, Today), (follow.StartsOn, (long)follow.MutationSequence, move.MovedTo));
     }
 
     private static StarterFollow Follow(DateOnly startsOn) =>

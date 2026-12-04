@@ -13,13 +13,18 @@ public sealed partial class GymDbContext
 
     public DbSet<StarterFollow> StarterFollows => Set<StarterFollow>();
 
+    public DbSet<StarterFollowPause> StarterFollowPauses => Set<StarterFollowPause>();
+
+    public DbSet<StarterFollowMove> StarterFollowMoves => Set<StarterFollowMove>();
+
     /// <summary>
     /// The house's programs for its trainees (TRN-034, notes plan N9c3): the Training module's, tenant-owned like any
     /// other row and kept in the house alone by a trigger. A listing is a mutable setting with a row version; a start
     /// is append-only and checked by a trigger to name the trainee's own program under their own Pro+ plan. A follow of
     /// TB Gym's starter (TRN-038, trainee plan CX11a1) names an offered start-here listing and a published version of its
     /// program; a trigger keeps it in the house, lets a live one change only its first day and its end, and freezes an
-    /// ended one.
+    /// ended one. A follow's paused weeks and moved days (trainee plan CX11a3) are kept beside it as dates alone, one a week
+    /// and one a session; a trigger keeps them in the house and freezes them once the follow ends.
     /// </summary>
     private void ConfigureHousePrograms(ModelBuilder builder)
     {
@@ -169,6 +174,46 @@ public sealed partial class GymDbContext
                 .WithMany()
                 .HasForeignKey(item => new { item.TenantId, item.TemplateVersionId })
                 .HasPrincipalKey(version => new { version.TenantId, version.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ConfigureTenantEntity(entity);
+        });
+
+        builder.Entity<StarterFollowPause>(entity =>
+        {
+            entity.ToTable("StarterFollowPauses", "training");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.WeekOf).HasColumnType("date");
+            entity.HasIndex(
+                    item => new { item.TenantId, item.StarterFollowId, item.WeekOf },
+                    DatabaseConstraintNames.OneStarterPausePerWeek)
+                .IsUnique();
+            entity.HasOne<StarterFollow>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.StarterFollowId })
+                .HasPrincipalKey(follow => new { follow.TenantId, follow.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ConfigureTenantEntity(entity);
+        });
+
+        builder.Entity<StarterFollowMove>(entity =>
+        {
+            entity.ToTable("StarterFollowMoves", "training");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.MovedTo).HasColumnType("date");
+            entity.HasIndex(
+                    item => new { item.TenantId, item.StarterFollowId, item.TemplateSessionId },
+                    DatabaseConstraintNames.OneStarterMovePerSession)
+                .IsUnique();
+            entity.HasIndex(item => new { item.TenantId, item.TemplateSessionId });
+            entity.HasOne<StarterFollow>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.StarterFollowId })
+                .HasPrincipalKey(follow => new { follow.TenantId, follow.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProgramTemplateSession>()
+                .WithMany()
+                .HasForeignKey(item => new { item.TenantId, item.TemplateSessionId })
+                .HasPrincipalKey(session => new { session.TenantId, session.Id })
                 .OnDelete(DeleteBehavior.Restrict);
             ConfigureTenantEntity(entity);
         });

@@ -8807,6 +8807,12 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   then place in the week. A one-week program's words name the session alone. The other way: the session's name alone,
   as the row's words read. Recommendation: keep; the name alone would answer "Your next one is Day A" to someone who
   just did a Day A.
+- **CX11a3 · a session begun keeps its day both ways, and a pause takes a week holding a moved session.** Built: a
+  moved session that is running or done is not put back either (409 `starter_session_begun`, as a second move is
+  refused), and a week is paused even when a session was moved into it; what that moved day shows in a paused week is
+  CX14a's. The other way: put back a begun session too, since a move is only a date and dates no workout, and refuse a
+  pause over a moved session until it is put back. Recommendation: keep: a session's day stays where it was done, and a
+  pause never fails over a day the trainee moved.
 - **CX11b2 · a guided set starts at the guide's reps.** Built: the reps box starts at the guide's lowest reps, and the
   guide's rest runs the rest clock. The weight starts as in any workout of one's own, never from the guide's typed
   weight, so the guide never picks kg or lb. The other way: the guide beside empty boxes, or the guide's typed weight

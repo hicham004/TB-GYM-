@@ -528,7 +528,14 @@ exercise's `SourceTemplateExerciseId`, all composite keys), with `CK_WorkoutExec
 (`training.guard_workout_house_source()`), the history triggers freezing the columns, and two partial unique indexes (a
 follow's session once while running or finished; a try once a program). Its guide is `SessionGuide` v1, a pure
 Training rule read live from the version in two tagged queries (`coach-workout-source`, `coach-workout-guide`); the
-try's refusal names the tier through `HouseTierNames`, which Infrastructure reads.
+try's refusal names the tier through `HouseTierNames`, which Infrastructure reads. A follow's days (CX11a3) are two
+Training tables beside it, `training."StarterFollowPauses"` (a house week's first day) and `training."StarterFollowMoves"`
+(a session of the follow's version and its new day), dates alone, one a week and one a session, each a composite key to
+the follow, with `StarterDaysRule` and `tenancy.assert_house_row()`; `training.guard_starter_follow_day()` keeps a moved
+session one of the follow's version, a row's week or session unchanged and everything frozen once the follow ends. Each
+change moves the follow's version (`MutationSequence`). The starter's read is five tagged queries (`starter-follow`,
+`starter-sessions`, `starter-workouts`, `starter-pauses`, `starter-moves`) however many sessions are done; the read of a
+house session before it starts reuses the start's lookup, the pool's demos and words, last time and `SessionGuide`.
 
 Closing an account (CLI-027, notes plan N9e) is Identity's route, record (`identity."AccountClosures"`) and port
 (`IAccountClosureService`), composed by `AccountClosureService` in Infrastructure, because it reaches every module that

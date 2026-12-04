@@ -394,6 +394,54 @@ public interface ITrainingApplicationService
         Guid followId,
         StopStarterFollowRequest request,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The starter as its self-directed trainee follows it (TRN-038, the trainee fix plan's CX11a3): the live follow, its
+    /// version's sessions with what became of each, its paused weeks and its moved days. Null outside the house and for
+    /// anyone else.
+    /// </summary>
+    Task<StarterView?> GetMyStarterAsync(CancellationToken cancellationToken);
+
+    /// <summary>The follow's first day moved, before any session of it is begun (TRN-038, CX11a3).</summary>
+    Task<TrainingCommandResult> MoveStarterStartAsync(
+        Guid followId,
+        MoveStarterStartRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>A house week paused in the follow (TRN-038, CX11a3; the coachless plan's default 10).</summary>
+    Task<TrainingCommandResult> PauseStarterWeekAsync(
+        Guid followId,
+        DateOnly weekOf,
+        StarterDayChangeRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>A paused week taken back while it is not over (TRN-038, CX11a3).</summary>
+    Task<TrainingCommandResult> ResumeStarterWeekAsync(
+        Guid followId,
+        DateOnly weekOf,
+        StarterDayChangeRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>A session of the follow moved to another day, before it is begun (TRN-038, CX11a3).</summary>
+    Task<TrainingCommandResult> MoveStarterSessionAsync(
+        Guid followId,
+        Guid sessionId,
+        MoveStarterSessionRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>A moved session put back on its own day (TRN-038, CX11a3).</summary>
+    Task<TrainingCommandResult> PutBackStarterSessionAsync(
+        Guid followId,
+        Guid sessionId,
+        StarterDayChangeRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A session of TB Gym's program read before it starts (TRN-038, CX11a3): a session of the trainee's follow, a try's
+    /// Day A, or a session of an offered start-here program they do not follow, with its guide, and whether a start would
+    /// go through now. Null outside the house, for anyone but a self-directed trainee and for a session of neither kind.
+    /// </summary>
+    Task<HouseSessionView?> GetMyHouseSessionAsync(Guid sessionId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -488,6 +536,113 @@ public sealed record StarterFollowView(
     DateOnly StartsOn,
     DateTimeOffset? EndedAtUtc,
     StarterFollowEndReason? EndReason);
+
+/// <summary>
+/// The starter as its trainee follows it (TRN-038, the trainee fix plan's CX11a3): facts, not the week's look. Which day each
+/// session falls on, and what a paused week or a moved day shows and counts, are CX14a's <c>StarterWeek</c>. With
+/// Training closed it carries the reason and nothing else; with no live follow its lists are empty. Follow, stop and every
+/// change of a follow's days answer with it.
+/// </summary>
+/// <param name="Today">The house's day.</param>
+/// <param name="Follow">The live follow; null with none.</param>
+/// <param name="Sessions">The followed version's sessions, by week and then place in the week.</param>
+/// <param name="NextSessionId">The first session not done; null once every one is.</param>
+/// <param name="FinishedOn">The day the last session was done, once every one is.</param>
+/// <param name="PausedWeeks">Each paused house week's first day, earliest first.</param>
+public sealed record StarterView(
+    bool IsAllowed,
+    string AccessReason,
+    DateOnly Today,
+    StarterFollowView? Follow,
+    IReadOnlyList<StarterSessionView> Sessions,
+    Guid? NextSessionId,
+    int DoneCount,
+    int SessionCount,
+    bool IsFinished,
+    DateOnly? FinishedOn,
+    IReadOnlyList<DateOnly> PausedWeeks);
+
+/// <summary>A session of the followed version and what became of it in this follow (TRN-038, CX11a3).</summary>
+/// <param name="DayOffset">The program's own day for it, counted from its week's first day.</param>
+/// <param name="ExerciseCount">The exercises a start would take now: those in use in the house's library (LIB-004).</param>
+/// <param name="State">Decided by a workout of this follow, as on Training (TRN-020); a discarded or removed one counts nothing.</param>
+/// <param name="WorkoutExecutionId">The workout that runs it or did it; null while not started.</param>
+/// <param name="DoneOn">The house day it was done (TRN-035).</param>
+/// <param name="MovedTo">The day the trainee moved it to; null when not moved.</param>
+public sealed record StarterSessionView(
+    Guid SessionId,
+    int WeekNumber,
+    int Position,
+    string Name,
+    int DayOffset,
+    int ExerciseCount,
+    StarterSessionState State,
+    Guid? WorkoutExecutionId,
+    DateOnly? DoneOn,
+    DateOnly? MovedTo);
+
+/// <summary>The follow's first day moved: today to six days on, before a session of it is begun.</summary>
+/// <param name="Version">The follow's version as read.</param>
+public sealed record MoveStarterStartRequest(DateOnly StartsOn, uint Version);
+
+/// <summary>A session of the follow moved to a day from today to six days on, outside a paused week.</summary>
+/// <param name="Version">The follow's version as read.</param>
+public sealed record MoveStarterSessionRequest(DateOnly MovedTo, uint Version);
+
+/// <summary>A week paused or taken back, or a session put back.</summary>
+/// <param name="Version">The follow's version as read.</param>
+public sealed record StarterDayChangeRequest(uint Version);
+
+/// <summary>
+/// A session of TB Gym's program before it starts (TRN-038, the trainee fix plan's CX11a3; the coachless review's L29): its
+/// moves with the library's demos and words, last time and its guide (<c>SessionGuide</c>), so the page can show the sets,
+/// reps and rest and say why a start would be refused before a tap. Nothing is written. With Training closed it carries the
+/// reason and no session.
+/// </summary>
+/// <param name="Kind">A session of the starter (followed or not) or a try's Day A.</param>
+/// <param name="ListingId">The program's listing: the follow's, or the offered one's.</param>
+/// <param name="Note">The session's own note.</param>
+/// <param name="Workout">
+/// This follow's workout of the session that runs or is finished, or the try's while it is in the record; null with none.
+/// </param>
+/// <param name="Tried">A try of the program is held, whatever became of it (the coachless plan's R15).</param>
+/// <param name="Refusal">The code a start would answer now, in the start's order; null when it would go through.</param>
+public sealed record HouseSessionView(
+    bool IsAllowed,
+    string AccessReason,
+    CoachWorkoutKind? Kind,
+    Guid? SessionId,
+    Guid? ListingId,
+    string? ProgramName,
+    int? WeekNumber,
+    string? Name,
+    string? Note,
+    string? GuideRule,
+    int? GuideVersion,
+    IReadOnlyList<HouseSessionExerciseView> Exercises,
+    HouseSessionWorkoutView? Workout,
+    bool Tried,
+    bool CanStart,
+    string? Refusal);
+
+/// <summary>An exercise of a house session before it starts (TRN-038, CX11a3), in the session's order.</summary>
+/// <param name="Name">The library's name for it now, else the program's.</param>
+/// <param name="InUse">Still in use in the house's library (LIB-004); a start leaves one that is not out.</param>
+/// <param name="MediaAssetIds">Its demos that open now (MED-017), as a workout of one's own reads them.</param>
+/// <param name="Instructions">How to do it as the library reads now (TRN-012); null when it has none or is not in use.</param>
+/// <param name="PreviousPerformance">Last time (TRN-029), before the house's today.</param>
+/// <param name="Guide">What the session writes for it (<c>SessionGuide</c>).</param>
+public sealed record HouseSessionExerciseView(
+    Guid ExerciseId,
+    string Name,
+    bool InUse,
+    IReadOnlyList<Guid> MediaAssetIds,
+    string? Instructions,
+    PreviousExercisePerformanceView? PreviousPerformance,
+    SessionGuideExerciseView Guide);
+
+/// <param name="StartedOn">The house day it was started, which is the day it is done (TRN-035).</param>
+public sealed record HouseSessionWorkoutView(Guid WorkoutExecutionId, WorkoutExecutionStatus Status, DateOnly StartedOn);
 
 /// <summary>
 /// The house's programs for a self-directed trainee (TRN-034). <c>Pass</c> is the Pro+ plan that grants today (none
@@ -2076,7 +2231,7 @@ public sealed record TrainingCommandResult(
     ClientWorkoutDetailResult? WorkoutDetail = null,
     WorkoutRoutineView? Routine = null,
     WorkoutRoutinesView? Routines = null,
-    StarterFollowView? StarterFollow = null);
+    StarterView? Starter = null);
 
 public enum TrainingCommandStatus
 {

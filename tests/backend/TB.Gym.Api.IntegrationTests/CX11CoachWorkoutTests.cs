@@ -365,9 +365,11 @@ public sealed partial class Phase3TrainingWorkflowTests
         var again = await CX11aFollowedAsync(talia.Client, gymListing.ListingId, gym.Id, today.AddDays(1), Guid.NewGuid());
         Assert.AreNotEqual(follow.FollowId, again.FollowId);
         var ended = await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version);
+        Assert.AreEqual((Guid?)again.FollowId, ended.Follow?.FollowId, "A stop of the ended follow answers the read, the new one live.");
+        var end = await CX11aEndOfAsync(follow.FollowId);
         Assert.AreEqual(
             ((DateTimeOffset?)RequiredTestClock.UtcNow, (StarterFollowEndReason?)StarterFollowEndReason.FollowedAgain),
-            (ended.EndedAtUtc, ended.EndReason));
+            (end.EndedAtUtc, end.EndReason));
         Assert.AreEqual((2L, 1L), (await CX11aFollowsOfAsync(talia.ProfileId), await CX11aLiveFollowsOfAsync(talia.ProfileId)));
 
         // Its session counts again under the new follow: started, finished; then the home starter is followed, ending it.
@@ -375,9 +377,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual((Guid?)again.FollowId, second.Source!.FollowId);
         await CX11a2DoneAsync(talia.Client, second);
         var homeFollow = await CX11aFollowedAsync(talia.Client, homeListing.ListingId, home.Id, today, Guid.NewGuid());
-        Assert.AreEqual(
-            (StarterFollowEndReason?)StarterFollowEndReason.FollowedAgain,
-            (await CX11aStoppedAsync(talia.Client, again.FollowId, again.Version)).EndReason);
+        Assert.AreEqual((Guid?)homeFollow.FollowId, (await CX11aStoppedAsync(talia.Client, again.FollowId, again.Version)).Follow?.FollowId);
+        Assert.AreEqual((StarterFollowEndReason?)StarterFollowEndReason.FollowedAgain, (await CX11aEndOfAsync(again.FollowId)).EndReason);
 
         // The gym's session is no longer theirs; the home one's is.
         Assert.AreEqual(

@@ -130,6 +130,29 @@ internal sealed partial class TrainingApplicationService
         Guid sessionId,
         CancellationToken cancellationToken)
     {
+        var found = await LookUpHouseSessionAsync(clientProfileId, sessionId, cancellationToken);
+        if (found is null)
+        {
+            return (null, NotFound());
+        }
+
+        // A start-here program is followed from its card, never tried; Start goes by the stored mark (CX11a1).
+        return found.IsFollowed
+            ? (found, null)
+            : (null, Conflict(CoachWorkoutRule.NotFollowedCode, CoachWorkoutRule.NotFollowedMessage(found.Row.ProgramName)));
+    }
+
+    /// <summary>
+    /// The session as one of the two kinds, as <see cref="FindHouseSessionAsync"/> finds it, or null for a session of
+    /// neither (404). A session of the latest published version of an offered start-here program the trainee does not
+    /// follow comes back too, as a starter's not followed, so the page before a session can read it (CX11a3); a start
+    /// refuses it.
+    /// </summary>
+    private async Task<HouseSessionFound?> LookUpHouseSessionAsync(
+        Guid clientProfileId,
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
         var row = await (
                 from session in dbContext.ProgramTemplateSessions.AsNoTracking()
                 join week in dbContext.ProgramTemplateWeeks.AsNoTracking()
@@ -145,11 +168,12 @@ internal sealed partial class TrainingApplicationService
                     week.WeekNumber,
                     version.Id,
                     version.TemplateId,
-                    version.NameSnapshot))
+                    version.NameSnapshot,
+                    session.CoachNotes))
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
         {
-            return (null, NotFound());
+            return null;
         }
 
         var follow = await dbContext.StarterFollows.AsNoTracking()
@@ -158,7 +182,7 @@ internal sealed partial class TrainingApplicationService
                 cancellationToken);
         if (follow is not null && follow.TemplateVersionId == row.VersionId)
         {
-            return (new HouseSessionFound(CoachWorkoutKind.Starter, row, follow), null);
+            return new HouseSessionFound(CoachWorkoutKind.Starter, row, follow, follow.ListingId);
         }
 
         var listing = await dbContext.HouseProgramListings.AsNoTracking()
@@ -174,22 +198,20 @@ internal sealed partial class TrainingApplicationService
                 .FirstOrDefaultAsync(cancellationToken);
         if (listing is null || latest != row.VersionId)
         {
-            return (null, NotFound());
+            return null;
         }
 
-        // A start-here program is followed from its card, never tried; Start goes by the stored mark (CX11a1).
+        // A start-here program is followed from its card, never tried: any of its sessions, not followed.
         if (listing.StartsHere)
         {
-            return (null, Conflict(CoachWorkoutRule.NotFollowedCode, CoachWorkoutRule.NotFollowedMessage(row.ProgramName)));
+            return new HouseSessionFound(CoachWorkoutKind.Starter, row, null, listing.Id, IsFollowed: false);
         }
 
         var firstOfWeekOne = row.WeekNumber == 1 &&
                              row.Position == await dbContext.ProgramTemplateSessions.AsNoTracking()
                                  .Where(item => item.TemplateWeekId == row.WeekId)
                                  .MinAsync(item => item.Position, cancellationToken);
-        return firstOfWeekOne
-            ? (new HouseSessionFound(CoachWorkoutKind.Try, row, null), null)
-            : (null, NotFound());
+        return firstOfWeekOne ? new HouseSessionFound(CoachWorkoutKind.Try, row, null, listing.Id) : null;
     }
 
     /// <summary>Whether the follow holds a finished workout of the session; one discarded or removed counts nothing.</summary>
@@ -317,9 +339,17 @@ internal sealed partial class TrainingApplicationService
         int WeekNumber,
         Guid VersionId,
         Guid TemplateId,
-        string ProgramName);
+        string ProgramName,
+        string? Note);
 
-    private sealed record HouseSessionFound(CoachWorkoutKind Kind, HouseSessionRow Row, StarterFollow? Follow);
+    /// <param name="ListingId">The follow's listing, or the offered program's.</param>
+    /// <param name="IsFollowed">False for a session of an offered start-here program the trainee does not follow.</param>
+    private sealed record HouseSessionFound(
+        CoachWorkoutKind Kind,
+        HouseSessionRow Row,
+        StarterFollow? Follow,
+        Guid ListingId,
+        bool IsFollowed = true);
 
     private sealed record StarterSessionRow(Guid Id, string Name, int WeekNumber);
 }
