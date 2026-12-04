@@ -81,12 +81,12 @@ and say where they went; T16c and T22 still wait for the owner.
 | T15b | Trainees shown as trainees · on screen: the Tier chip and the lede, a trainee's row, page, Service & access and intake, the trainees' line | Split from T15 by its chat (2026-12-03): items 2 to 7. D15. Q3: Free · Pro · Max on staff screens too. Left out: the starter line under CLI-013 (CX14). | Done · 2026-12-03 · 6c08470; five lines added to Waiting for the owner |
 | CX03a | Words for a person with no coach · the plans' names, server and screens: Pro from one source, two scans that keep it so | Q3: Free · Pro · Max, "TB Gym's programs" under Pro and "coached by TB Gym" under Max, `ProPlus` in code, one source on screens and in the server's sentences. Left out: Membership (CX02b), the asking words (CX27, CX28), Max's waiting words (CX40). | Done · 2026-12-03 · 4319e50; no lines added to Waiting for the owner |
 | CX03b1 | Words for a person with no coach · on screen: no dead ends, the closed words in the reader's voice, what Max holds | Split from CX03b by its chat (2026-12-03): items 1 to 3. Q3's names. Q2 is not answered and Food waits for the owner's question on what each plan holds (section 3): no Food, WhatsApp or coach's name. Left out: links to Max (switched off, default 20); Today and Me, the leaving words and the player's words (CX03b2). | Done · 2026-12-03 · 5cca104; two lines added to Waiting for the owner |
-| CX03b2 | Words for a person with no coach · on screen: Today and Me, the leaving words, the player's words | Split from CX03b by its chat (2026-12-03): items 4 to 6. Q3's names. No Food, WhatsApp or coach's name, and the who-can-see sentence waits for Q2 and for Q9's yes (phase B). L35: the player's plain words in TB Gym's own space only. Left out: links to Max (switched off, default 20), `/about` and `/account`. | Done · 2026-12-03 · 0658457; five lines added to Waiting for the owner |
+| CX03b2 | Words for a person with no coach · on screen: Today and Me, the leaving words, the player's words | Split from CX03b by its chat (2026-12-03): items 4 to 6. Q3's names. No Food, WhatsApp or coach's name, and the who-can-see sentence waits for Q2 and for Q9's yes (phase B; CX19c leaves it out, section 3). L35: the player's plain words in TB Gym's own space only. Left out: links to Max (switched off, default 20), `/about` and `/account`. | Done · 2026-12-03 · 0658457; five lines added to Waiting for the owner |
 | CX04 | An honest finish, the note kept | No owner decision: the plan's words ("Your starting line", "1 record"). Left out: the next session's line (CX14), and the coachless review's B21 (its plate half to CX14, its trend line to CX42). | Done · 2026-12-03 · 73ca781; two lines added to Waiting for the owner |
 | CX05a | Nothing lost on the gym floor · a save that hangs | No owner decision: honest words that hold under either answer to Q13. Left out: keeping and resending sets with no signal (CX34, Q13). | Done · 2026-12-03 · 88cb9bd; three lines added to Waiting for the owner |
 | CX05b1 | Nothing lost on the gym floor · Back: the history kept after a refused Back, and Back closing what is on top of the player | Split from CX05b by its chat (2026-12-03): items 1 and 2, with what the computed resolution asks of the coach dock's More sheet, the builders' draft address and the page's scroll. No owner decision: closing a question is its safe answer, as its × is. Left out: typed numbers waiting while the app is open, and Q8 (a) (CX05b2). | Done · 2026-12-03 · 70d7a51; two lines added to Waiting for the owner |
 | CX05b2 | Nothing lost on the gym floor · typed numbers wait | Split from CX05b by its chat (2026-12-03): items 3 to 5. Q8 (a): what is kept follows the account and goes at sign-out, Sign out everywhere, an ended session and another account's sign-in. Left out: typed numbers kept across a reload or a sign-out (CX34, Q13). | Done · 2026-12-03 · b6a4d95; four lines added to Waiting for the owner |
-| CX06a | `/train` and its door · the page: pre-rendered, its own preview and picture, phase A's words and the drawn bar | Q3: the lead says "Pro", from the one source. Default 17: the Lebanon line. Left out: tiers, programs and prices below the first screen (round 2, CX11, CX24), a sitemap, and a dark signed-out page. | Done · 2026-12-03 · 9343039; four lines added to Waiting for the owner |
+| CX06a | `/train` and its door · the page: pre-rendered, its own preview and picture, phase A's words and the drawn bar | Q3: the lead says "Pro", from the one source. Default 17: the Lebanon line. Left out: tiers, programs and prices below the first screen (round 2, CX11a1 to CX11b2, CX24), a sitemap, and a dark signed-out page. | Done · 2026-12-03 · 9343039; four lines added to Waiting for the owner |
 | CX06b | `/train` and its door · the homepage: a line under the hero, the Menu's last item, the facts sentence; the manifest's words; the preloads | Q5 (a), which replaces D7's homepage line; sign-in keeps D7's note. Left out: nothing. | Done · 2026-12-03 · a69667e; three lines added to Waiting for the owner |
 | CX07a | The form and email steps fixed · the form: any script's digits, date boxes that move on, an address with a dot, a trap box no filler knows, Arabic names | D19: the coaches' registration takes the same email rule. Default 17: the Lebanon line on the form. Left out: the invite sheet's and a profile's email check, and the profile's phone box (CX45b). | Done · 2026-12-03 · 7838dcf; four lines added to Waiting for the owner |
 | CX07b | The form and email steps fixed · the email steps: Check your email, the resend's clock, a used link, the password page, sign-in's and recovery's words | Default 13: "Confirm password" goes wherever a password is chosen from a link or an invitation. Left out: the email's own words (CX25) and reading a reset link early (CX08a, CX08b). | Done · 2026-12-04 · d0223fb; six lines added to Waiting for the owner |
@@ -96,12 +96,55 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX09 | The dock never covers a control | No decision asked. The dock takes the page's ground, which overturns the UI plan's see-through host: listed for the owner to judge after the phase. Left out: the client's pages and sheets on a laptop, and the coach's phone dock. | Done · 2026-12-04 · c941d0f; three lines added to Waiting for the owner |
 | CX16a | A Programs place and the shelf · the server | Default 5: the plans on sale are read while asks are closed, and nobody can ask before the Whish account exists. Left out: nothing. | Done · 2026-12-04 · 83ea7aa; no lines added to Waiting for the owner |
 | CX16b1 | A Programs place and the shelf · on screen: the dock's Programs place, Training's links to the shelf gone | Split from CX16b by its chat (2026-12-04): builds 1 and 2. Programs in the dock for Free and Pro. Max has no Programs place, since their coach's program stays in Training, and Training's links to the shelf go for every reader. Left out: the shelf from today's data, the models and Membership's "Paying opens soon" (CX16b2). | Done · 2026-12-04 · e0e1f2a; no lines added to Waiting for the owner |
-| CX16b2 | A Programs place and the shelf · on screen: the shelf from today's data, prices with "paying opens soon" | Split from CX16b by its chat (2026-12-04): builds 3 to 5. Q3: "With Pro". Default 5: "paying opens soon" on the shelf and on Membership, no ask possible. Left out: "Start here", the photo, minutes and promise (CX19); a program's page and Try Day A (CX20); a free start (CX11). | Done · 2026-12-04 · 0f40eb4; one line added to Waiting for the owner |
-| CX23a | Count the first weeks · the server | Default 14: counting starts in phase A. L34: the house's Owner alone reads it. Left out: "started from" (CX11). | Done · 2026-12-04 · 4f269bf; no lines added to Waiting for the owner |
+| CX16b2 | A Programs place and the shelf · on screen: the shelf from today's data, prices with "paying opens soon" | Split from CX16b by its chat (2026-12-04): builds 3 to 5. Q3: "With Pro". Default 5: "paying opens soon" on the shelf and on Membership, no ask possible. Left out: "Start here", the photo, minutes and promise (CX19); a program's page and Try Day A (CX20); a free start (CX11a1 to CX11b2). | Done · 2026-12-04 · 0f40eb4; one line added to Waiting for the owner |
+| CX23a | Count the first weeks · the server | Default 14: counting starts in phase A. L34: the house's Owner alone reads it. Left out: "started from" (CX11a1 to CX11b2). | Done · 2026-12-04 · 4f269bf; no lines added to Waiting for the owner |
 | CX23b | Count the first weeks · on screen | The coachless plan's R20, a default: `/train` counted by Plausible, with no cookie, through TB Gym's own address. Left out: percentages and charts. | Done · 2026-12-04 · 722816e; no lines added to Waiting for the owner |
 | CX45a | The player's small slips: nothing drawn over the page, the focus ring inside its box, Enter logs a set, two columns on a phone on its side, the place kept while the app is open | No owner decision. Three choices wait in section 3: confirmations heard, not drawn; a phone's Done key logs a set; a program's workout also comes back on the exercise last shown. Left out: the picker on its side (the kit's sheet frame) and "Create account" below a 640 px phone's fold (a long form that scrolls). | Done · 2026-12-04 · 0c8a35d; three lines added to Waiting for the owner |
 | CX45b1 | The profile's small slips · a phone of digits, the age said to its reader, a unit switch that empties its box, saving and Edit said as they are, the starting unit kept | L36: a unit switch empties its box and never converts. L37: a new or changed phone needs 7 to 15 digits; a stored one stays until edited. Left out: the filled "Leave without saving" (the kit's look on every leave question, for the owner) and changing the email. | Done · 2026-12-04 · 5fca1ad; three lines added to Waiting for the owner |
 | CX45b2 | The profile's small slips · the app's own day in every date field, weights to one decimal, weigh-ins counted plainly | No owner decision. Changes every date field in the app, coaches' and the platform admin's included. Left out: month-first dates outside the profile and Progress (a later words pass) and measurements' decimals (CX42). | Done · 2026-12-04 · 768d2b7; three lines added to Waiting for the owner |
+| CXA.g | 🚦 **The owner judges phase A on a phone and a laptop** | The owner's answer of 3 December 2026: stop after phase A, look, then phase B on the owner's word. | Done · 2026-12-04 · the owner's go on phase B: the runner on Opus 5.5 at extra-high effort, each chat working alone |
+| | **The coachless plan, phase B: the week handed over (the owner's answers of 3 December 2026)** | | |
+| CX10a | The library sheet takes video links · the server | No owner decision; the owner's four questions of 23 Nov on the partner's sheets decide what is loaded (CX10b). Left out: a line with neither a clip nor a link (Waiting for the owner). | Open |
+| CX19a | Listing facts and the matching rule · the server | The coachless plan's 3.5: StarterMatch 1.0, named and versioned, on the server alone. A program to start here stands outside runs (Waiting for the owner). Left out: the goal as an input (the reveal's words, CX13c), a third level, and a program with no level or no place in the match. | Open |
+| CX19b | Listing facts · on screen: the offer sheet, the staff's list, Start here and the fact line | No owner decision: the coachless plan's shelf words. Left out: "by {Coach}" and the photo (CX19c); the starter's free start and its words on the sheet (CX11b1); the shelf showing only the start-here program of the trainee's own place. | Open |
+| CX19c | {Coach}'s card · the settings, two reads and the screens | Q2 (a), 3 Dec: shown only once the settings hold a name, never on Food or in tier names; default 18: the photo in the web build. Left out: the scope line, an author per program, Me's who-can-see sentence, and the lede's own-workouts half (CX20). | Open |
+| CX11a1 | Coach's workouts · the server: following the starter (CX19a's Start here) and stopping it, the follows' table and its guard, Start's refusal for the starter | D1 as the coachless plan's default 2: no enrollment, the starter never blocks Pro, and a trainee may follow it beside a program. Left out: workouts from a session and the guide (CX11a2), the starter's days and reads (CX11a3), every screen (CX11b1, CX11b2). | Open |
+| CX11a2 | Coach's workouts · the server: a workout started from a house session, named after it, with `SessionGuide` v1 read live as its guide; following again; Try Day A's once-check | The coachless plan's default 2, with its R13 and R15. Try Day A's server path is built before Q7 is asked, with no screen. Left out: the starter's days and reads (CX11a3); every screen (CX11b1, CX11b2); "started from" in the first weeks (CX23a's v2). | Open |
+| CX11a3 | Coach's workouts · the server: the starter's read, its start day, paused weeks and moved sessions, a session read before it starts | Default 10: a paused week and a moved session are kept on the server as dates, with no reason. Left out: what they show and count, and their screens (CX14a, CX14b). | Open |
+| CX11b1 | Coach's workouts · on screen: CX19b's Start here box and row made the starter's, the shelf's start-here cards, the page before a session | D1 and default 2. Q2 (a): the start-here cards keep CX19c's name and photo; the page before a session names the program only. Left out: the guide in the player and history (CX11b2); Today's week and START (CX14a and CX14b); the reveal and "Start on {day}" (CX13c); "See the week" (CX20); the health check (CX15); Try Day A's button (CX20). | Open |
+| CX11b2 | Coach's workouts · on screen: the guide in the player, its reps and rest, the program's name in history and on the workout's page | D1 and default 2. Left out: the rest clock with no guide (CX12); the starter's finish after six (CX22). | Open |
+| CX15 | The health self-check | Default 16 and R21; the owner on the lawyer (2 Dec): open when built, plan-final's words, adjusted later. Left out: Try Day A's call (CX20), the questions in Arabic, and a self-check on Max. | Open |
+| CX12 | Rest clock in own workouts | No owner decision: plan-final's CX12, kept on the phone so TRN-033's checks stay. Left out: a rest heard on a locked phone, and a −15 s. | Open |
+| CX13a | The first run · the server: five answers kept on the profile, the first run due on the account, the reveal's reads, one step to the week | The coachless plan's default 2, R12 and R25. The answers are the person's alone, so ADR 0004's staff correction does not reach them (the lead's call). Left out: "started from" in CX23a's TraineeCohorts v2 (one line with CX11a2's). | Open |
+| CX13b | The first run · on screen: the bar, the questions as parts, Your answers on Me, the staff's card, the House page's count | The coachless plan's R12 (a default): no set-up for a trainee off Max; the answers are the profile. Left out: nothing. | Open |
+| CX13c | The first run · on screen: the ways in, the questions on the bar, the reveal with {Coach}'s card, Open my week, the shelf's "Start on {day}" and "I want one"; T4b's card for Max alone | Q2 (a): the card on the reveal once its settings are filled. Q3's names. Defaults 11 and 20. Left out: the goal's dinner plate and the food line (CX17c's plate guide, Pro's under the food ladder), the labelled line (CX14b), Try Day A free (CX20), the Max ways in (CX40). | Open |
+| CX13d | The first run · `/train` in phase B's words, with CX19c's card still first below the first screen | Q2 (a): CX19c's card stays first below the first screen. Left out: WhatsApp on /train (CX30); below the first screen, the program names, the three tiers with what each holds, and their prices (CX24's public read). | Open |
+| CX14a | Today is the week · the server: the starter's week (StarterWeek 2.0), a move's day checks, the day's facts, the bar's standing, the finish's next session | Q4 (a), 2 Dec, through the facts the plate reads. Defaults 9 and 10; R11. Left out: a screen to move a session to an earlier day, or more than six days ahead. | Open |
+| CX14b | Today is the week · on Today: the M0 edit, the bar, the starter's card, still here, Pause this week, the Pro card beside the starter, the way back's "Open my week" | Q4 (a): START on a starter's day, a tap opening the day, never starting it; a program's session still here keeps the rest day's plate. The coachless plan's labelled lines, with Q2 (a)'s first name once CX19c's card settings hold it. Rule 5: the Pro card's "Choose a program" outlined beside START. Left out: a coach's client's missed session on Today; L21 (CX20). | Open |
+| CX14c | Today is the week · the plate: the next session's letters, the full ring, the tick after a reload | Q4 (a), 2 Dec: the next day's letters, a full ring when the week is done. Left out: nothing. | Open |
+| CX14d | Today is the week · the finish and the asks: what comes next, the starting line's count, a logger's days, Next up, one ask | No owner decision: the coachless plan's 3.4, 4.1 and 5.6 words. A Max trainee is not asked days a week. Left out: "best deadlift" on Next up; a memory line; the calendar line and the install moment (CX29). | Open |
+| CX14e | Today is the week · the staff's starter line | CLI-013 and the coachless plan's default 19: the coach reads the starter's progress, the Owner who coaches nobody a count. Left out: nothing. | Open |
+| CX38a | Ramadan · the switch on Me, Today's lines and the offer, the player's line | Q14 (a), 2 Dec: an opt-in "I'm fasting" switch kept on the phone, shipped before about 8 Feb 2027. L94 to L97. Left out: Food's half (CX38b) and Lent. | Open |
+| CX42a | Training and Progress for a trainee · the server: the records list's starting line, a history row's starting lines, the weight line's switch on the account | The coachless plan's 5.11 and its safety review's S23. L98: the switch is kept on the account. L99: "Your starting line" only while one workout lies behind the list. Left out: nothing. | Open |
+| CX42b | Training and Progress for a trainee · on screen: Training as the logbook, the starting line in the logbook and on a past workout's page | The coachless plan's 5.11 and the critic's 2.7; "Your logbook" is the coachless plan's word (3.3, 3.7). Changes every client's past workout's page in one way ("Your starting line", as the finish). Left out: renaming and sharing from the log (L33's parts, CX37 or later). | Open |
+| CX42c | Training and Progress for a trainee · on screen: Progress with the lifts first, the period's row after them, no capital labels, no empty cards | The critic's 2.15. L100: the person's own Progress in TB Gym's own space only; a coach's client's waits for the owner. L101: Free's reach note and the range switch head the sections they change. Left out: a lift's line and "and N more" (CX37); the meal plans' line's "Open Food" (CX17b1). | Open |
+| CX42d | Training and Progress for a trainee · on screen: the weight line drawn, one change, Hide my weight line, measurements to one decimal | The safety review's S23; B21's trend line (its plate half is CX14c's). CX42a's L98: the switch kept on the account. L102: the line, one change and one decimal fixed for every reader. Left out: the switch for a coach's client (for the owner). | Open |
+| CX43a | An explicit yes before body data is kept · the server: the fifth legal kind, the gate on every new weigh-in, measurement, photo and set-up start, the read | Q9 (a), 2 Dec; the lawyer's note of 2 Dec (the yes's words are the owner's). L103 to L106. Left out: taking the yes back, and what counts as body data beyond Q9's three (for the owner and the lawyer). | Open |
+| CX43b | An explicit yes before body data is kept · on screen: the yes before a trainee's first weigh-in, measurement or photo, and the fifth kind on the legal pages | Q9 (a). L107: one button beside the published sentence. Left out: the check-in's photo step and Max's set-up (CX40, CX41). | Open |
+| CX17a | Food, the calorie log · the server | The owner's food ladder (3 Dec): Free logs calories; Pro and Max also log protein, carbs and fat; Max keeps its coach's meal plan. Food opens once built (the lawyer, 2 Dec). Left out: the screens (CX17b1), Pro's numbers (CX39a, CX39b), a staff read of the log, the photo calculator (later). | Open |
+| CX39a | Pro's numbers · the server: the target, a target of one's own, numbers off | The food ladder (3 Dec) moves CX39 into phase B: plan-final 3.6's `SelfServeTarget` 1.0 and its guards on Pro and Max, with R23's floors binding, open once built (2 Dec). Left out: the weekly moves (CX39b), the screens (CX17b2), a fat and carbs target, protein above a BMI of 30 (the dietitian's adjusted weight). | Open |
+| CX39b | Pro's numbers · the server: the weekly moves | The food ladder (3 Dec): plan-final 3.6's weekly moves, at most 150 kcal, none in the first two weeks, paused under four weigh-ins in 14 days. Open once built (2 Dec). Left out: pauses for water weight the person reports. | Open |
+| CX17b1 | Food · on screen: the place, the log, the check and Get help | The owner's food ladder (3 Dec 2026): Free logs calories, Pro and Max add protein, carbs and fat; default 6 ("Food" on every tier); Q2 (a): no {Coach} on Food, WhatsApp for joining and paying; the lawyer note (open once built). Left out: Pro's target (CX17b2), the plate guide and Today's plate line (CX17c), the dinner face (CX18), logging a Max meal-plan day on Food (CX41). | Open |
+| CX17b2 | Food · on screen: Pro's numbers | The food ladder (3 Dec 2026): Pro's daily target from SelfServeTarget 1.0, its weekly moves and a number of one's own (CX39a and CX39b, moved into phase B); Q9 (a): once the owner publishes the body-data consent, a weight is kept only after the yes (CX43a, CX43b); a coach's meal plan wins on Max. Left out: the photo macro calculator (later; Pro and Max only; CX17a's Left out line holds it), a protein pick above 1.6 g per kg. | Open |
+| CX17c | The plate guide · on screen: Food's guide and Today's plate line | The food ladder (3 Dec 2026): the plate guide is Pro's and Max's, never Free's, with the Cedar Guide's servings until a dietitian writes per-goal ranges, and Today's plate line with it; default 14; Q2 (a): no {Coach} on Food. Left out: the dishes' photographs and a dietitian's name, labneh and shish tawouk (and so the rest day's own plate line), the fasting split (CX38b). | Open |
+| CX18 | The dinner face | Q4 (a), 2 Dec: the dinner face, SAHTEIN, Food on a tap. The food ladder, 3 Dec: Food on every tier. Left out: nothing; Today's food line is CX17c's (Pro and Max). | Open |
+| CX38b | Ramadan · Food's plate at iftar and suhoor | Q14 (a): the iftar and suhoor plate, Food being open in phase B; the food ladder (3 Dec): the plate guide is Pro's and Max's. L140, L141. Left out: how much to drink; Free's log unchanged. | Open |
+| CX30 | A person on WhatsApp: TB Gym's number on `/train`, Check your email, Membership, the plan sheets, Me and Get help | Q2 (a), 3 Dec: TB Gym's WhatsApp for joining and paying on `/train`, the pay sheet and Me, with its hours; D11 widened. L142 to L145. Left out: the pay sheet's other lines and Membership's honest lines (CX27, CX28), Messages, and About TB Gym with the terms and privacy from Me (the owner's and the lawyer's texts). | Open |
+| CX10b | The house set up for real · the owner's step | Q2 (a), 3 Dec: the card's settings once {Coach} agrees to a public photo; D9 and D4: the numbers; defaults 5 and 20. Left out: nothing; Pro's plan goes through the API until CX27 (Waiting for the owner). Status: Waits · {Coach}'s content, after the owner's look at phase B (registered just before T24a). | Waits · {Coach}'s content, after the owner's look at phase B |
+| T24a | The whole journey again · the demo's house: settings, programs, foods and trainees on every plan | No decision asked: every figure a sample or a named source's, none the owner's; asks and Max closed again after the demo's bookings (defaults 5 and 20); every trainee it writes has ended the first run, so each opens on Today. Left out: nothing. | Open |
+| T24b | The whole journey again · phases A and B walked live at 360 × 800 | D12. Left out: journeys of rows not built or not open by phase B (CX27, CX40, CX41, T22); real phones are the owner's at CXB.g. | Open |
+| T24c | The whole journey again · the trainee sweep, the mocked suite whole and the docs read against the code | D12. Section 3's six lines naming T24 are reported, not built. Left out: a second browser engine. | Open |
+| CXB.g | 🚦 **The owner judges phase B on a phone and a laptop** (the list is section 2's CXB.g) | D12: the owner judges the built screens after T24a to T24c; a change the owner names becomes a row before it is built. Left out: nothing. | Open |
 | | **Before any money is taken** | | |
 | T13a | Telling the trainee · the server | D11: a WhatsApp number the admin sets shows while an ask is open or a paid plan runs. | Waits · built as CX02a1 and CX02a2 (phase A) |
 | T13b | Telling the trainee · on screen | | Waits · built as CX02b (phase A), but for its Training button, which CX16b replaces |
@@ -110,7 +153,7 @@ and say where they went; T16c and T22 still wait for the owner.
 | T16a | Programs that cannot trap · the server | D2: access stays "for the paid period only". A plan is sold longer than its programs, and the app warns and tells. D18: trainees get the coaches' max calculator. | Waits · folded into CX20 (phase C) |
 | T16b | Programs that cannot trap · on screen | | Waits · folded into CX20 (phase C) |
 | T16c | Programs that cannot trap · a coach's client | D21: a client may finish a workout left open when their plan ran out. No new sets, nothing new started. Changes every coaching space. Left out: a coach closing it. | Waits · the owner opens this group |
-| T17 | One starter program on Free | D1. | Waits · replaced by CX11, the coach's workouts (phase B) |
+| T17 | One starter program on Free | D1. | Waits · replaced by CX11a1 to CX11b2, the coach's workouts (phase B) |
 | T19 | The Whish number, safely | | Waits · the first row of phase D |
 | | **Max, before it is switched on** | | |
 | T20a | Max by application · the server | D3: an ask for Max holds nothing. Staff offer a place. | Waits · folded into CX40 (phase H) |
@@ -119,28 +162,30 @@ and say where they went; T16c and T22 still wait for the owner.
 | | **Every coaching space, and the house's own numbers** | | |
 | T22 | Clients waiting for a coach, and one leak | D20: a waiting client can remind the owner once a week. | Waits · the owner opens this group |
 | T23 | The house's numbers and its storage | | Waits · its counting part built as CX23a and CX23b (phase A); its storage part (X6) and E26 wait for the owner |
-| T24 | The whole journey again | | Waits · runs at the end of phase B, before the owner's look |
+| T24 | The whole journey again | | Waits · replaced by T24a, T24b and T24c (phase B) |
 
 Later, not rows (section 3 says why): voiding a receipt recorded by mistake (D17); a weekly recap, reminders
 and a streak; closing a forgotten workout by itself; a "best at each rep count" table; pictures on the public
-page; "days a week" in the first run; the app's maths inside Pro; a coach closing a client's abandoned workout (D21 chose the client
+page; the rest of the app's maths inside Pro (CX39a and CX39b build its target); a coach closing a client's abandoned workout (D21 chose the client
 finishing it); WebP uploads; a unit per exercise; warm-up sets.
 
 ## 1. How a row is built
 
-**Where.** On this laptop, by the plan runner, one fresh chat per Open row, as the notes plan was built:
-ultracode on, with at most four readers and one adversarial review of at most four lenses (the owner's limits
-of 10 November 2026). Every chat, and every agent it starts, runs on Opus 5.5 at extra-high effort (the
-owner, 17 November 2026). The plan was registered in the runner that day: `-Plan trainee` is the default of
+**Where.** On this laptop, by the plan runner, one fresh chat per Open row, as the notes plan was built. Until phase A's end each chat ran the multi-agent mode, with at most four readers
+and one adversarial review of at most four lenses (the owner's limits of 10 November 2026). From phase B each
+chat works alone, with no workflows and no subagents (the owner, 4 December 2026, to save tokens). Every chat
+runs on Opus 5.5 at extra-high effort (the owner, 17 November and 4 December 2026). The plan was registered in the runner that day: `-Plan trainee` is the default of
 `scripts/plan-runner.ps1` and `scripts/start-plan-runner.ps1`, and `docs/ROADMAP.md` names the plan. A row is
 never built by a chat that also edits the runner.
 
-**Size.** 65 rows: the 37 written on 15 November 2026, five of them split since, and phase A's 23 new ones. The notes plan's last five rows, on 14 November 2026, took between 1 hour 41 minutes and
+**Size.** The 37 rows written on 15 November 2026 (five of them split since), phase A's 23 new ones (six split
+while building) and phase B's 41. The notes plan's last five rows, on 14 November 2026, took between 1 hour 41 minutes and
 3 hours 3 minutes each on Opus at extra-high effort. Its rows cost about 7 points of the weekly limit each at
 max effort; the cost at extra-high was not measured. The five groups in section 0 are natural places to stop
 and look. The first group made Free ready for a stranger (Done by 20 November 2026). Phase A of the coachless
-plan, opened on 2 December 2026, is 25 rows (that plan counts about 20 sessions). The runner stops after
-its last row, CX45b2, and runs the full backend suite and Vitest once.
+plan, opened on 2 December 2026, was 25 rows, Done on 4 December 2026. Phase B, opened that day, is 41
+rows, about two to three days of runner time. The runner stops at each phase's gate (CXA.g, CXB.g) and runs the
+full backend suite and Vitest once.
 
 **The coachless plan.** Phase A's rows come from the coachless review of 2 December 2026. The owner's page is the
 artifact WNDpQiSV2kBePzbeAnX2JD; the builders' plan is `artifacts/coachless-review/reports/plan-final.md`
@@ -152,8 +197,10 @@ that the coachless plan gives no row. Each spec names what the rows before it bu
 an item out (its line in section 3 says so) or named a thing otherwise, the chat builds on what is there, under the
 name it has; it builds a missing piece itself only where its spec says so (T15, CX03a), and otherwise leaves out the
 part that needs it and lists that in section 3.
-The rows its other phases (B to H) hold are written into this section 0 when the owner opens each phase; phase B
-waits for the owner's answer to Q2 and to one more question on what each plan holds of food (section 3).
+The rows its other phases (B to H) hold are written into this section 0 when the owner opens each phase. Phase B's
+rows were written in on 4 December 2026, after the owner's answers of 3 December to Q2 and to what each plan holds
+of food (section 3). Their specs were drafted from the code in `artifacts/coachless-review/phase-b/` (git-ignored),
+checked across rows and refreshed against phase A's end (45fd8d7).
 
 **What every row keeps.**
 
@@ -161,9 +208,11 @@ waits for the owner's answer to Q2 and to one more question on what each plan ho
   row carries its tenant, and its tests include the unauthorized and wrong-tenant cases. History that AGENTS.md
   names append-only stays append-only. No money rule, price or legal wording is invented by a chat.
 - Coaches' spaces do not change unless the row says so. The rows that do say it in their first lines: T2c,
-  T4, T5, T6, T7, T8, T9a, T9c, T12a, T12b, T16c and T22, and in phase A CX01, CX03b, CX04, CX05a, CX05b, CX06b, CX07a, CX07b, CX08a, CX08b, CX09, CX16b, CX45a, CX45b1 and CX45b2.
+  T4, T5, T6, T7, T8, T9a, T9c, T12a, T12b, T16c and T22, and in phase A CX01, CX03b, CX04, CX05a, CX05b, CX06b, CX07a, CX07b, CX08a, CX08b, CX09, CX16b, CX45a, CX45b1 and CX45b2, and in phase B CX42b and CX42d.
 - Everything stays switched off until the owner turns it on. A new house setting starts empty, and its row says
-  what empty means. Sign-up, asks and Max open only when their settings are filled (CLI-023).
+  what empty means. Sign-up, asks and Max open only when their settings are filled (CLI-023). Food, Pro's numbers
+  and the self-check open once built (the owner, 2 December 2026: not waiting for the lawyer); a setting, or a
+  legal text the owner publishes, still starts empty.
 - The trainee's words. To a trainee on Free or Pro+ the app never says "your coach", "your coaching space" or
   "pool". TB Gym is the one acting ("TB Gym booked your plan"). The exercises are "TB Gym's exercises" or "the
   exercise library". What a trainee pays for is a "plan", never a "pass". A Max trainee keeps the coach words.
@@ -173,8 +222,10 @@ waits for the owner's answer to Q2 and to one more question on what each plan ho
   `ProPlus` stays the code's name. A self-directed person's My plan reads Membership (CX02b).
 - Nothing sensitive (health answers, photos, notes) reaches logs, analytics, exceptions or notice payloads. A
   notice names no plan, price or day (NOT-006).
-- The first download is 478.74 kB against a 520 kB limit, after the UI plan's R9 rows (R9.1a moved the coach's
-  shell out of it, 515.45 to 475.60 kB; R7.1a had moved the client's bar, 518.79 to 513.89). A web row measures it before
+- A write straight after sign-in awaits `CsrfService.refresh()` first, where the row's spec says (CX13b's
+  `answers-api.ts` does it inside the API file; the other rows in the component that sends).
+- The first download is 482.64 kB against a 520 kB limit at phase A's end (478.74 kB after the UI plan's R9 rows:
+  R9.1a moved the coach's shell out of it, 515.45 to 475.60 kB; R7.1a had moved the client's bar, 518.79 to 513.89). A web row measures it before
   and after and names both numbers. New trainee code goes in lazy files. A row that would pass 519.5 kB first
   moves trainee-only code out of the first download and says what moved.
 - Where a row changes a rule it updates DOMAIN-RULES.md, the ADR or ARCHITECTURE.md in a few lines. A business
@@ -202,7 +253,7 @@ weak contrast and a control under the dock, which tests miss. A screen a trainee
 text, and dark; a coach's screen: 390 px and 1440 px; each also by keyboard (the coachless plan's default 15). Axe
 clean, no sideways scroll, and at 200% no two words
 overlap (the first review's sweep passed while day names collided). The report names the stills. The demo's house
-has no trainee until T24, so a row signs its own trainees up, as `artifacts/review-trainees/` did (its scripts are
+has no trainee until T24a, so a row signs its own trainees up, as `artifacts/review-trainees/` did (its scripts are
 a model, not a dependency).
 
 **Choices.** A technical question is the chat's. A product choice the row does not settle is built the way
@@ -3132,7 +3183,7 @@ the UI plan's bullet, the interaction and own specs' leaving cases, the memory's
 - At 320 px, and at 360 px with 200% text, the bar scales and nothing scrolls sideways. Tab goes TB Gym, Sign in, the pill, Sign in.
 - The page counts no visit and starts no analytics (CX23 counts it). Where Sign in lands does not change here (CX08 sends it to Today).
 - `/train` stays a lazy route. The first download is measured before and after (478.74 of 520 kB), and `train.scss` stays under 8 kB.
-- Left out, each needing what phase A lacks: the tiers as plates and the program names below the first screen (round 2, CX11's starter, CX24's public read), prices (CX24), WhatsApp while open (Q2, CX30), and a sitemap, whose addresses must be absolute (`docs/LAUNCH-CHECKLIST.md` gains the line).
+- Left out, each needing what phase A lacks: the tiers as plates and the program names below the first screen (round 2, the starter of CX11a1 to CX11b2, CX24's public read), prices (CX24), WhatsApp while open (Q2, CX30), and a sitemap, whose addresses must be absolute (`docs/LAUNCH-CHECKLIST.md` gains the line).
 
 **Rules and docs.** CLI-024 (`/train` is pre-rendered; its words are its own and name no house; closed reads "Sign-up opens soon."; the full sentence). ADR 0041, one line under Consequences: the public read still tells a stranger nothing while closed. `ARCHITECTURE.md`'s pre-render paragraph (four pages). The comments in `app.routes.server.ts`, `app.routes.ts` ("never rendered ahead of time") and `core/auth/auth.store.ts`. The UI plan's N9a2 note. `docs/LAUNCH-CHECKLIST.md`.
 
@@ -3613,7 +3664,7 @@ their dock's places now also wait for the profile read that Today already makes.
 - The description stays as built: the offer sheet warns staff that trainees read it, and CX20 gives trainees the
   listing's own "About" (T16a item 5).
 - For later rows: "Start here", the photo, minutes, promise and "why" (CX19); "See week 1", Try Day A and a
-  program's page (CX20); a free start (CX11). Nobody on Free starts a program in phase A.
+  program's page (CX20); a free start (CX11a1 to CX11b2). Nobody on Free starts a program in phase A.
 - `docs/design/r7-dock.html` gains the Programs drawing under "Fewer places, and the drawings".
 
 **Rules and docs.** UI plan §5 M0, "The places": five drawings, and Programs only for a trainee of TB Gym's own
@@ -3704,7 +3755,7 @@ Membership, and the live pass of the shelf and Membership with the Whish number 
 - Counts only: the answer holds no name, email, id, answer, weight, check-in or note, and logs carry counts alone. Activity counts are the Owner's business side (CLI-013), and a week under five sends none, so nobody can be picked out. A count inside a week of five or more is sent as it is.
 - The Owner alone: a Coach's own slice would leave out everyone who left, since a released record names the Owner (ADR 0027), so it could only flatter. The lead's call, L34 in section 3; the other way is the whole house for the house's Coaches.
 - One 28-day window for every measure, asks and payments included, so weeks compare. The plan's section 9 gives asks and payments no window.
-- "Started from" (the plan's, with CX11's coach's workouts) waits for that row, as v2.
+- "Started from" (the plan's, with the coach's workouts of CX11a1 to CX11b2) waits for that row, as v2.
 - The route sits under This month's (`/api/coach-month/…`), in Today's section: no new navigation. A read-only workspace still reads it.
 
 **Rules and docs.** A new CLI rule, the next free number (CLI-030 today), for the read and `TraineeCohorts` v1. CLI-013 gains one line: a cohort's counts are business side, and none is sent for a week under five. ARCHITECTURE.md: the reader beside `CoachMonthReader`, with its five reads. ADR 0041: one line. The fix plan's T23 keeps storage (X6) and E26 alone.
@@ -4169,6 +4220,3175 @@ Live pass on a throwaway stack:
 
 Stills are for the row's own check: 390 px, 360 px at 200% text, dark, and 1440 px for the coach's sheets. Axe clean, with no sideways scroll.
 
+### CX10a · The library sheet takes video links
+
+**Fixes** the coachless review's lead's note 13 in part (the owner's demo had ten exercises and no demo to play), and the gap under the coachless plan's section 8, which asks {Coach} for "a clip or YouTube link for every move" while the loader takes clips alone. No owner decision is needed to build it; what is loaded is CX10b's. An operator's command only: no route, screen or coach's space changes.
+
+**Today.**
+
+- `house-library <the house's slug or id> <sheet.csv> [--dry-run]` (`TB.Gym.Infrastructure/Initialization/HouseLibraryCommand.cs`, LIB-007) reads its sheet through `ExerciseSheet` (`Modules/ExerciseLibrary/ExerciseSheet.cs`). The first line must name the seven columns name, type, equipment, movement, muscles, instructions and clip; any other heading, `link` included, refuses the whole sheet ("… Its columns are name, type, equipment, movement, muscles, instructions and clip."). A line with no clip is refused ("It names no clip.").
+- Each clip, an MP4 or WebM in the sheet's folder, is uploaded as the house's Coach through `IMediaApplicationService.UploadAsync`, titled "{name} (library clip)" (`ClipTitle`). A clip whose bytes the exercise already shows is left; the loader's own earlier clip under the same file name is replaced in its place and retired by `RetireClipAsync` unless another exercise shows it; any other new clip goes first; a staff demo is never touched; ten demos at most (`MostDemos`). A clip uploaded for a line the library then refuses is deleted (`DeleteClipAsync`).
+- Before line one, `StorageAsync` asks whether uploads work (storage and scanner), and the run prints what the house stores against its allowance. Where uploads do not work, a run stops with exit 2, so `docs/GO-LIVE.md` says the loader cannot run on a server without the photos set-up, nor on the test copy.
+- A YouTube or Vimeo link reaches an exercise only from the staff's exercise sheet, one at a time: the web finds the provider and the video's id (`parseVideoLink` in `features/training/exercise-library.models.ts`), and `RegisterExternalAsync` (`Application/MediaApplicationService.cs`) keeps one asset per video (MED-015: adding a video the house holds hands back that asset under its first title, and brings back a removed one) and asks the provider's title and shape once. The server has no reader of a link's address: `RegisterExternalMediaRequest` takes the provider and the id, which `MediaAsset` checks.
+- The trainer partner's sheets (reviewed on 23 November 2026, kept outside the repository) hold 251 distinct links, 249 of which play, and no clips; only 160 of their 697 strength rows have an English link. The 3D clip library is not bought.
+
+**Builds.**
+
+1. An eighth column, `link`: a YouTube or Vimeo address as staff paste one. The first line names the six word columns and `clip`, `link` or both, in any order; a sheet with `clip` alone reads as today. `ExerciseSheet` keeps the cell as text, since the ExerciseLibrary module cannot reach the Media module's types. A line needs a clip, a link or both; with neither: "It names no clip or link." (a sheet with no `link` column keeps "It names no clip."). The first line's refusals name the columns as "name, type, equipment, movement, muscles, instructions, and clip, link or both". Every other refusal stays as it is.
+2. Reading the address. A pure reader in the Media module beside `ExternalMediaProvider` (for example `ExternalVideoLink.TryRead`) that follows the web's `parseVideoLink` rule for rule: any scheme, or none (then `https://`); one leading `www.` or `m.` dropped; youtu.be, youtube.com, youtube-nocookie.com and music.youtube.com, with the watch path's `v=` or the shorts, embed, live and v paths, and an 11-character id of letters, digits, `-` and `_`; vimeo.com and player.vimeo.com, with the last path part made of 5 to 12 digits. `MediaAsset` checks the id as it does today. The loader refuses an address it cannot read before anything is uploaded: "The link {link} is not a YouTube or Vimeo video's address." The web's reader stays as it is.
+3. Applying a link, as the house's Coach, through `RegisterExternalAsync`, titled "{name} (library link)" (MED-015 may hand back a video the house already holds, under its first title):
+   - an exercise that already shows that video (the same provider and id, ready) keeps it: nothing changes, and no provider is asked;
+   - else a ready link on that exercise titled "{name} (library link)", the loader's own, is replaced in its place and retired as a clip is (deleted, which for a link is a tombstone and never a purge, MED-015), unless another exercise shows it;
+   - else the link is added: right after the exercise's first ready uploaded video, so the pool keeps playing a clip inline (MED-018), or first when it has none. A line's own new clip still goes first.
+   - A link the house's staff added is never replaced or removed. Ten demos at most, refused as for a clip. A link this run registered new for a line the library then refuses is deleted as such a clip is; one the house already held (handed back by MED-015) is left as it was.
+4. A sheet that names no clip needs no uploads: the storage and scanner check and the storage line run only when some line names a clip, so a sheet of links loads on a server without the photos set-up and on the test copy. A sheet with a clip still stops there, as today.
+5. The dry run reads and checks every link and registers nothing, so no provider is asked. A run's lines gain "updated (link added)" and "updated (link replaced)", and its totals "Links added: {n}" ("Links to add: {n}" in a dry run), printed only when the sheet has a `link` column, so a sheet of clips reads word for word as today.
+
+**Small details.**
+
+- A provider that does not answer still adds the link with no title or shape, as on screen (MED-015); `video-titles` fills them later. A provider's title stays untrusted text, as MED-015 keeps it.
+- The same sheet run again changes nothing, links included. Nothing is unlinked, archived or deleted for being left out of the sheet.
+- A link two exercises share (one asset, MED-015) is never retired while the other still shows it.
+- A link plays after a press, in its provider's player (MED-016); a clip plays inline (MED-018).
+- The partner's sheet and the owner's launch set stay out of the repository, which is public. The owner's four questions of 23 November (3D clips or links as the main demo, a launch set or all, physiotherapy, a starter library for coaches) change what is loaded, not this code.
+- A line with neither a clip nor a link stays refused, so every move a trainee can pick has a demo. Listed under Waiting for the owner.
+- Nothing new is logged: the command prints names, as it does today. No migration, route or web change.
+
+**Rules and docs.** LIB-007 (the `link` column, its reader, where a link goes among an exercise's demos, a sheet of links needing no uploads). MED-015 (the loader adds a link as staff do). ADR 0041's N9b6 sentence ("loads a bought library into the house alone" becomes "loads a library of clips or links into the house alone"). ARCHITECTURE.md's `house-library` paragraph ("a bought library of clips" becomes "of clips or links", the links through `RegisterExternalAsync`). `docs/GO-LIVE.md`'s library paragraph: the `link` column, and that a sheet of links alone needs no photos set-up. The house paragraph's whole order (CX10b) is not written here: CX19b, CX19c, CX43a and CX17b1 add their steps when they are built, and T24c reads GO-LIVE's house settings and their order against the code.
+
+**Tests.** Domain:
+- `N9b6ExerciseSheetDomainTests`: a first line with `clip` alone, `link` alone, both, and neither (refused); a line with a link and no clip read; a line with neither refused in its words; `N9b6TheWholeSheetIsRefusedWhenItsFirstLineCannotBeRead` changes on purpose for the new column list.
+- A new `ExternalVideoLinkDomainTests`: the cases of `parseVideoLink`'s block in `exercise-library.models.spec.ts`, copied, each with its provider and id, and the refused ones.
+
+Integration, `N9b6HouseLibraryTests`, with the provider's socket replaced as `Phase3TrainingWorkflowTests` does (`OEmbedFake`):
+- a sheet of links makes new exercises with the link as their demo, the provider asked once each, and the pool reads the link;
+- the same sheet again: unchanged, and no provider asked;
+- a changed link replaces the loader's own in its place; a staff link and a staff clip stay; a link two exercises share is not retired;
+- a line with a clip and a link: the clip first, the link second; an exercise with a staff clip takes the link after it;
+- an address that cannot be read refuses its line alone, before any upload;
+- ten demos refused;
+- a sheet of links runs where uploads are off, and one with a clip stops there as today;
+- the dry run registers nothing and asks no provider;
+- a coach's space and a house not active refused, as today;
+- every pinned output of a sheet of clips stands word for word.
+
+No web test changes: the server's list copies the web spec's cases.
+
+### CX19a · Listing facts and the matching rule, the server
+
+**Fixes** the coachless review's L14 in part (no length, level or order of the staff's own; the beginner's program first only by CX16a's stopgap) and the server half of its L8 and L11 (the first run's answers change nothing), which CX13a and CX13c close with this row's rule. The coachless plan's 3.5 ("Matching": `StarterMatch` 1.0, a named, versioned rule in Training whose inputs Infrastructure puts together, with no copy in the browser). Server only; CX19b draws the facts, and CX13a's first run runs the match. Coaches' spaces do not change: listings are the house's alone (404 elsewhere), and the match reads nothing else.
+
+**Today.** After CX16a, which this row builds on:
+
+- A listing (`Modules/Training/HousePrograms.cs`, `HouseProgramListing`) holds whom it suits (one line, 200 characters at most), an optional run and block (1 to 52), the rounding and whether it is offered. `HouseProgramRules.Terms` checks them, and `OfferHouseProgramAsync` (`Application/TrainingApplicationService.HousePrograms.cs`) refuses an archived, unpublished or mixed-unit program and a second offered block at one place of a run (409 `house_program_run_position_taken`; the index `OneOfferedBlockPerRunPlace` in `Persistence/GymDbContext.HousePrograms.cs`, its race caught after the save). Nothing says how long a session takes, what a program promises, whom it is for in a form a rule can read, where it is done, where to start, or the order trainees read.
+- The trainee's read (`GetHouseProgramsAsync`, `HouseProgramView`) lists, since CX16a, the programs that need no max first (a run taken whole by its first offered block), then the rest; inside each part runs by name and block, then the programs in no run by name, ties by id. The rule is Infrastructure's (`NeedsMaxFirstBlock` and the read's `OrderBy` in `Application/TrainingApplicationService.HousePrograms.cs`), and TRN-034 and the read's comment keep it "until a listing has an order of its own (CX19)". `HouseProgramView` carries `Equipment` since CX16a. The staff's list (`ListingViewsAsync`, `HouseProgramListingView`) puts offered before withdrawn, then runs by name and block, then names.
+- Nothing matches a person to a program. The first-run card (`features/dashboard/today-first-run.ts`, T4b) saves the goal and the training background as free text (`Goals` and `trainingBackground` on the profile), which nothing reads to choose. CX13a and CX13c replace that card for trainees with four questions whose coded answers a Clients migration stores (ADR 0004).
+
+**Builds.**
+
+1. Six facts on a listing, a Training migration (`HouseProgramListingFacts`), each optional and typed by the house's staff:
+   - `Promise`: one line, up to 120 characters ("Your first 3 weeks in a gym, two days a week.").
+   - `MinutesPerSession`: a whole number from 10 to 180, about how long a session takes, rests included. Typed, never worked out.
+   - `Level`: `HouseProgramLevel` `NewToTheGym` or `UsedABarbell`, the two the coachless plan names ("for people new to the gym", "for people who've used a barbell"). The match reads it.
+   - `Place`: `HouseProgramPlace` `Gym` or `Home`. The match reads it.
+   - `StartsHere`: the program a newcomer starts with at its place. Only on a program at `NewToTheGym` with a place, never on a program in a run (a starter is followed, never started, so a run's block 2 could never open), and only while its latest published version works no weight out from a max (`HouseProgramRules.NeedsMax`). One offered a place: a partial unique index on (tenant, place) where it starts here and is offered.
+   - `ShelfOrder`: 1 to 99, the order trainees read; never on a run's later block, which follows its first.
+   Database checks hold the ranges, a promise that is not blank, and the start-here and order conditions that need no version. Level and place are stored by name, as the rounding is.
+2. The PUT (`PUT /api/training/templates/{templateId}/house-listing`; `OfferHouseProgramRequest` gains the six). `HouseProgramRules.Terms` checks them by field, in plain words:
+   - "promise": "Keep the promise to one line." / "Keep the promise to 120 characters or fewer."
+   - "minutesPerSession": "A session's minutes are a whole number from 10 to 180."
+   - "level" and "place": an unknown value refused, as an unknown rounding is.
+   - "startsHere": "A program to start here is for people new to the gym. Set its level first." / "Say whether it is done at a gym or at home." / "A program to start here stands on its own. Take it out of its run first."; and with the version, in Infrastructure: "A program to start here picks its weights by feel, so it can't work them out from a max."
+   - "shelfOrder": "The order is a whole number from 1 to 99." / "A run's later block follows its first block, so it takes no order of its own."
+   - Another offered program already starts here at that place: 409 `house_program_start_here_taken`, with that program's name in quotes as the run's refusal writes it: "\"{name}\" is already Start here at a gym. Take Start here off it first, or withdraw it." ("at home" for `Home`). It is checked before the save, and again when the index catches two staff saving at once, as the run's place is.
+3. The views. `HouseProgramListingView` and `HouseProgramView` gain `Promise`, `MinutesPerSession`, `Level`, `Place` and `StartsHere`. The staff's view also gains `ShelfOrder` and `NeedsMax` (`needsMax`), on every staff listing view: whether the listing's latest published version works a weight out from a max, read from the versions the list already reads. A newer published version that does takes a start-here program out of the slot with nothing written: the trainee's view sends `StartsHere` false for it, and the staff's list reads `needsMax` to say why.
+4. One order for both reads, a pure function in Training with reference tests, replacing CX16a's rule: the offered start-here programs first, a gym's before home's; then by `ShelfOrder`, a run taken whole at its first offered block's order; then the programs with no order, in CX16a's rule; ties by name, then id. A run's later blocks always follow their first block, by block, wherever it stands, since CX16b2 draws a later block as one line after its block before. The staff's list keeps offered before withdrawn: its offered ones in the trainees' order, its withdrawn ones by name.
+5. The rule, `StarterMatch` 1.0, pure, in `Modules/Training/` (for example `StarterMatch.cs`), named and versioned as `HouseProgramRules` is (`Key = "StarterMatch"`, `Version = "1.0"`), with fixed reference tests. It takes plain values:
+   - the person's answers, in Training's own codes: `StarterExperience` (`NeverOrNotForYears`, `UnderAYear`, `OneToThreeYears`, `MoreThanThreeYears`; required), `StarterPlace` (`Gym`, `HomeWithDumbbells`, `HomeWithNothing`; optional, since the first run asks it only while the starter's home version is offered) and days a week (1 to 7; optional);
+   - the candidates: every offered program trainees can see (its template not archived, a version published) that has both a level and a place and is not a run's later block, each with its level, place, start here (as the trainee's view sends it), order, name, id and days a week (week 1's distinct day offsets).
+   It answers in this order:
+   - the person's level: never or not for years, and under a year, are `NewToTheGym`; one to three years, and more than three, are `UsedABarbell`;
+   - their place: a gym, or none given, is `Gym`; either home answer is `Home`;
+   - at their place, the candidates at their level (level fit `Matched`); with none, and the person at `UsedABarbell`, those at `NewToTheGym` (level fit `Below`). Someone new is never given a `UsedABarbell` program;
+   - nothing fits at their place: the same at the other place (place fit `NotOffered`); otherwise `Matched`, or `NotAsked` with no place given;
+   - among them: start here first, then the lower order (none last), then name, then id;
+   - the days fit, the person's days against the chosen program's days a week: `Fewer`, `Same`, `More`, or `NotGiven`;
+   - `HomeOffered`: whether a start-here program at `Home` (the starter's home version) is among the candidates, which the first run reads to ask the place at all (the coachless plan's 3.3).
+   With no candidate it answers no program, with the fits it could work out. The goal is not an input: it changes the reveal's words (CX13c), never the program.
+   Its answer holds the candidate picked (or none), `LevelFit`, `PlaceFit`, `DaysFit` and `HomeOffered`, with the rule's `Key` and `Version`. No route calls it in this row. Infrastructure composes it: CX13a's first-run read and its preview (`FirstRunService`) put the candidates together from Training's listings and their latest versions, with the person's answers.
+
+**Small details.**
+
+- The rule takes the answers as plain values, so it can run on answers not yet kept: the first run shows its pick after each answer ("That points to Full Body Starter…"), and phase E may run it before an account exists. CX13a stores its own coded answers in Clients and maps them to these codes in Infrastructure by name, with a test that each has its counterpart here, as CX16a maps the equipment.
+- The rule logs nothing, and the new code logs ids alone: no answer reaches a log, an exception or a notice.
+- `StartsHere` is both the shelf's "Start here" (CX19b) and the starter CX11a1 runs free as coach's workouts: CX11a1 adds no field, index, check or refusal of its own for it (L42).
+- Two levels, because the coachless plan names two and the demo has two kinds of program; a third, with its words, is version 2 of the rule.
+- A program with no level or no place is listed on the shelf as built and never matched (L44).
+- The match only suggests: the shelf still lists every program, and what a trainee starts is theirs to choose.
+- The program's longer words for trainees (T16a's `About`) stay CX20's.
+- `npm run api:generate` is CX19b's, as CX16a left it to CX16b2.
+
+**Split, if the session runs short.** First items 1 to 4 with their tests, then item 5 with its tests.
+
+**Rules and docs.** TRN-034: the six facts, their checks, Start here (one a place, never in a run) and the reads' order, rewriting CX16a's sentence ("The programs that need no max come first, … until a listing has an order of its own (CX19).") so that it orders only the programs with no order. TRN-037, a new rule, for `StarterMatch` 1.0: its inputs, its steps and its answer, composed in Infrastructure. ADR 0041, one line under Consequences (the listing's facts; `StarterMatch`, a pure rule in Training that Infrastructure composes from Training's listings and the person's answers). ARCHITECTURE.md's paragraph on the house's programs (`StarterMatch` in Training, composed in Infrastructure).
+
+**Tests.** Domain:
+- `N9c3HouseProgramDomainTests`: each new term's stored form and refusals (a promise trimmed and on one line; minutes 9, 10, 180 and 181; order 0, 1, 99 and 100; Start here with no level, at `UsedABarbell` and with no place; Start here refused on block 1 of a run, and a run refused on a start-here program; an order on block 2); the shelf's order with start-here, ordered, a run ordered by its first block, and unordered programs.
+- A new `CX19StarterMatchDomainTests`, the reference cases: never and a gym with two days give the gym's start-here at `NewToTheGym` (`Matched`, `Matched`, `Same`); under a year the same; one to three years the `UsedABarbell` block 1, never block 2; more than three with no `UsedABarbell` program the `NewToTheGym` one (`Below`); someone new with only `UsedABarbell` programs, none; both home answers the home program; home with no home program the gym's (`NotOffered`, `homeOffered` false); a gym with only a home starter, that one (`NotOffered`); no place the gym's (`NotAsked`); `homeOffered` false with a home program that does not start here; days 1, 2, 3 and none against two sessions (`Fewer`, `Same`, `More`, `NotGiven`); ties by start here, order, name and id; a program with no level, or no place, never chosen; the same input twice, the same answer; `Key` and `Version`.
+
+Integration, `N9c3HouseProgramTests`:
+- the facts stored and read on both views; each refusal by field;
+- Start here refused for a program needing a max, for a program in a run (block 1 included) and at a place already taken (409 with the other's name); a run added to a start-here program refused; two staff marking two programs at one place at once: one 200, one 409, one row marked; withdrawing frees the place; a start-here program withdrawn, another marked at its place, then the first offered again: 409; a newer version that adds a max-based set takes it out of the trainee's slot and sets `needsMax`; `needsMax` on every staff listing view, false for a program with typed weights;
+- both reads' order. A program with no facts keeps CX16a's rule, so `N9c3AATraineeOnFreeReadsEachProgramsWeekOneAndTheMaxesItNeedsButCannotStartIt` and CX16a's `CX16aTheProgramsThatNeedNoMaxComeFirstEachRunWholeByItsFirstBlockOnTheList` stand as they are. `N9c3ATheHousesStaffOfferAPublishedProgramInOneUnitAndChangeOrWithdrawItByVersion` changes on purpose: it pins the staff's list as "a run first", and the staff's offered listings now come in the trainees' order, the program that needs no max first;
+- the database checks by crafted SQL on PostgreSQL (start here with no place, at `UsedABarbell`, on a program in a run; an order on block 2; minutes 181; two offered start-here rows at one place);
+- the migration's way up, and its way back refused once a listing holds a fact;
+- `N9c3AOnlyTheHousesOwnTraineeReadsTheProgramsStartsOneOrTypesAMax` still answers as today: 404 for a coach's client and a client the house invited, 403 for staff and for another space's member.
+
+Architecture: Training still references no other module.
+
+### CX19b · Listing facts, on screen
+
+**Fixes** the coachless review's L14 in part on screen (no length or level, nothing said of what a program promises, the beginner's program first only by a stopgap) and L13 in part (the starter shown first, under "Start here"). The coachless plan's 3.5 (the shelf: "*Start here.*" over the starter; "4 weeks · 2 days a week · about 50 minutes · for people who've used a barbell"). Web only, on CX19a's reads. Coaches' spaces do not change: the offer sheet and its list show in TB Gym's own space alone, and a coach's client has no shelf.
+
+**Today.** After CX16b2 and CX19a:
+
+- The offer sheet (`features/training/house-listing-sheet.ts`) opens on a note that a trainee's copy shows every week and that trainees read the description, then asks the program, "Whom it suits", "Run (optional)", "Block number" and a folded "Rounding", mirroring the server's limits (`LISTING_LIMITS`, `termsErrors`, `offerRequest` and `offerRefusal` in `house-listings.models.ts`). The staff's list (`house-listings.html`, at the foot of the house's Programs page) shows a row's pill ("Offered" in the kit's success tone, or "Withdrawn"), block, name, "For: {suits}", "{n} weeks · kg", the rounding and how often it was started.
+- The shelf (`features/training/house-programs.*`), as CX16b2 left it: the heading "Programs" and the lede "Programs written by TB Gym's coach. You follow one at a time."; at the top, Pro's card under Pro, Max's line on Max, or on Free an open ask's line, if any; then each program in the read's order: its name; "{n} weeks · {d} days a week"; "Who it's for: {suits}"; "What you need: …"; the description and a closed "Week 1"; the maxes' list under Pro, or on Free and Max "Weights worked out from your best lifts."; the foot (on Free "With Pro · {price} for {length}" and its states; under Pro, Start, each card's one filled action). A run's later block in the way is one line. CX16b2's pure functions in `house-programs.models.ts` make the fact line (`factsLine`), the days (`daysAWeek`), the equipment words (`equipmentLine`), the later block's line (`laterBlock`) and the price line (`priceLine`).
+- Since CX19a both reads carry `promise`, `minutesPerSession`, `level`, `place` and `startsHere` (the staff's also `shelfOrder`, and `needsMax` on every listing: its latest published version works a weight out from a max), the PUT takes the six and may answer 409 `house_program_start_here_taken`, and both reads come in the trainees' order. The generated client has none of it yet.
+
+**Builds.**
+
+1. `npm run api:generate`. `HouseListing` and `HouseProgram` gain the facts. `LISTING_LIMITS` gains the promise's 120 characters, minutes' 10 to 180 and the order's 1 to 99. `termsErrors` mirrors CX19a's checks in its words, `offerRequest` sends the six, and `offerRefusal` puts the 409 under the Start here box.
+2. The offer sheet. After "Whom it suits", in this order:
+   - "What it promises (optional)", one line, with the help "One line trainees read under the name, such as “Your first 3 weeks in a gym, two days a week.”"
+   - "Level": a segmented control "Not set" · "New to the gym" · "Has used a barbell", with the help "The first questions match people to a program by its level and where it is done. With either not set, it is left out of the match."
+   - "Where": "Not set" · "A gym" · "At home".
+   - "Minutes a session (optional)", with the help "About how long one session takes, rests included, from 10 to 180."
+   - "Start here", a checkbox: "Start here: the first program someone new sees at this place", with the help "One a place, for people new to the gym, with weights picked by feel." CX11b1 adds what Free trainees get from it. A program in a run can't start here: with a run named, CX19a's refusal shows under the box ("A program to start here stands on its own. Take it out of its run first.").
+   - "Order (optional)", with the help "Trainees see the Start here programs first, then 1, 2 and on; programs with no number come after." Not shown while the block number is 2 or more.
+   Then the run, the block and the rounding, as built. The copy note stays at the sheet's top.
+3. The staff's list. A row gains the promise under the name; "about {m} minutes", the level ("New to the gym", "Has used a barbell") and the place ("At a gym", "At home") on its facts line; a second pill, "Start here", in the kit's `info` tone beside "Offered" (the pill has no accent tone); and "Order {n}". A start-here program with `needsMax` reads "Not shown under Start here: its newest version works weights out from a max." The list keeps the server's order.
+4. The shelf.
+   - On Free and Pro, below the page's top: the heading "*Start here.*" ("here." in the serif accent, the page's one) over the start-here programs, a gym's first, each drawn as a card on Today's hero gradient (`--tb-brand` to `--tb-brand-strong`; its words, price line and links in `--tb-on-brand`; under Pro its Start in Today's hero action look, the accent). The other cards follow in the read's order. On Max, no heading: the cards in the read's order, as built.
+   - A card, top to bottom: the name; the promise, when set; the fact line, "{n} weeks · {d} days a week · about {m} minutes · {level}", each part only when known, then " · at home" for a home program; "Who it's for: {suits}" only on a card with no level, whose words it would repeat; "What you need"; the rest as CX16b2 built it.
+   - The level's words: "for people new to the gym" and "for people who've used a barbell".
+   - The shelf sorts nothing: it draws the read's order.
+5. The pure functions in `house-programs.models.ts`, each with fixed tests: the fact line (CX16b2's `factsLine`, widened), the level's words, the place's word, and which cards stand under Start here.
+
+**Small details.**
+
+- Free's shelf keeps no filled button: the Start here card's foot stays CX16b2's price line on Free until CX11b1 makes the starter free; under Pro, Start stays each card's one filled action (CX16b2).
+- In phase B the shelf keeps both places' start-here cards under the heading, a gym's first, whatever place a trainee gives the first run. Drawing only the trainee's own place is left out (section 3): CX13a keeps the place, and no phase B row reads it there.
+- The level's words are the coachless plan's whatever the place: a home program reads "for people new to the gym · at home".
+- The hero's words keep 4.5:1 on the gradient, and its Start 3:1 against it, in both themes. A card wraps at 360 px with 200% text and nothing scrolls sideways; names and promises keep `dir="auto"`.
+- The sheet's styles stay inline and small, and `house-programs.scss` is measured against its 8 kB. The first download is measured before and after (482.64 of 520 kB at HEAD 45fd8d7): the sheet and the shelf are lazy, so it should not move.
+- No "by {Coach}", photo or card here: CX19c.
+
+**Rules and docs.** UI plan §5 M0's "The places", after its Programs sentence (CX16b1's, the UI plan's only words on the shelf): "Start here." and the fact line. TRN-034's sentence on the offer sheet (the six facts). `docs/GO-LIVE.md`'s house paragraph: each program offered with its facts, the starter Start here at a gym and its home version at home (CX10b's step 5). No ADR.
+
+**Tests.** Vitest: `house-listing-sheet.spec.ts` (the six fields in order, the mirrored refusals, Start here with a run named refused under the box in CX19a's words, the request sent, the 409 under Start here, Order hidden on a later block), `house-listings.models.spec.ts` (`termsErrors`, `offerRequest`, a row's words), `house-listings.spec.ts` (the Start here pill and its tone, the order, the warning with `needsMax`), `house-programs.models.spec.ts` (the fact line with and without minutes and a level, at home, the level's words, who stands under Start here), `house-programs.spec.ts` (the heading on Free and Pro and not on Max, the hero and its Start under Pro, a card's lines in order, Who it's for only with no level). `src/testing/house-program-fixtures.ts` gains the facts and a home starter. Playwright: `house-programs.e2e.ts` (Free and Pro with Start here first, a home program, Max with no heading; 390 px, 360 px at 200% text, dark; axe), `program-builder.e2e.ts` (the sheet's fields and a row, at 390 and 1440 px). A live pass on a throwaway demo of its own, the house filled as `artifacts/demo-day/house-setup/setup.mjs` does: as the house's Coach, the three programs get their facts from the sheet (the starter at a gym, Start here, order 1), and a trainee signed up on Free reads them on the shelf. Stills for the row's own check only: a trainee's screens at 390 px, 360 px at 200% text and dark; the staff's at 390 and 1440 px; each by keyboard.
+
+### CX19c · {Coach}'s card, the server and the screens
+
+**Fixes** the coachless review's L39 in part (nothing on who TB Gym is) and L14 in part (no author and no picture). The owner's Q2 (a) of 3 December 2026: {Coach}'s photo, first name and two lines on one card, on `/train`, the reveal, Programs ("by {Coach}" on each program) and the Max application; never on Food and never in the tiers' names; shown only once the house's settings hold it, and they start empty. It changes decision 25's note (a trainee's screens named the house, never a person; the coachless plan's R4). The coachless plan's default 18 (the photo ships as a static file with the web build). WhatsApp is CX30's. Coaches' spaces do not change: the settings, both reads and every screen here are the house's.
+
+**Today.**
+
+- No house setting names a person (`Modules/Tenancy/House.cs`, `HouseSetting` 1 to 10, each stored by name, so a new one needs no migration). A trainee reads "TB Gym's coach" with no name: the shelf's lede "Programs written by TB Gym's coach. You follow one at a time." (`features/training/house-programs.html`), `/train`'s "Programs by TB Gym's coach come with Pro." (CX06a), and Me's who-can-see sentence (`TB_GYM_COACH_SEES`, T3b, the lawyer's words).
+- The public status read (`GET /api/auth/register/trainee`, `TraineeSignUpService.GetStatusAsync`) reads the house's settings once and sends, while sign-up is open or full, the house's name, zone and age, the full week's day and the form's stamp; while it is closed, nothing of the house (CLI-024, ADR 0041). `/train` reads it once live in the browser, never at build time (CX06a).
+- A coach's client reads their own coach (`GET /api/client-profile/me/coach`, `OwnCoachView`, kept by `core/client-self/client-coach.store.ts`), with the certificate lines ADR 0039 lets reach Me and no public page. A trainee nobody coaches gets 404 there (T3).
+- No picture of TB Gym's coach ships with the web build: `src/web/public/images/` holds the homepage's pictures, the signed-out frame's coaching photo (`coaching-hero`, `features/auth/auth-frame.scss`) and the link previews (`og-home.jpg`; CX06a's `og-train.jpg`, the drawn bar and its words).
+- Membership's "Plans you can add" (`features/account/house-membership.html`, CX02b2, CX16b2) groups the plans on sale by plan, each offer with its tier; Max is listed only while its places are filled, so not while it is off (default 20).
+- The House page (`features/platform-admin/platform-house.*`) words each setting in `houseSettingWords()`, a `Record` over the API's settings, so a new setting does not compile until it has words; text settings take the forms `whish`, `whatsApp` and `line`.
+
+**Builds.**
+
+1. Three house settings (CLI-023), empty until the platform admin fills them, each one line, trimmed, with no control or line-separator character:
+   - `CoachCardName`: the first name, 1 to 40 characters. Refused: "Enter the coach's first name on one line, 40 characters at most, or leave it empty, which shows no card." Empty shows no card, no name and no photo anywhere.
+   - `CoachCardLineOne` and `CoachCardLineTwo`: up to 120 characters each. Refused: "Enter one line of 120 characters at most, or leave it empty." Empty leaves that line out.
+   - The two lines refuse ADR 0039's whole words ("verified", "licensed", "qualified", "approved" and the protected physiotherapy titles), its list written again in `HouseSettingRule` since Tenancy cannot reach Identity: "Say what the coach did and for how long. TB Gym doesn't call its coach verified, licensed, qualified or approved." A test refuses the same words through both, since `CoachCertificateLine`'s pattern is private.
+   `HouseSettings` gains the three.
+2. The card, `HouseCoachCardView { firstName, lineOne, lineTwo }`, from one pure rule in Tenancy (null while the name is empty), on two reads:
+   - The public status read gains `coach` while sign-up is open or full, from the settings it already reads, with no new query; none while closed, so a closed sign-up still tells a stranger nothing.
+   - `GET /api/house/coach` for a current client of the house (the client policy, the profile through `ClientProfiles.CurrentFor`), composed in Infrastructure: 200 with the card, 204 while the name is empty; 404 outside the house and for anyone who is not a current client there; 403 for staff and wherever the tenant check refuses (another space's member naming the house, a former client); 401 signed out.
+3. The photo (default 18): a square WebP of at least 144 px in `src/web/public/images/house/`, named by one constant, `HOUSE_COACH_PHOTO` (`{ src, width, height } | null`, in `core/house/house-coach-photo.ts`, read through an injection token so tests can give one). It ships `null`: CX10b's step 6 adds the file and sets the constant in a small commit at the owner's word, then deploys. With no photo the card shows no face, and never initials.
+4. The screens' parts, after `npm run api:generate`:
+   - The House page words the three in the `line` form (40 and 120 characters): "Coach on the card: first name", with the help "The first name trainees read on TB Gym's coach card and as “by {name}” under each program. Fill it only once the coach has agreed to a public photo and name. Empty shows no card."; "Coach on the card: first line", with "True qualifications and years, such as “Personal trainer since 2015”. Empty leaves it out."; "Coach on the card: second line", with "A sentence in the coach's own words. Empty leaves it out." The server's refusal shows under the box; the page mirrors only the length and the one line.
+   - `HouseCoachStore` (`core/house/house-coach.store.ts`), as `ClientCoachStore` is: read once a space and session, kept, forgotten on a change of either, nothing kept on the device, imported only from lazy files.
+   - `HouseCoachCard`, a component in a lazy file of its own (for example `features/house/house-coach-card.ts`): the photo, round, 72 px, with an empty `alt` since the name is beside it; "{name}, TB Gym's coach"; then the two lines. Names and lines in `<bdi dir="auto">`. A pure `byCoach(name)` gives "by {name}".
+5. Where it shows, each only while the settings hold a name:
+   - `/train`: the card first below the first screen, above "Who sees what" and its sentence (CX06a item 5), as the coachless plan's 3.1 orders the page, once the status read answers with `coach`. It is never in the pre-rendered HTML and moves nothing on the first screen.
+   - The shelf: the lede becomes "Written by {name}, TB Gym's coach. You follow one at a time."; each card reads "by {name}" under its name; the Start here cards (CX19b) show the photo, 40 px, beside it. The coachless plan's "Follow one at a time; your own workouts stay open beside it." waits for CX20, which shows own workouts beside a running program (the coachless review's L21): until then Training hides them while a program runs.
+   - Membership: in "Plans you can add", Max's group shows the card under the plan's name, the Max application until CX40 redraws it.
+   - The reveal is CX13c's: it takes the store, the card, `byCoach` and the photo from here.
+   - Never on Food (CX17b1), in the dock, in a tier's name or line (`core/i18n/house-tier-names.ts`), in a notice or in an email (NOT-006, NOT-034).
+
+**Small details.**
+
+- "by {name}" and the lede need only the name, so they show with no photo too.
+- The card names one person: a second coach would need an author per program (left out).
+- The coachless plan's scope line for the card (3.7) is left out: it says meal plans are written or approved by a licensed dietitian, and no dietitian is hired; its last sentence is the lawyer's to word.
+- Me's who-can-see sentence keeps its words (the lawyer's, T3b): naming {Coach} there waits for the lawyer.
+- Neither read logs the card.
+- `/train` stays light on a dark phone (CX06a); the card follows the page's tokens. The card wraps at 320 px and at 360 px with 200% text, the photo above the name where the two no longer fit side by side.
+- The first download is measured before and after (482.64 of 520 kB at HEAD 45fd8d7): the store, the card and the photo are lazy. The card's styles are measured against 8 kB.
+
+**Split, if the session runs short.** First items 1 and 2 with their tests, then items 3 to 5.
+
+**Rules and docs.** CLI-023 (three settings), CLI-024 (the status read's `coach` while open or full), CLI-026 (decision 25's note as Q2 (a) changes it: the card and "by {name}" once the settings hold a name, never on Food or in a tier's name), and the untouched MED-016 to MED-018 (the photo is a file of the web build, never a media asset). ADR 0041, a few lines under Consequences: Q2 (a), the three settings, the two reads, the photo in the web build. The notes plan's line on decision 25's note (N9a2's "Follows") gains "Q2 (a) of 3 December 2026 names TB Gym's coach on the card (the trainee fix plan's CX19c)". UI plan §5: the card on `/train`, Programs and Membership's Max. `docs/GO-LIVE.md`'s house paragraph: the photo's commit and the three settings, filled only with {Coach}'s written yes (CX10b's step 6). Section 3's "Numbers the admin enters", which lists every house setting, gains the three (row CX19c; the owner's, with {Coach}'s written yes; an empty name shows no card, no "by {name}" and no photo, and an empty line is left out).
+
+**Tests.** Domain: `N9a1HouseSignUpDomainTests` (the three settings' stored forms and refusals, the refused words, the same words refused as `CoachCertificateLine` refuses them), and the card's rule (no name, lines alone, all three).
+
+Integration:
+- `N9a1HouseTests`: the three on the admin's route: 401, 403 to staff and trainees, stored forms, refusals, history, a stale version 409.
+- `N9a1TraineeSignUpTests`: the status read with the card while open and while full; none while closed, for a stranger and for someone signed in; none with the name empty.
+- A new `CX19HouseCoachCardTests`: a Free and a Pro trainee read the card; 204 while the name is empty; a client the house invited reads it; staff 403; anonymous 401; a coach's space 404; a member of another space sending the house's `X-Tenant-Id` refused; a released trainee refused (403), as the tenant check refuses a former client.
+
+Vitest: `platform-house.models.spec.ts` and `platform-house-setting.spec.ts` (the words, the line form), a new `house-coach.store.spec.ts`, a new `house-coach-card.spec.ts` (with and without a photo, never initials, `dir`), `train.spec.ts` (the card after the read while open or full with a name, above Who sees what; none while closed, with no name, or at build time), `house-programs.spec.ts` (the lede, "by {name}" and the hero's photo only with a name), `client-plan.spec.ts` (Max's group alone). Playwright: `train.e2e.ts` (390 px, 360 px at 200% text; axe), `house-programs.e2e.ts`, `me.e2e.ts` (Max listed), `platform-house.e2e.ts` (the three settings at 390 and 1440 px). A live pass on a throwaway demo of its own: the three settings filled on the House page, then `/train` signed out, and the shelf and Membership (Max's places filled) read as a trainee; the photo is checked through the token in Vitest and Playwright only, never with a real face. Stills for the row's own check only: a trainee's screens at 390 px, 360 px at 200% text and dark; the House page at 390 and 1440 px; each by keyboard.
+
+### CX11a1 · Coach's workouts, the server: following the starter
+
+**Fixes** nothing a trainee sees on its own. It is the first of five rows, CX11a1 to CX11b2, that build decision D1 (one starter program on Free) as the coachless plan's default 2 and its R14, in place of T17 (Waits). The program the house's staff mark Start here (CX19a's `StartsHere`, one a place) is TB Gym's starter, and a self-directed trainee follows it for free. Its sessions then run as coach's workouts (CX11a2): workouts of one's own started from the starter's sessions, with their sets and reps as a guide. No enrollment, mesocycle, coverage, overlap or money rule moves, and the starter never blocks a Pro trainee. Together the five rows close the coachless review's L29 and L33 in part. Server only, built after phase A and CX19a. Coaches' spaces do not change: every new route answers 404 outside the house, and a trigger keeps the follows in the house alone.
+
+**Today.**
+
+- TB Gym's programs (TRN-034). `HouseProgramListing` (`Modules/Training/HousePrograms.cs`) holds whom a program suits, its run and its block in it, its rounding and whether it is offered, under a row version. The house's Owner or Coach offers or changes a listing on `PUT /api/training/templates/{templateId}/house-listing` (`Application/TrainingApplicationService.HousePrograms.cs`, `OfferHouseProgramAsync`; `HouseProgramRules.Terms` checks its terms) and withdraws it on `.../withdraw`. Both validate antiforgery (`Modules/Training/TrainingEndpoints.cs`). The staff's list (`ListingViewsAsync`) counts each listing's starts (`TimesStarted`, one grouped query).
+- Since CX19a a listing also holds six facts: a promise, minutes a session, a level, a place (a gym or home), `StartsHere` and a shelf order. `StartsHere` marks the program someone new starts with at its place. It is one offered a place (a partial unique index on tenant and place; a second answers 409 `house_program_start_here_taken`), only on a `NewToTheGym` program with a place, never on a program in a run, and only while its latest published version works no weight out from a max. A newer version that needs a max takes it out of the trainee's slot with nothing written: the trainee's view sends `startsHere` false, and the staff's view sets `needsMax`.
+- Start (`StartHouseProgramAsync`) runs under the trainee's row lock (`FOR UPDATE /* house-program-start */`). Its idempotency key is bound to the trainee, the listing and the version, and is read first under the lock. Start copies the latest published version as a mesocycle, under a Pro plan alone. `Evaluate` refuses in this order: Training closed, `house_program_not_offered` (withdrawn, archived or unpublished), `house_program_needs_pass` (Free), `house_program_changed`, and the rest. `training.guard_house_program_start()` (`Persistence/Migrations/20261113234054_HousePrograms.cs`) refuses a start row whose plan is not `ProPlus`.
+- The trainee's read (`GET /api/training/me/house-programs`, `GetHouseProgramsAsync`) is for a current self-directed trainee of the house. `HouseTraineeHereAsync` finds that trainee through `FindSelfClientAsync` and `ClientProfiles.CurrentFor`. The read sends week 1 as a sample (`HouseProgramSampleSessionView`: a name, a day offset and the lifts), with no session id. After CX16a it listed the programs that need no max first; since CX19a it lists them in CX19a's order, the start-here programs first, and `HouseProgramView` carries `startsHere`.
+- Nothing records that a trainee follows a start-here program, so Free runs no program (SUB-019, TRN-011).
+- T17 (Waits) planned a Free enrollment for the starter. It would have changed the coverage check (`EvaluateCoverageAsync` in `Application/TrainingApplicationService.cs`, which refuses a Free row), that trigger and the sessions gate. The coachless plan's default 2 replaces it.
+- `TrainingCoveragePolicy` (`Modules/Training/TrainingCoveragePolicy.cs`, TRN-014) checks that a mesocycle's dates sit inside one enrollment that includes Training. It covers assignment, rescheduling and progression; Start reaches it through `EvaluateCoverageAsync`.
+
+**Builds.**
+
+1. **The starter is CX19a's `StartsHere`.** An offered start-here program is TB Gym's starter, so a gym's and its home version may both be one. CX19a's rules keep it to a newcomer's program with a place, outside runs, and only while its latest version works no weight out from a max. This row adds no field, index, check or refusal for it. It adds `timesFollowed` to the staff's view (`HouseProgramListingView`): the follows of each listing, one grouped count beside `TimesStarted`.
+2. **The trainee's read and Start.** `HouseProgramView.startsHere` (CX19a's) marks a starter, and each `HouseProgramSampleSessionView` gains its `sessionId` (the program's session), so a screen can open Day A. `Evaluate` answers 409 `house_program_starter` for an offered listing marked Start here, right after `house_program_not_offered` and before `house_program_needs_pass`: "TB Gym's starter is free: start it from its card, no plan needed." It goes by the stored mark: a start-here program whose latest version needs a max, which CX19a keeps out of the trainee's slot, is not started as a dated program either. The starter is followed (item 3), never copied as a mesocycle, so nothing holds its dates.
+3. **Following the starter**, a Training record, `StarterFollow` (`training."StarterFollows"`, configured beside the listings in `Persistence/GymDbContext.HousePrograms.cs`).
+   - It holds:
+     - the trainee's profile;
+     - the listing, its program and the version followed. That is the latest published version when followed, kept for good: a later version reaches only the next follow, as no template edit reaches an assigned program;
+     - `StartsOn`, a house day;
+     - `EndedAtUtc` with `EndReason` (`Stopped`, or `FollowedAgain`, which CX11a2 writes);
+     - the follow's idempotency key;
+     - `MutationSequence` and its row version.
+   - `POST /api/training/me/starter { listingId, templateVersionId, startsOn, idempotencyKey }` is for a current self-directed trainee of the house (`HouseTraineeHereAsync`). It answers 200 with the follow (`StarterFollowView`: its id and version, the listing, the program and the version followed, the program's name, `startsOn`, and its end once ended). Refused in this order:
+     - 404 for anyone else, and for a listing not found;
+     - 400 for an empty key;
+     - then, under the trainee's row lock (`FOR UPDATE /* starter-follow */`, as Start's), the key is read first. The same key with the same trainee, listing, version and day answers the first follow, two such retries at once included. Another payload under it answers 409 `idempotency_conflict`;
+     - 403 with Training closed;
+     - 400 for `startsOn` before the house's today or more than six days after it: "Pick a day from today to {day}.";
+     - 409 `starter_not_offered` for a listing that is not an offered start-here program, whose program is archived or unpublished, or whose latest version works a weight out from a max: "TB Gym's starter isn't offered now. Pick a program from the list.";
+     - 409 `house_program_changed` for a version that is no longer the latest, in Start's words;
+     - 409 `starter_followed` while the trainee has a live follow: "You've started {program} already. Carry on with it, or stop it to start again from week 1." CX11a2 lets a follow whose every session is done be followed again.
+   - `POST /api/training/me/starter/{followId}/stop { version }` answers 200 with the follow ended (`Stopped`). It answers 200 again once the follow is ended, whatever version comes. It answers 404 for another person's follow, 403 with Training closed, and 409 `concurrency_conflict` for a stale version.
+   - Both writes validate antiforgery, as Start does, and call `CoachClientScope.EnsureNotReleasedAsync`.
+4. **The schema**, one migration, `StarterFollows`, holding the follows' table and its guard alone:
+   - `training."StarterFollows"`: tenant-owned; composite keys (`Restrict`) to the profile, the listing, the program and the version; `tenancy.assert_house_row()` on insert; `UX_StarterFollows_OneLive` (tenant and profile, where `EndedAtUtc` is null); the key unique in the tenant; a check that the end and its reason go together and that the reason is `Stopped` or `FollowedAgain`;
+   - a guard trigger, `training.guard_starter_follow()`:
+     - an insert names a self-directed profile, an offered listing marked Start here (CX19a's `StartsHere`), and a published version of its program;
+     - a live follow changes only its `StartsOn` (CX11a3), its end, `MutationSequence` and its update stamps;
+     - an ended follow changes nothing, and no follow is deleted;
+   - the new names in `Persistence/DatabaseConstraintNames.cs`.
+   - Nothing is backfilled. `Down` drops all of it while no follow exists. Once one does, it stops with "roll forward instead of reverting this migration".
+
+**Small details.**
+
+- `TrainingCoveragePolicy` does not apply, and AGENTS.md's rule on it stays whole.
+  - The policy authorizes a mesocycle's dates inside an enrollment (assignment, rescheduling, progression). A follow is none of these: it is no mesocycle and stands on no enrollment.
+  - So it holds no day a plan pays for, the GiST overlap constraint never weighs it, and it never refuses a Pro program's Start.
+  - Each coach's workout (CX11a2) is a workout of one's own. The Training decision (`ICoachingFeatureAccessService`) allows it on its own day, and Free grants Training beside every plan.
+  - A follow outlives Free's yearly renewal (SUB-019), which T17 had to work round.
+- A trainee may follow the starter while a program of theirs runs, and Start never asks about a follow. Section 3 lists the other way.
+- Any self-directed trainee may follow, Max included. The screens offer it where the Programs place shows (Free and Pro).
+- A trainee who left keeps the follow on the old profile. One who comes back has a new profile and no follow (CLI-024).
+- No notice is raised (NOT-035), nothing new is logged but ids, and no house setting is added: no program is the starter until staff mark one Start here (CX19a).
+- The new writes sit in the Training group, so `RoutineWrite` limits them (`TB.Gym.Api/Program.cs`), and the test that every write names a limit (`A10bApiSurfaceTests`) still passes.
+- `house clear` needs no new check: a follow belongs to a self-directed trainee, and the house already keeps its mark while it has one.
+- The web reads `refusal` as a string. Until CX11b1 the shelf shows `refusalWords`' default for the starter under Pro ("This program can't start right now."), and CX16b2's price line (`priceLine`) on its card on Free. The row checks that no web reader throws on the new codes, and fixes here any that would. `npm run api:generate` is CX11b1's, as T4a left it to T4b.
+
+**Rules and docs.**
+
+- TRN-038, a new rule (CX19a takes TRN-037): coach's workouts and the followed starter (the starter is an offered start-here program; the follow, its refusals and key, stop).
+- TRN-034: Start's new refusal, the sample's session ids, `timesFollowed`.
+- TRN-011 and SUB-019: Free still covers no program; it holds the starter as workouts of one's own.
+- TRN-014: one sentence, a follow is no date-changing operation of a mesocycle.
+- CLI-027: a closed account keeps its follows.
+- ADR 0041: D1 built as the coachless plan's default 2. It is a business decision of section 3, written by the first row that builds it.
+- ARCHITECTURE.md: the follows' table and its guard.
+- Section 0: T17's status names CX11a1 to CX11b2. Section 3: the trainer partner picks the starter (CX11a1 to CX11b2, not T17), and the lead's call L22 names CX13c and CX14b.
+
+**Tests.**
+
+Domain, a new `CX11CoachWorkoutDomainTests`: `StarterFollow`'s day window (today, six days ahead, seven refused, yesterday refused), stop twice, the end and its reason together.
+
+Integration, a new `CX11StarterFollowTests`:
+- `timesFollowed` on the staff's read, one grouped count;
+- Start of the starter 409 `house_program_starter`, on Free and under Pro, and for a start-here program whose latest version needs a max;
+- follow: the day's window; the key replayed, reused, and sent twice at once; two follows at once leaving one; `starter_followed` while one is live; with a gym's and a home start-here program offered, either followed and the other refused `starter_followed` while the first is live; a listing that is not an offered start-here program, withdrawn or archived, or whose latest version needs a max, 409; a version no longer the latest 409; stop twice; a stale version 409;
+- no money row: a follow or a stop writes no enrollment, payment, mesocycle or house program start; a Pro trainee who follows starts Strength Base 1 (200); a follow surviving Free's renewal;
+- access: anonymous 401; staff 403; a client the house invited 404; a coach's client 404 on every new route; a member of another space sending the house's `X-Tenant-Id` refused; Training closed (a blocked trainee) 403 on the writes; a former trainee refused at the workspace; a write without its antiforgery token refused.
+
+Database, a new `CX11StarterFollowDatabaseTests`, against PostgreSQL with crafted SQL, as `N9b2OwnWorkoutDatabaseTests` does:
+- the follow's guard: refused at insert for a profile not self-directed, a listing not marked Start here or not offered, or a version unpublished or of another program; a live follow's listing or version changed, refused; an ended follow frozen; no delete;
+- one live follow a trainee; the key unique; the house trigger in a coach's space;
+- the migration's way down, and its refusal once a follow exists.
+
+Extended: `N9c3HouseProgramTests` (`timesFollowed` on the staff's read; the sample's session ids on the trainee's). The architecture tests stay as they are: Training reaches no other module.
+
+### CX11a2 · Coach's workouts, the server: a workout from a house session, with its guide
+
+**Fixes** the coachless review's L29 in part (a workout of one's own gives no guidance: no sets, reps or rest to aim at) and its L33 in part (every such workout reads "Workout"), on the server. It builds decision D1 as the coachless plan's default 2, with two of its rules:
+- R13: a start source from a house session; the workout's checks and history trigger are migrated and still refuse anything prescribed.
+- R15: Try Day A, once per program, counted over every status.
+
+The starter's sessions run as coach's workouts: workouts of one's own started from a session of TB Gym's program, named after it, with its sets and reps read as a guide. The row also builds the server's half of "Try Day A free" (the coachless plan's Q7, asked when phase C opens; CX20 draws its button). Server only, on CX11a1. Coaches' spaces do not change: a start from a session answers 404 outside the house, and every workout row that exists passes the new checks with the new columns empty.
+
+**Today.**
+
+- After CX19a and CX11a1:
+  - an offered start-here program (CX19a's `StartsHere`, one a place) is TB Gym's starter;
+  - a self-directed trainee follows it (`training."StarterFollows"`: the version followed, `StartsOn`, an end);
+  - the trainee's read names each week-1 session's id;
+  - a live follow refuses another (`starter_followed`), since nothing yet counts a session done.
+- A workout of one's own (TRN-033) starts at `POST /api/training/me/workouts` (`Application/TrainingApplicationService.OwnWorkouts.cs`, `StartOwnWorkoutAsync`). It starts empty, from a finished workout (`fromWorkoutId`) or from a routine (`fromRoutineId`, TRN-036), for a current client of the house with Training open. Both sources at once answer 400 `fromRoutineId` ("Start from a workout or from a routine, not both."), right after the 403.
+  - After its 404 and 403 it answers 409 `own_workout_in_progress` while one is unfinished (`UX_WorkoutExecutions_OneOwnInProgress`), then `exercise_library_empty`, then `own_workout_daily_limit` (ten a house day), and last `routine_empty` for a routine with nothing left.
+  - Any unique violation at the save reads as one unfinished.
+  - `WorkoutExecution.StartOwn` (`Modules/Training/WorkoutExecution.cs`) names the workout "Workout" (`OwnWorkoutRule.Name`), or its routine's name (`OwnName`, keeping `SourceRoutineId`).
+  - `AddOwnExercise` makes each exercise its own prescribed one, locked, with empty sets that hold nothing prescribed.
+  - A start from a routine or a workout keeps the exercises still in use in the house's pool or kept as the client's own (`StillInPoolAsync`, `Application/TrainingApplicationService.Routines.cs`).
+- `OwnName` holds 1 to 60 characters, trimmed (`CK_WorkoutExecutions_OwnName`; `WorkoutRoutineRule.WorkoutName` throws past 60). A program's session name holds up to 160 (`ProgramTemplateSession`). A session's place in its week is its `Position`, from 0.
+- `ReadOwnWorkoutAsync` builds `OwnWorkoutView` (`Modules/Training/TrainingContracts.cs`) for every read of one:
+  - the start's answer and each change's answer;
+  - Today's unfinished one (`ReadUnfinishedOwnWorkoutAsync`);
+  - T9a's page (`Application/TrainingApplicationService.PastWorkouts.cs`, `GetMyWorkoutAsync`, whose `ProgramName` is null for it).
+
+  It carries the pool's demos and words and last time, and nothing prescribed. History's paged query (`Application/TrainingApplicationService.Program.cs`, `GetMyWorkoutHistoryAsync`) joins a program's mesocycle for its name. It gives a workout of one's own an empty `ProgramName` and `isOwn`.
+- The database keeps that shape (`Persistence/GymDbContext.Training.cs`): `CK_WorkoutExecutions_ProgramOrOwn`, `_OwnWorkoutDay`, `_OwnName` and `_Removal`, `CK_WorkoutExercisePerformances_OwnIsItsOwnPrescription` and `CK_WorkoutSetPerformances_OwnHasNothingPrescribed`. Three trigger functions guard it, each last written by an earlier row:
+  - `training.protect_workout_execution()`, by T10a's `WorkoutRoutines`: a running workout's ids, snapshots, start and routine never change, and a finished row is compared whole;
+  - `protect_workout_exercise()`, by T9a's `WorkoutDiscard`: an insert of the other shape is refused with 23514, and its update branch lists what never changes;
+  - `protect_workout_set()`, by T9b's `WorkoutRemoveAndCorrect`.
+
+**Builds.**
+
+1. **The schema**, one migration, `CoachWorkouts`:
+   - `training."WorkoutExecutions"` gains `SourceTemplateSessionId`, `SourceTemplateId` and `StarterFollowId`, all null. Each is a composite key (`Restrict`) to the program's session, the program and the follow.
+   - `CK_WorkoutExecutions_HouseSource`: the session and the program are set together; a follow only with a session; a source only on a workout of one's own, never beside a routine.
+   - A `BEFORE INSERT` guard, `training.guard_workout_house_source()`, checks a row with a source:
+     - its session belongs to a published version of its program;
+     - with a follow, the follow is the same client's, live, and of the session's version;
+     - with no follow, the session is the first (by position) of week 1 of its version;
+     - the workspace carries the house mark.
+   - `protect_workout_execution()` adds the three columns to what a running workout never changes; a finished row is already compared whole.
+   - `training."WorkoutExercisePerformances"` gains `SourceTemplateExerciseId`, a composite key to the program's exercise. `CK_WorkoutExercisePerformances_SourceIsOwn`: only an exercise of one's own carries it. `protect_workout_exercise()` refuses an insert naming one unless its workout has a source, and the program's exercise is of that session and the same lift. It adds the column to what never changes.
+   - `UX_WorkoutExecutions_StarterSessionOnce` (tenant, follow, session), where a follow is set and the status is `InProgress` or `Completed`. A discarded or removed workout frees its session.
+   - `UX_WorkoutExecutions_OneTryPerProgram` (tenant, client, program), where a session is set and no follow is. Every status counts, so a discarded or removed try still counts (the coachless plan's R15).
+   - The new names go in `Persistence/DatabaseConstraintNames.cs`.
+   - Nothing is backfilled. While no workout or exercise has a source, `Down` restores T10a's and T9a's functions and drops the rest. Once one does, it stops with "roll forward instead of reverting this migration".
+2. **A workout started from a house session** (TRN-033). `StartOwnWorkoutRequest.fromHouseSessionId` is never sent with `fromWorkoutId` or `fromRoutineId` (400 `fromHouseSessionId`, "Start from one thing at a time."). After the start's 404 and 403, the session is read only for a current self-directed trainee of the house; a client the house invited, and anyone else, gets 404. The session is one of two kinds:
+   - A starter session: one of the caller's live follow's version, any week. 409 `starter_session_done` once this follow holds a finished workout of it: "You did {session} already. Your next one is {next}." (or "You did {session} already, and every session of {program} is done.").
+   - A try: the first session (by position) of week 1 of the latest published version of a listing that is offered, not archived and not marked Start here. 409 `try_day_used` once the caller holds a try of that program, whatever its status: "You tried {session} of {program} already. The whole program comes with Pro." The tier's name comes from `HouseTierNames` (`Modules/Subscriptions/HouseTierNames.cs`, CX03a's one source), which Infrastructure reads as Start's refusals do; the Training module names no tier.
+   - A session of an offered start-here program that is not of the caller's follow answers 409 `starter_not_followed`, "Start {program} from its card first." Anything else answers 404.
+   - Then come the start's own checks, in today's order: one unfinished, the library, ten a day.
+   - `WorkoutExecution.StartFromHouseSession` makes a workout of one's own on the house's day.
+     - It is named after the session (`OwnName`): the name trimmed, cut to 60 characters with "…" as TRN-027 shortens a week's name, and trimmed again.
+     - It keeps the session, its program and, for a starter session, the follow.
+     - Its exercises are the session's, in order, and only those in use in the house's pool; one taken out of the library is left out (LIB-004).
+     - Each exercise has as many empty sets as the session writes for it, warm-ups included, and names the program's exercise it came from.
+     - With no exercise left it answers 409 `house_session_empty`, "None of {session}'s moves is in TB Gym's exercise library now, so there is nothing to start.", and stores nothing. That is the last refusal, as `routine_empty` is.
+   - A unique violation at the save answers by its index: one unfinished, `starter_session_done` or `try_day_used`.
+3. **The guide, `SessionGuide` v1**, in `Modules/Training/`: pure, named and versioned, with fixed reference tests.
+   - From a program's session it gives the session's note. For each exercise it gives the exercise's note, its working and warm-up set counts, and the lowest and highest reps of its working sets (as the sample week reads them).
+   - Where every working set of an exercise gives the same, it also gives the rest, a typed weight with its unit, and "could lift about". That number is the top of the reps plus the reps left (10 − RPE, STR-003), rounded down to a whole number.
+   - Each set gives its own lines: warm-up or not, reps, a typed weight (`Direct` alone), the RPE with its reps left, rest, tempo and note.
+   - No weight shows for a weight worked out from a max (a share, the Epley curve or the chart), a last time + step set's weight, or no prescribed load. Nothing else is worked out: Free has no calculations (STR-021).
+4. **The guide on every read** of a coach's workout.
+   - `OwnWorkoutView.source`: `{ kind: Starter | Try, sessionId, sessionName, sessionNote, programName, weekNumber, followId, guideRule, guideVersion }`, with the program's name taken from its version.
+   - `OwnWorkoutExerciseView.guide`: item 3's exercise; null for an exercise added later.
+   - The guide is read live from the immutable version (ADR 0007), so it never changes under a workout, and nothing prescribed is stored.
+   - History's `programName` (joined in its paged query) and T9a's page's `ProgramName` name the program for a coach's workout.
+   - A workout with no source costs no query more. One with a source costs a fixed few more, pinned by tag, however many exercises it holds.
+5. **Following again.** A live follow whose every session is done no longer refuses a new follow. The new follow ends it (`FollowedAgain`) in the same transaction, under CX11a1's lock: the starter run again, as the coachless plan's week 3 offer has it. `starter_followed` stays while one of its sessions is not done.
+6. **Try Day A's once-check** is item 2's try with item 1's index. The button is CX20's.
+
+**Small details.**
+
+- A coach's workout is a workout of one's own in every other way:
+  - one unfinished at a time, and it counts in the day's ten;
+  - finished, discarded, removed and corrected as any (T9a, T9b, ADR 0042); discarding or removing frees a starter session, never a try;
+  - counted by records, last time, Progress, the week's counts and CX23a's first weeks;
+  - staff never write in it, and their workout read answers 404 for it (TRN-033);
+  - its finish may take a name as any (TRN-036), though CX11b2 offers no box for one.
+- Saved as a routine, or started again from history, it carries its exercises and set counts alone (`StepsOf`: the sets logged, at least one), which week 1's sample already shows. The new workout has no source and no guide.
+- Nothing dates a coach's workout. The starter's sessions may be done on any day and in any order, and only the screens offer the next. A coach's workout still running when its follow is stopped stays a workout of one's own, finished or discarded as any.
+- A try is once a profile, so a trainee who left and came back may try once more.
+- A follow of a withdrawn starter keeps its sessions open, as a started program keeps its own (TRN-034).
+- No notice is raised (NOT-035), and nothing new is logged but ids.
+- The web reads `refusal` as a string; until CX11b1 a new code shows the player's default words. `npm run api:generate` is CX11b1's.
+- If the chat runs short, it splits as section 1 allows: items 1, 2 and 6 first, with their tests; then items 3 to 5.
+
+**Rules and docs.**
+
+- TRN-038 (CX11a1's) gains the start from a house session and its two kinds, `SessionGuide` v1, following again and the try's once-check.
+- TRN-033: a workout of one's own may start from a house session, with its columns and checks.
+- TRN-012: a coach's workout snapshots no prescription; it names the session it came from and reads that immutable version live as its guide.
+- ADR 0007: one amendment, saying the same.
+- ADR 0041: Try Day A's once-check is built and waits for Q7's button.
+- ARCHITECTURE.md: the columns, the checks, the guard and the two triggers.
+
+**Tests.**
+
+Domain, `CX11CoachWorkoutDomainTests` (CX11a1's):
+- `SessionGuide` v1's reference cases: a set of each weight choice; a warm-up; a range; 10 reps at RPE 8 giving 12; at RPE 7.5 giving 12; mixed efforts giving no exercise line; a typed weight with its unit; a share of a max giving none;
+- `WorkoutExecution.StartFromHouseSession`: the name cut at 60 with "…"; the sets the session writes, warm-ups included; a follow only with a session.
+
+Integration, a new `CX11CoachWorkoutTests`:
+- the start:
+  - a starter session; one done refused; discarded, then started again; removed, then started again; a later session before an earlier one;
+  - a session of an older version that is not the follow's, or week 2 of another program, 404; a start-here program's session unfollowed 409, the other place's start-here program included while one is followed;
+  - a try once; a discarded and a removed try still counting; two tries at once leaving one; a start-here program's or an archived program's Day A never a try;
+  - an exercise out of the library left out; none left 409 with nothing stored, after the day's ten; the day's ten and the one unfinished counting it;
+  - a client the house invited 404;
+- the guide on the start's answer, a change, Today's unfinished one and T9a's page; history's program name; a workout with no source costing no query more (counted by tag);
+- following again once every session is done, with the old follow ended `FollowedAgain`; `starter_followed` mid-way;
+- no money row: a start writes no enrollment, payment, mesocycle or house program start;
+- access: anonymous 401; staff 403; a coach's client 404; a member of another space sending the house's `X-Tenant-Id` refused; Training closed 403.
+
+Database, a new `CX11CoachWorkoutDatabaseTests`, against PostgreSQL with crafted SQL:
+- the check: a source on a program's workout, a source beside a routine, a follow without a session;
+- the guard: a session of another program or of an unpublished version; a try's session that is not week 1's first; a follow of another client, of another version, or ended; a coach's space;
+- the exercise trigger: another session's exercise, another lift, a program's exercise, a change;
+- the columns frozen on a running and a finished workout;
+- both indexes, with a try's second row refused whatever the first's status;
+- the migration's way down, and its refusal once a source exists.
+
+Extended:
+- `N9b2OwnWorkoutTests`: `fromHouseSessionId` with another source, 400;
+- `T9aOwnWorkoutDiscardTests` and `T9bOwnWorkoutRemoveCorrectTests`: a coach's workout discarded, removed and corrected;
+- `T10aRoutineTests`: a coach's workout saved as a routine, and its start has no source;
+- `CX11StarterFollowTests`: following again.
+
+The architecture tests stay as they are.
+
+### CX11a3 · Coach's workouts, the server: the starter's read, its days, a session before it starts
+
+**Fixes** the server's half of the coachless plan's default 10: "Pause this week" and a moved day are kept on the server as dates, with no reason, so reminders and counts respect them. It also fixes the coachless review's L29 in part: a session's guide can be read before it starts. It gives CX14a the Training facts of the starter's week. Server only, on CX11a2. Coaches' spaces do not change: every route answers 404 outside the house.
+
+**Today.**
+
+- After CX11a1 and CX11a2, `training."StarterFollows"` holds a follow's version and `StartsOn`, and a coach's workout names its session and follow. Follow and stop answer with the follow alone (`StarterFollowView`).
+- Nothing lists a follow's sessions or says which are done. Nothing changes its start day, pauses a week or moves a session.
+- A session's guide is read only once its workout starts (`OwnWorkoutView.source` and each exercise's `guide`, through `ReadOwnWorkoutAsync`). The page the coachless plan opens from START ("A tap opens Day A, not started", its 3.4) has no read.
+- The house's day and week come from `WorkspaceCalendar` (`Application/WorkspaceCalendar.cs`: its zone, `WeekStartsOn` and today). The week's read (`GetMyWeekAsync`, `Application/TrainingApplicationService.Client.cs`) draws its week from the same first day.
+- Last time before a day is `LoadPreviousPerformancesAsync` (same file). The pool's demos and words are `HousePool.DemosAsync` and `HousePool.InstructionsAsync` (`Application/HousePool.cs`).
+
+**Builds.**
+
+1. **The starter's read**, `GET /api/training/me/starter`, answering `StarterView`:
+   - `isAllowed`, `accessReason` and `today`. With Training closed it sends the reason and nothing else, as the other reads do.
+   - `follow`: the live follow (CX11a1's view), or null. With no live follow, the lists below are empty.
+   - `sessions`: the version's sessions in order (week, then position). Each is `{ sessionId, weekNumber, position, name, dayOffset, exerciseCount, state, workoutExecutionId, doneOn, movedTo }`:
+     - `exerciseCount` counts the exercises a start would take now (those in use in the house's pool);
+     - `state` is `NotStarted`, `InProgress` or `Done`. A workout of this follow decides it, as on Training (TRN-020), and a discarded or removed one counts nothing;
+     - `doneOn` is the day it was done (TRN-035).
+   - `nextSessionId` (the first not done), `doneCount`, `sessionCount`, `isFinished` and `finishedOn` (the day the last was done).
+   - `pausedWeeks`: each paused week's first day.
+   - It answers 404 outside the house and for anyone but a self-directed trainee.
+   - It is set-based: the follow, its version's sessions with their counts, its workouts, its pauses and its moves, one tagged query each, however many sessions are done.
+   - From this row on, follow and stop (CX11a1) answer with this read.
+2. **The start day**, `PUT /api/training/me/starter/{followId}/starts-on { startsOn, version }`. The day is today to six days after, as at the follow (400, the same words). Once a session is running or done it is refused: 409 `starter_begun`, "You've begun {program}, so its first day stays." The same day answers 200 with nothing written, whatever version comes.
+3. **Paused weeks** (default 10), `training."StarterFollowPauses"` (the follow and `WeekOf`):
+   - `PUT …/starter/{followId}/pauses/{weekOf} { version }` pauses the house week that starts on `weekOf`.
+     - A day that is not a week's first, by the house's `WeekStartsOn`: 400, "Name the week by its first day, a {weekday}."
+     - The week must be this week or one of the next three, and not before the week holding `StartsOn`. Otherwise: 400, "Pause this week or one of the next three."
+     - Already paused: 200 with nothing written.
+   - `DELETE …/pauses/{weekOf} { version }` takes a pause back while its week is not over. Once the week is over: 409 `starter_week_over`, "That week is over, so it stays as it was." Not paused: 200.
+4. **Moved days** (default 10), `training."StarterFollowMoves"` (the follow, the program's session and `MovedTo`), one move a session:
+   - `PUT …/starter/{followId}/moves/{sessionId} { movedTo, version }`:
+     - the session must be of the follow's version (404 otherwise);
+     - it must not be running or done (409 `starter_session_begun`, "You've begun {session}, so its day stays.");
+     - the day must be today or one of the next six days (400, "Move it to a day from today to {day}.");
+     - the day must not be in a paused week (400, "That week is paused.").
+     - A second move replaces the first; the same day writes nothing.
+   - `DELETE …/moves/{sessionId} { version }` puts the session back on its own day. With no move: 200.
+5. **What both keep.**
+   - Dates alone: no reason, note or free text.
+   - Each write moves the follow's `MutationSequence`, so its version moves, and a stale version answers 409 `concurrency_conflict`.
+   - A write that changes nothing (already paused, the same day) answers 200 whatever version comes. So two of the same at once leave one row, and both answer 200.
+   - An ended follow answers 409 `starter_ended`, "You stopped {program}, so its days stay as they were."
+   - Each route answers 404 for another person's follow and 403 with Training closed. The writes validate antiforgery and call `CoachClientScope.EnsureNotReleasedAsync`.
+   - A pause or a move refuses no start: a session may still be done any day (CX11a2).
+6. **The schema**, one migration, `StarterDays`:
+   - the two tables, tenant-owned, with composite keys to the follow (and to the program's session);
+   - unique (follow, week) and (follow, session);
+   - `tenancy.assert_house_row()` on insert;
+   - a trigger that refuses an insert, change or delete under an ended follow.
+   - `Down` drops them while neither holds a row, and stops with "roll forward instead of reverting this migration" once one does.
+7. **A session before it starts**, `GET /api/training/me/house-sessions/{sessionId}`, the read for that page. It finds a session as CX11a2's start does (a session of the caller's follow, or a try's Day A). It also reads a session of an offered start-here program's latest version for a trainee who does not follow it. It answers `HouseSessionView`:
+   - `isAllowed` and `accessReason`; `kind` (`Starter` or `Try`); `sessionId`, `listingId`, `programName`, `weekNumber`, `name` and `note`; `guideRule` (`SessionGuide`) and `guideVersion`.
+   - `exercises` in order, each `{ exerciseId, name, inUse, mediaAssetIds, instructions, previousPerformance, guide }`:
+     - the name is the library's name now, else the program's;
+     - demos and words are read as a workout of one's own reads them (MED-017, TRN-012);
+     - last time is before the house's today (TRN-029);
+     - the guide is CX11a2's `SessionGuide`.
+   - `workout`: this follow's running or finished workout of the session, or the try's while it is in the record, as `{ workoutExecutionId, status, startedOn }`; else null. `tried`: a try held, whatever its status.
+   - `canStart` and `refusal`: the code a start would answer now, in its order (`starter_not_followed`, `starter_session_done`, `try_day_used`, `own_workout_in_progress`, `exercise_library_empty`, `own_workout_daily_limit`, `house_session_empty`), so the page can say why before a tap.
+   - It answers 404 outside the house, for anyone but a self-directed trainee, and for a session of neither kind. With Training closed it sends the reason and no session. Nothing is written.
+
+**Small details.**
+
+- The day and the week are the house's (`WorkspaceCalendar`), never the device's; dates are `DateOnly`.
+- The read gives facts, not the week's look. Which day each session falls on (the trainee's chosen days, CX13a), and what a missed or paused day shows and counts, are CX13a's and CX14a's `StarterWeek`. CX14a composes this read with the Clients module's answers in Infrastructure (the coachless plan's 3.4, "the starter's progress read"), and adds to item 4's move route the two checks that need those days.
+- Pauses are kept by the house's week, as Today's week strip draws it.
+- A pause or a move never changes a workout's day: a coach's workout is dated the day it was done (TRN-035).
+- A start day moved later keeps an earlier pause, which then counts nothing.
+- A finished follow stays live until the next follow and keeps its pauses and moves. An ended one keeps them as they were.
+- Nothing reaches a notice or a log but ids. CX23a's first weeks read no follow until its v2.
+- No web file changes; `npm run api:generate` is CX11b1's.
+
+**Rules and docs.**
+
+- TRN-038 (CX11a1's) gains the read, the start day, paused weeks and moved days (default 10), and the read of a session before it starts.
+- TRN-014's sentence also covers a start day, a pause and a move.
+- CLI-027: a follow's pauses and moves are kept with it.
+- ARCHITECTURE.md: the two tables and the reads' tagged queries.
+
+**Tests.** A new `CX11StarterDaysTests`:
+- the read: a session done, one running, one discarded and one removed (both not done), the next, finished and `finishedOn`; a new follow starting clean; no follow; Training closed; its queries pinned by tag, the same with none done and with six;
+- the start day: its window; refused once a session has begun; the same day writing nothing;
+- pauses: this week; the fourth week ahead refused; a day that is no week's first refused; before the start day's week refused; twice writing nothing; taken back; a week over 409; a stale version 409; two at once leaving one row;
+- moves: today; six days ahead; seven refused; into a paused week refused; a begun session 409; replaced; put back; two at once;
+- an ended follow's 409 on each write;
+- the session read: both kinds and the unfollowed starter; every refusal in its order; an exercise out of the library; last time; week 2 of a program not marked Start here, 404;
+- access on every route: a coach's client 404; a client the house invited 404; a member of another space sending the house's `X-Tenant-Id` refused; anonymous 401; staff 403; a write without its antiforgery token refused.
+
+`CX11StarterFollowDatabaseTests` (CX11a1's): both tables' unique indexes and house trigger, an ended follow's rows frozen, and the migration's way down refused once a pause or a move exists.
+
+### CX11b1 · Coach's workouts, on screen: the staff's box, the shelf's start-here cards, the page before a session
+
+**Fixes** the coachless review's L29 in part, on screen: a session's sets, reps and rest can be read before it starts. It builds decision D1, as the coachless plan's default 2, on screen. The owner's Q2 (a) of 3 December 2026 puts {Coach}'s photo and first name on the cards Q2 lists (CX19c's, on Programs): the start-here cards keep CX19c's "by {name}" and photo, and the page before a session names the program only. Web only, on CX11a1 to CX11a3, after CX19b and CX19c. Coaches' spaces do not change: the staff's box and row show on the house's own list of programs for trainees, which only the house's staff open, and the page and the card are a trainee's alone.
+
+**Today.**
+
+- The generated client predates CX11a1 to CX11a3. Workouts of one's own start through `features/training/own-workout-api.ts` (empty, from a workout, `startFromRoutine`), kept out of `ApiClient`. The shelf reads through `house-programs-api.ts`. A write is sent only after `CsrfService.refresh()` (`core/security/csrf.service.ts`) has answered, awaited by the component that sends it, as the shelf's Start does (`house-programs.ts`); its spec pins that order (`house-programs.spec.ts`).
+- The staff's sheet (`features/training/house-listing-sheet.ts`) and list (`features/training/house-listings.*`, "Programs trainees can start" on the staff's Programs) offer a program with its terms and CX19b's facts. CX19b's checkbox "Start here: the first program someone new sees at this place" marks the starter, with the help "One a place, for people new to the gym, with weights picked by feel." and the server's refusals under it. Its row carries a "Start here" pill in the kit's `info` tone, and a start-here program whose newest version needs a max (`needsMax`) reads "Not shown under Start here: its newest version works weights out from a max."
+- The shelf (`features/training/house-programs.*`) is the Programs place since CX16b1 (the dock's place) and CX16b2 (the shelf from today's data). Since CX19b, on Free and Pro, the heading "*Start here.*" stands over the start-here programs, a gym's first, each a card on Today's hero gradient (`--tb-brand` to `--tb-brand-strong`; its words, price line and links in `--tb-on-brand`; under Pro its Start in Today's hero action look, the accent). Since CX19c each card reads "by {name}" under its name, and the start-here cards show {Coach}'s photo beside it, once the house's settings hold a name.
+  - On Free every card ends on CX16b2's price line (`priceLine`: "With Pro · {price} for {length}", with " · paying opens soon" while asks are closed). The start-here cards do too: CX19b keeps that foot on them until this row.
+  - Under Pro a card ends on Start when the read says it can start; otherwise it ends on its refusal's words (`house-programs.html`). Since CX11a1 a start-here program reads `house_program_starter`, which falls to `refusalWords`' default, "This program can't start right now." (`house-programs.models.ts`).
+  - On Max a card has no foot.
+- No page shows a session before it starts (`features/training/training.routes.ts`). Under `/training` the dock lights Training (`clientTabState` in `shell/client-navigation.ts`); since CX16b1 the shelf's own path (`/training/house-programs`) lights Programs instead, and nothing in a dock with no Programs place.
+- The first download is 482.64 of 520 kB at phase A's end (CX45a, CX45b1 and CX45b2 measured it before and after); the row measures it.
+
+**Builds.**
+
+1. **The client.** `npm run api:generate`. The starter's calls go in a lazy `features/training/starter-api.ts`, out of `ApiClient`: follow (a key made once a tap, as Start's), stop, the starter's read and the session read. `own-workout-api.ts` gains `startFromHouseSession`, beside `startFromRoutine`. Each write (follow, stop and `startFromHouseSession`) is sent only after `CsrfService.refresh()` has answered: a trainee may follow or start straight after the password page's sign-in, when the old token answers 400 `antiforgery_token_invalid`. The start day, pauses and moves wait for CX14b's screens.
+2. **The staff**, in the house. This row edits CX19b's Start here box and row in place, and adds no box or tag of its own.
+   - The sheet: the box keeps its label, "Start here: the first program someone new sees at this place". Its help becomes "One a place, for people new to the gym, with weights picked by feel. Trainees start it free on any plan and do each session as a workout of their own, with its sets and reps shown as a guide." The server's refusals show under it, as CX19b shows them.
+   - The list: the row keeps CX19b's "Start here" pill and gains "Started free {n} times" (`timesFollowed`). On a start-here row with `needsMax` (which CX19a sends for every listing), CX19b's warning becomes "Its latest version works weights out from a max, so nobody can start it now. Publish a version with typed weights, or make another program the starter."
+3. **The shelf's start-here cards**, on Free and Pro, from the starter's read: each card CX19b draws under "*Start here.*", a gym's and a home's alike. Max and Training closed stay as CX16b2 left them. A start-here card shows no price line and no Start. Its filled buttons take CX19b's hero action look (the accent on the gradient), and "Free", the progress lines and "Stop {program}" are drawn in `--tb-on-brand`. A card is in one of four states:
+   - Not followed: "Free" (the coachless plan's 3.5) and the filled "Start today" (named "Start {program} today"). It follows from the house's today and opens the first session's page. `starter_followed` and `starter_not_offered` show the server's words, and the shelf reads again.
+   - Followed: "{done} of {total} sessions done" and the filled "Open {session}" (the next one), or "Carry on" while its workout runs (to the player).
+     - A text button "Stop {program}" opens the kit's dialog: "Stop {program}?" / "Your workouts from it stay in your history. You can start it again from week 1 whenever you like." / "Stop program" and "Keep going".
+     - Then the toast "{program} stopped."
+   - Finished: "All {total} sessions done on {day}." and the filled "Run it again, a little heavier" (the coachless plan's 3.4), a new follow from today.
+   - Another start-here program followed: "You follow {program}.", with no button. Once that one is finished, this card is Not followed again, since a new follow ends a finished one (CX11a2).
+4. **The page before a session**, `/training/house-sessions/:sessionId` (`features/training/house-session.*`: lazy, `clientGuard`, titled "Session | TB Gym"; Training stays the lit place).
+   - A back link to where it was opened from ("Programs" or "Today"), else Today.
+   - The kicker "{program} · Week {n}" (a try: "{program} · Week 1 · Free to try once"); the heading "{session}".
+   - The lede "{n} moves." ("1 move."), with "Pick weights you could lift about {k} times." when every move gives the same number; then the session's note.
+   - Each move, in order:
+     - its name;
+     - "{sets} × {reps}" ("2 × 8–10"; "3 sets" with no reps), "+ 1 warm-up set" ("+ {n} warm-up sets"), and "rest 1:30" and a typed weight where the guide gives them;
+     - "Pick a weight you could lift about {k} times." where the lede does not say it;
+     - its note;
+     - its last time as the player's exercise line words it ("Last time · {day}", then "{weight} × {reps}"; `previous-performance` in `today-training.html`);
+     - "Watch demo" (its demo as the exercise's page plays it, signed in only, MED-017) and "How to do it", folded.
+     - A move out of the library reads "Not in TB Gym's exercise library now, so the workout leaves it out."
+   - The foot has one filled action, "Start {session}". It opens the player on the new workout, as a workout of one's own is opened. Its other states:
+     - "Carry on" while the workout runs;
+     - once done, "Done on {day}." with "Open workout" (outlined, the workout's page);
+     - a try already used: "You tried it on {day}." with "Open workout" while it is in the record;
+     - a refusal: the server's words with its way out ("Carry on" for the workout already open);
+     - the unfollowed starter: "Start {program} from its card first." with a link to Programs.
+   - Training closed shows Training's closed words for the read's `accessReason` (`ownTrainingClosedWords` in `features/training/own-workout.models.ts`, as the exercise's page shows them; `core/client-self/closed-words.ts` holds none for Training). A failed read shows "This session couldn't be loaded." with "Try again". A 404 shows the not-found page.
+
+**Small details.**
+
+- One filled action a card on the shelf (each start-here card's, as each card's Start under Pro is, CX16b2), and one on the session page, its foot's.
+- Names keep `dir="auto"`. At 360 px and 200% text every line wraps whole, and no control sits under the dock (CX09).
+- The start-here cards' words keep 4.5:1 on the gradient and their filled buttons 3:1 against it, in both themes, as CX19b checks.
+- The words are built from the read's numbers alone; nothing is worked out in the browser. `SessionGuide` v1 gives the "could lift" number.
+- Nothing is kept on the device.
+- New styles go in the page's own stylesheet and the shelf's, each measured against its 8 kB limit. The first download is measured before and after, both numbers named: the page, its calls and its models are lazy.
+- A later session may be started before an earlier one: the page does not stop it, and the shelf offers the next.
+- `clientTabState` lights Training on the page, as elsewhere under `/training` (CX16b1: only the shelf's own path lights Programs).
+- No screen links to a try until CX20 (Q7). The page still draws one when opened by its address.
+- "Start today" is the follow's day until CX13c's chosen days give "Start on {day}".
+- CX15 puts its three questions before the first "Start {session}". Following on the shelf starts no session, so nothing asks there.
+- If the chat runs short, it splits as section 1 allows: items 1, 2 and 4 first (the page reachable by its address), then item 3.
+- Left for their rows:
+  - the player's guide and history's program line (CX11b2);
+  - Today's week, its day states, the plate's START for the starter, pausing and moving (CX14a and CX14b);
+  - the reveal and "Start on {day}" (CX13c);
+  - "See the week" on the starter's card, which opens a program's page (CX20);
+  - the health check (CX15);
+  - "Try Day A free" on a program's page (CX20, Q7);
+  - the starter's finish after six (CX22).
+
+**Rules and docs.**
+
+- TRN-038 (CX11a1's): the screens (the staff's Start here box and row, the shelf's start-here cards, the page before a session).
+- UI plan §5: M3 (Training) gains the page before a session; M0's paragraph on the Programs place (CX16b1's, which CX19b extends with "Start here.") gains the start-here cards' states. §5 has no paragraph on the staff's "Programs trainees can start" yet, so C4's on `/training/programs` (R4.1) gains one sentence: the Start here box's new help, "Started free {n} times" and the warning.
+- ARCHITECTURE.md's client paragraph: the new lazy page and its calls.
+
+**Tests.**
+
+Vitest:
+- `house-programs.spec.ts` and `house-programs.models.spec.ts`: each start-here card's four states, with a gym's and a home's card and one of them followed; the stop dialog; the refusals; no price line or Start on them; the filled buttons in the hero action look; on Max, none; each follow and stop sent only after `CsrfService.refresh()` has answered;
+- `house-listing-sheet.spec.ts`, `house-listings.models.spec.ts` and `house-listings.spec.ts`: the box's new help, "Started free {n} times", the new warning, no tag beside the pill, a refusal under the box;
+- new `house-session.spec.ts` and `house-session.models.spec.ts`: every foot state, both kinds, the unfollowed starter, the lede with and without one number, a move out of the library, closed, a failed read; Start sent only after `CsrfService.refresh()` has answered;
+- new `starter-api.spec.ts`: each call's address and body; a key kept across a retry;
+- `training.routes.spec.ts`: the route lazy and guarded;
+- `client-tabs.spec.ts`: Training lit on the page.
+
+`src/testing/house-program-fixtures.ts` gains `timesFollowed`, the sessions' ids and a starter's read (followed, finished, and following the other start-here program).
+
+Mocked Playwright:
+- `house-programs.e2e.ts`: the cards' states at 390 px, at 360 px with 200% text, and in dark; axe;
+- a new `house-session.e2e.ts`: the page at the same three, its keyboard order, Start opening the player; axe;
+- `program-builder.e2e.ts`, its "TB Gym's own space" part: the staff's box and row at 390 and 1440 px.
+
+A live pass, on a fresh demo in a throwaway database of the chat's own:
+- the house filled as `artifacts/demo-day/house-setup/setup.mjs` does, then "Full Body Starter" given CX19a's facts and Start here through the listing's PUT, sent from the staff's sheet;
+- a trainee signed up on Free (as `e2e/live/train-sign-up.e2e.ts` does) starts it from Programs straight after the sign-up, with no reload, reads Day A's page and starts it: the player opens on "Day A";
+- they finish it, and the card offers Day B; they stop it and start it again;
+- a Pro trainee follows it, then starts Strength Base 1;
+- by keyboard throughout.
+
+Stills only as the row's own check: 390 px, 360 px at 200% text, and dark for the trainee's screens; 390 and 1440 px for the staff's.
+
+### CX11b2 · Coach's workouts, on screen: the guide in the player, history and the workout page
+
+**Fixes** the coachless review's L29 in part (a workout of one's own gives no guidance: no sets, reps or rest to aim at, and no rest timer) and its L33 in part (every one reads as a plain "Workout"), on screen, for a coach's workout. Decision D1 as the coachless plan's default 2. Web only, on CX11a2 and CX11b1. Coaches' spaces do not change. The player and history change only for a workout with a `source`, which only TB Gym's own space holds; a coach's client's player reads as before.
+
+**Today.**
+
+- After CX11b1 the generated client carries `OwnWorkoutView.source` and each exercise's `guide`. A trainee starts a coach's workout from the page before a session, and the player opens on it under its session's name ("Day A").
+- The player (`features/training/today-training.*`):
+  - a workout of one's own reads through `ownWorkoutAsPlayed` (`own-workout.models.ts`), with every prescribed field null;
+  - its eyebrow reads "YOUR OWN WORKOUT" (`today-training.html`), which CX03b2 left as it was; its title reads through `shownWorkoutName` (CX03b2: "Your workout" for one nobody named, any other name as it is);
+  - the target line ("Target:") is drawn for a program's workout alone (`@if (!own)`);
+  - a set of one's own starts no rest (`isOwnWorkout(workout) ? 0 : …` in `logSet`, `today-training.ts`), and the effect that tells `RestClock.showing()` which exercise is shown returns early for one's own workout, so the plate could not reopen the player on the right exercise;
+  - a set starts by `PrescriptionThenLastTime` v3 (`workout-set-drafts.ts`, `startingValues`; the set above, for one's own, T5a), and ✓ on a weight with no unit asks "kg or lb?" with two drawn plates (CX01);
+  - the finish question (`finish-question.ts`) offers a name box to a workout of one's own while routines are on (T10b);
+  - the player's main stylesheet (`today-training.scss`) sits near its 8 kB limit, with seven more beside it in `styleUrls`, `today-training-own.scss` among them (CX45a added `today-training-short.scss`).
+- History (`features/training/training-program.html`) reads "Your own workout" on a workout of one's own (`isOwn`), and the program's name on a program's, left out when it is the program shown above it. The workout's page (`features/training/past-workout.html`) does the same in its kicker, from `own`.
+
+**Builds.**
+
+1. **The player, for a coach's workout** (a workout with a `source`):
+   - The eyebrow names the program and week ("Full Body Starter · Week 1"; a try: "… · Week 1 · Try") over the session's name.
+   - Under each guided exercise's name: "{sets} × {reps}" and its "could lift" line ("Pick a weight you could lift about {k} times."). Its note shows where the player shows a coach's note.
+   - Each guided set's line reads "Guide:" where a program's reads "Target:", as in "Guide: 10 reps · about 2 reps left · rest 1:30". A typed weight shows as words, the effort in TB Gym's own words (CX03b2), and tempo as built. A set or exercise beyond the guide has no line.
+   - `PrescriptionThenLastTime` v4 (TRN-029): a guided set's reps box starts at the guide's lowest reps. Its weight and unit start as in any workout of one's own (last time in the workout's unit, else the set above, T5a), so the guide never chooses the unit. "Same as set 1" stays.
+   - A guided set's rest runs the rest clock, as a program's set does. In `logSet` a set with a guide rest takes it in place of 0. The rest is owned as a program's: the workout's id as `sessionId`, its name, and the exercise's performance id. The effect that tells `RestClock.showing()` which exercise is shown runs for a workout with a source, so the plate reopens the player on the exercise it was left on. Every other set of one's own still starts no rest, until CX12.
+   - The finish question offers no name box: the workout keeps its session's name. The finish screen is a workout of one's own's (CX04).
+   - The guide is mapped in `ownWorkoutAsPlayed`; the server keeps nothing prescribed.
+2. **History and the workout page.** A coach's workout reads "Day A", with its program's name on the program line in place of "Your own workout", as a program's workout does. Its actions stay a workout of one's own's: discard, remove, correct, save as a routine.
+
+**Small details.**
+
+- The player's main stylesheet (`today-training.scss`) takes no rule. New rules go in `today-training-own.scss` or a split file, each measured. The first download is measured before and after.
+- Nothing is worked out in the browser: the "could lift" number and every line come from the guide.
+- CX45a's player behaviour (Enter logs a set, the focus ring, the place kept) holds for guided sets, and so do CX05a's limit and words and CX05b2's typed numbers that wait. The player keeps, lands on and asks about `dirty` drafts alone, so a guide's starting reps, like a prescription's, never count as typed.
+- The rest clock in a workout of one's own with no guide is CX12's, which reuses this path.
+- Names keep `dir="auto"`. The player is always dark; it is checked at 390 px, and at 360 px with 200% text.
+
+**Rules and docs.**
+
+- TRN-029 v4: a coach's workout reads its guide's reps as a program's set reads its prescription; its weight and unit start as one's own.
+- TRN-033's screen sentence ("the player shows nothing prescribed") gains an exception: a coach's workout's guide.
+- TRN-038 (CX11a1's): the player and history.
+- UI plan §5 M2 (the guide in the player) and §6 ("Guide"). M0's rest sentence ("A workout of one's own has no rest, so the plate never counts for it.") gains the exception: a guided set of a coach's workout rests on its guide, and the plate counts it.
+
+**Tests.**
+
+Vitest:
+- `own-workout.models.spec.ts`: the guide's mapping; no source, no guide;
+- `workout-set-drafts.spec.ts`: v4, reps from the guide, the weight never from it, the set above;
+- `today-training.own.spec.ts`: the eyebrow, "Guide:", the rest from the guide, owned as a program's (the workout's id, its name, the exercise), `RestClock.showing()` told the exercise shown for a coach's workout and never for one with no source, a set beyond the guide starting no rest, no name box;
+- `past-workout.spec.ts`, `past-workout.models.spec.ts` and `training-program.spec.ts`: the program line.
+
+`src/testing/own-workout-fixtures.ts` gains a coach's workout.
+
+Mocked Playwright:
+- `workout-progress.e2e.ts`, in "A workout of one's own": a coach's workout's eyebrow and guide, the reps from the guide, the rest clock, and no name box, at 390 px and at 360 px with 200% text; axe;
+- `training-program.e2e.ts`: history's program line.
+
+A live pass, on a fresh demo in a throwaway database of the chat's own, set up as CX11b1's. A trainee on Free follows Full Body Starter, starts Day A, logs two sets on the guide's reps, rests on the guide's clock and finishes. History reads Day A under Full Body Starter, and so does its page. By keyboard throughout. Stills only as the row's own check: 390 px, and 360 px at 200% text (the player is always dark).
+
+### CX15 · The health self-check
+
+**Fixes** the coachless review's L39 in part: nothing on safe training, and no health sentence before a session or in the player. The coachless plan's default 16 and its R21: three questions before the first session TB Gym hands over, on Free and Pro, with only the date kept, on the phone, and never the PAR-Q. The owner's word on the lawyer (2 December 2026): it opens once built, with plan-final's words (its 3.10 and 5.12), and the lawyer adjusts them later (the lawyer's list, item 8). Built after CX11b2 (coach's workouts, on screen), on phase A's CX05a (the player's limit), CX05b1 (Back over the player), CX08b1 (the phone rule), CX16b1 and CX16b2 (the Programs place and the shelf) and CX45a. Web only: nothing reaches the server. Coaches' spaces do not change: only a trainee of TB Gym's own space whom Max does not coach is asked, and a coach's client and a Max trainee read nothing new.
+
+**Today.**
+
+- Nothing asks a trainee about their health. The Health step (allergies, medications, previous injuries) opens on Max alone (CLI-028; `healthStepOpen` on the own profile), and Max's health consent waits for the lawyer's text. No screen asks about the heart, chest pain or a pregnancy before a session, and the player never says when to stop: `src/web/src/app` holds no "chest pain", "doctor" or "dizz". The notes plan left "a readiness screen for people training without a coach" out, "only if the lawyer says so" (its N9 Left out, `docs/NOTES-PLAN-2026-11.md`).
+- Where a session TB Gym hands over starts, after phase A and CX11a1 to CX11b2:
+  - The shelf's Start, under Pro (`features/training/house-programs.ts`, `start`, which CX16b1 and CX16b2 left as built; the shelf, `/training/house-programs`, is what the dock's Programs place opens since CX16b1). "Start {program}" asks "Start {program}?" / "It runs {n} weeks, from today until {day}. One program at a time: TB Gym's other programs wait until it ends." with "Not now" and "Start program" (`startQuestion` in `house-programs.models.ts`, drawn by the kit's `app-confirm` in the page's `#startDialog`), then starts the program with its idempotency key and opens Training. The question is asked before the page's lane is taken, so a second press opens no second one (`confirming`, cleared as soon as the question closes). A Max trainee still holding a Pro plan can press it too. Since CX16b1 Max has no Programs place and Training no link to the shelf, but Membership's running Pro card still leads there ("Choose a program", `own-plan-card.html`).
+  - A program's session: Training's "Do it now" (after "Do {session} now?") and "Start now" (`features/training/training-program.ts`, `doItNow` and `startEarly`, both through `startSession`), and the player's "Start workout" under "See your targets, then start when you're ready." (`features/training/today-training.ts`, `start`), all through `startMyWorkout`: the web app's only starts of a program's session.
+  - A coach's workout: a workout of one's own started from a house session (CX11a2's `fromHouseSessionId`), whose read carries `source` and each exercise's `guide`. Its one start is the foot's "Start {session}" ("Start Day A", plan-final 3.4) on CX11b1's page before a session (`/training/house-sessions/:sessionId`, `features/training/house-session.*`), through `startFromHouseSession` in `own-workout-api.ts`; it opens the player on the new workout. On the shelf's start-here card, "Start today" (a follow, which opens the first session's page), "Open {session}", "Carry on" and "Run it again, a little heavier" (a new follow) start no session (CX11b1). Its names are CX11b1's: read its code.
+  - "Start a workout", a routine, "Start from this workout" and the exercise page's "Add to your workout" start a workout of the person's own: nothing TB Gym handed over.
+- What the screens know. The own profile (`ClientSelfStore`, `core/client-self/client-self.store.ts`) gives the voice (`voiceOf`: `trainee` for Free and Pro, `max`, `client` or `unknown`), `birthDate` (given at sign-up, CLI-024) and `trainingBackground`: T4b's first-run answer kept as its words, "New to it", "Under a year", "1 to 3 years" or "More than 3 years" (`features/dashboard/today-first-run.ts`), or the intake's free text. Its `read()` gives the kept answer or the read in flight, and reads again when none is kept. `ageOn` and `addYears` (`ui/calendar.ts`) count an age and a year by the server's rule, a 29 February landing on the 28th. The house's day is in the page's own read (the shelf's `today`, the day's `localDate`) and in `WorkspaceCalendar.resolveToday()` (`core/tenancy/workspace-calendar.ts`: one `GET /api/workspace` a space, kept, and the phone's date when that read fails). A program's read names the lifts it works out from a max (`maxes`, empty for a program that needs none).
+- The kit. `UiSheet.open` (`ui/sheet.ts`) takes a template, not a component, and draws dark with `mode: 'dark'`, as the player's sheets do. Its `closeOnNavigation` defaults to true, so a Back closes it and the page then leaves; every sheet and question the player opens passes `closeOnNavigation: false` (CX05b1). `app-confirm` (`ui/confirm.ts`) draws one message. The kit's segmented control (`ui/segmented-control.ts`) draws its legend small and muted and its answers 40 px tall, while the player's sheets' answers are 48 px (`size="touch"`, T5b; UI plan §5 M2).
+- After CX08b1, `core/auth/kept-on-this-phone.ts` (`KeptOnThisPhone`: `read(accountId, name)` and `keep(accountId, name, value)`, the account from `AuthStore.user()?.id` as `today-first-run.ts` reads it) is the only way a page keeps something about a person: under the account's id (`tb.me:<account id>:<name>`), in `localStorage` while the browser holds the kept-signed-in mark (set by a trainee's kept sign-in alone) and in `sessionStorage` otherwise, which belongs to one tab. It is wiped at sign-out, at Sign out everywhere, when the account closes and when a session is found ended, and another account's things go when another account signs in. CLI-019 names first run's "Not now" as the one thing kept.
+- After CX05a the player waits at most 8 s on anything (`PlayerDeadline`, `features/training/player-limit.ts`): `answer` for a request, `settle` for a promise it cannot cancel, such as the profile's shared read. After CX05b1 a Back closes the menu, sheet or question on top of the player (`closeTopOnBack`: `UiMenu.dismiss()`, else `UiDialog.closeTop()`, the newest of the kit's modals) and the player stays. After CX45a the player's confirmations are heard, not drawn over the page; the rest card still sits at the screen's foot. On a phone on its side the exercise shown (`section.workout-exercise`, in `.player-body`) is a grid of two columns, what it is and its work (`today-training-short.scss`).
+
+**Builds.**
+
+1. The gate. A root service in a lazy file of its own, `features/training/health-check.ts` (`HealthCheck`; the names are the chat's), imported only by lazy files. A page awaits it right before the write that starts a session TB Gym hands over or one of TB Gym's programs: after the page's own question, if it asks one ("Start {program}?", "Do {session} now?"), and before its lane is taken. The page's guard against a second press stays set until the gate answers, so a second press opens no second sheet. Today the shelf's `confirming` is cleared as soon as its question closes, and Training's `starting()` and the player's `busy()` are set only once the start's lane runs, after the gate: each page holds its guard from the press until the gate answers.
+   - Who is asked: a trainee of TB Gym's own space whom Max does not coach (voice `trainee`, Free and Pro), and anyone in TB Gym's own space whose profile could not be read (voice `unknown` while `TenantStore.selectedMembership()?.isHouse`, as `auth.guards.ts` reads it). A coach's client and a Max trainee are never asked: the gate answers "go on" at once, and outside TB Gym's own space it reads nothing to decide so.
+   - It also answers "go on" at once when this phone keeps a self-check date (item 3) and the house's today (`WorkspaceCalendar.resolveToday()`) is before that date plus one year (`addYears`).
+   - Otherwise it opens the sheet (item 2). Continue, or a doctor's button, answers "go on" and keeps the date. Closing the sheet (×, Escape, a Back, a space switch, the page going) answers "stop": nothing starts, nothing is kept, and focus goes back to the button pressed.
+   - `UiSheet.open` takes a template: each asking page holds the sheet's template, or a small host component the gate creates owns it. The chat picks.
+2. The sheet. A component in a file of its own (for example `features/training/health-check-sheet.ts`), with its own styles, in the kit's sheet: dark over the player, in the page's mode elsewhere. Its words are plan-final's (3.10 and 5.12), each a `$localize` with an id of its own:
+   - The title "Before you start", then "Three questions. Only the date stays on this phone." (the plan's line, split at its "·").
+   - Three questions, each a group of two answers, "Yes" and "No", named by its question (a fieldset with two native radios, so the keyboard and a screen reader work as the kit's segmented control's do), with nothing picked at first. The question reads in ink at the body's size, and each answer is at least 48 px tall, as the player's sheets' answers are. The kit's segmented control as it stands (a small, muted legend; 40 px answers) is not used, and the kit does not change.
+     1. "Has a doctor told you to exercise only with medical supervision, or to be careful because of your heart, blood pressure, diabetes or kidneys?"
+     2. "Do you get chest pain, dizziness, fainting or unusual breathlessness when you're active?"
+     3. "Are you pregnant, or recovering from an illness, injury or operation?"
+   - "Continue", filled (`size="touch"`), in the sheet's foot (`appModalFooter`), never disabled. Pressed with a question unanswered, it says "Answer all three questions first." under the first one left and puts focus on it. Three No: the sheet closes and the start goes on.
+   - Yes to question 2, whatever the others say: under the questions, "Please don't start yet. Chest pain, dizziness or fainting when you're active needs a doctor's check before any exercise, even an easy one. When your doctor says you can train, tap **My doctor has cleared me**. Your week will be here."; in Continue's place, one button, "My doctor has cleared me". No easy-pace choice, and no other way on but closing.
+   - Yes to question 1 or 3 only: under the questions, "Check with your doctor before you start. If they say yes, start at an easy pace and build up slowly."; in Continue's place, "My doctor said yes".
+   - The state's sentence takes focus when Continue shows it (`tabindex="-1"`), so a screen reader reads it first. Changing any answer takes the state away and brings Continue back. The doctor's buttons are outlined (`size="touch"`), never the accent: Continue is the sheet's one filled button.
+3. Only the date, only on this phone. On "go on" the gate keeps the house's today (`YYYY-MM-DD`) under the name `health-check` through CX08b1's helper (`KeptOnThisPhone.keep`), and nothing else: no answer, and not which state showed. It asks again once the house's today reaches that date plus one year by the app's rule (`addYears`, so a date of 29 February asks again from 28 February). A kept value that is not a real day (`isIsoDate`), or is after the house's today, counts as none. No request, field, header, log line, analytics event or notice carries the answers or the date, and the sheet's component forgets the answers when it closes.
+4. Where it is asked, for item 1's reader:
+   - the shelf's Start, once "Start {program}?" is answered "Start program"; if the sheet is closed, nothing is sent and Start works again;
+   - Training's "Do it now" (after its question) and "Start now", and the player's "Start workout" for a program's session;
+   - "Start {session}" on CX11b1's page before a session, before `startFromHouseSession`; if the sheet is closed, nothing is sent and the button works again. Following the starter ("Start today", "Run it again, a little heavier"), opening a session's page and "Carry on" start nothing, so nothing asks there;
+   - never before "Start a workout", a routine, "Start from this workout" or "Add to your workout".
+
+   CX20 (phase C) calls the same gate before Try Day A; the gate's comment names it.
+5. The over-45 line (plan-final 3.10). For item 1's reader and a program worked out from maxes (`maxes` not empty), the Start question gains, under its message, "You're over 45 and new to hard training. A check with a doctor or a qualified exercise professional is wise before this program." It shows when the profile's `birthDate` gives 45 or more on the house's today (`ageOn`, the shelf's `today`) and its `trainingBackground` is "New to it" or "Under a year". With no birth date, or any other background (none, "1 to 3 years", "More than 3 years", the intake's free text), there is no line. A pure function with fixed tests decides it, and its comment names its source (plan-final 3.10; the safety research's reading of the PAR-Q+'s 45 and over). It is the rule's one place: CX13c later makes it read the profile's coded experience first (`answers.experience`: `NeverOrNotForYears` or `UnderAYear`, CX13a), and T4b's words for trainees who answered before, since T4b's card then shows on Max alone. The kit's `app-confirm` gains an optional second line for it, or the page's template draws it; a confirmation that sets none does not change.
+6. The player's stop line (plan-final 3.10, "the player's first run"). When the gate asks the questions, it notes in memory that a stop line is owed, for the space and session (reset as `RestClock` is, on its own `TenantAsyncScope`). The next session TB Gym hands over that the player shows in progress takes it, for as long as the app stays open: "Stop at once and get medical help if you feel chest pain, faintness, dizziness or unusual shortness of breath." It is one quiet line in the flow above the exercise shown, full width, `role="note"` and never a live region. It shows on that workout alone, each time it is shown, until the workout is finished or discarded or the app reloads. A program's session and a coach's workout (one with a `source`, CX11a2) take it; a workout of one's own that TB Gym did not hand over (started empty, from a routine or from a past workout, so with no `source`) never does.
+
+**Small details.**
+
+- One rule covers every way in: a trainee already following a program when this row ships is asked at their next session's start, and a new phone, a sign-out (CX08b1's wipes) and, for someone not kept signed in, a new tab or a closed browser ask again. Section 3 says so.
+- A coach's workout is told from one's own by its `source` (CX11a2's, on the player's view since CX11b2); a program's session of a trainee is always one TB Gym handed over.
+- The gate sends nothing of its own about the person: the profile comes through `ClientSelfStore.read()` (kept, in flight, or read once when no page has read it) and the house's day through `WorkspaceCalendar.resolveToday()` (one `GET /api/workspace` a space, kept). Neither carries an answer or the date. In the player each read is raced against CX05a's limit (`PlayerDeadline.settle`, 8 s): one that does not answer in time counts as failed (the profile unknown, so asked in TB Gym's own space; the day the phone's).
+- The page's question closes and gives focus back before the sheet opens, so closing the sheet puts focus back on the button pressed.
+- The over-45 line belongs to the Start question, not the sheet, so it shows at every such Start, asked or not (plan-final 5.12 draws it in the sheet too). Free starts no program worked out from maxes in phase B; CX20 carries the line into its start sheet.
+- "Your week will be here." is the plan's sentence: true once CX14b makes Today the week, and true enough before.
+- The words are open now (the owner, 2 December 2026), and the lawyer's reading may change them. The self-check is never called the PAR-Q and copies none of its wording. It stays English until Arabic screens come (default 15).
+- At 360 px with 200% text the questions wrap, the sheet's body scrolls, Continue and the doctor's buttons stay in its foot, and nothing is cut. By keyboard: Tab to each question's group, the arrows choose, Enter or Space on Continue; × and Escape close.
+- Over the player the sheet opens with `closeOnNavigation: false` and `mode: 'dark'`, as every player modal does since CX05b1. A Back then closes it alone through `closeTopOnBack` (`UiDialog.closeTop()` finds it among the kit's modals), which answers "stop", and the player stays at its address; the player closes it when it goes, as `closeQuestionQuietly` closes its questions. On the shelf, Training and CX11b1's page the kit's default stands: a Back closes the sheet ("stop") and the page leaves (CX05b1's section 3 line).
+- The stop line keeps 4.5:1 on the player's dark ground and wraps at 200% text. It sits in `.player-body` above `section.workout-exercise`, so it spans CX45a's two columns on a phone on its side. It rises with the player's other parts (W7); nothing of its own moves.
+- Phase A is built (to 45fd8d7). CX05b was split into CX05b1 (Back over the player) and CX05b2 (typed numbers wait), CX08b into CX08b1 (the helper and the phone rule) and CX08b2 (the bar at `/`, a reset link read first), and CX16b into CX16b1 (the dock's Programs place) and CX16b2 (the shelf from today's data). This spec names what each one built.
+- Styles: the sheet's own file; the stop line's one rule in `today-training-moments.scss`; `today-training.scss` (at the 8 kB line) takes nothing. Each stylesheet and the first download (about 482.64 of 520 kB) are measured before and after: every part is lazy.
+- The live pass, on a fresh demo in a throwaway database of the chat's own (never 5134, 4200, `tbgym` or `tbgym_demo`):
+  - A trainee signs up as `e2e/live/train-sign-up.e2e.ts` does, born 50 years ago, and answers "New to it". They get Pro as `artifacts/demo-day/house-setup/setup.mjs` gives its trainee Sami Pro (an ask, then the staff's booking), type the maxes of a program worked out from them, and start it. They see the over-45 line, then the questions; three No, and the program starts. Its first session shows the stop line, and a second start asks nothing.
+  - A second trainee answers Yes to question 2 (only "My doctor has cleared me" goes on) and closes the sheet: nothing starts.
+  - On Free, the starter asks too. On the house filled as `artifacts/demo-day/house-setup/setup.mjs` does, Full Body Starter is given CX19a's facts and Start here through the listing's PUT. A third trainee follows it on Programs, opens Day A's page and presses "Start Day A": the questions show, three No open the player, and Day A shows the stop line.
+  - A coach's client (Maya) and a Max trainee start a session and are asked nothing.
+  - Checked at 390 px, at 360 px with 200% text and dark, and by keyboard. The browser's storage then holds `tb.me:<id>:health-check` with a date, and no word of the answers.
+
+**Split, if the session runs short.** First items 1 to 4 (the gate, the sheet, the date, where it is asked); then items 5 and 6.
+
+**Rules and docs.**
+
+- CLI-031, new: the health self-check (default 16, R21). It covers who is asked, before which starts, the three questions and their states, only the date kept on the phone under CLI-019's rule and asked again after a year, the over-45 line and the stop line. It is a prompt the screens give, not a check the server keeps: the server starts a session or a program without it, since it holds neither the answers nor the date.
+- CLI-028, one line: below Max the Health step stays closed, and the only health questions asked are the self-check's, whose answers never leave the phone.
+- CLI-019's phone rule (CX08b1) names first run's "Not now" as "the one such thing" kept: the self-check's date joins it. ARCHITECTURE.md §6's phone-rule bullet names nothing kept, so it does not change.
+- TRN-034, one line: on screen Start asks the self-check, and says the over-45 line for a program worked out from maxes.
+- ADR 0041, one line under Consequences. The notes plan's N9 Left out line on a readiness screen (`docs/NOTES-PLAN-2026-11.md`) gains one line: built by CX15 under the owner's word of 2 December 2026.
+- UI plan §5 M2 (the questions before a session TB Gym hands over; the stop line) and M3 (Training's Do it now and Start now: the questions). Since CX16b1 the shelf is one of "Programs' pages, never Training's", and it has no paragraph of its own: its Start (the questions and the over-45 line) takes one line where §5 M0's dock paragraph names Programs. §6's trainee words: the self-check is "Before you start", never the PAR-Q.
+- Section 3: the lines under Waiting for the owner, the owner's own steps (the lawyer) and Left out.
+
+**Tests.** No server change and no new write, so no backend test runs.
+
+- Vitest, a new `health-check.spec.ts`:
+  - a trainee with no kept date is asked; three No answers go on and keep only `tb.me:<id>:health-check` with the house's today; closing answers stop and keeps nothing;
+  - a coach's client and a Max trainee go on at once with nothing opened; a reader whose profile could not be read is asked in TB Gym's own space and not in a coach's;
+  - a date kept 364 days ago goes on, one kept a year ago to the day asks, one after today or not a day asks, and a 29 February asks again from 28 February of the next year;
+  - storage that throws: asked each time, nothing thrown, nothing kept;
+  - with the profile's and the day's stores faked, no request is sent (`HttpTestingController.verify()`), and `localStorage` and `sessionStorage` hold no word of an answer after any path;
+  - a stop line is owed after the questions and taken by the next handed-over workout shown, and by no other; none after a kept date; forgotten on a space switch and a sign-out.
+- A new `health-check-sheet.spec.ts`:
+  - the words in order;
+  - Continue pressed with an answer missing says "Answer all three questions first." and focuses the first unanswered;
+  - three No go on;
+  - Yes to question 2, with any others, shows its sentence and only "My doctor has cleared me", which goes on;
+  - Yes to 1 or 3 alone shows "Check with your doctor…" and "My doctor said yes";
+  - a changed answer takes the state away; the state's sentence takes focus;
+  - the doctor's buttons are outlined and Continue filled; each answer is 48 px;
+  - × closes with nothing.
+- `house-programs.spec.ts`: the gate after "Start program" and before the start's request; closed, nothing sent and Start usable again; a kept date goes straight on; the over-45 line in the Start question of a program with maxes, none for one without, and none for a Max trainee.
+- `house-programs.models.spec.ts` (or the gate's models spec), the over-45 rule's table: 45 on the birthday and 44 the day before; a birth on 29 February; "New to it" and "Under a year" in; the other answers, free text and none out; no birth date out. The coded cases join this table with CX13c, which moves the rule: `NeverOrNotForYears` and `UnderAYear` in, the other two out, and a code read before T4b's words. `ui/confirm.spec.ts` if the kit's confirmation gains the optional line: none set draws as before.
+- `training-program.spec.ts`: "Do it now" (after its question) and "Start now" ask the gate for a trainee before `startMyWorkout`; closed sends nothing; a coach's client and a Max trainee are not asked.
+- `today-training.interaction.spec.ts`: the player's "Start workout" asks the gate for a trainee's program session and not for a coach's client's. The stop line shows on the workout started after the questions, again when it is shown again, not on the next workout, not after a reload (a fresh TestBed), and never for a coach's client.
+- `today-training.own.spec.ts`: a workout of one's own, from a routine or from a past workout, never asks and never shows the stop line; a coach's workout (one with a `source`, from `src/testing/own-workout-fixtures.ts`) shown after the questions takes it.
+- `house-session.spec.ts` (CX11b1's page): "Start {session}" asks the gate before `startFromHouseSession`; closed, nothing is sent and the button works again; a kept date goes straight on.
+- `today-training.back.spec.ts` (CX05b1's Back cases): with the sheet open over the player, a Back closes it alone, nothing starts and the player stays at its address.
+- The existing cases that start a program or a session as a trainee change. In Vitest they fake the gate's answer. In Playwright they begin with the date kept on the phone or answer the sheet: `house-programs.e2e.ts`'s "under a Pro+ pass … starts block 1 and lands on Training" and its two "a Start the server refuses" tests; `training-program.e2e.ts`'s "Start now starts the session after a fresh token and opens the player on it"; and `house-session.e2e.ts`'s Start opening the player (CX11b1).
+- Playwright, mocked:
+  - `house-programs.e2e.ts`: a Pro trainee presses Start; the question with the over-45 line; "Start program"; the sheet in each state at 390 px, at 360 px with 200% text and dark; axe with the sheet open; by keyboard; afterwards the browser's storage holds the date's key alone; a second Start asks nothing.
+  - `training-program.e2e.ts`: "Do it now" asks first, on a trainee's missed session.
+  - `house-session.e2e.ts`: "Start Day A" as a Free trainee asks first; three No open the player.
+  - `workout-progress.e2e.ts`: the stop line on the session started, at 390 px and at 360 px with 200% text; a workout of one's own asks nothing.
+
+### CX12 · Rest clock in own workouts
+
+**Fixes** the coachless review's L29 in part: a workout of one's own has no rest timer (L29's words are CX03b's, its guide CX11b2's). Also the coachless code readers' P4 (`code-free-training.md`) and E15 (`code-engagement.md`), not this plan's P4 and E15. The coachless plan's CX12 (its section 8: "the clock on the phone; the plate's countdown"; its 3.4: "the rest countdown (own workouts too: CX12)"): the length lives on the phone, so nothing prescribed is stored on a set and TRN-033's checks stay. No owner decision is needed. Web only. Built after CX11b2 (a guided set's rest) and CX15 (the gate and the stop line, in the same player files; nothing here undoes them), on phase A's CX05a, CX05b1, CX08b1 and CX45a. Coaches' spaces do not change: a program's workout keeps its prescribed rest and shows nothing new, and the rest card's "+15 s" and "Skip" stay as they are for everyone.
+
+**Today.**
+
+- The rest (UI plan R7.3). `RestClock` (`features/training/rest-clock.ts`) is a root service that loads with the player's file. It keeps the end time and the length, ticks every 250 ms, buzzes and plays two beeps at zero (silently when the end is noticed 3 s or more late), shows "Rest is over" for six seconds, and takes "+15 s" and Skip. It holds a wake lock while no card is on screen, and stops on a space switch, a sign-out or an ended session (its own `TenantAsyncScope`). It tells `ClientDayStore.resting()` (`core/client-day/client-day.store.ts`) a `PlateRest`: `endsAt`, `total`, `sessionId`, `name` and `exercise`. `RestOwner` and `PlateRest` say the `sessionId` is "a program's session".
+- The card (`features/training/rest-timer.ts`) is fixed at the screen's foot over the page; the player keeps 7rem of room under its last row (`today-training.scss`). It shows the ring, "Rest" over the time, "+15 s" and "Skip"; at zero "Rest is over" / "Next set when you’re ready." / "Dismiss".
+- The dock (`shell/client-tabs.ts`) counts down on its own tick from the store's rest, and `plateOf` (`shell/today-plate.ts`) puts the resting look first on every page but the player: the time left, named "Continue workout: {name}, resting", linking to `/training/today?sessionId=…&exercise=…`. Its hidden line says "Rest is over." once.
+- The player (`features/training/today-training.ts`):
+  - `logSet` takes `const rest = isOwnWorkout(workout) ? 0 : Number(set.restSeconds ?? 0)` ("A workout of one's own has no rest (R7.3): its sets carry none"), prepares the sound inside the tap and starts the rest once the save has succeeded. Since CX11b2 a guided set rests on its guide, owned as a program's rest is (the workout's id as `sessionId`, its name, the exercise's performance id); every other set of one's own starts none.
+  - The effect that tells `RestClock.showing()` the exercise shown returns early for a workout of one's own; since CX11b2 it runs for one with a `source`.
+  - Finish (`complete`) and Discard (`forgetWorkout`) stop a rest of any workout.
+  - A set of one's own carries `restSeconds: null` (`ownWorkoutAsPlayed`, `own-workout.models.ts`; since CX11b2 a guided set's rest comes from its guide there), and the server stores nothing prescribed on it (TRN-033's checks and triggers).
+  - A workout of one's own is addressed by its own id, which the day's store keeps as `sessionId` for CONTINUE (`KeptDay`), and `landingExerciseIndex` opens it on a named exercise.
+- A routine's workout is a workout of one's own (TRN-036), and so is a coach's workout (CX11a2: a `source` naming a house session). Since CX11b2 its guided sets read "Guide: 10 reps · about 2 reps left · rest 1:30" and rest on the guide; a set or exercise beyond the guide has no line.
+- The exercise's tools (`.exercise-actions` in `today-training.html`): Plates, Watch demo, Swap exercise (the kit's chip menu, `app-menu` with `variant="chip"` and no size, on a program's workout) and, on one's own, Remove exercise. Since CX45a they sit in the exercise's work (`.exercise-work`), the sets' column on a phone on its side. The kit's chip takes `size="touch"` for a thumb: 44 px with its list (`ui/menu.ts`), as the chips on a trainee's exercise library are (`features/training/exercise-pool.html`; the coaches' `exercise-library.html` chips have no size).
+- The plate's CONTINUE names an unnamed workout of one's own "Continue your workout" (`continueName`). The resting name has no such case and would read "Continue workout: Workout, resting". After CX03b2, a workout of one's own that nobody named reads "Your workout" on the player, Today's card, Training's finished workouts and its page, while the server and the player's view keep the stored "Workout".
+- The first paragraph of UI plan §5 M0's "The rest on the plate" ends: "A workout of one's own has no rest, so the plate never counts for it.", with the exception CX11b2 notes for a coach's workout's guided sets.
+- After CX15, the player's "Start workout" asks CX15's health self-check gate (`features/training/health-check.ts`, unless its chat named it otherwise) before a program's session starts, and a stop line stands above the exercise shown on the first handed-over workout after the questions (`today-training-moments.scss`). This row changes neither.
+- From phase A:
+  - CX08b1's `KeptOnThisPhone` (`core/auth/kept-on-this-phone.ts`: `read(accountId, name)` and `keep(accountId, name, value)`, the account from `AuthStore.user()?.id`) keeps what the phone keeps about a person. It keeps it under the account, in local storage while the browser holds the mark (a trainee's kept sign-in) and else in session storage, which belongs to one tab. It is wiped at sign-out, at Sign out everywhere, when the account closes and when a session is found ended, and another account's things go at another account's sign-in.
+  - CX05b1's Back closes an open menu over the player: `closeTopOnBack` finds any open `app-menu` in the player's own template (`viewChildren(UiMenu)`) and calls `UiMenu.dismiss()`.
+  - CX05a's limit (`PlayerDeadline`, 8 s) ends a ✓'s wait with "may not be saved", and that ✓ starts no rest.
+  - CX45a's Enter logs a set as ✓ does (`logSetByEnter`). The player comes back on the exercise last shown (`WorkoutMemory`), unless its address names an exercise or one holds typed numbers: those come first.
+
+**Builds.**
+
+1. A rest after each set of one's own. In `logSet` a set of one's own with no guide rest takes the exercise's length (item 2) in place of 0; a guided set keeps CX11b2's rest (item 6). The rest is prepared inside the tap, started once the save has succeeded, and owned as CX11b2 owns a guided set's rest: the workout's id as `sessionId`, its name, the exercise's performance id. Every rest of a workout of one's own, a guided set's included, also carries `own: true` (item 5). A length of none starts nothing. A program's set keeps its prescribed `restSeconds`.
+2. The length, kept on this phone. Per exercise (the id it is logged on, `actualExerciseId`, an exercise of one's own included): 1:30 until chosen, the builder's default for a lift that is not a main lift (TRN-005).
+   - A root service in the player's lazy files keeps the choices through CX08b1's helper (`KeptOnThisPhone.read` and `keep`) under the name `rest-lengths`: one small map of exercise id to seconds, 0 for none, at most 200 exercises, the one chosen longest ago dropped first.
+   - An exercise never chosen is not stored, and a kept value that is not one of the chip's lengths counts as not chosen.
+   - It reads the choices once, holds them in memory, and forgets them with the space and session (`TenantAsyncScope`). Storage that refuses leaves 1:30, and a choice then holds in memory while the app is open. Nothing goes to the server.
+3. The chip. In a running workout of one's own, the exercise's tools start with the kit's chip menu (`app-menu`, `variant="chip"`, `size="touch"`):
+   - Its label is "Rest 1:30" (the time as the card writes it), or "No rest timer".
+   - Its items are "No timer", "0:30", "1:00", "1:30", "2:00", "3:00", "4:00" and "5:00", the current one marked (`current`).
+   - A choice keeps that length for the exercise from its next set. A rest already counting keeps its time, with "+15 s" and Skip as now.
+   - No chip on a program's workout, a finished one or one read-only.
+4. The rest follows the exercise shown. The effect that tells `RestClock.showing()` runs for every workout of one's own, not only one with a `source` (CX11b2), so the plate opens the player on the exercise last shown, as for a program. CX45a's place kept does not do this: the exercise the plate's link names comes before it.
+5. The plate's countdown, and its name. `RestOwner` and `PlateRest` gain `own`.
+   - A workout of one's own still named "Workout" (the server's name until a routine or a finish names it; "Your workout" on screen since CX03b2) reads "Continue your workout, resting", as `continueName` reads it. A named one reads "Continue workout: {name}, resting", as now.
+   - The plate keeps its own check on the stored name: `shell/` imports nothing under `features/`.
+   - The comments that say "a program's session" add "or a workout of one's own, by its id".
+   - Nothing else in the dock or the plate changes: the look, the ring, the tick, the hidden line and the link already serve any rest.
+6. A coach's workout (CX11a2's `source`, CX11b2's guide) is a workout of one's own. A guided set keeps CX11b2's rest. A set beyond the guide, or a guide with no rest, takes the exercise's kept length. A chip choice there holds from the next set, over the guide, for the rest of that workout, and is kept for the exercise as any choice is; the next coach's workout rests on its guide again. Where the guide gives an exercise a rest, its chip reads that rest until a choice is made there. No second clock.
+
+**Small details.**
+
+- A refused or timed-out save starts no rest (CX05a). Enter starts one as ✓ does (CX45a). A set logged while a rest counts starts a new one, as now. Removing a set or an exercise leaves it counting; Finish and Discard stop it, as now.
+- The card and its words do not change. A coach's client's player and a Max trainee's program read as today.
+- No new rim word, so the plate's fit check does not change.
+- A Back closes the chip's list as it closes the player's other menus. CX05b1's `closeTopOnBack` finds any open `app-menu` in the player's template (`viewChildren(UiMenu)`), so the chip needs nothing more. On a phone on its side (CX45a) the chip sits with the tools in the work's column (`.exercise-work`).
+- The lengths go with CX08b1's wipes: sign-out, Sign out everywhere, the account closing and an ended session, and another account's sign-in. With no mark (a sign-in not kept on this phone) they sit in session storage and last in that tab alone. Another phone starts at 1:30.
+- A locked phone still hears nothing at the end (the UI plan's R7.3 line).
+- The plate's look off Today for a workout of one's own begun ("Today: {name}, in progress", `plateOf`) is not this row's. CX03b2's left-for-later line in section 3 recommended it for CX45a, which was built without it (0c8a35d changes neither `shell/today-plate.ts` nor `core/client-day`). So it still reads "Today: Workout, in progress", and that line still waits for the owner.
+- Phase A is built (to 45fd8d7). CX05b was split into CX05b1 (Back over the player) and CX05b2 (typed numbers wait), and CX08b into CX08b1 (the helper and the phone rule) and CX08b2 (the bar at `/`). This spec names what each one built.
+- Styles: the chip is the kit's; any rule of its own goes in `today-training-own.scss`; `today-training.scss` (at the 8 kB line) takes nothing. Each stylesheet and the first download (about 482.64 of 520 kB) are measured before and after: the player's, the plate's and the day store's files are lazy.
+- The live pass, on a fresh demo in a throwaway database of the chat's own (never 5134, 4200, `tbgym` or `tbgym_demo`):
+  - A trainee signed up as `e2e/live/train-sign-up.e2e.ts` does starts a workout of their own, adds two exercises and logs a set: the card counts from 1:30.
+  - × to Today: the plate counts down, named "Continue your workout, resting", and a tap opens the player on that exercise.
+  - The chip set to 2:00: the next set rests 2:00. "No timer": none.
+  - A routine's workout rests the same (routines on, as `e2e/live/routines.e2e.ts` sets them).
+  - As a coach's client (Maya), a program's set keeps its prescribed rest and shows no chip.
+  - Checked at 390 px, at 360 px with 200% text and dark (the player is always dark), and by keyboard.
+
+**Split, if the session runs short.** First items 1, 4 and 5, every set of one's own with no guide rest resting 1:30 (a guided set keeps CX11b2's rest); then items 2, 3 and 6 (the kept lengths, the chip, the chip over a guide).
+
+**Rules and docs.**
+
+- TRN-033: on screen a rest runs after each logged set of a workout of one's own: a coach's workout's guided set on its guide (CX11b2), any other at a length kept on this phone per exercise (1:30 until chosen, or none). The plate counts it down. Nothing is stored on a set or sent to the server, and the database checks stay.
+- TRN-036, one line: a routine's workout rests as any workout of one's own; nothing is kept on the routine.
+- CLI-019's phone rule (CX08b1) names what is kept: first run's "Not now" and, since CX15, the self-check's date. The rest lengths join them. ARCHITECTURE.md §6's phone-rule bullet names nothing kept, so it does not change.
+- UI plan §5 M0, "The rest on the plate": the sentence that ends its first paragraph ("A workout of one's own has no rest, so the plate never counts for it.", with the exception CX11b2 noted for a coach's workout's guided sets) becomes "A workout of one's own rests too: a coach's workout's guided set on its guide (CX11b2), any other set at a length kept on the phone per exercise (trainee fix plan CX12). Its plate reads 'Continue your workout, resting' until it has a name." §5 M2: the chip among the exercise's tools.
+- No ADR: nothing about money, tiers or stored data changes.
+
+**Tests.** No server change and no new write, so no backend test runs.
+
+- Vitest, `today-training.own.spec.ts`:
+  - ✓ on a set of one's own starts a rest of 90 s owned by the workout's id, its name, the exercise and `own: true`, with the sound prepared inside the tap;
+  - a kept 120 for that exercise starts 120; none starts nothing;
+  - the chip lists the eight choices with the current one marked; choosing 2:00 keeps it under the account through the helper, and the next ✓ rests 120; a rest counting keeps its time;
+  - a refused save starts no rest; Enter starts one as ✓ does;
+  - the rest follows the exercise shown (`showing` for one's own);
+  - a coach's workout (from `src/testing/own-workout-fixtures.ts`): a guided set rests on its guide, with `own: true`; a set beyond the guide, and a guided exercise with no rest, rest the kept length; the chip reads the guide's rest where the guide gives one; a chip choice there rests from the next set over the guide, in that workout alone; one clock throughout;
+  - "stops a rest still running, with no word (UI plan R7.3)" (today a program's rest started by hand, stopped at Discard) gains a rest of the workout's own, from a ✓, stopped at Finish and at Discard;
+  - storage that throws: 1:30, and a choice held while the app is open;
+  - the existing cases that log a set of one's own under fake timers now leave a rest running: each stops it or reads it.
+- `today-training.interaction.spec.ts`: a program's set keeps its prescribed rest and shows no chip; a coach's client is unchanged.
+- `today-training.back.spec.ts` (CX05b1's Back cases): a Back with the chip's list open closes it alone, nothing chosen, and the player stays.
+- A new spec for the lengths' service: 1:30 until chosen; kept per exercise and per account; at most 200, the oldest choice dropped; a value not on the chip ignored; another account's never read; gone with the helper's wipes.
+- `rest-clock.spec.ts`: "tells the day’s store the end time, the total, the workout and the exercise, through "Rest is over"" gains `own`. `client-day.store.spec.ts`: `own` kept and forgotten as before.
+- `today-plate.spec.ts`: a rest of one's own named "Workout" reads "Continue your workout, resting"; a routine's name reads "Continue workout: Push day, resting"; a program's is unchanged. `client-tabs.spec.ts`, "the plate during a rest": a workout of one's own counts down, and its link names the workout's id and the exercise.
+- Playwright, mocked:
+  - `workout-progress.e2e.ts`, a workout of one's own: ✓ brings the card from 1:30; Skip; the chip to 2:00 and the next set's 2:00; "No timer", none; axe with the menu open; at 390 px and at 360 px with 200% text. Its own-workout step "No rest is prescribed, so none starts" (no `timer` after a set of one's own) changes on purpose.
+  - `client-dock.e2e.ts`, "the plate during a rest": a workout of one's own counts down on Training, is named "Continue your workout, resting", and a tap opens the player on its exercise.
+- The live specs that log a set of one's own (`live/records-by-strength.e2e.ts`, `live/routines.e2e.ts`) now meet the card at the screen's foot. Each skips it where a later tap needs the room, and both run once against the live pass's stack.
+
+### CX13a · The first run, the server
+
+**Fixes** the server's half of the coachless review's B17, L8, L9, L10 and L11: the first run's answers are kept as codes a program can be picked on, its end is kept on the trainee's profile and not on one phone, and the named coach reads the answers. The coachless plan's default 2 (the free starter runs as coach's workouts, CX11a1 to CX11b2), R12 (a trainee off Max has no set-up to finish: the answers are the profile) and R25 (closing erases the answers). Built after CX11a3 and CX19a. Its reads carry no {Coach}'s card, which is CX19c's (Q2 (a)). Coaches' spaces do not change: a database check keeps the answers on a self-directed profile alone, and every new route answers 404 outside the house.
+
+**Today.**
+
+- `Modules/Clients/ClientProfile.cs` keeps no coded answer and no day. T4b's card (`features/dashboard/today-first-run.ts`) writes the words of the option tapped into `Goals` and `TrainingBackground`: free text of up to 4,000 characters that My profile and the staff's intake read. One answer moves the profile from `NotStarted` to `InProgress` (`UpdateIntake`) and closes the card for good. "Not now" is kept on the phone under the account (after CX08b1, by `core/auth/kept-on-this-phone.ts`: in local storage while the phone holds the mark of a kept sign-in, in the tab's session storage otherwise), so a second phone shows the card again, and so does a new tab when the sign-in was not kept (B17).
+- `GET /api/client-profile/me` (`ClientSelfProfile`, built by `ToSelfProfileAsync` in `Application/ClientProfileApplicationService.cs`) says `selfDirected`, `coachedByTheHouse`, `healthStepOpen` and `houseTier`, from one tier read made for a self-directed trainee alone. Nothing says a first run is due. `CoachClientDetails` gives the intake to whoever may coach the client and nulls it for anyone else (`MayCoach`, `WithoutPrivateSide`, CLI-013). Since T15a it also says `trainee` and `houseTier`, the business side, to whoever may manage the client.
+- Closing an account empties every personal field of each record (`ClientProfile.Anonymise`, CLI-027). `CK_ClientProfiles_Anonymised` (`AnonymisedClientProfileSql` in `Persistence/GymDbContext.AccountClosure.cs`) lists them. `clients.freeze_released_client()` (migration `AccountClosure`) lets an ended record take that one update, while a listed set of its columns stays as it was, `OnboardingCompletedAtUtc` among them.
+- Start (`Application/TrainingApplicationService.HousePrograms.cs`) locks the trainee's profile row (`FOR UPDATE`) and finds a replay by the key kept on the row it wrote (`AssignmentCommandId`). Messaging binds a key to its payload with a SHA-256 of the normalized command (`PayloadFingerprint`, `MessagingCommandRecord` in `Modules/Messaging/Message.cs`).
+- After CX19a: `StarterMatch` 1.0 is a pure, versioned rule in Training, which Infrastructure composes; no route calls it. It takes the answers as plain values in Training's codes (`StarterExperience`, `StarterPlace`, days a week) and the offered listings' facts (level, place, start here, order, days a week). It answers a listing, or none, with three fits: `levelFit` (`Matched`, `Below`), `placeFit` (`Matched`, `NotOffered`, `NotAsked`) and `daysFit` (`Fewer`, `Same`, `More`, `NotGiven`), and with `homeOffered` (a start-here program at home is offered). A listing's `StartsHere` marks one offered program a place, a gym's and a home's. After CX19c, {Coach}'s card is house settings with a static photo.
+- After CX11a1 to CX11a3: `StartsHere` is also the starter, which a self-directed trainee follows free as coach's workouts. Following writes the followed starter (`StarterFollow`, a Training row with its start day) through CX11a1's follow (`POST /api/training/me/starter`: a start day from today to six days ahead, its key read first under the trainee's row lock), which refuses in its own words (`starter_not_offered`, `starter_followed`, `house_program_changed`). CX11a3 keeps a follow's paused weeks and moved days, and reads its sessions in order, each with its `dayOffset`. No field holds a person's days, so nothing places a starter's sessions on them.
+- `GET /api/platform-admin/house` (`Application/HouseAdminService.cs`; `HouseSignUpView` in `Modules/Tenancy/HouseContracts.cs`) counts the week's places, the waiting sign-ups, the exercises in use and the documents to accept (`DocumentsToAccept`, since T4a).
+
+**Builds.**
+
+1. The answers on the profile (ADR 0004). A Clients migration adds these to `clients."ClientProfiles"`, each nullable but the mark (false by default):
+   - `TrainingExperience`: `NeverOrNotForYears`, `UnderAYear`, `OneToThreeYears`, `MoreThanThreeYears`;
+   - `TrainingPlace`: `Gym`, `HomeWithDumbbells`, `HomeWithNothing`;
+   - `TrainingDays`: the weekdays chosen, two to seven of them (stored as the chat sees fit, for example as seven bits);
+   - `DaysPerWeek`: 2 to 7. The first run and a change of days write the number of days chosen; CX14d's logger may write it alone while no days are kept;
+   - `DaysPerWeekNotSure`: a mark set when a trainee with no days kept answers "Not sure yet" (CX14d's logger). It is true only while no days are kept and `DaysPerWeek` is empty;
+   - `TrainingGoal`: `LoseFat`, `BuildMuscle`, `GetStronger`, `FeelFitter`;
+   - `FirstRunEndedAtUtc`: when the first run ended, set once and never moved;
+   - `RunCommandId` and `RunFingerprint`: the key of the last run of the questions that was kept (the first run, or a run again from Your answers, CX13c), and the SHA-256 of its normalized payload, as Messaging's `PayloadFingerprint` is. The key is unique in the tenant;
+   - `HomeProgramAskedAtUtc`: the first tap on "I want one".
+
+   The enums are the Clients module's, stored by name. They are named apart from CX19a's (`HouseProgramLevel`, `HouseProgramPlace`, and StarterMatch's `StarterExperience` and `StarterPlace`), for example `TraineeExperience`, `TraineePlace`, `TraineeGoal`, since two schemas of one name clash in the generated client.
+
+   Database checks:
+   - each list of names;
+   - the days are two to seven weekdays;
+   - `DaysPerWeek` is from 2 to 7, and equals the days' count whenever days are kept;
+   - `DaysPerWeekNotSure` only while no days are kept and `DaysPerWeek` is empty;
+   - every new column is empty (the mark false) unless the profile `IsSelfDirected`;
+   - `CK_ClientProfiles_Anonymised` is widened, so an anonymised record holds no answer, no mark, no fingerprint and no home ask.
+
+   `clients.freeze_released_client()` adds `FirstRunEndedAtUtc` and `RunCommandId` to the columns the anonymising update keeps.
+
+   `ClientProfile` gains the methods that set them. Each runs after `EnsureNotReleased` and is refused on a profile that is not self-directed. Each change appends a `ClientProfileChange` naming the fields, never their values. `Anonymise` empties the answers, the mark, the fingerprint and the home ask. It keeps the end and the key (a random id naming nobody), facts of use as `OnboardingCompletedAtUtc` is. Nothing here moves `OnboardingStatus`: a trainee off Max is never asked to finish setting up.
+
+2. The reads.
+   - `ClientSelfProfile` gains `answers` (the five, and the days-a-week mark; null for anyone but a self-directed trainee) and `firstRunDue`. Due means all of these:
+     - a self-directed trainee whom Max does not coach;
+     - on whom a tier grants (the read the profile already makes);
+     - whose first run has not ended;
+     - while the house offers a start-here program (CX19a's `StartsHere`, as the trainee's view sends it);
+     - no program block of theirs runs or is to come;
+     - they follow no unfinished starter (CX11a1's follow, not finished by CX11a3's read);
+     - they have finished no workout (removed ones aside).
+
+     The last four are one tagged query, made only for such a trainee; anyone else costs nothing more. So someone who already trains never meets the first run unasked, and no row is backfilled.
+   - `CoachClientDetails` gains the same `answers`, on the private side: null when `MayCoach` is false, and null for anyone but a self-directed trainee.
+
+3. A change and the home ask. These serve a current trainee of the house whom Max does not coach (`ClientProfiles.CurrentFor(userId)`; anyone else 404), with antiforgery and `RoutineWrite`:
+   - `PUT /api/client-profile/me/answers` `{ experience, place, days, daysPerWeek, daysPerWeekNotSure, goal, version }` sends the answers as they now stand, under the profile's version (409 `concurrency_conflict`, as the intake answers).
+     - A kept answer is changed, never emptied. A null sent for an answer already kept is refused with a 400, never read as emptying it.
+     - The days a week come as one of three: days (two or more, which write their count and clear the mark), a count (`daysPerWeek`, 2 to 7) or the mark (`daysPerWeekNotSure`). A count or the mark is taken only from a trainee with no days kept (CX14d's logger), and a count and the mark replace each other. A count or the mark sent while days are kept answers 400, and so do two of the three sent together. The three are one answer, so the point above reads them together: the two left null beside the one sent are not refused, and none of the three sent while one is kept answers 400.
+     - A place is taken only while it is asked (item 4) or already kept.
+     - It answers the self profile.
+     - It never touches a followed starter or a block: what CX11a1 and CX11a3 keep stays, and how the week reads new days is CX14a's.
+   - `POST /api/client-profile/me/home-program` keeps the first tap and answers 204; a second changes nothing. It is the one route for "I want one", the shelf's included (the coachless plan's 3.5).
+
+4. The first run's read, `GET /api/client-profile/me/first-run`, for the same callers. It answers:
+   - `due`; `mayRun` (as due, but the first run may have ended and workouts may be finished, so someone who chose the logbook can run it later); `ended`; `following`, the starter they follow (id and name) or null;
+   - `askPlace`: StarterMatch's `homeOffered` (an offered start-here program at home, CX19a);
+   - the house's today and the first day of its week;
+   - `startsOn`: the day a starter followed now would start on, by item 5's rule from the kept days, or null with no days kept. The shelf's "Start on {day}" reads it (CX13c);
+   - the free starter at the place asked (StarterMatch's start-here pick; a gym's when no place is given): id, name, sessions a week;
+   - `matches`: StarterMatch's pick for each experience, and for each place while it is asked. Each comes with:
+     - the listing's id and name;
+     - whether it starts here (a free starter);
+     - whether its weights are worked out from best lifts (it reads maxes);
+     - its sessions a week.
+
+     Where the rule cannot pick on these alone, the free starter at that place stands in;
+   - `rule` and `version` (StarterMatch's), the profile's `version`, and the answers kept.
+
+5. The reveal's read, `POST /api/client-profile/me/first-run/preview` `{ experience, place?, days, goal, listingId?, startsOn? }`, which writes nothing, with antiforgery and `RoutineWrite`, so the answers stay out of addresses and access logs.
+   - For the whole answers: StarterMatch's pick with its fits (`levelFit`, `placeFit`, `daysFit`), the rule and its version. When the pick needs Pro, the free starter at the place asked beside it.
+   - For the pick, or for `listingId`: the start day, whether "Start today instead" applies, and week 1's sessions in order, each with its letter (A, B…) and its date (item 6). `listingId` may name only the pick or the free starter beside it.
+   - The start day is the first chosen day after today, or today when today is chosen. `startsOn` may ask for today and nothing else.
+   - Refused with 400 on the body's field, in plain words: an answer missing, a place sent while it is not asked, fewer than two days, a value outside the codes, a `listingId` or `startsOn` not on offer.
+
+6. Where a starter's sessions land: `StarterWeek` 1.0, a pure rule in Training (`Modules/Training/StarterWeek.cs`), named and versioned, with fixed reference tests. It takes plain values: the start day, the house week's first weekday (the space's `WeekStartsOn`), the chosen weekdays, and week 1's sessions in order, each with its `dayOffset` (CX11a3's read). It gives each session's date:
+   - session A falls on the start day;
+   - the others go in order on chosen days on or after the start day within the start day's house week, taking the placement whose smallest gap is largest. The gap from the week's last session to the next house week's first chosen day counts too, and the earliest wins a tie. So two sessions fall on days in a row only when the chosen days leave no other way:
+     - Monday, Tuesday and Friday from a Monday give A on Monday and B on Friday;
+     - Thursday and Saturday, started today on a Wednesday, give A on Wednesday and B on Saturday;
+   - a chosen day left over carries no session;
+   - sessions left over go first on the next house week's chosen days, in order;
+   - with no chosen days kept, each session falls on its own weekday as the program writes it (its `dayOffset` from the house week's first day, CX11a3's read), from the start day's house week on, with Day A on the start day.
+
+   The first run always keeps two or more days; the last case serves a trainee who follows from the shelf with none kept (CX11b1's "Start today"). Infrastructure feeds it from Clients' days and CX11a3's sessions, and CX14a raises it to `StarterWeek` 2.0. {Coach}'s check of the bar's drawing (the coachless plan's 3.3) covers it.
+
+7. Ending a run, `POST /api/client-profile/me/first-run` `{ answers?, starterListingId?, startsOn?, version, idempotencyKey }` (antiforgery, `RoutineWrite`). It runs in one transaction under the profile's row lock, as Start takes it:
+   - The key first:
+     - a key equal to `RunCommandId` whose payload has the same fingerprint answers as the first time and writes nothing;
+     - the same key with another payload (answers, listing, day or way) answers 409 `idempotency_conflict` and writes nothing;
+     - a new key under a stale `version` answers 409 `concurrency_conflict`, as the intake does, so a late retry of an earlier run never undoes a later one.
+   - The answers follow item 3's rules.
+   - With the answers and a starter, it saves the answers, follows the starter through CX11a1's follow on the start day, and ends the first run.
+     - The listing must be StarterMatch's free pick for these answers, or the free starter it offers beside a paid pick. Otherwise 409 `first_run_not_offered`, "That program isn't on offer for your answers. Read your week again."
+     - The day must be the one the preview offers, or today. Otherwise 409 `first_run_start_day`, "That day isn't on offer any more. Read your week again."
+     - CX11a1's refusals stand in its words, and then nothing is kept: no answer, no end.
+     - If CX11a1's follow opens its own transaction, its core moves into a method both callers share.
+   - With the answers alone, it saves them and ends the first run, following nothing ("I'd rather log my own workouts", or a Pro reader whose pick needs Pro).
+   - With neither, it ends the first run ("Just log my workouts"). After an end it changes nothing.
+   - A starter asked for while one is followed, or while a block runs or is to come, answers 409 `first_run_closed`, "You already follow a program. You can change your answers on Me."
+   - The end is set once, by the first run kept, and never moved. A run again from Your answers (while `mayRun`) saves its answers and follows its starter as the first did.
+   - Each run kept stores its key and fingerprint. It answers the self profile.
+
+8. The House page: `HouseSignUpView` gains `homeProgramAsks`, the current trainees (not released) who tapped "I want one". It is one count, in `HouseAdminService`.
+
+9. `Application/FirstRunService.cs`, behind `IFirstRunService`, a Clients contract. It is mapped in `Modules/Clients/ClientEndpoints.cs` with the self routes, as CX23a maps its read (`GET /api/coach-month/first-weeks` there, behind the Clients contract `ITraineeFirstWeeksService`, composed by `Application/TraineeCohortReader.cs`). It composes Clients' answers with Training's `StarterMatch`, `StarterWeek` and CX11a1's follow; the modules still reference only the SharedKernel. StarterMatch's candidates are CX19a's (its item 5), read through Training's listing read (the offered listings and their latest published versions): every offered program trainees can see (its template not archived, a version published) that has both a level and a place and is not a run's later block, each with its level, place, start here (as the trainee's view sends it), order, name, id and days a week (week 1's distinct day offsets). It maps Clients' codes to StarterMatch's by name (`TraineeExperience` to `StarterExperience`, `TraineePlace` to `StarterPlace`), with a test that each has its counterpart (CX19a's small detail).
+
+**Small details.**
+
+- Days are the house's weekdays, and every date is a house day (`DateOnly`) from the house's today.
+- No answer reaches a log line, a notice or analytics: the new code logs ids and counts.
+- The answers are the person's own. No staff route writes them, so ADR 0004's staff correction does not reach them (the lead's call). The named coach reads them.
+- A trainee who leaves and signs up again gets a new profile and meets the first run again (CLI-024). The ended record keeps its answers, read-only (ADR 0027), until closing empties them.
+- A blocked trainee reads `due` and `mayRun` false, and a starter asked for gets CX11a1's refusal.
+- Max stays off (default 20). A Max trainee is never due, and answers kept from Free stay readable.
+- The goal is kept though StarterMatch may not read it: the reveal's lines read it (CX13c), and Pro's numbers will (CX39a).
+- No web file changes. `npm run api:generate` is CX13b's, as T4a left it to T4b.
+
+**Split, if the session runs short.** First, item 1, item 2's `answers`, items 3 and 8 and the service (item 9) that maps them, with their tests and closing's. Then `firstRunDue` and items 4 to 7.
+
+**Rules and docs.**
+
+- CLI-032, a new rule (CX23a takes CLI-030 and CX15 CLI-031). It says when the first run is due; the five answers, the days-a-week mark and their codes; who reads and who changes them; the end, the run's key and fingerprint; the home ask; the routes and the one transaction.
+- CLI-004: a trainee off Max is never asked to finish setting up.
+- CLI-006: the answers.
+- CLI-013: the answers are the private side.
+- CLI-026: a trainee's profile is their answers.
+- CLI-027: closing empties the answers, the mark, the fingerprint and the home ask.
+- TRN-039, a new rule, for `StarterWeek` 1.0 (CX19a takes TRN-037 and CX11a1 TRN-038; CX14a raises it to 2.0).
+- ADR 0004 gains a "Since CX13a" paragraph: a house trainee's coded answers are the person's alone, named by field in the history and emptied at closing. ADR 0041 gains one line.
+- ARCHITECTURE.md: the service and what it composes.
+- Section 3 lists for the owner the words the plan did not give (the three refusals) and the placing rule.
+
+**Tests.**
+
+Domain, run whole:
+- a new `CX13TraineeAnswersDomainTests`:
+  - the methods on a self-directed profile only, never on an ended one;
+  - two to seven distinct days;
+  - `DaysPerWeek` equal to the days chosen;
+  - the not-sure mark only with no days and no count kept, and days or a count clearing it;
+  - a kept answer never emptied;
+  - the history names fields only;
+  - `Anonymise` empties the answers, the mark, the fingerprint and the home ask and keeps the end and the key;
+- a new `CX13StarterWeekDomainTests`:
+  - Thursday and Saturday from a Wednesday (Thursday, Saturday);
+  - started today on an unchosen Wednesday with Thursday and Saturday (Wednesday, Saturday);
+  - Monday, Tuesday and Friday from a Monday (Monday, Friday, never Tuesday);
+  - every day for two sessions (Monday, Thursday);
+  - three sessions on Monday, Wednesday and Friday;
+  - fewer chosen days than sessions (the rest first on the next house week's chosen days);
+  - a start in the next house week;
+  - a house week starting on Saturday;
+  - no days kept: a program written for Monday and Thursday (`dayOffset` 0 and 3) started on a Tuesday gives Tuesday and Thursday, and started on a Friday gives Friday and the next Thursday.
+
+Integration: a new `CX13FirstRunTests` on PostgreSQL inside `scripts/TestPostgres.ps1`, on a house with a start-here program at a gym and a paid program.
+- Who is due:
+  - a new Free trainee is due and reads the first run (`askPlace` false, then true once a home start-here program is offered; `matches`; `startsOn` null with no days kept, then the next chosen day, or today when today is chosen);
+  - not due once ended, after a finished workout, with a block running, with a starter followed, on Max, blocked, or with no start-here program offered;
+  - never for a coach's client or a client the house invited.
+- The preview:
+  - a POST that writes nothing; without its antiforgery token, 400;
+  - the start day in its forms (today chosen, tomorrow, next week, today asked);
+  - the letters and dates, the fits and the version;
+  - a paid pick with the starter beside it;
+  - each refusal.
+- Ending:
+  - an end with a starter writes the answers, the end, the key, CX11a1's follow and one history row naming fields, in one transaction;
+  - a CX11a1 refusal leaves none of them;
+  - an end with the answers alone, and an end with nothing.
+- The key:
+  - a replay answers as the first time and writes nothing;
+  - other answers, listing or day under the same key answer 409 `idempotency_conflict`, with nothing written;
+  - two ends at once under two keys on one version: one is kept and the other answers 409 `concurrency_conflict`;
+  - the same key twice at once: one run kept;
+  - a run again from Your answers, under a new key on the current version, is kept with the end unmoved;
+  - the first run's key sent again after that answers 409 `concurrency_conflict`.
+- A listing and a day not on offer are refused.
+- A change:
+  - a stale version answers 409;
+  - one day answers 400, and so does a name outside the codes;
+  - a null sent for an answer already kept answers 400, and the answer stays;
+  - with days kept, a change sending the days and no count or mark is kept, and one sending none of the three answers 400;
+  - a count alone, and the mark alone, are kept for a trainee with no days kept; either while days are kept, a count outside 2 to 7, or two of days, a count and the mark sent together answer 400; days sent replace a count or the mark;
+  - a followed starter stays untouched;
+  - the home ask is kept once.
+- Who may call:
+  - 401 signed out on every route;
+  - 403 for a member of a coach's space naming the house in `X-Tenant-Id`;
+  - 403 for the house's Owner and Coach on the self routes;
+  - 404 on every route for a coach's client in their own space;
+  - 404 on Max;
+  - 403 at the workspace's door for a trainee who left (their membership ended, ADR 0027), and due again on the new profile once they sign up again.
+- The staff's read: the named coach reads the answers; an Owner who does not coach them, and another workspace, read none.
+- The self read's queries: unchanged for a coach's client and for a trainee whose first run ended; one more (tagged) for a trainee off Max whose first run has not ended; the house's tiers still read once (the tier pins of `N9c5MaxCoachedTests` and CX02a2's `CX02a2HouseContactAndMoneyAskTests`).
+- The database refuses, by crafted SQL:
+  - a name outside a list;
+  - one day;
+  - a `DaysPerWeek` unlike the days kept;
+  - the mark with days or a count kept;
+  - an answer on a coach's client's profile;
+  - an answer on an anonymised record.
+- No answer appears in a log line.
+
+Also:
+- The codes' map: each `TraineeExperience` and `TraineePlace` has its `StarterExperience` and `StarterPlace` counterpart by name.
+- `N9eAccountClosureTests`: closing empties the answers, the mark, the fingerprint and the home ask, and keeps the end and the key.
+- `N9a1HouseTests`: `homeProgramAsks` counts current trainees, not one who left, and the platform admin alone reads it.
+- Run too, since the reads gained fields: `T3TraineeVoiceTests`, `T4aFirstRunServerTests`, `N9c5HealthStepTests`, `N9c5MaxCoachedTests`, `T15TraineesShownTests`, CX02a2's `CX02a2HouseContactAndMoneyAskTests` (it counts the own profile's tier reads) and CX45b1's `CX45bProfileSlipsTests` (its intake routes answer the self profile and the staff's details). Run CX11a1's `CX11StarterFollowTests` too, since its follow is called.
+- Architecture tests, whole.
+
+### CX13b · The first run's parts and Your answers, on screen
+
+**Fixes** the coachless review's L9, L10 and L11 on Me and My profile. A trainee finds and changes their answers on Me with no height to type first, no set-up form waits for them, and nothing is asked that nothing uses. The coachless plan's R12, a default: a trainee off Max has no set-up, and their answers are their profile. Built on CX13a. Coaches' spaces do not change. Me, My profile, its Edit sheets and the staff's intake change for a trainee of TB Gym's own space alone; a coach's client and a Max trainee read them as before.
+
+**Today.**
+
+- Me (`features/account/client-account.html`, after CX03b2): the Account group's rows are Membership; "My profile" / "Your goals and contact info" ("Your goals, health details and contact info" while the Health step is open); Notifications; and Password and security. Under Preferences sits CX01's Weights: "Not chosen yet · asked at your first weighted set" for a trainee off Max (`asksAtFirstSet`, the voice `trainee`), "Not chosen yet" for anyone else, and once a unit is chosen Me's own line, "Body weight and lifting weights start in this unit. You can switch inside a workout."
+- `/profile` (`features/profile/client-profile.*`):
+  - While `onboardingStatus` is not `Completed`, it shows "Set up your profile" and `IntakeSteps` (`features/intake/intake-steps.*`) under CX45b1's lede. A trainee gets four steps: About you (with a height required), Your goal, Your day and food, and Where you start (with a starting weight).
+  - Once Completed, it shows "My profile", the lede "Your details and answers. Change your answers with Edit." (a trainee's, since CX45b1) and `IntakeProfile`'s cards, each with an Edit sheet (`intake-profile.*`, `intake-edit.ts`).
+  - `IntakeEdit` holds a person's own sheets to the date of birth, the height and a goal, each on its step (`required` is `onboardingStatus === 'Completed' || subject.kind === 'self'`, read by `stepErrors` in `intake.models.ts`), so fixing a typo in a name waits for a height (L9). Since CX45b1 a new or changed phone needs 7 to 15 digits in every sheet, whatever `required` says.
+  - The route's title is "My profile | TB Gym". Membership's page sets its own, "Membership | TB Gym", through `Title` for a self-directed reader (`features/account/client-plan.ts`, CX02b2).
+- The staff's intake (`features/clients/client-intake.ts`) has the lede "The answers {name} gave when setting up. Correct any of them with Edit." and the set-up status for every client. Since T15b it shows no "Setting up is not finished" card for a trainee off Max (`setupOptional`, fed by `ClientWorkspaceContext.onTheirOwn()`: T15a's `trainee` with a `houseTier` that is not Max; `trainee()` alone takes in Max too).
+- The House page (`features/platform-admin/platform-house.html`) has three tiles under "Sign-up this week".
+- `/train` (CX06a) draws a bare barbell inline: an `aria-hidden` SVG, the shaft in ink, a sleeve at each end, the collars open, no plates.
+- Since CX13a the server sends:
+  - the profile's `answers` (a days-a-week count, kept alone or with the days, and its "Not sure yet" mark among them) and `firstRunDue`, and the staff's `answers`;
+  - the first run's routes: its read (with `askPlace`, `mayRun`, `following` and `startsOn`), the preview (a POST that writes nothing), the change and the home ask;
+  - `homeProgramAsks`.
+
+  The web client is not regenerated.
+
+**Builds.**
+
+1. Run `npm run api:generate`. `src/testing/intake-fixtures.ts` and `e2e/support.ts` answer `firstRunDue: false` and no answers by default, so no other spec meets the first run.
+
+2. The bar, `ui/week-bar.ts`: a kit component with its own file and styles, drawn by the coachless plan's rule (its 3.3; checked with {Coach}, section 3). It is shown in the UI lab (`dev/ui-lab`), as the kit's parts are. It is an inline SVG, `aria-hidden`, scaled by its `viewBox`, grown from CX06a's barbell: the shaft in ink, a sleeve at each end, the collars open. It takes the seven days in the house's week order, the days chosen, the session letter of a day that has one, and the number of planned sessions.
+   - Each planned session is a pair of outlined plates, one on each sleeve. A plate stands for a session and nothing else.
+   - The days are chalk letters along the shaft: each day's first letter, in Plex Sans, in the muted ink. A chosen day's letter is circled in chalk, and a session's letter (A, B…) is chalked under its day.
+   - When pickable, the letters are buttons named "Monday"… with `aria-pressed`. They are 44 px where seven fit side by side and at least 40 px on a 320 px phone, in a row that wraps at 200% text. The arrows move between them and Space picks, with one tab stop.
+   - A new pair arrives with `Motion.pop`; with reduced motion it is simply there.
+   - Tokens only, light and dark. Nothing reads `window` or `dataset`, so a build-time render can draw it (CX13d).
+   - CX14b extends it in place (today's underline, done and moved pairs, a logger's pairs, the collars shut) and never moves it. `/train` keeps CX06a's own drawing until CX13d.
+
+3. The answers' words and parts, in `features/answers/`, lazy:
+   - `answers.models.ts` holds:
+     - each code's words: "Never, or not for years", "Under a year", "One to three years", "More than three years"; "A gym", "At home, with dumbbells", "At home, with nothing"; "Lose fat", "Build muscle", "Get stronger", "Feel fitter";
+     - each answer's line on Your answers;
+     - the days chosen in the house's week order ("Thu, Sat"; all seven read "Every day"); a count kept alone, "{n} days a week"; the mark, "Not sure yet";
+     - the requests;
+   - `answer-question.ts`: one question. Its answers are large rows, each a button with the current one marked (`aria-pressed`), or the days on the bar (item 2, pickable). The first run (CX13c) uses it too;
+   - `answers-api.ts`: CX13a's routes, outside `ApiClient`. Before every write (the change, the home ask, the preview and the end) it awaits the app's antiforgery refresh (`CsrfService.refresh()`, `core/security/csrf.service.ts`), since the first run's writes come straight after the password page's sign-in.
+
+4. Your answers, for a trainee off Max (the voice `trainee`):
+   - Me's row "My profile" becomes "Your answers" / "What you told TB Gym, and your details", to `/profile`. A Max trainee and a coach's client keep "My profile".
+   - `/profile` reads "Your answers". The tab reads "Your answers | TB Gym", set by the page, since the route's title is My profile's. Then comes "What you told TB Gym, and what each answer is used for.", then one row an answer, each with its words, its use and "Change":
+     - "You've trained" · "Used to pick your program";
+     - "Where you train" · "Used to pick your program's moves", only while the place is asked or kept;
+     - "Your days" · "Used for your week": the days chosen, or "{n} days a week" when only a count is kept, or "Not sure yet" when the mark is set, each with Change;
+     - "You want" ("To lose fat", "To build muscle", "To get stronger", "To feel fitter") · "Used to explain your program";
+     - "Your gym's plates" · "kg" or "lb" with Me's own line, "Body weight and lifting weights start in this unit. You can switch inside a workout.", or "Not chosen yet" with "Asked at your first weighted set";
+     - an answer not given reads "Not answered yet".
+   - "Change" (named "Change your days" and so on) opens a sheet with the question (item 3), "Save" and "Not now".
+     - Save sends the answers as they stand (the days, or the count or the mark while no days are kept), with the profile's version.
+     - A conflict reads the profile again and saves once more on the new version (T4b's way).
+     - A refusal stays in the sheet.
+     - The days save with two or more. For a count or the mark, Change opens the days on the bar, and two or more days picked replace either.
+     - The plates' sheet holds CX01's two drawn plates (`UnitPlates`, `features/training/unit-plates.ts`, drawn today in the player dialog's dark tokens, so the sheet gives them its own) and saves through `AccountWeightUnit`.
+     - A sheet holding only a tap closes without asking.
+   - After a change, while a starter is followed (`following`), the preview is read with the new answers. When it picks another program: "Your program keeps running. {name} is on Programs for after it."
+   - Under the answers comes About you as `IntakeProfile` draws it, with its Edit sheet: name, email (read only, ADR 0004), phone and date of birth.
+     - Height shows, and its box is in the sheet, only when one is kept or the profile is Completed.
+     - Your goal and Your day and food show only when they hold an answer, each with Edit.
+     - The Health card stays as today.
+
+     So nothing kept is hidden from its owner, and nothing unused is asked.
+   - A trainee off Max is held only to what the server holds them to: their names and the date of birth kept. `required` becomes "Completed, or the person's own sheet unless they are a trainee off Max". A Completed profile keeps its height and goal required (CLI-004, SEC-3). Since `required` gates the date of birth with the height and a goal, a trainee off Max's date of birth gets a check of its own: kept, never emptied, as the server refuses an empty one (T1a). CX45b1's phone rule stands for everyone.
+   - No set-up steps for a trainee off Max, whatever their status: "Set up your profile", its steps and "You're all set" go for them. A Max trainee and a coach's client keep them.
+
+5. The staff's intake. For a trainee off Max, and for a Max trainee whose answers are kept, one read-only card, "Their answers":
+   - "Trained" · "Under a year";
+   - "Trains" · "At a gym", only when kept;
+   - "Days" · "Thu, Sat" ("3 days a week" or "Not sure yet" when only a count or the mark is kept);
+   - "Wants" · "To lose fat";
+   - "Not answered yet" for a missing one;
+   - then "Only {first name} changes these."
+
+   For a trainee off Max, the header's set-up status goes, and the lede reads "The details and answers {name} gave TB Gym. Correct any of them with Edit." The card shows what the server sends, so only to whoever may coach them. A coach's client's page is as before.
+
+6. The House page: a fourth tile, "Asked for a home program", with "Trainees who tapped I want one".
+
+**Small details.**
+
+- The lines on Your answers say what the first run uses each answer for. They are true once CX13c ships, the next row.
+- One filled action a view: a sheet's Save. The page itself has none.
+- Days' short names come from the locale, in the house's week order. Names keep `dir="auto"`.
+- Nothing is kept on the phone, and no answer reaches analytics or a log line.
+- "Answer the questions" on Your answers comes with the first run (CX13c).
+- The trainee's parts are lazy (the profile's route and `features/answers/`), and the bar's styles are its own. Every touched stylesheet stays under 8 kB, and the first download is measured before and after.
+- CX45b1's starting unit kept (a person's own finish of setting up adopts its weight's unit, `AccountWeightUnit.adopt` in `client-profile.ts`) no longer reaches a trainee off Max, who has no set-up: their unit comes from the first weighted set (CX01), Me or Your answers.
+- CX45b1's section 3 line on the name Today greets the person by stays the owner's call, and this row leaves it as built: a name fixed on About you shows on Your answers and the staff's screens, while Today and Me keep the account's name.
+
+**Rules and docs.**
+
+- UI plan §5 M8: Me's row; `/profile` is Your answers for a trainee off Max; its sheets hold them to the server's rule.
+- UI plan §5 C3: Their answers.
+- UI plan §4's kit list: `WeekBar`, the week's barbell. It is named so because §5 M0 calls the dock "the client's bar".
+- UI plan §6: the answers' words and "Your answers".
+- CLI-026, one line.
+- CLI-017, one line: a trainee off Max has no set-up, so CX45b1's starting unit kept does not reach them.
+- The plan's appendix A: the profile's rows.
+- Section 3 lists the words the coachless plan did not give.
+
+**Tests.**
+
+Vitest:
+- a new `ui/week-bar.spec.ts`:
+  - the letters in the house's order (a week starting on Saturday too), their names and `aria-pressed`;
+  - a session's letter under its day, a pair a session, the collars open;
+  - the drawing hidden from screen readers;
+  - the arrows and Space;
+  - nothing read from `window` on the server platform;
+  - reduced motion;
+- `ui-lab.spec.ts`: the bar in the lab, bare and pickable;
+- new `features/answers/answers.models.spec.ts`, `answer-question.spec.ts` and `your-answers.spec.ts`:
+  - every code's words and line;
+  - "Thu, Sat" in the house's order, and "Every day";
+  - "{n} days a week" for a count alone and "Not sure yet" for the mark, each with Change, and two or more days picked replacing either;
+  - the rows and "Not answered yet";
+  - the place row only while asked or kept;
+  - a change sends the answers as they stand with the version, a conflict reads again and saves once, and a refusal stays in the sheet;
+  - two days at least;
+  - the plates through `AccountWeightUnit`;
+  - "Your program keeps running…";
+- a new `features/answers/answers-api.spec.ts`: each call's address and body (the preview a POST); `CsrfService.refresh()` awaited before every write, the order pinned;
+- `client-profile.spec.ts`:
+  - a trainee off Max reads Your answers and About you, never the steps, whether not started, in progress or Completed;
+  - a name fixed with no height;
+  - a Completed trainee's height and goal still required;
+  - empty cards left out, kept ones with Edit;
+  - the title;
+  - a Max trainee and a coach's client exactly as before;
+- `intake.models.spec.ts`: the `required` rule, and a trainee off Max's date of birth kept by its own check;
+- `client-account.spec.ts`: the row for a trainee off Max; "My profile" for Max and for a coach's client;
+- `client-intake.spec.ts`: Their answers for a trainee off Max and for a Max trainee with answers, "Days" with a count alone and with the mark; no status and the new lede for a trainee off Max; a coach's client unchanged;
+- `platform-house.spec.ts`: the tile.
+
+Playwright, mocked:
+- `me.e2e.ts`: the row.
+- `intake.e2e.ts`:
+  - its Free trainee cases (the four steps, their dark and 200% run, the finished profile, no Health card) change on purpose to Your answers: a change of days on the bar, and a name fixed with no height. Each runs at 390 px, 360 px with 200% text and dark, by keyboard and with axe;
+  - its "when Max ends under the Health step" turns to Your answers once the profile reads off Max;
+  - the Max trainee's five steps and the coach's cards stay;
+  - the coach reads a trainee's Their answers at 390 and 1440 px.
+- `platform-house.e2e.ts`: the tile.
+
+A live pass on a fresh demo in a throwaway database of its own:
+- a trainee it signs up (the house given an exercise first, T4a) answers each question on Your answers and fixes their name;
+- a coach's client's My profile is unchanged;
+- the house's Coach reads Their answers;
+- the tile reads 0.
+
+Stills for the row's own check: 390 px, 360 px at 200% text and dark for the trainee; 390 and 1440 px for the staff's intake.
+
+### CX13c · The first run, on screen
+
+**Fixes** the coachless review's L6, L8, B17 and the first screen of its L9. After the password, a newcomer meets one question with two plain ways, then a few taps that each change what is drawn, and ends on their own week. The first run follows the account, not the phone, and no single answer closes it. On Programs, the start-here card starts on the person's first chosen day, and "No home program yet. I want one" is counted (the coachless plan's 3.5).
+
+Decisions: Q2 (a) of 3 December 2026 ({Coach}'s card on the reveal, once its settings are filled), Q3's names, and two of the coachless plan's defaults: default 11 (kg or lb is asked at the first weighted set, never here) and default 20 (no way in to Max while it is off).
+
+Built on CX13a and CX13b, after CX11b1, CX15, CX16b2 and CX19c. Coaches' spaces do not change: a coach's client never meets the first run, and T4b's card stays for a Max trainee alone.
+
+**Today.**
+
+- Every way in opens Today (`/`):
+  - the password page after a trainee's sign-up (`features/auth/confirm-email.ts`, `confirmed()`, replacing itself);
+  - a signed-in join (`features/train/train-sign-up.ts`, `openTheHouse`);
+  - the waiting line's admission (D13), whose email says "A place opened and your account is ready. Sign in to start training.";
+  - `/train`'s "Open Today";
+  - sign-in, from `/train` too (CX08b1 sends it to Today), and the homepage's "Welcome back." bar, whose "Open Today →" opens sign-in (CX08b2);
+  - the installed app, which starts at `/auth/sign-in` (`manifest.webmanifest`), where `signedOutGuard` sends someone signed in to Today;
+  - every later visit, on any phone.
+- Today (`features/dashboard/client-today.ts`, `firstRun`) draws T4b's `TodayFirstRun` above the day's card for every trainee of the house, Max included. It shows while `onboardingStatus` is `NotStarted` and Not now was not kept on this phone (after CX08b1, by `core/auth/kept-on-this-phone.ts`; in the tab's session storage alone while the sign-in is not kept).
+  - Its words: "Three quick questions", "You can change these later from Me.", "Your gym's plates: kg or lb", "What are you training for?", "How long have you trained?", Save and Not now.
+  - Its core waits for the profile within 1.5 s (`coreDrawn`, `ui/drawn-together.ts`).
+- `core/theme/redesigned-route.ts`: `FULL_SCREEN` (no dock, no page margin) marks `training/today` alone. That path is listed in `FULL_SCREEN_PATHS`, so a reload draws no dock first; `startsFullScreen` compares the path alone, without the query. `redesigned-route.spec.ts` keeps the list equal to the routes that carry the mark, walking the app's routes and Training's.
+- Since CX05b1 the router resolves a cancelled navigation as `computed` (`withRouterConfig` in `app.config.ts`): a Back a page refuses moves the browser forward again, so the entries before it stay, and `core/routing/refused-back.ts` keeps the page's place.
+- Since CX13a and CX13b:
+  - `firstRunDue`;
+  - the first run's read (with `askPlace` and `startsOn`), its preview and its end (`features/answers/answers-api.ts`);
+  - the bar (`ui/week-bar.ts`);
+  - the questions (`features/answers/answer-question.ts`) and their words;
+  - Your answers on Me.
+- Since CX11b1, a starter session's page before it starts (`/training/house-sessions/:sessionId`, `features/training/house-session.*`, on CX11a3's session read) lists its moves with their demos and guide text. Since CX15, the health self-check is asked before every press that starts a session TB Gym hands over or one of its programs, whenever this phone keeps no self-check date from the last year: here, before "Start {session}". CX15's over-45 line, in the Start question of a program worked out from maxes, reads T4b's words (`trainingBackground`) through a pure function with fixed tests.
+- Since CX11b1, the shelf's start-here card (`features/training/house-programs.*`) shows, on Free and Pro while not followed, "Free" and the filled "Start today" (named "Start {program} today"), which follows from the house's today through `features/training/starter-api.ts`.
+- Since CX16b2, the shelf (`/training/house-programs`, the dock's Programs place for Free and Pro since CX16b1) has a fact line ("{n} weeks · {d} days a week") and a price line ("With Pro · USD 10 for 5 weeks · paying opens soon"), pure functions in `features/training/house-programs.models.ts` (`factsLine`, `priceLine`). The price comes from the house's plans, read through `HousePlansApi` (`features/account/house-plans-api.ts`) beside the programs.
+- Since CX19a to CX19c: a listing's minutes, level and place; the shelf's fact line, widened to "{n} weeks · {d} days a week · about {m} minutes · {level}", each part only when known, then " · at home" for a home program (CX19b); the shelf's "*Start here.*" cards, a gym's first (CX19b); and {Coach}'s card (`HouseCoachCard`, read through `HouseCoachStore`, with `byCoach`), drawn only once its settings are filled (CX19c).
+
+**Builds.**
+
+1. The address. `/start` is a lazy route in `features/first-run/`, marked `FULL_SCREEN` and `REDESIGNED`. It sits behind `authGuard`, `clientGuard` and a guard in its own route file. That guard lets in a trainee off Max (the voice, through `ClientSelfStore.read()`) and sends anyone else to Today.
+   - Its title is "Your first week | TB Gym".
+   - `FULL_SCREEN_PATHS` gains `start`. Each screen's step stays in the query (`?step=`), since a reload is drawn full screen only on a listed path.
+   - The page reads the first run. While `mayRun` is false it opens Today, replacing itself.
+
+2. The ways in. Once the profile says `firstRunDue`, Today replaces its own entry with `/start` and draws nothing of the day: it already waits for the profile. So every way in above reaches the first run with no change to those pages.
+   - A profile slower than the patience draws Today, then hands off.
+   - A hand-off that finds the first run no longer due (ended on another phone meanwhile) opens Today, and so does "Go to Today" (item 8). After either, Today hands off no more for the rest of the visit, kept in memory only.
+
+3. The first screen, while the first run has not ended: "How do you want to *start?*" and two large rows:
+   - "Follow a program" / "Four questions, then {Coach}'s program for you. Free." It reads "Three questions" while the place is not asked, and "…then TB Gym's program for you. Free." while the card's settings are empty;
+   - "Just log my workouts" / "No questions. Straight to the logbook." This ends the first run with nothing kept and opens Today.
+
+   There is no third way while Max is off, and no "Not now": the two ways are the way out. Run again from Your answers (item 9), the first run opens on its first question.
+
+4. The questions, one a screen. Each has "← Back" and "1 of 4" (Plex 14), the heading with its one serif word, the bar (pickable for the days), the line under it, then the answers as large rows at the thumb (CX13b's parts).
+   - A tap on an answer picks it and moves on: a button, never a radio that moves by itself.
+   - Back keeps every answer.
+   - Focus goes to each heading, and the line is a polite live region.
+
+   The four questions:
+   - "How long have you *trained?*": Never, or not for years · Under a year · One to three years · More than three years. From then on, the program's name is chalked under the bar, with "That points to **{name}**: you pick each weight by feel." or "That points to **{name}**: weights worked out from your best lifts." (the first run's `matches`).
+   - "Where will you *train?*", only while it is asked: A gym · At home, with dumbbells · At home, with nothing. Day A's moves for that place then stand under the bar in one quiet line (from the programs read).
+   - "Which days *suit you?*" / "Tap two or more. You can move them any week.": the bar's letters as buttons.
+     - A picked day is circled, and a pair of outlined plates slides on for each session the program holds a week, up to the days picked.
+     - The line:
+       - one day: "{name} is {n} days a week. Can you find a second day?";
+       - two or more days, but fewer than its sessions: "{name} is {n} days a week. Can you find another day?";
+       - as many days as sessions: "Thursday and Saturday. Two is enough to start; you can move them any week." (with three sessions, "Monday, Wednesday and Friday. You can move them any week.");
+       - more days: "{name} has {n} sessions a week. Your other days can be workouts of your own."
+     - "Next" comes at the thumb once two are picked, whatever the sessions; CX13a's `StarterWeek` places any left over.
+     - A and B are chalked only on the reveal, from the server's dates.
+   - "What do you want *most?*": Lose fat · Build muscle · Get stronger · Feel fitter. Its tap opens the reveal.
+
+   It is about six taps from the first screen to the reveal.
+
+5. The reveal, from the preview read, at once (no "calculating" screen):
+   - "← Change an answer" goes back to the first question, every answer kept. Then the bar, with A and B chalked under their days, the pairs outlined and the collars open.
+   - "Your *week.*", then the start line: "Starts today, Wed 2 Dec", "Starts tomorrow, Thu 3 Dec" or "Starts Sat 5 Dec" (days as `houseDay` writes them, `core/i18n/house-dates.ts`). While the start is not today: "Start today instead", which reads the preview again with today and then offers "Start on Thu 3 Dec instead".
+   - The green card (the brand gradient), top to bottom:
+     - {Coach}'s card at its top as CX19c draws it (`HouseCoachCard`), only once its settings are filled;
+     - "**{name}** · by {Coach}" (`byCoach`; "· by TB Gym's coach" without the card);
+     - the fact line, "3 weeks · 2 days a week · about 35 minutes · for people new to the gym", as the shelf's card writes it (CX19b): each part only when the listing holds it, then " · at home" for a home program;
+     - "Why this one: {reason}", from the preview's fits: one sentence for each experience answer with each `levelFit`, plus a days clause for each `daysFit`, each true for every answer that gives it. The coachless plan's example is "you're new to training and you have two days."; its page review found "you've trained for years" untrue for one year. Every sentence is listed for the owner (section 3);
+     - then "{Coach} wrote it for exactly that start." ("TB Gym's coach wrote it for exactly that start." without the card);
+     - then the goal's line: Lose fat, "For losing fat, food matters as much as training."; Build muscle, "Then every muscle twice a week, a little heavier each time."; Get stronger, "Then the same moves, a little heavier each week."; Feel fitter, none.
+   - "Day A · Thursday", open: its moves as CX11b1's page before a session reads and lists them (CX11a3's session read; "2 × 10"), each name opening its demo in a sheet, with its guide line. This reuses CX11b1's list, moved into a part of its own if it is not one already. "Day B · Saturday" is folded.
+   - While the place is not asked: "Written for a gym. No home program yet. **I want one**". The tap keeps the ask (CX13a), then reads "Thanks. TB Gym has noted it."
+   - The lime **Open my week** ends the first run with the answers, the starter and its start day. It is one request under one key for the page's life, with the profile's version from the first run's read. Then Today (item 7).
+   - "I'd rather log my own workouts" ends the first run with the answers, following nothing. Then Today.
+
+   No price for the free starter. No food line and no dinner plate: the plate guide is CX17c's, and under the food ladder it is Pro's. No labelled line: {Coach}'s standing lines are CX14b's.
+
+6. A pick that needs Pro (an experienced person, by CX19a's level):
+   - On Free: the paid program's card as above, with no start line and no Open my week. It shows the shelf's price line, read from the house-plans read as the shelf reads it (CX16b2's `priceLine`: "With Pro · USD 10 for 5 weeks · paying opens soon", or its "Get Pro" while asks are open), and Day A to read (names and sets, no demo). Then the lime "Start with {starter}, free", which turns the reveal to the free starter the preview offers beside it; that starter's own "Open my week" follows it.
+   - On Pro: the lime "See it on Programs" ends the first run with the answers and opens the shelf, where Start stays (TRN-034).
+   - The first run never starts a paid program.
+
+7. History. Each screen is a history entry, so a phone's Back steps back. Opened at a later step with no answers in memory, the page starts at the first screen. When the first run ends, the page goes back through its own entries and replaces the first with Today, so Back from Today leaves to what came before the first run, never to a question.
+
+8. Refusals and failures.
+   - A refused end keeps every answer and says the server's sentence under the button:
+     - CX11a1's follow refusals, in its words;
+     - `first_run_start_day` reads the preview again;
+     - `first_run_closed` offers "Open Today";
+     - `concurrency_conflict` reads the first run again and sends once more under the same key, as T4b's card does.
+   - A lost connection: "Your week couldn't be saved. Try again."
+   - A failed first read: the bar and grey rows, then "This couldn't load. Try again." with "Try again" and "Go to Today".
+
+9. Your answers (CX13b) gains, while `mayRun`: "Four questions, then {Coach}'s program for you. Free." (in item 3's forms) and the outlined "Answer the questions", to `/start` at its first question.
+
+10. T4b's card for Max alone. Today's `firstRun` shows it to a trainee Max coaches (`coachedByTheHouse`), as T4b built it, with its Not now kept on the phone. A trainee off Max never sees "Three quick questions", and a coach's client never did.
+
+11. The shelf (the coachless plan's 3.5), on Free and Pro, from the first run's read (CX13a), read beside the programs:
+   - A start-here card while no start-here program is followed: its "Start today" (CX11b1) reads "Start on {day}" ("Start on Thursday", named "Start {program} on Thursday") whenever days are kept and the read's `startsOn` is after today. It follows on that day through CX11b1's call, and the card then reads as CX11b1's followed card. With no days kept, or today chosen, it stays "Start today". "See the week" is CX20's, on a program's page.
+   - Under the Start here cards, only while at least one gym start-here program is offered (its card stands under Start here, CX19b) and none at home (`askPlace` false): "No home program yet. **I want one**". With no start-here program offered at all, it does not show. The tap keeps the ask through CX13a's route, as the reveal does, then reads "Thanks. TB Gym has noted it." A second tap changes nothing on the server.
+   - On Max, and with Training closed, nothing here changes. A failed first-run read leaves the card as CX11b1 draws it and shows no "I want one".
+
+12. CX15's over-45 function reads the profile's coded experience first (`answers.experience`: `NeverOrNotForYears` or `UnderAYear` in, `OneToThreeYears` and `MoreThanThreeYears` out), then, with no coded answer kept, T4b's words for trainees who answered before.
+
+**Small details.**
+
+- One filled action a view: the reveal's lime button. The first screen and the questions are rows.
+- Days are written in full in the sentences, and as letters on the bar.
+- At 320 px, and at 360 px with 200% text, the rows and letters wrap, the bar scales and nothing scrolls sideways.
+- Motion: the name chalked in, the moves rising (`Motion.rise`), the pairs popping on. None of it with reduced motion.
+- The first run follows the person's light or dark mode.
+- Nothing is kept on the phone, and no answer reaches analytics, a log line or a notice.
+- Every write here (the preview, the end, the home ask) goes through CX13b's `answers-api.ts`, which awaits the antiforgery refresh first: the first run's writes come straight after the password page's sign-in. The shelf's follow is sent as CX11b1 sends it, through `starter-api.ts` and only after `CsrfService.refresh()` has answered, awaited in `house-programs.ts`.
+- The first run asks no health question. CX15's self-check is asked before every press that starts a session TB Gym hands over or one of its programs, whenever this phone keeps no self-check date from the last year: Day A's "Start Day A" asks it, and "Open my week", a follow that starts no session, does not.
+- With no start-here program offered (none until the house's Coach marks one, CX10b), a trainee off Max meets neither the first run nor T4b's card: CX13a's due needs one.
+- A Max trainee's T4b card keeps its Not now on the phone: Max is off (default 20).
+- Should CX38a's "I'm fasting" switch exist first (its section 3 line moves it ahead if phase B runs late), the Lose fat line is not drawn while it is on (the coachless plan's 3.6, Ramadan). Otherwise CX38a puts the reveal's goal lines on its `goalWords` when it ships.
+- Until CX14b makes Today the week, Today after "Open my week" shows what it showed before, and the starter is on Programs (CX11b1).
+- The route, the page and its parts are lazy. `FULL_SCREEN_PATHS` and the route's entry add a few bytes to the first download, so it is measured before and after. Each stylesheet stays under 8 kB, `house-programs.scss` included.
+- The live pass runs on a fresh demo in a throwaway database of its own. The house is filled as `artifacts/demo-day/house-setup/setup.mjs` does, then Full Body Starter given CX19a's facts and Start here through the listing's PUT, and Strength Base 1 given its level and place (`UsedABarbell`, a gym), so the paid pick exists.
+  - A trainee signs up and, after the password, meets the first run: Follow a program; the questions (three with no home start-here program, and I want one); the reveal; Start today instead; Open my week; Today.
+  - A second trainee, on a fresh sign-up with no reload: Just log my workouts (the first write after the sign-in); then Your answers' Answer the questions, picking days that leave out today and ending with "I'd rather log my own workouts"; then Programs, where "Start on {day}" follows on the first chosen day and "I want one" says its thanks.
+  - A third, "More than three years": the paid pick and its price line, then the starter.
+  - Signed in again on a second browser: no first run.
+  - A coach's client and a Max trainee: none.
+  - All of it by keyboard too. Stills for the row's own check: 390 px, 360 px at 200% text, dark.
+- Once a start-here program is offered in a live database, every later live spec that signs up a trainee and opens Today meets `/start`. `e2e/live/support.ts` gains a helper that ends a due first run with nothing (CX13a's end, as "Just log my workouts" sends it), and `routines`, `own-workout-corrections` and `records-by-strength` call it after their sign-up.
+
+**Split, if the session runs short.** First, items 1 to 5 (the reveal for the free starter, without "Start today instead" and "I want one"), 7, 8 and 10, with their tests and live check. Then item 5's two edges and items 6, 9, 11 and 12.
+
+**Rules and docs.**
+
+- UI plan §5:
+  - a client screen after M1, "The first run (`/start`)", with the words above;
+  - M1: Today hands a due trainee to the first run before it draws; T4b's card is a Max trainee's;
+  - M0's "The places", after its Programs sentence (CX16b1's, the UI plan's only words on the shelf) and CX19b's "Start here." lines: the start-here card's "Start on {day}", and "No home program yet. I want one";
+  - §6: the first run's words;
+  - the comment on `FULL_SCREEN_PATHS`.
+- CLI-024, one line: after the password, Today opens the first run while it is due.
+- CLI-017: T4b's first-run card is a Max trainee's alone.
+- CLI-019's phone rule, a few words: the first run's "Not now" it names (CX08b1) is T4b's card's, a Max trainee's alone; `/start` keeps nothing on the phone.
+- CLI-032 (CX13a's) gains the screens' line, the shelf's included.
+- CLI-031 (CX15's), one line: the over-45 line reads the coded experience first, then T4b's words.
+- Section 3: these are superseded:
+  - the lead's call L21;
+  - the T4b line on who is asked the first run.
+
+**Tests.**
+
+Vitest:
+- a new `features/first-run/first-run.spec.ts`:
+  - the first screen in its four forms (four or three questions, with and without the card);
+  - "Just log my workouts" ending with nothing and opening Today;
+  - each question's rows, a tap moving on, Back keeping every answer;
+  - the experience line from `matches`;
+  - the place question only while asked, with Day A's moves;
+  - one, two and three days, two days for a three-session program, and Next at two;
+  - the goal opening the reveal;
+  - the start line in its three forms, "Start today instead" and back;
+  - the card only once its settings are filled, and the nameless words without it;
+  - the fact line as the shelf's card writes it (CX19b), with " · at home" for a home starter, and the goal's lines;
+  - Day A open and Day B folded;
+  - "I want one" and its thanks;
+  - "Open my week" sending one request under one key with the version, and opening Today;
+  - a refusal keeping the answers and saying it; a stale day read again; a conflict read again and sent once more under the same key; a lost connection;
+  - a paid pick on Free and on Pro;
+  - the step in the query; the walk back through history at the end;
+  - focus on each heading, and the live line;
+- a new `features/first-run/first-run.models.spec.ts`: the start line; "four" and "three"; a sentence for every experience and `levelFit` pair, and for every `daysFit`; the goal's lines; the days' lines;
+- a new spec beside the route file: a trainee off Max let in; Max, a coach's client and an unknown voice sent to Today;
+- `app.routes.spec.ts`: `/start`'s guards, title and data, and that it is matched before the not-found page, as CX23b pinned First weeks;
+- `client-today.spec.ts`:
+  - a due trainee handed to `/start` before the core draws; one not due stays;
+  - no hand-off again in a visit after "Go to Today" or a hand-off found no longer due;
+  - T4b's card for a Max trainee alone;
+  - a coach's client unchanged;
+- `today-first-run.spec.ts`: Max alone;
+- `redesigned-route.spec.ts`: `start` listed and its route marked (it walks the first run's route file as it walks Training's);
+- `your-answers.spec.ts`: "Answer the questions" while `mayRun`, none otherwise;
+- `house-programs.spec.ts` and `house-programs.models.spec.ts`: "Start on {day}" from `startsOn`, the follow sent on that day; "Start today" with no days kept or today chosen; "No home program yet. I want one" while a gym start-here program is offered and `askPlace` is false, its thanks, none once a home start-here program is offered, none with no start-here program offered at all, none on Max; a failed first-run read;
+- CX15's over-45 models spec (its rule's table, wherever CX15 put it): the coded cases, `NeverOrNotForYears` and `UnderAYear` in, `OneToThreeYears` and `MoreThanThreeYears` out, and the coded answer read before T4b's words.
+
+Playwright, mocked:
+- a new `e2e/first-run.e2e.ts`:
+  - the whole run at 390 px, 320 px, 360 px with 200% text, and dark;
+  - by keyboard (rows by Tab and Enter, days by the arrows and Space);
+  - axe on every screen;
+  - no dock, a reload included;
+  - a phone's Back steps back, and Back from Today after the end lands on no question;
+  - no sideways scroll;
+  - the paid pick, and "Just log my workouts";
+- `client-today.e2e.ts`: the hand-off, Max's card, a coach's client's baselines unchanged;
+- `house-programs.e2e.ts`: "Start on {day}" and "I want one" at 390 px, at 360 px with 200% text and dark; axe;
+- `e2e/support.ts`: not due by default, and the first run's read answered for the shelf.
+
+Live: `e2e/live/train-sign-up.e2e.ts` first makes sure the house offers a start-here program, as it makes sure of an exercise since T4a: when none starts here, it writes a small published program with weights picked by feel through the staff's API and gives it CX19a's facts and Start here through the listing's PUT. It then goes on after the password through the first run, "Open my week" and Today, signs in again on a second browser, and finds no first run. `routines`, `own-workout-corrections` and `records-by-strength` end a due first run through the new helper after their sign-up.
+
+### CX13d · `/train` in phase B's words
+
+**Fixes** the coachless review's L2 in part: `/train` now says what a newcomer gets, a week of training on their days, in phase B's words (the coachless plan's 3.1). Q2 (a) of 3 December 2026: CX19c's card stays first below the first screen. Built after CX13c and CX19c, so the words describe what exists. Web only. Coaches' pages do not change.
+
+**Today.**
+
+- After CX06a, `/train` is the fourth pre-rendered page, drawn at build time with no API (`features/train/train.*`). It holds, in order:
+  - its header ("TB. TB Gym", "Sign in");
+  - a bare barbell inline (an `aria-hidden` SVG);
+  - "Train with TB Gym. *Free.*";
+  - "Log every workout with last time's numbers in front of you. Free, and it stays free. Programs by TB Gym's coach come with Pro.";
+  - the lime pill "Create my free account", to `/train/sign-up`;
+  - "No card. No app store. It opens in your browser." and "Already training with us? **Sign in**";
+  - below them, since CX19c, {Coach}'s card (`HouseCoachCard`) once the status read sends it, then "Who sees what", the Lebanon line, the coaches' line and the clock.
+- Its head reads "Train with TB Gym, free" and "Log your workouts and follow TB Gym's programs.", with `/images/og-train.jpg` (the bar and "Train with TB Gym, free"). They are `TRAIN_TITLE` (the route's title too) and `TRAIN_PREVIEW` in `features/train/train-head.ts`, whose `imageAlt` names the picture's words.
+- Full and Closed put their sentence in the pill's place; someone signed in gets today's states. Since CX06a the words are pinned in many places:
+  - `train.spec.ts`;
+  - `scripts/check-prerender.mjs` itself, which holds the h1 and the preview's title (`TRAIN_TITLE`, `TRAIN_PREVIEW`), with `check-prerender.test.mjs`;
+  - `app.routes.spec.ts`, the route's title;
+  - `e2e/train.e2e.ts` and `e2e/built/home-prerender.e2e.ts`: the h1, the lead, the pill, the title, the tags and the drawing as `svg.train-bar`;
+  - `e2e/home.e2e.ts` and `e2e/auth.e2e.ts`: the h1 they reach from the homepage and from sign-in's note, and in `auth.e2e.ts` a failed read's h1 and "Create my free account";
+  - the live `e2e/live/train-sign-up.e2e.ts`: the h1 and the pill.
+
+  CX23b counts the page and its form for a visitor (`COUNTED_PAGES`, `core/website/website-analytics.ts`).
+- The anonymous status read (`GET /api/auth/register/trainee`, `TraineeSignUpStatusView` in `Modules/Tenancy/HouseContracts.cs`, `GetStatusAsync` in `Application/TraineeSignUpService.cs`) says sign-up's state and names no house while closed (ADR 0041). Since CX19c it carries {Coach}'s card (`coach`) while sign-up is Open or Full and the settings hold a name, and `/train` draws the card after the read answers, never in the pre-rendered HTML (CX19c's items 2 and 5).
+- Since CX13b the bar is `ui/week-bar.ts`, drawn with no browser API. Since CX13c the first run follows the password, but only while the house offers a start-here program (CX13a's due).
+
+**Builds.**
+
+1. The first screen (the coachless plan's 3.1, phase B), drawn at build time:
+   - the bar (`ui/week-bar.ts`), bare, its letters Monday first (a picture, `aria-hidden`);
+   - "Your first week, *in a minute.*", with "in a minute." in the serif accent;
+   - "Sign up, answer a few questions, and TB Gym's coach puts a week of training on the days you choose. Free, and it stays free.";
+   - the lime pill **Start free**, to `/train/sign-up`;
+   - "Only want a logbook? **Start without a plan**", to `/train/sign-up` as well;
+   - "No card. No app store. It opens in your browser." and "Already training with us? **Sign in**", as CX06a has them.
+
+   Full and Closed keep CX06a's sentences in the pill's place, and someone signed in keeps today's states. Below the first screen nothing moves: CX19c's card stays first, above "Who sees what".
+2. The head:
+   - the title and `og:title`: "Your first week of training, free · TB Gym";
+   - the description and `og:description`: "A few questions, and TB Gym's coach puts a week of training on your days. Free.";
+   - a new `/images/og-train.jpg`, made as CX06a made it, with the new title, near 80 kB and never over 300 kB. It keeps its address;
+   - `og:image:alt` (`TRAIN_PREVIEW.imageAlt`) names the new picture's words.
+
+**Small details.**
+
+- Nameless and count-free (the lead's call). The page is drawn with no API, so it cannot know the card or whether the first run asks where the person trains. CX19c's card comes below, and the first run says "four" or "three".
+- The lead promises a first week. That week exists only once the house offers a start-here program: CX13a's due needs one (CX19a's Start here). The owner marks the starter Start here before sign-up opens under these words (CX10b; section 3, the owner's own steps).
+- "Start without a plan" opens the same form. Nothing a visitor chooses travels before the email is proven (CLI-024), and after the password the first run offers "Just log my workouts" (the lead's call).
+- Hydration: nothing in the render reads `window`, browser storage or the API, and Domino has no `dataset`.
+- No price, Max or program name on the first screen (prices are CX24's, phase E).
+- The page stays light on a dark phone (CX06a). At 320 px, and at 360 px with 200% text, the bar scales and nothing scrolls sideways. Tab goes TB Gym, Sign in, the pill, the logbook link, Sign in.
+- `train.scss` stays under 8 kB. The first download is measured before and after (the page is lazy).
+- WhatsApp on `/train` is CX30's.
+
+**Rules and docs.**
+
+- CLI-024: `/train`'s phase B words.
+- The UI plan's §5 signed-out paragraph (N9a2's note): phase B's first screen, with CX19c's card still first below it.
+- `docs/LAUNCH-CHECKLIST.md` needs no new line: CX06a's line already makes `TRAIN_PREVIEW.image` absolute, and the new picture keeps its address.
+
+**Tests.**
+
+- Vitest, `train.spec.ts` (its pins change on purpose):
+  - the words and their order;
+  - both links to the form;
+  - Full and Closed unchanged;
+  - CX19c's card still first below the first screen once sent, none while Closed;
+  - nothing read at render.
+- Vitest, `app.routes.spec.ts`: the route's title (its pin changes on purpose).
+- Node: `scripts/check-prerender.mjs` takes the new h1 and title (`TRAIN_TITLE`, `TRAIN_PREVIEW`), and `check-prerender.test.mjs` its fixtures: the h1, the tags once each, no price.
+- Playwright (each pin of the old words, listed under Today, changes on purpose):
+  - `e2e/built/home-prerender.e2e.ts`: `/train`'s finished HTML, and its hydration with no shift;
+  - `e2e/train.e2e.ts`: 390 px, 320 px, 360 px with 200% text and a dark phone, by keyboard; CX19c's card still below the fold once sent;
+  - `e2e/home.e2e.ts`: the `/train` h1 it reaches from the homepage;
+  - `e2e/auth.e2e.ts`: the `/train` h1 it reaches from sign-in's note, and a failed read keeping the page with "Start free";
+  - `e2e/live/train-sign-up.e2e.ts`: from "Start free" to the first run.
+
+Stills for the row's own check: 390 px, 360 px at 200% text, dark.
+
+### CX14a · Today is the week, the server
+
+**Fixes** the server half of the coachless review's L35 (Today never reflects what happened: the day-one card after seven workouts, and "Rest day. Nothing left to do today." with two sessions missed), and the coachless code reader's E7 (`code-engagement.md`; not this plan's E7: no weekly target, no week done, and the week read's `trained` read by nobody). The owner's Q4 (a) of 2 December 2026, through the facts the plate reads. The coachless plan's default 9 (no Monday notice), its default 10 ("Pause this week" and a moved day, kept on the server as dates with no reason by CX11a3 and counted here) and its R11 ("1 of 2 this week" against the person's own target, which changes PRG-009 and ADR 0013). Built after CX11a3, CX13a and CX19a, on CX04's finish summary. Server only: CX14b to CX14e draw it. Coaches' spaces do not change: every new field is filled for a trainee of TB Gym's own space alone (Free, Pro and Max) and is null for anyone else, and a coach's client's reads ask the database nothing more.
+
+**Today.** The code after phase A, and what the phase B rows before this one say they build (section 1: a row builds on what is there, under the name it has).
+
+- `GET /api/training/me/today` (`GetTodayAsync` in `Application/TrainingApplicationService.Client.cs`) answers the program's sessions of the day (with a trainee's session of this week started early) and the unfinished workout of one's own (`ClientTrainingDayResult` in `Modules/Training/TrainingContracts.cs`). `GET /api/training/me/upcoming` (`GetUpcomingAsync` in `Application/TrainingApplicationService.Reads.cs`) answers the next session not started on a later day (`NextSession`), the unfinished workouts of earlier days and the block covering today. A session planned for Monday and never started is in neither, so Today reads "Rest day" while Training shows it missed (L35). Neither says that a workout of one's own was finished today: Today learns it from the week read, and the dock's store, which reads only these two, cannot (the plate's half of the coachless review's B21, CX14c).
+- `GET /api/training/me/week` (`GetMyWeekAsync`, also in `Application/TrainingApplicationService.Client.cs`) answers the house's week (`Tenants.WeekStartsOn`), seven days each with `scheduled` and `completed` (a program's sessions on their planned day), `ownCompleted` and `trained` (every workout finished on the day it was done, `WorkoutDay` v1, TRN-035); the web's `mapTrainingWeek` (`features/dashboard/today.models.ts`) drops `trained`. Nothing holds a weekly target or a week done, and PRG-009 (DOMAIN-RULES.md §8, the combined dashboard's) and ADR 0013 refuse an adherence figure against a target nobody set.
+- `WorkoutFinishSummaryView` (CX04 added `StartingLines`, commit 73ca781) names no next session; `BuildFinishSummaryAsync` (in `TrainingApplicationService.Client.cs`) builds it for a program's finish, one's own (`TrainingApplicationService.OwnWorkouts.cs`) and a past workout's read (`TrainingApplicationService.PastWorkouts.cs`).
+- Phase B before this row (the coachless plan's section 8):
+  - CX11a1 to CX11a3: a coach's workout is a workout of one's own started from a session of an offered start-here program (CX19a's `StartsHere`), with {Coach}'s sets and reps as guide text (CX11a2's `SessionGuide`) and nothing stored as prescribed; it names its session and its follow (`SourceTemplateSessionId`, `StarterFollowId`; TRN-038). The followed starter is a row of `training."StarterFollows"` with its version and `StartsOn`. CX11a3 reads it (`GET /api/training/me/starter`: each session's week, position, `dayOffset`, state and day done, the paused weeks and the moves) and keeps "Pause this week" and a moved session as dates with no reason (`StarterFollowPauses`, `StarterFollowMoves`), through `PUT` and `DELETE …/starter/{followId}/pauses/{weekOf}` and `…/starter/{followId}/moves/{sessionId}` under the follow's version. It places nothing: which day a session falls on is `StarterWeek`'s.
+  - CX13a: five coded answers in Clients (ADR 0004), among them the chosen weekdays (`TrainingDays`), `DaysPerWeek` and `DaysPerWeekNotSure` (a logger's count, or their "Not sure yet", kept alone while no days are). Its `StarterWeek` 1.0 (TRN-039), a pure rule in Training, places week 1 on the chosen days for the reveal ("Starts tomorrow, Thu 3 Dec" · "Start today instead", kept as the follow's start day).
+  - A trainee may follow the starter with no days chosen, through CX11b1's "Start today" on Programs: after "Just log my workouts", or without ever meeting the first run. CX13a's `StarterWeek` 1.0 then places each session on its own weekday as the program writes it (its `dayOffset` counted from the house week's first day, CX11a3's read), from the start day's house week on, Day A on the start day.
+  - CX19a: a listing's minutes (`MinutesPerSession`) among its facts.
+
+**Builds.**
+
+1. **The starter's week, `StarterWeek` 2.0, CX13a's rule raised.** CX13a's `StarterWeek` 1.0 (TRN-039) is a pure rule in Training, named and versioned like `StrengthRecords`, with fixed reference tests; it places week 1 for the reveal. This row raises it to 2.0 in the same rule, never a second one, so the reveal and Today name the same days. It takes plain values: the house's today and its week's first weekday; the start day (the follow's `StartsOn`: Day A falls on it, a chosen day or not, which is how CX13a keeps "Start today instead"); the chosen weekdays; the starter's sessions in order, each with its program week, its `dayOffset` and its letter (A, B, … by its place in that week); the paused weeks (each a house week's first day, CX11a3's); the moves (a session and its new day, CX11a3's); and, for each session, the house day a coach's workout started from it was finished (TRN-035). It answers:
+   - **The program week this house week holds:** the lowest program week with a session not finished when the house week began. One program week a house week (the lead's call L82): a session left from last week is placed again first, and nothing of the next program week joins it that week.
+   - **The sessions placed this week:** those of that program week not finished when the week began, in order, on this week's chosen days on or after the start day, spread as CX13a's rule spreads them, after the moves (a moved session stands on its new day in the house week that day falls in, its old day holds nothing, and a move whose week has passed with the session unfinished no longer counts). A chosen day left over is free; a session left over waits for next week; a paused week places nothing.
+   - **With no chosen days kept,** as CX13a's 1.0 already places them: each session falls on its own weekday as the program writes it, its `dayOffset` counted from the house week's first day (CX11a3's read), from the start day's house week on, with Day A on the start day. CX13a's `CX13StarterWeekDomainTests`, their no-days case among them, stay green.
+   - **Due:** the session placed today, else the earliest placed on an earlier day of this week and not finished ("still here"), which stays due until the week ends (L83).
+   - **Next:** the first session placed after today, this week or in a later week, each later week placed as if every session placed before it were finished, paused weeks skipped, at most eight weeks ahead.
+   - **Done today,** whether it finished its program week (the week done that day), the week's count (its program week's sessions and how many are finished, whenever they were), the sessions finished of all, and **finished** once every one is.
+
+   A session finished before its placed day counts as done and frees its day; finished twice, it counts once; two sessions never share a day. The views that carry its answers name the rule (`StarterWeek.Key` and `.Version`), as the records name `StrengthRecords`.
+2. **The move's day checks.** Pause and move are CX11a3's routes and tables. This row adds to CX11a3's move route (`PUT /api/training/me/starter/{followId}/moves/{sessionId}`) the checks that need the person's days: the day holds no other placed session (409 `starter_move_day`, "Pick a day in the next six days with no other session.") and the session is placed or still here this week (409 `starter_session_not_this_week`). Every other refusal is CX11a3's. Both run after CX11a3's own refusals and after its same-day answer: a move to the day the session is already moved to answers 200 with nothing written before they run (L84). A move into the next house week passes them (L83). They are composed in Infrastructure, where the chosen days meet `StarterWeek`.
+3. **The starter's day.** `ClientTrainingDayResult` gains `starter` (`ClientStarterDayView`) for a trainee of the house who follows the starter and whom no program block covers today (L85: a running program comes first); null for anyone else, and from the day after the last session is finished. It holds: the starter's name (its listing's), the follow's id and version (which CX11a3's writes name and send), this house week's first day (`weekOf`, which a pause names), the rule's key and version, the program week and the weeks, the sessions finished of all, the start day, `paused`, `newWeek` (today is the house week's first day and the week places a session after today), the listing's minutes (CX19a's `MinutesPerSession`; null when not typed), `due`, `doneToday`, `weekDoneToday`, `next`, and the day the first session ever was finished. A session (`ClientStarterSessionView`) carries its id, its letter, its name as CX11b1's page before a session names it ("Day A"), its day (placed, or done) and its number of exercises; `due` also carries its exercises in order, each with the library's name, its guide ("2 × 10", CX11a2's `SessionGuide`) and its last time (TRN-029's: the person's own last sets of it, in the unit they were logged in; null the first time), and, while it is still here, `moveTo`: the first day after today, within the next six days, outside a paused week, with no placed session, this week or the next (L83; null when there is none), the day "Move it to" names and CX14b's move sends.
+4. **The plate's facts.** `ClientTrainingDayResult` gains `week` (`ClientDayWeekView`) for every trainee of the house: `trainedToday` (workouts finished today, a program's and one's own, `WorkoutDay` v1), `trainedBeforeToday` (one finished on an earlier day of this house week) and `weekDoneOn` (item 6's day; null until the week is done). One grouped read of this week's finished workouts by day.
+5. **Upcoming.** For a starter follower, `NextSession` is the starter's next placed session, with a new optional `letter`. For a trainee of the house with a program, `ClientTrainingUpcomingView` gains `stillHere`: the earliest session of this house week planned before today and not started that TRN-020 v2's late start would accept (its program running, its plan still granting, TRN-034), with its id, name and planned day; null for a coach's client and when there is none.
+6. **The week's standing, for the bar.** `ClientTrainingWeekView` gains `standing` (`ClientWeekStandingView`; null outside the house's trainees): `kind` (`Starter`, `Program` or `Logger`), `target`, `done`, `doneOn`, `paused`, the program's name, week and weeks, and `pairs`, one per planned session in order (its letter, its day this week or null when it was done in an earlier week, `done`, `moved`). The starter: its program week's sessions. A program: this house week's sessions the trainee can see, lettered by their order in the week, `target` their count and `done` those finished. A logger (neither): `target` is their days a week (CX13a's `DaysPerWeek`; null with `DaysPerWeekNotSure` or none), `done` the days of this week with a finished workout (two on one day count once), and no pairs. `doneOn` is the house day the week's last needed workout was finished, once `done` reaches `target` (never with no target, and never in a week that places nothing).
+7. **The finish.** `WorkoutFinishSummaryView` gains, for a trainee of the house: `starterLetter` (the session a coach's workout was started from), `next` (the next session after this one: its date, name and letter for the starter; its date and name for a program; null for a logger and anyone else) and `cameBack` (the session was done on a later day than it was placed or planned for, or it was carried from an earlier house week). The finish routes (a program's and one's own) fill them; the past workout's read, which shares `BuildFinishSummaryAsync`, leaves them null, since a next session worked out later is not the finish's.
+
+**Small details.**
+
+- Composed in Infrastructure: CX11a3's read of the followed starter (its sessions, pauses and moves) and the finished coach's workouts from Training, the chosen days and days a week from Clients, the minutes from the listing. Training references no other module; the rule takes plain values.
+- Days are the house's (`DateOnly`, its zone and week start); a week is `[start, start + 7)`. Nothing reads the device's clock.
+- New chosen days on Me (CX13b) place this week again at once; a move keeps its date; a finished session stays done.
+- No field counts a miss, and "still here" names the earliest only (R11). Nothing is sent: no Monday notice (default 9), no notice on a pause or a move (NOT-035).
+- A day with a coach's workout and a workout of one's own: the session counts as its session, the other as one's own.
+- Query cost: the day read gains, for a starter follower, the followed starter, its sessions, and the last times of `due`'s exercises (TRN-029's read); for every trainee, the week's finished workouts by day; for a logger their target; for a program follower, this week's sessions and their finished workouts as the week read reads them, for `weekDoneOn` (the day read reads today's sessions only). Upcoming gains one read for `stillHere`, in the house only. Each is tagged and pinned; a coach's client's three reads ask nothing more.
+- The read-only allow list does not change: the move is a client's own write (CX11a3's), not staff's.
+- `npm run api:generate` is CX14b's, as CX16a left it to CX16b (CX16b2 ran it).
+- Logs carry counts only: no answer, day or name.
+
+**Split, if the session runs short.** Two rows of section 0, each committed on its own: CX14a1 builds items 1 to 3 with their tests and rules (the rule, the move's checks, the starter's day); CX14a2 builds items 4 to 7 with theirs.
+
+**Rules and docs.** TRN-039 (CX13a's) gains `StarterWeek` 2.0: one program week a house week, still here, the moves and paused weeks CX11a3 keeps, a follower with no chosen days, the week done. TRN-038 (CX11a1's, which holds CX11a3's pause and move): the move's two refusals this row adds, and a coach's workout finished counts as its starter session done, on the day it was done. TRN-035: `trainedToday` and `trainedBeforeToday` on the day read. TRN-020: Upcoming's `stillHere`. PRG-009 (DOMAIN-RULES.md §8, the combined dashboard's; §7's PRG-009 for body measurements does not change): one line, Today's week counts against the person's own target (the starter's placed sessions, a program's planned ones, or their days a week), never as a score, a percentage or a streak, and never counts a miss. ADR 0013, one line under Consequences: a target the person set makes "1 of 2 this week" honest. ARCHITECTURE.md: the day, upcoming and week reads, and the move's checks, composed in Infrastructure from Training and Clients.
+
+**Tests.** CX13a's `CX13StarterWeekDomainTests` stay green under 2.0, since week 1 places as before. A new `CX14aStarterWeekDomainTests` holds 2.0's reference cases: two chosen days and a start mid-week; a start on the week's last chosen day (one session placed, the other next week, a free day); "Start today instead" on a day not chosen; three chosen days and a two-session week; no chosen days (each session on its own weekday by `dayOffset`, Day A on the start day, and the next week's); a session missed on Monday due all week and placed first the next; a move this week (the old day free, the new day due); a move from the week's last day into the next week (placed there, nothing of the next program week beside it); a move whose week passed with the session unfinished (carried to the next first chosen day); chosen days changed after a move; a paused week (nothing placed, next the week after); a session done early freeing its day; one session done twice; the last session (finished, no next); next across a paused week and after a miss; a house week starting on Saturday; Beirut's March clock change on a chosen day. A new `CX14aStarterWeekTests` on PostgreSQL (inside `scripts/TestPostgres.ps1`, on a stepped clock in Beirut): the day read's `starter` on a chosen day, the day after, a missed day, a new week and a week paused through CX11a3's route, with `due`'s exercises, last times and `moveTo` (never a day of a paused week), the follow's id and version and `weekOf`; a follower with no chosen days placed by `dayOffset`; the move's two checks on CX11a3's route (a day holding another placed session 409 `starter_move_day`; a session neither placed nor still here this week 409 `starter_session_not_this_week`), each after CX11a3's own refusals; a move into the next house week kept and placed there by the day read; that move sent again answering 200 with nothing written; a returning trainee reading only their new profile's starter; `starter` null for a coach's client, a client the house invited and a trainee whose program block covers today. `R21ClientTodayTests`: `week` for Free, Pro and Max, null for a coach's client; `trainedToday` after a workout of one's own. `T8WorkoutDayServerTests` and `N9c3HouseProgramSessionTests`: `stillHere` for a Pro trainee's session missed this week, none once started, none for a closed block, none for a coach's client; `standing` for a starter, a program and a logger (a target, "not sure yet" and none). `N9c5MaxCoachedTests`: a Max trainee's `week` and `standing`. `CX04StartingLineTests`: `next`, `starterLetter` and `cameBack` on a coach's workout and a program's, none for a coach's client, none on the past workout's read. The pinned query counts: a coach's client's day read stays inside `Phase3TrainingWorkflowTests.TodayReadModelUsesBoundedDateFilteredQueries`'s 24 with the same count as before, and its upcoming and week reads count the same; a trainee's new reads are named by their tags. `TB.Gym.Architecture.Tests` pass unchanged.
+
+### CX14b · Today is the week, the bar and the day
+
+**Fixes** the coachless review's L35 on screen (the day-one card after seven workouts; "Rest day. Nothing left to do today." with two sessions missed), part of its L13 (Today names the program a trainee follows: "Week 1 of Full Body Starter"), the coachless code reader's E7 on screen (`code-engagement.md`; not this plan's E7: seven dashed rings that say nothing of a week) and its E5 in part (the plate starts nothing for a trainee), and the coachless plan's signature 4.1 ("The bar is your week") but for the dock's ring (CX14c). The owner's Q4 (a) of 2 December 2026: START on a training day, a tap opening the day and never starting it; the UI plan's call is changed first (item 1). The coachless plan's 3.8 voice ("Lines said to everyone are labelled lightly"), with the first name of Q2 (a) of 3 December 2026 once CX19c's card settings hold it (Q2 (a)'s list does not name Today: section 3). The coachless plan's defaults 9 and 10 and its R11, and its way back's "Open my week" (CX08b2 left "Open Today" for this row). Web only, on CX14a's reads. Coaches' spaces do not change: a coach's client and a client the house invited keep the week strip, their cards and their plate.
+
+**Today.** As the code will be after phase A and the phase B rows before this one.
+
+- Today's week (`features/dashboard/client-today.html`, the section "This week's training"; `today-week.scss`): seven day names over seven rings, dashed until filled by sessions done and workouts of one's own (`weekDayDone` and `weekDayShare` in `features/dashboard/today.models.ts`), under "This week" and a count ("No workouts yet", "1 workout done", "{n} of {m} sessions done"). It is drawn inside `@if (coreDrawn())`, which waits for the week, the day, the profile and a trainee's routines within `drawnTogether`'s 1.5 s patience (`ui/drawn-together.ts`). For a trainee with nothing planned it is seven empty rings.
+- Today's card comes from `trainingCard` (`core/client-day/client-day.models.ts`), which the dock's store also runs (`keptDayOf` in `core/client-day/client-day.store.ts`). A trainee with no program gets the start card ("Your workout", Start a workout, the routines, Browse exercises); a trainee with a program gets the program's cards, and a day with no session reads "Rest day" / "Nothing left to do today." / "Next: {date} · {name}" / "View training", with this week's missed sessions unsaid. A program's missed session not started is in none of the player's reads (`features/training/today-training.ts` lists today's sessions, the workouts begun and one's own); Training's "Do it now" asks once, starts it late and opens the player (TRN-020 v2, `features/training/training-program.ts`).
+- The plate (`shell/today-plate.ts`, `plateOf`): a session due reads START on Today and opens the player on its address (`/training/today?sessionId=…`; `PlateView.link` is `'/'` or `'/training/today'`); a kind the plate does not know draws the quiet plate. Call (4) of the UI plan's Follow-ups (its first item, the calls made for the owner, which stood at the gate R7.2g) says a trainee who trains on their own never sees START: nothing is planned for them. On Today the plate is the day's one button (§2 rule 5; §5 M0 "Rule 5 with the plate"). Today's reveal (W7, `features/dashboard/open-moment.ts`) grows the card into the page its own links open, and from the plate only where it leads under `/training/today` (`PLATE_TO_PLAYER`, part of `PLAYER_LINKS`). Since CX12 a set of a workout of one's own starts a rest too, which the plate counts down, its resting look first on every page but the player (`PlateRest` gains `own`).
+- After CX03b2 a trainee's header holds the bell and Me. After CX02b2 a trainee's plan line sits under the card and, on Pro with no program whose card is the start card (`proCandidate()` in `client-today.ts`), the Pro card above that line with its filled "Choose a program" (both in `today-plan-line.*`), Start a workout then outlined. After CX13b the bar is a kit component, `ui/week-bar.ts` with `ui/week-bar.spec.ts` (the coachless plan's 3.3: chalk day letters along the shaft, a pair of plates a session on the sleeves, outlined when planned, the collars open), which the first run's questions and the reveal draw. Since CX13c Today hands a due trainee to `/start` before its core draws; this row keeps that check first. A trainee off Max has no first-run card. After CX11b1 a starter session has its page before it starts, `/training/house-sessions/:sessionId`, and `features/training/starter-api.ts` holds the starter's calls, with pauses and moves left for this row. After CX14a the reads carry the starter's day (with the follow's id and version, `weekOf` and a still-here session's `moveTo`), `stillHere` and the week's `standing`.
+- CX08b2's way-back bar at `/` (nobody signed in, the kept-signed-in mark there; the homepage's lazy file `features/home/home-way-back.ts`, its words in `home-way-back.html`, tested by `home-way-back.spec.ts`, `e2e/home.e2e.ts` and `e2e/built/home-prerender.e2e.ts`) reads "Welcome back." with "Open Today →", which opens sign-in: "Open Today" stands until Today is the week, as the template's comment, CLI-019 and section 3's line "CX08b2 · "Open Today" until CX14." say.
+
+**Builds.**
+
+1. **The M0 edit first.** In `docs/UI-REDESIGN-PLAN.md`, call (4) of the Follow-ups' first item and §5 M0's "Its looks" table say, before any code: by the owner's Q4 (a), a trainee of TB Gym's own space reads START on a day their starter places a session, and on a day a starter session of theirs is still here; a tap on Today opens the session's page and never starts it ("Start Day A" inside it does, after CX15's check before the first session); a program's session still here leaves the rest day's look, since the player holds no missed session until Training's "Do it now" starts it; the quiet plate beside the start card stays for a trainee with nothing planned.
+2. **The card's kinds,** in `core/client-day/client-day.models.ts`, so the dock's store decides as Today does: `starter-due` (CX14a's `starter.due`, with the day it was placed when that is earlier: still here); `starter-done` (`doneToday`, with `weekDoneToday`, the program week and `next`); `starter-rest` (nothing due today: `next`, `newWeek`, `paused`, the start day and whether a session was ever finished); and `rest-day` gains `stillHere` (CX14a's upcoming `stillHere`), which changes its words (item 5), not its plate. The order of precedence stays the card's (a workout of one's own in progress, a coach's workout included, then an earlier session left open, then today's); the starter's kinds stand where a program's would. `keptDayOf` keeps each with its session's id and name, and `starter-rest` takes the day's done mark as a rest day does (`MARKED_DONE_KINDS` in `shell/today-plate.ts`). In `plateOf`, `starter-due` reads START on Today, opening the session's page, and TODAY elsewhere, as `scheduled` does; `starter-done` is the finished plate; `starter-rest` the quiet plate (CX14c gives it the day's letters, CX18 the dinner face). A starter session's page is CX11b1's `/training/house-sessions/{id}`: `PlateView.link` gains it and `PLATE_TO_PLAYER` takes it, so the reveal grows the card into it.
+   - The Pro card beside the starter (L89). `proCandidate()` (CX02b2) takes the starter's three kinds as it takes the start card, so a Pro trainee following the free starter is still shown "Choose a program". While the plate reads START on Today (`starter-due`), the card's "Choose a program" is outlined (`today-plan-line` takes it as an input), since the plate is then Today's one primary action (§2 rule 5); on the other days it stays filled, as CX02b2 built it.
+3. **The bar on Today.** Where the week read carries `standing` (a trainee of TB Gym's own space: Free, Pro and Max, the lead's call L86), the strip becomes the bar:
+   - It is CX13b's `ui/week-bar.ts`, extended in place (today's underline, done and moved pairs, a logger's pairs, the collars shut), never moved. On Today it sits in a `@defer (on immediate)` block whose placeholder is the week's waiting shape; the bar says when it is drawn (as CX02b2's plan line says `settled`), and `coreDrawn` waits for it within `drawnTogether`'s patience, so the week and the card still arrive together. The deferred block must be in the page while Today waits (in the waiting shape's place, or its file fetched as the week read answers with `standing`): one that exists only inside `@if (coreDrawn())` cannot load before `coreDrawn` and would hold the page for the whole 1.5 s. A coach's client's Today never loads it.
+   - The shaft holds the house week's seven days as chalk letters (one letter a day, in the app's locale), today's underlined with a 3 px bar in `--tb-accent-ink`, and the session's letter (A, B) chalked under each day a pair is placed on, after moves.
+   - The sleeves hold a pair of plates for each of `pairs`, in order from the shoulders outward, in CX13b's tokens for each state; where CX13b drew no such state, outlined in `--color-border-control` while planned, outlined in `--tb-accent-ink` when placed today, filled `--tb-accent-ink` with a `--tb-accent` edge once done (the coachless plan's forest with a lime edge), each 3:1 against the page in light and dark. A logger's pairs are `done` filled ones, then outlined ones up to `target`; with no target, only the filled ones. A paused week, or nothing planned, draws the bare bar. At most seven pairs are drawn.
+   - The collars stand open, and stand shut against the plates from `doneOn` to the week's end.
+   - Under the bar, one line: "Week {n} of {program} · {done} of {planned} done" (a starter and a program); in the starter's last week "Week {n} of {weeks} · {left, plural, =1 {1 session to go} other {{left} sessions to go}}"; paused "Week {n} of {program} · paused this week"; a logger "{done} of {target} this week", or with no target "{n, plural, =0 {Nothing logged this week yet} =1 {1 workout this week} other {{n} workouts this week}}".
+   - A screen reader hears the line, then the days as the strip's hidden list says them, each gaining its session ("Thursday: Day A, planned", "Thursday: Day A, done", "Saturday: no session"); the drawing is hidden from it.
+   - Mode tokens only, light and dark, as CX13b's bar is drawn; at 360 px with 200% text the letters keep their place and nothing is cut.
+4. **The starter's card,** by kind:
+   - Before the start day: "Tomorrow · Day A" (else "{Thursday} · Day A" within six days, else "{Thu 10 Dec} · Day A"), then "about {35} minutes · {4} moves" (the minutes only when the listing has them; "1 move"), and the session's guide line where CX11a2's guide holds one: the coachless plan's "Pick weights you could lift about 12 times." is {Coach}'s, for the starter's "2 × 10", and is never typed here.
+   - `starter-due` on its day: "Today · Day A", the name the card's link (R7.2c), "about {35} minutes", then each exercise, "{Goblet squat} · {2 × 10}" over "last time {8 kg × 10}" or "first time", and the hint as built ("Nothing is recorded until you start the workout.").
+   - `starter-due` still here: "{Saturday}'s session is still here.", "Day B" the link, then "Move it to {Monday}", a text button naming CX14a's `moveTo`: the first day after today, within the next six days, outside a paused week, with no session placed on it, this week or the next. With no such day (`moveTo` null) there is no button. No count and no red.
+   - `starter-done`: "Day A *done.*" / "Next: **{Saturday} · Day B**". On the day the week is done: "Week {1} *done.*" / "{2} of {2}. That's the whole week."
+   - `starter-rest`: "Rest day. **Next: {Saturday} · Day B**, about {35} minutes."; on the house week's first day "New week. Day A is {Thursday}."; paused "This week is paused." / "Day A is next, on {Thu 10 Dec}."
+   - In every "Next:" line the session's name links to its page, so a session can be done early (CX14a frees its day).
+   - On a starter's day with nothing due or begun: "At the gym today anyway? **Start a workout of your own**", a text button through the start card's `startOwn()`, its refusals on the card.
+   - {Coach}'s lines (L87), each in serif italic at the body's size with its label under it in Plex muted: while no session was ever finished, "Twice a week is enough to start." "— {Coach}, to everyone starting out"; on the day after the first session ever, when it is a rest day, "Sore today? That's normal after a first session. It eases in two or three days. Sharp pain, joint pain or swelling isn't soreness: rest it, and see a doctor if it stays." "— {Coach}, to everyone after session one"; on the day week 1 is done, "Week 2 is the same moves, a little heavier." "— {Coach}, to everyone in week one". {Coach} is the first name in CX19c's card settings (`CoachCardName`); while they are empty the line shows with no label.
+   - A day within the next six days is its weekday's whole name ("Saturday"), a later one as `houseDay` writes it ("Thu 10 Dec", `core/i18n/house-dates.ts`), counted from the day read's `localDate`, never the device's clock.
+5. **A trainee's program week.** A rest day with `stillHere` reads "{Lower B} is still here. Do it today; the week ends {Sun}." in place of "Nothing left to do today.", the session's name a plain text link to Training (`/training/program`), whose "Do it now" asks once and starts it late (TRN-020 v2), in place of "View training" (L88). It is not the card's stretched link (`today-open`), so the reveal does not grow the card into Training. The plate keeps the rest day's look. Every other program card as built.
+6. **Pause this week, and the move.** For a starter follower only, and only from the house week holding the start day (CX11a3 refuses a pause before it, item 3), the bar's line ends in a quiet ⋯ button named "This week's options", opening the kit's menu (`ui/menu.ts`): "Pause this week", or while paused "Carry on this week". It sends CX11a3's `PUT …/starter/{followId}/pauses/{this week's first day}`, its `DELETE` for Carry on, and CX11a3's move (`PUT …/starter/{followId}/moves/{sessionId}` to CX14a's `moveTo`) from "Move it to {Monday}", each with the version read; then it reads `/today` and the week again, and the card and the bar redraw from them. The calls join CX11b1's `features/training/starter-api.ts`. Today awaits the app's antiforgery refresh (`CsrfService.refresh()`, `core/security/csrf.service.ts`) before each is sent, as CX11b1's shelf and page do, since a tap may come straight after signing in. While a write is out its control is busy. A refusal is said on the card's line: a stale version reads the day and the week again and says "This week changed on another phone or tab. It's up to date now, so try again.", the server's own words otherwise. Nothing is kept on the phone.
+7. **The bar's moves,** behind `tb-motion-off = CX14` and reduced motion. A small root service beside the bar in `ui/` (imported by `week-bar.ts` alone, so it loads with it) remembers, in memory per space, session and date, the pairs the bar last drew done and whether its collars were shut. Drawn again in the same app load, a pair turned done fills (320 ms on `--tb-ease`) and, when the week turned done, the collars then slide in with a small overshoot (320 ms): rule 9's "a week completed". A first draw, a reload, an unchanged quiet read and reduced motion draw it still.
+8. **The way back.** CX08b2's way-back bar at `/` reads "Welcome back." with "Open my week →" in place of "Open Today →" (the coachless plan's way back), still opening sign-in: the words in `features/home/home-way-back.html`, with its comment and the header of `home-way-back.ts`.
+
+**Small details.**
+
+- `npm run api:generate` (CX14a's fields). Every sentence above is a new translation unit; nothing new reads a clock.
+- The card keeps no filled link (R7.2c): the plate is the day's button; "Move it to" and "Start a workout of your own" are text buttons.
+- "Day A" and the guide are CX11a2's session names and `SessionGuide` text, shown as guide, never as a target (TRN-038).
+- A program running comes first (CX14a's L85): the bar and the card show its week. A starter follower's routines stay on Training.
+- The strip, its tests and its baselines stay for a coach's client.
+- Styles: the bar's own stylesheet against 8 kB; `client-today.scss`, `today-card.scss` and `today-week.scss` measured before and after. The bar is lazy: the first download (482.64 of 520 kB at phase A's end, after CX45b2, 768d2b7) is measured before and after and should not move.
+- The first run's bar keeps its tests green (`ui/week-bar.spec.ts` and CX13c's first-run specs).
+
+**Split, if the session runs short.** First items 1, 2, 4, 5 and 8 (the M0 edit, the kinds with their words and the plate, the Pro card beside the starter, a program's still here, the way back's words), with "Move it to" waiting; then items 3, 6 and 7 (the bar, Pause this week and the move, the bar's moves).
+
+**Rules and docs.** The UI plan's call (4) and §5 M0 "Its looks" (item 1); §5 M1 Today (the bar for a trainee, its line, the starter's card, a program's still here, Pause this week, the Pro card beside the starter); §3 Motion (the switch `CX14`); §6 glossary ("still here", "Carry on this week", "Open my week"). TRN-039 (CX13a's, raised by CX14a) gains its on-screen sentence. CLI-026, one line: the first name in CX19c's card settings labels {Coach}'s lines on Today. Wherever CX08b2 wrote the way back's words (CLI-019's bar, the UI plan's §4 bullet "No service worker, on purpose"), they read "Open my week", and section 3's line "CX08b2 · "Open Today" until CX14." is marked done. ARCHITECTURE.md's client shell paragraph: the bar, deferred on Today.
+
+**Tests.** Vitest: the card's function in `today.models.spec.ts`, which tests `trainingCard` (each new kind from fixed reads, the order of precedence, a program block winning over the starter, `stillHere` on a rest day); `client-day.store.spec.ts` (`keptDayOf` for each kind; `starter-rest` taking the done mark); `today-plate.spec.ts` (the looks table gains the starter's kinds, on Today and off it, START linking to the session's page; `stillHere` keeps the rest day's look); `ui/week-bar.spec.ts`, extended (the pairs for each kind and state, today's pair, the collars from `doneOn`, the bare bar, the line in every state, the hidden days, seven pairs at most, the moves once and never on a first draw, reduced motion and the switch); `starter-api.spec.ts` (pause, carry on and move: their addresses and bodies with the version); `client-today.spec.ts` (every card above; no options menu before the house week holding the start day; Pause, Carry on and Move each sent only after `CsrfService.refresh()` has resolved, the order pinned, with the version, then the day and the week read again, their refusals said; no Move with `moveTo` null; the program's still-here link to Training; the Pro card on a starter's day, outlined beside START and filled on a rest day; a due trainee still handed to `/start` before the core draws; a coach's client unchanged; a trainee's Today waiting for the bar, and not for the whole patience); `open-moment.spec.ts` (`PLATE_TO_PLAYER` takes a starter session's page); `home-way-back.spec.ts` ("Welcome back." with "Open my week →", opening sign-in). Playwright mocked: `client-today.e2e.ts` gains a trainee's Today in each state at 390 px, 360 px at 200% text and dark, read by its text, axe and the keyboard order (the menu, the card's link, Move), with two new baselines looked at (a starter's training day and a rest day at 390 px); a coach's client's baselines unchanged; `client-dock.e2e.ts`: START on a starter's day opening the session's page, TODAY on Training; `home.e2e.ts` and `built/home-prerender.e2e.ts` where they read the way-back bar's link. Live, on a fresh demo in a throwaway database of the chat's own, the house filled as `artifacts/demo-day/house-setup/setup.mjs` does, then Full Body Starter given CX19a's facts and Start here through the listing's PUT: a trainee who picks today and a later day reads Today, the plate's START and Day A's page; a second whose chosen days are after today reads the rest card and starts a workout of their own from it; Pause and Carry on by keyboard, the first pause sent straight after signing in, with no reload. States today's date cannot reach (a missed day, a new week) are proven mocked, since the server's date does not move (the coachless review's section 7), and the report says which. Stills for its own check only.
+
+### CX14c · Today is the week, the plate
+
+**Fixes** the plate's half of the coachless review's B21 (after a reload on Training, the plate reads TODAY though a workout of one's own was finished today), the rest of the coachless code reader's E5 (`code-engagement.md`: the plate says nothing to a trainee), the owner's Q4 (a) of 2 December 2026 for the next day's letters before the first workout and a full ring when the week is done, and the last beat of the coachless plan's signature 4.1 ("the dock's plate closes into a full lime ring"). The client's dock is shared; a coach's client's plate does not change, since CX14a sends its facts for a trainee of TB Gym's own space alone.
+
+**Today.**
+
+- `ClientDayStore` (`core/client-day/client-day.store.ts`) keeps a `KeptDay` (kind, session, name, sets, `markedDone`) per space and session. On Today the page hands it the card and whether the week read marks today done (`weekDayDone`); off Today it reads `/today` and `/upcoming` itself and knows a finished workout of one's own only from the player's word (`ownFinishedOn`). So after a reload off Today a trainee's workout of one's own finished today reads quiet, TODAY on the rim (B21), as the UI plan's §5 M0 "Its looks" says: "after a cold start on another page the plate stays quiet until Today is opened (the two reads cannot say it)".
+- `plateOf` (`shell/today-plate.ts`) draws START, TODAY, CONTINUE, the tick, quiet, bare and resting; the kinds that take the day's mark are its own list, `MARKED_DONE_KINDS`. `RIM_WORDS_FIT` (`shell/client-tabs.ts`) checks the build's three rim words; one that does not fit draws every look flat. Since CX16b1 a dock with five places beside the plate (a trainee whose plan keeps Nutrition's and Messages' places, as a lapsed or paused Max does) draws it flat too (`flat()` in `client-tabs.ts`), and a Free or Pro trainee's dock reads Training · plate · Programs, Progress. `today-plate.scss` is 8,993 bytes of source, its compiled size unmeasured.
+- After CX14b: the starter's kinds, START for a starter session due or still here; `starter-rest`, and a program's rest day with a session still here, quiet. After CX14a: the day read's `week` (`trainedToday`, `trainedBeforeToday`, `weekDoneOn`) for a trainee of the house, and upcoming's `nextSession` with the starter's.
+
+**Builds.**
+
+1. **The M0 edit first.** The UI plan's call (4) and §5 M0's "Its looks" gain the rest of Q4 (a): the next session's letters on a trainee's day with nothing due, and the full ring on the day their week is done.
+2. **The store keeps the day's facts.** `KeptDay` gains `nextOn` (upcoming's `nextSession.date`, kept only when the day read carries `week`), `weekDoneToday` (`week.weekDoneOn` is the day's `localDate`) and `trainedBefore` (`week.trainedBeforeToday`, for CX18), on Today (handed over with the card, `fromToday`) and off it; `keptDayOf` takes them. B21: off Today the store's own read sets the day's mark (`markedDone`) when `week.trainedToday` is above 0, and the plate applies it, as now, to the kinds in `MARKED_DONE_KINDS`, so a reload on Training after a workout of one's own shows the tick. No request is added: a cold start off Today still adds the day's two reads.
+3. **The day's letters,** a new look, `next`. On a day whose plate would be quiet (`starter-rest`, a program's rest day with no session still here, between programs) with `nextOn` one to six days after `localDate` (the lead's call L90), the rim reads the weekday of `nextOn` in capitals, on every page: the quiet plate's night disc and centre ring with a solid rim (1.6 wide, `--tb-on-brand-muted`) and the word in `--tb-on-brand`. On Today it is Today's own tab (`aria-current`); elsewhere it leads to Today. Its name: "{Thursday}: your next session". The weekday is worked out from the date itself (at UTC noon), never the device's today. Seven new rim words, each a translation unit ("plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Thu"), join the fit check: `RIM_WORDS_FIT` checks all ten, and any one that does not fit draws every look flat (default 15: they stay Latin in an Arabic build). Flat: the quiet drawing with a solid ring, labelled with the day's short name in the app's locale. A coach's client, a logger's start card (nothing planned) and a trainee whose next session is a week or more away keep the quiet plate.
+4. **The full ring,** a new look, `week`. On the day the week is done (`weekDoneToday`) the finished plate becomes the week's: the night disc and the tick, with its accent ring drawn full at radius 39 and 10 wide, reaching the plate's edge. Its name "Today: week done"; on Today its own tab, elsewhere it leads to Today. Flat: the done drawing with its ring 3.2 wide, labelled "Done". The next day the plate is the day's again.
+5. **Its move.** After the player closes on the workout that finished the week (`takeFinished`, as the tick's turn reads it), the ring closes from the top over 600 ms while the tick draws over 320 ms, with no turn, on `--tb-ease`, behind the plate's switch `R7.2`. Every other arrival, a reload and reduced motion draw it still.
+6. **The drawing.** `docs/design/r7-dock.html` gains both looks beside the others, in TB Gym's tokens; its stills are not retaken.
+
+**Small details.**
+
+- M0's rules hold for both looks: the plate never starts, creates or finishes a workout; look, name and address change together and are held while pressed or focused; nothing is kept on the device. A rest (R7.3, and CX12's in a workout of one's own) still comes first.
+- Three capitals fit every rim ("MON", the longest, runs 32.6 of 88.6 units).
+- Contrast, measured for TB Gym's brand and the demo coaches' brands, light and dark: the day's word 4.5:1 on the night disc; the full ring 3:1 against the disc and the dock; the flat labels as the other flat looks.
+- Styles: `today-plate.scss` is measured compiled first; the new looks go in a new `today-plate-week.scss` in the plate's `styleUrls` if it would pass 7.5 kB. The dock is lazy: the first download is measured before and after and should not move.
+
+**Rules and docs.** UI plan §5 M0: "Its looks" (two rows, and the cold-start sentence corrected: the day read now says a workout of one's own was finished), the plate's names, "Motion" (the ring closing), the fit rule's ten words; "How it arrives" unchanged (both looks arrive still). ARCHITECTURE.md's client shell paragraph: the store keeps the day's facts, and a cold start off Today still adds two reads. No DOMAIN-RULES change.
+
+**Tests.** Vitest: `client-day.store.spec.ts` (the facts from Today's hand-over and from the store's own read; B21's mark off Today; none for a coach's client); `today-plate.spec.ts` (`next` for each quiet kind, one to six days, none at seven, none without `week`, none on a program's rest day with a session still here; `week` on Today and off it; the names; the fit rule over ten words, an Arabic day word drawing every look flat; a date at a time zone's edge giving its own weekday); `client-tabs.spec.ts` (the fit words; the ring's arrival after the player, still otherwise). Playwright mocked, `client-dock.e2e.ts`: both looks at 390 px light and dark, flat at 320 px, at 200% text and at 844 × 390, right to left; every letter of the seven day words on the rim (`getExtentOfChar`) in both directions; the contrast pairs; B21 (a reload on Training with `trainedToday` 1 shows the tick); a coach's client's rest day still quiet; two new baselines, `plate-next-390.png` and `plate-week-390.png`, looked at; axe and the target-size check. Live, on a demo of its own, the house filled as `artifacts/demo-day/house-setup/setup.mjs` does, then Full Body Starter given CX19a's facts and Start here through the listing's PUT: a trainee whose chosen days are after today reads the next session's letters on Today and on Training; then does Day A and Day B early from their pages' "Next:" links, which finishes week 1: the ring after the player, still after a reload; a logger's reload on Training after a workout of their own shows the tick (B21). Stills for its own check: 390 px, 360 px at 200% text, dark, by keyboard.
+
+### CX14d · Today is the week, the finish and the asks
+
+**Fixes** the coachless review's L35 at the finish (nothing says what comes next), the rest of its L31 in TB Gym's own space ("60 kg lifted" for 2 kg dumbbells: the tiles CX04 kept), the coachless code reader's E7 for a logger (`code-engagement.md`; not this plan's E7: nothing asks how many days a week), the coachless plan's 3.4 "Next up" and "at most one ask on Today", and its signature 4.1's first finish, "Your starting line: 4 moves, 8 sets." No owner decision: the plan's own words. The finish and Today are shared: everything here is in TB Gym's own space, and a coach's client's finish and Today keep today's.
+
+**Today.**
+
+- The finish (`features/training/today-training.html`, its `finish-summary`; `finish-moment.ts`), after CX04: "SESSION COMPLETE" (not for a workout of one's own), "Workout *done.*" (the heading that takes focus once the summary is drawn, CX04's fix of the coachless review's B26), the name line, the tiles (time, sets logged, records when there are any, and "{n} kg lifted"), "New records", "Your starting line" with its rows and "Next time, these are the numbers to beat.", the share teaser, the routine's save (T10b) and "Back to Today". Nothing says what comes next, and a logger is never asked how many days a week they mean to train.
+- Today's start card (`features/dashboard/client-today.html`, `nothing-assigned` with `startCard()`): "Start a workout", filled while no Pro card shows (CX02b2), then up to three routines in the order saved (`TODAY_ROUTINES` in `client-today.ts`), each an outlined button showing its name and named "Start {name}" for a screen reader (`routineLabel`), then "All routines" past three, then "Browse exercises". The routines' `lastStartedOn` (`WorkoutRoutineView`, TRN-036) is read nowhere on Today.
+- Under the card (`today-below`): CX02b2's `today-plan-line`, which draws, for a trainee on Pro with no program whose card is the start card or, since CX14b, a starter's card (`proCandidate()`), the Pro card first and then the plan line; then Also today and the coach's message. The install banner (`app-install-card variant="banner"`, `features/install/install-card.ts`, its "Install app" filled) sits at the page's foot and can show beside the Pro card.
+- After CX14a and CX14b: the finish summary's `starterLetter`, `next` and `cameBack`; the bar's line counts a logger's days against CX13a's `DaysPerWeek`, which a logger who chose "Just log my workouts" never gave. CX13a's `PUT /api/client-profile/me/answers` takes `daysPerWeek` (2 to 7) or `daysPerWeekNotSure` alone from a trainee with no days kept, and CX13b's Your answers shows it as "{n} days a week" or "Not sure yet", each with Change. CX13b's `features/answers/answers-api.ts` sends CX13a's routes and awaits the app's antiforgery refresh first. After CX05a the player's writes give up after 8 seconds with their words: `features/training/player-limit.ts` holds the limit (`PLAYER_WAIT_MS`, `PlayerDeadline`, `withinLimit`) and the words (`playerTimeoutWords`; `change` is the one for other writes).
+
+**Builds.**
+
+1. **The finish says what comes next,** for a trainee of TB Gym's own space:
+   - a coach's workout: "Day {A} *done.*" (from `starterLetter`) in place of "Workout *done.*", on the same heading, which keeps the focus CX04 gave it;
+   - under the summary's lists, when `next` is there: "Next: **{Saturday} · Day B**", or for a program "Next: **{Thu 10 Dec} · {Lower B}**", the day as Today writes it (the weekday within six days, else "Thu 10 Dec");
+   - when `cameBack`, above it: "Back at it. That's what counts.";
+   - the tiles become one line (the coachless plan's 5.6; the lead's call L91): "{34 min} · {8 sets} · {4 moves}" ("1 set", "1 move", "under a minute", "1 h 12 min" past an hour), with no volume;
+   - CX04's starting line is headed "Your starting line: {4 moves}, {8 sets}." (the coachless plan's 4.1, step 8) in place of "Your starting line", counting the moves its lines name (each exercise once, whatever its units) and their sets; its rows and "Next time, these are the numbers to beat." stay under it.
+
+   "New records", the share card and the routine's save stay. A coach's client's finish keeps "SESSION COMPLETE", "n / m", the tiles and the heading "Your starting line".
+2. **A logger's days.** On a logger's finish (a trainee on Free or Pro, whom Max does not coach, with no starter and no program running) while CX13a's answers hold no days, no `DaysPerWeek` and no `DaysPerWeekNotSure`: "How many days a week do you want to train?" with four answers as 48 px rows, "2", "3", "4" and "Not sure yet". A tap sends it through CX13b's `answers-api.ts` to CX13a's `PUT /api/client-profile/me/answers`, as `daysPerWeek` or `daysPerWeekNotSure` alone, with the profile's version; a 409 reads the profile again and sends once more, as CX13b's sheets do. The group then becomes one line, "{3} days a week. Today counts your week from now." or "Not sure yet. Change it any time on Me." (CX13b's "Your days" row shows either, with Change). A refused save says so on its line and keeps the answers; a save still out after CX05a's 8 seconds (its limit in `player-limit.ts`) says CX05a's words for other writes (`playerTimeoutWords.change`: "TB Gym didn't answer in time, so this may not have gone through. Check your connection and try again.") and keeps them too. It never blocks "Back to Today", is never asked once answered ("Not sure yet" is an answer, kept as `DaysPerWeekNotSure`), and never of a starter follower, a Max trainee (their coach plans their week, L92) or in a coach's space. Nothing is kept on the phone.
+3. **Next up.** On a logger's start card with at least one routine: "Next up · {Pull day} · last done {Mon 16 Nov}" above the routines, naming the routine started longest ago (the oldest `lastStartedOn`; one never started from Today or Training counts as oldest; ties in the order saved), "last done" written as Training's list writes it (`routineLastDoneLine`, `features/training/workout-routines.models.ts`) and only when known. Its button stands first among Today's three, the others in the order saved, even when it is not among the first three saved (`TODAY_ROUTINES`). Start a workout keeps its place.
+4. **One ask on Today** (the coachless plan's 3.4). A trainee's Today, top to bottom: the header; the bar and its line; the day's card; at most one ask; then the place for Food's line, which CX17c fills for Pro and Max ("Your plate: half vegetables, a quarter protein, a quarter rice or bread. More in Food.", to `/food`); Free shows nothing there, and this row draws nothing in it. The asks after phase A are the Pro card (since CX14b also beside the starter) and the install banner: the Pro card first, the banner only while no other ask shows. The plan line is a status line, not an ask, and stays. Later rows' asks (CX21's offers, CX29's calendar) take this slot in the order this row writes into the UI plan's §5 M1. A coach's client's Today keeps the banner as today.
+
+**Small details.**
+
+- "Day A *done.*" is a win: its serif word on lime italic, as "Workout *done.*" has it.
+- The one line counts the moves with a set logged and the sets logged, as the tiles did; it rises with the summary (W4's `risingParts`) and does not count up.
+- The counts' words ("{n} moves", "{n} sets", "1 move", "1 set") are one helper in a models file of its own (for example `features/training/workout-counts.ts`), not the player's moment file: the one line and the starting line's heading use it, and CX42b's logbook line and past workout's heading ("Your starting line: 3 moves, 6 sets.") reuse it, so the finish and the logbook count alike.
+- Next up reads the routines Today already reads (T10b): no request is added.
+- The banner's "Not now" and its month away are unchanged; while the Pro card shows it waits.
+- Styles: the finish's new rules go in `today-training-moments.scss`; `today-training.scss` (8.00 kB compiled) takes nothing. Every touched stylesheet and the first download are measured before and after.
+
+**Rules and docs.** UI plan §5 M2, the finish summary's bullet (the one line in the house, "Day A *done.*", "Next:", "Back at it", the starting line's heading, a logger's days question); §5 M1 (Next up; one ask and its order). TRN-038's on-screen sentence (the finish's next line for a coach's workout). CLI-032 (CX13a's): a logger on Free or Pro is asked days a week at a finish.
+
+**Tests.** Vitest: `finish-moment.spec.ts` (the one line and its plurals, an hour and more; the starting line's heading and its plurals, an exercise in two units counted once; next and came back; a coach's client's tiles and heading); a spec beside the counts' helper (its plurals); `today-training.own.spec.ts` (a coach's workout's finish; a logger's question shown while no days, count or mark is kept, each answer sent as `daysPerWeek` or `daysPerWeekNotSure` with the version, a conflict read again and sent once more, the refusal and the time-out, never once answered, never for a starter follower or a Max trainee); `today-training.interaction.spec.ts` (a program's finish in the house, with Next; a coach's client unchanged); `client-today.spec.ts` (Next up's choice and order, never-started routines, ties, and a routine past the first three saved; the Pro card and the banner never together; a coach's client unchanged). Playwright mocked: `workout-progress.e2e.ts` (a coach's workout's finish and a logger's first finish at 390 px and at 360 px with 200% text; the question by keyboard); `client-today.e2e.ts` (Next up; one ask, with the install prompt faked as the install card's specs fake it). Live, on a demo of its own, the house filled as `artifacts/demo-day/house-setup/setup.mjs` does, then Full Body Starter given CX19a's facts and Start here through the listing's PUT: a logger's first workout of their own, the question answered "3", then Today's line "1 of 3 this week" and Me's "3 days a week"; a coach's workout's first finish with "Your starting line: {n} moves, {n} sets." and "Next:". Stills for its own check: 390 px, 360 px at 200% text, dark (the player is always dark), by keyboard.
+
+### CX14e · Today is the week, the staff's starter line
+
+**Fixes** the staff's half of the coachless plan's 3.3 ("Under CLI-013, {Coach} reads 'Full Body Starter · 2 of 6 done', and the Owner reads '2 sessions this week' unless he coaches the trainee"), after T15b took "Not set up yet" off the row of a trainee off Max (on Max the label stays, as on a coach's client's row) and left this line to CX14, and the coachless code reader's E10 in part (`code-engagement.md`; not this plan's E10: nobody at TB Gym sees that a trainee went quiet). CLI-013 and the coachless plan's default 19: the Owner reads a trainee's business side only. Only TB Gym's own space changes: a coach's space asks nothing more and shows nothing new.
+
+**Today.**
+
+- Clients (`features/clients/clients.html`; `clients.models.ts`, `clientRow` and `clientWeek`): since T15b a trainee's row carries the tier's pill (Free, Pro or Max) in place of On track and reads "Trains on their own" off Max whoever is named (`onOwn`); on Max it reads as a coach's client's row does, "Coached by {coach}" to anyone but that coach, or "Waiting for a coach", and keeps "Not set up yet" while the profile is not set up. Its cell "Status · last 7 days" draws the strip of sessions scheduled from `recentSessions`, so a trainee with no program reads "None scheduled". The rows come from `CoachOverviewReader.ListAsync` (`Application/CoachOverviewReader.cs`), which reads the private side (goals, birth date, last activity) only for clients the caller may coach (`MayCoach`, C8), the business side for all, and the sessions only while the plan includes Training (`TrainingIncluded`).
+- A trainee's page (`features/clients/client-workspace.ts`, `coachLine`, the Owner's line alone) shows the Owner who is not the named coach "Trains on their own" for a trainee off Max ("Coached by {coach}" or "Waiting for a coach" on Max, T15b); the named coach gets no line. Its overview read (`GetClientAsync`, `ClientProfileOverviewView`) already counts its calendar week's sessions.
+- After CX11a3 and CX14a: the followed starter and CX11a3's read of it (its sessions done and in all, `doneCount` and `sessionCount`), and `StarterWeek` 2.0's count of all.
+
+**Builds.**
+
+1. **The server,** in the house only. `ClientOverviewRow` and `ClientProfileOverviewView` gain `traineeWeek` (`TraineeWeekView`; null for anyone not a trainee and in a coach's space): `starter` (its name, sessions finished and sessions in all), only while the trainee follows a starter and the caller may coach them (their Coach, or the Owner who coaches them: the private side, CLI-013); and `workouts`, the workouts they finished (a program's, a coach's and one's own, by TRN-035's day), over the list's last seven days on the row and the page's calendar week on the page, for any staff who reads the row (an activity count: the business side). Both only while the trainee's plan includes Training today, as the row's sessions are. Read set-based for the trainees listed, in one tagged read (two at most, each tagged `TraineeWeekTag`) whatever their number; none in a coach's space and none when the list holds no trainee.
+2. **The row.** For a trainee with no program running, the cell reads, in place of "None scheduled": to a caller who may coach them, while they follow the starter, "{Full Body Starter} · {2} of {6} done"; otherwise "{n, plural, =0 {No workouts} =1 {1 workout} other {{n} workouts}}", the column's head giving the span, with the hidden summary "{n} workouts done in the last 7 days". A trainee with a program keeps the strip.
+3. **The page.** The Owner's line "Trains on their own" gains " · {n} workouts this week"; the named coach, who has no coach line, reads "{Full Body Starter} · {2} of {6} done" in its place (or "{n} workouts this week" with no starter).
+
+**Small details.**
+
+- `npm run api:generate`. The starter's name keeps `dir="auto"`.
+- The line never names a workout, a lift or a record; the Owner who coaches nobody reads counts only (default 19).
+- The starter's line is the whole starter's ("2 of 6"), not the column's seven days; its hidden summary says "{Full Body Starter}: {2} of {6} sessions done".
+- A blocked trainee and a former one have no line; Coach Today and This month do not change.
+- "Workouts", not the plan's "sessions" (the lead's call L93): a logger's are workouts of their own.
+
+**Split, if the session runs short.** First item 1 with its tests and the regenerated client; then items 2 and 3 with theirs.
+
+**Rules and docs.** CLI-013, one line: a trainee's starter progress is the private side, the count of their workouts the business side. CLI-018 (the row's field). ARCHITECTURE.md's coach overview paragraph: the new tagged read. UI plan §5 C2 and C3.
+
+**Tests.** `R31CoachOverviewTests`, `T15TraineesShownTests` and `B4aClientsTableTests`: the line for the trainee's Coach, the coaching Owner and the Owner who does not coach them (the count alone); another Coach's trainee 404 on the page; seven days on the row and the calendar week on the page; a discarded and a removed workout not counted; a trainee whose plan lacks Training none; a blocked trainee none; another space reading none; a member of another space naming the house refused; anonymous 401; the pinned query counts unchanged in a coach's space (the list's 26 in `B4aClientsTableTests`, Coach Today's `B4bTodayQueryPin`), and in the house one or two commands more, named by `TraineeWeekTag`, and the same with three times the trainees: T15a's exact pins in `T15CTheHousesReadsCostNoCommandMore` rise by those commands for the list (`T15HouseListOwnerPin` 23, `T15HouseListCoachPin` 26) and a trainee's page (`T15TraineePageOwnerPin` 17, `T15TraineePageCoachPin` 24), while its Today, details and month page pins stay, and its "two more trainees" case costs no command more. Vitest: `clients.models.spec.ts`, `clients.spec.ts`, `client-workspace.spec.ts`. Playwright mocked: `clients.e2e.ts` at 390 and 1440 px and 200% text, with axe. Live, on a demo of its own, the house filled as `artifacts/demo-day/house-setup/setup.mjs` does, then Full Body Starter given CX19a's facts and Start here through the listing's PUT, with one trainee following it and a session done and a second logging workouts of their own: as the house's Owner and as its Coach. Stills for its own check: 390 px and 1440 px, by keyboard.
+
+### CX38a · Ramadan, the switch, Today and the player
+
+**Fixes** nothing the testers found. The owner's Q14 (a) of 2 December 2026, moved up so it ships before Ramadan, which starts about Monday 8 February 2027 (tentative): an opt-in "I'm fasting" switch, kept on the phone; sessions suggested 1 to 2 hours before iftar or about 3 hours after; week 1 lighter; two safety lines; no "losing fat" words while it is on; sources linked, not adapted (Aspetar's guidelines are CC BY-NC-ND). The coachless plan's 3.6 ("Ramadan (Q14)") and its phase G row CX38. Built after CX03b2 (Me's card), CX08b1 (what stays on the phone), CX11b2 and CX15 (the player's guide and stop lines), CX13c (the goal, worded by CX13b, and the reveal) and CX14b and CX14d (Today is the week: its day card and its one ask); Food's half is CX38b. Web only: nothing reaches the server. Coaches' spaces do not change: nothing here shows outside TB Gym's own space (L97).
+
+**Today.** As the code will stand after phase A and the phase B rows before this one.
+
+- Nothing in the app knows about fasting, and no calendar but the Gregorian is read in the web code.
+- Me's Preferences (`features/account/client-account.html` and `.ts`) hold Appearance and Weights: two segmented controls saved on the account as they are chosen, each with a hint (`pref-hint`), and one alert line (`pref-error`). Styles: `client-account.scss` (5.7 kB of source) and `client-account-rows.scss`.
+- CX08b1's `KeptOnThisPhone` (`core/auth/kept-on-this-phone.ts`: `read(accountId, name)` and `keep(accountId, name, value)`, the account from `AuthStore.user()?.id` as `today-first-run.ts` reads it, and no removal of one name) is the one way a page keeps something about a person (CLI-019's phone rule): under `tb.me:<account id>:<name>`, in `localStorage` while the browser holds the mark (`tb.kept-signed-in`), else in `sessionStorage`, which lasts one tab; wiped at sign-out, Sign out everywhere, a closed account, an ended session and another account's sign-in. At phase A's end it keeps first run's "Not now" alone (`first-run.not-now`); CX12 (`rest-lengths`) and CX15 (`health-check`) keep theirs through it before this row. CX08b2's bar at `/` has Hide, which removes the mark and moves what is kept to `sessionStorage`.
+- CX14b made Today the week: the bar and the day card (a session tomorrow, a training day, a rest day, a session still here, and the start card for a person with no program). CX14d gave Today one ask slot ("at most one ask on Today"), its asks in the order it wrote into the UI plan's §5 M1: the Pro card first, and the install banner only while no other ask shows. The banner's "Not now" keeps it away for a month (`features/install/install-card.ts`).
+- CX13a stores the goal (Lose fat · Build muscle · Get stronger · Feel fitter) as a coded answer. CX13b words each code in `features/answers/answers.models.ts`, which Me's "Your answers" reads. CX13c's reveal draws a goal line for each goal but Feel fitter; Lose fat's is "For losing fat, food matters as much as training." Food's per-goal lines (CX17c) and Pro's numbers (CX17b2, on CX39a) are built after this row.
+- The player (`features/training/today-training.html` and `.ts`) shows {Coach}'s guide text on a coach's workout (CX11b2) and CX15's stop line on the first session TB Gym hands over after the self-check's questions: one quiet line in the flow above the exercise shown, full width, `role="note"`, its rule in `today-training-moments.scss`. `today-training.scss` stands at the 8 kB limit (8,677 bytes of source after CX45a; `today-training-moments.scss` is 3,013), so new rules go in `today-training-moments.scss` or a file of their own.
+- The house's day is `WorkspaceCalendar.today()` (`core/tenancy/workspace-calendar.ts`), as Today reads it; it falls back to the browser's date until the workspace is read.
+
+**Builds.**
+
+1. The switch's state: a root service in a lazy file (`features/fasting/fasting.ts`, imported by lazy files alone). On or off, and `since`, the house day it was turned on, kept through `kept-on-this-phone` as `fasting`. It is never sent to the server, logged, counted or put in a notice: whether a person fasts can tell their faith (the coachless plan's 3.10). Each of CX08b1's wipes turns it off.
+2. Me. For a trainee of TB Gym's own space (voice `trainee` or `max`), Preferences gains, after Weights, a small component in a lazy file of its own beside the store, with its own styles, so `client-account.scss` gains no rule. It holds the kit's checkbox (`ui/checkbox.ts`) "I'm fasting", with the hint "Today suggests when to train around iftar, and to keep your first week lighter. Kept only on this phone: signing out turns it off." It saves at once, on the phone. While it is on, under it:
+   - "Have diabetes, or take medicine for blood sugar or blood pressure? Ask your doctor before training while fasting."
+   - "Feel faint, shaky or confused? Stop training at once."
+   - "Sources: Aspetar's Ramadan guidelines · The British Dietetic Association", two links opening outside the app: `https://pubmed.ncbi.nlm.nih.gov/37682254/` and `https://www.bda.uk.com/resource/sport-and-exercise-during-ramadan.html`.
+3. Today, while the switch is on, inside the day card when it names a session today or tomorrow, and on the start card (a person with no program); not on a rest day whose next session is further off:
+   - "Fasting: train 1 to 2 hours before iftar, or about 3 hours after."
+   - On the first seven house days from `since`: "First week of fasting: keep your sessions lighter than usual." (L96)
+4. The player, while the switch is on, in every workout of TB Gym's own space: "Feel faint, shaky or confused? Stop training at once." It is one quiet line where CX15's stop line stands (in the flow above the exercise shown, full width, `role="note"`, never a live region), under CX15's line when both show. Its rule goes in `today-training-moments.scss`.
+5. The offer, in CX14d's one ask slot, on a house day the Umm al-Qura calendar names Ramadan (L94). In the order CX14d wrote into the UI plan's §5 M1 it stands just above the install banner, and each form below takes that place: every ask but the banner comes first, and the banner waits while one of them shows, as it waits for the Pro card. So a trainee who has not installed the app still meets the offer in the month, and the banner comes back once none of them shows, as it comes back after its month away:
+   - Off, and not put away this Ramadan: "Fasting this month?" / "Turn on I'm fasting, and Today suggests when to train around iftar." with "I'm fasting" (outlined) and "Not now", which puts it away until the next Ramadan (kept on the phone with the Hijri year, through `KeptOnThisPhone`, as is every put-away here: CLI-019 lets nothing else keep a thing about a person).
+   - Turned on there: "I'm fasting is on. You can turn it off on Me." with the diabetes line, until Today is left.
+   - On, with `since` inside a Ramadan that has ended by the same calendar: "Ramadan has ended. Still fasting?" with "Turn it off" and "Keep it on" (put away for that `since`).
+
+   The calendar is one pure function of the house's day: `Intl.DateTimeFormat` with the `islamic-umalqura` calendar and `timeZone: 'UTC'`, reading that day at noon UTC, Ramadan being month 9. Where `resolvedOptions().calendar` is not `islamic-umalqura` (a browser without it), no day is Ramadan and nothing is offered. The switch never turns itself on or off.
+6. No "losing fat" words while it is on. `goalWords`, beside the store, is the one function that words the goal, on every line but a question's own choices (L95). It wraps CX13b's words (`features/answers/answers.models.ts`): while the switch is off it gives them as they are; while it is on it gives "Keep your strength this month" whatever the goal, and a line that exists for losing fat gets nothing, so it does not show. This row moves CX13c's reveal lines onto it: while on, the reveal's goal line reads "Keep your strength this month", and "For losing fat, food matters as much as training." does not show. The rows built after this one take every goal line from it (CX17b2's "How this was worked out", CX17c's goal lines), so CX38b only checks them. A question's own choices keep their own words while it is on, never passing through `goalWords` (L95): the first run's goal question ("What do you want most?", CX13c), CX17b2's set-up ("Your goal") and Me's "Your answers", which keeps the person's own answer in CX13b's words, with its Change.
+
+**Small details.**
+
+- Opt-in only: nothing asks before Ramadan by the calendar, and one tap puts the offer away. Lebanon is mixed: readers of both faiths read the words once they are on, and adjust them (section 3); nothing waits for them (the owner, 2 December 2026).
+- Days are the house's: a phone abroad reads the house's day, and 00:30 in Beirut is the new day, as everywhere in the app.
+- Without the mark (a sign-in not kept on this phone) the switch lives in `sessionStorage`, so it lasts one tab, as first run's "Not now" does (CX08b1's section 3 line). The hint's "signing out turns it off" stays true; a new tab finds it off and Today's offer may come again.
+- The calendar's Ramadan may begin a day before or after Lebanon's announced start; the offer only offers, and the switch is the person's.
+- The checkbox is a native box with its label; the hint is tied by `aria-describedby`; the lines are text, not alerts; nothing moves.
+- New rules go in files of their own where a stylesheet nears 8 kB (Me's, Today's, the player's); the first download is measured before and after, everything here being lazy.
+- A live pass on a throwaway demo of the chat's own: a trainee turns the switch on in Me and reads Today's lines and the player's line; signs out and in again: off. The offer and the end question need a house day in Ramadan, which the server's clock cannot give, so mocked specs check them with the workspace's day mocked. Stills for the row's own check only: 390 px, 360 px at 200% text, dark; by keyboard.
+
+**Rules and docs.** CLI-019 (CX08b1's phone rule, whose list of what is kept about a person named first run's "Not now" alone at phase A's end, CX12 and CX15 adding theirs): the fasting switch and the offer's put-aways are kept through it and never sent. ARCHITECTURE.md §6, CX08b1's phone-rule bullet: the fasting switch. UI plan §5: M8 (Me's "I'm fasting"), M1 (Today's lines, and the offer just above the install banner in the ask slot's order), M2 (the player's line), and the first run's paragraph (the reveal's goal line while fasting; the goal question keeps its choices); §6: "I'm fasting", "Keep your strength this month". Section 3: Q14's row names CX38a and CX38b. No ADR and no server rule: nothing is stored or decided on the server.
+
+**Tests.** No server change, so no backend test runs.
+
+- A new `fasting.spec.ts`: kept through `kept-on-this-phone` under the account (a fake storage); off after each of CX08b1's wipes; in `sessionStorage` without the mark; no request made; `since` from the house's day; week 1 is days 1 to 7; the calendar on fixed house days (1 January 2027 and 20 March 2027 not Ramadan, 20 February 2027 Ramadan), the same in another time zone, and no Ramadan where the calendar is not supported; `goalWords` for each goal, on and off, giving CX13b's words while off.
+- `client-account.spec.ts`: the box for voice `trainee` and `max`, none for a coach's client or an unknown voice; the hint; the two lines and the sources while on.
+- `client-today.spec.ts` (or the spec of CX14b's day card): the timing and week-1 lines on a training day, a day before a session and the start card, none on a rest day further off; the offer on a mocked Ramadan day, "Not now", "I'm fasting" and its line; the end question; the Pro card before the offer, and the offer before the install banner (the install prompt faked as the install card's specs fake it), the banner back once the offer is put away; nothing outside the house.
+- `first-run.spec.ts` (CX13c's): while on, the reveal's goal line reads "Keep your strength this month" for every goal and the Lose fat line does not show, while the goal question's choices keep their words (L95); off, as built.
+- `your-answers.spec.ts` (CX13b's): while on, "You want" keeps the person's own goal ("To lose fat") with its Change, and its sheet's choices keep their words (L95).
+- `today-training.own.spec.ts` and `today-training.interaction.spec.ts`: the player's line while on; none off, none in a coach's space.
+- A scan with the switch on and the goal Lose fat: Today and the reveal render neither "lose fat" nor "losing fat". What L95 keeps, a question's own choices and Me's own answer, stands outside Today and the reveal. Food and Pro's numbers are built later on `goalWords`, and CX38b checks them (Food's pregnancy line kept, CX38b's L141).
+- Playwright, mocked: `me.e2e.ts` (the box at 390 px and at 360 px with 200%, dark, axe), `client-today.e2e.ts` (the offer and the lines on a workspace day in Ramadan 1448), `workout-progress.e2e.ts` (the player's line).
+
+### CX42a · Training and Progress for a trainee, the server
+
+**Fixes** nothing on screen by itself: it gives the three screen rows after it their facts. The coachless plan's 5.11 ("After one workout, a newcomer's Progress reads 'Your starting line' with the lifts"; "the weight line as built, with 'Hide my weight line'") and its safety review's S23 ("The weight line cannot be hidden"). Built after CX04, which made the finish's starting lines. Coaches' spaces do not change: two reads gain a field no coach's screen reads, and the new setting is the person's own.
+
+**Today.**
+
+- The records list. `GET /api/training/me/personal-records` and the staff's `GET /api/training/clients/{clientProfileId}/personal-records` share `ReadPersonalRecordsAsync` (`Application/TrainingApplicationService.Client.cs`). It sends each exercise's standing PR, heaviest weight and most reps (TRN-019, `WorkoutRecordsReader.ReadStandingAsync` in `Application/WorkoutRecordsReader.cs`), for the twelve exercises with the newest (`PersonalRecordExercises`). The standing PR counts the starting line by design (`StrengthRecords.Standing`; section 3's line "T12a · the records list after the starting line"), so after a first workout every lift is listed as "PR" while the finish says "Your starting line" (CX04). Nothing in the read tells the two apart.
+- A history row. `GET /api/training/me/history` (`GetMyWorkoutHistoryAsync`, `Application/TrainingApplicationService.Program.cs`) loads a page's workouts with their exercises and sets, then reads their records in one fold, each workout against what finished before it began (`WorkoutRecordsReader.ReadAsync`, E28). Since CX04 that fold also works out the lines each workout started (`StrengthRecords.StartingLines`, in the reader's private many-workout `ReadMarksAsync`), but the many-workout `ReadAsync` keeps only the records. Only the finish summary carries the lines, as `WorkoutStartingLineView` (`BuildFinishSummaryAsync`, through the one-workout `ReadMarksAsync`, each line named by `ToStartingLineViews` in `TrainingApplicationService.Client.cs`): the finish, the program's last finish, one's own finish and the past workout's read. `ClientWorkoutHistoryItemView` (`Modules/Training/TrainingContracts.cs`), which only this route builds, carries the records alone.
+- The account's own settings. `ApplicationUser` (`Modules/Identity/ApplicationUser.cs`) keeps the theme and the weight unit. `PUT /api/auth/me/theme` and `PUT /api/auth/me/weight-unit` (`Modules/Identity/IdentityEndpoints.cs`) set them: signed in, antiforgery, the `RoutineWrite` limit, 401 for a platform-blocked account, and the whole `CurrentUserResponse` back. Nothing keeps a wish to hide the weight line.
+
+**Builds.**
+
+1. The records list says when it is one workout's starting line. `ClientPersonalRecordsResult` gains `StartingLineOnly`. It is true while every counted set behind the list belongs to one workout: the sets `WorkoutRecordsReader` counts (`CountedSets`: completed sets of finished workouts, at least one rep), for that client. So it is true after the first workout holding a counted set, and false with none or from the second. It costs one query, asked only when the list holds an item: the client's counted sets' distinct workouts, two at most, tagged with a name of its own beside the reader's three (for example `StartingLineTag`). The staff's read carries it too. No mark, kind, day or estimate changes.
+2. A history row names the lines its workout started. `ClientWorkoutHistoryItemView` gains `StartingLines`: CX04's `WorkoutStartingLineView` list (the exercise's name as the records name it, the unit or null, the sets counted, the strongest set's reps and load), in the rule's order, empty when the workout started none. It comes from the fold the row's records already come from: the route reads CX04's many-workout `ReadMarksAsync` (private today, made internal) in place of `ReadAsync`, and names each line with `ToStartingLineViews` from the sets the page already loads. So there is no new query, and `ReadAsync` keeps its answer for its other callers.
+3. "Hide my weight line", kept on the account (the lead's call L98).
+   - `ApplicationUser.HidesWeightLine`, false for every account, with a migration.
+   - `PUT /api/auth/me/weight-line` (`UpdateOwnWeightLine`) takes `{ "hidden": true }` or `false`, made as the theme's route is.
+   - `CurrentUserResponse` gains `HidesWeightLine`.
+   - With no `hidden`: 400 on `hidden`, "Say whether to hide your weight line."
+4. `npm run api:generate` is CX42b's, as T4a left it to T4b.
+
+**Small details.**
+
+- The flag hides nothing on the server. Weigh-ins are kept, logged, corrected and read as before, by the person and by staff. CX42d reads it on the person's own Progress in TB Gym's own space.
+- It is the account's, like the theme: it holds on every phone, after a sign-out, and when the person comes back (CLI-016). Closing an account empties the account as built (CLI-027).
+- The flag reaches no log, analytics or notice: a wish to hide one's weight can itself say something about the person.
+- `StartingLineOnly` reads the client's own rows; another client's and another workspace's never count.
+- A removed workout holds no counted set (T9b), so removing the second workout makes the list one workout's starting line again. A discarded or unfinished workout never counted.
+- A row's starting lines follow the finish's rule: a second workout the same day, or pounds after kilograms, starts what the fold says.
+- The read-only workspace list that an integration test pins does not change: the setting belongs to no workspace.
+
+**Rules and docs.**
+
+- TRN-019: the records list says whether every set behind it is one workout's (`startingLineOnly`), and each history row names the lines its workout started. ADR 0043, one line under Consequences.
+- PRG-016, a new rule (CX43a takes PRG-017 after it): a person may hide their weight line on their own Progress; the wish is the account's; nothing stored changes and nothing is refused; staff reads never read it.
+- CLI-017, one line: the account's own settings are the theme, the unit and the weight line.
+- Section 3: the lead's calls L98 and L99.
+
+**Tests.** Domain and architecture tests whole. Inside `scripts/TestPostgres.ps1`, with a container name of its own:
+
+- `T12aStrengthRecordTests`, or a new `CX42StartingLineReadTests` beside it:
+  - `startingLineOnly` false with no workout;
+  - true after a trainee's first workout of their own, and after a coach's client's first program workout;
+  - false after a second workout, a weighted one and one with only no-weight sets;
+  - true again once the second is removed; a discarded or unfinished second never changes it;
+  - another trainee's and another workspace's workouts never count;
+  - the staff's read of the same client says the same, and the items do not change;
+  - the new tag is read once when the list holds an item, and never with an empty list.
+- `CX04StartingLineTests`: a history page's rows carry the lines each workout's finish summary names; a second workout's row none; pounds after kilograms a line of their own; the page still reads `WorkoutRecordsReader.EarlierBestTag` once.
+- The classes that call `WorkoutRecordsReader.ReadAsync`, if its answer's shape changes: `A13cCoachTodayRecordsTests`, `R61aShareCardFactsTests`, `R31CoachOverviewTests`.
+- A new `CX42WeightLineTests` beside `R25cWeightUnitTests`:
+  - signed out 401; no `hidden` 400; no antiforgery token refused;
+  - true, false and true again, each read back on `GET /api/auth/me`; the same value twice answers the same account;
+  - another account unchanged; a platform-blocked account 401;
+  - two saves at once end on one of the two values, with no 500;
+  - the migration's way up and back.
+- No workspace case: the setting belongs to the account, and each person reads only their own.
+
+### CX42b · Training and Progress for a trainee, Training as the log
+
+**Fixes** the coachless review's critic's 2.7 (the stock empty state; "Finished workouts" as one grey sentence) and part of its L33 (records not first-class; a first workout said nowhere after its finish). The coachless plan's 5.11: "Training is the log". Built after CX42a, CX04, CX16b1, CX03b2, CX11b2 and CX14d. Coaches' spaces change in one way: every client's past workout's page says "Your starting line", as their finish has since CX04. A coach's client's Training and the coach's screens do not change.
+
+**Today.** After phase A (CX16b1 and CX03b2 changed it):
+
+- Training (`features/training/training-program.html` and `.ts`) for a trainee of TB Gym's own space whom Max does not coach (`profile() === 'trainee'`), with no program on the page:
+  - the kicker "Your workouts" and the heading "Training";
+  - before the first finished workout, `ownLead()` draws the kit's empty state (`app-empty-state`: a drawn picture, the serif heading "Train on your own" and "Start a workout, pick exercises and log each set.") around "Start a workout" and "Browse exercises" (CX16b1 took its "TB Gym's programs" link away: TB Gym's programs are now the dock's Programs place, for Free and Pro); after it, the two buttons alone in a row (`data-own-row`);
+  - then "Your routines" (T10b), once there is a routine or a finished workout;
+  - then "Finished workouts". Before the first: "Workouts you finish will appear here, with any personal records you set." After it: four rows and "Show more workouts". A row reads the name ("Your workout" when nobody named it, `historyName`, CX03b2), the day, "{n} of {m} sets", the volume, the minutes, "Your own workout", its records with their marks (T12b), its notes and "Start from this workout".
+- A first workout's row says nothing more: its sets are its starting line (TRN-019), which only the finish says (CX04).
+- A Max trainee with no program keeps the empty state in the coach's words ("No program yet", T3b), and a coach's client reads "Nothing assigned yet". A program on the page, running or not, leads with its hero, and while none runs its foot offers "Start a workout" and "Browse exercises" (CX16b1). While the reader is unknown (a failed profile read), the finished workouts show in words true for anyone.
+- The past workout's page (`features/training/past-workout.html` and `.ts`) puts each record's mark on its set, then "Workout notes". Since CX04 its read's summary carries `startingLines`, which `mapPastWorkout` (`past-workout.models.ts`) leaves out and the page does not draw (CX04: "there for a later row").
+- Phase B before this row: since CX11b2 a coach's workout (a session of TB Gym's starter, done as a workout of one's own) reads its session's name ("Day A") with its program's name on the program line, in place of "Your own workout", on its row and on its page. Since CX14d the finish's tiles are one line in TB Gym's own space ("34 min · 8 sets · 4 moves"; "1 move"), and the finish's starting line is headed "Your starting line: {4 moves}, {8 sets}." (the coachless plan's 4.1, step 8), both worded by one helper of counts. The chat reads the code and keeps what they built.
+
+**Builds.**
+
+1. No stock empty state. For a trainee with no program on the page, the lead is always the row: "Start a workout" (filled) and "Browse exercises" (outlined), with no picture, heading or description, before the first finished workout as after it. The skeleton while history and the routines answer stays. Max's and a coach's client's empty states do not change.
+2. The logbook. In TB Gym's own space (`houseTrainee()`: Free, Pro and Max), "Finished workouts" reads "Your logbook" (the coachless plan's word: "Straight to the logbook", "your logbook and your plate"). Before the first finished workout its line reads "Each workout you finish is kept here, with its sets and any records. Your first one sets your starting line." "Show more workouts" stays.
+3. The starting line in the logbook. In the same space, under a row's meta line, when the row's `startingLines` (CX42a) is not empty: "Your starting line: 3 moves, 6 sets." ("1 move, 1 set"; each exercise counted once, whatever its units, with the sets its lines count). It is the sentence CX14d heads the finish's starting line with ("Your starting line: {4 moves}, {8 sets}."), with the row's own counts, through the same helper (item 5 says where it lives), so the finish and the logbook agree. It follows the row's records when the row has both. It is said, not marked: no badge, no accent and no motion (ADR 0043; UI plan §2 rule 9).
+4. The past workout's page says it too. When the summary holds starting lines: after the exercises' cards and before "Workout notes", the heading as the finish writes it (in TB Gym's own space "Your starting line: {4 moves}, {8 sets}.", through item 3's helper, as CX14d heads the finish; for a coach's client "Your starting line"), and one row a line, as the finish draws them since CX04: the exercise's name and "3 sets · best 60 kg × 8" ("1 set · 60 kg × 8"; with no weight, "2 sets · best 12 reps" and "1 set · 12 reps"), each in its unit. No "Next time" line: the page may be weeks old. For every client, as the finish is.
+5. One way of saying a line. The finish's helpers for these rows are shared, so the finish, the logbook and the page say a line, and count moves, the same way. CX04 put its starting lines' words (`finishStartingLines`, `startingLineFigures`) in `finish-moment.ts`, the finish's moment, beside its motion code (`Motion`, `EASE`). So the words move to a models file first, with CX14d's count of moves wherever CX14d put it, and Training and the page never pull the player's motion code.
+
+**Small details.**
+
+- `npm run api:generate` brings CX42a's three fields. `mapWorkoutHistory` (`features/training/training-program.models.ts`) maps a row's `startingLines`, and `mapPastWorkout` (`features/training/past-workout.models.ts`) the summary's; a missing field reads as none.
+- At 360 px with 200% text the row's line wraps whole. A lift's name keeps `dir="auto"`.
+- A program's workout in TB Gym's space (Pro, Max) gets the line as one's own does.
+- The pinned words change on purpose: "Workouts you finish will appear here…", the trainee's empty state, and "Finished workouts" for a reader in TB Gym's space.
+- Styles: new rules go in the file of the part they style (`training-program-history.scss`, `past-workout.scss`), each measured against the 8 kB limit. Both pages are lazy: the first download is measured before and after (about 482.64 of 520 kB at phase A's end).
+- A live pass on a fresh demo in a throwaway database of the chat's own: a trainee it signs up (an exercise in use first, T4a) reads Training on day one; finishes a first workout with one weighted lift and one with no weight; reads the logbook's row and the workout's page; finishes a second with a record. Then a coach's client's first program workout's page. Stills for the row's own check: 390 px, 360 px at 200% text, dark, and by keyboard.
+
+**Rules and docs.** UI plan §5 M3: a trainee's Training is the logbook (the lead row with no picture, "Your logbook", the starting line on a first workout's row), and every client's past workout's page says "Your starting line". §6: "Your logbook". The plan's appendix A: Training's rows. TRN-019 already holds the fact (CX42a).
+
+**Tests.** Web only.
+
+- Vitest:
+  - `training-program.spec.ts`: a trainee before the first workout (no `app-empty-state`, the row, "Your logbook" and its line) and after it (the row's line after its records, "1 move, 1 set" and "3 moves, 6 sets", an exercise in kg and lb counted once); Max ("Your logbook", its empty state kept); a coach's client unchanged ("Finished workouts", no line); an unknown reader as built;
+  - `training-program.models.spec.ts` and `past-workout.models.spec.ts`: `startingLines` mapped, and a missing field read as none;
+  - `past-workout.spec.ts`: the section in kg, in lb and with no weight; its heading with the counts in TB Gym's own space and plain for a coach's client; none when empty; a coach's client's program workout;
+  - the finish's helper spec (`finish-moment.spec.ts`, or the models file the words moved to).
+- Playwright, mocked: `training-program.e2e.ts` (a trainee's day one and after a first workout at 390 px, 360 px at 200% text and dark; axe; by keyboard; a coach's client unchanged; the past workout's page with its "Your starting line", since this is the mocked spec that opens it; the T10b test's pinned headings, "Your routines" and "Finished workouts", change on purpose); `workout-progress.e2e.ts` where it opens Training after a finish. The live specs that pin "Finished workouts" read a coach's client (`live/workout-logging.e2e.ts`, `live/finished-programs.e2e.ts`, `live/program-shown-early.e2e.ts`) and keep it.
+
+### CX42c · Training and Progress for a trainee, Progress with the lifts first
+
+**Fixes** the coachless review's critic's 2.15 (a chore as the first action; six white cards with small capital labels; records two screens down; an empty "All entries"; the footnote), part of its L33 ("Progress opens on empty body cards") and part of its L38 ("All entries" means weights). The coachless plan's 5.11. Built after CX42a, CX45b2, CX03b1, CX02b2 and CX09. Only the person's own Progress in TB Gym's own space changes (the lead's call L100). A coach's client's own Progress and a coach's read of any client keep today's page; so does Your entries (`/progress`).
+
+**Today.** After CX45b2:
+
+- `/progress/dashboard` (`features/progress/progress-dashboard.html` and `.ts`, `ProgressDashboardView`; staff read the same view with `clientId`, in `features/clients/client-workspace-sections.ts`) reads, top to bottom:
+  - "THE LONG VIEW", "Progress", "Small entries add up. See what has changed.";
+  - a toolbar: the range switch ("4 w", "12 w", "All"; on Free only the ranges its reach covers, T6) and "+ Log weight", the page's first action;
+  - Free's reach note, ending "See Membership.";
+  - "BODYWEIGHT" / "Your weight trend": the figure and its change ("↓ 0.7 kg since 28 Nov"), "Last weighed 2 Dec · 1 weigh-in in this period" (CX45b2), the trend chart; with nothing, "Your weight chart will appear after your first entry." (on Free with nothing in its reach, "No weigh-ins in your last 30 days.");
+  - "THE DETAILS" / "Measurements" with Manage (empty: "Measurements you log will show their changes here.") beside "VISUAL HISTORY" / "Photos" with View all (empty: "Log photos over time to compare them here.");
+  - "STRONGER" / "Personal records" with its ⓘ (empty, or a refused or failed records read: "Your best completed lifts will appear here.") beside "SHOWING UP" / "Training" (empty: "Workouts you finish are counted here.") and "DAILY RHYTHM" / "Meal plans" with "Meal plans come with Max, coached by TB Gym." for a Free or Pro trainee (CX03b1, `mealPlansWithMax`);
+  - "All entries", weigh-ins only ("No weight entries in this period yet.", "Open the full entry history and corrections");
+  - "These figures show recorded activity side by side. One does not explain another."
+- So a newcomer's first screen is three empty boxes about their body, and a lifter's records start two screens down.
+- One range serves the whole page: `load()` reads the weigh-ins, measurements, photos and counts for the switch's window, while the records list is all-time (TRN-019; PRG-015 leaves it whole on Free).
+- After one workout the list shows each lift's first sets as "PR" while the finish said "Your starting line" (CX04). Since CX42a the records read says `startingLineOnly`.
+- `progress-dashboard.scss` is past 9 kB of source. The page draws once with W13's motion (`progress-moment.ts`).
+
+**Builds.** On the person's own Progress (no `clientId`) in TB Gym's own space (the open membership's `isHouse`: a trainee on Free, Pro or Max, and a client the house invited):
+
+1. The order: the heading "Progress" and its lede; "Your lifts"; the period's row (item 5); "Your workouts"; "Your weight line"; "Measurements and photos"; then the meal plans' line.
+2. No capital labels. "THE LONG VIEW" and every section's eyebrow go. Each section keeps one heading.
+3. Your lifts.
+   - The heading "Your lifts", with the ⓘ beside it as built ("What a personal record is").
+   - With records: the list as built (T12b): each exercise once, its PR, heaviest weight and most reps, the day, the estimate where sent.
+   - While `startingLineOnly`: the heading reads "Your starting line", and the ⓘ stays. One line an exercise and unit: its name and "best 60 kg × 8 · Wed 2 Dec" (its PR's set; with no weight "best 12 reps · Wed 2 Dec"), with no mark and no estimate; a heaviest weight's line is left out. Then "Next time, these are the numbers to beat." (the finish's words, CX04).
+   - With no record: no list and no empty card. "After your first workout, each move’s starting line shows here." and the link "Open Training" (`/training/program`).
+   - Training closed: its reason, as built. The records read refused while Training is open, or failed: "Your lifts couldn’t be loaded." with "Try again", which reads the page again.
+4. Your workouts. The Training panel's content as built (own counts, or a program's bars with "Also … of your own"), under the heading "Your workouts". It shows only once it holds a count: a workout finished in the period, or a program's sessions. "Workouts you finish are counted here." goes. With Training closed it is not drawn: Your lifts says why.
+5. The period's row (the lead's call L101). Free's reach note and the range switch move from the page's top to a row of their own after Your lifts: they set the window of every section after it, as today, and Your lifts above it is all-time. The "All" note moves with them. Free's short reach offers no switch (T6), so its note shows alone; a reader with neither has no row.
+6. Your weight line. The weight card, headed "Your weight line":
+   - "+ Log weight" moves from the page's top to the card's foot;
+   - with no weigh-in in the period: "Weighing in is optional. Once a week, at the same time of day, is enough to draw your line." in place of "Your weight chart will appear after your first entry." Free's line for its reach stays;
+   - "All entries" moves to the card's foot as "All weigh-ins", drawn only while the period holds a weigh-in, its link reading "Open Your entries" (`/progress`);
+   - the figure, its change, "Last weighed …" and the chart as built (CX42d changes the chart).
+7. Measurements and photos. One card with that heading, each half's name an h3.
+   - Nothing of either in the period: "Optional. Add them only if you want to." with the links "Add measurements" (`/progress?tab=measurements`) and "Add photos" (`/progress?tab=photos`).
+   - Otherwise the measurements' list and the photos' comparison, timeline and before-and-after as built, each half with its own link ("Manage", "View all"). A half with nothing shows only its link, "Add measurements" or "Add photos".
+8. The meal plans' line. For a Free or Pro trainee (`mealPlansWithMax`), no card: one quiet line at the page's foot, "Meal plans come with Max, coached by TB Gym." (`mealPlansWithMaxLine` in `core/client-self/closed-words.ts`, CX03b1; the page holds it as `mealPlansLine`). A Max trainee reads the nutrition card as built, under its heading, with no eyebrow.
+9. The footnote ("These figures show recorded activity side by side. …") goes.
+
+**Small details.**
+
+- Each section is drawn once (an `ng-template`, or a small lazy part of its own) and placed in the house's order or today's, so no words are written twice. New rules go in a stylesheet of their own. Every touched stylesheet is measured against the 8 kB limit, and the first download before and after (about 482.64 of 520 kB at phase A's end).
+- `isHouse` is known before the page draws, so the order never jumps. The voice (`ClientSelfStore`) still chooses the meal plans' line.
+- Headings stay a ladder: "Progress" the h1, each section an h2, the halves of Measurements and photos h3s. The ⓘ keeps its name and `aria-expanded`.
+- The words of items 6 and 7 stay neutral about a body: weighing in and photos are optional, and nothing counts days or pushes a frequency (the coachless plan's 3.6 safeguards; its 3.10: photos are never required).
+- W13's first draw (`progress-moment.ts`) finds the figure, the chart, the bars and the records where they now sit; its spec's order changes on purpose. With reduced motion nothing moves.
+- "Open Training", "Open Your entries", "Add measurements" and "Add photos" are 44 px targets (audit A9).
+- CX17b1, built after this row, adds the link "Open Food" (`/food`) to the meal plans' line for a Free or Pro trainee. The line stays where this row puts it, at the page's foot.
+- The column stays phone-wide on a laptop (CX09's question for the owner).
+- Since CX09 the dock paints the page's ground and every control scrolls wholly above it, so the weight card's foot and the meal plans' line, which this row moves down the page, are never left under it. The live pass scrolls to the foot at 360 px with 200% text and sees them above the ground.
+- If the session runs short, it splits as section 1 allows: items 1 to 5 first (the order, the labels, Your lifts, Your workouts, the period's row), then 6 to 9.
+- A live pass on a fresh demo in a throwaway database of the chat's own: a trainee it signs up reads Progress on day one, after one workout ("Your starting line"), after a second with a record ("Your lifts"), and after a weigh-in, a measurement and a photo; a trainee booked on Pro reads the period's row with its switch. A demo coach's client's own Progress and the coach's read of them, unchanged. Stills for the row's own check: 390 px, 360 px at 200% text, dark, by keyboard; the coach's read at 390 px and 1440 px.
+
+**Rules and docs.** UI plan §5 M5: in TB Gym's own space the person's own Progress puts "Your lifts" first ("Your starting line" after a first workout), then the period's row (Free's reach note and the range switch), "Your workouts" only with a count, "Your weight line" holding "+ Log weight" and "All weigh-ins", then "Measurements and photos" and the meal plans' line, with no capital labels and no footnote; a coach's client's and a coach's read as before. §6: the new words. The plan's appendix A: Progress's rows. No rule changes: presentation only. One stale quote is put right in PRG-015: it says Progress's reach sentence ends "See My plan.", which CX02b2 made "See Membership." on screen. Section 3: L100 and L101; on the line "T12b · the coaches' empty sentences" the chat notes that a trainee's sentence now explains the starting line, the other way it named.
+
+**Tests.** Web only.
+
+- Vitest `progress-dashboard.spec.ts`:
+  - in the house, for Free, Pro and Max: the order and headings; no eyebrow;
+  - Your lifts: none, `startingLineOnly` (no marks, the lines, "Next time…"), records; a refused and a failed read;
+  - Your workouts: absent with no count and with Training closed, present with own counts and with a program's bars;
+  - the period's row: the switch and the reach note after Your lifts, the "All" note, the note alone on Free's short reach, no row with neither;
+  - the weight card: "+ Log weight" at its foot, the empty words, Free's reach line, "All weigh-ins" only with a weigh-in in the period, and its link;
+  - measurements and photos: neither, one half, both;
+  - the meal plans' line for Free and Pro, Max's card; no footnote;
+  - a coach's client's own Progress and a coach's read unchanged: their eyebrows, order, toolbar, "All entries" and footnote.
+- `progress-moment.spec.ts`: the draw finds its parts in the new order.
+- Playwright, mocked: `workout-progress.e2e.ts` (its Progress steps: a trainee's day one, after one workout, after a record; 390 px, 360 px at 200% text, dark; axe; by keyboard; "a Free trainee whose Progress reaches 30 days is offered no range, and Log weight keeps its place (T6, V9)" changes on purpose, Log weight and its focus ring's room now checked at the weight card's foot); `client-profile.e2e.ts` (a coach's read unchanged).
+
+### CX42d · Training and Progress for a trainee, the weight line
+
+**Fixes** the coachless review's B21 (its trend line half: "Trend estimate" named and no line drawn; its plate half is CX14c's) and part of its L38 ("↓ 0.7 kg" beside "−0.9 kg"), its safety review's S23 in part ("The weight line cannot be hidden"), and the measurements' decimals CX45b2 left for this row. Built after CX42a, CX42c and CX45b2. Coaches' spaces change in three ways, each a fix true for every reader (the lead's call L102): on a coach's client's own Progress and on a coach's read of any client, the trend line is drawn, the weight card shows one change figure, and measurements read to one decimal. "Hide my weight line" is TB Gym's own space's alone (CX42a's L98).
+
+**Today.**
+
+- The trend chart (`ui/trend-chart.ts`, used only by Progress) draws the trend as runs of days in a row that each hold an estimate. A day with none starts a new run (`runs`), and the soft area keeps runs of two points or more (`area()`). The server works an estimate out only for a day with a weigh-in (`BodyweightTrendEwma` 2.0 in `Modules/Progress/BodyweightTrend.cs`, each from the weigh-ins of the 90 days before it, `WarmupDays`; mapped day by day in `BuildViewAsync`, `Application/ProgressApplicationService.cs`). The view sends that warm-up as `trend.warmupDays`, which the web already maps (`features/progress/progress.models.ts`). So unless someone weighs in on days in a row, every run is one point and the line's path holds only move-tos: nothing is drawn, while the legend still names "Trend estimate". The testers' 28 Nov, 30 Nov and 2 Dec drew three dots and the weekly averages' dashes.
+- The weight card shows two figures for one change. Beside the figure, the weekly means' change (`BodyweightChangeWeeklyMean` 1.0, PRG-005: "↓ 0.7 kg since 28 Nov", `weightChangeWords`). In the chart's readings, the chip between the first and the latest weigh-in ("−0.9 kg") over the same span, worked out since CX45b2 from the two weights as shown.
+- Measurements read with up to two decimals: Progress's list and its change (`number: '1.0-2'` in `progress-dashboard.html`) and Your entries' rows (`measurementDays`, `features/progress/progress-entries.models.ts`). 31.5 in read in centimetres is "80.01 cm".
+- Nothing on screen hides the weight. Since CX42a the account says `hidesWeightLine`, set by `PUT /api/auth/me/weight-line`. Since CX42c the weight card ("Your weight line") holds "+ Log weight" and "All weigh-ins", and the range switch heads the period's sections in a row after Your lifts.
+
+**Builds.**
+
+1. The trend line drawn, for every reader. The chart joins the trend's estimates in date order, whatever the days between them, and breaks the line only where two estimates lie further apart than the trend's warm-up: past it the later estimate starts again from its own weigh-ins (PRG-007). Progress passes the view's `trend.warmupDays` to the chart as a new input, for every reader, so the number has one source and the chart holds no constant of its own. The soft area follows the same runs. The legend names "Trend estimate" only while a line is drawn. The scrub's days do not change, and a day with no weigh-in gains no value and no row in Chart values (PRG-002).
+2. One change figure, for every reader. The chart is told whether the card already shows a change beside the figure (a new input, defaulting to the chip shown). While it does, the readings show their two weigh-ins with no chip between them. While it does not (the range's weigh-ins in one week, or All, where the figure reads "Recorded from …"), the chip stays as CX45b2 left it. The scrub still moves the latest reading.
+3. Hide my weight line, on the person's own Progress in TB Gym's own space.
+   - At the weight card's foot, beside "+ Log weight": the text button "Hide my weight line", while the card shows a weight.
+   - Pressed, it is saved on the account (CX42a's route). The card then reads "Your weight line is hidden." with the text button "Show my weight line", and "+ Log weight" stays. The figure, its change, "Last weighed …", the chart, its legend, Chart values and "All weigh-ins" are not drawn. The range switch stays in the period's row (CX42c), since it still sets the other sections. A weight logged then is kept, with its toast as built.
+   - "Show my weight line" brings them back at once.
+   - A failed save leaves the card as it was, with "That didn’t save. Try again." under the button.
+   - After the card changes, its heading takes focus.
+   - The card reads the account in the session (`AuthStore`), so a hidden line is hidden from the first frame, with no flash of the weight.
+4. Measurements to one decimal, for every reader. A helper beside CX45b2's `bodyweightShown` in `core/units/body-units.ts`: one decimal, half away from zero, for girths and body fat, reading the tenth from the number's digits as CX45b2's `bodyweightTenths` does. It serves Progress's measurement list and its change (worked out from the two values as shown: the view's change carries both) and Your entries' measurement rows. 31.5 in read in centimetres is "80.0 cm". "Entered as 31.5 in" stays as typed. The server and what is stored do not change.
+
+**Small details.**
+
+- Why join: an estimate exists only on a weigh-in day, and the line between two is how a trend reads. The weekly averages' dashes and the dots are as built.
+- Three weigh-ins still make the line (`TREND_MINIMUM_OBSERVATIONS`); one or two keep the compact readings as built.
+- The coach's "How the trend is worked out" (UI plan §5 M5) already names the warm-up's days; its words do not change.
+- W13's draw (`progress-moment.ts`) sweeps its clip over the joined line as it does over runs now; its pinned path may change.
+- Hiding hides nothing else. Your entries still lists weigh-ins, which the person opens on purpose. Today, Me and every staff read never read the flag. A coach's client's own Progress shows no switch (section 3).
+- Hide my weight line hides Progress's weight line only. Food's numbers get their own Hide numbers later in phase B (CX39a's numbers off), which this switch does not touch.
+- The switch's write lives in a lazy file and goes through `AuthStore`'s one queue for personal settings (`saveSetting`), as `AccountWeightUnit` (`core/auth/account-weight-unit.ts`) does for the unit, so a sign-out or another account in between leaves the session alone; `AuthStore` gains only the door to it, as it has `updateWeightUnit`. The first download is measured before and after (about 482.64 of 520 kB at phase A's end).
+- With reduced motion nothing moves when the card changes.
+- A live pass on a throwaway stack: a trainee weighs in on three days two days apart (the line drawn, one change); hides and shows the line; signs out and in (still hidden); logs a weight while hidden. A girth typed in inches, read in centimetres. A demo coach's read of a client with the same weigh-ins (the line drawn, one change, no switch). Stills for the row's own check: 390 px, 360 px at 200% text, dark, by keyboard, and the coach's read at 390 px and 1440 px.
+
+**Rules and docs.**
+
+- Section 7's PRG-007 (`BodyweightTrendEwma`; the number is used again in section 8, for photos), one line: screens join the trend's estimates from one weigh-in day to the next, and break the line only where two lie further apart than the warm-up the view sends.
+- PRG-005, one line: the weight card shows one change, the weekly means'; the readings' change shows only when there is none.
+- Section 7's PRG-009 (measurements; the number is used again in section 8), one line: screens show a measurement to one decimal, half away from zero, and the entered value and unit as typed.
+- PRG-016 (CX42a): what the switch hides, and where.
+- UI plan §5 M5: the line drawn, one change, "Hide my weight line", one decimal. §6: the new words.
+- Section 3: CX45b2's line "CX45b2 · measurements' decimals" (built: up to two decimals; its recommendation: one decimal, with CX42) is closed here (the chat says so on that line). L102 (L98 is CX42a's and is recorded with it).
+
+**Tests.** Web only.
+
+- `ui/trend-chart.spec.ts`: 28 Nov, 30 Nov and 2 Dec make one path with two line segments and an area; with a warm-up of 90 passed in, a gap of 91 days breaks it and one of 90 does not; a weigh-in a day as before; the legend names "Trend estimate" only with a line; Chart values lists no day without a weigh-in; the chip hidden when the card shows a change and shown when it does not; the scrub's readings unchanged.
+- `progress-moment.spec.ts`: the joined line is swept.
+- `progress-dashboard.spec.ts`: the warm-up passed for the person and for a coach; the chart told whether a change shows, for both; hide, show, a failed save, and focus; nothing of the weight drawn while hidden, from the first frame; "+ Log weight" and the period's switch kept; no switch for a coach's client or a coach's read.
+- `core/units/body-units.spec.ts`: the measurement helper (80.01 reads "80.0", 18.25 "18.3", 31.5 "31.5").
+- `progress-entries.models.spec.ts`: the measurement rows, with "Entered as" kept as typed.
+- `auth.store.spec.ts`: the setting through the one queue, applied only to the session that asked.
+- Playwright, mocked: `workout-progress.e2e.ts` (three weigh-ins two days apart: the line has a drawn length, one change figure; hide and show at 390 px, 360 px at 200% text and dark; axe; by keyboard); `client-profile.e2e.ts` (a coach's read: the line drawn, one change, no switch); `progress-entries.e2e.ts` (a measurement to one decimal).
+
+### CX43a · An explicit yes before body data is kept, the server
+
+**Fixes** the owner's Q9 (a) of 2 December 2026: weigh-ins, measurements and photos are kept only after the person's explicit yes at the first one; TB Gym's coach sees them as D6 decided, and the yes says so. The coachless plan's R9 (Law 81 art. 91) and its safety review's S2. It changes decision 2 (7 November 2026: live without the health consent) for body data. The lawyer's note of 2 December: no chat writes the yes's words. They are the owner's, published as a legal document (AGENTS.md: a legal acceptance needs an approved published version), so the yes is built and waits for them (the lead's call L103). Built after CX13b and CX42a. Coaches' spaces do not change: the yes is asked of a trainee of TB Gym's own space alone, and the gate asks nothing outside the house. The house's own staff are refused a trainee's new body data until the trainee's yes (L106).
+
+**Today.**
+
+- A trainee's weigh-ins, measurements and photos are kept with no question. `POST /api/progress/me/bodyweight`, `/measurements` and `/photos` (`Modules/Progress/ProgressEndpoints.cs`) go through `RecordAsync`, `RecordMeasurementAsync` and `RecordPhotoAsync` (`Application/ProgressApplicationService.cs`), which the staff's routes (`/api/progress/clients/{clientProfileId}/…`) share. A photo reaches the media store inside `RecordPhotoAsync` (`IMediaApplicationService.UploadAsync`), after its date and slot checks. The check-in's photo step (Max) sends its photo to the own route (`features/checkins/checkin-flow.ts`).
+- Finishing set-up writes the first weigh-in and the start ("Where you start"; `CompleteAsync` in `Application/ClientProfileApplicationService.cs`, on the person's route and the staff's; PRG-014). After CX13b a trainee off Max no longer meets that form. The first run asks no weight or height (CX13c), and Your answers edits a height only where one is already kept (CX13b), so the set-up's finish is still the only start to guard. A Max trainee and staff still meet the form.
+- The legal machinery (CLI-010, `Modules/Identity/LegalConsent.cs`):
+  - four kinds, `TermsOfService`, `PrivacyPolicy`, `HealthIntakeConsent` and `ConsumerTerms`, stored by name with no check on it (`Persistence/GymDbContext.Legal.cs`), one version in force per kind and language;
+  - the platform admin publishes reviewed text with its acceptance sentence (`/api/platform-admin/legal-documents`) and withdraws it;
+  - `LegalAcceptanceRule.AppliesTo` says which kinds a join asks (any other kind: none); `LegalAcceptanceGate` checks joins; no kind is asked at any other moment;
+  - `POST /api/legal/consents` (`AcceptAsync`, `Application/LegalConsentApplicationService.cs`) records an acceptance of a version in force: append-only, once per person, version and context (a unique index; a duplicate under a race is read back). The consumer terms are the house's alone there (`HouseClientOfAsync`), and `ListCurrentAsync` hides them from anyone else.
+- `WorkspaceCalendar` (`Application/WorkspaceCalendar.cs`), which Progress's writes read, says whether the workspace is the house (`IsHouse`). The set-up's finish reads only the tenant's day (`GetTenantTodayAsync`) but holds the profile, whose `IsSelfDirected` a trigger allows only in the house (CLI-026).
+
+**Builds.**
+
+1. A kind for the yes: `LegalDocumentKind.BodyDataConsent` (5). Its words are the owner's, published by the platform admin, never seeded.
+   - `LegalAcceptanceRule.AppliesTo` is false for it, for every joining audience, written as a case of its own: no sign-up, invitation or registration asks it.
+   - In `LegalConsentApplicationService` it is the house's alone, as the consumer terms are. `AcceptAsync` answers 404 unless the person is a client of the house (and, for a version asked in each space, the request names the house). `ListCurrentAsync` leaves it out for anyone else.
+2. The gate: `BodyDataConsentGate` in `Application/`, beside `LegalAcceptanceGate`. It answers the version a trainee must accept, or none. It asks the database nothing when its caller already knows the answer is none: a workspace that is not the house (Progress's three writes pass the `IsHouse` of the `WorkspaceCalendar` each already reads) or a profile that is not self-directed (the set-up's finish holds the profile). Otherwise none when:
+   - the profile is not self-directed: Q9 is about trainees, and a client the house invited is a coach's client (an invitation asks the health intake consent once the lawyer's text is published, CLI-010);
+   - no version of the kind is in force (L103);
+   - the profile's account accepted the version in force, once per person or in the house. A replaced version's yes does not count (L105).
+   It costs one tagged query: the profile, the version in force and that account's acceptance of it.
+3. The writes it guards. Each asks after its own checks (a day in the future, a day already logged), so a yes is never asked for an entry the server would refuse anyway, and before anything is written:
+   - a new weigh-in, measurement or photo, on the trainee's own routes and on the staff's (L106). A photo is checked before the upload reaches the media store, so no bytes are kept; the check-in's photo step is covered;
+   - finishing set-up when it would write the first weigh-in or the start (`CompleteAsync`, both sides): after its own checks (the day, a weigh-in already kept, the house's age, the intake with its Health step) and before `SaveChangesAsync`, through a new `ClientCommandStatus` beside `HealthStepClosed`.
+   Refused: 409 `body_data_consent_required`, nothing stored. To the trainee: "TB Gym keeps weigh-ins, measurements and photos only after you say yes. Add one on Progress to be asked." (the check-in's photo step and Max's set-up show it with no question until CX40 and CX41, so it names where the question is). To staff: "This trainee hasn’t said yes yet to TB Gym keeping their weigh-ins, measurements and photos. They are asked at their first one."
+   Not guarded (L104): corrections, date moves, a start's correction and a photo's removal.
+4. A read for the screens: `GET /api/progress/me/body-data-consent` (`GetOwnBodyDataConsent`, in the client's own group, through `ClientProfiles.CurrentFor`). It answers `due` and, when due, the document: its version id, version label, acceptance sentence, `/legal/{id}` address and `inTheHouse` (true for a version asked in each space, so the acceptance names the house's id). Outside the house, or not due: `{ "due": false }` and no document. Its contract is Progress's own, of plain fields, so Progress references nothing new.
+5. Nothing else is new: the yes is recorded by `POST /api/legal/consents` as built.
+
+**Small details.**
+
+- Until the owner publishes a version, nothing changes: entries are kept as today, and the read says not due. Publishing turns the yes on; withdrawing the version (CLI-010) turns it off. Published before the house's sign-up opens to strangers, it means no stranger's body data is ever kept without the yes (the owner's own step, section 3).
+- What was kept before stays, read and corrected as today (L104).
+- The yes names the person, the version and the instant (CLI-010), and nothing about their body. It is the account's, so a returning trainee (a new profile, CLI-016) keeps it. Staff accepting the document never stand for the trainee: the gate reads the profile's own account.
+- No lock with publishing: a write that reads the state just before a version is published keeps that one entry, and the next one asks.
+- A released trainee is refused at the door, and the staff's route answers as ADR 0027 says, before the gate. A trainee their coach blocked still logs their own (section 7's PRG-008), so is asked.
+- Max: a Max trainee is a trainee of the house, so the gate covers them. Max's set-up and the check-in's photo step ask on screen in CX40 and CX41; until then they show the server's sentence (Max stays off, default 20).
+- A check-in's typed answers are not body data in Q9's words; the lawyer may say otherwise (section 3).
+- Pro's daily target (CX39a) keeps a body weight among the target's inputs (AGENTS.md: inputs and provenance), so it is body data. CX39a's `POST /api/nutrition/me/target` and `POST /api/nutrition/me/target/own` ask this gate after their own checks and before anything is kept, as item 3 rules for this row's own writes: while the yes is due they answer this row's 409 `body_data_consent_required`, with the trainee's sentence, and keep nothing. CX39b's weekly check, too, weighs and keeps nothing while the yes is due, and its `weeklyCheckDue` reads false. The weight comes only from a kept weigh-in, logged through Progress's route, which asks the yes. CX17b2 opens CX43b's yes on that 409 and sends again after a yes. Those rows build it; this row's gate is the one they ask.
+- Food's calorie log (CX17a) logs food, which is not body data in Q9's three; it is on the lawyer's list (section 3). Any weight Food needs (Pro's target, CX17b2) is a weigh-in kept through Progress's route and this yes, never a store of Food's own.
+- Logs carry ids and the code alone. The refusal names no value typed.
+- No migration: the kind is stored by name. An older build cannot read a published version of it, so once one is published a rollback rolls forward instead.
+- The read-only workspace list that an integration test pins does not change (a client's read).
+
+**Rules and docs.**
+
+- PRG-017, a new rule (after CX42a's PRG-016): a trainee of the house's body data (weigh-ins, measurements, photos, a set-up's start) is kept only after their yes to the body-data consent in force; until one is published, as before; staff entries too; corrections and removals of rows kept before need none; the read.
+- CLI-010: the fifth kind, the house's alone, asked at a trainee's first body data and never at joining.
+- CLI-026, one line: a trainee's body data waits for their yes (PRG-017).
+- ADR 0044, one page (CX17a's Food by tier takes 0045 after it): "Body data kept only after an explicit yes" (Q9 a; decision 2 changed for body data; the owner's published text; built and off until then; the gate; the other ways: Q9 (b), a second yes for the coach's reads, CX33; Q9 (c), as built).
+- ARCHITECTURE.md, the legal paragraph: `BodyDataConsentGate` beside `LegalAcceptanceGate`, read by Progress's writes and the set-up's finish, with no lock.
+- `docs/GO-LIVE.md`'s house paragraph gains "publish the body-data consent before sign-up opens (CX10b step 10)".
+- Section 3: L103 to L106, and the lines below.
+
+**Tests.** Domain and architecture tests whole. Inside `scripts/TestPostgres.ps1`, with a container name of its own:
+
+- Domain: `A16aLegalDocumentDomainTests`: no joining audience is asked the new kind; `ToShow` and `Check` never list it.
+- A new `CX43BodyDataConsentTests`:
+  - nothing published: a trainee's weigh-in, measurement, photo and set-up start kept as today; the read not due;
+  - a version published through the admin's route (`A16aPublishAsync`, words marked as a test): each of the four refused 409 `body_data_consent_required`, nothing stored (no row, no media asset, nothing counted against the allowance); the read due, with the document; a Max trainee refused too;
+  - after `POST /api/legal/consents`: kept; the read not due; one acceptance row, also after a second accept and after two at once;
+  - a version replaced: due again; withdrawn: not due;
+  - the staff's routes for the trainee refused with the staff's words, then kept after the trainee's yes; a staff member's own acceptance changes nothing;
+  - never refused: corrections, a date move, a start's correction, a photo's removal;
+  - a coach's client and a client the house invited never refused, the read not due; a coach's client accepting the document gets 404;
+  - a version asked once per person and one asked in the house both work; an acceptance naming another workspace is refused;
+  - signed out 401 on the read; a member of another workspace sending the house's `X-Tenant-Id` 403; staff on the client's read 403; a released trainee refused at the door;
+  - the refusal's body and the log lines hold no typed value.
+- `A16aLegalConsentTests`: the new kind on the admin's routes (publish, list, withdraw), and in `ListCurrentAsync` for the house's client and for anyone else. `N9a1TraineeSignUpTests`: a sign-up with the body-data consent in force does not ask it.
+- `B6StartingWeightTests` and `N9c5HealthStepTests`: the set-up's finish refused, then kept after the yes.
+- The classes that write body data, unchanged with nothing published: `Phase5AProgressTests`, `Phase5B1BodyMeasurementTests`, `Phase5B2ProgressPhotoTests`, `R53cPhotoRetakeTests`, `Phase5B6BodyweightDateCorrectionTests`, `N9b5FreeProgressTests`, `Phase6A1CheckInTests`, and CX45b1's `CX45bProfileSlipsTests`, which finishes set-up on the person's route and the staff's.
+
+### CX43b · An explicit yes before body data is kept, on screen
+
+**Fixes** the owner's Q9 (a) on screen. Built after CX43a and CX42c. Coaches' spaces do not change: no coach's sheet asks, and the house's staff read the server's sentence in their sheet's summary, as for any refusal.
+
+**Today.**
+
+- A trainee's Log weight, Log measurements and Add photos (`features/progress/weigh-in-sheets.ts`, `measurement-sheets.ts` and `photo-sheets.ts`), opened by `entry-sheets.ts` from Progress and Your entries, send through `EntrySheet.send` (`entry-sheet.ts`). A refusal shows in the sheet's summary (`entryRefusal`, `progress-entries.models.ts`), with what was typed kept. Since CX43a, once a body-data consent is published, the server refuses a trainee's first entry 409 `body_data_consent_required`, "TB Gym keeps weigh-ins, measurements and photos only after you say yes. Add one on Progress to be asked.", and the sheet shows only that sentence, with no way to say yes.
+- The legal pages know four kinds: `LEGAL_KINDS`, `legalKindName` and `legalAudienceLine` in `features/legal/legal.models.ts`; the publish form starts every kind but the health intake consent on "Once per person" (`defaultContext`, `features/platform-admin/legal-documents.models.ts`). `/legal/{id}` shows a version. Joining pages tick each sentence with "Read the {name} (version {v})", which opens a new tab (`features/legal/legal-acceptance.ts`). The generated client does not know the fifth kind.
+- D6's sentence is `TB_GYM_COACH_SEES` (`core/client-self/trainee-words.ts`), shown on `/train`, Me and the photo sheets; the lawyer may reword it (section 3).
+
+**Builds.**
+
+1. The client: `npm run api:generate` (the fifth kind, the read, the refusal).
+2. The yes before the first entry, on the person's own sheets in TB Gym's own space (`isHouse`, no `clientId`):
+   - a Log weight, Log measurements or Add photos sheet that opens there reads `GET /api/progress/me/body-data-consent` once; no other page reads it in this row (Food's target reads it later, CX17b2);
+   - while it says due, Save first opens a dialog over the sheet, in the person's mode:
+     - its title, the document's name: "Body data consent";
+     - the version's acceptance sentence, word for word (`dir="auto"`);
+     - the link "Read the Body data consent (version {v})", which opens `/legal/{id}` in a new tab, as the joining pages say it;
+     - D6's sentence, `TB_GYM_COACH_SEES` itself as it reads then (today "TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos."), never a copy;
+     - "Yes, keep them" (filled) and "Not now" (text);
+   - "Yes, keep them" records the acceptance (`POST /api/legal/consents`, with the house's id when `inTheHouse`), then the sheet sends what was typed, and its toast is the entry's own ("Weight logged for today.");
+   - "Not now", × or Escape sends nothing. The sheet keeps what was typed, its summary says "Nothing is kept until you say yes.", and focus goes back to Save;
+   - a failed acceptance sends nothing, and the summary says "Your answer couldn’t be saved, so nothing was kept. Try again.";
+   - a failed read asks nothing: Save sends, and the server's 409 brings the question as below;
+   - a version replaced while the sheet was open (`/api/legal/consents` answers 404 for it): the sheet reads again and asks again;
+   - the server's 409 all the same (a version published while the sheet was open): the sheet reads again, asks, and sends once more after a yes;
+   - once the person said yes, no sheet asks again. A new version asks once more at the next new entry (CX43a's L105).
+3. The legal pages know the fifth kind. `LEGAL_KINDS` gains `BodyDataConsent`, last. Its name: "Body data consent". Who is asked: "Asked of people who train with TB Gym, at their first weigh-in, measurement or photo. Until a version is published, those are kept with no question." The publish form starts it on "Once per person", as `defaultContext` already does; its comment names the kind. `/legal/{id}` shows it by that name.
+
+**Small details.**
+
+- The dialog's sentence is the published version's. Its title and link name the document as the legal pages do, D6's sentence is the app's own constant, and the two buttons are the coachless plan's (3.10): all listed for the lawyer (section 3; L107).
+- The who-can-see sentence keeps its words through phase B: CX19c leaves naming {Coach} there to the lawyer (its Left out line), and CX30 does not touch it. Whoever rewords it later, the dialog follows: it stays one constant, so the yes keeps saying who sees body data.
+- One small component in a lazy file of its own, `features/progress/body-data-yes.ts`, used by the three sheets and later by Food: CX17b2 opens it on its target's 409 `body_data_consent_required` and sends again after a yes. It takes the document the sheet's read sent, or reads it itself when opened on a 409. It records the acceptance and tells its caller whether the person said yes; the caller sends. The read and the acceptance live in a lazy file too, with a fresh antiforgery token before the acceptance, as the sheets' writes take one. Nothing joins the first download: it is measured before and after (about 482.64 of 520 kB at phase A's end).
+- Log measurements asks once for all its lines; Add photos asks once, before its first upload.
+- The sheet's leave question and its unsaved state stay as built. The dialog opens over the sheet as the kit's questions do (`GuardedSheets`).
+- At 360 px with 200% text the buttons stack, the sentence wraps, and nothing scrolls sideways.
+- Left out: the check-in's photo step and Max's set-up show the server's sentence, which names Progress, until CX40 and CX41 ask there (Max stays off).
+- The live pass publishes a test version in its own throwaway database through the admin's page, its words marked as a test. Nothing is seeded.
+
+**Rules and docs.** UI plan §5 M5: the yes before a trainee's first weigh-in, measurement or photo. §5's Legal documents paragraph: the fifth kind and when it is asked. §6: "Body data consent", "Yes, keep them", "Not now", "Nothing is kept until you say yes.". The plan's appendix A: the yes. PRG-017 (CX43a) holds the rule.
+
+**Tests.** Web only.
+
+- Vitest:
+  - a new `body-data-yes.spec.ts`: the title, the sentence, the link, D6's sentence read from its constant, both answers and what each tells its caller; opened on a 409 with no document, it reads first, and a failed read asks nothing;
+  - `weigh-in-sheets.spec.ts`, `measurement-sheets.spec.ts` and `photo-sheets.spec.ts`: due, Save opens the dialog and nothing is sent before the yes; the acceptance, then the entry; Not now sends nothing and keeps the values; a failed acceptance; a failed read; a replaced version; the server's 409; not due, as built; a coach's sheet never reads or asks; a client outside the house never reads;
+  - `legal.models.spec.ts`, `legal-documents.models.spec.ts` and `legal-document.spec.ts`: the fifth kind's name, line and default.
+- Playwright, mocked: `progress-entries.e2e.ts` (the dialog at 390 px, 360 px at 200% text and dark; axe with it open; by keyboard, Tab order and Escape); `legal.e2e.ts` and `platform-admin.e2e.ts` (the kind listed and published).
+- A live pass on a throwaway stack: publish a test version; a trainee logs a weight from "+ Log weight" at the foot of Progress's weight card (CX42c) (asked; Not now keeps nothing; asked again; yes keeps it), then a measurement from "Add measurements" (not asked); the house's staff entering a weight for a trainee who has not said yes read the server's sentence; a demo coach's client is never asked. Stills for the row's own check: 390 px, 360 px at 200% text, dark, by keyboard; the staff's sheet at 390 px and 1440 px.
+
+### CX17a · Food, the calorie log, the server
+
+**Fixes** the server half of the coachless review's L23 (someone who joins alone has no food at all: no log on Free or Pro) and its L25 in part (food eaten off a plan is typed box by box, with no list to pick from). The owner's food ladder of 3 December 2026 replaces plan-final 3.6's tier table and Q1 (a)'s "no numbers". It changes decision 26 and C20 (in plan-final's words, "no food below the paid tiers") and SUB-019, where Free covers Training alone. Free keeps a calorie log. Pro and Max also log protein, carbs and fat. Max keeps the coach's meal plan and its daily log as today. The lawyer (2 December 2026): Food opens once it is built. This row is server only: CX17b1 draws it, and CX39a adds Pro's target to its read. Coaches' spaces do not change. Every new route answers 404 outside TB Gym's own space and to anyone who is not its own trainee, and no meal-plan route changes.
+
+**Today.** Phase A, now built, changed none of this.
+
+- A client's food is a player for a meal plan a coach assigned. The client routes (`Modules/Nutrition/NutritionEndpoints.cs`, the `/api/nutrition/me` group under `TenantClient`) are `GET /day`, `GET /recipes/{recipeId}`, `PUT /choices`, `POST /custom-foods`, `POST /custom-foods/{foodId}/reverse` and `POST /logs/{dailyLogId}/complete`. Each finds the caller's current profile (`ClientProfiles.CurrentFor`), asks `ICoachingFeatureAccessService` for Nutrition first (`Application/NutritionApplicationService.cs`, `GetNutritionAccessAsync`) and reaches a day through a `ClientNutritionPlan` of theirs.
+- Free's one option covers Training alone (`Modules/Subscriptions/HousePlans.cs`, `HouseFreePlanRule.Features`). A Pro option covers what the staff ticked, which is Training as sold. So a Free or Pro trainee's Nutrition is `NoEntitlement`: the day reads JSON null and every write answers 403.
+- A daily log (`DailyNutritionLog`, `Modules/Nutrition/NutritionDomain.cs`) must name a plan and a plan day: both composite keys are non-null (`Persistence/GymDbContext.Nutrition.cs`). A person has one log a date (`IX_DailyNutritionLogs_TenantId_ClientProfileId_Date`). `RecordOwnChoiceAsync` and `AddOwnCustomFoodAsync` read a clash on that index as two requests starting the same day. A completed log is frozen (`TR_DailyNutritionLogs_CompletedImmutable`).
+- An extra food (`DailyNutritionCustomFood`, NUT-012, ADR 0032) is typed with a name of up to 200 characters, an amount above 0 and up to 100,000, a unit and all four numbers, each required and none below 0 (`CK_DailyNutritionCustomFoods_Values`). It is append-only (`TR_DailyNutritionCustomFoods_Append`) and removed by a reversal that can happen once (`DailyNutritionCustomFoodReversal`, one per food). A day takes at most 50, reversed ones included, and only on an active plan day.
+- Foods belong to the staff (`GET /api/nutrition/foods`, `TenantCoach`): a `FoodItem` (its name up to 300 characters) with its append-only `FoodItemVersion`s. Each version has a basis (a quantity; a `FoodQuantityUnit` of Gram, Millilitre or Serving; a `PreparationBasis` of raw, cooked, as sold or prepared), protein, total carbohydrate (NUT-011), fat, and `ComputedCalories` under the energy policy it was saved with. Archived foods are hidden. Nothing is seeded (ADR 0008), and the demo's house has no food. A recipe line works its numbers out from a version, in that version's own unit, and counts its calories again under the workspace's energy policy when it is saved (`BuildRecipeIngredientsAsync`), not from `ComputedCalories`.
+- The server reads a trainee's tier (`Application/HouseTierReader.cs`, `TraineeTierAsync`) after asking `ICoachingFeatureAccessService.EvaluateAllAsync`. The tier is null for anyone not self-directed, outside the house, blocked, or with an inactive membership, and for a trainee no plan of a tier grants today (`HouseTierRule.TierOn`). `HouseTierNames` names the tiers in the server's sentences (CX03a). The own profile read carries `selfDirected` (the notes plan's N9a1) and, since CX02a2, `houseTier` (the Clients module's `TraineeTier`: `Free`, `ProPlus` or `Max`).
+
+**Builds.**
+
+1. The calorie log is a record of its own, not a daily log with no plan (L108). In the Nutrition module:
+   - `FoodLogEntry` (`nutrition."FoodLogEntries"`) holds:
+     - the trainee's profile, and the house day it was eaten (`Date`);
+     - a name, trimmed: a typed one of 1 to 200 characters, as an extra food's (NUT-012); a list item copies the food's name when it is logged, and a food's name runs to 300 characters, so the column holds 300;
+     - `FoodItemVersionId` for a list item, else null;
+     - an amount above 0 and at most 100,000 (an extra food's bound) and its unit, both or neither (a list item always has both);
+     - calories, 0 to 20,000;
+     - protein, carbohydrate and fat in grams, all three or none, 0 to 10,000 each (an extra food's bounds, NUT-012);
+     - `CorrectsEntryId`, the entry it replaces, or null;
+     - the base entity's stamps.
+   - `FoodLogEntryRemoval` (`nutrition."FoodLogEntryRemovals"`) holds the entry it ends (at most one each, by a unique index), why (`Removed` or `Corrected`), and who and when. An entry is live while nothing ends it.
+   - `FoodLogCommand` (`nutrition."FoodLogCommands"`) holds one row a write: its idempotency key, the kind (add, correct or remove), the profile, the fingerprint of the normalized command (SHA-256) and the entry it made or ended. Every write's key lives in this one table, as `MessagingCommandRecord` keeps messaging's (`Modules/Messaging/Message.cs`), so a key spent on an add is never honoured by a removal.
+   - In the database:
+     - the three tables are `TenantEntity` tables under the tenant filter and write guard (`ConfigureTenantEntity`);
+     - tenant-composite keys go to the profile, the food version, and the entry a removal or a command names; a correction reaches the entry it corrects through an alternate key on `(TenantId, ClientProfileId, Date, Id)`, so it stays on that entry's profile and day;
+     - checks hold each bound, both-or-neither and all-or-none;
+     - a filtered unique index sits on `CorrectsEntryId`, a unique `(TenantId, IdempotencyKey)` on the commands, and an index on `(TenantId, ClientProfileId, Date)` on the entries;
+     - UPDATE and DELETE are refused on all three (`platform.reject_append_only_mutation()`, as the house's asks are kept);
+     - a trigger refuses an entry whose profile is not self-directed, as `subscriptions.guard_house_plan_ask` refuses an ask (`Persistence/Migrations/20261113155845_HousePlanAsks.cs`), so the rows stay in TB Gym's own space (the mark exists only in the house);
+     - the migration's `Down` refuses once a row is kept ("roll forward").
+   - The module never names the house's tiers. Its rules take `FoodLogDetail` (`Calories` or `CaloriesAndMacros`), which Infrastructure maps from `HouseTier`.
+2. Who reaches it (`Application/NutritionApplicationService.FoodLog.cs`; L109):
+   - The workspace must be the house (`WorkspaceCalendarReader`, `IsHouse`) and the caller's current profile (`ClientProfiles.CurrentFor`) self-directed. Otherwise every route below answers 404.
+   - The tier comes from `HouseTierReader.TraineeTierAsync`. No tier (a block, a platform block, an inactive membership, or no plan of a tier granting today) answers 403, as for every feature.
+   - Free reads and writes `Calories`. Pro (`ProPlus`) and Max read and write `CaloriesAndMacros`.
+   - The Nutrition feature does not open the log. That feature is a coach's meal plan, and granting it to Free would open the meal-plan routes and their place in the dock.
+   - A client the house invited, and every coach's client, keep today's Nutrition and get 404 here.
+3. The routes, in the `/api/nutrition/me` group. Each write checks the antiforgery token.
+   - `GET /food-log?date=`. The date defaults to the house's today. Any day can be read, and a day with nothing reads empty. It answers:
+     - `date`, `today`, `weekStart` and `macrosShown`;
+     - the day's live entries, oldest first: id, name, amount, unit, calories, protein, carbs, fat, `fromList`, when it was logged, and the entry it corrected;
+     - the day's totals: calories, the three macros, items and `itemsWithoutMacros`;
+     - the house week holding the day (`WeekStartsOn`, seven days), each day with its calories, macros, items and `mealPlanDay`.
+   - `POST /food-log/entries`, with either a list item `{ idempotencyKey, date?, foodItemVersionId, amount }` or a typed item `{ idempotencyKey, date?, name, calories, amount?, unit?, proteinGrams?, carbohydrateGrams?, fatGrams? }`.
+   - `POST /food-log/entries/{entryId}/correct`, with the same bodies but no `date`. In one transaction the entry is ended as `Corrected` and the new one names it, on the same day; the old one stays as history.
+   - `POST /food-log/entries/{entryId}/remove`, with `{ idempotencyKey }`.
+   - Each write answers with the day, as the read does.
+   - `GET /foods?query=&skip=&take=`, paged as the staff's list is (25 by default, 100 at most). It lists the house's foods that are not archived and whose name holds the words (`ILIKE`, as `ListFoodsAsync`), by name. Each food gives its current version's id, its name, its basis (quantity, unit, and raw, cooked, as sold or prepared) and that basis's `ComputedCalories`, plus protein, carbs and fat on `CaloriesAndMacros` only. No allergen, source, label or photo. Trainees search the house's foods only, never USDA (L110).
+4. What each tier holds, kept on the server:
+   - On Free no read carries protein, carbs or fat: each is null in the entries, the totals, the week and the food list. A typed item that sends them is refused with 409 `food_log_macros_need_pro`, "Protein, carbs and fat come with Pro." (the name comes from `HouseTierNames`), and nothing is kept.
+   - A list item keeps the list's four numbers on every tier, since they come from the list, not from the person (L111). Someone who moves to Pro then reads macros on their list items, and none on items they typed on Free.
+   - On Pro and Max, typed macros are optional: all three or none.
+   - Max, and a Pro plan staff made with Nutrition (possible until CX27's tier rule; CX17b1 item 9 gives it Max's card): a day the trainee's open meal plan covers takes no new item and no correction. The rule goes by the meal plan, never by the tier name: such a day is an active `ClientNutritionPlan` day of theirs, while their Nutrition is allowed. The answer is 409 `food_log_meal_plan_day`, "Your meal plan covers this day. Log it there." (L112). Its daily log and every meal-plan route stay as they are. The read marks the day `mealPlanDay` and adds that daily log's own totals (its `Selected*`, as the meal plan's day reads them) to any food-log items of the day, so the week is complete.
+5. The numbers:
+   - A list item names a version and an amount in that version's own unit. The request carries no unit, so nothing is converted, raw to cooked included. It takes the version's numbers in proportion to the amount (amount ÷ basis quantity), and its calories are the version's `ComputedCalories` in proportion, so the calories the list shows for a basis are what that amount counts (L113). An amount whose numbers pass an entry's bounds is refused beside the amount (400).
+   - Only a food's current version is taken. An older one, or one whose food was archived since, answers 409 `food_changed`, "This food was updated. Search for it again." (`food_changed` is the staff's code for a stale food). A version this space does not hold answers 404.
+   - The name and numbers are copied when the item is logged, as NUT-006 copies a plan. A new version or an archive never changes a logged item.
+   - A typed item keeps what was typed.
+   - The numbers are kept to six decimals, as an extra food's are, and rounded only on screen.
+6. Days and limits:
+   - `date` is a house day (`DateOnly` in the house's time zone), from the record's first house day (the day it was created, in house time) to the house's today. Any other day is refused (400).
+   - A day holds 50 items at most, removed and corrected ones included, as an extra food's day does (NUT-012): 409 `food_log_day_full`, "A day holds 50 items."
+   - One trainee's writes run one at a time, under a transaction-scoped advisory lock with a namespace of its own (as `HousePool.OwnExerciseLockKey` does), so the count and the key are read under it.
+   - A correction keeps its entry's day. A wrong day is fixed by removing the item and adding a new one.
+7. Idempotency and races:
+   - Each write carries a key, a Guid that is not empty, bound to the normalized command: the kind, the caller's profile, the entry, the day, the food version or the trimmed name, and the numbers as values.
+   - The same key with the same command answers the first result (the day as it now reads), whether the two arrive one after the other or at once. The key with another command, or a key another trainee spent, answers 409 `idempotency_key_reused`, keeps nothing and shows nothing of anyone else's.
+   - Ending an entry that is already ended answers 409 `food_log_entry_changed`, "This item changed in another tab. Reload your day." When a correction and a removal of one entry arrive at once, one is kept: the removals' unique index decides.
+   - An entry that is not the caller's current profile's, or not in this space, answers 404.
+
+**Small details.**
+
+- No meal-plan code changes: `GET /day`, `PUT /choices`, `POST /custom-foods` and its reverse, `POST /logs/{dailyLogId}/complete`, the extra food's rows and ADR 0032 stay as they are. The Progress dashboard's "days logged" still reads daily logs alone (section 3).
+- No staff route reads the calorie log, so D6's sentence (workouts, weigh-ins, measurements and photos) stays true (section 3).
+- Nothing waits for a switch: the owner's word of 2 December opens Food once it is built. The food list is empty until the house's staff add foods on Foods (by hand, from a label, or from USDA once its key is set). Until then a trainee types their food (section 3).
+- No notice is sent. Logs carry ids and counts only: no food name or number reaches a log line, an exception or a notice.
+- Closing an account keeps the entries under the anonymous record, as it keeps workouts (CLI-027). After someone leaves, `CurrentFor` finds no current record, so their entries are kept but never read by these routes. A returning trainee's new profile starts empty.
+- `house clear` needs no new check: it already refuses while the house holds a self-directed trainee, and every entry names one.
+- The read costs a fixed number of queries: the calendar, the profile, the tier read, the week's entries, and on Max the week's meal-plan days and their daily logs. No query runs per entry.
+- The screen can tell who sees Food from the own profile read (`selfDirected`, and `houseTier` since CX02a2), so no new fact is needed.
+- The web does not change here. `npm run api:generate` is CX17b1's, as T4a left it to T4b.
+- CX39a adds the day's target, `numbersOff` and `numbersOffVersion` to the read.
+- The coachless review's B27 (a banana at 89 kcal in the staff's USDA search and 99 once saved) stays on the staff's side: a trainee reads saved foods only, one number each (section 3).
+
+**Split, if the session runs short.** First build items 1 to 4, 6 and 7 for typed items only (the record, the commands, the gate, the read and the writes, the tier rule, days, limits and keys), with their tests. Then build item 5 and `GET /foods`, the list items.
+
+**Rules and docs.**
+
+- A new rule NUT-016, the calorie log: who keeps it; what each tier holds; the record, its commands and its append-only history; corrections and removals; the meal-plan day; the day's limit; the keys; and that nobody else reads it. It also says that CX17c's plate guide follows `CaloriesAndMacros`: it shows where the read says `macrosShown` (Pro and Max), never on Free.
+- SUB-019: Free holds Training and the calorie log (NUT-016), which is a feature of the house's tiers, not a commercial feature. Pro and Max add protein, carbs and fat. Max keeps the coach's meal plan. Decision 26 and C20 as the ladder changed them (3 December 2026).
+- NUT-012: a trainee's own calorie log falls under NUT-016; an extra food stays part of a meal-plan day.
+- CLI-027: the list of what is kept gains the calorie log. Section 10's table: the log's protections.
+- A one-page ADR 0045, "Food by tier" (CX43a's body-data ADR takes 0044 before it):
+  - the ladder;
+  - Food open once built, with the lawyer's and a dietitian's reading after (2 December);
+  - the log as its own record, and why;
+  - the gate: the house's tier read, not a `CoachingFeature`;
+  - the food list: the house's own foods, nothing seeded, no USDA search for trainees;
+  - the photo calculator later, on Pro and Max, never on Free;
+  - plan-final §10's "a food diary" and "any number on Free" overturned.
+- ADR 0032 and ADR 0041's Consequences: one line each pointing to ADR 0045. ADR 0008: the calorie log beside the lifecycle, naming food versions.
+- ARCHITECTURE.md, the Nutrition paragraph: the calorie log, composed in Infrastructure with the house's tier.
+
+**Tests.**
+
+Domain, `CX17aFoodLogDomainTests`:
+- an entry's bounds (a typed name's 200 and a copied name's 300, the amount, calories, each macro), both-or-neither and all-or-none;
+- a list item's numbers in proportion, in the version's unit, and its calories from `ComputedCalories`; an amount whose numbers pass the bounds refused;
+- a day's live entries and totals with a removal and a correction, and `itemsWithoutMacros`;
+- every macro left out under `Calories`;
+- the fingerprint: the same command matches with other white space, or with 2 typed as 2.0; another name, amount, day or profile does not.
+
+Integration, `CX17aFoodLogTests`, on a throwaway PostgreSQL:
+- Free: a typed name and calories are kept and read, with the day's total and the week. Sent macros answer 409 and nothing is kept. A list item counts its calories in proportion, and no read or list shows its macros.
+- Pro: typed macros are kept and read; a list item has all four numbers; `itemsWithoutMacros` counts. A Free trainee who moves to Pro reads macros on their list items and none on their typed Free items.
+- Max: macros are read. A day the open meal plan covers refuses an item and a correction while Nutrition is allowed, and takes one (as Free) while Max is paused. The week marks the day and counts its daily log. A Pro trainee whose plan staff made with Nutrition, with a meal plan assigned, is refused on its days as Max is.
+- Corrections and removals: the history is kept (the old entry and its removal), with the day's live entries and totals. Removing twice; correcting a corrected entry; another trainee's entry answers 404.
+- Keys: the same key twice keeps one item, one after the other and two at once. The key with another command (an add's key sent to remove) answers 409. Another trainee's key answers 409 and shows nothing of theirs.
+- Races: a correction and a removal of one entry at once keep one. Two adds at once on the 50th item keep 50 and refuse one.
+- Days: tomorrow, and a day before the record began, are refused. The house's day is checked at 23:30 and 00:30 Beirut time.
+- Reach: anonymous 401; the house's staff 403 (`TenantClient`); a coach's client in another space 404; a client the house invited 404; a blocked trainee 403; a member of another space sending the house's `X-Tenant-Id` is refused; a trainee who left 403 (their membership is gone, as `T10aRoutineTests` pins for routines); a returning trainee never reads the old profile's entries.
+- The food list: never another space's foods; archived foods left out; paging bounds; an older version and an archived food's version answer 409; another space's version 404.
+- No food name or number appears in a captured log line (`SensitiveLogCapture`).
+- `N9eAccountClosureTests`: the entries are kept under the anonymous record.
+
+Database, `CX17aFoodLogDatabaseTests`, with crafted SQL:
+- UPDATE and DELETE are refused on all three tables;
+- the trigger refuses an entry for a client who is not self-directed;
+- the unique index refuses a second removal of one entry;
+- a key used twice on the commands is refused;
+- a correction naming an entry of another day or profile is refused by its key.
+
+Unchanged and run: `ClientNutritionCustomFoodTests`, `Phase4NutritionHardeningTests`, `R53dNutritionReadsTests`, `R44cFoodsTests`, `Phase5B4ProgressDashboardTests`. Architecture: `ModuleDependencyTests` (Nutrition still references SharedKernel alone, with no `HouseTier` in it), `TenancyModelInvariantTests` (the three tables carry the tenant, its filter and its keys) and `HouseTierNameTests` (no "Pro+" in a new string).
+
+### CX39a · Pro's numbers, the server: the target
+
+**Fixes** the coachless review's L25 in part: a trainee's own numbers. The tester found "her calories are arithmetic from her answers" on the coach's sheet, "but a trainee gets 403; sex never asked; work as free text". The owner's food ladder of 3 December 2026 gives Pro, and so Max, "a daily target from the app's own maths", as plan-final 3.6's "Pro's numbers" describes it (`SelfServeTarget` 1.0 and its guards). That moves CX39 from plan-final's phase H into phase B. The coachless plan's R23: the floors refuse only in the self-serve method. The lawyer (2 December 2026): open once built; the lawyer and a dietitian read it after. This row is server only: CX17b2 draws it, and CX39b moves it each week. Coaches' spaces do not change: the coach's targets sheet, its calculations and overrides, its floors as warnings, and `Nutrition:EnergyModel:Version` stay as they are.
+
+**Today.** This describes the code after CX17a (the calorie log and its read), CX13a (the first run's coded answers) and CX43a (the body-data yes and its gate). Phase A, now built, changed none of it on the server; CX45b2 changed only how screens show a weight (the weigh-in line below).
+
+- The energy model is built for staff:
+  - `Modules/Nutrition/NutritionCalculations.cs` holds `MifflinStJeor` 1.0 (with two alternatives), `OccupationStepsPal` 1.0, `BmrTimesPal` 1.0 (the resting estimate times the multiplier, kept to three decimals) and the NUT-008 split. Its protein warnings run per kilogram of body weight: 1.4 to 2.0, or 3.1 in a deficit.
+  - `Modules/Nutrition/EnergyModels.cs` holds version 2: `OccupationStepsPal` 2.0 (four kinds of work, five step bands, 0.02 a weekly workout, 0.14 at most), `CoachChosenPal` 1.0, `WalkingCost` 1.0, `WeeklyWeightChange` 1.0 (7,700 kcal a kilogram), `EnergyTargetFloors` and `EnergyPreviews.Work`. The floors (1,200 for women, 1,500 for men, and the resting estimate) are warnings: "The coach decides." `EnergyPreviews.Work` works out the targets sheet's numbers and records nothing.
+  - The sheet's protein picks are 1.6, 1.8, 2.0 and 2.2 g per kg (`features/nutrition/client-nutrition.models.ts`, `PROTEIN_PER_KG`).
+- New calculations use version 1 unless `Nutrition:EnergyModel:Version` is 2 (`Application/NutritionApplicationService.Energy.cs`):
+  - Development sets 2 (`src/backend/TB.Gym.Api/appsettings.Development.json`), production sets nothing (`compose.production.yaml`), and the integration tests pin 1 by the test's name, except version 2's own (the `B8aV2` and `B8bV2` prefixes in `tests/backend/TB.Gym.Api.IntegrationTests/Phase3TrainingWorkflowTests.cs`).
+  - `PreviewEnergy` answers 409 `energy_version_2_off` under version 1.
+  - Version 2 becomes the coach's default only after B8c's review (`docs/CRITIQUE-FIXES-2026-10.md`). ADR 0008 says "A qualified reviewer must approve … before production launch".
+- Every route is the staff's: `POST /api/nutrition/energy-preview` and `POST /api/nutrition/clients/{clientProfileId}/calculations` (`TenantCoach`). A calculation is an append-only `NutritionCalculationSnapshot` (`TR_CalculationSnapshots_AppendOnly`) whose inputs are the coach's request, with the age in years. A client sees its numbers only as the rings of an assigned meal plan. The client group has no target route.
+- A trainee's record (`Modules/Clients/ClientProfile.cs`) holds the date of birth (always, CLI-024), the height and average steps when given, work as free text and goals as words. There is no sex field. Since CX13a it also holds the first run's coded answers, among them `TrainingGoal` (`LoseFat`, `BuildMuscle`, `GetStronger`, `FeelFitter`) and `DaysPerWeek` (2 to 7, or empty), and a trainee off Max no longer meets the set-up form (CX13b), so a new trainee's height and steps are usually empty (plan-final 3.3).
+- Weigh-ins belong to Progress (`BodyweightObservation`, `Modules/Progress/ProgressModule.cs`): one a day, in kilograms, corrected with history. The observation keeps three decimals of a kilogram, with the value and unit as typed. Since CX45b2 screens show a body weight to one decimal (`bodyweightShown`, `core/units/body-units.ts`; PRG-001); the server, the API and what is stored did not change. The coach's sheet starts from the latest weigh-in of the last 84 days (`features/nutrition/client-nutrition.ts`, `readWeight`). Since CX43a, once the owner publishes the body-data consent, a new weigh-in is kept only after the person's yes (`BodyDataConsentGate`, 409 `body_data_consent_required`). Until then weigh-ins are kept as today, and those kept before stay (CX43a L103, L104).
+- NUT-015: the floors are warnings, never refusals.
+
+**Builds.**
+
+1. `SelfServeTarget` 1.0: a pure method of the Nutrition module with its own key and version. It is built from parts the coach's tool already names, and pinned to them whatever `Nutrition:EnergyModel:Version` says (L114):
+   - the resting estimate: `MifflinStJeor` 1.0, with its male constant (the higher of the two) when sex is not given (L115);
+   - the multiplier: `OccupationStepsPal` 2.0, from the kind of work, steps a day and workouts a week;
+   - what they burn: `BmrTimesPal` 1.0;
+   - the goal:
+     - Lose 0.25, 0.5 or 0.75% of body weight a week (plan-final's presets, backed in the research by Helms, Garthe and the ISSN);
+     - Maintain;
+     - Gain 0.25 or 0.5% a week (Iraki).
+     - The daily adjustment is that share of the weight, at `WeeklyWeightChange` 1.0's 7,700 kcal a kilogram, divided over seven days.
+   - protein: 1.6 g per kg (Morton's 1.62 plateau), or 1.8, 2.0 or 2.2 when picked (the sheet's picks; Iraki's 1.6 to 2.2), never above 2.2. Up to a BMI of 30 it is worked from the weight. Above a BMI of 30 plan-final works it from an adjusted weight it leaves to the dietitian, and no named source in the plans gives one, so there the method gives no protein number and says why (`AdjustedWeightNeeded`), until a dietitian names it and a new version takes it (L116). The calories are worked out as for anyone.
+   - The guards, each a fixed reference test (plan-final 3.6; the coachless plan's safety review, S11), applied in this order:
+     - a pace above 1% a week is refused, and only the presets are taken;
+     - below a BMI of 18.5, maintain only: every goal works out at what they burn (`LowBmi`);
+     - at most 750 kcal a day below what they burn (`DeficitCap`; the 2013 AHA/ACC/TOS guideline's largest fixed deficit);
+     - the target is never under the floor, which is the higher of two numbers: 1,200 kcal for women or 1,500 for men (1,500 when sex is not given), and the resting estimate (`SexFloor` or `RestingFloor`, whichever is the higher). These are `EnergyTargetFloors`' figures. Here they bind (R23): a target under the floor is raised to it, while the coach's sheet keeps them as warnings.
+     - The last guard that changed the number is the one named: when the cap and a floor both act, the floor is named.
+   - The method answers:
+     - every input, and each part's key, version and value;
+     - BMI, the adjustment and the floor;
+     - the target, unrounded, and the number shown: the nearest 50 kcal (half away from zero), but never under the floor, so a target at or near its floor is shown rounded up (L120);
+     - the protein and the weight it was worked from, or none and why;
+     - the guard that bound: `DeficitCap`, `LowBmi`, `SexFloor`, `RestingFloor` or none.
+   - When a guard binds, the read names it, and CX17b2 words it, using plan-final's sentence for the floors and the cap: "This is as low as TB Gym goes. A dietitian can set a plan for you." (L121).
+   - There is no fat or carbs target: plan-final's Pro numbers are protein and calories (section 3).
+2. `PersonChosenTarget` 1.0: a person's own calories win over the app's, as a coach's override wins over a formula (NUT-008).
+   - It sits over the worked-out target in force, which it names. With none, it answers 409 `target_needed`, "Work out your numbers first." (L118).
+   - The calories run from 1 to 20,000 kcal, the module's bound on one typed calorie figure.
+   - They keep that target's guards: never under its floor, never more than 750 kcal under what it says they burn, and while its BMI is under 18.5 never under what they burn. Otherwise the choice is refused with 409 `own_target_under_floor` and plan-final's sentence (L118).
+   - Protein stays the worked-out target's, or none.
+3. The record: `OwnNutritionTarget` (`nutrition."OwnNutritionTargets"`), one append-only row for each target worked out or chosen.
+   - It holds:
+     - the profile, the method's key and version, and the house day it takes effect (the day it was set);
+     - the target and the number shown, the protein, the floor and the guard, the goal and pace, and the parts' values;
+     - for a person's own target, the worked-out target it sits over;
+     - the inputs as used, as jsonb: the weigh-in's id, day and kilograms; the height and where it came from; the age in whole years (not the date of birth, which closing an account empties and a kept copy would outlive); sex or none; the kind of work, steps and workouts a week; the protein pick; BMI;
+     - the key and fingerprint, unique in the space.
+   - It is a `TenantEntity` under the tenant filter and write guard. Triggers refuse every UPDATE and DELETE outright (`platform.reject_append_only_mutation()`) and a profile that is not self-directed, as CX17a's do. The migration's `Down` refuses once a row is kept.
+   - The target in force on a day is the newest row taking effect on or before it. CX39b adds its weekly moves.
+4. Numbers off: `OwnNutritionPreference` (`nutrition."OwnNutritionPreferences"`), one row per trainee (unique).
+   - It holds `NumbersOff` and its row version, and nothing else: no reason and no date of any check.
+   - It is a `TenantEntity` under the tenant filter and write guard, as the target rows are: a tenant-composite key to the profile, unique on (tenant, profile), and the targets' trigger refusing a profile that is not self-directed. It is a mutable setting, so it takes no append-only trigger.
+   - `PUT /api/nutrition/me/numbers` takes `{ numbersOff, version }`, with a null version while no row is kept. It works on every tier, behind CX17a's gate, so a screen may turn numbers off on Free too. The version comes with `numbersOff` on the food-log read (`numbersOffVersion`, item 5), which every tier reads, since Free's `GET /target` answers 403. A stale version answers 409 `concurrency_conflict` (L119).
+   - While numbers are off, no target is returned anywhere. Working one out or choosing one answers 409 `numbers_off`, "Your numbers are off. Turn them on first."
+   - It is Food's flag alone. CX42a's `HidesWeightLine` (the account's "Hide my weight line" on Progress) is another flag, and neither reads or sets the other.
+5. The routes, in the `/api/nutrition/me` group. CX17a's gate applies, then the tier read must say Pro or Max. On Free, `GET /target` answers 403, as a closed feature's read does (NUT-009), and the two writes answer 409 `house_numbers_need_pro`, "Your numbers come with Pro." The name comes from `HouseTierNames`, as the refusal of a typed max names Pro.
+   - `GET /target` answers:
+     - `numbersOff` and its version (`numbersOffVersion`, as on the food-log read);
+     - the target in force today, with everything item 1 answers (for a person's own target, the worked-out one under it too);
+     - the form's starting values: the inputs of the target in force (with a person's own target in force, those of the worked-out target under it), else the profile's height and steps, with CX13a's `DaysPerWeek` as workouts a week (none while it is empty) and its `TrainingGoal` as a first pick (`LoseFat` as Lose 0.5%, `BuildMuscle` as Gain 0.25%, `GetStronger` and `FeelFitter` as Maintain: the research's defaults of about 0.5% for loss and 0.25% for gain);
+     - the latest weigh-in of the last 84 house days (kilograms and day), or none;
+     - what is missing (`weighIn`, `height`).
+   - `POST /target` takes `{ idempotencyKey, heightCentimeters?, sex?, kindOfWork, averageDailySteps, workoutsPerWeek, goal, pacePercent?, proteinGramsPerKilogram? }`. It works the target out and keeps it. A refused input answers 400 beside its field, as `EnergyModelInputException` names one. With no weigh-in in 84 days it answers 409 `weigh_in_needed`, "Add your weight on Progress first."
+   - `POST /target/own` takes `{ idempotencyKey, calories }`.
+   - The body-data yes (CX43a). A target keeps a weight and a BMI, which are body data under Q9. So `POST /target` and `POST /target/own` ask CX43a's `BodyDataConsentGate` after their own checks (items 2, 4 and 5) and before anything is kept, as CX43a's writes ask it. While the yes is due, each answers 409 `body_data_consent_required` with CX43a's sentence for a trainee, and keeps nothing. While no consent is published the gate answers none, and both keep as built (CX43a L103). Reading a target kept before needs no yes (CX43a L104).
+   - CX17a's `GET /food-log` gains `numbersOff` and, beside it, `numbersOffVersion`: the preference's row version, null while no row is kept. Both come on every tier, so a Free trainee, whose `GET /target` answers 403, reads there the version `PUT /numbers` needs (item 4). On Pro and Max, while numbers are on, it also gains the day's target: the target in force that day (calories, protein). On a meal-plan day it is that plan's own (its calculation's calories and protein, as Meals shows them), since the coach's numbers win there.
+6. The inputs, read in Infrastructure (`Application/NutritionApplicationService.OwnTarget.cs`):
+   - weight: the latest active weigh-in of the last 84 house days (its `ValueKilograms`, as stored), as the coach's sheet starts. Since CX43a these are weigh-ins kept before a consent was published, or after the person's yes (CX43a L103, L104), and a target copies one only past CX43a's gate (item 5);
+   - height: as sent, else the profile's; it is never written back (L117);
+   - age: whole years from the date of birth, on the target's day;
+   - sex: as sent, or none, kept in the target's inputs only;
+   - the kind of work (version 2's four), steps (0 to 100,000), workouts a week (0 to 7), the goal, the pace and the protein pick: as sent;
+   - each kept within the coach's tool's bounds (weight 20 to 500 kg, height 50 to 300 cm, age 18 to 120), and refused in words beside its field otherwise.
+7. Keys and races:
+   - The key (a Guid) is bound to the normalized request, the caller's profile and the weigh-in the server read.
+   - The same key and request answer the first target. The key with another request, or one another trainee spent, answers 409 `idempotency_key_reused`.
+   - One trainee's writes run under CX17a's lock, so two targets set at once keep their order.
+
+**Small details.**
+
+- Max: on a day their meal plan covers, the coach's numbers are the day's (item 5). On other days their own target counts. The coach's calculations, overrides and sheet never read or change it, and no staff route reads it.
+- Free to Pro and back: the targets are kept. Free is refused and reads none; Pro reads them again.
+- The words of "How this was worked out", in the second person and in the person's unit, are CX17b2's: the server sends codes and numbers (L121).
+- The check before the first number ("Numbers aren't right for everyone …") runs on the phone and is CX17b1's. The server keeps only whether numbers are off, never who set it or why.
+- Logs carry ids only: no weight, height, sex, target or number in a log line, an exception or a notice.
+- Closing an account keeps the targets and the preference under the anonymous record, as it keeps weigh-ins (CLI-027).
+- B8c does not change: the coach's sheet follows its setting, and the preview still refuses under version 1.
+- The web does not change. `npm run api:generate` is CX17b1's, the next web row, which regenerates the client for CX17a and this row's numbers off; CX17b2 draws the target.
+
+**Split, if the session runs short.** First build items 1, 3 and 6, with item 5's `GET /target`, `POST /target` (with its body-data yes) and the food-log read, and their tests. Then build items 2 and 4 (with the food-log read's `numbersOff` and `numbersOffVersion`) and `POST /target/own`.
+
+**Rules and docs.**
+
+- A new rule NUT-017: `SelfServeTarget` 1.0 (its inputs, its parts, each guard with its source and its order, the number shown, no protein above a BMI of 30 until a dietitian names the adjusted weight), `PersonChosenTarget` 1.0, numbers off, Pro and Max of the house only, the record, and the body-data yes asked before a target is kept (PRG-017, CX43a's).
+- NUT-015: the floors refuse only in the self-serve method (R23); the coach's sheet keeps them as warnings.
+- NUT-007: the self-serve chain keeps the resting estimate, what they burn and the target as separate fields.
+- NUT-016 (CX17a): the read's target, `numbersOff` and `numbersOffVersion`.
+- SUB-019: Pro and Max hold the app's maths (decision 32, which Q3 put inside Pro; the ladder).
+- CLI-027: the kept list gains the targets and the preference.
+- ADR 0008 amended:
+  - the self-serve method and its parts;
+  - version 2's table pinned in it, while the coach's default stays version 1 until B8c;
+  - opened once built, by the owner's word of 2 and 3 December;
+  - the reviewer's scope extended to a reader with no coach (the coachless plan's safety review, its S11).
+- ADR 0045, the ladder's (CX17a): Pro's numbers. Section 10's table: the target rows and the preference. ARCHITECTURE.md: one line.
+
+**Tests.**
+
+Domain, `CX39aSelfServeTargetDomainTests`, each case's arithmetic written in its comment:
+- No guard: a man of 28, 80 kg, 178 cm, seated work, 6,000 steps, three workouts a week, Lose 0.5%. Resting 1,777.5. Multiplier 1.56 (1.50 + 0.06). Burns 2,772.9. Adjustment −440 (0.4 kg × 7,700 ÷ 7). Target 2,332.9, shown as 2,350. Floor 1,777.5. Protein 128 g from 80 kg (BMI 25.2).
+- The deficit cap: a man of 40, 120 kg, 180 cm, seated, 3,000 steps, no workouts, Lose 0.75%. The −990 is capped at −750. Burns 3,088.5. Target 2,338.5, shown as 2,350, `DeficitCap`. BMI is 37.0, so no protein number (`AdjustedWeightNeeded`).
+- The resting floor: a woman of 50, 90 kg, 165 cm, seated, 3,000 steps, no workouts, Lose 0.75%. Resting 1,520.25. Burns 2,204.363. The −742.5 gives 1,461.863, so the target is 1,520.25, `RestingFloor`, shown as 1,550, never 1,500.
+- The sex floor: a woman of 80, 55 kg, 160 cm, the same activity and pace. Resting 989. Burns 1,434.05. The −453.75 gives 980.3, so the target is 1,200, `SexFloor`.
+- The cap, then the floor: a woman of 70, 100 kg, 150 cm, the same activity and pace. Resting 1,426.5. Burns 2,068.425. The −825 is capped at −750, giving 1,318.425, under the floor: the target is 1,426.5, `RestingFloor`, shown as 1,450.
+- Sex not given: the male constant is used, and the floor is 1,500.
+- BMI under 18.5: a woman of 25, 48 kg, 165 cm (BMI 17.6), seated, 3,000 steps, no workouts. Resting 1,225.25. Lose 0.5% and Gain 0.25% both work out at what she burns, 1,776.613, `LowBmi`, shown as 1,800.
+- Pace and protein: the five presets are taken; 0.3 and 1.25 are refused. The protein picks are taken and 2.4 is refused. A BMI of exactly 30 (76.8 kg at 160 cm) gives 122.88 g at 1.6; just above it (77 kg) gives none.
+- `PersonChosenTarget`: taken above the floor and refused under it; refused more than 750 kcal under what the worked-out target says they burn; below a BMI of 18.5, refused under what they burn; refused with no worked-out target.
+- The guard is named only when it binds. The unrounded target is kept, and the number shown is never under the floor.
+
+`B8aEnergyModelDomainTests` stay unchanged.
+
+Integration, `CX39aOwnTargetTests`, on a throwaway PostgreSQL:
+- Free gets 403 on `GET /target` and 409 on `POST /target` and `POST /target/own`. Pro and Max work a target out and read it.
+- The same answer with `Nutrition:EnergyModel:Version` at 1 and at 2. The fixture pins the version by the test's name (`Phase3TrainingWorkflowTests.cs`), so it gains a `CX39aV2` prefix for the run at 2.
+- No weigh-in in 84 days answers 409. The height comes from the profile when none is sent, and the profile is unchanged after.
+- A person's own target wins, and the next working-out takes over. A target under the floor, or past the cap, answers 409, and so does one with no worked-out target under it.
+- Numbers off works on Free, Pro and Max. Neither read shows a target while it is on, and working one out answers 409. A stale version answers 409.
+- A Free trainee reads `numbersOff` false and `numbersOffVersion` null on the food-log read, turns numbers off with that version, reads `numbersOff` true and the new version there, and turns them on again with it.
+- The body-data yes, for `POST /target`: a target worked out while nothing is published; then a body-data consent published as CX43a's tests publish it (`A16aPublishAsync`, words marked as a test). With no yes it answers 409 `body_data_consent_required` and keeps nothing, and `GET /target` still reads the target kept before. After the yes (`POST /api/legal/consents`) it keeps.
+- The body-data yes, for `POST /target/own`, from the same start: with no yes it answers 409 `body_data_consent_required` and keeps nothing; after the yes it keeps.
+- The food-log read's target: the one in force; a meal-plan day's own on Max; none on Free.
+- Keys: the same key twice keeps one, one after the other and two at once. The key with another request answers 409, and so does another trainee's key.
+- Reach: anonymous 401; staff 403; a coach's client 404; a client the house invited 404; a blocked trainee 403; a member of another space sending the house's `X-Tenant-Id` is refused.
+- No weight, height, sex or target appears in a captured log line (`SensitiveLogCapture`).
+- `B8aEnergyModelTests` and `A6NutritionCoachToolsTests` stay unchanged: the coach's floors stay warnings, and the preview refuses under version 1.
+
+Database:
+- UPDATE and DELETE are refused on the target rows;
+- a target for a client who is not self-directed is refused;
+- a trainee has one preference row, and a preference for a client who is not self-directed is refused.
+
+### CX39b · Pro's numbers, the server: the weekly moves
+
+**Fixes** the rest of the coachless review's L25, as plan-final 3.6 answers it: Pro's target moves each week with what the person ate and how their weight moved. The owner's food ladder of 3 December 2026 brings Pro's numbers with plan-final's weekly moves. The lawyer (2 December 2026): open once built. This row is server only; CX17b2 shows each move. Coaches' spaces do not change.
+
+**Today.** This describes the code after CX39a, CX17a and CX43a. Phase A, now built, changed none of it.
+
+- A target never moves once it is set (CX39a). The one in force on a day is the newest row taking effect on or before it.
+- The calorie log (CX17a) holds what a trainee ate each house day. A Max trainee's meal-plan days keep their daily log (`DailyNutritionLog`, with its `Selected*` totals).
+- Progress keeps the weigh-ins and works out a trend, `BodyweightTrendEwma` 2.0 (`Modules/Progress/BodyweightTrend.cs`; PRG-007), with a 10-day time constant and a 90-day warm-up. The method gives a value on every weigh-in's day; its readers show none with fewer than three weigh-ins in the window (`MinimumWindowSampleCount`, read in `Application/ProgressApplicationService.Dashboard.cs`). Progress also works out weekly means on the house's `WeekStartsOn` (PRG-004). Since CX43a, once the owner publishes the body-data consent, a new weigh-in is kept only after the person's yes. Until then weigh-ins are kept as today, and those kept before stay (CX43a L103, L104).
+- Nothing compares what was eaten with how the weight moved.
+
+**Builds.**
+
+1. `SelfServeWeeklyMove` 1.0: a pure method of the Nutrition module with its own key and version. It is the research's idea 5 (MacroFactor's published method), kept inside plan-final's bounds. It weighs one house week for a target.
+   - It takes the target (calories, floor, the goal's daily adjustment, the height it was worked from, the day it took effect) and these facts from the 14 house days before the week's first day, `[weekStart − 14, weekStart)`:
+     - the weigh-ins: how many, the first and last day, and the trend's value on each;
+     - how many days in each seven-day half have nothing logged;
+     - the mean calories of the days that were logged.
+   - It answers one outcome:
+     - not due: the week starts less than 14 days after the target took effect, so there is no move in the first two weeks (plan-final; MacroFactor's "14 to 30 days");
+     - `PausedWeighIns`: fewer than four weigh-ins in the 14 days (plan-final);
+     - `PausedFood`: more than three days with nothing logged in either half (MacroFactor's expenditure v3 rule), so the app never assumes the target was eaten (L123);
+     - otherwise a move, worked out in four steps:
+       - the energy the weight change stands for: (last trend − first trend) ÷ the days between them × 7,700 kcal a kilogram (`WeeklyWeightChange` 1.0);
+       - what they burned: the mean intake minus that energy;
+       - the target wanted: what they burned plus the goal's daily adjustment, or plus nothing when the last trend weight, at the target's height, puts the BMI under 18.5 (plan-final's "maintain only", held as the weight moves; the outcome then names `LowBmi`);
+       - the move: the target wanted minus the current one, at most 150 kcal either way (plan-final), never taking the target under its floor.
+     - The move's outcome is one of:
+       - `Moved`, with the move, and `stoppedAtFloor` when the floor stopped it;
+       - `Held`, when the move is under 50 kcal either way, the rounding of the shown number (L124);
+       - `AtFloor`, when the target already sits at its floor and the wanted one is lower; it carries plan-final's guard.
+2. The record: `OwnTargetWeeklyCheck` (`nutrition."OwnTargetWeeklyChecks"`), append-only. It holds:
+   - the target it weighed, and the week's first day (unique per target and week);
+   - the outcome, the target before and after, and the move;
+   - the method's key and version;
+   - the facts as used, as jsonb: the window, each weigh-in's day and trend value, each half's logged days, the mean intake, what they burned, and the target wanted.
+   - It is a `TenantEntity` with triggers as CX39a's, which refuse every UPDATE and DELETE outright. The migration's `Down` refuses once a row is kept.
+3. When a week is weighed (L122):
+   - A week is due when it starts on the house's `WeekStartsOn`, at least 14 days after the target in force took effect, and on or before the house's today.
+   - Only the latest due week is weighed. Missed weeks are never made up (MacroFactor: each week is its own unit).
+   - `GET /target` (CX39a) gains `weeklyCheckDue` and the latest check (its outcome and numbers).
+   - `POST /api/nutrition/me/target/weekly-check` weighs the latest due week once, under CX17a's lock for the trainee, and answers with the target read. A second call, or two calls at once, answer with the check already kept: the unique index decides. No key is needed, since the command names nothing but the week the server works out.
+   - Nothing is weighed for a person's own target (`PersonChosenTarget`), while numbers are off, or on Free (CX39a's refusals). With a person's own target in force, or numbers off, `weeklyCheckDue` is false too: CX17b2 sends a check only when the read says one is due. Anyone else gets 404.
+   - Nothing is weighed or kept while CX43a's body-data yes is due (`BodyDataConsentGate`), since a check keeps trend weights, which are body data under Q9. Then `weeklyCheckDue` is false, and a call answers 409 `body_data_consent_required` with CX43a's sentence for a trainee, as CX39a's writes do. While no consent is published the gate answers none (CX43a L103).
+4. The facts, gathered in Infrastructure:
+   - the profile's active weigh-ins in the window, with `BodyweightTrendEwma` 2.0 worked over them, warm-up included;
+   - a day counts as logged when it holds a live calorie-log item or, on Max, its meal plan's daily log holds a choice or an extra food not reversed;
+   - a logged day's calories are both together, as CX17a's day totals count them.
+5. The target in force on a day becomes the "after" of the latest kept check of that target whose week starts on or before that day; with no such check, it is the target's own. CX17a's read and `GET /target` both use it.
+
+**Small details.**
+
+- A check is never worked out again. A weigh-in corrected, or a meal logged late, changes nothing already kept; the next week reads them.
+- Protein does not move. Working the target out again sets new numbers and starts the two weeks again.
+- A partial log (one meal a day) reads as eating less and moves the target down. The 150 kcal bound and the floor limit that, and the pause catches empty days only.
+- The words, one sentence per check in the person's unit, are CX17b2's (CX39a's L121), with plan-final's guard sentence at the floor.
+- Logs carry ids and the outcome only: no weight and no number.
+- The web does not change. `npm run api:generate` is CX17b1's, the next web row, whose run brings this row's routes too; CX17b2 draws each move.
+
+**Rules and docs.**
+
+- A new rule NUT-018, `SelfServeWeeklyMove` 1.0: the window, the pauses, the bounds, the low-BMI hold, the record, and when it runs (never while the body-data yes is due, PRG-017).
+- NUT-017: the target in force counts its moves.
+- ADR 0008 amended: the weekly move is in the self-serve method's review scope.
+- ADR 0045, the ladder's (CX17a): one line.
+- Section 10's table: one check per target and week.
+
+**Tests.**
+
+Domain, `CX39bWeeklyMoveDomainTests`, with the arithmetic in each comment:
+- A reference move: target 2,332.9, floor 1,777.5, adjustment −440, height 178 cm. Six weigh-ins, with the trend at 80.0 on day 0 and 79.6 on day 13 (−0.4 kg over 13 days, −236.92 kcal a day). A mean intake of 2,400 gives burned 2,636.92, wanted 2,196.92, and a move of −135.98.
+- The same with a mean intake of 2,200: the move is capped at −150.
+- A move up is capped at 150. A move under 50 either way is held. A move that would cross the floor stops there. A target already at its floor gives `AtFloor`.
+- A loss target whose last trend weight puts the BMI under 18.5 at its height wants what they burned, `LowBmi`.
+- Not due at day 13, and due at day 14.
+- Three weigh-ins pause and four do not. A half with four unlogged days pauses, and three do not.
+- Maintain and Gain.
+
+Integration, `CX39bWeeklyMoveTests`, on a throwaway PostgreSQL:
+- `weeklyCheckDue`.
+- One check per week, one call after the other and two at once.
+- The food-log read and `GET /target` read the moved target from that week's first day.
+- Missed weeks are not made up.
+- A person's own target is never weighed, and the read says no week is due (`weeklyCheckDue` false), as it does with numbers off. Numbers off and Free are refused.
+- While the body-data yes is due (a consent published as CX43a's tests publish it, `A16aPublishAsync`, and no yes), `weeklyCheckDue` is false and a call answers 409 `body_data_consent_required`, keeping nothing. After the yes the week is weighed.
+- On Max, a meal-plan day's daily log counts as eaten.
+- Reach as in CX39a's tests.
+- No weight or number appears in a captured log line (`SensitiveLogCapture`).
+
+Database:
+- UPDATE and DELETE are refused;
+- a second check of one target and week is refused.
+
+### CX17b1 · Food, on screen: the place, the log, the check and Get help
+
+**Fixes** the coachless review's L23 (someone who joins alone has no food at all, and every food mention is a dead end), its L25 in part (a food found by name, not six boxes typed by hand; the numbers are CX17b2's) and its L39 in part (a page to get help). The owner's food ladder of 3 December 2026, which replaces the coachless plan's 3.6 tier table and Q1 (a)'s "no numbers": Free logs calories, with today's total and the week; Pro adds protein, carbs and fat; Max adds the coach's meal plan. The coachless plan's default 6 ("Food" on every tier; Me stays on Today) and its R2 (a trainee-only place). Q2 (a) of 3 December 2026: no {Coach} on Food, and WhatsApp for joining and paying. The owner's word on the lawyer: Food opens once built, and its words are listed in section 3 for the lawyer or a dietitian to adjust. Web only, on CX17a's reads and writes and CX39a's numbers off. Coaches' spaces do not change: a coach's client keeps the Nutrition place, Meals and Me as they are.
+
+**Today.**
+
+- The dock, after CX16b1 (`shell/client-navigation.ts`, `shell/client-tabs.*`). `CLIENT_TABS` holds Today (the plate), Training, Programs, Nutrition, Progress and Messages; each place has one `section` path, and Programs is marked `traineeOnly`. `visibleClientTabs(notInPlan, trainee)` drops a feature the plan does not hold and shows Programs only when `trainee` is true, which the dock takes from the profile it keeps (`voiceOf(profile) === 'trainee'`: a trainee of TB Gym's own space whom Max does not coach). The dock reads the profile through `ClientSelfStore.read()` once the first navigation has ended, and the places arrive together once the plan and the profile have answered, or after 1.5 s. `dockSides` puts four places two and two and three one and two; five are two and three, and `flat()` then sets the host's `plate-flat` class, so the plate is drawn flat in the row (a trainee whose plan keeps Nutrition's and Messages' places, as a lapsed or paused Max does). So a Free or Pro trainee reads Training · plate · Programs, Progress, and a Max trainee Training, Nutrition · plate · Progress, Messages (their coach). `clientTabState` lights a place on its link or under its `section`, and a page under a deeper place's section is that place's alone (the shelf never lights Training). Nutrition's drawing is a fork beside a plate (UI plan §5 M0, whose "The plate" already names a trainee's dock with Food: Training, Programs · plate · Food, Progress). A place is as wide as its weight-600 label plus 4 px, and at least 48 px (`client-tabs.scss`). CX16b's spec measured, in IBM Plex Sans 600 at 12 px: a side holds 113 px at 360 px and 112 px at 358 px, the narrowest window with the round plate; "Training" and "Programs" need 106.5 px, "Progress" and "Messages" 111.0 px.
+- Nothing about food opens for a trainee on Free or Pro. `/nutrition` typed sends a client to Meals (`/nutrition/today`) and staff to Meal plans: `ownNutritionPage` in `features/nutrition/nutrition.routes.ts` (CX03b1), built on `ownPage` in `core/auth/own-page.ts`, whose pick reads the role alone. Meals shows a trainee whose plan holds no meal plan one card, "Meal plans come with Max", Max's line and Back to Today (`features/account/max-feature-card.ts`, `core/client-self/closed-words.ts`). Progress ends, for such a trainee, with one quiet line at the page's foot (CX42c): "Meal plans come with Max, coached by TB Gym." (`mealPlansWithMaxLine`). Neither leads anywhere. Every client food route under `/api/nutrition/me` needs Nutrition in the plan and an active meal plan from a coach (`GetOwnDayAsync` in `Application/NutritionApplicationService.cs`).
+- TB Gym's foods start empty. A food belongs to one coaching space, nothing is seeded (ADR 0008: "No invented Lebanese-food seed values are included"), the demo's house writes no nutrition, and USDA search needs a server key that production leaves empty. So the house's foods are only what its staff add on the Foods page (`/nutrition/foods`).
+- CX17a (phase B) builds Food's server, under the names its spec gives: for a trainee of TB Gym's own space, a day and a week of entries with their totals, in the house's days and its own week (the space's `weekStartsOn`, Monday in the demo); TB Gym's foods searched by name; an entry added from that list with its amount, or typed; an entry taken back; and what the reader's plan holds of Food (`macrosShown`: Free calories; Pro and Max protein, carbs and fat too). On a day a Max trainee's meal plan covers, the read marks the day `mealPlanDay` and counts that meal plan's daily log in the day's and the week's totals, and a new item or a correction answers 409 `food_log_meal_plan_day`, "Your meal plan covers this day. Log it there." (CX17a item 4). CX39a (phase B) adds the person's "numbers off", one flag for every tier, kept with no reason: `PUT /api/nutrition/me/numbers` with `{ numbersOff, version }`, and `numbersOff` with its version, `numbersOffVersion`, on the food-log read, which every tier reads (Free's `GET /target` answers 403).
+- Me (`features/account/client-account.html`): since CX03b2 a trainee's card reads "{tier} · {line}". The Account rows are Membership, My profile, Notifications, and Password and security, then a platform admin's own rows. No page in the app says where to get help.
+- The house's WhatsApp number and hours are house settings (CX02a2). `GET /api/house-plans/me` sends them as `contact` (`HouseContactView`) in D11's states, and Membership words them (CX02b2): "Questions about your plan? Message TB Gym on WhatsApp at {number}.", " · {hours}" when set, then "Please don't send health details on WhatsApp." (On an open ask whose money was said sent, Membership's first sentence is "Something wrong, or it's taking long? …" instead.) `toHouseContact` (`features/account/house-plans.models.ts`) makes the contact's `wa.me` link with `whatsAppLink`. CX30 (phase B, Q2 (a)) shows the number on Me to every trainee.
+- CX08b1's `KeptOnThisPhone` (`core/auth/kept-on-this-phone.ts`) is the one way a page keeps something about a person on the phone (CLI-019's phone rule): `keep(accountId, name, value)` and `read(accountId, name)`, under the account (`tb.me:<account id>:<name>`), in local storage while this browser holds the mark (a sign-in a trainee kept on this phone) and otherwise in session storage, which lasts one tab. Everything it keeps goes at sign-out, Sign out everywhere, the account's close and an ended session (`wipe()`), and another account's things at its sign-in. It has no way to drop one name. First run's "Not now" is the one thing it keeps today. CX07a's `asciiDigits` (`ui/ascii-digits.ts`) reads Arabic-Indic, Persian and full-width digits as 0 to 9.
+- CX16b2's price line is `priceLine(plans, locale)` in `features/training/house-programs.models.ts`, a pure function of the house's plans read (`HousePlansApi.plans()` in `features/account/house-plans-api.ts`, `GET /api/house-plans/me`, which answers 404 outside the house), returning `{ text, getPro }`: "With Pro · {price} for {length}" for the shortest, then cheapest, Pro option on sale (`proOfferOnSale`), then " · paying opens soon" while asks are closed, `getPro` (a "Get Pro" link to `/plan`, named "Get Pro, to start {program}" on the shelf) while they are open, and nothing more while an ask is open; "With Pro · not on sale yet" with no Pro option on sale, and "With Pro" when the plans could not be read.
+- The first download is 482.64 kB at phase A's end (CX23b's measure, unchanged through CX45b2).
+- A write straight after the password page's sign-in can carry a stale antiforgery token and answer 400 `antiforgery_token_invalid`. `CsrfService.refresh()` (`core/security/csrf.service.ts`) fetches a fresh one, as `SheetForm` (`core/forms/sheet-form.ts`) awaits it before a sheet's write.
+
+**Builds.**
+
+1. The client regenerated (`npm run api:generate`) for CX17a and CX39a (CX39b's routes come with them). This row reads and sends only what CX17a built and CX39a's numbers off, under their names. Where CX17a lists no foods for a trainee, the add sheet offers a typed food alone.
+
+2. The Food place (default 6, R2).
+   - `ClientTabKey` gains `food`. `CLIENT_TABS` gains "Food" after Nutrition (note "Bottom tab; about 8 characters at most"), linking to `/food`, with no feature.
+   - It shows to every trainee of TB Gym's own space, Free, Pro and Max (`voiceOf(profile)` is `trainee` or `max`), and such a reader never gets the Nutrition place: a Max trainee's meal plan opens from Food (item 9). A coach's client and a profile not known keep today's places. It is not a feature, so the plan's answer never hides it. `visibleClientTabs` takes only CX16b1's `trainee` flag beside the plan's answer, and `ClientTab` marks Programs `traineeOnly`. This row passes the voice in place of the flag, and each such place says which voices see it: Programs `trainee`; Food `trainee` or `max`; Nutrition any other voice, by the plan. Their comments name the branch. It follows the profile kept, as CX16b1's Programs does, and a late answer changes the places once.
+   - Free and Pro read Training, Programs · plate · Food, Progress. Max reads Training, Food · plate · Progress, Messages (the coachless plan's 3.8). A trainee whose plan keeps Messages' place too (CX16b1's five places: a lapsed or paused Max) reads Training, Programs · plate · Food, Progress, Messages, the plate drawn flat in the row, as it is today with Nutrition there.
+   - It is drawn with Nutrition's drawing, a fork beside a plate, since no reader has both. No new style rule.
+   - `clientTabState`: `/food` is Food's page, and any address under it its section. Food also stands for `/nutrition` and the pages under it, so a Max trainee's meal plan lights Food: a place has one `section` today (CX16b1), so Food's gains `nutrition` as a second, and CX16b1's rule that a page under a deeper place's section is that place's alone still holds. No dock holds both Food and Nutrition, so a coach's client's Nutrition place keeps those addresses. `/get-help` lights no place.
+
+3. The fit at 360 px (UI plan §5 M0). A trainee's dock and a Max trainee's each hold four places beside the plate, two and two. "Food" is narrower than a place's 48 px least width, so "Food" and "Progress" need about 101 px, and Max's "Training" and "Food" about 97 px. Beside the measures in CX16b's spec, every side fits the 113 px it holds at 360 px (112 px at 358 px): the round dock keeps its places, and nothing moves. The chat measures the labels again in the built app. If a side does not fit where the plate is round, CX16b1's `flat()` (the host's `plate-flat` class) also turns on for that dock, so the plate is drawn flat and the row wraps, as at 320 px. Five places beside the plate (item 2's lapsed or paused Max) stay two and three with the plate flat, as CX16b1 draws them. No label is cut or shortened, and no place leaves the dock.
+
+4. The page. `/food` is a lazy section: `app.routes.ts` loads `features/food/food.routes.ts` under `authGuard` (`loadChildren`, as Training and Nutrition are loaded), so its guard and `ClientSelfStore` stay out of the first download. The page is `REDESIGNED`, titled "Food | TB Gym", and carries `confirmSheetLeave` for the add sheet. The guard waits for `auth.initialize()`, as `programsOrOwnTraining` does (`features/training/training.routes.ts`): a trainee of TB Gym's own space (the open membership's `isHouse` and the profile's `selfDirected`, through `ClientSelfStore.read()`) opens Food; any other client, a profile that could not be read included, goes to Meals, and staff to Meal plans. `/nutrition` typed by such a trainee opens Food: `ownNutritionPage` reads the profile for a client of the house the same way, and a coach's client is never asked for one. Top to bottom:
+   - the heading "Food";
+   - on Max, item 9's card;
+   - until this phone holds an answer to the check, its card (item 5) in place of the day, the week, "Hide numbers" and "Add food": no number and no entry shows before it. While numbers are off, item 6's card stands there instead, and the check comes after its "Show numbers";
+   - the day: "Today · {day}" (the house's day from the read, written as Membership writes days) and its total, "{n} kcal today", or "Nothing logged yet today."; on Pro and Max, "Protein {g} g · Carbs {g} g · Fat {g} g" under it, protein first. Then each entry: its name (`dir="auto"`), its amount and its kcal (on Pro and Max its protein, carbs and fat too), and "Remove". "Add food" is the page's one filled button, and on a Max meal-plan day CX17a's sentence takes its place (item 9);
+   - "This week": the house's week from its first day (`weekStartsOn`), as a strip of seven days, each with its letter and its kcal where something was logged, today marked, the days to come empty. A screen reader hears "Monday 30 November: 1,840 kcal" or "nothing logged". On Pro and Max a day adds its protein. Read only;
+   - "Hide numbers" (item 6), a quiet text button;
+   - the doors (item 8);
+   - the foot, "General guidance, not medical advice. **Get help**" (item 7).
+
+5. The check before the first number (the coachless plan's 3.6), on every tier, since Free's log is numbers too. Until this phone holds an answer, Food shows no number and no entry. In their place, a card:
+   - "Numbers aren't right for everyone. If you're pregnant or breastfeeding, take medicine for diabetes or another condition, or have had an eating disorder, please don't use calorie numbers. A doctor or dietitian can set yours." The plan's last sentence, "Your plate still works, and a doctor or dietitian can set yours.", comes with CX17c's plate guide, on Pro and Max only.
+   - "None of these apply" (filled) and "One applies" (outlined), full width, one above the other.
+
+   "None of these apply" is kept on this phone, the answer alone, through CX08b1's `KeptOnThisPhone` (`food-check`), and the numbers show. "One applies" turns numbers off (item 6). Which one applies is kept nowhere: not on the phone, the server, a log or analytics. The answer goes at sign-out with everything else the helper keeps, so a new phone or a new sign-in asks again. Where the sign-in was not kept on this phone, the helper keeps it in session storage, so a new tab asks again too, as first run's "Not now" is asked again (CX08b1's section 3 line).
+
+6. Numbers off and on. One state of the person's, kept by the server (CX39a's `PUT /api/nutrition/me/numbers` and the food log's `numbersOff`) with no reason. "One applies" sets it, and so does "Hide numbers", with no question. While it holds, Food shows no number anywhere: no entry, total, week, or a food's kcal in the add sheet. The day and the week are hidden, and the entries are kept, never erased. In their place: "Numbers are off." / "What you logged is kept." with "Show numbers" (outlined). "Show numbers" clears it at once when this phone holds "None of these apply", and otherwise after the check. "One applies" also removes this phone's answer: the helper has no way to drop one name, so this row gives it `forget(accountId, name)`, which removes that name for the account from both storages. Each change sends the version the food-log read gives (CX39a's `numbersOffVersion`, on every tier); a stale one answers 409 `concurrency_conflict`, and the page reads again.
+
+7. Get help (the coachless plan's 3.6 and 3.10). A lazy page at `/get-help` (`authGuard`, `clientGuard`, `REDESIGNED`, title "Get help | TB Gym"), in the person's light or dark, with no serif word, since it reassures (the coachless plan's 3.8):
+   - "Get help", then "If food or training feels out of control, you don't have to figure it out alone.", adapted from Embrace's own line ("If you're struggling, you don't have to figure it out alone.");
+   - "Signs to watch for", a list: "Eating much less than you need", "Skipping meals to make up for food", "Training to burn food off", "Feeling out of control around food";
+   - "If any of these sounds like you, talk to a doctor.";
+   - "The National Lifeline, 1564, is Lebanon's line for emotional support and suicide prevention: free, confidential, 24/7." with "Call 1564" (`tel:1564`). Plan-final's "general support line" is looser than the source: the coachless review's source check (`_claims.json`, R21) read Embrace's page, which says "Call the National Lifeline at 1564, free, confidential, and available 24/7" and names it the national hotline for psychological support and suicide prevention, so the sentence says what the call reaches;
+   - where the house's read sends a contact, Membership's sentence (CX02b2): "Questions about your plan? Message TB Gym on WhatsApp at {number}." with " · {hours}" when set, then "Please don't send health details on WhatsApp." WhatsApp answers questions about joining and paying (Q2 (a)), so the page sends no health question there. The number is text and a `wa.me` link (`toHouseContact`'s, made with `whatsAppLink`), `dir="ltr"` and `translate="no"`, and opens outside the app, as Membership's does. The page asks the house's plans read only in TB Gym's own space. It shows the contact in D11's states; CX30 later shows every trainee who is not blocked Membership's third sentence ("Questions about TB Gym's plans or paying? …") in this line's place, through its shared line. Nothing shows when the read sends none or fails.
+
+   It is linked from Food's foot on every tier; from Me, a row "Get help" / "If food or training feels out of control" with the `info` icon at the end of Account (before a platform admin's rows), in TB Gym's own space only (the open membership's `isHouse`); and from CX17b2's floor sentence.
+
+8. The doors (default 5; each tier's name from `core/i18n/house-tier-names.ts`):
+   - Free: "With Pro: protein, carbs and fat, a daily target worked out for you, and a guide to filling your plate." Then CX16b2's `priceLine` in its states, from the house's plans read (`HousePlansApi.plans()`); Food imports it from the shelf's models file with nothing else of the shelf, and on Food its link (`getPro`) is named "Get Pro". Built before CX17b2 and CX17c, the sentence names only what this row builds ("With Pro: protein, carbs and fat."), and each of those rows adds its part.
+   - Free and Pro: "A meal plan made for you comes with Max." "See Max", to Membership, follows only while the plans read lists a Max plan: Max stays off until CX40 and CX41 (default 20).
+   - Max: none.
+
+9. Max, built and tested now and switched off with Max. Where the reader's plan holds Nutrition, the page leads with a card "Your meal plan" and "Open your meal plan", to Meals (`/nutrition/today`), as today. A Pro plan staff made with Nutrition gets the same card. Pro's parts follow. A day the meal plan covers is logged on Meals alone (CX17a item 4): the read marks it `mealPlanDay` and counts the meal plan's daily log in the day's total and the week, so Food's day and week show both, and CX17a takes no new item or correction on it (409 `food_log_meal_plan_day`). On such a day "Add food" is hidden, and CX17a's sentence, "Your meal plan covers this day. Log it there.", shows where "Add food" stood, as quiet text; the card above opens the meal plan. Any other day reads as Pro.
+
+10. The add sheet (the kit's sheet; typed work asks before it goes, as the guarded sheets do):
+    - "Add food". "Search TB Gym's foods", from two letters: each result its name and, while numbers show, its own line as the list gives it ("{n} kcal per 100 g", "per serving"). A pick asks the amount in the food's own units, then "Add".
+    - "Type it yourself": "What you ate" and "Calories (kcal)". Pro and Max add "Protein (g)", "Carbs (g)" and "Fat (g)", each marked optional where CX17a takes none. Number boxes read any script's digits through CX07a's `asciiDigits` (`ui/ascii-digits.ts`).
+    - The entry's numbers come back from the server. No number is worked out in the browser: the coachless review's B27 showed one banana as 89 kcal in a search and 99 once saved.
+    - The day: today, with a "Day" choice for the earlier days of the house's week. CX17a takes any house day from the record's first to today (its item 6), so the choice offers this week's days up to today, and a day CX17a refuses (one before the record began) shows its words in the sheet.
+    - "Add" is busy while it sends, so a double tap adds once, and a retry sends the same idempotency key, made once a tap (CX17a item 7). A refusal shows CX17a's words; a conflict reads the day again first.
+
+11. States. A read that fails: "Food couldn't load." with "Try again". A blocked trainee: "TB Gym has paused your access, so Food is closed.", in `closed-words.ts`'s manner ("Your access is paused, so Food is closed." while who reads is unknown). The page reads again, quietly, when shown again after a minute away and when the house's day has moved on. A quiet read that fails keeps what is shown.
+
+12. Nothing is ever red (the coachless plan's 3.6). No number, total, day or drawing takes a danger or warning tone, and no "over" and no percent shows on Food. A box's own error keeps the kit's field error.
+
+13. The two food lines that led nowhere (L23). For a Free or Pro trainee, Progress's meal plans' line ("Meal plans come with Max, coached by TB Gym.", at the page's foot since CX42c) and Meals' closed card ("Meal plans come with Max", `app-max-feature-card` with `feature="Nutrition"`, at `/nutrition/today`) gain the link "Open Food", to `/food`. On the card it comes first, in the card's own outlined look, with Back to Today after it: `MaxFeatureCard` draws Back to Today alone for both Meals and Check-ins today (CX03b1), so it gains Open Food for `feature="Nutrition"` alone. Check-ins' card, Max's nutrition card and a coach's client's pages do not change.
+
+**Small details.**
+
+- The Food place opens `/food` alone and never grants or opens the Nutrition feature (the coachless plan's 3.6): only a plan that holds Nutrition, Max's, links its meal plan from Food.
+- Rule 4's "compared with last week" is not drawn for food: the coachless plan's 3.6 safeguards win, and the day and its week are the context.
+- Rule 5: "Add food" is Food's one filled button. While the check shows, "None of these apply" is; with numbers off, none is.
+- No {Coach} card, coach's name or face on Food or Get help (Q2 (a); the coachless plan's 3.6), and never "your coach" on Free or Pro. Max's card keeps the client's words.
+- Nothing from Food reaches a log line, analytics or a notice: no food, number, check answer or "numbers off".
+- Every write of Food (an add, a Remove, numbers off and on) first awaits the app's antiforgery refresh (`CsrfService.refresh()`), as `SheetForm` does: a first food may come straight after the password page's sign-in, whose token is stale.
+- The check is Food's own, not CX15's health self-check: its own words and its own key (`food-check`). Neither is a legal acceptance; CX43a's yes is.
+- At 320 px, and at 360 px with 200% text, every line wraps whole, the week's strip wraps into two rows, and nothing scrolls sideways. Names `dir="auto"`, numbers tabular, kcal and g always written.
+- Food's files are lazy (`features/food/`), each stylesheet under 8 kB. The dock imports nothing under `features/`. The first download is measured before and after (482.64 kB at phase A's end); the helper's `forget` lands in it, since `KeptOnThisPhone` starts with the app.
+- The coach's Foods already use `features/nutrition/food.models.ts` and its spec, `src/testing/food-fixtures.ts` and `e2e/foods.e2e.ts`, so this row's files take names of their own: `features/food/food-page.*`, `food-page.models.ts`, `food-add-sheet.ts`, `food.routes.ts`, `get-help.ts`, `src/testing/trainee-food-fixtures.ts` and `e2e/trainee-food.e2e.ts`.
+- `docs/design/r7-dock.html` gains the trainee's two docks under "Fewer places, and the drawings".
+- Today's "Your plate" line is CX17c's, on Pro and Max, and the dinner face that opens Food is CX18's (Q4), both at this row's `/food`.
+
+**Split, if the session runs short.** First items 1 to 6 and 10 to 12 (the place, the fit, the page, the check, numbers off, the add sheet), with the foot's link waiting for item 7; then items 7 to 9 and 13 (Get help and its links, the doors, Max's card and meal-plan day, the two Open Food links). Each part is committed working: the place never leads to a missing page.
+
+**Rules and docs.** UI plan §5 M0, "The places": Food for every trainee of TB Gym's own space in place of Nutrition, with Nutrition's drawing; Food lit on `/nutrition` for such a reader. M0's "The plate" already names a trainee's four places with Food (CX16b1); it gains Max's four and the five with Food in Nutrition's place. A new §5 paragraph after M4, "Food (`/food`; trainee fix plan CX17b1, CX17b2, CX17c)": the page, the check, numbers off, nothing red, Get help. M8: Me's Get help row. M4 (Meals' closed card) and M5 (Progress's meal plans' line): "Open Food" for a Free or Pro trainee. §6: "Food", "Get help", "Hide numbers", "Show numbers", "None of these apply", "One applies", "Open Food". DOMAIN-RULES: CLI-019's phone rule, which names first run's "Not now" as the one thing kept, gains the check's answer and the helper's `forget`; NUT-016 (CX17a's Food rule) gains one line: no number on screen before the check on this phone, nor while numbers are off (NUT-017, CX39a's). ARCHITECTURE.md's client shell paragraph: a trainee's dock holds Food. The comment on `visibleClientTabs`. The plan's appendix A: the dock's "Nutrition", which every trainee reads as "Food". No ADR: the food ladder's is CX17a's ADR 0045, "Food by tier", the first row that builds it. `docs/GO-LIVE.md`'s house paragraph gains "TB Gym's foods typed on the Foods page before sign-up opens (CX10b step 11)". Section 3: the lines this row adds.
+
+**Tests.** Web only. No server change, so no backend test: CX17a's tests hold its routes, the unauthorized and wrong-tenant cases among them.
+- Vitest. `client-tabs.spec.ts`, with CX16b1's `TRAINEE_PROFILE` and `MAX_TRAINEE_PROFILE` (`src/testing/client-dock-fakes.ts`): Free and Pro read Training, Programs · plate · Food, Progress; Max Training, Food · plate · Progress, Messages; a trainee whose plan keeps Messages' place reads five places with Food in Nutrition's, the plate flat; a coach's client and an unknown profile as before, Nutrition by the plan; a late profile answer changes the places once; Food lit on `/food`, and for a trainee on `/nutrition/today`, never for a coach's client; nothing lit on `/get-help`. `kept-on-this-phone.spec.ts`: `forget` drops one name for the account from both storages, and nothing else. `nutrition.routes.spec.ts`: bare `/nutrition` sends a trainee and a Max trainee to `/food`, a coach's client to Meals with no profile read, staff to Meal plans (CX03b1's client case changes on purpose). A new `food.routes.spec.ts`: the guard for a trainee, a Max trainee, a coach's client, a failed profile read and staff. New in `features/food/`: `food-page.models.spec.ts` (the day's line, totals with and without macros, the week's seven days from the house's first day, the check's state, numbers off, the doors' states); `food-page.spec.ts` (no number and no entry before the check; "None" kept under the account; "One applies" sends numbers off and nothing else; Hide and Show, with and without the phone's answer, on Free too, each sending the food-log read's `numbersOffVersion`; a stale version reads again; entries and Remove; Max's card; on a Max meal-plan day (`mealPlanDay`) no "Add food", and CX17a's "Your meal plan covers this day. Log it there." in its place, with the day's total as the read sends it; a failed read; a blocked trainee; no coach's name or card; Remove and numbers off and on each wait for the antiforgery refresh, the order pinned); `food-add-sheet.spec.ts` (search, pick and amount; typed; Arabic-Indic digits; macros on Pro and Max only; the Day choice offering this week's days up to today, and a day the server refuses showing its words; a double tap adds once; nothing worked out in the browser; a conflict reads again; Add waits for the antiforgery refresh, the order pinned); `get-help.spec.ts` (the words, the Lifeline's sentence as item 7 words it, `tel:1564`, the WhatsApp line only with a contact, the house's read asked only in TB Gym's own space); `client-account.spec.ts` (the row in TB Gym's own space only); `progress-dashboard.spec.ts` (Open Food under the meal plans' line for Free and Pro, none for Max or a coach's client); `today-nutrition.spec.ts` (Open Food first on the closed card for Free and Pro; Check-ins' card unchanged).
+- Mocked Playwright. `client-dock.e2e.ts`: CX16b1's two trainee sets in the fit loop ("a trainee's places", and "a trainee's five places", flat) now hold Food in Nutrition's place, and a Max trainee's set joins the loop at 320, 360, 390 and 1440 px and 100, 150 and 200% text, both directions; Food current on `/food`; CX16b1's tests of the places held until the profile answers and of axe and the target-size check on a trainee's dock at 390 px, now with Food; CX16b1's `programs-place-390.png` retaken on purpose, and one new baseline of a Max trainee's dock. A new `trainee-food.e2e.ts`: Free through the check, adding from the list and typed, Remove, the week, Hide and Show, numbers off; Pro's macros; Max's card; a blocked trainee; 390 px, 360 px with 200% text, and dark; axe; no sideways scroll. `me.e2e.ts` (the row), `existing-routes.e2e.ts` (`/food` and `/nutrition` typed by a trainee, a coach's client and a coach).
+- Live, on a fresh demo in a throwaway database of the chat's own: the house's Foods filled by its staff on the Foods page; a trainee signed up on Free goes, with no reload after the sign-in, from Today through the dock's Food to the check, adds from the list and types one, takes one back, reads the week, hides and shows numbers, then opens Get help from Food and from Me, and follows Open Food from Progress's foot and from Meals' closed card (`/nutrition/today` typed); the same trainee booked on Pro (CX16b2's recipe, `artifacts/trainee-plan/CX16b2/live/setup.mjs`: with asks open the trainee asks for Pro and staff book the ask) reads protein, carbs and fat; as a coach's client, the dock, Meals and Me are unchanged. By keyboard. Stills only as the row's own check: 390 px, 360 px at 200% text, and dark.
+
+### CX17b2 · Food, on screen: Pro's numbers
+
+**Fixes** the coachless review's L25 on screen: a trainee's own food numbers ("her calories are arithmetic from her answers … but a trainee gets 403; sex never asked; work as free text"). The owner's food ladder (3 December 2026): Pro adds a daily target from the app's own maths, the coachless plan's 3.6 "Pro's numbers" (`SelfServeTarget` 1.0 with its guards and its weekly moves), moved from phase H into phase B as CX39a and CX39b; Max holds everything in Pro. Q9 (a): once the owner publishes the body-data consent, a weight is kept only after the person's yes (CX43a, CX43b). The coachless plan's R23 (the floors refuse in the self-serve method) is CX39a's; this row draws it. It also draws CX39a's number of one's own (`PersonChosenTarget` 1.0, `POST /target/own`), which no other row draws. Web only, on CX39a's and CX39b's routes. Coaches' spaces do not change: the coach's targets sheet and a coach's client's Meals stay as they are.
+
+**Today.**
+
+- After CX17b1, Food on Pro and Max shows the day's protein, carbs and fat beside its calories, the week, "Hide numbers", the doors and the foot, and no target. Numbers show only after the check on this phone, and while numbers are not off (CX39a's `numbersOff`). Free's door reads "With Pro: protein, carbs and fat." and the parts the rows after CX17b1 add. Each of Food's writes first awaits the app's antiforgery refresh (`CsrfService.refresh()`, `core/security/csrf.service.ts`).
+- CX39a (phase B) builds the target on the server, in the `/api/nutrition/me` group, for Pro and Max (on Free `GET /target` answers 403 and the writes 409 `house_numbers_need_pro`):
+  - `SelfServeTarget` 1.0, with version 2's table pinned whatever `Nutrition:EnergyModel:Version` says (CX39a's L114). It takes the kind of work (version 2's four), steps a day, workouts a week, the goal (Lose 0.25, 0.5 or 0.75% of body weight a week; Maintain; Gain 0.25 or 0.5%), sex or none, the height and the latest weigh-in. Its guards, in order: a pace above 1% a week refused; below a BMI of 18.5, maintain only (`LowBmi`); at most 750 kcal a day under what they burn (`DeficitCap`); never under the floor, the higher of 1,200 kcal for women or 1,500 for men (1,500 when sex is not given) and the resting estimate (`SexFloor`, `RestingFloor`). It answers one calorie number, kept unrounded and shown to the nearest 50 kcal but never under its floor (CX39a's L120); protein at 1.6 g a kg unless picked, or none above a BMI of 30 (`AdjustedWeightNeeded`); and the guard that bound, if any. No fat or carbs target.
+  - `GET /target`: `numbersOff` and its version; the target in force today (for a number of one's own, the worked-out one under it too) with its parts, inputs, BMI, adjustment, floor, the number shown, the protein or none and why, and the guard; the form's starting values (the latest target's inputs, else the profile's height and steps, with CX13a's days a week as workouts a week and its goal as a first pick); the latest weigh-in of the last 84 house days, or none; and what is missing (`weighIn`, `height`).
+  - `POST /target` `{ idempotencyKey, heightCentimeters?, sex?, kindOfWork, averageDailySteps, workoutsPerWeek, goal, pacePercent?, proteinGramsPerKilogram? }` works the target out and keeps it. A refused input answers 400 beside its field; no weigh-in in 84 days, 409 `weigh_in_needed`; numbers off, 409 `numbers_off`. After its own checks, and before anything is kept, it asks `BodyDataConsentGate`: while the person's yes is due it answers 409 `body_data_consent_required` with CX43a's sentence and keeps nothing.
+  - `POST /target/own` `{ idempotencyKey, calories }` keeps a number of the person's own (`PersonChosenTarget` 1.0, 1 to 20,000 kcal) over the worked-out target in force, which it names; with none, it answers 409 `target_needed`, "Work out your numbers first." It keeps that target's guards: under its floor, more than 750 kcal under what it says they burn, or below a BMI of 18.5 under what they burn, it answers 409 `own_target_under_floor` with the plan's sentence. Protein stays the worked-out target's, or none. Numbers off answers 409 `numbers_off`, and it asks `BodyDataConsentGate` as `POST /target` does. The newest target is the one in force, so the next one worked out takes over from an own number (CX39a item 3 and its tests); no route drops an own number. CX39b weighs no week for an own number.
+  - CX17a's `GET /food-log` gains `numbersOff` and, on Pro and Max while numbers are on, the day's target (calories, protein). On a Max meal-plan day it is the meal plan's own. Such a day (`mealPlanDay`) takes no new Food item (409 `food_log_meal_plan_day`), and its day and week count the meal plan's daily log beside Food's items (CX17a item 4).
+  - The server sends codes and numbers, and the screen words them in the person's unit (CX39a L121). Plan-final's "This is as low as TB Gym goes. A dietitian can set a plan for you." is the one fixed sentence.
+- CX39b (phase B) moves the target each week. `GET /target` gains `weeklyCheckDue` and the latest check, with its outcome and numbers. `POST /api/nutrition/me/target/weekly-check` weighs the latest due week once and answers with the target read. A move is at most 150 kcal and never under the floor, with none in the first two weeks. An outcome is `PausedWeighIns` (under four weigh-ins in 14 days), `PausedFood` (more than three unlogged days in either half of them), `Moved` (with `stoppedAtFloor` when the floor stopped it), `Held` (under 50 kcal either way) or `AtFloor`, and names `LowBmi` when a low BMI held the target. Nothing is weighed until Food asks (CX39b's L122), and nothing while the yes is due.
+- What a trainee's record holds for it today (the coachless review's nutrition code reader, its 1.10): the date of birth always; a height on the profile only if typed, asked in My profile in centimetres or inches (`features/intake/intake-fields.ts`); average daily steps, optional, on the profile; the kind of work only as free text ("Work (optional)"); sex nowhere but inside a coach's calculation's inputs. Since CX45b1 a unit switch empties the intake's height and starting-weight boxes and converts nothing (L36, CLI-017); Progress's weight sheets keep the number on a switch (CX45b1's section 3 line). `core/units/body-units.ts` turns a length in inches into centimetres (`lengthCentimeters`), and since CX45b2 every screen shows a body weight to one decimal through its `bodyweightShown` (PRG-001).
+- The coach's targets sheet (`features/nutrition/targets-sheet.*`, `targets-result.html`) speaks in the third person ("About {name}", "What their body burns at rest") and posts to a coach's route. It asks what the energy model in force takes (NUT-015): version 2's four kinds of work (`features/nutrition/client-nutrition.models.ts`: "Seated" ("Mostly sitting: a desk, driving."), "Mixed" ("Up and about for part of the day."), "On their feet" ("Teaching, retail, nursing, serving.") and "Heavy manual" ("Building, farm, moving loads.")), or version 1's Seated, Mixed and Physical; production stays on version 1 until B8c's review (ADR 0008), while `SelfServeTarget` keeps version 2's table (CX39a L114). "Sex used by the formula" and "Steps a day, on average" are in `targets-sheet.ts`, whose comment says "No number is worked out in the browser". Its "How this was worked out" is the kit's disclosure (`ui/disclosure.ts`).
+- A weight is a weigh-in: Progress's `LogWeight` sheet (`features/progress/weigh-in-sheets.ts`). Once the owner publishes the body-data consent, `GET /api/progress/me/body-data-consent` says due for a trainee who has not said yes, and the sheet's Save first opens CX43b's yes dialog (`features/progress/body-data-yes.ts`, as CX43b names it); with no yes, nothing is kept. With no consent published, weigh-ins are kept as today (CX43a L103).
+- A Max trainee's meal plan carries the targets it was assigned with (NUT-006, NUT-009); the client's day read (`GET /api/nutrition/me/day`) sends them. AGENTS.md: manual coach overrides win.
+- CX38a's `goalWords` (`features/fasting/fasting.ts`) is the one function that words a goal, wrapping CX13b's words: while "I'm fasting" is on, a goal's line reads "Keep your strength this month", and a line that exists for losing fat gets nothing, so it does not show (CX38a item 6).
+
+**Builds.**
+
+1. The client regenerated (`npm run api:generate`) for CX39a and CX39b, where CX17b1's run did not already bring their routes. This row reads and sends only what they built, under their names: `GET /target`, `POST /target`, `POST /target/own`, `POST /target/weekly-check`, and the food-log read's day target and `numbersOff`.
+
+2. "Your *numbers.*" On Pro and Max (CX17a's `macrosShown`), while numbers show (CX17b1's check answered, numbers not off), a section above the day:
+   - Protein first, "Protein · {eaten} g of {target} g"; then "Calories · {eaten} kcal of {target} kcal", the one number the read shows. {eaten} is the day's total and {target} the day's target, both from CX17a's read. No carbs or fat target: none is sent.
+   - With no protein number (`AdjustedWeightNeeded`): "Protein · {eaten} g", and under it "No protein target at your weight yet: a dietitian sets that one."
+   - No percent, no ring past full, no "over", nothing red: a day past its target reads as any other (the coachless plan's 3.6).
+   - Where a guard bound, its sentence, in the section's own tone, with "**Get help**" (CX17b1's page): `SexFloor`, `RestingFloor` and `DeficitCap` read the plan's "This is as low as TB Gym goes. A dietitian can set a plan for you."; `LowBmi` reads "At your weight, your target keeps it steady. A dietitian can set a plan for you."
+   - The week's move, from the read's latest check:
+     - `Moved`: "This week your target moved down {n} kcal, from your weigh-ins and what you logged in the two weeks before." ("moved up" for a rise);
+     - `Held`: "This week your target stays the same.";
+     - `PausedWeighIns`: "This week your target stays the same: it moves only with a few weigh-ins in two weeks.";
+     - `PausedFood`: "This week your target stays the same: it moves only when most days are logged.";
+     - `AtFloor`: "This week your target stays the same.", then the plan's floor sentence with Get help; `Moved` with `stoppedAtFloor`: the move's sentence, then the same;
+     - a check that names `LowBmi`: its outcome's sentence, then `LowBmi`'s.
+   - When the read says `weeklyCheckDue`, Food sends `POST /api/nutrition/me/target/weekly-check` once, with a fresh antiforgery token, and draws the latest check from its answer. A failed send keeps what is shown; the next read says whether the week is still due. A 409 `body_data_consent_required` (a consent published since the read) reads the target again and opens no yes dialog: the check is Food's own call, not the person's, and the read then says no week is due (CX39b). The yes dialog stays for the target writes (items 3 and 9).
+   - "How this was worked out", the kit's disclosure, built from the read's parts and inputs, in its order: each input with its unit and the day it was given (a weight in the person's unit to one decimal, as Progress shows a weigh-in: `bodyweightShown`, PRG-001), each part's name and version as the read sends them, the floor, and the protein line. Its goal line comes from `goalWords` (item 7). Every line is in the second person, plain, and listed for the owner in section 3. The screen adds no number of its own and never says "AI" (the coachless plan's 3.10).
+   - "Change your answers" opens the set-up (item 3), filled. A changed answer makes a new target; earlier ones stay as CX39a keeps them. With a number of one's own in force, it is the way back to TB Gym's target (item 9).
+
+3. The set-up, while no target is in force. In the section's place: "Your daily target" / "Answer a few questions, and TB Gym works out a starting target." with "Start" (outlined), which opens a sheet. Each answer starts from the read's starting values, in this order, each a tap where it can be:
+   - "Sex used by the formula": "Female", "Male" or "Prefer not to say", which sends no sex. The screen holds no floor and no number for any answer;
+   - "Your height", only while the read lists it missing: in centimetres or inches, as My profile asks it, sent as centimetres (`heightCentimeters`, through `lengthCentimeters`), and never written to the profile (CX39a L117);
+   - "Your kind of day": version 2's four, in the second person: "Seated" ("Mostly sitting: a desk, driving."), "Mixed" ("Up and about for part of the day."), "On your feet" ("Teaching, retail, nursing, serving.") and "Heavy manual" ("Building, farm, moving loads.");
+   - "Steps a day, on average", required, from 0 to 100,000;
+   - "Workouts a week", from 0 to 7;
+   - "Your goal": "Lose weight", "Keep my weight" or "Gain weight" (CX39a's Lose, Maintain and Gain), starting from the read's first pick. "Your pace" follows for Lose ("0.25%", "0.5%" or "0.75% of your weight a week") and for Gain ("0.25%" or "0.5%"). No protein pick is asked: the server's default stands;
+   - "Your weight": the read's latest weigh-in, in the person's unit to one decimal as Progress shows a weigh-in (`bodyweightShown`), with its day. With none, "Log your weight" opens Progress's Log weight sheet over Food: Food draws Progress's `app-entry-sheets` (`features/progress/entry-sheets.ts`) as Progress's dashboard does and calls its `logWeight()`, since no address opens Progress with the sheet open. The sheet asks CX43b's yes when it is due. Only while `GET /api/progress/me/body-data-consent` says due, a line above it reads "Your target needs your weight, and TB Gym keeps it only after your yes." (Q9 (a)). With no consent published, weigh-ins are kept as today (CX43a L103), and no such line shows.
+
+   "Work out my target" sends `POST /target` (its key, so a double tap saves once), and the target is drawn from the server's reply. A refused field shows its words beside it; any other refusal shows its words and reads the page again. On 409 `body_data_consent_required` (an older weigh-in, with the yes now due) the sheet opens CX43b's yes dialog over itself: "Yes, keep them" records the yes as CX43b does, then the same answers go again; "Not now" sends nothing and keeps the answers. The coach's sheet keeps its own words.
+
+4. Max. Where CX17a's read marks the day `mealPlanDay`, its target is the meal plan's own (CX39a), and the section reads "Your meal plan's targets" with the plan's own numbers, protein first, under CX17b1's "Your meal plan" card, and no app target, set-up, number of one's own or "How this was worked out" (AGENTS.md: manual coach overrides win). It draws no "{eaten} of {target}" there: such a day is logged on Meals alone, which draws it against these targets. CX17a takes no new Food item that day, and CX17b1 shows its sentence in place of "Add food", while the day's total and the week count the meal plan's daily log beside any Food items (CX17a item 4). A day the meal plan does not cover reads as Pro. Max stays off (default 20): built and tested with mocks.
+
+5. Nothing is worked out in the browser: every target is CX39a's or CX39b's and every eaten total CX17a's. The screen rounds as the server's words do (kcal and grams whole), shows a body weight to one decimal (`bodyweightShown`, PRG-001), and joins words.
+
+6. Free's door (CX17b1's item 8) gains "a daily target worked out for you".
+
+7. Goal words. Every line that words the target's goal (How this was worked out's goal line, and any sentence that names it) comes from CX38a's `goalWords`, which gains the target's Lose, Maintain and Gain beside CX13b's four. So, while "I'm fasting" is on, such a line reads "Keep your strength this month", and CX38b only checks. The set-up's choices keep their own words, as Me's "Your answers" keeps the person's own answer (CX38a L95).
+
+8. Every write of this row (`POST /target`, `POST /target/own` and the weekly check) first awaits the app's antiforgery refresh (`CsrfService.refresh()`), as `SheetForm` does: a first target may be asked for straight after the password page's sign-in, whose token is stale.
+
+9. A number of one's own (CX39a's `PersonChosenTarget` 1.0). On Pro, and on Max on a day no meal plan covers, while a target is in force and numbers show:
+   - "Use my own number", a quiet text button beside "Change your answers", opens a sheet, "Your own number", with one box, "Calories a day (kcal)": from 1 to 20,000 (CX39a's bound), any script's digits read through CX07a's `asciiDigits` (`ui/ascii-digits.ts`) as CX17b1's add sheet reads them, starting from an own number in force, else empty. Its filled button, "Use this number", sends `POST /target/own` with its key, so a double tap keeps one, and the target is drawn from the server's reply.
+   - The screen checks no floor; the server does. Under the worked-out target's floor, more than 750 kcal under what it says they burn, or below a BMI of 18.5 under what they burn, the server answers 409 `own_target_under_floor` with CX39a's sentence, the plan's "This is as low as TB Gym goes. A dietitian can set a plan for you." The sheet shows it with "**Get help**", never in a warning tone, and keeps the number typed. A number the server refuses beside the box shows its words there. On 409 `body_data_consent_required` the sheet opens CX43b's yes dialog over itself, as the set-up does (item 3), and sends the same number again after a yes; "Not now" sends nothing and keeps it. Any other refusal (`target_needed`, `numbers_off`) shows its words and reads the page again.
+   - An own number in force reads as the person's own. The calories line takes it as {target}, and under it reads "Your own number. TB Gym worked out {n} kcal.", {n} being the worked-out target under it as the read sends it. In the week's place: "Your own number doesn't move each week." CX39b weighs no week for it and its read never says one is due, so none of item 2's week's sentences shows. No guard's sentence shows for it, since CX39a takes an own number only within the guards. Protein stays the worked-out target's line, and "How this was worked out" still explains TB Gym's target under it.
+   - The way back is CX39a's: the newest target is the one in force, so the next target worked out takes over. With an own number in force, the set-up (opened by "Change your answers") says "Working out your target replaces your own number." above "Work out my target", and its reply draws TB Gym's target again. CX39a has no route that drops an own number, so the screen draws no other way back.
+
+**Small details.**
+
+- With numbers off the whole section is hidden, the set-up included; "Show numbers" brings it back. The server sends no target then (CX39a).
+- One filled button: "Add food" stays the page's; "Start" is outlined; the sheet's own is "Work out my target"; "Use my own number" is quiet text, and its sheet's own is "Use this number".
+- Units are always written: kcal, g, kg or lb, cm or in. A unit switch empties its box and converts nothing typed (L36).
+- The set-up starts each answer from the read's starting values, asks the height only while it is missing, and never asks the account's unit or writes the profile. Nothing it asks, and no number of one's own, is kept on the phone, logged, counted or put in a notice.
+- Food reads `GET /api/progress/me/body-data-consent` only while the target read lists the weigh-in missing; Progress's sheets keep their own read.
+- The floor's sentence is never in a warning tone.
+- No {Coach} card, coach's name or face, on Pro or on Max.
+- At 360 px with 200% text the lines wrap whole, the sheet scrolls in its body, and nothing scrolls sideways.
+- Lazy files in `features/food/`, each stylesheet under 8 kB; the first download measured before and after.
+
+**Split, if the session runs short.** First items 1, 3 and 5 to 9, the own number (item 9) among them, and item 2 without the week's move; then the week's move with the weekly check (item 2), and item 4 (Max).
+
+**Rules and docs.** UI plan §5's Food paragraph (CX17b1's) gains Pro's numbers: protein first, the calories as one number, no percent or red, the guards' and the week's sentences, "How this was worked out", the floor's sentence with Get help, a number of one's own with its way back, and a Max meal plan's targets first. §6: "Your numbers", "How this was worked out", "Change your answers", "Sex used by the formula", "Your kind of day", "Workouts a week", "Your pace", "Use my own number", "Your own number". DOMAIN-RULES: NUT-017 (CX39a's) gains the screen's line (what shows, in what order; a number of one's own and the way back; a coach's targets win on Max), and NUT-018 (CX39b's) that Food asks for the week's check when the read says it is due. No ADR: CX39a and CX39b amend ADR 0008 for the self-serve method. Section 3: the lines this row adds.
+
+**Tests.** Web only; CX39a's and CX39b's tests hold their routes, the unauthorized and wrong-tenant cases among them.
+- Vitest. A new `food-numbers.spec.ts`: protein first; the calories as the one number the read shows; no carbs or fat target; no percent and nothing red past the target; the protein line with `AdjustedWeightNeeded`; each guard's sentence (the plan's for `SexFloor`, `RestingFloor` and `DeficitCap`, and `LowBmi`'s) with its Get help link; each weekly outcome's sentence, with the plan's after `AtFloor` and `stoppedAtFloor`; `weeklyCheckDue` sends the check once, after the antiforgery refresh (the order pinned), and draws the latest check, and a failed send keeps what is shown; a 409 `body_data_consent_required` on the weekly check reads the target again and opens no dialog; How this was worked out from the read's parts and inputs in its order, its goal line from `goalWords` ("Keep your strength this month" while fasting); hidden with numbers off; Max's meal plan targets with no app target and no eaten line; no coach's name or card. A new `food-target-setup.spec.ts`: each answer from the read's starting values; the height only while missing, inches sent as centimetres; version 2's four kinds; steps required, from 0 to 100,000; workouts a week; Lose, Maintain and Gain from the read's first pick, a pace for Lose and Gain only, the choices' words unchanged while fasting; "Prefer not to say" sends no sex; the weight from the latest weigh-in to one decimal, else Log your weight opening `app-entry-sheets`' Log weight; the yes's line only while the consent read says due, none with no consent published; on 409 `body_data_consent_required` CX43b's dialog, the same answers sent again after a yes, nothing after Not now; a double tap saves once; the antiforgery refresh before each send (the order pinned); the reply drawn as sent; no coach's name or card. A new `food-own-number.spec.ts`: "Use my own number" only while a target is in force and numbers show, never on a Max meal-plan day; the sheet sends `POST /target/own` with the calories and a key, after the antiforgery refresh (the order pinned), and a double tap keeps one; Arabic-Indic digits read; 409 `own_target_under_floor` shows the plan's sentence with its Get help link, never in a warning tone, and keeps the number; a refusal beside the box; 409 `body_data_consent_required` opens CX43b's dialog, the same number sent again after a yes and nothing after Not now; `target_needed` and `numbers_off` show their words and read again; an own number in force reads as the person's own with TB Gym's number under it, "Your own number doesn't move each week.", none of the week's sentences and no guard's sentence, protein unchanged; with an own number in force the set-up says that working out replaces it, and its reply draws TB Gym's target again; no coach's name or card. `food-page.models.spec.ts` for the lines' words and Free's door. CX38a's `fasting.spec.ts`: `goalWords` for the target's three goals, on and off.
+- Mocked Playwright. `trainee-food.e2e.ts`: Pro from the set-up to a target, How this was worked out, Change your answers, Use my own number (one under the floor refused with the plan's sentence, then one kept and read as the person's own, then back to TB Gym's target through Change your answers), the floor's sentence opening Get help, a week's move, the yes's dialog on the server's 409, Hide numbers hiding the section; Max with a meal plan's targets; no coach's name or card; 390 px, 360 px with 200% text, and dark; axe.
+- Live, on a fresh demo in a throwaway database of the chat's own: a trainee booked on Pro (CX16b2's recipe, `artifacts/trainee-plan/CX16b2/live/setup.mjs`: with asks open the trainee asks for Pro and staff book the ask) signs in and, with no reload, works a target out. First with no consent published: a weigh-in kept as today, the set-up answered, the target and How this was worked out read, answers that make a guard bind, a number of their own (one under the floor refused first), and the target worked out again to go back. Then a test consent published in that throwaway database alone, through the admin's page with its words marked as a test, as CX43b's live pass does: the same trainee's Change your answers meets the server's 409 and CX43b's dialog, says yes and gets a target; a second Pro trainee with no weigh-in reads the yes's line. A week's move needs 14 days, so only the mocked specs check it. Stills only as the row's own check: 390 px, 360 px at 200% text, and dark.
+
+### CX17c · The plate guide
+
+**Fixes** the coachless review's L23 in part: food guidance for someone who trains alone. The owner's food ladder (3 December 2026): the coachless plan's 3.6 "Free's Food words" are now Pro's, and Max's with everything in Pro, never Free's; until a dietitian writes per-goal ranges, Lebanon's Cedar Food Guide's servings show, credited and linked. Q1 (a)'s plate, and the coachless plan's 3.4 (Today ends with "Your plate" once Food has opened); the coachless plan's default 14 (ten Lebanese meals; their photographs wait); Q14 (the fasting split is CX38b's); Q2 (a) ({Coach}'s card never on Food); and the owner's word on the lawyer: the guide opens once built, the lawyer or a dietitian adjusts its words afterwards, and no number is a chat's own. Web only. Coaches' spaces do not change.
+
+**Today.**
+
+- After CX17b1, Food on Pro and Max holds the log with protein, carbs and fat, the week, the doors and the foot "General guidance, not medical advice. **Get help**"; once CX17b2 is built, the target above the day. Nothing in the app says how to fill a plate: the coachless plan's 3.6 words exist only in the plan. The check's card ends "A doctor or dietitian can set yours." on every tier: CX17b1 left "Your plate still works" to this row.
+- Today (`features/dashboard/client-today.*`): since CX14d a trainee's Today ends, after at most one ask, with a place for Food's line that nothing fills yet. Today already reads the own profile through `ClientSelfStore`, whose `houseTier` is `Free`, `ProPlus` or `Max` for a trainee of TB Gym's own space, and null for a blocked trainee and for anyone else (`ClientSelfProfile`, `core/api/api.models.ts`).
+- The house's Foods hold no Lebanese dish. ADR 0008 keeps USDA FoodData Central as the one outside source and says "No invented Lebanese-food seed values are included"; USDA has no labneh and no manakish (the coachless review's research).
+- Two public sources were read for this plan and are saved on this laptop, git-ignored:
+  - Hoteit M et al., "Development of a Lebanese food exchange system based on frequently consumed Eastern Mediterranean traditional dishes and Arabic sweets", F1000Research 2021, 10:12 (PMID 33708377), under CC BY 4.0, its data under CC0 (`artifacts/coachless-review/reports/work/nsd/f1000_10_12.txt`; https://f1000research.com/articles/10-12). Thirty dishes came from a central kitchen in Beirut and were analysed in a laboratory: protein, fat, moisture and ash measured, carbohydrate by difference, energy by Atwater's factors. Table 2 gives each dish per 100 g, and Table 4 one serving of each in household measures with its carbohydrate, protein, fat and kcal. Table 1 lists ingredients from Lebanese cookbooks, not those of the dishes analysed (the paper's own stated limitation). Table 1 spells one dish "Sayadiah", Table 4 "Sayadia".
+  - Lebanon's Cedar Food Guide, from "The Food-Based Dietary Guideline Manual for Promoting Healthy Eating in the Lebanese Adult Population" (2013), adopted by the Ministry of Public Health, as FAO's page gives it (`artifacts/coachless-review/reports/work/nsd/fao_fbdg_lb.txt`; https://www.fao.org/nutrition/education/dietary-guidelines/regions/countries/lebanon/en/): for Lebanese adults and a 2,000-calorie day, low-fat milk and dairy 3 servings; lean meats, eggs, legumes and unsalted nuts and seeds 5 to 6.5; fruit 2; vegetables 2 to 3; cereals at least 6, at least half of them whole grain; solid fats, oils, sugar and salt limited; safe water around 8 to 12 cups. The reuse terms of the guide's drawing are unknown.
+- The page's tokens (`src/web/src/styles/_tokens.scss`) hold no cream or forest of their own: in light `--tb-bg` is the cream ground and `--tb-brand` the forest; in dark `--tb-bg` turns dark and `--tb-ink` light.
+- CX08b1's `KeptOnThisPhone` (`core/auth/kept-on-this-phone.ts`) keeps a thing about a person on this phone (`keep(accountId, name, value)`, `read(accountId, name)`) under the account (`tb.me:<account id>:<name>`): in local storage while this browser holds the mark (a sign-in a trainee kept on this phone), otherwise in session storage, which lasts one tab. It wipes everything at sign-out, Sign out everywhere, the account's close and an ended session, and another account's things at its sign-in. A browser that refuses storage keeps nothing, and every page still works.
+- CX13a keeps the person's goal as a code on the own profile read (`answers.goal`: `LoseFat`, `BuildMuscle`, `GetStronger`, `FeelFitter`), and CX13b's `answers.models.ts` words it. CX38a's `goalWords` (`features/fasting/fasting.ts`) wraps those words and is the one function that words a goal: while "I'm fasting" is on, a goal's line reads "Keep your strength this month", and a line that exists for losing fat gets nothing, so it does not show (CX38a item 6).
+
+**Builds.**
+
+1. Where it shows. On Food, to a reader for whom CX17a's read says `macrosShown` (Pro and Max; never Free): after the numbers and the day, or first while numbers are off. Its words and the ten dishes live in a lazy file of `features/food/`: general guidance from public sources, with no person's data. The server decides who sees it, and the screen draws it only then.
+
+2. "Your *plate.*", with "Use your hand to size a meal: it's always with you." (the plan's "No counting." goes, since Pro counts). Then the plate: an inline SVG dinner plate seen from above, in TB Gym's own hand, not after the Cedar Guide's picture. It is drawn in the page's own tokens, never a hex: in light a cream face (`--tb-bg` or `--tb-surface`) with a forest line (`--tb-brand`), in dark the dark surface with a light line (`--tb-ink`); each part that carries meaning keeps 3:1 against its ground. The food is drawn in its parts: half vegetables, a quarter protein, a quarter rice, bread or potato, and a little oil, nuts or cheese in a small dish beside it. The labels are real text around it, "Vegetables · half", "Protein · a quarter", "Rice, bread or potato · a quarter" and "Oil, nuts or cheese · a little", so they grow with the text; the drawing is hidden from screen readers. Then: "Fill half your plate with vegetables, a quarter with protein (a palm or two), a quarter with rice, bread or potato (a cupped hand or two), and add a little oil, nuts or cheese (a thumb or two). Eat until you're comfortably full. Don't skip meals."
+
+3. The goal's lines: "Losing fat? Start each meal with the vegetables and the protein." and "Building muscle? Have a palm or two of protein at every meal." Both show to everyone; the reader's own comes first when CX13a's `answers.goal` is `LoseFat` or `BuildMuscle`. A goal changes the order, never an amount. Both lines and their order come through CX38a's `goalWords`: while "I'm fasting" is on they give way to its "Keep your strength this month", so no "Losing fat?" shows, and CX38b only checks them.
+
+4. "Protein today" (the coachless plan's 3.6, 4.2 and 5.9): four drawn palms to tick, a minimum. Four is the coachless plan's number, built on Precision Nutrition's hand-portion method ("1-2 palms of protein-dense foods at each meal"), which the coachless review's safety reader read on 2 December 2026 (https://www.precisionnutrition.com/hand-portion-faq).
+   - A group named "Protein today" of four buttons, each a drawn palm (hidden from screen readers) named "Palm 1" to "Palm 4", with `aria-pressed`. A tap ticks up to that palm; a tap on the last palm ticked takes it back.
+   - "Protein today · {n} of 4", a polite status line. Four says nothing more, and nothing turns red.
+   - "Your palm ticks stay only on this phone. Signing out wipes them." (after the coachless plan's 3.10).
+   - Kept through CX08b1's `KeptOnThisPhone` under the account (`food-palms`: the house's day from Food's read, and the count), so a new house day starts at none; where the sign-in was not kept on this phone, they last the tab. Never sent, logged or counted. Each palm is a 44 px target; two by two at 360 px with 200% text.
+
+5. "Ten Lebanese dishes": ten of the paper's thirty, each as the paper gives it. No dish is composed or portioned by a chat, and every number is Table 4's as printed:
+
+   | Dish | A serving | kcal | Protein | Carbs | Fat |
+   | --- | --- | --- | --- | --- | --- |
+   | Moujadara | 1/2 cup (100 g) | 113 | 5.4 g | 21.8 g | 0.5 g |
+   | Foul moudamas | 1/2 cup (100 g) | 116 | 5.3 g | 14.2 g | 4.2 g |
+   | Shawarma dajaj | 4 Tbsp (54 g) | 106.3 | 16.0 g | 0.5 g | 4.4 g |
+   | Kafta wa batata | 1 cup (200 g) | 188 | 17.6 g | 14 g | 6.8 g |
+   | Riz a dajaj | 1/2 cup (100 g) | 167 | 7.2 g | 18.8 g | 7 g |
+   | Sayadiah | 1/2 cup (100 g) | 171 | 6.5 g | 22.1 g | 6.3 g |
+   | Yakhnet Fassoulia | 1/2 cup (100 g) | 140 | 8.1 g | 22.6 g | 1.9 g |
+   | Yakhnet Bamia | 1/2 cup (100 g) | 122 | 3.9 g | 17 g | 4.3 g |
+   | Fattoush | 1 cup (200 g) | 104 | 3 g | 14.4 g | 3.8 g |
+   | Tabboula | 1 cup (200 g) | 106 | 3.8 g | 12.2 g | 4.6 g |
+
+   Each card: the dish's name as Table 1 gives it; "A serving: {measure} ({grams} g)"; and, while numbers show, "{kcal} kcal · protein {g} g · carbs {g} g · fat {g} g", the grams as Table 4 prints them and kcal whole (Shawarma dajaj's 106.3 shows 106). No ingredient list: Table 1's are cookbook recipes, not the dishes the numbers describe. Under the ten: "Typical numbers for one serving, from dishes made in a Beirut kitchen and analysed in a laboratory. Home cooking varies." and "From Hoteit M et al., F1000Research 2021, 10:12 (CC BY 4.0)", linked. No photograph yet, and no dietitian's name until one signs (default 14, Q12).
+
+6. "Lebanon's food guide": while numbers show, "For a 2,000-calorie day, Lebanon's Cedar Food Guide suggests:"; while numbers are off, "For an adult's day, Lebanon's Cedar Food Guide suggests:", since the check asks such a reader to keep away from calorie numbers. Then its lines as the source says them: "Low-fat milk and dairy: 3 servings"; "Lean meats, eggs, legumes and unsalted nuts and seeds: 5 to 6.5 servings"; "Fruit: 2 servings"; "Vegetables: 2 to 3 servings"; "Cereals: at least 6 servings, at least half of them whole grain"; "Solid fats, oils, sugar and salt: limit them"; "Safe water: around 8 to 12 cups a day". Then "From the Lebanese Cedar Food Guide (2013), adopted by the Ministry of Public Health." with "Read the guide", to FAO's page, outside the app. No size for a goal.
+
+7. The two lines (the coachless plan's 3.6): "Pregnant or breastfeeding? Don't aim to lose fat now; ask your doctor." and "Have diabetes? Ask your doctor or dietitian how this plate fits your treatment."
+
+8. The check's card on Pro and Max (CX17b1's item 5) now ends with the plan's sentence, "Your plate still works, and a doctor or dietitian can set yours."; Free keeps "A doctor or dietitian can set yours." Free's door (CX17b1's item 8) gains "a guide to filling your plate", if it was built without it.
+
+9. Today's plate line (the coachless plan's 3.4, in its 3.3 words). In the place CX14d left for Food's line, after the one ask, for a trainee whose own profile's `houseTier` is `ProPlus` or `Max` (the tier CX17a's `macrosShown` follows, so Today makes no new request): "Your plate: half vegetables, a quarter protein, a quarter rice or bread. More in Food.", with "More in Food" its link to `/food`. One quiet line, the same on a training day and on a rest day, and whether numbers are on or off, since it holds no number. Free shows nothing there, and neither does a coach's client or a profile not yet known. CX38b changes it while "I'm fasting" is on.
+
+10. Your answers (CX13b), on Pro: the goal's use line reads "Used to explain your program and your plate", since the guide's goal lines read the goal (item 3); this is the "used for your plate" CX13b's section 3 line leaves to this row. Free keeps CX13b's "Used to explain your program": Free has no plate guide. A Max trainee reads My profile, not Your answers (CX13b).
+
+**Small details.**
+
+- No {Coach} card, coach's name or face on the guide: a trainer's face beside food advice implies the trainer gives it (the coachless plan's 3.6). Every sentence here is the coachless plan's or a source's, or the row's own and listed in section 3: the plate's labels, "Use your hand to size a meal: it's always with you.", the palms' line, the dishes' note, the guide's two leads and Your answers' goal line (item 10).
+- With numbers off the guide comes first and the dishes show no numbers; the Cedar servings stay, under the lead with no calorie figure (item 6).
+- The foot stays CX17b1's, once.
+- Fasting's iftar and suhoor split, and Today's line while fasting, are CX38b's (Q14); the goal's lines already follow `goalWords` here (item 3).
+- No dish is added to the log from here: a dish card is the guide's own text, not one of TB Gym's foods (section 3), even where staff typed that dish as a food (T24a's demo coach types some of them).
+- At 320 px, and at 360 px with 200% text, the labels wrap round the plate without overlapping, the dishes stack one a row, and nothing scrolls sideways; checked in dark.
+- The guide is a lazy component of its own, its stylesheet under 8 kB, its drawings inline SVG in tokens. The first download is measured before and after.
+- Today's line lives in Today's own files, whose stylesheet is measured against 8 kB; "More in Food" is a 44 px target (audit A9).
+
+**Rules and docs.** ADR 0008, a few lines under "Food data and licensing": the plate guide quotes two public sources, credited and linked (Lebanon's Cedar Food Guide; Hoteit et al. 2021 under CC BY 4.0, for ten dishes' typical numbers), shown as guidance. TB Gym seeds none of them (ADR 0008); a coach may still type a dish as a food. DOMAIN-RULES: CLI-019's phone rule, which names what a page keeps through `KeptOnThisPhone` (first run's "Not now" at phase A's end), gains the palm ticks; NUT-016 (CX17a's), which ties the plate guide to `CaloriesAndMacros`, gains where it shows: Food's guide and Today's plate line, on Pro and Max only. UI plan §5's Food paragraph gains the guide, M1 (Today) the plate line after the one ask, for Pro and Max, and M8 Your answers' goal line on Pro; §6: "Your plate", "Protein today", "Ten Lebanese dishes", "Lebanon's food guide", "More in Food". Section 3: the lines this row adds.
+
+**Tests.** Web only; no server change.
+- Vitest. A new `plate-guide.spec.ts`: shown on Pro and Max, never on Free; first while numbers are off; the reader's goal's line first, from `answers.goal`; both goal lines giving way to `goalWords`' line while fasting; the two lines; the Cedar lines, both leads and the link; no coach's name. `protein-palms.spec.ts`: kept under the account and the house's day; a new day starts at none; a tap ticks up to a palm and a tap on the last takes it back; nothing sent; a sign-out wipes them through the helper; storage that throws keeps nothing and the palms work for the visit. `plate-dishes.spec.ts`: every dish's name, serving and numbers pinned to Tables 1 and 4 as fixed reference cases; no ingredient list; no number while numbers are off. `food-page.models.spec.ts`: the check's sentence by tier. `client-today.spec.ts`: the plate line and its link for Pro and Max, the same on a training day and a rest day; nothing for Free, a coach's client or a profile not known; no request added. `your-answers.spec.ts` (CX13b's): the goal's use line on Pro, and CX13b's own on Free.
+- Mocked Playwright. `trainee-food.e2e.ts`: Pro and Max see the guide and Free does not; the palms by touch and by keyboard; the plate at 390 px, 360 px with 200% text, and dark; axe; no sideways scroll; one baseline of the guide's plate at 390 px. `client-today.e2e.ts`: a Pro trainee's plate line at 390 px and at 360 px with 200% text, and dark; none for Free.
+- Live, on a fresh demo in a throwaway database of the chat's own: a trainee booked on Pro reads Today's plate line and opens Food from it, reads the guide, ticks two palms, reloads and still has two, signs out and in again and has none, and reads Your answers' goal line; a Free trainee reads no guide and no plate line. Stills only as the row's own check: 390 px, 360 px at 200% text, and dark.
+
+### CX18 · The dinner face
+
+**Fixes** the coachless plan's signature 4.2 ("Two plates") and the third part of the owner's Q4 (a) of 2 December 2026: a dinner face with food drawn on it and SAHTEIN on rest days after the first workout, a tap opening Food. It gives the coachless review's L23 a second door to Food (CX17b1's dock place is the first). The owner's food ladder (3 December 2026): Food is on every tier, Free's a calorie log, so the face is every trainee's. Built after CX14c, CX17b1 and CX17c. The client's dock is shared; a coach's client's plate does not change.
+
+**Today.**
+
+- After CX14c: on a trainee's day with nothing due (`starter-rest`, a program's rest day with no session still here, between programs) the plate shows the next session's letters within six days, else the quiet plate; `KeptDay.trainedBefore` says a workout was finished on an earlier day of this house week. `PlateView.link` is Today (`'/'`), the player (`'/training/today'`) or, since CX14b, a starter session's page (`/training/house-sessions/{id}`) (`shell/today-plate.ts`). Looks arrive still but after the player (the UI plan's §5 M0, "How it arrives" and "Motion"); a look that changes while the dock is on screen fades in. Nothing on the plate is `--tb-brand` (§5 M0, "The plate"). Today's reveal takes only the plate links `PLATE_TO_PLAYER` names, the player's and a starter session's page (`features/dashboard/open-moment.ts`).
+- After CX17b1: the Food place, at `/food`, in the dock of every trainee of TB Gym's own space, Free, Pro and Max (Free and Pro read Training, Programs · plate · Food, Progress; Max reads Training, Food · plate · Progress, Messages); a coach's client keeps Nutrition. After CX17c: on Pro and Max, Today's food line in CX14d's slot, "Your plate: half vegetables, a quarter protein, a quarter rice or bread. More in Food.", to `/food`; Free shows nothing there.
+
+**Builds.**
+
+1. **The M0 edit first.** §5 M0's "Its looks" gains the dinner face; "How it arrives" and "Motion" gain its turn, the one arrival that moves besides the player's.
+2. **When.** For a reader whose dock holds CX17b1's Food place, on a day whose plate would be quiet or show the day's letters, with nothing begun, open or finished today, after a workout finished on an earlier day of this house week (`trainedBefore`; the lead's call L136 reads Q4 (a)'s "after the first workout" per week): the dinner face. A logger's day counts too (L137). Before the week's first workout the letters stay; on a training day START; on the day the week is done the ring; never on a program's rest day with a session still here, whose card asks for that session (CX14b).
+3. **The face,** round, on the 88-unit grid: a cream dinner plate seen from above, the disc in `--tb-on-brand-soft` with a 2-unit rim in `--tb-night`, a well at radius 24, and food drawn in it (greens, a piece of protein and a scoop of rice as simple shapes filled in `--tb-accent`, `--tb-on-brand` and `--tb-on-brand-muted`, each outlined in `--tb-night`; never `--tb-brand`). One picture on every tier, with no words, amounts or proportions (L138: the plate guide is Pro's). On Today the rim reads SAHTEIN in `--tb-night`, a new rim word ("plate rim|One word, A to Z only, drawn in capitals; about 8 letters. The Lebanese 'enjoy your meal'.:Sahtein", 66.4 units) that joins the fit check; elsewhere the rim reads TODAY. Flat: a small dinner plate on the 24 grid (its ring, the well and two food marks) as an ordinary place, labelled "Sahtein" on Today and "Today" elsewhere, never marked current.
+4. **Where it leads.** On Today a tap opens Food (CX17b1's `/food`; `PlateView.link` gains it) and never logs anything; its name "Sahtein: open Food". Elsewhere it leads to Today, named "Today: rest day". Today's reveal leaves it out, as `PLATE_TO_PLAYER` does not name it.
+5. **The turn** (L139). The first time the face is drawn in an app load on its day (over the bare plate on a cold start, or over another look when the day changes with the app open), the plate turns over on its vertical axis, like a plate set on a table: half a turn over 600 ms on `--tb-ease`, the look before on its front and the cream face landing on its back, both drawn only for the turn's 600 ms. The turn is on the picture's inner element, never the link, which keeps its centre and its shadow; it is drawn as a squeeze about the vertical centre line (the picture's `scaleX` from 1 to 0, the face swapped in at the edge, then 0 to 1), since SVG content takes no 3D turn or back face in every engine. When a look replaces a face drawn earlier in the same app load (the next morning's START), it turns back. A move between pages turns nothing (SAHTEIN and TODAY swap by the fade). With reduced motion: a cross-fade over 200 ms. With `tb-motion-off = R7.2`: nothing moves. Remembered in memory only.
+
+**Small details.**
+
+- Two food signs on a rest day, the Food place and the face, are Q4 (a) as the owner judged it from the drawn rest day; on Pro and Max, after CX17c, Today's food line is a third, as the coachless plan's 4.2 draws that day.
+- No food line on Today here: Today's "Your plate" line is there after CX17c, on Pro and Max.
+- The face never shows in a coach's space, to a client the house invited, or to a reader whose dock has no Food place.
+- A rest counting still comes first (R7.3, and in a workout of one's own since CX11b2 and CX12): a rest runs only while a workout is open, and the face never shows then.
+- Contrast, measured light and dark: SAHTEIN 4.5:1 on the face; the face's edge 3:1 against the dock and the page in both modes; the food's outlines 3:1 on the face; the focus ring's two tones. Forced colours redraw it in Canvas and CanvasText, the food in GrayText.
+- Styles in the plate's second stylesheet (CX14c's `today-plate-week.scss`, or a new one if CX14c needed none), measured; the first download measured before and after.
+- Ramadan leaves the face as drawn: CX38a, built before this row, puts to the owner that the face shows food on a fasting rest day from the morning, and CX38b keeps its look. Nothing here.
+
+**Rules and docs.** UI plan §5 M0: "Its looks" (the face), the plate's names and its link to Food, "How it arrives" and "Motion" (the turn), the fit rule's eleven words; §3 Motion. `docs/design/r7-dock.html` gains the face. ARCHITECTURE.md's client shell paragraph: the plate may lead to Food. No DOMAIN-RULES change.
+
+**Tests.** Vitest: `today-plate.spec.ts` (the face for each quiet kind with `trainedBefore`; none before the week's first workout, without Food, for a coach's client, on a training day, on a program's rest day with a session still here, or with a workout begun or finished today; names and links on Today and off it; the fit rule with SAHTEIN); `client-tabs.spec.ts` (the turn once per app load and day, back on the next look, none on a move between pages; the fade with reduced motion; the switch; Food's place passed to the plate). Playwright mocked, `client-dock.e2e.ts`: the face at 390 px light and dark, flat at 320 px and at 200% text, right to left; every letter of SAHTEIN on the rim (`getExtentOfChar`); the contrast pairs; a tap on Today landing on Food and on Training landing on Today; the turn with motion (one turn, the plate centred mid-turn) and the fade with reduced motion; a new baseline, `plate-dinner-390.png`, looked at; axe and the target-size check. Live, on a demo of its own: a trainee's dock with Food on the day of a workout (no face), and a coach's client's dock unchanged. The face itself needs a workout on an earlier day of the week, which today's date cannot make (the server's date does not move): it is proven mocked, and the report says so. Stills for its own check: 390 px, 360 px at 200% text, dark, by keyboard.
+
+### CX38b · Ramadan, the plate at iftar and suhoor
+
+**Fixes** nothing the testers found. The owner's Q14 (a), "its iftar and suhoor plate only if Food is open by then": Food opens once built (the owner, 2 December 2026), and the food ladder of 3 December 2026 gives the plate guide to Pro and Max, so the split is theirs. Built after CX38a, Food's rows (CX17a, CX17b2, CX17c and CX39a) and CX18's dinner face. Web only. Coaches' spaces do not change: Food is a trainee's place.
+
+**Today.** After phase B's Food rows; read their code, whose file names are theirs.
+
+- Free's Food is a calorie log: what was eaten (from the food list, or typed), today's total and the week; no target, no protein, carbs or fat, no plate guide.
+- Pro's adds protein, carbs and fat, a daily target from `SelfServeTarget` 1.0 with its guards and "How this was worked out" (CX39a on the server, CX17b2 on screen), and the plate guide (CX17c, the coachless plan's 3.6): the plate, hand ranges, a line for each goal ("Losing fat? Start each meal with the vegetables and the protein."; "Building muscle? Have a palm or two of protein at every meal."), palms to tick on the phone, ten Lebanese dishes, and the pregnancy and diabetes lines.
+- Max's holds Pro's and the coach's meal plan, as built.
+- Today's plate line is CX17c's, in CX14d's slot, for Pro and Max: "Your plate: half vegetables, a quarter protein, a quarter rice or bread. More in Food.", linking to `/food`; Free shows nothing there. The rest day's dinner face (CX18) is a drawing that opens Food.
+- CX38a's store says whether the switch is on, and its `goalWords` words the goal. CX17b2 and CX17c took every goal line from it.
+
+**Builds.**
+
+1. The plate while fasting, for Pro and Max: above the plate, a part headed "While you fast":
+   - "Iftar: break your fast, then fill your plate as usual."
+   - "Suhoor: the same plate, with protein. Try not to miss it."
+   - "Drink water through the evening, between iftar and suhoor."
+   - "Sources: Aspetar's Ramadan guidelines · The British Dietetic Association", CX38a's two links.
+
+   The plate, its hand ranges, the palms and the ten dishes stay as they are: the same plate at each meal. No number. The lines are TB Gym's words, linked and never adapted from Aspetar's text: the BDA's page says "Try not to miss suhoor" and to drink across the evening; protein at both meals is the coachless review's reading of the two sources (`artifacts/coachless-review/reports/research-nutrition-science-data.md`, its finding 10), listed in section 3 for a dietitian.
+2. The goal's lines. CX17c built them on CX38a's `goalWords`, so while the switch is on the per-goal lines ("Losing fat? …", "Building muscle? …") give way to "Keep your strength this month", and no "Losing fat? …" line shows. This row checks that and changes nothing in them. The pregnancy line keeps its words (L141).
+3. Pro's numbers (CX17b2, on CX39a): the target and its guards do not change (L140). Under it: "While you fast, split it between iftar and suhoor, with protein at both." CX17b2 built every line there that words the goal, "How this was worked out" included, on `goalWords`: this row checks that no "lose fat" or "losing fat" shows while it is on, and that the numbers stay.
+4. Max, under the meal plan: "Your coach doesn't see I'm fasting. Tell them in Messages, so your meal plan fits."
+5. Today's plate line (CX17c's, in CX14d's slot, Pro and Max only) follows the switch: while it is on, the line reads "Your plate while you fast: the same plate at iftar and suhoor, with protein at both. More in Food.", with CX17c's link to `/food`. Free still shows nothing there. The dinner face keeps CX18's look.
+6. Free's log does not change: no line is added, and its days stay the house's calendar days, so a suhoor eaten after midnight counts on the day it was eaten.
+
+**Small details.**
+
+- Nothing here is a number, and no AI writes a word (the coachless plan's 3.6). The fluid amount is left out, since the sources differ (section 3).
+- A dietitian or the lawyer may change any line afterwards (section 3); the feature is on once built.
+- Pro's numbers show a target once a weigh-in is kept (as today while no consent is published, CX43a L103), so the live pass checks item 3 too.
+- The part lives in Food's lazy files; each stylesheet it touches is measured against 8 kB, and the first download before and after.
+- A live pass on a throwaway demo of the chat's own: a Pro trainee with a weigh-in and a target worked out turns the switch on and reads Food, Pro's numbers (the same number, with the split line) and Today; a Free trainee's log unchanged; a Max trainee's line. Stills for the row's own check only: 390 px, 360 px at 200% text, dark; by keyboard.
+
+**Rules and docs.** NUT-016 (CX17a's rule for a trainee's Food) and ADR 0045 (CX17a's "Food by tier", the food ladder's) gain a line each: while the switch is on, the plate at iftar and suhoor for Pro and Max, no losing-fat words, the target unchanged. UI plan §5's Food paragraph; §6: "Iftar", "Suhoor".
+
+**Tests.** No server change, so no backend test runs. Vitest, in Food's specs as CX17b1, CX17b2 and CX17c named them: the part for Pro and Max while on, none off and none on Free; the per-goal line gone and "Keep your strength this month"; the pregnancy line kept; the two links; Pro's target the same number, with its split line and no "lose fat" in "How this was worked out"; Max's line; Today's plate line on and off for Pro and Max, with its link to `/food`, and none on Free; Free's log unchanged. Playwright, mocked: Food's e2e at 390 px and at 360 px with 200% text, dark, axe, a Pro trainee with the switch on.
+
+### CX30 · A person on WhatsApp
+
+**Fixes** part of the coachless review's L39 ("Nobody to write to", its live journey's 1.11). The owner's Q2 (a) of 3 December 2026, its WhatsApp half: TB Gym's WhatsApp number for questions about joining and paying, on `/train`, the pay sheet and Me, with its hours, answered by the owner's team, with "Please don't send health details on WhatsApp" (decision 36). It widens D11 (15 November 2026: the number only while an ask is open or a paid plan runs), as CX02a2 and CX02b2 built it; the coachless plan's R28. Built after CX02a2 and CX02b2 (the contact and Membership's lines), CX03b2 (Me's card), CX06a and CX13d (`/train`), CX07b (Check your email), CX13b (Your answers on Me), CX16a and CX16b2 (the shelf and "Paying opens soon"), CX19c ({Coach}'s card in the status read) and CX17b1 (Get help), and off until the platform admin fills the number (CLI-023). Coaches' spaces do not change: the number shows on `/train` and its form, and to a trainee of TB Gym's own space; a coach's client reads none of it.
+
+**Today.** As the code will stand after phase A and the phase B rows before this one; read it, not these lines.
+
+- The settings. `HouseSetting.ContactWhatsApp` and `ContactWhatsAppHours` (`Modules/Tenancy/House.cs`, CX02a2): a + and 7 to 15 digits, the first not 0, and one line of 80 characters at most, both empty until the platform admin fills them on the House page. Their words (`features/platform-admin/platform-house.models.ts`, CX02b1): "WhatsApp number for trainees" / "The number trainees see on Membership while they have an ask open or a paid plan running, in international form, such as +96170123456. Empty shows them none."; emptied, the toast says "… is now empty, so trainees see no WhatsApp number." (`emptiedWords`, `platform-house.ts`). The enum's comment says the same, and the refusal ends "… or leave it empty, which shows trainees none." (`HouseSettingRule.ContactWhatsAppRefusal`: `N9a1HouseSignUpDomainTests` pins its words, `CX02a2HouseContactAndMoneyAskTests` reads the constant). On screen the words are pinned in `platform-house.models.spec.ts`, the change sheet's `platform-house-setting.spec.ts` (the help and the refusal), `platform-house.spec.ts` (the toasts) and `e2e/platform-house.e2e.ts`.
+- The trainee's read. `GET /api/house-plans/me` (`Application/HousePlanAskService.cs`, `GetOwnAsync` and `ContactAsync`) sends `contact` (`HouseContactView`, the number and its hours, `Modules/Subscriptions/HousePlanAskContracts.cs`) only while the number is set, the trainee is not blocked, and they have an open ask or a Pro or Max plan, not cancelled, that ends after the house's today (SUB-020); with no ask open it asks `TieredPlansStillToEnd`, which `BookAsync` reads too. `CX02a2HouseContactAndMoneyAskTests.CX02a2BTheContactShowsOnlyWhileAnAskIsOpenOrAProPlusOrMaxPlanIsStillToEnd` pins it.
+- Membership (`features/account/house-membership.html` and `.ts`, CX02b2) shows the contact once, where the read sends it: on the open ask ("Something wrong, or it's taking long? Message TB Gym on WhatsApp at {number}." once the money was said sent, else "Questions about your plan? Message TB Gym on WhatsApp at {number}."), else under the first plan still to end, else after the plans; each ends "· {hours}" when set, then "Please don't send health details on WhatsApp." The number is text and a `wa.me` link carrying no message (`whatsAppLink` in `core/website/website-settings.ts`, `toHouseContact` in `house-plans.models.ts`). So a Free trainee with nothing open reads no contact anywhere.
+- The sheets Membership opens, "Ask for …" (`house-plan-ask-sheet.ts`) and "I've paid" (`house-plan-paid-sheet.ts`), name no contact. Since CX16b2, while the Whish number is empty, Membership lists the plans on sale with "Paying opens soon" and opens neither.
+- Me (`features/account/client-account.html` and `.ts`, with CX03b2's card, CX13b's "Your answers" and CX17b1's Get help row) holds no contact.
+- Get help (`/get-help`, CX17b1's `features/food/get-help.ts`) asks the plans read in TB Gym's own space and, where it sends a contact, shows Membership's "Questions about your plan? Message TB Gym on WhatsApp at {number}." with " · {hours}" when set and "Please don't send health details on WhatsApp.", so in D11's states only.
+- `/train` (pre-rendered since CX06a) and its form (`features/train/train-sign-up.*`) read the public status (`GET /api/auth/register/trainee`: `TraineeSignUpStatusView` in `Modules/Tenancy/HouseContracts.cs`, built by `GetStatusAsync` in `Application/TraineeSignUpService.cs`, which already reads the house's settings; mapped by `toTrainSignUp` in `features/train/train.models.ts`). It names the house, its clock and its age while sign-up is open or full, and since CX19c {Coach}'s card (`coach`, drawn first below the first screen once the read answers), and nothing of the house while closed (ADR 0041); it carries no contact. CX13d gave the page phase B's words. Full and closed show the website's own WhatsApp link when the deployment sets one (`Website:WhatsAppNumber` through `WebsiteSettingsStore`, with no hours): a link reading "Write to us on WhatsApp", with no number shown, right after the state's sentences and before "Already training with us?"; open shows none (CX06a left it to this row). Check your email (CX07b) names no way to reach anyone.
+
+**Builds.**
+
+1. The contact for every trainee (SUB-020). `ContactAsync` sends `contact` whenever the house's number is set and the trainee is not blocked: an open ask and a plan still to end no longer decide it. A blocked trainee still reads none (L144). Nothing else of the read changes: Free, Pro and Max trainees of the house; 404 for anyone else and in a coach's space; 401 signed out. With no ask open the read asks one query fewer (`TieredPlansStillToEnd` stays, for the booking).
+2. The public read (CLI-024). `TraineeSignUpStatusView` gains `Contact`, a new Tenancy record `TraineeSignUpContactView(string WhatsAppNumber, string? Hours)`, named apart from Subscriptions' `HouseContactView` so the generated client keeps two schemas (Tenancy cannot reference Subscriptions). It is sent while sign-up is open or full and the number is set, to a visitor and to someone signed in alike, beside CX19c's `coach`, which stays as it is; while closed it stays null with every other house fact, the card included (ADR 0041). No query is added: `GetStatusAsync` already holds the settings.
+3. The setting's words, on the server and the House page:
+   - the label, and its name in a sentence: "TB Gym's WhatsApp number";
+   - the help: "The number people see on /train while sign-up is open or full, and every trainee sees on Membership, the plan sheets, Me and Get help, for questions about joining and paying. Use TB Gym's WhatsApp Business number, never a personal phone, in international form, such as +96170123456. Empty shows it nowhere.";
+   - the hours' help: "When TB Gym answers there, as people read it beside the number, such as “Mon to Sat, 9:00 to 18:00”. One line, 80 characters at most. Empty shows the number alone.";
+   - the refusal, `HouseSettingRule.ContactWhatsAppRefusal` and its copy on the page: "Enter the WhatsApp number in international form, such as +96170123456, or leave it empty, which shows it nowhere.";
+   - the toasts when emptied: "{label} is now empty, so it shows nowhere." and "{label} is now empty, so the number shows alone."
+
+   "Nowhere" is this number: `/train` keeps the website's own number while closed (L143). `HouseSetting.ContactWhatsApp`'s and `HousePlansView.Contact`'s comments say the new rule.
+4. Ready messages. `whatsAppChat(number, message)` beside `whatsAppLink`: `https://wa.me/{digits}?text={the message, encoded}`, null for fewer than 7 digits. Each message is a `$localize` with an id of its own and ends, after a blank line, with "Please don't send health details on WhatsApp." (L142):
+   - joining: "Hi TB Gym, I have a question about joining."
+   - no email: "Hi TB Gym, I signed up, but the email with my link hasn't come."
+   - plans: "Hi TB Gym, I have a question about TB Gym's plans."
+   - paying: "Hi TB Gym, I have a question about paying for {plan}."
+   - sent: "Hi TB Gym, I sent the money for {plan}, and I have a question."
+   - membership: "Hi TB Gym, I have a question about my membership."
+
+   {plan} is the tier's name from the one source (`houseTierName`), else the plan's own name. No message holds a name, an email, an amount or a day.
+5. One line, drawn alike everywhere: a small component in a lazy file of its own (`features/account/house-whatsapp.ts`), given which sentence it says (a kind), the contact and the message. Its template holds every sentence of item 6, each one whole `i18n` message with the number's link inside it, with and without the hours, as Membership's `#contactLines` holds its two today. The number is the link (`dir="ltr"`, `translate="no"`, opening outside the app with `rel="noopener noreferrer"`, its name ending "(opens in a new tab)"), " · {hours}" in a `<bdi dir="auto">` when set, then "Please don't send health details on WhatsApp." under it. Membership's `#contactLines` template moves onto it.
+6. Where it shows:
+   - `/train`, while the read sends it: "Questions first? WhatsApp us at {number} · {hours}." (the coachless plan's 3.1, with the number), with the joining message, among the lines the read brings, just before the clock line, so nothing above it moves when it arrives. While full it stands where the website's link stood; full with the house's number empty, and closed always, keep the website's link as CX06a left them (L143).
+   - Check your email (`/train/sign-up`, CX07b), last, after Send it again (the coachless plan's 3.2 order), and on the page `?sent=1` opens: "Still nothing after 5 minutes? WhatsApp us at {number} · {hours}.", with the no-email message, from the status read the form already makes (L145).
+   - Membership, as CX02b2 places it, the open ask's two sentences taking the paying and sent messages and the line under a plan still to end the membership message; and with no ask open and no plan of a tier still to end, a third sentence: "Questions about TB Gym's plans or paying? Message TB Gym on WhatsApp at {number} · {hours}.", with the plans message, at the foot of "Plans you can add" when it shows (with its "Paying opens soon", CX16b2), else under Free's row.
+   - The ask sheet, above its buttons: "Questions first? Ask us on WhatsApp at {number} · {hours}." (the coachless plan's 3.7); the "I've paid" sheet: "Questions? Ask us on WhatsApp at {number} · {hours}."; both with the paying message and the contact Membership already holds.
+   - Me, for a trainee of TB Gym's own space (the profile's `selfDirected`, Max included), a row in Account right under Membership's: its link reads "Questions about your plan or paying?" over "WhatsApp TB Gym at {number} · {hours}", with the membership message, opening outside the app; "Please don't send health details on WhatsApp." sits under the row, outside the link. A lazy component of its own reads the trainee's plans read (`HousePlansApi.plans()`, as Membership does) once Me is drawn, and shows nothing while it is out, on a failure, or with no contact (a blocked trainee, an empty number).
+   - Get help (`/get-help`, CX17b1's `features/food/get-help.ts`): the third sentence, "Questions about TB Gym's plans or paying? Message TB Gym on WhatsApp at {number} · {hours}.", with the plans message, through the shared line, in place of CX17b1's "Questions about your plan?" sentence. It reads the contact as it does today, so every trainee who is not blocked now reads it; none with no contact or on a failed read.
+7. `npm run api:generate` for item 2 (item 1 changes no shape).
+
+**Small details.**
+
+- One WhatsApp line a page, never two, and one number wherever a trainee or a visitor of `/train` reads it: the house's setting. The website's number stays the coaches' (Talk to us) and `/train`'s closed page's.
+- Get help (item 6) is the one place an earlier phase B row drew the contact from the plans read (CX17b1). Any other place the chat finds takes the shared line too.
+- Nothing counts a tap, and nothing written on WhatsApp reaches the app: the person leaves for WhatsApp (Meta), their own choice. CX23b's Plausible count of `/train` and its form (`/train/sign-up`, Check your email's page) counts the pages, never a tap on this line. No email or notice names the number (NOT-006, NOT-034).
+- The line is quiet text, never a button (one filled button a page, §2 rule 5).
+- At 320 px and at 360 px with 200% text the sentence wraps whole and the number never breaks; the hours wrap after it.
+- The first download is measured before and after (every new part is lazy); `house-membership.scss` (5.9 kB of source), Me's stylesheets (`client-account.scss`, 5.7 kB) and `train.scss` are measured against 8 kB.
+- A live pass on a throwaway demo of the chat's own, the house's number and hours filled on the House page: `/train` open and full; Check your email; a Free trainee's Membership, Me and Get help; the ask sheet with the demo's Whish number filled; a blocked trainee (no line on Membership, Me or Get help); a coach's client (none). Each `wa.me` address is read from the page, never opened. Stills for the row's own check only: 390 px, 360 px at 200% text, dark, and the House page at 390 px and 1440 px; by keyboard.
+
+**Split, if the session runs short.** Items 1 to 3 with their tests (the House page's words after `npm run api:generate`), then items 4 to 6.
+
+**Rules and docs.** SUB-020: the contact "whenever the house's WhatsApp number is set and the trainee is not blocked (decision D11, widened by the owner's Q2 (a) of 3 December 2026)". CLI-023: the number shows on `/train` while sign-up is open or full and to every trainee of the house who is not blocked; empty shows it nowhere. CLI-024: the status read names TB Gym's WhatsApp and its hours while open or full, nothing while closed. ADR 0041, one line under Consequences. UI plan §5: the "My plan and Membership" paragraph (the contact for every trainee, the third sentence, the sheets), M8 (Me's row), the Food paragraph's Get help (CX17b1's: the third sentence) and the signed-out `/train` paragraph (N9a2's note), which names Check your email's WhatsApp line as its last, so a later rewrite of that page (the coachless plan's CX25, phase E) keeps it; §6 ("WhatsApp us", "Ask us on WhatsApp"). Section 3: D11's row notes that Q2 (a) widened it (CX30); "Numbers the admin enters": the contact's row names CX30, and empty means TB Gym's number shows nowhere (`/train` keeps the website's own while closed). The plan's appendix A: the rows this changes.
+
+**Tests.**
+
+- `CX02a2HouseContactAndMoneyAskTests`: `CX02a2BTheContactShowsOnlyWhileAnAskIsOpenOrAProPlusOrMaxPlanIsStillToEnd` changes on purpose and is renamed: the contact for a Free trainee with nothing open, with an open ask, with money said sent, under a plan to come, running, paused, cancelled and ended, and on Max; none with the number empty; none for a blocked trainee with an ask open; the hours null when empty. `CX02a2AThePlatformAdminAloneSetsTheContactAndItIsKeptInItsOneForm` reads the constant and passes as it is; `N9a1HouseSignUpDomainTests` pins the refusal's new words.
+- `N9c1HousePlanAskTests.N9c1AsksLiveInTheHouseAloneAndNoOtherSpaceReadsOrWritesThem` passes unchanged: a coach's space 404, a member of another space naming the house refused, anonymous 401.
+- `N9a1TraineeSignUpTests`: the status read names the number and its hours while open and while full, to a visitor and to someone signed in; null with the number empty; null while closed for a stranger and for a signed-in person whose sign-up waits, with no number anywhere in the JSON; the house found by its mark whatever `X-Tenant-Id` names. These three integration files are parts of the partial class `Phase3TrainingWorkflowTests`: run them by their methods' prefixes, inside `scripts/TestPostgres.ps1`.
+- Vitest: `website-settings.spec.ts` (`whatsAppChat`: the digits alone, the message encoded with its blank line, null under 7 digits); a new `house-whatsapp.spec.ts` (each sentence with and without hours, the link's name, the health line); `train.models.spec.ts` (`toTrainSignUp` maps the contact); `train.spec.ts` (open and full show the line after the read and before the clock; closed, and full with the house's number empty, keep the website's link; nothing at build time); `train-sign-up.spec.ts` (Check your email's line last, with and without a number, and after `?sent=1`); `house-plans.models.spec.ts` and `client-plan.spec.ts` (the third sentence and its two places, each place's message, the two sheets' lines); `client-account.spec.ts` (the row for Free, Pro and Max; none for a coach's client, on a failed read or with no contact); `get-help.spec.ts` (the third sentence with the plans message for a Free trainee with nothing open and for Pro; none with no contact or on a failed read; the house's read asked only in TB Gym's own space, as CX17b1 pinned); `platform-house.models.spec.ts`, the change sheet's `platform-house-setting.spec.ts` (the help and the refusal it shows) and `platform-house.spec.ts` (the words and the two toasts).
+- Playwright, mocked: `train.e2e.ts` (open, full and closed at 390 px and at 360 px with 200%, on a dark phone, axe), `me.e2e.ts` (Me's row and Membership's line for Free at 390 px and at 360 px with 200%, dark), `platform-house.e2e.ts`.
+
+### CX10b · The house set up for real
+
+**Fixes** the coachless review's lead's note 13 (the owner's demo was poorer than what is built: two settings empty, ten exercises with no demo, nothing for a newcomer), and the coachless plan's risk 1 ({Coach}'s content). The owner's Q2 (a) of 3 December 2026 (the card's settings are filled once {Coach} agrees to a public photo), D9 and D4 (the numbers), and the coachless plan's defaults 5 and 20. The owner's own step: the runner builds nothing here, and no code changes but the small commits of steps 6 and 7 (the photo and its constant; {Coach}'s words in place of drafts), which a chat may make at the owner's word. It comes after CX10a, CX19c, CX11b1, CX13d, CX14b, CX43b, CX17b1 and CX30, whose screens, commands and words its steps use, and sits just before T24a in section 0. It reads "Waits · {Coach}'s content, after the owner's look at phase B" until the owner says it is done, so the runner passes over it; the owner does it after judging phase B at its gate (CXB.g), and it switches phase B on with real content.
+
+**Today.**
+
+- The house's settings are empty until the platform admin fills them on the House page (`/admin/house`, CLI-023). Sign-up stays closed until new sign-ups a week and the youngest age are filled and the library holds an exercise in use (CLI-024 v2). In the 28 November demo, routines on Free and exercises of one's own were empty, so both were off there.
+- The demo's house (`demo-workspace`, `TB.Gym.Infrastructure/Initialization/DemoWorkspaceGenerator.House.cs`) has no program, exercise, clip or setting. T24a gives the demo's house trainees, a library, programs and a few foods for the build's own passes, never the real house.
+- No command loads a program or a listing: both are made on screen, in the program builder and on the offer sheet (`features/training/house-listing-sheet.ts`). The library loads from a sheet (`house-library`, LIB-007; links since CX10a).
+- {Coach}'s content has not arrived (the coachless plan, section 8): the real starter with its home version, a clip or a link for every move, a photo with {Coach}'s yes to it being public, two lines for the card, a promise and minutes for each program, and about thirty standing lines with a "why" for each goal. The partner's sheets (1,051 rows, 251 links, no clips) wait on the owner's four questions of 23 November.
+- No screen gives a plan its tier: the API takes `houseTier` (`CreateCoachingProductRequest`), Plans you sell sends none (T14a's Today), and the "TB Gym plan" choice is CX27's (T14b item 2). CX16b2's live pass made Pro's plan through the API, as `artifacts/demo-day/house-setup/setup.mjs` does.
+- "TB Gym" is the brand's working name (the owner, 3 December 2026). The space's stored name is data: staff, the space switcher and emails read it.
+
+**Builds.** The owner's steps, in this order, each on a screen or a command that exists once the rows named are built.
+
+1. {Coach} joins TB Gym's space as its Coach (Team › Invite a coach) before sign-up opens, so each trainee's record names them (`docs/GO-LIVE.md`).
+2. The space's name and logo: Settings › Name and region, "TB Gym" (or the brand's final name, renamed in its own slice before launch); Settings › Brand, the logo (MED-013).
+3. The library: the partner's confirmed launch set in TB Gym's sheet form (`ExerciseSheet`: name, type, equipment, movement, muscles, instructions, and a clip, a link or both, CX10a), every move of {Coach}'s programs among them. On the server, `tb run --rm -v /root/library:/library:ro api house-library <the house's slug> /library/exercises.csv --dry-run`, then the same line without `--dry-run`. If the dry run says the clips would not fit, fill the House page's media storage first (step 9's setting). Clips need the photos set-up; links alone do not. The sheet stays out of the repository.
+4. {Coach}'s programs, as the house's Coach, in the program builder (Programs › New program), each published: the starter (Day A and Day B, four moves a day, two sets each in the first session, weights picked by feel and never from a max), its home version (dumbbells and body weight), and the programs after it (Strength Base 1 and 2, or {Coach}'s own).
+5. Each offered to trainees (the Programs page's "Programs trainees can start" › Offer a program): whom it suits, its run and block (none for a program that starts here, which stands outside runs), the rounding, and CX19a's facts: what it promises, minutes a session, its level, where (a gym or at home), Start here (the starter at a gym, its home version at home), and the order. Start here makes it a free starter (CX11a1).
+6. {Coach}'s card: with {Coach}'s written yes to a public photo and first name, kept by the owner, the photo and its one constant go into the web build in a small commit (a chat may make it at the owner's word), as CX19c says, and ship with a deploy; then the House page's three card settings: the first name, the true qualifications and years, and a line in {Coach}'s own words.
+7. {Coach}'s words replace the drafts of CX14b's three lines and CX13c's goal lines in a small commit at the owner's word, as in step 6; the rest of the thirty wait for rows that show them.
+8. Pro's plan, until CX27 gives Plans you sell its tier choice: the house's Owner makes it once through the API, as CX16b2's live pass did through `artifacts/demo-day/house-setup/setup.mjs` (`POST /api/commercial/products` with `houseTier: 'ProPlus'` and the Training feature), named "Pro" and sold at least a week longer than the longest program (D2). Its price then shows on the shelf and on Membership with "paying opens soon" (default 5).
+9. The House page, in this order: routines on Free (3, D9); exercises of one's own (7, D4); how far back Free's Progress reaches and the media storage (the owner's, or empty); the WhatsApp number and its hours (the owner's); the card (step 6). The Whish number stays empty until the company's Whish account exists, so asks stay closed; Max's places stay empty (default 20). The two settings that open sign-up wait for step 12.
+10. The trainees' documents, before sign-up opens: the consumer terms and the other texts the lawyer writes, published on the platform admin's Legal documents page (CLI-010), and the body-data consent that asks Q9's yes (kind "Body data consent", the lawyer's words, CX43a), so no stranger's weigh-in, measurement or photo is ever kept without the yes.
+11. TB Gym's foods: on the Foods page as the house's Coach, the foods trainees will search (by hand, from a label, or from USDA once its key is set); nothing is seeded (ADR 0008).
+12. Sign-up, after every step above: on the House page, the two settings that open it, new sign-ups a week and the youngest age (18).
+13. The check, on a phone: sign up on `/train` with a new address, answer the first run, read the reveal, open Day A from Today and play a move's demo; then, as staff on a laptop, find the trainee on Clients.
+
+**Small details.**
+
+- Every step is data, but steps 6 and 7 (commits and a deploy) and step 8 (one API call). Steps 1 to 11 may change order where one does not need another; step 12, which opens sign-up, comes after all of them, and the check (step 13) last.
+- Three of section 3's owner's own steps are steps here: CX13d's starter offered before sign-up opens is step 5, CX43a's body-data consent step 10, and CX17b1's foods step 11.
+- {Coach}'s yes covers the photo on public pages and in the web build's files, which the public repository keeps (CX19c's line under Waiting for the owner).
+- Nothing here goes into a demo database: the demo (T24a) and the owner's copies keep their own content.
+- The owner's first question of 23 November decides whether clips or links are the main demo; a link plays after a press (MED-016).
+
+**Rules and docs.** None of its own. CX10a, CX19b, CX19c, CX43a (step 10, the body-data consent) and CX17b1 (step 11, TB Gym's foods) write their steps into `docs/GO-LIVE.md` when they are built, and T24c reads GO-LIVE's house settings and their order against the code.
+
+**Tests.** None of its own. Step 6's constant is covered by CX19c's tests through its token. Step 7's commit changes, with the words, the specs that read them (CX14b's and CX13c's), and runs them. The owner's check is step 13.
+
+### T24a · The whole journey again, the demo's house
+
+**Fixes** nothing new: it gives TB Gym's house real people in the development demo, so T24b, T24c, the owner's gate (CXB.g) and later the public page's pictures have real screens: section 1's "The demo's house has no trainee until T24", section 3's left-out "Pictures on the public page", and the coachless review's lead's note 13 (the owner's demo poorer than what is built), with CX10a and CX10b for the real house. Built after the last row of each chain it shows: CX10a, CX19c, CX11b2, CX15, CX12, CX13d, CX14e, CX38a, CX42b, CX42d, CX43b, CX39b, CX17c, CX18, CX38b, CX30 and CX23a. The development demo only: no product rule, route or screen changes. Coaches' spaces do not change: Atlas Performance and Oakline Strength stay as they are.
+
+**Today.**
+
+- `demo-workspace` (`Initialization/`, beside `Application/` in `src/backend/TB.Gym.Infrastructure/`: `DemoWorkspaceCommand.cs`, `DemoWorkspaceGenerator.cs`, the house in `DemoWorkspaceGenerator.House.cs`, the names in `DemoWorkspaceCast.cs`) walks a clock through the past, does every step through the application services and delivers the notices as it goes. Beside either cast it opens TB Gym's coaching space (`HouseName`, "TB Gym coaching space", its owner Nadim Sfeir), marks it as the house through `PlatformAdminCommand` (which makes Free's plan, SUB-019), and its coach, Joelle Rizk, joins by invitation. The house is the same in both casts, and a second cast built into the same database leaves it as it is. `DemoWorkspaceCast` says "the demo writes no figure": every house setting is empty, the house's library holds no exercise, sign-up is closed, and the house holds no client, no plan on sale but Free and no program. `DemoWorkspaceTests.OneCommandFillsAnEmptyDatabaseWithACoachingBusinessThatLooksReal` pins two staff, no client profile, no setting change, no sign-up, Free's one option and the printed "… is the house; its sign-up stays closed until …"; the UI plan's §7 says the same.
+- The live passes since T1a fill a copy of their own through the API instead: `artifacts/demo-day/house-setup/setup.mjs` (git-ignored) registers `admin@tbgym.example` and grants it platform admin (`platform-admin grant`), fills four settings, has Nadim make a Pro+ and a Max plan (named "Pro+" and "Max", from before Q3), has Joelle add ten exercises and publish and list three programs ("Strength Base 1" and "2" as the run "Strength Base", and "Full Body Starter", whose Day A has pull-ups a beginner cannot do, as the coachless plan's 3.3 notes), and signs two trainees up.
+- CX10a lets the library sheet take video links, and CX10b, the owner's own step, which waits for {Coach}'s content, sets the real house up (its settings, its name, {Coach}'s starter with its home version, clips or links, the listings). Neither writes into a demo database, so this row writes the demo's house content.
+- `scripts/demo-day.ps1` prints Maya's and Lea's sign-ins (`AtlasDemo-2026!`) and a QR code; `e2e/live/support.ts`'s `ACCOUNTS` name Atlas's people alone.
+
+**Builds.**
+
+1. The house filled as a demo, through the application services, by a made-up platform admin the demo makes and grants with `PlatformAdminCommand` (as `setup.mjs` does), so every row obeys every rule.
+   - Settings, each a sample: sign-ups a week (10 at first, then set to this week's joiners so this week is full; both changes kept, as the House page keeps them), the age 18, Free's routines 3 and own exercises 7 (D9, D4), TB Gym's WhatsApp number (a made-up one in international form) and its hours, and {Coach}'s card (CX19c's settings) with Joelle's made-up name and lines and no real person's photo. The Whish number and Max's places are filled only for the steps that need them and emptied after, so asks are closed and prices read "paying opens soon" (default 5), and Max reads closed (default 20), as at launch.
+   - The library: the house's exercises in use, as `setup.mjs` makes them, with no clip or link, so no third party's video.
+   - Foods: a few house foods from the ten dishes of Hoteit et al. 2021 that CX17c's guide shows, typed by Joelle through the Foods service (`INutritionApplicationService.CreateFoodAsync`, as `CoachAuthored`). Each takes its numbers per 100 g from the paper's Table 2 as printed, and credits the paper in the food's source (`SourceAttribution`: Hoteit M et al., F1000Research 2021, 10:12, CC BY 4.0). A box the paper does not give (fibre) goes in as 0, as the coach's Foods form sends a box left empty: a coach's food states every value, and only a USDA import may mark one unreported. No number is a chat's own. ADR 0008 says "No invented Lebanese-food seed values are included" and defers Lebanese seed licensing: these are a named source's numbers under CC BY 4.0, typed into a development demo alone and never seeded into a real space, so Food's passes find a list.
+   - Programs, written by Joelle: "Full Body Starter", with a Day A a beginner can do (no pull-ups) and weights picked by feel, given CX19a's facts and Start here through the listing's PUT (CX19a's `StartsHere`, the starter CX11a1 follows; never in a run); and the run "Strength Base" in two 4-week blocks, offered with CX19a's facts. Pro sold for 5 weeks (D2: a week longer than its programs) at USD 10, and Max for 5 weeks at USD 60: the coachless plan's sample prices (its 3.7), never the owner's. Nadim names the two plans "Pro" and "Max" (`HouseTierNames`, Q3), never `setup.mjs`'s "Pro+": CX03a's `HouseTierNameTests` fails on "Pro+" in any string under `src/backend`, the demo's code included.
+2. Trainees, each signed up through the real door (the form, then the confirmation link) and living on the demo's clock, with first names the Atlas cast does not use. Once Full Body Starter is Start here, Today hands a trainee off Max to `/start` while their first run is due (CX13a's `firstRunDue`: not ended, no workout finished, no block or starter running; CX13c). So each trainee here gives the first run's answers and ends it through CX13a's service (`IFirstRunService`), following the starter or not as its line says, and opens on Today. The Max trainee does so while still on Free, since CX13a's routes answer 404 on Max. T24b's journey 1 signs a new trainee up live for the first run. The trainees:
+   - one who joined today, the first run's answers (CX13a) given, the first session tomorrow (the plate's day letters);
+   - one who joined yesterday: the starter followed (CX11a1), a session planned today, nothing logged (START);
+   - one in week 2 of the starter, a session done on an earlier day of this house week and none placed today, so today is a rest day after it (the dinner face, CX18), with a few days of Food's log (CX17a);
+   - one in week 1 of the starter, Day A done on an earlier day of this house week and Day B, the week's last session, done this morning (the full ring, CX14c; "Week 1 done.", CX14b);
+   - one who logs alone: no program, own workouts over three weeks, three routines, records (T12), one exercise of their own (T11);
+   - one on Pro, booked from an ask with its exact receipt (the Whish number filled for that step), Strength Base 1 started with maxes, in its week 2, with weigh-ins over three weeks and a target worked out through CX39a's service (a sample height, kind of work and steps), so Pro's numbers show a target;
+   - one on Max, booked from an ask the same way (Max's places filled for that step), coached by Joelle, with a meal plan Joelle assigned;
+   - one with an open ask for Pro, money said sent, so Needs you holds it;
+   - a confirmed sign-up waiting for a place, this house week being full (D13);
+   - enough others, with a workout or two each, that one earlier house week has five joiners or more and another fewer than five (CX23a's table).
+3. The command's summary (which `scripts/demo-workspace.ps1` shows) and `scripts/demo-day.ps1`'s list print the house's sign-ins (the platform admin's, Nadim's, Joelle's and each trainee's), each with what it shows; `e2e/live/support.ts` names them.
+4. `--cast sample` gives the house's trainees first names with a last initial, as the sample cast's own people have, for `scripts/home-pictures.ps1`; the house's staff stay as they are. The house's people follow the cast that builds the house; a second cast built into the same database still leaves it as it is.
+
+**Small details.**
+
+- Every figure is a sample typed as data, never a constant the app reads, and none is the owner's number; the owner's own house stays empty until they fill it. The foods' numbers are the paper's (Table 2), never a chat's own. `DemoWorkspaceCast`'s "the demo writes no figure" goes.
+- Nothing is seeded that the app would refuse. The demo publishes no legal document, and with no consent published weigh-ins are kept as today (CX43a L103): the Pro trainee gets weigh-ins over three weeks, so Pro's numbers show a target. The self-check's date lives on a phone (CX15), never in the demo.
+- The week is full on purpose: a live pass that signs someone up raises the week's sign-ups on the House page first, as the owner would.
+- The waiting sign-up has no profile until a place opens (D13), so it holds no answers: let in later (T24b's journey 7), it meets the first run as any new trainee does.
+- Days and weeks are the house's (Asia/Beirut, from Monday); the demo ages, so it is built after 09:00 on the day it is shown.
+- The dinner-face and full-ring trainees need a workout on an earlier day of this house week. A demo built on the week's first day cannot have one: the command's summary then says these two looks cannot show today, and so does this row's report. CXB.g's step 1 says to look on another day.
+- The platform admin is a made-up account of the demo like every other; the command runs only in Development, and the scripts never build into `tbgym`.
+- The build takes longer: the report names the minutes before and after (about 4 today).
+
+**Split, if the session runs short.** Item 1, item 3 and the first five trainees, then the paid, waiting and cohort trainees and item 4.
+
+**Rules and docs.** The UI plan's §7 demo paragraph (the house's settings, foods, trainees and sign-ins); `DemoWorkspaceCast`'s and `DemoWorkspaceCommand`'s comments; section 1's "The demo's house has no trainee until T24": since T24a it has trainees on every plan. No domain rule changes.
+
+**Tests.** `DemoWorkspaceTests`: the house's pins change on purpose: the settings and who changed them; the printed sentence; the house's foods, each crediting the paper in its source; the trainees by tier; each trainee's first-run answers and end, so none is due (`firstRunDue` false); the starter followed with a session today; the dinner-face and full-ring trainees' workouts on earlier days of this house week, or the summary's sentence on its first day; the Pro trainee's weigh-ins and target in force; the open ask with money said sent; the waiting sign-up; one week of five joiners or more and one of fewer; every receipt exact in its plan's currency; the Max plan booked while Max reads closed; nothing of the house in Atlas's space; Atlas's own pins unchanged; the second cast leaving the house as it is. `DemoWorkspaceCastTests`: the sample cast's house names. The backend builds; the domain and architecture tests run whole, and these two classes inside `scripts/TestPostgres.ps1`. A demo built in a throwaway database of the chat's own, opened as each trainee (stills for the row's own check).
+
+### T24b · The whole journey again, phases A and B walked live
+
+**Fixes** nothing new: it proves phases A and B on T24a's people, as the coachless plan's T24 asks (a live pass at 360 × 800, before the owner's gate). Each journey becomes a live Playwright spec in `e2e/live/`, so it runs again. A defect found is fixed here when it is small and inside a built row's spec; otherwise it goes to section 3 with how to see it. A fix that would change a coach's screen is listed, not made.
+
+**Today.**
+
+- The first review's thirteen journeys (sign-up closed, open and full; signing up; a first workout; history, Progress, Me and My plan; an ask, "I've paid" and the staff's booking; maxes and a program; a program workout; Max with one place and two people; Max's first day; closing an account; a coach's client joining TB Gym; a coach removed; a plan stopped mid-program and bought again) and the second review's SR1 and SR2 (a session done early) were walked by hand (`artifacts/review-trainees/`, `artifacts/trainee-second-review/`). The coachless review's seven testers walked the door to a first workout by hand at 390 × 844 (`artifacts/coachless-review/reports/live-*.md`; `live-journey.md`'s section 2 counts the taps).
+- `e2e/live/` holds specs for parts (`train-sign-up`, `register-and-confirm`, `sign-in-and-reset`, `workout-logging`, `routines`, `records-by-strength`, `own-workout-corrections`, `small-fixes`, `security-tenancy` and others), run by `playwright.live.config.ts` against `TB_GYM_LIVE_URL` on a fresh demo, signing in through `e2e/live/support.ts`; each at a desktop's size unless it sets its own.
+- `src/web/scripts/serve-built.mjs` serves a build as nginx does but answers `/api` with 404 ("No API behind this server"); its `createSiteServer` takes an `intercept` for a proxy.
+- The coachless plan's default 15: every row checked at 360 × 800, at 200% text and by keyboard.
+
+**Builds.** On a fresh demo (T24a) in a throwaway database of the chat's own, with the Worker running (`TraineeSignUps__SweepIntervalSeconds=60`, its floor, so a waiting sign-up is let in within a minute) and email captured, and the built app served as nginx serves it (`src/web/scripts/serve-built.mjs`, with a small proxy of the chat's own to its API through `intercept`), so `/`, `/train` and the way back are the pre-rendered pages. At 360 × 800 unless said; axe on every page reached.
+
+1. The door to a first finish, walked by a new trainee signed up live (every trainee T24a writes has ended the first run and opens on Today), the week's sign-ups raised on the House page first (T24a leaves this week full): the homepage's hero line (CX06b) → `/train` with phase B's words (CX13d), {Coach}'s card once set (CX19c) and WhatsApp's line (CX30) → the form with an Arabic name and Arabic-Indic digits (CX07a) → Check your email: Fix it and the resend's clock (CX07b) → the link → the password page: one box (CX07b), "Keep me signed in on this phone" ticked (CX08b1) → the first run's questions and the reveal (CX13c) → Today as the week, START (CX14b) → the day opened, not started (CX11b1) → the health self-check (CX15) → Day A as {Coach}'s workout with its guide text (CX11b2) → "kg or lb?" at the first weighted set (CX01) → a note typed, then Finish: "Your starting line: {n} moves, {n} sets." (CX14d), the note kept (CX04), "Next: …" (CX14d) → Today with the pair of plates done (CX14b). Once more at 200% text, and once by keyboard alone.
+2. Coming back: the session cookies dropped as a closed browser drops them → `/` opens Today (CX08a's 30 days, CX08b1); the sign-in cookie gone and the mark kept → CX08b2's bar, "Welcome back." with CX14b's "Open my week →" → sign-in's box ticked from the mark (CX08b1) → Today; the third wrong password's sentence (CX08b1).
+3. The gym floor: a ✓ whose save is held ("Saving…", then the 8-second words and the tick usable again, CX05a); Back closing the picker (CX05b1), and typed numbers kept across × (CX05b2); Enter logging a set, the phone on its side (CX45a); the rest clock in a workout of one's own (CX12).
+4. Programs and paying: the dock's Programs (CX16b1) → the shelf: "Start here", the starter first, a block's price with "paying opens soon" (CX16a, CX16b2, CX19b) → Membership with "Paying opens soon" and WhatsApp's line (CX16b2, CX30). Then, the demo's Whish number filled on the House page as the platform admin: the shelf's Get Pro → Membership's Ask for → the ask sheet → I've paid → the house's Owner at 1440 × 900 reads it first under Needs you and books it (CX02a2, CX02b1) → the trainee's bell "TB Gym booked your plan" and Membership read again without a reload (CX02a1, CX02b2) → Today's Pro card (CX02b2) → Strength Base 1 started → its first workout.
+5. Words, Food and Me: the typed `/training`, `/nutrition`, `/checkins` and `/training/programs` (CX03b1); Me's plan line and "Me" under the initials (CX03b2), Your answers (CX13b), WhatsApp's row (CX30), and "I'm fasting" with its lines on Today, the player and Food (CX38a, CX38b); Food on Free, Pro and Max (CX17a to CX17c, CX39a, CX39b); the rest day's dinner face opening Food (CX18); Training as the log and Progress for a newcomer (CX42b to CX42d); with no document a first weigh-in is kept with no question; then a test consent is published on the platform admin's Legal documents page (`/admin/legal`, kind "Body data consent") in this throwaway database, its words marked as a test, and a new trainee's first weigh-in asks the yes: "Not now" keeps nothing, "Yes, keep them" keeps it (CX43a, CX43b). The journey withdraws the test consent at its end (CLI-010), so the journeys after it read as before.
+6. The staff, at 1440 × 900 and 390 × 844: the house's Owner on Today (money asks under Needs you), Clients (T15b's Tier chip, a trainee's starter line, CX14e under CLI-013), a trainee's page, This month and First weeks (CX23b, the Owner's alone: the house's Coach is sent to Today), the House page as the platform admin; the house's Coach; and Atlas's Maya, a coach's client, reading what she read before (no Programs or Food place, her coach's words).
+7. The older journeys that still apply: sign-up closed, open and full; a waiting sign-up let in by the Worker's admission once the week has room (T1a, D13); closing an account and leaving TB Gym (CX03b2's words); a coach's client joining TB Gym with the same account (decision 34); a plan staff cancel mid-program, then bought again (a trainee's own Stop is CX20's, phase C); a session done early dated the day it was done (the second review's SR1 and SR2, T8).
+
+**Small details.**
+
+- Not walked, since not built or not open: Max by application (CX40), and the first review's two Max journeys (an ask with one place and two people, Max's first day), since Max stays switched off (default 20) and CX40 and CX41 rebuild both: a Max trainee's screens are read as T24a booked them; cash in one step and the pay sheet (CX27); a coach removed and a client waiting for a coach (T22, the owner's to open).
+- Each spec makes what it changes (a new trainee, an ask, a raised weekly cap, the Whish number filled, a test consent published and withdrawn), so a rebuilt demo runs it again. The server's clock does not move: a plan's end and "tomorrow" are read, not waited for.
+- On the house week's first day T24a's demo cannot show the dinner face or the full ring (its summary says so), so journey 5 then names the dinner face as not walked that day.
+- Samsung Internet, iPhone Safari and a real 360 px phone are the owner's look at CXB.g.
+- The report gives each journey its taps against the coachless review's (`live-journey.md`, section 2), and names each defect found, fixed or listed.
+- Stills for the row's own check only.
+
+**Split, if the session runs short.** Journeys 1 to 4, then 5 to 7.
+
+**Rules and docs.** None, unless a journey finds the code breaking a rule; then the fix and that rule's line.
+
+**Tests.** The new live specs, each run twice on two fresh demos; the existing live specs they touch run whole.
+
+### T24c · The whole journey again, the sweep, the suite and the docs
+
+**Fixes** nothing new: it closes the phases with the checks the first two reviews asked for (the second review's point that a full-page capture proves nothing about the bottom navigation, and the first review's sweep that passed while day names collided). Web checks and docs; code changes only where a check fails, and a fix that would change a coach's screen is listed, not made.
+
+**Today.**
+
+- `e2e/live/accessibility-sweep.e2e.ts` runs axe over Atlas's coach and client routes at 390 × 844 and 1440 × 900: no trainee's route, no 320 or 360 px, no 200% text, no dark.
+- Each row of phases A and B ran the mocked Playwright specs of the screens it changed; the runner's final check runs the backend suite and Vitest, not Playwright (`Invoke-FinalCheck` in `scripts/plan-runner.ps1`), so the mocked suite (`playwright.config.ts`: `chromium`, `far-zone` and `built`) has not run whole across the phases. Its `chromium` project also picks up `e2e/private/`, whose five tests fail without the private build's server and pass under `npm run e2e:private`, a known failure of every whole mocked run so far.
+- Each row changed the docs it touched, a few lines each.
+- Section 3's Waiting for the owner holds six lines whose recommendation names T24: T5b's touch field on other client screens, T6's link on Your entries, T8's trained day on the week, T9a's coach's page by the day done, T9c's notice link to a workout's page, T11b's "Add your own exercise" on the library page.
+
+**Builds.**
+
+1. The sweep, live, on T24a's demo: a new `e2e/live/trainee-sweep.e2e.ts` beside the coaches'. Every trainee screen as Free, Pro and Max (Today on a training day and on a rest day, the player and its finish, Training, Programs for Free and Pro (Max has none, CX16b1), Food, Progress, Membership, Me with Your answers, Notifications, `/train`, its form, Check your email and the password page) at 320 × 640, 360 × 800 at 100% and 200% text, 390 × 844 and 1440 × 900, light and dark. Each: axe clean (WCAG 2.0 to 2.2, A and AA); no sideways scroll; no two words overlapping (their text boxes compared); no link or control under or beside the dock in the window as it stands, at first paint and scrolled (CX09); every dock place named. The house's staff screens at 390 px and 1440 px.
+2. The mocked suite run once whole (`npm run e2e`: its three projects) and `npm run e2e:private`, and every failure fixed: a test pinning words a row changed on purpose takes that row's words; a baseline that changed on purpose is looked at before it is accepted; a real defect is fixed when small and inside a row's spec, else listed. The five `e2e/private/` tests under `chromium` are named as known, or left out of `chromium` as `far-zone` leaves them out (one line in `playwright.config.ts`).
+3. The docs read against the code: DOMAIN-RULES (each rule phases A and B touched), every ADR phases A and B added or amended (0002, 0004, 0007, 0008, 0013, 0028, 0032, 0041, 0043, CX43a's body-data ADR 0044 and CX17a's "Food by tier", 0045), ARCHITECTURE.md, `docs/GO-LIVE.md` (the house settings to fill before strangers, phase B's new ones among them, and their order), `docs/LAUNCH-CHECKLIST.md`, and the UI plan's §5 and §6 for trainee screens. A doc that disagrees with a decided rule the code holds is fixed; code that breaks a written rule is fixed or listed.
+4. Section 3's six lines naming T24: each gains one sentence on what the pass saw, and stays the owner's; none is built here.
+5. CXB.g's list (section 2) checked against what is built: a stale item struck, a missing screen added.
+
+**Small details.**
+
+- The first download measured and named.
+- `setup.mjs`, the review copy `tbgym_review` and the scripts in `artifacts/review-trainees/` and `artifacts/trainee-second-review/` can go once this row is Done: the report tells the owner, and the chat deletes none of them (git-ignored files and databases are the owner's to remove).
+- Stills for the row's own check only.
+
+**Split, if the session runs short.** Items 1 and 2, then 3 to 5.
+
+**Rules and docs.** As item 3 finds.
+
+**Tests.** The new sweep, twice; the mocked suite whole and `npm run e2e:private`; `format:check`, `lint`, the production build and Vitest of every file changed; the backend's tests of any server fix.
+
+### CXB.g · The owner judges phase B (a gate)
+
+**Fixes** nothing: the owner's look (D12), on a phone and a laptop, after T24a to T24c and before phase C. The coachless plan's section 8: phase B "ends at your gate: the built screens on a phone and a laptop".
+
+**Today.** After T24c, phase B is built and walked, each row reported. The runner stops at this row, as at every 🚦 row (`Get-RowProblem` in `scripts/plan-runner.ps1`: a gate needs the owner), and, having built rows in that run, runs its final check (the full backend suite and Vitest) into `artifacts/plan-runner/summary.md`.
+
+**Builds.** Nothing: the owner looks, in this order.
+
+1. After 09:00 on a day that is not the house week's first (Monday in the demo: on that day T24a's demo cannot show the dinner face or the full ring, and its summary says so), `.\scripts\demo-day.ps1`: it rebuilds the demo into `tbgym_demo` (never `tbgym`), serves the app on the laptop's addresses over HTTPS, and prints a QR code and the house's sign-ins (T24a). It starts no Worker, so a notice raised during the look waits for one; the demo's own notices were delivered as it was built.
+2. On the owner's phone (and an iPhone's Safari and a Samsung phone's Internet if at hand: every build chat checked Chromium alone):
+   - the door: the homepage's line; `/train`, full this week on purpose (T24a), so to sign a new person up they first raise "New sign-ups a week" on the House page as the demo's platform admin; signing up with the form's "Open development confirmation" link (the demo sends no email); the password page, the first run's questions and the reveal;
+   - Today as the week, on the house's trainees: the bar, the plate's START (a tap opens the day and never starts it), the next day's letters, the dinner face with SAHTEIN, the full ring;
+   - the first session: the health self-check, Day A, the finish and "Next: …";
+   - Programs and Membership: "Start here", the prices with "paying opens soon", WhatsApp's lines;
+   - Food on Free, Pro and Max;
+   - Me: Your answers, WhatsApp, "I'm fasting" and its lines on Today, the player and Food;
+   - Training and Progress for a newcomer; the rest clock in a workout of one's own; the dock's places at the phone's largest text.
+3. On the laptop, at 1440 px and 1024 px, as the house's Owner, then its Coach: Today's Needs you, Clients and a trainee's starter line, a trainee's page, This month and, as the Owner alone, First weeks (CX23b), the listing sheet's facts; then as the demo's platform admin, the House page's settings.
+4. Section 3's Waiting for the owner lines added by phase B's rows, each with its recommendation, and what turns built parts on: {Coach}'s content and yes to a public photo (CX19c's card), the company's WhatsApp Business number and its hours (CX30), the lawyer's texts (the body-data yes, CX43a and CX43b), and a dietitian's or the lawyer's reading of Food's words and the self-check's.
+
+**Small details.**
+
+- The owner says go, or names what to change; a change becomes a row of this plan before it is built, as at the UI plan's R7.2g and R9.g.
+- Phase C opens with his go and Q7 (the coachless plan's section 7).
+- The chat that records his answer sets this row to "Done · {date} · the owner's go", with his words, and builds nothing.
+
+**Rules and docs.** None.
+
+**Tests.** None: the owner's eyes. The runner's final check, run as it stops here, is in its summary.
+
 ## 3. Decisions
 
 ### The owner's, 15 and 17 November 2026
@@ -4179,7 +7399,7 @@ the go to build the first group.
 
 | # | Question | The owner's answer | Rows |
 | --- | --- | --- | --- |
-| D1 | May Free include one starter program? | Yes, one. Changes the word of 11 Nov ("no programs on Free"). | T17 |
+| D1 | May Free include one starter program? | Yes, one. Changes the word of 11 Nov ("no programs on Free"). | T17, then CX11a1 to CX11b2 |
 | D2 | When do a plan's days start? | As built: access for the paid period only. A plan is sold at least a week longer than its programs, the app warns staff and tells the trainee the last day to start. No new money rule. | T16a, T16b |
 | D3 | How does Max take people? | By application: an ask holds nothing, can be withdrawn and does not block Pro+. Staff offer a place to one person, who is told and has a set time to pay. | T20a, T20b |
 | D4 | May a trainee add exercises of their own? | Yes: private to them, up to seven. | T11 |
@@ -4204,8 +7424,9 @@ the go to build the first group.
 ### The owner's, 2 December 2026
 
 The coachless review's questions, asked on its page with a recommendation each (the builders' text is
-`plan-final.md` section 7). Round 1 opened phase A. Round 2 was answered the same day but for Q2. Phase B waits for
-Q2, and for one more question on what Free, Pro and Max each hold of food (the owner's note on Q1).
+`plan-final.md` section 7). Round 1 opened phase A. Round 2 was answered the same day but for Q2, which the owner answered on 3 December
+2026 with one more question, what Free, Pro and Max each hold of food (the owner's note on Q1). Phase B opened on
+4 December 2026, after the owner's look at phase A.
 
 | # | Question | The owner's answer | Rows |
 | --- | --- | --- | --- |
@@ -4216,7 +7437,9 @@ Q2, and for one more question on what Free, Pro and Max each hold of food (the o
 | Q1 | Food on Free? | Yes, with limits, so Pro and Max are worth more: perhaps calorie logs alone on Free. Later, a paid macro calculator from a photo of a meal, never on Free. The recommendation had no numbers, so what each plan holds is asked again before phase B. | phase B |
 | Q4 | The plate in the dock? | As recommended: START on training days (a tap opens the day and never starts it), the next day's letters before the first workout, a dinner face with food drawn on it and SAHTEIN on rest days after it, a full ring when the week is done. | phase B |
 | Q9 | Body data only after a yes? | As recommended: weigh-ins, measurements and photos are kept only after the person's explicit yes at the first one; TB Gym's coach sees them as D6 decided, and the yes says so. | phase B |
-| Q2 | A person in the product? | Not answered yet; needed before phase B. | phase B |
+| Q2 | A person in the product? | (a), 3 December 2026: {Coach}'s card and WhatsApp. {Coach}'s photo and first name, with two lines, on `/train`, the reveal, Programs ("by {Coach}") and the Max application; never on Food or in the tiers' names. WhatsApp for joining and paying: on `/train`, the pay sheet and Me. | phase B (CX19c, CX13c, CX13d, CX30) |
+| Food | What does each plan hold of food? | 3 December 2026, the food ladder. Free: a calorie log only (add what you ate, today's total, the week; no target, no macros, no plate guide). Pro adds protein, carbs and fat, a daily target from the app's maths (`SelfServeTarget` 1.0) and the plate guide. Max adds the coach's meal plan. A photo macro calculator comes later, on Pro and Max only, never on Free. Where they differ it overrides plan-final 3.6's tier table, Q1's "no numbers", decision 26, C20 and SUB-019. | phase B (CX17a to CX17c, CX39a, CX39b) |
+| Go | When does phase B start? | 3 December 2026: stop after phase A, the owner looks, then phase B on the owner's word. The go came on 4 December 2026: the runner on Opus 5.5 at extra-high effort, each chat working alone to save tokens. | CXA.g |
 
 **The lawyer.** The owner does not wait for the lawyer (2 December 2026): where the coachless plan opened a feature
 only after the lawyer's written word (Food, under Q1), it opens once it is built, and the lawyer's reading adjusts it
@@ -4284,6 +7507,115 @@ each is the owner's to overturn.
 | L35 | The player's words follow two rules: "Your gym's plates: kg or lb" for every client, since the unit question is shared (CX01); "Weight", "How hard", "Reps you had left" and the thigh words in TB Gym's own space only, since a coach's client keeps their coach's words (CX03b). | One rule for both: every client, or the house only. | CX01, CX03b |
 | L36 | In the intake's height and weight boxes a unit switch empties the box and never converts: the app cannot tell a switch that fixes a label from one that wants a conversion, and a starting weight is one the person cannot correct. | Convert, with a named rounding. | CX45b1 |
 | L37 | A new or changed phone needs 7 to 15 digits (an optional + first; spaces, dashes, dots and brackets between), on the intake and on Invite a client. A stored phone that breaks the rule stays until someone edits it, and never stops a save of another answer. | A database check, after the stored rows are cleaned. | CX45b1 |
+| L38 | A library sheet's line still needs a clip or a link, so a line with neither stays refused and every move a trainee can pick has a demo. | The other way (the 23 November proposal) loads such a line now and adds its demo later. | CX10a |
+| L39 | A sheet's link goes right after an exercise's first uploaded clip, so the pool keeps playing a clip inline, and goes first only when the exercise has no clip. | The other way puts links first. | CX10a |
+| L40 | A listing's level has two steps, NewToTheGym and UsedABarbell, worded with the coachless plan's two phrases. The match maps never and under a year to new, and one year or more to barbell. | The other way ticks on each listing the four experience answers it suits. | CX19a |
+| L41 | A listing's place is a gym or at home, and both home answers match a home program in StarterMatch 1.0. | The other way gives a listing the question's three places. | CX19a |
+| L42 | Start here is also the starter CX11a1 runs free as coach's workouts: one field, `StartsHere`, with one offered program a place, only on a newcomer's program that needs no max. A starter stands outside runs: it is followed, never started, and a run's block 2 opens only from a start (T17 let it be block 1). | The other ways: CX11a1 adds a starter flag of its own beside it; or a finished follow counts as block 1's start. | CX19a |
+| L43 | The match never offers a level above the person's. It falls back one level down, and keeps the person's place ahead of the level, trying the other place only when nothing fits theirs. | The other way has no fallback. | CX19a |
+| L44 | A program enters the match only with both a level and a place set; with either missing it stays on the shelf but is never matched. | The other way counts a program with no place as a gym's. | CX19a |
+| L45 | The level's words are the coachless plan's whatever the place, so a home program reads 'for people new to the gym · at home'. | The other way words each level separately for each place. | CX19b |
+| L46 | A shelf card shows 'Who it's for' only when it has no level, since otherwise the level's words would repeat it; the program's page (CX20) keeps it. | The other way shows both lines. | CX19b |
+| L47 | The card's two lines refuse ADR 0039's words, so TB Gym never calls its own coach verified, licensed, qualified or approved on a public page. | The other way checks nothing. | CX19c |
+| L48 | Signed-in screens read the card from GET /api/house/coach once a session, and the public status read carries it only while sign-up is open or full. | The other way puts it on the profile read that every page makes. | CX19c |
+| L49 | Membership's Max group shows the card for the Max application until CX40 redraws that application. | The other way waits for CX40. | CX19c |
+| L50 | The shelf's lede names {Coach} but keeps 'You follow one at a time.' until CX20 shows own workouts beside a running program (the coachless review's L21). | The other way uses the coachless plan's whole lede now, whose 'your own workouts stay open beside it' Training contradicts under Pro. | CX19c |
+| L51 | The starter is free for everyone and never a dated program. Start answers 409 `house_program_starter` for it, so a Pro trainee follows it as a Free one does. A trainee may also follow it while a program of theirs runs. | The other ways: Pro may also start it as a program; or a follow is refused while a program holds today. | CX11a1 |
+| L52 | A follow keeps the version it began on. A later version of the starter reaches only the next follow, as no template edit reaches an assigned program. |  | CX11a1 |
+| L53 | Nothing dates a coach's workout. The starter's sessions may be done on any day and in any order, and only the screens offer the next, so no date check can trap a trainee. |  | CX11a2 |
+| L54 | Try Day A's server path and once-check are built before Q7 is asked. The check counts every status and holds once a profile, so a trainee who left and came back may try once more. No screen links to a try until CX20. |  | CX11a2 |
+| L55 | `SessionGuide` v1's "could lift about" is the top of the working reps plus the reps left (10 − RPE, STR-003), rounded down. It shows only where every working set of an exercise gives the same reps and effort. The guide shows a typed (`Direct`) weight with its unit and works no weight out, on any plan. |  | CX11a2 |
+| L56 | The windows: a start day from today to six days ahead, since a first chosen day always falls within a week; a pause for this week or one of the next three; a move to today or one of the next six days. Neither a pause nor a move refuses a start. |  | CX11a3 |
+| L57 | CX11a3 owns the follow's days on the server, with the pause and move routes and their tables, and the starter's read. CX13a's and CX14a's `StarterWeek` places the sessions on the chosen days. CX14a composes this read with them in Infrastructure and adds to the move route only the two checks that need the person's days; CX14b draws pausing and moving through these routes. No other row adds a pause or move route. |  | CX11a3 |
+| L58 | The page before a session lives at `/training/house-sessions/:sessionId`, under Training, which stays the lit place. The shelf opens it now, and Today's START later (CX14b). |  | CX11b1 |
+| L59 | A guided set's reps box starts at the guide's lowest reps (TRN-029 v4), and its rest runs the rest clock. The guide never gives the starting weight or chooses the unit. CX12 gives the clock to a workout of one's own with no guide. |  | CX11b2 |
+| L60 | CX15: the self-check is asked before every press that starts a session TB Gym hands over (a program's session, a coach's workout) or one of its programs, whenever this phone keeps no date from the last year. One rule then covers the starter, Pro, a trainee already mid-program, a new phone and the yearly ask. | The other way: only before the first session of each route, which a trainee mid-program or on a new phone would never meet. | CX15 |
+| L61 | CX15: a reader in TB Gym's own space whose profile could not be read is asked too, since asking is the safe side; a coach's client and a Max trainee never are. | The other way: nobody is asked while the profile is unknown. | CX15 |
+| L62 | CX15: "over 45 and new to hard training" means 45 or older on the house's day (the safety research's reading of the PAR-Q+'s age line) and new to training, read from one of two sources. This row reads T4b's words in `trainingBackground`, "New to it" or "Under a year". Once CX13c moves the rule, the profile's coded experience is read first (`answers.experience`: `NeverOrNotForYears` or `UnderAYear`, CX13a), and T4b's words stay for trainees who answered before. With the age or the background unknown there is no line, since the line states both as facts. | The other way: 46 and over, as the words read; or any background but "More than 3 years". | CX15 |
+| L63 | CX15: the over-45 line sits in the Start question of a program worked out from maxes, at every such Start, and not in the self-check's sheet, so it holds whether or not the questions are asked. | The other way: in the sheet (plan-final 5.12), so at most once a year. | CX15 |
+| L64 | CX15: the player's stop line shows on the first session TB Gym hands over after the questions were asked. It is remembered in memory while the app is open, since nothing but the date may stay on the phone. | The other way: on every session TB Gym hands over in the week after the kept date, which needs nothing new kept but shows more often. | CX15 |
+| L65 | CX15: after a yes, the doctor's buttons are outlined and Continue alone is filled, so nothing on the sheet pulls toward starting after a warning. | The other way: the doctor's button filled, as the one way on. | CX15 |
+| L66 | CX12: each exercise has a rest length kept on this phone, 1:30 until chosen (TRN-005's builder default for a lift that is not a main lift), with "No timer", set from a chip among the exercise's tools. The card keeps "+15 s" and Skip for every workout and gains no "−15 s", so a coach's client's card does not change. | The other way: no rest until the person sets one for the exercise; or one length for every exercise. | CX12 |
+| L67 | The first run's end is kept on the trainee's profile, so it never comes back on another phone (B17). It is due only to a trainee off Max who has finished no workout and runs or follows no program, so nobody who already trains is stopped by it and no row needs a backfill. |  | CX13a |
+| L68 | Nothing is kept until a way is chosen. The answers, the end and CX11a1's follow go in one transaction under the profile's lock, with an idempotency key bound to the payload, and a half-answered run starts again at its first question. |  | CX13a |
+| L69 | Only the trainee changes their answers. The named coach reads them on the private side, and no staff route writes them, so ADR 0004's staff correction does not reach them. |  | CX13a |
+| L70 | The first run never starts a paid program. A pick that needs Pro offers the free starter beside it, and a Pro reader's first run ends with the answers and leaves Start to the shelf (TRN-034). |  | CX13a |
+| L71 | "I want one" is kept as one timestamp on the profile, behind one route the shelf can share, and counted on the platform admin's House page. Closing the account empties it with the answers. |  | CX13a |
+| L72 | A run of the questions is kept with its key and the SHA-256 of its payload on the profile, under the profile's version. A retry answers as the first time, a reused key with another payload conflicts, and a late retry of an earlier run answers 409 concurrency_conflict instead of undoing a later one. Closing empties the fingerprint with the answers. |  | CX13a |
+| L73 | Your answers draws every card the profile already holds (Your goal, Your day and food, a height), with Edit, and leaves the empty ones out. A trainee off Max's sheets require only what the server requires, so nothing kept is hidden from its owner and nothing unused is asked. |  | CX13b |
+| L74 | The bar is a kit component (`ui/week-bar.ts`, shown in the UI lab), drawn with no browser API, so the pre-rendered /train, the first run, Your answers and later Today (CX14b) share one drawing. |  | CX13b |
+| L75 | The first run is its own full-screen address, `/start`, with each step in the query, and only Today hands a due trainee there, before its core draws. So every way in (the password page, a signed-in join, the waiting line's admission, the installed app, a returning trainee on any phone) reaches it with no change to those pages, and a hand-off found no longer due goes back to Today once, never in a loop. |  | CX13c |
+| L76 | An answer is a button that picks and moves on, never a radio that moves by itself. The run keeps the coachless plan's "about six taps" without breaking WCAG's on-input rule. The days need Next once two are picked. |  | CX13c |
+| L77 | The days question circles the chosen days and slides on a pair of plates per session, but A and B are chalked only on the reveal, from the server's dates. So no copy of where sessions land runs in the browser. |  | CX13c |
+| L78 | The first run has no "Not now": its two ways are the way out. Each screen is a history entry, and the page walks back through them when it ends, so a phone's Back steps back and Back from Today never lands on a question. |  | CX13c |
+| L79 | The goal's lines carry no food advice, as the coachless page review asked, since under the food ladder Free gets no plate guide. "Feel fitter" has no line, rather than invented words. |  | CX13c |
+| L80 | /train's lead line is nameless and count-free ("answer a few questions", "TB Gym's coach"). The page is drawn at build time with no API and cannot know the card or whether the place question is asked. CX19c's card arrives below the first screen, where it moves nothing. |  | CX13d |
+| L81 | "Start without a plan" opens the same form as "Start free". Nothing a visitor chooses travels before the email is proven (CLI-024), and after the password the first run offers the logbook in one tap. |  | CX13d |
+| L82 | Where a starter's sessions land is one rule, `StarterWeek`: CX13a builds 1.0 for the reveal and this row raises it to 2.0 for Today, so both name the same days. Day A falls on the start day, and the week's other sessions spread as far apart as the chosen days allow, never on days in a row while another choice exists. Each house week holds one program week (a session left from last week is placed first, with nothing of the next program week beside it), so "Week n", its count, the collars and the ring always fall on the same day. |  | CX14a |
+| L83 | A missed starter session stays due ("still here") until its house week ends; "Move it to" stands it, through CX11a3's move, on the first day after today, within the next six days, outside a paused week, with no placed session, this week or the next (the coachless plan's "Move it to Monday" after a missed Saturday; with no such day, no move is offered), and untouched it is carried to the next week's first chosen day, so a move never pushes the next program week further than the carry would. |  | CX14a |
+| L84 | This call covers CX11a3's pause and move routes and the two day checks this row adds to the move. Pause and move are end-state writes under the follow's version, with no idempotency key (CX11a3's item 5 builds them so), since the same end state sent twice changes nothing, as TRN-036's routine changes do. The two day checks run only when the move would change something, so a retried move into the next house week answers 200 and is never refused. |  | CX11a3, CX14a |
+| L85 | While a Pro or Max program block covers today, Today and the bar show the program's week and the starter waits, so two plans never compete for one day. |  | CX14a |
+| L86 | The bar, the "still here" words and the plate's new looks reach every trainee of TB Gym's own space, Max included, while a coach's client and a client the house invited keep the strip, because the coachless plan designs Today for the house's trainees and coaches' spaces do not change. |  | CX14b |
+| L87 | {Coach}'s lines on Today are words in the app (translation units), labelled with the first name from CX19c's card settings (`CoachCardName`) and shown unlabelled while those are empty, because the lines arrive once with the partner's content and a house setting per line would be thirty settings. |  | CX14b |
+| L88 | A program's session still here (the earliest of the week not started, which TRN-020 v2's late start accepts) changes the rest day's words only: its name opens Training, whose "Do it now" starts it late after its question, and the plate keeps the rest day's look (no START, letters or dinner face), since the player holds no missed session before it is started and the plate never starts one. |  | CX14b |
+| L89 | The Pro card (CX02b2) also stands beside the free starter for a Pro trainee, its "Choose a program" outlined on a day the plate reads START, since the plate is then Today's one primary action (§2 rule 5). |  | CX14b |
+| L90 | The plate's day letters name a session one to six days ahead and leave the quiet plate otherwise, so "THU" never points at the wrong week. |  | CX14c |
+| L91 | The finish's tiles become one line ("34 min · 8 sets · 4 moves", no volume) in TB Gym's own space only, as the coachless plan's 5.6 draws it, since a coach's client's finish does not change. |  | CX14d |
+| L92 | Only a trainee on Free or Pro (whom Max does not coach) is asked days a week at a finish: a Max trainee's coach plans their week. |  | CX14d |
+| L93 | The staff line counts "workouts" over the list's seven days and the page's calendar week, since a logger's are workouts of their own and each screen already shows its span. |  | CX14e |
+| L94 | CX38a: Today offers the switch during Ramadan as the Umm al-Qura calendar in the browser names it, in the house's days, once a Ramadan until it is turned on or put away, and asks "Still fasting?" once that Ramadan has ended; a browser without that calendar offers nothing; the switch never turns itself on or off and no admin types a date; the other way is two house settings for Ramadan's first and last day typed each year when Lebanon announces them, or no offer and the switch on Me alone. |  | CX38a |
+| L95 | CX38a: while fasting, a question's own choices keep their words: the first run's goal question (CX13c), CX17b2's set-up, and Me's "Your answers" (CX13b), which keeps the person's own goal with its Change; every other line that words the goal follows `goalWords` and reads "Keep your strength this month"; the other way is those reworded too, which hides a person's own answer where they give or change it. |  | CX38a |
+| L96 | CX38a: "week 1 lighter" is one line of words for the first seven house days after the switch is turned on, and nothing changes a weight, a set or {Coach}'s guide text by itself (STR-009; ADR 0040, nothing changes a weight on its own); the other way is lighter guide text or fewer sets in week 1, which would need {Coach}'s numbers. |  | CX38a |
+| L97 | CX38a: everything the switch changes shows in TB Gym's own space only (the open membership's `isHouse`), so a person who is also a coach's client reads none of it in the coach's space, the player's line included; the other way is the player's line in every space, since the switch is the person's. |  | CX38a |
+| L98 | "Hide my weight line" is kept on the account, as the theme and the unit are, and takes effect on the person's own Progress in TB Gym's own space, because a safety switch should not come back after a sign-out or on another phone; the other way is the phone, under Q8's rule, where it comes back after a sign-out. |  | CX42a |
+| L99 | Progress says "Your starting line" only while every set behind the records list belongs to one workout, and from the second workout keeps TRN-019's marks (a first set never beaten still reads PR, as the ⓘ explains), because marking every standing first-workout best "Starting line" would change the records rule for coaches' screens too; the other way is that change to TRN-019. |  | CX42a |
+| L100 | Progress's new order (lifts first, no capital labels, no empty cards) is for the person's own Progress in TB Gym's own space only, because phase B is the trainee's and coaches' spaces do not change unless a row says so; the other way is every client's own Progress. |  | CX42c |
+| L101 | Free's reach note and the range switch move into a row of their own after Your lifts, heading every section they set, because Your lifts is all-time and the switch also sets Your workouts, measurements and photos, so it cannot live in the weight card, where a hidden weight line (CX42d) would take it away; the other way is the switch in the weight card's head, which changes sections above it and goes with the line. |  | CX42c |
+| L102 | The trend line drawn, one change figure on the weight card and measurements to one decimal reach every reader (a coach's client's own Progress and a coach's read too), because they are faults of a shared chart and card, not trainee words; the other way is TB Gym's space only, which leaves coaches a legend naming a line it does not draw. |  | CX42d |
+| L103 | The yes is asked only once the owner has published the body-data consent (the platform admin's Legal documents, kind "Body data consent"), and until then weigh-ins, measurements and photos are kept as today, because no chat writes legal wording and a legal acceptance needs a published version; the other way refuses every new entry of a trainee until it is published, which closes Progress's body half until the lawyer's text. |  | CX43a |
+| L104 | What was kept before the yes stays, read and correctable as today, and only a new weigh-in, measurement, photo or set-up start asks, because hiding or deleting health data needs the lawyer's retention list; the other way hides or deletes it until the yes, as the coachless plan's 3.10 reads ("Without the yes, the weight line is not offered"). |  | CX43a |
+| L105 | A yes counts for the version in force, so a new version the owner publishes is asked once more at the next new entry, because the person agreed to particular words; the other way lets any earlier yes count. |  | CX43a |
+| L106 | Staff entries for a trainee (a weigh-in, measurement, photo or set-up start typed by TB Gym's staff) are refused too until the trainee says yes, with words that say why, because Q9 keeps nothing without the person's yes whoever types it; the other way lets staff enter body data with no yes. |  | CX43a |
+| L107 | The yes is one button, "Yes, keep them", under the published sentence, with "Not now", and no tick box, as the coachless plan drew it in 3.10; the other way is the joining pages' tick box and a Continue button. |  | CX43b |
+| L108 | The calorie log is a record of its own (`FoodLogEntry` with once-only removals), not a daily log without a plan: a daily log must name a coach's plan day, with one log a date, so a log with no plan would change every meal-plan route and clash with a plan assigned later for that date. |  | CX17a |
+| L109 | The log, and later Pro's numbers, are gated by the house's tier read (`HouseTierReader`, which asks `ICoachingFeatureAccessService` first), not by the Nutrition feature or a new `CoachingFeature`: Nutrition means a coach's meal plan, and a new feature would change SharedKernel's enum and every offer's features. |  | CX17a |
+| L110 | Trainees pick from the house's own Foods only, never from a USDA search of their own, since the key, its rate limits and its licences stay with the staff and nothing is seeded (ADR 0008). |  | CX17a |
+| L111 | A list item keeps the list's protein, carbs and fat on every tier and only the reads hide them from Free, so nothing is taken from a person on Free and a move to Pro shows what the list already knew. |  | CX17a |
+| L112 | On a day a Max trainee's open meal plan covers, the calorie log takes no new item, so each day has one place to log and the coach's daily log stays as it is. |  | CX17a |
+| L113 | A list item counts its version's own `ComputedCalories` in proportion to the amount, so the calories a trainee reads on the list are the calories that amount logs. |  | CX17a |
+| L114 | `SelfServeTarget` 1.0 pins version 2's activity table and never reads `Nutrition:EnergyModel:Version`, so the self-serve method opens once built (the owner, 2 and 3 Dec) while the coach's default stays version 1 until B8c. |  | CX39a |
+| L115 | With sex not given, the resting estimate uses Mifflin-St Jeor's male constant, the higher of the two, beside the 1,500 floor, since plan-final 3.6 applies the higher floor in that case. |  | CX39a |
+| L116 | Above a BMI of 30 the self-serve method gives no protein number, since plan-final 3.6 works it from an adjusted weight it calls the dietitian's and no named source in the plans gives one; the calories are worked out as for anyone, and a dietitian's adjusted weight comes as a new version. |  | CX39a |
+| L117 | Sex lives only in each target's inputs, and a height sent is never written to the profile, so the Clients module, ADR 0004 and staff screens do not change. |  | CX39a |
+| L118 | A target the person types wins over the app's, but only over a worked-out one whose guards it keeps: never under its floor, never more than 750 kcal under what it says they burn, never under what they burn below a BMI of 18.5. R23 makes the guards refusals in the self-serve method, and without a worked-out target the server knows no BMI or burn to check. |  | CX39a |
+| L119 | 'Numbers off' is one flag on every tier, set the same way by the check's 'One applies' and by Hide numbers, so the server keeps no reason and the flag reveals none. |  | CX39a |
+| L120 | The target is one number, kept unrounded and shown to the nearest 50 kcal but never under its floor, not plan-final's 'range', because no named source gives a range's width. |  | CX39a |
+| L121 | The server sends codes and numbers, and CX17b2 words the explanation, the guards and the moves in the person's unit; plan-final's guard sentence is the only fixed wording, and the server uses it only in a refusal. |  | CX39a |
+| L122 | A week's move is weighed when Food asks (`weeklyCheckDue`), once per target and week and only for the latest due week, with no Worker loop and no catching up, so a target moves only when the person is there to read why. |  | CX39b |
+| L123 | A week with more than three unlogged days in either half pauses (MacroFactor's expenditure v3 rule) rather than assuming the target was eaten. |  | CX39b |
+| L124 | A move under 50 kcal is kept as held, matching the rounding of the shown number, so the target never changes by an amount the person cannot see. |  | CX39b |
+| L125 | Food replaces the Nutrition place for every trainee of TB Gym's own space, Max included, at `/food`, with Max's meal plan opened from Food's first card: the coachless plan's 3.8 draws Max's dock so, and its four places fit beside the round plate at 360 px. |  | CX17b1 |
+| L126 | The check's "None of these apply" is kept only on this phone through CX08b1's `KeptOnThisPhone`, so a new phone or a sign-out asks again (and a new tab, where the sign-in was not kept on this phone): the server keeps nothing but "numbers off" (the coachless plan's 3.6). |  | CX17b1 |
+| L127 | Free's Food names what Pro adds, with CX16b2's price line, beside the Max door the brief asked for: default 5 puts prices at each Free limit, and Pro, not Max, is the next step on the food ladder. |  | CX17b1 |
+| L128 | The Get help page is any client's at `/get-help` but linked from Me only in TB Gym's own space, so a coach's client's Me does not change; it asks the house's plans read only there and shows the contact wherever that read sends it, so CX30's widening reaches it, and CX30 then words it through its shared line. |  | CX17b1 |
+| L129 | Get help's WhatsApp line is Membership's "Questions about your plan?" sentence with the hours and "Please don't send health details on WhatsApp.", not a new invitation to ask anything: Q2 (a) keeps WhatsApp for joining and paying, answered by the owner's team, so a page about food and health never sends a health question there. From CX30 on, Get help shows every trainee who is not blocked Membership's third sentence, "Questions about TB Gym's plans or paying? …", with the plans message (CX30 item 6). |  | CX17b1 |
+| L130 | On Max, where a coach's meal plan covers the day, Food shows the plan's targets alone, with no app target and no "eaten of" line, because AGENTS.md's manual coach overrides win and such a day is logged on Meals alone, which draws it against these targets: CX17a takes no new Food item that day (409 `food_log_meal_plan_day`, "Your meal plan covers this day. Log it there.") and counts the meal plan's daily log in Food's day and week (CX17a item 4); CX39a's food-log read sends the meal plan's own targets on such a day. |  | CX17b2 |
+| L131 | The plate guide's words and the ten dishes ship in a lazy web file and the server's read decides who sees them, because they are general guidance from public sources with no person's data, and a server table for public words would add a route and a migration for nothing private. |  | CX17c |
+| L132 | The ten dishes are taken whole from Hoteit et al. 2021 at its own servings and printed numbers, named as its Table 1 names them and headed "Ten Lebanese dishes", with no meal composed by a chat, because the owner wants every number from a named source and the coachless plan bars AI-written food words. |  | CX17c |
+| L133 | Four palms of protein a day, as a minimum: the coachless plan's number (its 4.2 and 5.9), built on Precision Nutrition's "1-2 palms of protein-dense foods at each meal", named as such and listed for the dietitian. |  | CX17c |
+| L134 | The dish cards carry no ingredient list: the paper's Table 1 gives cookbook recipes, while its numbers describe dishes from a Beirut kitchen whose ingredients it did not report, so a list would describe another dish. |  | CX17c |
+| L135 | While numbers are off, the Cedar guide's servings stay under the lead "For an adult's day", without "2,000-calorie": a reader who chose "One applies" was asked to keep away from calorie numbers, and the guide's intakes are for Lebanese adults (FAO's page). |  | CX17c |
+| L136 | Q4 (a)'s "before the first workout" is read per house week (the letters before the week's first workout, the dinner face on rest days after it), as the coachless plan's "missed week" row (THU on a new week's Monday) needs. |  | CX18 |
+| L137 | A logger's days count as rest days for the dinner face once they trained earlier that week, so a person who only logs also meets their food. |  | CX18 |
+| L138 | The dinner face is one picture on every tier with food drawn on it and no proportions, since the food ladder makes the plate guide Pro's. |  | CX18 |
+| L139 | The face turns over the first time it is drawn in an app load on its day and back when a look replaces it, in memory only, so the turn is seen each morning without anything kept on the phone. |  | CX18 |
+| L140 | CX38b: Pro's daily target (CX39a) keeps its number and guards while fasting and is said to be split between iftar and suhoor (the coachless review's nutrition research: keep the same daily target, from Aspetar and the BDA); every line that words the goal, "How this was worked out" included, goes through CX38a's `goalWords` (CX17b2 builds them on it, and this row checks), so no "lose fat" or "losing fat" shows (Q14 a) while the numbers it explains stay; the other way is the target moved to maintenance for the month (a new version of `SelfServeTarget`), or the explanation kept word for word. |  | CX38b |
+| L141 | CX38b: the pregnancy line ("Pregnant or breastfeeding? Don't aim to lose fat now; ask your doctor.") keeps its words while fasting, since it warns against losing fat, which is what the rule protects; the other way is hiding it while the switch is on. |  | CX38b |
+| L142 | CX30: each ready message ends with "Please don't send health details on WhatsApp." (the coachless plan's 3.10 and its safety review S8 put the line in each pre-filled message), and 3.10's second sentence, "If something affects your training, tell us in the app.", is left out everywhere, since Free and Pro hold no way to tell TB Gym anything in the app; the other way is both sentences, or none in the message. |  | CX30 |
+| L143 | CX30: `/train` shows the house's own number and hours (CX02a2's setting) while sign-up is open or full, from the public status read, and while closed keeps the website's deployment link as CX06a left it, so the closed read still names nothing of the house (ADR 0041); the other way is the website's number on `/train` in every state, with no hours. |  | CX30 |
+| L144 | CX30: a blocked trainee still reads no contact on Membership, the plan sheets, Me or Get help, as CX02a2 decided, while `/train`'s public line shows to anyone; the other way is the contact for a blocked trainee too, so they can ask why. |  | CX30 |
+| L145 | CX30: Check your email gains "Still nothing after 5 minutes? WhatsApp us" (the coachless plan's 3.2), a fourth place beyond Q2 (a)'s three, because the form is `/train`'s and a person whose link never came has no other way to reach TB Gym; the other way is `/train`'s page alone. |  | CX30 |
+| L146 | Until CX27's tier choice exists, the house's Owner makes Pro's plan once through the API, as CX16b2's live pass did, so its price can show. | The other way moves T14b item 2 into phase B as a small row before CX10b. | CX10b |
 
 ### The owner's own steps, no code
 
@@ -4306,6 +7638,18 @@ each is the owner's to overturn.
   Pay costs and sends back. Empty the balance before its USD 30,000 limit. Section 5 has the pages.
 - Say when TB Gym checks its Whish account (for example "every evening"), so My plan can say it. Until then
   no screen promises a time.
+- **CX15** · the lawyer reads the self-check's words and any duty of care (the lawyer's list, item 8). The words are
+  CX15's three questions, the two states' sentences, the over-45 line and the stop line, as plan-final 3.10 words
+  them. They are built and open first, under the owner's word of 2 December 2026. The self-check is never called the
+  PAR-Q and copies none of its wording.
+- **CX13d** · mark the starter Start here (CX10b's step that offers each program with CX19a's facts) before sign-up
+  opens under /train's phase B words. With none offered, /train promises a first week that nobody meets.
+- **CX43a** · publish the body-data consent (Legal documents, kind "Body data consent", the lawyer's words) before the
+  house's sign-up settings are filled for strangers, so no trainee's weigh-in, measurement or photo is ever kept
+  without the yes (Q9 a; L103).
+- **CX17b1** · TB Gym's Foods start empty: nothing is seeded (the demo's house gets only the few its coach types in
+  T24a), and USDA search is off in production until its key is set. Fill them on the Foods page, or set the USDA key,
+  before trainees use Food, or every entry is typed by hand.
 
 ### Left out, and why
 
@@ -4319,9 +7663,9 @@ each is the owner's to overturn.
   testers leave workouts open.
 - **A table of bests at each rep count.** Only if coaches ask.
 - **Pictures on the public page.** T24 gives the demo's house real screens to photograph.
-- **"Days a week" in the first run.** No field holds it and nothing uses it.
 - **The app's maths inside Pro** (decision 32; the owner's Q3 of 2 December 2026 renamed Pro+ to Pro and put the
-  maths inside it). When it is designed: a few routines free, unlimited ones paid, as the others do.
+  maths inside it). CX39a and CX39b build its first part, Pro's daily target and its weekly moves. The rest, when it
+  is designed: a few routines free, unlimited ones paid, as the others do.
 - **A coach closing a client's abandoned workout.** D21 chose the client finishing it (T16c). Two cases
   stay as today: a blocked client's open workout, and a released client's. Later, if coaches ask.
 - **WebP on the server**, a unit for each exercise, warm-up sets, a kit danger button.
@@ -4342,7 +7686,7 @@ each is the owner's to overturn.
   keeps the two in step.
 - **Samsung Internet and real phones** (the coachless plan's default 15 and its risk 7). The chats check in Chromium
   alone, by keyboard and at 200% text. Samsung Internet, iPhone Safari and a small Android phone are the owner's look
-  at the end of the phase, and T24's pass.
+  at the end of each phase, at the gates CXA.g and CXB.g.
 - **The workout picker on a phone on its side** (CX45a; gym-floor's step 15). Nothing is cut: the list scrolls under
   a search kept in reach. Its room goes to the kit's sheet frame, its title bar and the footer holding Done
   (`ui/modal-surface.ts`), which every sheet shares, coaches' too: a shorter frame on a short screen is a question for
@@ -4350,6 +7694,88 @@ each is the owner's to overturn.
 - **"Email me the link" below a 640 px phone's fold** (CX45a; gym-floor's step 15 read it as "Create account"). Not a
   fault: the sign-up form holds four fields, the date's help and the button, the keyboard covers half the screen from
   the first tap, and nothing is cut or covered. It is a long form that scrolls.
+
+Phase B's specs leave these out (registered on 4 December 2026):
+
+- **CX19b** · the shelf showing only the start-here program of the trainee's own place. CX13a keeps the place; no
+  phase B row reads it there.
+- **CX19c · the coachless plan's scope line on {Coach}'s card:** it says a licensed dietitian writes or approves the
+  meal plans, and none is hired; its last sentence is the lawyer's to word.
+- **CX19c · an author for each program:** every program reads "by {Coach}", and a second coach would need an author
+  per program.
+- **CX19c · Me's who-can-see sentence naming {Coach} (the coachless plan's 3.10):** it is the lawyer's wording, and
+  would include the owner's first name.
+- **CX15** · Try Day A's call to the gate and the over-45 line in its start sheet (CX20, phase C); the questions in
+  Arabic (default 15); a self-check on Max, whose coach and health consent come with CX40 and CX41.
+- **CX12** · a rest's end heard on a locked phone (no service worker, the UI plan's R7.3 line); a "−15 s" on the rest
+  card, since the chip sets the length; a rest length kept on a routine on the server.
+- **CX13a · CX23a's TraineeCohorts v2:** started from (the followed starter, the logbook, a home ask), from CX11a2's
+  source columns and CX13a's answers (the coachless plan's section 9, "Bad fit").
+- **CX13c** · the small dinner plate at the goal question and the reveal's food line ("Your plate: …"). The plate
+  guide is CX17c's, and under the food ladder it is Pro's, not Free's.
+- **CX13c** · the reveal's labelled line ("Twice a week is enough to start." — {Coach}, to everyone starting out).
+  {Coach}'s standing lines are content not yet written, and labelled lines are CX14b's.
+- **CX13c** · "Be coached" on the first screen and "I want a coach instead" on the reveal while Max is off (default
+  20; CX40), and "Try Day A free" on a paid pick (CX20, phase C).
+- **CX13d · below `/train`'s first screen, "Programs by {Coach}" with the program names, and the three tiers' names
+  with what each holds, without prices:** the coachless plan's 3.1 gives both "from phase A", and CX06a left them for
+  round 2 and the starter (CX11a1 to CX11b2), and both now exist. Then the programs' cards and the tiers' prices
+  (phase E). All of it waits for CX24's public read, since the page is drawn with no API.
+- **CX14a · a screen to move a session to an earlier day (doing it early from its page frees its day instead), or more
+  than six days ahead.** A missed session moves to the first free day within six days, this week or the next, outside
+  a paused week; untouched, the week's end carries it to the next week's first chosen day.
+- **CX14b · a coach's client's session missed this week, on Today:** coaches' spaces do not change in this phase, and
+  their Training shows it.
+- **CX14b · "Start a workout of your own" under a running program's hero (the coachless review's L21):** CX20's.
+- **CX14d · "best deadlift 125 × 3" on Next up:** Today reads no records; CX21's offers from the log will.
+- **CX14d · a memory line in Today's ask slot:** the coachless plan names it with no words.
+- **CX14d · the calendar line and the install moment after the first finish (CX29), and the starter's last finish,
+  "Full Body Starter finished." (CX22).**
+- **CX42b** · renaming a finished workout from the logbook, and sharing a record from the logbook or a past workout's
+  page (the coachless review's L33 parts); for CX37 or a later row.
+- **CX42c** · a lift's line over time, and "and N more" past the twelve exercises the records list names (the
+  coachless review's L33 part); CX37, phase G.
+- **CX43b** · the yes on the check-in's photo step and on Max's set-up ("Where you start"); they show the server's
+  sentence, which names Progress, until CX40 and CX41 ask there (Max stays off, default 20).
+- **CX17a · the photo macro calculator (the owner's ladder:** later, on Pro and Max, never on Free); Arabic and
+  Arabizi food search (CX35); a trainee's Progress counting calorie-log days (its panel reads meal plans' daily logs
+  only); the coachless review's B27, a banana at 89 kcal in the staff's USDA search and 99 once saved (the search
+  shows USDA's stated energy, a saved food its `ComputedCalories`), which stays on the staff's side, since a trainee
+  reads saved foods only, one number each.
+- **CX39a · a fat and carbs target:** plan-final's Pro numbers are protein and calories, and Pro's log shows the fat
+  and carbs eaten.
+- **CX39b · pauses for water weight the person reports (starting creatine, a change of diet style; the research's
+  1.4):** later, if moves misfire.
+- **CX17b1** · logging a Max meal-plan day on Food (CX41, with Max, default 20): CX17a takes no item on such a day,
+  which is logged on Meals, and already counts the meal plan's log in Food's day and week; a day before the house's
+  week, which CX17a takes but the sheet does not offer.
+- **CX17b2** · a protein pick above 1.6 g per kg. CX39a's routes take 1.8 to 2.2; this screen offers none yet.
+- **CX17c** · the dishes' photographs and a dietitian's name and licence (default 14, Q12); "labneh and eggs" and
+  "shish tawouk", the plan's examples, which no free source measures, and with them the coachless plan's rest-day line
+  on Today ("Your plate today: start each meal with the vegetables and the protein. Shish tawouk, eggs, labneh.", its
+  4.2), so Today's plate line reads the same every day; adding a dish to the log in one tap (a dish card is the
+  guide's own text, not one of TB Gym's foods: only its staff add foods, and nothing is seeded, ADR 0008; T24a's demo
+  coach types some of the dishes as foods).
+- **The pay sheet's other WhatsApp lines** (CX27 and CX28, phase D). "Someone else paying? Send them these details on
+  WhatsApp" and "We can't see your transfer yet. Check the number and the code, or WhatsApp us" (the coachless plan's
+  3.7) come with the pay sheet and its checking state. When CX27 and CX28 redraw the sheets and Membership, they keep
+  CX30's lines and ready messages and draw their own through `features/account/house-whatsapp.ts` and the house's one
+  number, as CX40's "{Coach} … answers on WhatsApp" (phase H) will.
+- **Membership's honest line under each plan** ("{Coach} wrote every program. Questions about paying go to WhatsApp.",
+  the coachless plan's 3.7). CX28 draws the plans as plates, with {Coach}'s name once CX19c's card holds it.
+- **"Questions? WhatsApp us." on a trainee's Messages** (the coachless plan's 3.8). Q2 (a) names `/train`, the pay
+  sheet and Me, and a trainee who opens Messages wants to ask about training, which WhatsApp does not take.
+- **About TB Gym, and the terms and privacy from Me** (the rest of the coachless review's L39; the coachless plan's
+  3.10 "Who"). "About TB Gym" ("TB Gym is made in Beirut", and who keeps the data: the owner by name until the company
+  exists, then the company with its registration) and a way from Me to the terms and privacy a trainee accepted wait
+  for the owner's and the lawyer's texts; no chat writes them.
+- **Journeys of rows not built or not open by phase B** (T24b). Max by application (CX40) and the first review's two
+  Max journeys (Max stays switched off, default 20, and CX40 and CX41 rebuild them), cash in one step and the pay
+  sheet (CX27), and a coach removed with clients waiting for a coach (T22, which waits for the owner) are walked when
+  their rows are built.
+- **A second browser engine** (T24c). The sweep runs in Chromium alone; a `webkit` project is the UI plan's follow-up
+  "A second browser engine". Real phones stay the owner's look at CXB.g, as section 3's line on Samsung Internet and
+  real phones says.
 
 ### Waiting for the owner
 
@@ -5320,7 +8746,7 @@ Rows add their lines here: the row, the question, what was built, the other way,
   name, which a name changed on My profile does not reach: the profile's name is per space (`ClientProfile.FirstName`,
   `LastName`), the account's is one (the coachless code reader's P7). The other way: a name changed on one's own profile
   renames the account, or Today and Me read the space's profile name. Recommendation: the owner's product call, best
-  with CX13 (phase B), which replaces a trainee's set-up steps; until then a changed name shows on My profile and on
+  before CX13b (phase B) runs: CX13 replaces a trainee's set-up steps; until then a changed name shows on My profile and on
   staff screens only.
 - **CX45b2 · the month-first dates left.** Built: every date field and Progress's Chart values write a day as the app
   does ("Wed 2 Dec", "3 Nov 2025"), and All entries as Your entries does ("Wed 2 Dec", "Mon 3 Nov 2025"); the dates
@@ -5339,6 +8765,288 @@ Rows add their lines here: the row, the question, what was built, the other way,
   row changed only the field's words, so it is left as it was. Recommendation: a small kit row that lets the grid's
   seven columns shrink to the sheet (smaller day cells and gaps under a container query), checked at 320 and 360 px
   with 200% text.
+
+Phase B's specs add these (registered on 4 December 2026; a row's chat adds its own as it builds):
+
+- **CX10a · a library sheet's line with neither a clip nor a link.** Built: refused, so every move a trainee can pick
+  has a demo. Only 160 of the partner's 697 strength rows have an English link, so most of the partner's moves need a
+  clip or a link before they load. The other way: load such a line now and add its demo later (the 23 November
+  proposal). Recommendation: keep, and ask the partner for a clip or a link for each move of the launch set.
+- **CX19a · a program to start here stands outside runs.** T17 let the starter be block 1 of a run. Built: Start here
+  is refused on a program in a run, and a run on a start-here program, since a starter is followed, never started, and
+  a run's block 2 opens only from a start. The other way: count a finished follow as block 1's start. Recommendation:
+  keep until {Coach} writes a starter that leads into a run.
+- **CX19c · {Coach}'s photo in the public repository.** Built: the folder and the constant, shipped empty (default 18
+  ships the photo with the web build). The other way: serve the photo from the server's own folder, outside git.
+  Recommendation: commit it only with {Coach}'s written yes, knowing that taking it out of the history later needs a
+  rewrite.
+- **CX11a1 · the starter is free on every plan, never a dated program, and may be followed beside a program.** Built:
+  Free and Pro trainees both follow it free, Start refuses it, and a trainee may follow it while a program of theirs
+  runs, although the shelf's lede says "You follow one at a time." The other way: Pro may also start it as a program
+  with its weeks on Training, or a follow is refused while a program holds today. Recommendation: keep: one way to do
+  the starter, and nothing blocks a paying trainee.
+- **CX11a2 · Try Day A before Q7.** The coachless plan asks Q7 (a taste of paid programs) when phase C opens. Built:
+  the try's server path, which runs week 1's first session of an offered program that is not marked Start here as a
+  workout of one's own with its guide, and its once-check, which counts discarded and removed tries. Nothing links to
+  it; CX20 draws the button. The other way: build both in CX20 once Q7 is answered. Recommendation: keep; under Q7
+  (b), CX20 takes the try's branch out.
+- **CX11b2 · a guided set starts at the guide's reps.** Built: the reps box starts at the guide's lowest reps, and the
+  guide's rest runs the rest clock. The weight starts as in any workout of one's own, never from the guide's typed
+  weight, so the guide never picks kg or lb. The other way: the guide beside empty boxes, or the guide's typed weight
+  too, in its own unit only. Recommendation: keep, so one tap logs a set as the guide says.
+- **CX15 · only the date, only on this phone.** Built: the self-check keeps only the day it was passed, under the
+  account on this phone (R21; CLI-019's phone rule, CX08b1). So it asks again on a new phone, after a sign-out, after
+  a year and, for someone not kept signed in, in a new tab and once the browser has closed (session storage belongs to
+  one tab, CX08b1). A trainee already following a program is asked at their next session's start. The other way: the
+  day kept on the server, which R21 ruled out. Recommendation: keep.
+- **CX15 · a prompt on screen, not a check on the server.** Built: the API starts a session or a program without the
+  self-check, since it holds neither the answers nor the date (R21). AGENTS.md keeps every rule on the server, but
+  this is a safety prompt a person answers about themselves. The other way: the server keeps the day the check was
+  passed and refuses a start without one. That holds a fact about the person's answers on the server, which R21 ruled
+  out and the lawyer would read first. Recommendation: keep.
+- **CX13a · who reads a trainee's answers.** Built: the named coach reads them on the private side, as T4b's goal is
+  read today, and no staff route changes them. The who-can-see sentence (D6) names what a trainee logs, not their
+  answers, and it is the lawyer's to reword. The other way: nobody at TB Gym reads them. Recommendation: keep, and
+  name the answers when the lawyer next reads the sentence.
+- **CX13a · the first run ends once, either way.** Built: someone who chose the logbook is never asked again, and runs
+  the questions from Your answers when they want a program; someone who already trained before it shipped never meets
+  it. The other way: ask again after some weeks. Recommendation: keep: no nagging, and Programs' Start here stays.
+- **CX13a · where a starter's sessions land (StarterWeek 1.0).** Built: A on the start day, and the week's other
+  sessions spread as far apart as the chosen days allow within the start day's house week, never on days in a row
+  while another choice exists, so Monday, Tuesday and Friday give Monday and Friday; sessions left over go first on
+  the next house week's chosen days, and with no days kept each session takes its own weekday as the program writes
+  it. The other way: each next chosen day in order, which the coachless page review found puts two full-body sessions
+  on days in a row. Recommendation: keep, and {Coach} checks it with the bar (the coachless plan's risk 8).
+- **CX13a · words the coachless plan did not give:** "That program isn't on offer for your answers. Read your week
+  again.", "That day isn't on offer any more. Read your week again." and "You already follow a program. You can change
+  your answers on Me." Recommendation: keep.
+- **CX13b · the lines on Your answers.** Built: the coachless plan's words, with "used for your plate" and "and
+  reminders" left out until Food and reminders read an answer ("Used to explain your program", "Used for your week").
+  Your gym's plates reads Me's own line, "Body weight and lifting weights start in this unit. You can switch inside a
+  workout." The other way: the plan's words now. Recommendation: keep; CX17c, whose plate guide reads the goal, adds
+  "and your plate" to the goal's line on Pro, and CX29 adds "and reminders" with the reminders.
+- **CX13b · the bar's drawing.** Built from the coachless plan's 3.3 rule (a pair of plates a session, chalk letters
+  along the shaft, the collars open). {Coach} checks it could exist before it is final (the plan's risk 8).
+- **CX13b · Your answers shows the cards a trainee's profile already holds (Your goal, Your day and food, a height),
+  with Edit, and leaves empty ones out.** The other way: drop those cards for trainees and keep the data for staff
+  alone. Recommendation: keep: nothing kept is hidden from its owner.
+- **CX13b · words the coachless plan did not give:** "What you told TB Gym, and your details", "What you told TB Gym,
+  and what each answer is used for.", "Where you train", the use lines ("Used to pick your program", "Used to pick
+  your program's moves", "Used for your week", "Used to explain your program"), "Not answered yet", "Your program
+  keeps running. {name} is on Programs for after it.", the staff's "Their answers" with "Trained", "Trains", "Days"
+  and "Wants", "Only {first name} changes these.", "The details and answers {name} gave TB Gym. Correct any of them
+  with Edit." and the tile "Asked for a home program" / "Trainees who tapped I want one". Recommendation: keep.
+- **CX13c · the goal's lines.** Built: "For losing fat, food matters as much as training." (the coachless plan's),
+  "Then every muscle twice a week, a little heavier each time." and "Then the same moves, a little heavier each week."
+  (the coachless page review's fix, with no food in it), and none for Feel fitter. For {Coach} and the owner to
+  reword.
+- **CX13c · the first run has no "Not now":** its two ways are the way out, and a phone's Back steps back. The other
+  way: a "Not now" kept on the account. Recommendation: keep.
+- **CX13c · words the coachless plan did not give:**
+  - the tab "Your first week | TB Gym";
+  - "Three questions, then {Coach}'s program for you. Free." and "…then TB Gym's program for you. Free.";
+  - "Can you find another day?" and the days' line for three sessions;
+  - "· by TB Gym's coach" and "TB Gym's coach wrote it for exactly that start." while the card's settings are empty;
+  - the reveal's "Why this one" sentences: one for each experience answer with each levelFit, and a days clause for
+    each daysFit;
+  - "Starts today, {day}" and "Start on Thu 3 Dec instead";
+  - "Start with {starter}, free" and "See it on Programs";
+  - "Thanks. TB Gym has noted it.";
+  - "Your week couldn't be saved. Try again." and "This couldn't load. Try again.";
+  - "Go to Today" and "Answer the questions".
+  Recommendation: keep.
+- **CX13d · /train's lead line.** Built nameless and count-free: "Sign up, answer a few questions, and TB Gym's coach
+  puts a week of training on the days you choose. Free, and it stays free." The shared link likewise reads "A few
+  questions…". The other way: the coachless plan's "answer four questions, and {Coach}, TB Gym's coach, puts…", which
+  needs the name in the build and four questions always. Recommendation: keep until the card and the home program are
+  settled, then write them into the build.
+- **CX14a · one program week a house week.** Built: a house week holds the sessions of one program week, so "Week 1 of
+  Full Body Starter", its count, the collars and the ring fall on the same day; a session left from last week is
+  placed first and nothing of the next week joins it, which leaves a chosen day free that week. The other way: a queue
+  placing the next two sessions every week, faster after a miss, but "Week 1 done." and the collars can then fall on
+  different days. Recommendation: keep.
+- **CX14a · a running program comes first.** While a Pro or Max program covers today, Today and the bar show its week,
+  and the starter waits until it ends. The other way: starting a program stops the starter. Recommendation: keep; CX20
+  (Stop) settles it.
+- **CX14b · {Coach}'s three lines on Today, the coachless plan's drafts:** "Twice a week is enough to start.", "Sore
+  today? That's normal after a first session. It eases in two or three days. Sharp pain, joint pain or swelling isn't
+  soreness: rest it, and see a doctor if it stays." and "Week 2 is the same moves, a little heavier." Built: labelled
+  "— {Coach}, to everyone …" once CX19c's card holds {Coach}'s first name, a place Q2 (a)'s list does not name (the
+  coachless plan's 3.8 voice does), unlabelled until then. {Coach} and the owner read them; the lawyer may adjust the
+  second; {Coach}'s own words replace the drafts in a small commit at the owner's word (CX10b's step 7). The other
+  way: TB Gym's lines, never labelled. Recommendation: keep.
+- **CX14b · the bar, "still here" and the plate's new looks for every trainee of TB Gym's own space, Max included; a
+  coach's client keeps the strip.** The other way: Free and Pro only. Recommendation: keep.
+- **CX14b · a program's session still here.** Built: a rest day reads "{Lower B} is still here. Do it today; the week
+  ends {Sun}." with the name opening Training's "Do it now", and the plate keeps the rest day's look, since the player
+  holds no missed session until "Do it now" starts it and the plate never starts one. The other way: START on the
+  plate opening Training. Recommendation: keep.
+- **CX14b · the Pro card beside the starter.** Built: a Pro trainee following the free starter keeps "Choose a
+  program", outlined on a day the plate reads START and filled on the other days. The other way: no Pro card while the
+  starter runs. Recommendation: keep.
+- **CX14c · the plate's day letters name a day within the next six days; a session further away leaves the quiet
+  plate, so "THU" never points at the wrong week.** The other way: letters for any next session. Recommendation: keep.
+- **CX14d · the finish's tiles become one line in TB Gym's own space ("34 min · 8 sets · 4 moves"), with no volume; a
+  coach's client keeps the tiles.** The other way: the tiles for everyone. Recommendation: keep.
+- **CX14d · a Max trainee is never asked how many days a week they want to train:** their coach plans their week. The
+  other way: every logger in TB Gym's space, Max included. Recommendation: keep.
+- **CX14e · staff read "workouts" where the coachless plan says "sessions", since a logger's are workouts of their
+  own, over the list's seven days and the page's week.** The other way: "sessions this week" everywhere.
+  Recommendation: keep.
+- **CX38a and CX38b · words read before Ramadan.** Built and on, as the owner said on 2 December: "I'm fasting" and
+  its hint, "Fasting this month?", "Ramadan has ended. Still fasting?", "Fasting: train 1 to 2 hours before iftar, or
+  about 3 hours after.", "First week of fasting: keep your sessions lighter than usual.", the two safety lines, "Keep
+  your strength this month", and Food's iftar and suhoor lines. Lebanese readers of both faiths read them (the
+  coachless plan's risk 9), {Coach} the training lines, and a dietitian or the lawyer the food lines. The privacy page
+  may say the switch stays only on the phone (the coachless plan's 3.10), in the lawyer's words. Recommendation:
+  before 1 February 2027.
+- **CX38a and CX38b · Lent and the dinner face.** Lent's fast (from Monday 8 February 2027 for Maronites, Wednesday 10
+  February for the Latin rite and Monday 15 March for the Orthodox) has its own pattern; nothing is built for it, and
+  "I'm fasting" speaks of iftar. The dock's dinner face (CX18) shows food on a fasting rest day from the morning, as
+  CX18 draws it. The other way: a Lent switch; the iron plate while fasting. Recommendation: keep both as built for
+  this year.
+- **CX38a and CX38b · their date.** If phase B is not built by about 18 January 2027, CX38a and CX38b move ahead of
+  its remaining rows: CX38a then leaves out what stands on CX14b's day card, CX14d's ask slot and CX13's goal (CX13a
+  to CX13c), and CX38b waits for Food. Recommendation: look at the runner in mid-January.
+- **CX42c · Progress's new order for a coach's client too.** Built: the person's own Progress in TB Gym's own space
+  only (L100); a coach's client's own Progress and a coach's read keep today's page. The other way: every client's own
+  Progress. Recommendation: decide after the owner's look at phase B, with a coach's view of it.
+- **CX42d · "Hide my weight line" for a coach's client.** Built: TB Gym's own space only (CX42a's L98). The other way:
+  every client's own Progress. Recommendation: offer it to every client; it changes only what the person sees, never a
+  coach's read.
+- **CX43a · the body-data consent's words.** The owner publishes them with the lawyer on the platform admin's Legal
+  documents (kind "Body data consent"); until then entries are kept as today (L103). They should say what is kept
+  (weigh-ins, measurements, photos, a set-up's starting weight), that TB Gym's coach can open them (D6, which the yes
+  must say), and how long they are kept. The coachless plan's suggested "You can delete them at any time" is not true
+  today: weigh-ins and measurements are corrected, never deleted; photos are removed; closing an account keeps
+  weigh-ins under the anonymous record (CLI-027).
+- **CX43a · taking the yes back.** Not built: an acceptance is append-only and has no withdrawal, and what a
+  withdrawal does to the rows kept is the lawyer's. Recommendation: ask the lawyer with the consent's words.
+- **CX43a · what else is body data under Q9:** a height and a sex (CX39a's inputs) and a check-in's typed weight;
+  Food's calorie log has CX17a's own line ("a calorie log and Law 81"). Built: Q9's three (weigh-ins, measurements,
+  photos) and a set-up's starting weight. Recommendation: build CX39a and CX39b open, with Q9's three and a set-up's
+  start gated; add a height, a sex and a check-in's typed weight to the lawyer's list, which the lawyer adjusts
+  afterwards (the owner, 2 December 2026).
+- **CX43b · the yes's own words beside the published sentence:** the title "Body data consent", "Yes, keep them" and
+  "Not now" (the coachless plan's 3.10), and "Nothing is kept until you say yes.", for the lawyer to adjust.
+- **CX17a · who reads a trainee's calorie log.** Built: the trainee alone. No staff route reads it, so D6's sentence
+  (workouts, weigh-ins, measurements and photos) stays true. The other way: TB Gym's coach reads it on Max, to coach
+  from it, and the who-can-see sentence (and perhaps Q9's yes) would then have to name it. Recommendation: keep, and
+  ask again with Max's meal plans (CX41).
+- **CX17a · the food list starts empty.** Built: trainees search the house's own Foods, which the staff add by hand,
+  from a label, or from USDA once its key is set, and type the rest. Nothing is seeded (ADR 0008). The other way: a
+  sourced Lebanese starter list (the research's CC BY laboratory data for 30 dishes and 35 sweets, with USDA's
+  basics), which needs ADR 0008 amended and someone's hours. Recommendation: the staff add the foods trainees name in
+  the first weeks, and the Lebanese list is decided with Q12's dietitian.
+- **CX17a · a calorie log and Law 81.** Built: food is logged with no yes, since Q9's yes names weigh-ins,
+  measurements and photos only. The other way: the yes (CX43a) also names the calorie log and comes before the first
+  item. Recommendation: add to the lawyer's list whether a calorie log reveals health status under art. 91, and keep
+  the log open meanwhile, as the owner's word of 2 December says.
+- **CX39a · steps in Pro's numbers.** Built: the multiplier comes from the kind of work and steps a day (ADR 0008's
+  version 2 table, the owner's decision of 27 Oct), with workouts a week. The trainer partner's spec says steps must
+  never set TDEE, and only he can say whether he means daily step logs or the average (code-partner-specs.md, its
+  first question). The other way: `CoachChosenPal`'s six plain picks as the person's own choice. Recommendation: ask
+  the partner, and keep the table until he answers.
+- **CX39a and CX39b · the numbers for the dietitian and the lawyer.** Built and open on the owner's word of 2 and 3
+  December: Mifflin-St Jeor; version 2's table; floors of 1,200, 1,500 and the resting estimate; 750 kcal a day; 1% a
+  week; a BMI of 18.5; protein of 1.6 to 2.2 g per kg, and none above a BMI of 30; and weekly moves of at most 150
+  kcal, paused under four weigh-ins or with more than three unlogged days in a week. B8c's reviewer and the lawyer's
+  question 3 (Law 623 and a self-serve target) read them after. Recommendation: arrange B8c's review with Q12's
+  dietitian, and give them NUT-017 and NUT-018.
+- **CX39a · protein above a BMI of 30.** Built: no protein number there, only the calories, since plan-final 3.6
+  leaves the adjusted weight to the dietitian and no named source gives one. The other way: a stand-in weight (such as
+  the weight a BMI of 30 gives at the person's height), a number nobody sourced. Recommendation: ask Q12's dietitian
+  for the adjusted weight, added as `SelfServeTarget` 1.1.
+- **CX17b1 · Food in place of Nutrition, Max included.** Every trainee of TB Gym's own space has the Food place and no
+  Nutrition place (default 6; the coachless plan's 3.8), so a Max trainee's meal plan opens from Food's first card.
+  The other way: Max keeps Nutrition beside Food, five places beside the plate, which CX16b1 draws flat.
+  Recommendation: keep; four places fit beside the round plate at 360 px.
+- **CX17b1 · the check on every tier, and numbers off hides the log.** The check comes before the first number on
+  every tier, Free's calories included: plan-final wrote it before the ladder gave Free numbers. "One applies" or
+  "Hide numbers" turns on CX39a's one flag, and Food then hides every number and, with them, the log (kept, never
+  erased), since Free's log is calories. The other way: no check on Free, or a log of names with no numbers.
+  Recommendation: keep, until a dietitian says a names-only log is safe.
+- **CX17b1 · the check's and Get help's words.** The check is the coachless plan's, but it ends "A doctor or dietitian
+  can set yours." on Free, which has no plate guide (and on every tier until CX17c). Get help's lede, "If food or
+  training feels out of control, you don't have to figure it out alone.", is adapted from Embrace's own line, and "If
+  any of these sounds like you, talk to a doctor." joins the plan's four signs. The Lifeline's sentence, "The National
+  Lifeline, 1564, is Lebanon's line for emotional support and suicide prevention: free, confidential, 24/7.", takes
+  the coachless review's source check (R21) in place of plan-final's "general support line", which Embrace's page does
+  not support. Built as listed; the lawyer or a dietitian adjusts them (the owner, 3 December 2026).
+- **CX17b1 · Free's Food names Pro.** Free's Food adds "With Pro: protein, carbs and fat, a daily target worked out
+  for you, and a guide to filling your plate." with Pro's price line (default 5: prices at each Free limit). The other
+  way: the Max door alone. Recommendation: keep.
+- **CX17b1 · Get help's WhatsApp line.** Q2 (a) keeps WhatsApp for joining and paying, so Get help shows Membership's
+  "Questions about your plan? Message TB Gym on WhatsApp at {number}." with the hours and "Please don't send health
+  details on WhatsApp.", where the house sends a contact. From CX30 on, Get help shows every trainee who is not
+  blocked Membership's third sentence instead, "Questions about TB Gym's plans or paying? …", with the plans message,
+  through CX30's shared line (CX30 item 6). The other way: no WhatsApp on Get help, or a line inviting any question.
+  Recommendation: keep.
+- **CX17b2 · Pro's target and the yes.** Pro's target needs a kept weigh-in (Q9 (a), CX43a). Once the owner publishes
+  the body-data consent, a trainee who has not said yes reads "Your target needs your weight, and TB Gym keeps it only
+  after your yes."; until then weigh-ins are kept as today (CX43a L103) and Pro's target works. Free's door names the
+  target from this row on. Built so.
+- **CX17b2 · a coach's meal plan wins on Max.** Where a Max trainee's meal plan covers the day, Food shows the plan's
+  targets alone, with no app target and no "eaten of" line, since manual coach overrides win and such a day is logged
+  on Meals alone, which draws it against them (CX17a: Food takes no new item that day, and its day and week count the
+  meal plan's log). The other way: both side by side. Recommendation: keep.
+- **CX17b2 · the numbers' and the set-up's words.** "Protein · {eaten} g of {target} g", "Calories · {eaten} kcal of
+  {target} kcal", "No protein target at your weight yet: a dietitian sets that one.", "At your weight, your target
+  keeps it steady. A dietitian can set a plan for you.", the week's sentences ("This week your target moved down {n}
+  kcal, from your weigh-ins and what you logged in the two weeks before.", or "moved up"; "This week your target stays
+  the same.", alone or with ": it moves only with a few weigh-ins in two weeks." or ": it moves only when most days
+  are logged."), "Your daily target", "Answer a few questions, and TB Gym works out a starting target.", "Start",
+  "Your goal" with "Lose weight", "Keep my weight" and "Gain weight", "Your pace", "Work out my target", "Change your
+  answers", "Your meal plan's targets", "Your target needs your weight, and TB Gym keeps it only after your yes.",
+  "Prefer not to say", "Use my own number", "Your own number", "Calories a day (kcal)", "Use this number", "Your own
+  number. TB Gym worked out {n} kcal.", "Your own number doesn't move each week." and "Working out your target
+  replaces your own number." are the row's own, and so are the lines of "How this was worked out", which the chat adds
+  to this list as it builds them. The kinds of work are the coach's sheet's in the second person, "Workouts a week" is
+  its label as it stands, and "This is as low as TB Gym goes. A dietitian can set a plan for you." is the plan's.
+  Built as listed; the lawyer or a dietitian adjusts them (the owner, 3 December 2026).
+- **CX17c · the dishes and the palms, for a dietitian's look.** Ten dishes of Hoteit et al. 2021 at the paper's own
+  servings and numbers, with no ingredient list (Moujadara, Foul moudamas, Shawarma dajaj, Kafta wa batata, Riz a
+  dajaj, Sayadiah, Yakhnet Fassoulia, Yakhnet Bamia, Fattoush, Tabboula), four palms of protein a day as a minimum,
+  the coachless plan's plate words and the Cedar Guide's servings. Built as listed; any dish may be swapped for
+  another of the paper's thirty. A dietitian (Q12) reads them; the guide is open meanwhile (the owner, 3 December
+  2026).
+- **CX17c · two words changed from the coachless plan.** "Ten Lebanese dishes" in place of "Ten Lebanese meals", since
+  one serving of one dish is not a meal; "Use your hand to size a meal: it's always with you." in place of "No
+  counting. Use your hand: it's always with you.", since Pro counts. Recommendation: keep.
+- **CX17c · the guide's own lines.** The plate's labels ("Vegetables · half", "Protein · a quarter", "Rice, bread or
+  potato · a quarter", "Oil, nuts or cheese · a little"), "Your palm ticks stay only on this phone. Signing out wipes
+  them.", the dishes' note "Typical numbers for one serving, from dishes made in a Beirut kitchen and analysed in a
+  laboratory. Home cooking varies.", the Cedar guide's two leads ("For a 2,000-calorie day…", and "For an adult's
+  day…" while numbers are off) and Your answers' "Used to explain your program and your plate" on Pro are the row's
+  own. Built as listed; the lawyer or a dietitian adjusts them (the owner, 3 December 2026).
+- **CX18 · Q4 (a)'s "before the first workout" read per house week:** the next session's letters on a rest day before
+  the week's first workout, the dinner face after one, as the coachless plan's "missed week" row draws it (THU on a
+  new week's Monday). The other way: after the first workout ever, the face on every rest day and the letters never
+  again. Recommendation: keep.
+- **CX18 · a logger's days after a workout that week show the dinner face too.** The other way: a starter's and a
+  program's rest days only. Recommendation: keep.
+- **CX18 · one dinner face on every tier, food drawn on it with no proportions, since the plate guide is Pro's (the
+  food ladder, 3 December).** The other way: the guide's half and quarters on Pro and Max. Recommendation: keep.
+- **CX18** · SAHTEIN on the rim as the coachless plan spells it, for Lebanese readers to check.
+- **CX38b · how much to drink.** Left out: the sources differ (the British Dietetic Association, 2 to 3 litres a day
+  for people who exercise; Aspetar, 3 to 4 for athletes), so Food says "Drink water through the evening, between iftar
+  and suhoor." with both linked. Protein at both meals is the coachless review's reading of the two, for the dietitian
+  to confirm. The other way: one figure, named with its source. Recommendation: the dietitian picks.
+- **CX30 · the privacy page and the number.** WhatsApp (Meta) is named on the privacy page as a channel the person
+  chooses (the coachless plan's 3.10 and its safety review S8): the lawyer's words, which no chat writes. The setting
+  takes the company's WhatsApp Business number, never a personal phone, and the hours the owner's team answers; empty
+  shows TB Gym's number nowhere. Recommendation: both before strangers sign up.
+- **CX10b** · setting up the house for real waits for {Coach}'s content (the starter and its home version, a clip or a
+  link for each move, the photo with a written yes, two card lines, a promise and minutes for each program, about
+  thirty standing lines) and for the four questions of 23 November on the partner's sheets (the main demo, the launch
+  set, physiotherapy, a starter library for coaches).
+- **CX10b · Pro's plan needs its tier, which no screen sets before CX27 (T14b item 2).** Built: nothing; step 8 makes
+  the plan once through the API. The other way: move CX27's tier choice into phase B as a small row before CX10b.
+  Recommendation: move it, so setting up the house never needs the API.
+- **CX14e · the Owner's line for a Max trainee.** Built as the row says: a trainee off Max gets the week's workouts on
+  the row and the page, and on Max the row and the Owner's line read as a coach's client's do (T15b). The other way: a
+  Max trainee's line also counts the week's workouts. Recommendation: the owner's call (raised when phase B was
+  registered, 4 December 2026).
 
 ## 4. Where each finding went
 

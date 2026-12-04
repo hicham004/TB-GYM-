@@ -157,7 +157,9 @@ from section 0 of `docs/TRAINEE-FIX-PLAN-2026-11.md` (rows T18 to CX45b2), not f
 change screens this plan owns: the client's dock gains Programs for a trainee and paints its ground (CX09,
 CX16b), My plan reads Membership to TB Gym's own trainees, Max included (CX02b), `/train` is pre-rendered and the homepage
 gains its door to it (CX06a, CX06b), the player and the sign-in steps change their words, and staff screens change too: Clients, a trainee's page and This month (T15), Needs you and the coach's plate (CX02b), Billing and the admin's list (T18), First weeks (CX23b) and every date field (CX45b2). Each row updates
-the §5 paragraphs it changes, as its spec says.
+the §5 paragraphs it changes, as its spec says. Phase B (rows CX10a to CXB.g, opened 2026-12-04) changes Today and
+the plate, the shelf, `/train`, Me, Food, Progress, Training, the player, Get help, and the staff's House page and
+lists, the same way.
 
 ### Follow-ups
 

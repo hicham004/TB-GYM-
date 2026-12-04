@@ -1158,8 +1158,13 @@ Work follows this order; anything outside it needs the user's approval first.
   not billed, the payer and staff told, the plans named Free · Pro · Max, true words, an honest finish,
   nothing lost on the gym floor, `/train` and its door, the sign-up and email steps, staying signed in,
   a Programs place with prices that wait for paying, the first weeks counted, the first set never refused, trainees shown as trainees to staff, a dock that never covers a control, and the player's and profile's small slips. It absorbs T13a, T13b
-  and parts of T14a, T14b and T23. Phases B to H are written into that table when the owner opens each one;
-  phase B waits for the owner's answer to Q2 (a person in the product) and to one more question on what each plan holds of food.
+  and parts of T14a, T14b and T23, and was built by 2026-12-04. Phase B (the owner's go 2026-12-04, after the answers
+  of 2026-12-03 to Q2 and on food) is open as rows CX10a to CXB.g: video links in the library sheet, listing facts
+  and {Coach}'s card, the coach's starter program followed session by session, a health self-check, a rest clock,
+  a four-question first run with Today as the week, Ramadan, Training and Progress for a trainee, a yes before body
+  data is kept, Food (a calorie log on Free; protein, carbs and fat, a daily target and the plate guide on Pro),
+  the dinner face, TB Gym's WhatsApp, and the whole journey walked again. Phases C to H are written into that table
+  when the owner opens each one.
 - Step 5 (later), Whish automation: payments through the Whish wallet. In-app client payments
   only after a Whish agreement and legal review.
 - Suggested follow-up, not scheduled (owner, 2026-10-13): show the client what their coach changed
