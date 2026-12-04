@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import { contrast } from '../src/app/core/theme/color';
 import { finishedProfile, newTraineeProfile } from '../src/testing/intake-fixtures';
-import { housePrograms } from '../src/testing/house-program-fixtures';
+import { housePrograms, starterView } from '../src/testing/house-program-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
 import { STATES, TODAY, trainingWeek } from './client-day-fixtures';
@@ -182,9 +182,13 @@ const TRAINEE_WITH_EVERYTHING = {
   'GET /api/client-plan/me': ON_FREE['GET /api/client-plan/me'],
 };
 
-/** TB Gym's programs as the shelf reads them (the trainee fix plan's CX16b): the dock's Programs place leads there. */
+/**
+ * TB Gym's programs as the shelf reads them (the trainee fix plan's CX16b): the dock's Programs place leads there.
+ * Since CX11b1 the shelf reads the trainee's starter too: none followed.
+ */
 const SHELF = {
   'GET /api/training/me/house-programs': (route: Route) => json(route, 200, housePrograms()),
+  'GET /api/training/me/starter': (route: Route) => json(route, 200, starterView()),
 };
 
 const dock = (page: Page) => page.locator('app-client-tabs nav.client-tabs');
