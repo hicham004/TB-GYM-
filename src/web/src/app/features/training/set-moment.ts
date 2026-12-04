@@ -76,8 +76,8 @@ export function savedRecordKind(recorded: WorkoutSetSaveView): RecordKind | null
 }
 
 /**
- * The pinned pill's sentence on a record (T12b): "New PR: 110 kg × 15", "Heaviest weight yet: 120 kg × 5", "Most reps
- * yet: 15". The set's chip shows which exercise it was; the estimate is never said here.
+ * The sentence a record says (T12b), heard and not drawn since CX45a: "New PR: 110 kg × 15", "Heaviest weight yet:
+ * 120 kg × 5", "Most reps yet: 15". The set's chip shows which exercise it was; the estimate is never said here.
  */
 export function recordToast(
   recorded: WorkoutSetSaveView,

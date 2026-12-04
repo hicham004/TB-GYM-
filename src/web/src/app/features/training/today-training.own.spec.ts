@@ -2278,9 +2278,13 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       await settle(fixture);
       expect(record).toHaveBeenCalledTimes(1);
       sent = (record.mock.calls[0] as unknown[])[2] as RecordSetActualRequest;
+      // Left on the deadlift: Goblet squat must not win back the opening as an exercise holding typed numbers.
+      press(host, 'Next exercise →');
+      await settle(fixture);
 
       const back = await leaveAndReturn(fixture);
-      // The read shows set 2 in as its ✓ sent it: Goblet squat holds nothing typed, so it opens on the deadlift.
+      // The read shows set 2 in as its ✓ sent it: Goblet squat holds nothing typed, so it opens on the deadlift,
+      // the exercise last shown (CX45a).
       expect(shown(back.host)[1]).toBe('Romanian deadlift');
       expect(api.recordMyTrainingSet).toHaveBeenCalledTimes(1);
       expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
@@ -2573,7 +2577,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
       );
       expect(button(host, 'Add an exercise').disabled).toBe(false);
       expect(saidLine(host)).toBe('Workout started.');
-      // Heard, not seen (T5b, V12): no pill over the title of the trainee's player.
+      // Heard, not seen (T5b, V12): nothing drawn over the trainee's player (CX45a).
       expect(query(host, '.save-status span').classList).toContain('tb-visually-hidden');
       expect(host.querySelector('.save-status .save-status-text')).toBeNull();
       // Focus moves to the one next step rather than falling to the page.
@@ -3699,8 +3703,10 @@ describe('TodayTraining, a workout of one’s own when TB Gym doesn’t answer (
     press(host, 'Add set');
     await pass(fixture, SAVING_SHOWN_AFTER_MS);
     expect(saidLine(host)).toBe('Saving…');
-    // It holds on the pill until the write ends: the pill's fade is for one-off sentences.
-    expect(query(host, '.save-status .save-status-text').classList).toContain('save-status-held');
+    // Still drawn, on a line of its own in the flow under the header, until the write ends (CX45a): nothing pinned.
+    expect(textOf(query(host, '.save-status .save-status-text'))).toBe('Saving…');
+    expect(query(host, '.save-status').classList).toContain('save-status-live');
+    expect(query(host, '.save-status').classList).not.toContain('save-status-pinned');
     await pass(fixture, PLAYER_WAIT_MS - SAVING_SHOWN_AFTER_MS);
     vi.useRealTimers();
     await settle(fixture);
@@ -4020,5 +4026,269 @@ describe('TodayTraining, a workout of one’s own when TB Gym doesn’t answer (
     await settle(fixture);
     expect(getSelfProfile).toHaveBeenCalledTimes(2);
     expect(textOf(query(host, 'app-empty-state h2'))).toBe('No workout in progress');
+  });
+});
+
+describe('TodayTraining, a workout of one’s own: the place kept and Enter (trainee fix plan CX45a)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** The router leaves the player for another page of TB Gym and comes back: a new page, the same app. */
+  async function leaveAndReturn(fixture: Awaited<ReturnType<typeof render>>['fixture']) {
+    expect(await fixture.componentInstance.canLeave()).toBe(true);
+    fixture.destroy();
+    const again = TestBed.createComponent(TodayTraining);
+    await settle(again);
+    return { fixture: again, host: again.nativeElement as HTMLElement };
+  }
+
+  /** Enter pressed in a box, as a keyboard sends it. */
+  function enter(box: HTMLElement): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    box.dispatchEvent(event);
+    return event;
+  }
+
+  /** Plank, third in the workout, with one empty set. */
+  const plank = () =>
+    ownExerciseView({
+      performanceId: 'own-exercise-3',
+      exerciseId: 'pool-plank',
+      exerciseName: 'Plank',
+      position: 3,
+      sets: [ownSetView({ performanceId: 'own-set-3' })],
+    });
+  const deadliftToLog = () => deadlift([ownSetView({ performanceId: 'own-set-2' })]);
+
+  describe('where it comes back while the app is open', () => {
+    it('comes back on the first exercise when its only set is logged, where it was left (rima-beginner 22)', async () => {
+      const read = vi
+        .fn()
+        .mockReturnValueOnce(of(ownDay(gobletWorkout({ exercises: [goblet(), deadliftToLog()] }))))
+        .mockReturnValue(
+          of(ownDay(gobletWorkout({ exercises: [goblet([loggedOwnSetView()]), deadliftToLog()] }))),
+        );
+      const { fixture, host, api } = await render({ api: { getMyTrainingToday: read } });
+      expect(shown(host)).toEqual(['EXERCISE 1 OF 2', 'Goblet squat']);
+      press(setCards(host)[0], 'Log set');
+      await settle(fixture);
+      expect(api.recordMyTrainingSet).toHaveBeenCalledTimes(1);
+
+      // To Today and back by CONTINUE: T5a alone would open the deadlift, where work is left.
+      const back = await leaveAndReturn(fixture);
+      expect(shown(back.host)).toEqual(['EXERCISE 1 OF 2', 'Goblet squat']);
+    });
+
+    it('falls through to T5a’s rule when the exercise last shown is no longer in the workout', async () => {
+      const read = vi
+        .fn()
+        .mockReturnValueOnce(
+          of(
+            ownDay(
+              gobletWorkout({
+                exercises: [goblet([loggedOwnSetView()]), deadliftToLog(), plank()],
+              }),
+            ),
+          ),
+        )
+        .mockReturnValue(
+          of(ownDay(gobletWorkout({ exercises: [goblet([loggedOwnSetView()]), deadliftToLog()] }))),
+        );
+      const { fixture, host } = await render({ api: { getMyTrainingToday: read } });
+      expect(shown(host)[1]).toBe('Romanian deadlift');
+      press(host, 'Next exercise →');
+      await settle(fixture);
+      expect(shown(host)[1]).toBe('Plank');
+
+      // Plank removed on another phone: the first with work left.
+      const back = await leaveAndReturn(fixture);
+      expect(shown(back.host)).toEqual(['EXERCISE 2 OF 2', 'Romanian deadlift']);
+    });
+
+    it('opens on the exercise holding kept numbers before the one last shown', async () => {
+      const { fixture, host } = await render({
+        today: ownDay(gobletWorkout({ exercises: [goblet(), deadliftToLog()] })),
+      });
+      fill(setCards(host)[0], 'Actual repetitions', '9');
+      await settle(fixture);
+      press(host, 'Next exercise →');
+      await settle(fixture);
+      expect(shown(host)[1]).toBe('Romanian deadlift');
+
+      const back = await leaveAndReturn(fixture);
+      expect(shown(back.host)[1]).toBe('Goblet squat');
+      expect(field(setCards(back.host)[0], 'Actual repetitions').value).toBe('9');
+    });
+
+    it('opens on the row the address names before the one last shown', async () => {
+      const navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+      try {
+        const { fixture, host } = await render({
+          today: ownDay(gobletWorkout({ exercises: [goblet(), deadliftToLog()] })),
+          route: { sessionId: 'own-1', exercise: 'own-exercise-2' },
+        });
+        expect(shown(host)[1]).toBe('Romanian deadlift');
+        press(host, 'Previous exercise');
+        await settle(fixture);
+        expect(shown(host)[1]).toBe('Goblet squat');
+
+        // The exercise page's "Add to your workout" names the deadlift again.
+        const back = await leaveAndReturn(fixture);
+        expect(shown(back.host)[1]).toBe('Romanian deadlift');
+      } finally {
+        navigate.mockRestore();
+      }
+    });
+
+    it('opens on its own exercise last shown when chosen again from Choose workout', async () => {
+      const program: ClientWorkoutView = {
+        sessionId: 'session-1',
+        mesocycleId: 'mesocycle-1',
+        workoutExecutionId: 'execution-1',
+        name: 'Lower A',
+        coachNotes: null,
+        status: 'InProgress',
+        exercises: [],
+        notes: [],
+        executionVersion: 3,
+      };
+      const { fixture, host } = await render({
+        today: ownDay(gobletWorkout({ exercises: [goblet(), deadliftToLog()] }), [program]),
+        upcoming: { hasAssignedProgram: true, hasVisibleSessions: true },
+      });
+      expect(shown(host)[1]).toBe('Goblet squat');
+      press(host, 'Next exercise →');
+      await settle(fixture);
+
+      button(host, 'Choose workout').click();
+      await settle(fixture);
+      menuChoices(button(host, 'Choose workout'))[1].click();
+      await settle(fixture);
+      expect(textOf(query(host, '.player-top h1'))).toBe('Lower A');
+      button(host, 'Choose workout').click();
+      await settle(fixture);
+      menuChoices(button(host, 'Choose workout'))[0].click();
+      await settle(fixture);
+
+      expect(shown(host)).toEqual(['EXERCISE 2 OF 2', 'Romanian deadlift']);
+    });
+
+    it('opens as T5a’s rule says after a reload, which ends the memory', async () => {
+      const today = ownDay(gobletWorkout({ exercises: [goblet(), deadliftToLog()] }));
+      const first = await render({ today });
+      press(first.host, 'Next exercise →');
+      await settle(first.fixture);
+      expect(TestBed.inject(WorkoutMemory).lastShown('own-1')).toBe('own-exercise-2');
+
+      TestBed.resetTestingModule();
+      const { host } = await render({ today });
+      expect(shown(host)[1]).toBe('Goblet squat');
+    });
+
+    it('forgets the place with a finish here', async () => {
+      const { fixture, host } = await render({
+        today: ownDay(
+          gobletWorkout({ exercises: [goblet([loggedOwnSetView()]), deadliftToLog()] }),
+        ),
+      });
+      expect(TestBed.inject(WorkoutMemory).lastShown('own-1')).toBe('own-exercise-2');
+      press(host, 'Finish workout');
+      await settle(fixture);
+      press(dialog()!, 'Confirm finish');
+      await settle(fixture);
+      expect(TestBed.inject(WorkoutMemory).lastShown('own-1')).toBeNull();
+    });
+  });
+
+  describe('Enter in a set’s box', () => {
+    it('says “Type your reps first.” with nothing typed, and sends nothing', async () => {
+      const { fixture, host, api } = await render({
+        today: ownDay(gobletWorkout({ exercises: [ownExerciseView({ sets: [ownSetView()] })] })),
+      });
+      const reps = field(setCards(host)[0], 'Actual repetitions');
+      reps.focus();
+      expect(enter(reps).defaultPrevented).toBe(true);
+      await settle(fixture);
+
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+      expect(errorLine(host)).toBe('Type your reps first.');
+      expect(document.activeElement).toBe(query(host, '#training-error-summary'));
+      expect(field(setCards(host)[0], 'Actual repetitions').getAttribute('aria-invalid')).toBe(
+        'true',
+      );
+    });
+
+    it('asks “Is that right?” for 800 kg after last time’s 80 kg, and Fix it goes back to the weight', async () => {
+      const LAST_80: PreviousExercisePerformanceView = {
+        date: '2026-11-10',
+        bestLoad: 80,
+        unit: 'Kilogram',
+        repetitions: 5,
+        rpe: null,
+        sets: [{ position: 1, repetitions: 5, load: 80, loadUnit: 'Kilogram', rpe: null }],
+      };
+      const { fixture, host, api } = await render({
+        today: ownDay(
+          gobletWorkout({ exercises: [ownExerciseView({ previousPerformance: LAST_80 })] }),
+        ),
+      });
+      fill(setCards(host)[0], 'Actual weight', '800');
+      await settle(fixture);
+      const weight = field(setCards(host)[0], 'Actual weight');
+      weight.focus();
+      enter(weight);
+      await settle(fixture);
+
+      const question = dialog()!;
+      expect(textOf(query(question, 'h2'))).toBe('Is that right?');
+      expect(textOf(question)).toContain('800 kg is far above your last 80 kg.');
+      // The kit's dialog starts on its heading: a held Enter presses none of its buttons.
+      expect(document.activeElement?.tagName).not.toBe('BUTTON');
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+      press(question, 'Fix it');
+      await settle(fixture);
+      expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(field(setCards(host)[0], 'Actual weight'));
+    });
+
+    it('asks “kg or lb?” first and “Is that right?” next, then logs in the unit picked', async () => {
+      const best80: PreviousExercisePerformanceView = {
+        date: '2026-11-10',
+        bestLoad: 80,
+        unit: 'Kilogram',
+        repetitions: 5,
+        rpe: null,
+        sets: [],
+      };
+      const recordMyTrainingSet = vi.fn(() => of(saved({ actualRepetitions: 5, actualLoad: 800 })));
+      const { fixture, host } = await render({
+        today: ownDay(
+          gobletWorkout({ exercises: [ownExerciseView({ previousPerformance: best80 })] }),
+        ),
+        api: { recordMyTrainingSet },
+      });
+      fill(setCards(host)[0], 'Actual weight', '800');
+      fill(setCards(host)[0], 'Actual repetitions', '5');
+      await settle(fixture);
+      const reps = field(setCards(host)[0], 'Actual repetitions');
+      reps.focus();
+      enter(reps);
+      await settle(fixture);
+
+      expect(textOf(query(dialog()!, 'h2'))).toBe('kg or lb?');
+      press(dialog()!, '20 kg');
+      await settle(fixture);
+      expect(textOf(query(dialog()!, 'h2'))).toBe('Is that right?');
+      press(dialog()!, 'Log it');
+      await settle(fixture);
+
+      expect(recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+        'own-1',
+        'own-set-1',
+        expect.objectContaining({ repetitions: 5, load: 800, loadUnit: 'Kilogram' }),
+      );
+    });
   });
 });

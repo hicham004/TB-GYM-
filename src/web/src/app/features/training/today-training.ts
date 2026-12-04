@@ -265,6 +265,7 @@ const NOT_READ: DayRead = { read: false, failed: false };
     './today-training-moments.scss',
     './today-training-note.scss',
     './today-training-own.scss',
+    './today-training-short.scss',
   ],
   // The player is always drawn on the night colour, so the kit pieces inside it read the dark tokens.
   host: { 'data-mode': 'dark', '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -436,23 +437,15 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
-  /** The sentence is for screen readers alone: "Workout started." covered the title as a pill (V12). */
+  /** The sentence is for screen readers alone: a confirmation the screen already shows (V12, CX45a). */
   private readonly noticeQuiet = signal(false);
-  /** Counts every sentence said, so the pinned pill is drawn anew even for the same words (W3). */
+  /** Counts every sentence said, so each is a new span and the same words are heard twice (W3). */
   private readonly noticeVersion = signal(0);
   protected readonly noticeLines = computed(() => {
     const text = this.notice();
     return text === null
       ? []
-      : [
-          {
-            version: this.noticeVersion(),
-            text,
-            quiet: this.noticeQuiet(),
-            // "Saving…" holds on the pill until the write ends; the fade is for one-off sentences (CX05a).
-            held: text === this.savingWords,
-          },
-        ];
+      : [{ version: this.noticeVersion(), text, quiet: this.noticeQuiet() }];
   });
   protected readonly upcoming = signal<UpcomingTraining | null>(null);
   protected readonly setErrors = signal<Readonly<Record<string, string>>>({});
@@ -712,6 +705,17 @@ export class TodayTraining implements HoldsUnsavedWork {
       if (workout === null || this.isOwn(workout)) return;
       this.rests.showing(workout.sessionId, exercise?.performanceId ?? null);
     });
+    // The exercise shown in a running workout, of one's own or a program's, is kept while the app is open, so the
+    // player comes back to it (CX45a). Only once the workout's opening exercise has been picked: a read's first frame
+    // never writes another exercise over the place kept.
+    effect(() => {
+      const workout = this.activeWorkout();
+      const exercise = this.activeExercise()?.performanceId;
+      const id = workout?.workoutExecutionId;
+      if (!workout || !id || !exercise || workout.status !== 'InProgress') return;
+      if (workout.sessionId !== this.landedSessionId) return;
+      this.memory.show(id, exercise, this.isOwn(workout));
+    });
     // A sign-out or a space switch would drop what is typed, so it asks; the router's leave keeps it (CX05b2).
     const unregister = inject(UnsavedWork).register({ canLeave: () => this.confirmLosingWork() });
     // A leave the guard let go that is then cancelled, or fails (a page that couldn't be fetched offline), keeps the
@@ -917,7 +921,7 @@ export class TodayTraining implements HoldsUnsavedWork {
       $localize`The set couldn’t be added. Try again.`,
       (now) => (setsOf(now, performanceId) ?? 0) > sets,
     );
-    if (done) this.say($localize`Set added.`);
+    if (done) this.say($localize`Set added.`, true);
   }
 
   /** Only the last set goes, so the sets stay numbered as last time's (TRN-033); a logged one is asked about. */
@@ -950,7 +954,7 @@ export class TodayTraining implements HoldsUnsavedWork {
         (now) => !holdsSet(now, setId),
       );
       if (!after) return;
-      this.say($localize`Set removed.`);
+      this.say($localize`Set removed.`, true);
       // With no set left its Remove button is gone: focus stays in the row, on Add set.
       if (!after.exercises.find((item) => item.performanceId === performanceId)?.sets.length) {
         this.focusSoon('[data-add-set]');
@@ -1001,7 +1005,7 @@ export class TodayTraining implements HoldsUnsavedWork {
       );
       if (!after) return;
       this.activeExerciseIndex.set(Math.max(0, Math.min(index, after.exercises.length - 1)));
-      this.say($localize`${name}:exercise: removed.`);
+      this.say($localize`${name}:exercise: removed.`, true);
       // Its button went with it: focus moves to Add an exercise, always there while the workout runs.
       this.focusSoon('[data-add-exercise]');
     } finally {
@@ -1093,7 +1097,7 @@ export class TodayTraining implements HoldsUnsavedWork {
   /** What a change did: in the picker while it is open over the page, else on the page's own line. */
   private tell(text: string): void {
     if (this.pickerRef) this.pickerAnnouncement.set({ text, version: ++this.announcements });
-    else this.say(text);
+    else this.say(text, true);
   }
 
   /**
@@ -1310,7 +1314,7 @@ export class TodayTraining implements HoldsUnsavedWork {
             if (behind.failed) throw behind.failure;
             // It had landed: shown logged by that read, said as saved, and sent no more.
             if (behind.landed?.has(setId)) {
-              this.say($localize`Set saved.`);
+              this.say($localize`Set saved.`, true);
               return 'saved';
             }
             // The token and the set share the tap's limit; a resend after a conflict has eight seconds of its own.
@@ -1381,7 +1385,10 @@ export class TodayTraining implements HoldsUnsavedWork {
               else next.delete(setId);
               return next;
             });
-            this.say(record ? recordToast(recorded, record, this.locale) : $localize`Set saved.`);
+            this.say(
+              record ? recordToast(recorded, record, this.locale) : $localize`Set saved.`,
+              true,
+            );
             buzzSet(record !== null, navigator);
             this.editingSetIds.update((ids) => new Set([...ids].filter((id) => id !== setId)));
             if (moment) {
@@ -1643,6 +1650,44 @@ export class TodayTraining implements HoldsUnsavedWork {
         this.restoreSetFocus(set.performanceId, 'tick', trigger, restoreFocus);
       }
     });
+  }
+
+  /**
+   * Enter in a box of the set does what ✓ does (CX45a): the same `logSet`, its checks in the same order, with the box
+   * as its trigger. Angular's `keydown.enter` matches a bare Enter alone; a held key's repeats and an input method
+   * still composing do nothing. Where ✓ is disabled nothing is sent, and nothing reaches `logSet`: a second call on the
+   * set's lane would cut off the first one's rest and focus.
+   */
+  protected logSetByEnter(
+    workout: ClientWorkoutView,
+    exercise: ClientExerciseView,
+    set: ClientSetView,
+    event: Event,
+  ): void {
+    const key = event as KeyboardEvent;
+    if (key.isComposing || key.keyCode === 229) return;
+    key.preventDefault();
+    const id = set.performanceId;
+    if (
+      key.repeat ||
+      !id ||
+      !workout.workoutExecutionId ||
+      workout.status === 'Completed' ||
+      !this.day()?.isAllowed ||
+      this.busy() ||
+      this.savingSetIds().has(id)
+    ) {
+      return;
+    }
+    void this.logSet(workout, exercise, set, event);
+  }
+
+  /**
+   * Edit set takes focus once Enter has logged its set; the same key still held would press it on its next repeat
+   * and open the set again (CX45a review). A held Enter's repeats do nothing there; a fresh press still edits.
+   */
+  protected ignoreHeldEnter(event: Event): void {
+    if ((event as KeyboardEvent).repeat) event.preventDefault();
   }
 
   /** "800 kg", in the page's locale, for the question about a far-off load. */
@@ -2326,8 +2371,9 @@ export class TodayTraining implements HoldsUnsavedWork {
       }
       const note = this.workoutNotes[workout.sessionId] ?? '';
       const ids = Object.keys(held);
+      // Nothing typed: nothing waits, but the exercise last shown stays kept (CX45a).
       if (ids.length === 0 && !note.trim()) {
-        this.memory.forget(workoutId);
+        this.memory.keep(workoutId, null);
         continue;
       }
       // A ✓ or a note still out, or out of time, may land after the page goes: the read that takes them back
@@ -2372,6 +2418,18 @@ export class TodayTraining implements HoldsUnsavedWork {
     }
   }
 
+  /**
+   * The exercise last shown goes with a workout a read shows ended (CX45a): finished, or one of one's own today's
+   * read no longer carries. A program's workout the read does not show keeps its place, as its typed numbers do.
+   */
+  private forgetEndedPlaces(day: ClientTrainingDayResult, ownRunning: string | null): void {
+    for (const { workoutExecutionId: workoutId, own } of this.memory.shownWorkouts()) {
+      const workout = day.workouts.find((item) => item.workoutExecutionId === workoutId);
+      const ended = workout ? workout.status !== 'InProgress' : own && workoutId !== ownRunning;
+      if (ended) this.memory.forget(workoutId);
+    }
+  }
+
   private restoreKept(workout: ClientWorkoutView, kept: KeptWorkout): void {
     const present = new Set(
       workout.exercises.flatMap((exercise) => exercise.sets.map((set) => set.performanceId)),
@@ -2392,11 +2450,18 @@ export class TodayTraining implements HoldsUnsavedWork {
     }
   }
 
-  /** Where a workout opens (T5a), after the exercise the address names, on the first holding typed numbers (CX05b2). */
+  /**
+   * Where a workout opens (T5a): after the exercise the address names, on the first holding typed numbers (CX05b2),
+   * else on the exercise last shown while the app is open (CX45a).
+   */
   private landingIndex(workout: ClientWorkoutView, named: string | null = null): number {
     const drafts = this.setDrafts();
-    return landingExerciseIndex(workout, named, (set) =>
-      Boolean(set.performanceId && drafts[set.performanceId]?.dirty),
+    const id = workout.workoutExecutionId;
+    return landingExerciseIndex(
+      workout,
+      named,
+      (set) => Boolean(set.performanceId && drafts[set.performanceId]?.dirty),
+      id ? this.memory.lastShown(id) : null,
     );
   }
 
@@ -2599,7 +2664,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           );
           // A swap whose wait ran out had landed: the read shows the lift swapped, and nothing is sent again.
           if (reread && shown?.actualExerciseId === exerciseId) {
-            this.say($localize`Swapped to ${name}.`);
+            this.say($localize`Swapped to ${name}.`, true);
             return;
           }
           try {
@@ -2632,7 +2697,7 @@ export class TodayTraining implements HoldsUnsavedWork {
           }
           await owner.wait(this.load(false));
           if (this.ownsContext(writeGeneration)) {
-            this.say($localize`Swapped to ${name}.`);
+            this.say($localize`Swapped to ${name}.`, true);
           }
         }),
       );
@@ -2677,7 +2742,7 @@ export class TodayTraining implements HoldsUnsavedWork {
                 : $localize`Note saved.`;
             if (!landed) await owner.wait(this.load(false));
             if (this.ownsContext(generation)) {
-              this.say(said);
+              this.say(said, true);
             }
           },
           () => playerTimeoutWords.note(this.notesReachCoach(workout)),
@@ -3127,7 +3192,10 @@ export class TodayTraining implements HoldsUnsavedWork {
           if (!this.ownsLoad(generation, request)) return NOT_READ;
           this.upcoming.set(upcoming);
           this.day.set(combined);
-          if (allowed) this.takeKeptWork(combined, own?.workoutExecutionId ?? null);
+          if (allowed) {
+            this.takeKeptWork(combined, own?.workoutExecutionId ?? null);
+            this.forgetEndedPlaces(combined, own?.workoutExecutionId ?? null);
+          }
           this.setDrafts.update((drafts) =>
             reconcileWorkoutSetDrafts(combined, drafts, this.chosenUnits),
           );
@@ -3432,7 +3500,7 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.say(null);
   }
 
-  /** The status line's sentence; each one is counted so the pinned pill starts afresh (W3). */
+  /** The status line's sentence; each one is counted, so it is a new span, heard again for the same words (W3). */
   private say(text: string | null, quiet = false): void {
     this.notice.set(text);
     this.noticeQuiet.set(quiet);

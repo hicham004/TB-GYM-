@@ -58,65 +58,15 @@
   font-size: 0.72rem;
   letter-spacing: 0.05em;
 }
-// While a workout is open the status line is a pill pinned at the top of the screen, over the
-// header's band and out of the flow, so "Set saved." or a record's sentence never shifts the sets
-// and never covers the segment that fills or the row that springs. The sentence stays in the live
-// region for screen readers; the pill fades after a few seconds, and a new sentence is a new span,
-// so the fade starts again. Taps pass through it; the media overlay (z 20) stays above it.
-.save-status-pinned {
-  position: fixed;
-  inset-block-start: calc(env(safe-area-inset-top, 0px) + 0.95rem);
-  inset-inline-start: 50%;
-  z-index: 18;
-  max-inline-size: min(92vw, 30rem);
+// While a workout is open the status line sits in the flow under the header and is never drawn over the page
+// (CX45a): empty, or holding a sentence heard alone, it takes no height; a sentence still drawn there (CX05a's
+// "Saving…" for a change) takes a line of its own and covers nothing. The finish screen's line keeps its margins.
+.save-status-live {
   margin: 0;
-  transform: translateX(-50%);
-  pointer-events: none;
-  text-align: center;
 }
-.save-status-pinned .save-status-text {
-  display: inline-block;
-  padding: 0.45rem 0.9rem;
-  border-radius: 1rem;
-  background: var(--tb-accent, #d9ed94);
-  color: var(--tb-on-accent, #11201b);
-  font-size: 0.9rem;
-  font-weight: 650;
-  box-shadow: 0 12px 30px -12px #000000aa;
-  animation: set-notice 4.5s var(--tb-ease, ease-out) forwards;
-}
-@keyframes set-notice {
-  0% {
-    opacity: 0;
-  }
-  8%,
-  88% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  :host-context(html:not([data-tb-motion='off'])) .save-status-pinned .save-status-text {
-    animation-name: set-notice-rise;
-  }
-  @keyframes set-notice-rise {
-    0% {
-      opacity: 0;
-      transform: translateY(-6px);
-    }
-    8%,
-    88% {
-      opacity: 1;
-      transform: none;
-    }
-    100% {
-      opacity: 0;
-      visibility: hidden;
-    }
-  }
+.save-status-live .save-status-text {
+  display: block;
+  margin-block: 0.5rem;
 }
 
 // The barbell (W11): the target weight in the set's target line is a tap that opens its plates, drawn

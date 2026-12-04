@@ -120,10 +120,16 @@ describe('WorkoutMemory (trainee fix plan CX05b2)', () => {
       it(`on ${what}`, () => {
         memory.keep('execution-1', typed());
         memory.keep('own-1', typed('own-1', { own: true }));
+        memory.show('execution-1', 'exercise-performance-2', false);
+        memory.show('own-1', 'own-exercise-2', true);
 
         leave();
         expect(memory.kept()).toEqual([]);
         expect(memory.take('execution-1')).toBeNull();
+        // The exercise last shown goes with the rest (CX45a).
+        expect(memory.shownWorkouts()).toEqual([]);
+        expect(memory.lastShown('execution-1')).toBeNull();
+        expect(memory.lastShown('own-1')).toBeNull();
       });
     }
 
@@ -147,11 +153,54 @@ describe('WorkoutMemory (trainee fix plan CX05b2)', () => {
     });
   });
 
+  describe('the exercise last shown (CX45a)', () => {
+    it("keeps the newest by workout, for a program's workout and for one of one's own", () => {
+      memory.show('execution-1', 'exercise-performance-1', false);
+      memory.show('execution-1', 'exercise-performance-2', false);
+      memory.show('own-1', 'own-exercise-3', true);
+
+      expect(memory.lastShown('execution-1')).toBe('exercise-performance-2');
+      expect(memory.lastShown('own-1')).toBe('own-exercise-3');
+      expect(memory.lastShown('execution-9')).toBeNull();
+      expect(memory.shownWorkouts()).toEqual([
+        { workoutExecutionId: 'execution-1', own: false },
+        { workoutExecutionId: 'own-1', own: true },
+      ]);
+    });
+
+    it('stays when typed work is taken or nothing is typed, and goes with a finish or a discard', () => {
+      memory.keep('execution-1', typed());
+      memory.show('execution-1', 'exercise-performance-2', false);
+      memory.show('execution-2', 'exercise-performance-5', false);
+
+      memory.take('execution-1');
+      memory.keep('execution-1', null);
+      expect(memory.lastShown('execution-1')).toBe('exercise-performance-2');
+
+      memory.keep('execution-1', typed());
+      memory.forget('execution-1');
+      expect(memory.lastShown('execution-1')).toBeNull();
+      expect(memory.kept()).toEqual([]);
+      // Only that workout: the other's place stays.
+      expect(memory.lastShown('execution-2')).toBe('exercise-performance-5');
+    });
+
+    it('keeps nothing with no space chosen', () => {
+      tenant.set(null);
+      TestBed.tick();
+      memory.show('execution-1', 'exercise-performance-2', false);
+      expect(memory.lastShown('execution-1')).toBeNull();
+      expect(memory.shownWorkouts()).toEqual([]);
+    });
+  });
+
   it('writes nothing to the phone: a reload ends what is kept', () => {
     const stored = vi.spyOn(Storage.prototype, 'setItem');
     memory.keep('execution-1', typed());
     memory.take('execution-1');
     memory.keep('execution-1', typed());
+    memory.show('execution-1', 'exercise-performance-2', false);
+    memory.lastShown('execution-1');
     memory.forget('execution-1');
 
     expect(stored).not.toHaveBeenCalled();

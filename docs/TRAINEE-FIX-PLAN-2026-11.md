@@ -4343,6 +4343,13 @@ each is the owner's to overturn.
 - **Samsung Internet and real phones** (the coachless plan's default 15 and its risk 7). The chats check in Chromium
   alone, by keyboard and at 200% text. Samsung Internet, iPhone Safari and a small Android phone are the owner's look
   at the end of the phase, and T24's pass.
+- **The workout picker on a phone on its side** (CX45a; gym-floor's step 15). Nothing is cut: the list scrolls under
+  a search kept in reach. Its room goes to the kit's sheet frame, its title bar and the footer holding Done
+  (`ui/modal-surface.ts`), which every sheet shares, coaches' too: a shorter frame on a short screen is a question for
+  the UI plan's kit, not a player slip.
+- **"Email me the link" below a 640 px phone's fold** (CX45a; gym-floor's step 15 read it as "Create account"). Not a
+  fault: the sign-up form holds four fields, the date's help and the button, the keyboard covers half the screen from
+  the first tap, and nothing is cut or covered. It is a long form that scrolls.
 
 ### Waiting for the owner
 
@@ -5285,6 +5292,20 @@ Rows add their lines here: the row, the question, what was built, the other way,
   number is filled. The other way: keep the line, or say only "Every place on Max is taken right now." Recommendation:
   keep it as built; Max is listed only once its number of places is set, so a full Max before the Whish account
   exists is rare.
+- **CX45a · confirmations heard, not drawn.** The row's own words. Built: "Set saved.", a record's sentence, a set
+  or an exercise added or removed, a swap and a note are said to screen readers alone; the set's tick, its segment,
+  a record's chip, its burst and the buzz show them, and nothing is drawn over the header or the sets. The other way:
+  keep a record's sentence on screen, in a line always kept free under the header, which makes every phone's player a
+  line taller, against the row's two columns on a phone on its side. Recommendation: keep.
+- **CX45a · a phone's Done key logs the set.** Built: the five boxes say `enterkeyhint="done"`, and where that key
+  sends Enter (Android's keyboards) it logs the set as Enter and ✓ do; an iPhone's number pads have no such key. The
+  other way: the weight box's key reads Next and moves to the reps box, and only Enter in the reps box or More
+  options' boxes logs: one key more on a laptop, and no set logged by a Done tapped only to put the keyboard away.
+  Recommendation: keep.
+- **CX45a · a program's workout also comes back on the exercise last shown.** Built: every running workout, a coach's
+  client's too, opens where it was left while the app is open, after the exercise the address names and the one
+  holding typed numbers. The other way: workouts of one's own only, as T5a's rule, so a program's opens on its first
+  exercise again. Recommendation: keep.
 
 ## 4. Where each finding went
 

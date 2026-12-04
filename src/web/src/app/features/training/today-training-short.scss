@@ -1,0 +1,64 @@
+// The player on a phone on its side (the trainee fix plan's CX45a). The exercise's two groups, what it is and its
+// work, have elements of their own that lay out as nothing (`display: contents`), so a phone held upright, a laptop
+// and 200% text read exactly as before.
+.exercise-about,
+.exercise-work {
+  display: contents;
+}
+
+// A screen 32rem tall or less, the dock's line (shell/client-tabs.scss): the space above the exercise tightens.
+// A media query's rem is the browser's own 16 px, so 200% text keeps this rule on a short screen.
+@media (max-height: 32rem) {
+  .player {
+    padding-block-start: 0.5rem;
+  }
+  .segments {
+    margin-block: 0.5rem;
+  }
+  .unit-choice {
+    margin-block: 0.25rem;
+  }
+  .player-body {
+    margin-block-start: 0.5rem;
+    container: player-body / inline-size;
+  }
+  .exercise-heading {
+    gap: 0.75rem;
+    margin-block: 0.5rem;
+  }
+  .exercise-thumb {
+    inline-size: 3rem;
+    block-size: 3rem;
+    border-radius: 0.75rem;
+    font-size: 1.5rem;
+  }
+  .exercise-heading h2 {
+    font-size: clamp(1.15rem, 3vw, 1.5rem);
+  }
+
+  // Two columns where the body is at least 36rem wide in the page's own text size (a container query's rem is the
+  // page's), so 200% text keeps one column. They start on one line and follow the page's direction. The work's
+  // column is then the set rows' container, so the sets read their own column's width.
+  @container player-body not (inline-size < 36rem) {
+    .workout-exercise {
+      display: grid;
+      grid-template-columns: 16rem minmax(0, 1fr);
+      column-gap: 1.25rem;
+      align-items: start;
+    }
+    .exercise-about,
+    .exercise-work {
+      display: block;
+      min-inline-size: 0;
+    }
+    .exercise-work {
+      container: set-rows / inline-size;
+    }
+    .exercise-heading {
+      margin-block-start: 0;
+    }
+    .exercise-work > .own-no-sets {
+      margin-block-start: 0;
+    }
+  }
+}

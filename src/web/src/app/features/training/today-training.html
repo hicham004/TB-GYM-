@@ -53,21 +53,18 @@
   >
     {{ error() ?? '' }}
   </p>
-  <!-- Pinned as a pill while a workout is open, so a sentence never shifts the sets (W3). -->
+  <!-- In the flow under the header while a workout is open, never drawn over the page (CX45a): it stays in
+       the page while empty, so its live region still speaks, and takes no height while nothing on it is drawn. -->
   <p
     class="save-status"
     [class.save-status-empty]="!notice()"
-    [class.save-status-pinned]="!finishSummary()"
+    [class.save-status-live]="!finishSummary()"
     role="status"
     aria-live="polite"
   >
     @for (line of noticeLines(); track line.version) {
-      <!-- Some sentences are heard, not seen: a pill over the title helps nobody (V12). -->
-      <span
-        [class]="line.quiet ? 'tb-visually-hidden' : 'save-status-text'"
-        [class.save-status-held]="line.held && !line.quiet"
-        >{{ line.text }}</span
-      >
+      <!-- A confirmation is heard, not drawn: the set, the record or the row already shows it (V12, CX45a). -->
+      <span [class]="line.quiet ? 'tb-visually-hidden' : 'save-status-text'">{{ line.text }}</span>
     }
   </p>
   @if (finishSummary(); as summary) {
@@ -317,490 +314,515 @@
             ) {
               @if (exerciseIndex === activeExerciseIndex()) {
                 <section class="workout-exercise" [attr.aria-label]="exercise.actualExerciseName">
-                  <header class="exercise-heading">
-                    <div class="exercise-thumb" aria-hidden="true">{{ exerciseIndex + 1 }}</div>
-                    <div>
-                      <p class="eyebrow" i18n>
-                        EXERCISE {{ exerciseIndex + 1 }} OF {{ workout.exercises.length }}
-                      </p>
-                      <h2 dir="auto">{{ exercise.actualExerciseName }}</h2>
-                      @if (exercise.wasSubstituted) {
-                        <p dir="auto" i18n>Prescribed: {{ exercise.prescribedExerciseName }}</p>
-                      }
-                    </div>
-                  </header>
-                  <!-- Its demo plays like a GIF under its name (notes plan N9b4): muted, looping, small,
+                  <!-- The exercise in two groups: what it is, and its work. They lay out as one column; on a phone on its
+                       side they are two columns, so the first set is on the first screen (CX45a). -->
+                  <div class="exercise-about">
+                    <header class="exercise-heading">
+                      <div class="exercise-thumb" aria-hidden="true">{{ exerciseIndex + 1 }}</div>
+                      <div>
+                        <p class="eyebrow" i18n>
+                          EXERCISE {{ exerciseIndex + 1 }} OF {{ workout.exercises.length }}
+                        </p>
+                        <h2 dir="auto">{{ exercise.actualExerciseName }}</h2>
+                        @if (exercise.wasSubstituted) {
+                          <p dir="auto" i18n>Prescribed: {{ exercise.prescribedExerciseName }}</p>
+                        }
+                      </div>
+                    </header>
+                    <!-- Its demo plays like a GIF under its name (notes plan N9b4): muted, looping, small,
                        with its own pause. Watch demo below opens it bigger, with the browser's controls.
                        None after a swap: a workout's demos stay the prescribed exercise's, so a clip
                        there would loop that movement under the swapped-in name; Watch demo stays. -->
-                  @if (shownDemos().length && !exercise.wasSubstituted) {
-                    <app-demo-clip
-                      class="exercise-clip"
-                      [demos]="shownDemos()"
-                      [exerciseName]="exercise.actualExerciseName"
-                    />
-                  }
-                  <!-- How to do it (trainee fix plan T7, TRN-012), under the clip: the words of the lift
-                       actually done, the swapped one's after a swap, as the program kept them, or as the
-                       library reads now in a workout of one's own. Text, its line breaks kept; none, no fold. -->
-                  @if (howToDo(exercise); as how) {
-                    <app-disclosure class="exercise-how" label="How to do it" i18n-label>
-                      <ng-template appDisclosureContent>
-                        <p class="how-text" dir="auto">{{ how }}</p>
-                      </ng-template>
-                    </app-disclosure>
-                  }
-                  @if (exercise.coachNotes) {
-                    <p class="coach-note" dir="auto">{{ exercise.coachNotes }}</p>
-                  }
-                  @if (exercise.previousPerformance; as previous) {
-                    <p class="previous-performance">
-                      <span i18n>Last time · {{ previous.date | date: 'd MMM' }}</span
-                      ><strong
-                        >{{ previous.bestLoad ?? '—' }}
-                        {{
-                          previous.unit === 'Kilogram'
-                            ? 'kg'
-                            : previous.unit === 'Pound'
-                              ? 'lb'
-                              : ''
-                        }}
-                        × {{ previous.repetitions ?? '—' }}</strong
-                      >
-                    </p>
-                  }
-                  @if (weightNote(exercise); as note) {
-                    <p class="weight-note" dir="auto">
-                      @for (part of note.parts; track $index) {
-                        @if (!$first) {
-                          ·
-                        }
-                        @if (part.strong) {
-                          <strong>{{ part.text }}</strong>
-                        } @else {
-                          {{ part.text }}
-                        }
-                      }
-                    </p>
-                  }
-                  @if (exercise.sets.length) {
-                    <div class="set-head" aria-hidden="true">
-                      <span i18n>Set</span><span i18n>Last time</span
-                      ><span>{{ setWords().loadHead }}</span
-                      ><span i18n>Reps</span><span></span>
-                    </div>
-                  } @else if (readOnly) {
-                    <p class="own-no-sets" i18n>No sets were logged for this exercise.</p>
-                  } @else {
-                    <p class="own-no-sets" i18n>No sets yet. Add one to log it.</p>
-                  }
-                  <div class="sets">
-                    @for (set of exercise.sets; track set.prescriptionId; let setIndex = $index) {
-                      @let draft = setDraft(set);
-                      @let priorSet = previousSet(exercise, set);
-                      <section
-                        class="set-card"
-                        [class.done]="collapsed(set)"
-                        [attr.aria-label]="setLabel(setIndex)"
-                        [attr.data-set-id]="set.performanceId"
-                      >
-                        <span class="set-number">{{ setIndex + 1 }}</span
-                        ><!-- Last time's set stays beside it on a phone too (TRN-029, WEA-7); a set
-                             of one's own holding the set above's numbers says so instead (T5a). -->
-                        @let copied = copiedFrom(workout, exercise, set, draft);
-                        @if (copied) {
-                          <span class="set-previous set-copied">{{ copied }}</span>
-                        } @else {
-                          <span class="set-previous"
-                            ><span class="set-previous-label" i18n>Last time</span>&ngsp;{{
-                              previousLabel(priorSet)
-                            }}</span
-                          >
-                        }
-                        @if (collapsed(set) || workout.status === 'Completed') {
-                          <span class="logged-set"
-                            >{{ set.actualLoad ?? '—' }}
-                            {{
-                              set.actualLoadUnit === 'Kilogram'
-                                ? 'kg'
-                                : set.actualLoadUnit === 'Pound'
-                                  ? 'lb'
-                                  : ''
-                            }}
-                            × {{ set.actualRepetitions ?? '—' }}</span
-                          >
-                          @if (!readOnly) {
-                            <button
-                              type="button"
-                              class="edit-set"
-                              data-set-focus="edit"
-                              [attr.data-set-id]="set.performanceId"
-                              (click)="editSet(set, $event)"
-                              i18n
-                            >
-                              Edit set
-                            </button>
-                          }
-                          @if (set.isCompleted) {
-                            <span class="done-tick" aria-label="Logged" i18n-aria-label>✓</span>
-                          }
-                          @if (
-                            set.performanceId && setRecords().get(set.performanceId);
-                            as record
-                          ) {
-                            <strong class="pr-badge" [attr.data-record-kind]="record">{{
-                              recordMark(record)
-                            }}</strong>
-                          }
-                        } @else {
-                          <!-- Big targets on the one screen a client uses mid-set (plan §2 rule 6, CLIENT-6). -->
-                          <div class="set-inputs">
-                            <div class="set-step">
-                              <button
-                                type="button"
-                                aria-label="Less weight"
-                                i18n-aria-label
-                                [disabled]="readOnly"
-                                (click)="stepSet(set, 'load', -1)"
-                              >
-                                −
-                              </button>
-                              <label
-                                ><span>{{ loadCaption(set) }}</span
-                                ><input
-                                  type="number"
-                                  name="set-load"
-                                  autocomplete="off"
-                                  min="0"
-                                  max="2000"
-                                  step="0.25"
-                                  inputmode="decimal"
-                                  [attr.aria-label]="setWords().loadName"
-                                  [ngModel]="draft ? draft.actualLoad : set.prescribedLoad"
-                                  (ngModelChange)="
-                                    updateSetDraft(set, {
-                                      actualLoad: $event,
-                                      actualLoadUnit: loadUnitOf(set),
-                                    })
-                                  "
-                                  [disabled]="readOnly"
-                                  data-set-focus="input"
-                                  [attr.data-set-id]="set.performanceId"
-                              /></label>
-                              <button
-                                type="button"
-                                aria-label="More weight"
-                                i18n-aria-label
-                                [disabled]="readOnly"
-                                (click)="stepSet(set, 'load', 1)"
-                              >
-                                +
-                              </button>
-                            </div>
-                            <!-- A last time + step set's reps start empty, before Start too, and ✓
-                                 asks for them (TRN-029 v2). -->
-                            <div class="set-step">
-                              <button
-                                type="button"
-                                aria-label="One rep less"
-                                i18n-aria-label
-                                [disabled]="readOnly"
-                                (click)="stepSet(set, 'reps', -1)"
-                              >
-                                −
-                              </button>
-                              <label
-                                ><span i18n>Reps</span
-                                ><input
-                                  type="number"
-                                  name="set-reps"
-                                  autocomplete="off"
-                                  min="0"
-                                  max="200"
-                                  step="1"
-                                  inputmode="numeric"
-                                  aria-label="Actual repetitions"
-                                  i18n-aria-label
-                                  [attr.aria-invalid]="repsAsked(workout, set, draft) || null"
-                                  [attr.aria-describedby]="
-                                    repsAsked(workout, set, draft)
-                                      ? 'set-error-' + set.performanceId
-                                      : null
-                                  "
-                                  [ngModel]="
-                                    draft
-                                      ? draft.actualRepetitions
-                                      : startsWithoutReps(set)
-                                        ? null
-                                        : set.prescribedRepetitionsMinimum
-                                  "
-                                  (ngModelChange)="
-                                    updateSetDraft(set, { actualRepetitions: $event })
-                                  "
-                                  [disabled]="readOnly"
-                              /></label>
-                              <button
-                                type="button"
-                                aria-label="One rep more"
-                                i18n-aria-label
-                                [disabled]="readOnly"
-                                (click)="stepSet(set, 'reps', 1)"
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            class="log-set"
-                            data-set-focus="tick"
-                            [attr.data-set-id]="set.performanceId"
-                            [disabled]="
-                              busy() ||
-                              readOnly ||
-                              !set.performanceId ||
-                              savingSetIds().has(set.performanceId)
-                            "
-                            (click)="logSet(workout, exercise, set, $event)"
-                            i18n
-                          >
-                            Log set
-                          </button>
-                        }
-                        <!-- Nothing is prescribed in a workout of one's own, so it has no target. -->
-                        @if (!own) {
-                          <p class="prescription">
-                            <span i18n>Target:</span> {{ prescribedReps(set) }}
-                            <span i18n>reps</span>
-                            <!-- The coach's load is for the prescribed lift, not a swap (TRN-029). -->
-                            @if (set.prescribedLoad !== null && !exercise.wasSubstituted) {
-                              ·
-                              <!-- A tap on the target opens its plates (W11), in the unit the workout is in. -->
-                              @if (
-                                !readOnly &&
-                                !collapsed(set) &&
-                                set.prescribedLoadUnit === workoutUnit()
-                              ) {
-                                <button
-                                  type="button"
-                                  class="target-weight"
-                                  aria-haspopup="dialog"
-                                  (click)="
-                                    openPlates(exercise, set.prescribedLoad, set.prescribedLoadUnit)
-                                  "
-                                >
-                                  {{ set.prescribedLoad }}
-                                  {{ set.prescribedLoadUnit === 'Kilogram' ? 'kg' : 'lb' }}
-                                </button>
-                              } @else {
-                                {{ set.prescribedLoad }}
-                                {{ set.prescribedLoadUnit === 'Kilogram' ? 'kg' : 'lb' }}
-                              }
-                            }
-                            @if (set.prescribedTargetRpe !== null) {
-                              · {{ prescribedEffort(set) }}
-                            }
-                            @if (set.restSeconds !== null) {
-                              · <span i18n>rest</span> {{ restLabel(set.restSeconds) }}
-                            }
-                            @if (set.tempo) {
-                              · <span i18n>tempo</span> {{ set.tempo }}
-                            }
-                          </p>
-                        }
-                        <!-- The coach's note on this set (C3), marked like their note on the exercise. -->
-                        @if (set.coachNotes) {
-                          <p class="coach-note" dir="auto">{{ set.coachNotes }}</p>
-                        }
-                        @if (!readOnly && !collapsed(set)) {
-                          @let effort = effortProblem(draft);
-                          <app-disclosure
-                            class="set-note"
-                            label="More options"
-                            i18n-label
-                            [open]="optionsShown(set)"
-                            (openChange)="optionsToggled(set, $event)"
-                          >
-                            <ng-template appDisclosureContent>
-                              <!-- How hard it was, as RPE or as reps left (STR-003); one is sent, the
-                                   ranges are said before the save (CLIENT-5, CLIENT-9). -->
-                              <div class="effort">
-                                <label
-                                  ><span>{{ setWords().rpeCaption }}</span
-                                  ><input
-                                    type="number"
-                                    name="set-rpe"
-                                    autocomplete="off"
-                                    min="5"
-                                    max="10"
-                                    step="0.5"
-                                    inputmode="decimal"
-                                    [attr.aria-label]="setWords().rpeName"
-                                    [attr.aria-describedby]="'rpe-hint-' + set.performanceId"
-                                    [attr.aria-invalid]="effort === 'rpe' || null"
-                                    [ngModel]="draft?.actualRpe"
-                                    (ngModelChange)="
-                                      updateSetDraft(set, { actualRpe: $event, actualRir: null })
-                                    "
-                                  /><small
-                                    class="hint"
-                                    [class.hint-wrong]="effort === 'rpe'"
-                                    [id]="'rpe-hint-' + set.performanceId"
-                                    >{{ setWords().rpeHint }}</small
-                                  ></label
-                                >
-                                <label
-                                  ><span>{{ setWords().rirCaption }}</span
-                                  ><input
-                                    type="number"
-                                    name="set-rir"
-                                    autocomplete="off"
-                                    min="0"
-                                    max="5"
-                                    step="0.5"
-                                    inputmode="decimal"
-                                    [attr.aria-label]="setWords().rirName"
-                                    [attr.aria-describedby]="'rir-hint-' + set.performanceId"
-                                    [attr.aria-invalid]="effort === 'rir' || null"
-                                    [ngModel]="draft?.actualRir"
-                                    (ngModelChange)="
-                                      updateSetDraft(set, { actualRir: $event, actualRpe: null })
-                                    "
-                                  /><small
-                                    class="hint"
-                                    [class.hint-wrong]="effort === 'rir'"
-                                    [id]="'rir-hint-' + set.performanceId"
-                                    i18n
-                                    >0 to 5, in half steps</small
-                                  ></label
-                                >
-                              </div>
-                              <label>
-                                @if (toCoach) {
-                                  <span i18n>Note for your coach</span>
-                                } @else {
-                                  <span i18n>Note (optional)</span>
-                                }
-                                <input
-                                  name="set-note"
-                                  autocomplete="off"
-                                  dir="auto"
-                                  maxlength="1000"
-                                  [ngModel]="draft?.clientNote"
-                                  (ngModelChange)="updateSetDraft(set, { clientNote: $event })"
-                              /></label>
-                            </ng-template>
-                          </app-disclosure>
-                        }
-                        <!-- A ✓ out for a second says so on its own line, muted; it is heard on the page's status line (CX05a). -->
-                        @if (set.performanceId && slowSetIds().has(set.performanceId)) {
-                          <p class="set-saving">{{ savingWords }}</p>
-                        } @else if (
-                          set.performanceId && setErrors()[set.performanceId];
-                          as setError
-                        ) {
-                          <p class="player-error" [id]="'set-error-' + set.performanceId">
-                            {{ setError }}
-                          </p>
-                        }
-                      </section>
-                    }
-                  </div>
-                  @if (own && !readOnly) {
-                    <!-- Only the last set goes, so the sets stay numbered as last time's (TRN-033). -->
-                    <div class="own-sets" role="group" [attr.aria-label]="setsLabel(exercise)">
-                      <button
-                        type="button"
-                        data-add-set
-                        [disabled]="exercise.sets.length >= setLimit"
-                        (click)="addSet(workout, exercise)"
-                        i18n
-                      >
-                        Add set
-                      </button>
-                      @if (exercise.sets.length) {
-                        <button
-                          type="button"
-                          data-remove-set
-                          (click)="removeLastSet(workout, exercise)"
-                          i18n
-                        >
-                          Remove last set
-                        </button>
-                      }
-                    </div>
-                    @if (exercise.sets.length >= setLimit) {
-                      <p class="own-limit" i18n>An exercise holds at most 20 sets.</p>
-                    }
-                  }
-                  <div class="exercise-actions">
-                    <!-- The barbell (W11): the draft weight as plates, a reading that changes no set. -->
-                    @if (!readOnly && editableSet(exercise) !== null) {
-                      <button
-                        type="button"
-                        class="plates-tool"
-                        aria-haspopup="dialog"
-                        [disabled]="busy()"
-                        (click)="openPlates(exercise)"
-                        i18n
-                      >
-                        Plates
-                      </button>
-                    }
-                    @for (
-                      assetId of exercise.mediaAssetIds;
-                      track assetId;
-                      let mediaIndex = $index
-                    ) {
-                      <button
-                        type="button"
-                        [disabled]="busy()"
-                        (click)="showMedia(assetId, $event, exercise.prescribedExerciseName)"
-                        i18n
-                      >
-                        Watch demo {{ mediaIndex + 1 }}
-                      </button>
-                    }
-                    @if (
-                      exercise.modificationPolicy === 'CoachApprovedSwap' &&
-                      exercise.alternatives.length > 0 &&
-                      !readOnly
-                    ) {
-                      <app-menu
-                        class="swap-picker"
-                        label="Swap exercise"
-                        i18n-label
-                        variant="chip"
-                        align="start"
-                        [items]="swapChoices(exercise)"
-                        [current]="exercise.actualExerciseId"
-                        [disabled]="busy() || isWorkoutSaving(workout)"
-                        (chosen)="substitute(workout, exercise, $event)"
+                    @if (shownDemos().length && !exercise.wasSubstituted) {
+                      <app-demo-clip
+                        class="exercise-clip"
+                        [demos]="shownDemos()"
+                        [exerciseName]="exercise.actualExerciseName"
                       />
                     }
-                    @if (own && !readOnly && exercise.performanceId) {
-                      @if (hasNote(workout, exercise)) {
-                        <p class="own-stays" i18n>
-                          This exercise has a note, so it stays in this workout.
-                        </p>
-                      } @else {
-                        <button
-                          type="button"
-                          class="own-remove"
-                          data-remove-exercise
-                          (click)="removeExercise(workout, exercise)"
-                          i18n
+                    <!-- How to do it (trainee fix plan T7, TRN-012), under the clip: the words of the lift
+                       actually done, the swapped one's after a swap, as the program kept them, or as the
+                       library reads now in a workout of one's own. Text, its line breaks kept; none, no fold. -->
+                    @if (howToDo(exercise); as how) {
+                      <app-disclosure class="exercise-how" label="How to do it" i18n-label>
+                        <ng-template appDisclosureContent>
+                          <p class="how-text" dir="auto">{{ how }}</p>
+                        </ng-template>
+                      </app-disclosure>
+                    }
+                    @if (exercise.coachNotes) {
+                      <p class="coach-note" dir="auto">{{ exercise.coachNotes }}</p>
+                    }
+                    @if (exercise.previousPerformance; as previous) {
+                      <p class="previous-performance">
+                        <span i18n>Last time · {{ previous.date | date: 'd MMM' }}</span
+                        ><strong
+                          >{{ previous.bestLoad ?? '—' }}
+                          {{
+                            previous.unit === 'Kilogram'
+                              ? 'kg'
+                              : previous.unit === 'Pound'
+                                ? 'lb'
+                                : ''
+                          }}
+                          × {{ previous.repetitions ?? '—' }}</strong
                         >
-                          Remove exercise
-                        </button>
-                      }
+                      </p>
+                    }
+                    @if (weightNote(exercise); as note) {
+                      <p class="weight-note" dir="auto">
+                        @for (part of note.parts; track $index) {
+                          @if (!$first) {
+                            ·
+                          }
+                          @if (part.strong) {
+                            <strong>{{ part.text }}</strong>
+                          } @else {
+                            {{ part.text }}
+                          }
+                        }
+                      </p>
                     }
                   </div>
-                  @if (exerciseIndex + 1 < workout.exercises.length) {
-                    <p class="nextline" i18n>
-                      Next: {{ workout.exercises[exerciseIndex + 1].actualExerciseName }}
-                    </p>
-                  }
+                  <div class="exercise-work">
+                    @if (exercise.sets.length) {
+                      <div class="set-head" aria-hidden="true">
+                        <span i18n>Set</span><span i18n>Last time</span
+                        ><span>{{ setWords().loadHead }}</span
+                        ><span i18n>Reps</span><span></span>
+                      </div>
+                    } @else if (readOnly) {
+                      <p class="own-no-sets" i18n>No sets were logged for this exercise.</p>
+                    } @else {
+                      <p class="own-no-sets" i18n>No sets yet. Add one to log it.</p>
+                    }
+                    <div class="sets">
+                      @for (set of exercise.sets; track set.prescriptionId; let setIndex = $index) {
+                        @let draft = setDraft(set);
+                        @let priorSet = previousSet(exercise, set);
+                        <section
+                          class="set-card"
+                          [class.done]="collapsed(set)"
+                          [attr.aria-label]="setLabel(setIndex)"
+                          [attr.data-set-id]="set.performanceId"
+                        >
+                          <span class="set-number">{{ setIndex + 1 }}</span
+                          ><!-- Last time's set stays beside it on a phone too (TRN-029, WEA-7); a set
+                             of one's own holding the set above's numbers says so instead (T5a). -->
+                          @let copied = copiedFrom(workout, exercise, set, draft);
+                          @if (copied) {
+                            <span class="set-previous set-copied">{{ copied }}</span>
+                          } @else {
+                            <span class="set-previous"
+                              ><span class="set-previous-label" i18n>Last time</span>&ngsp;{{
+                                previousLabel(priorSet)
+                              }}</span
+                            >
+                          }
+                          @if (collapsed(set) || workout.status === 'Completed') {
+                            <span class="logged-set"
+                              >{{ set.actualLoad ?? '—' }}
+                              {{
+                                set.actualLoadUnit === 'Kilogram'
+                                  ? 'kg'
+                                  : set.actualLoadUnit === 'Pound'
+                                    ? 'lb'
+                                    : ''
+                              }}
+                              × {{ set.actualRepetitions ?? '—' }}</span
+                            >
+                            @if (!readOnly) {
+                              <button
+                                type="button"
+                                class="edit-set"
+                                data-set-focus="edit"
+                                [attr.data-set-id]="set.performanceId"
+                                (keydown.enter)="ignoreHeldEnter($event)"
+                                (click)="editSet(set, $event)"
+                                i18n
+                              >
+                                Edit set
+                              </button>
+                            }
+                            @if (set.isCompleted) {
+                              <span class="done-tick" aria-label="Logged" i18n-aria-label>✓</span>
+                            }
+                            @if (
+                              set.performanceId && setRecords().get(set.performanceId);
+                              as record
+                            ) {
+                              <strong class="pr-badge" [attr.data-record-kind]="record">{{
+                                recordMark(record)
+                              }}</strong>
+                            }
+                          } @else {
+                            <!-- Big targets on the one screen a client uses mid-set (plan §2 rule 6, CLIENT-6). -->
+                            <div class="set-inputs">
+                              <div class="set-step">
+                                <button
+                                  type="button"
+                                  aria-label="Less weight"
+                                  i18n-aria-label
+                                  [disabled]="readOnly"
+                                  (click)="stepSet(set, 'load', -1)"
+                                >
+                                  −
+                                </button>
+                                <label
+                                  ><span>{{ loadCaption(set) }}</span
+                                  ><input
+                                    type="number"
+                                    name="set-load"
+                                    enterkeyhint="done"
+                                    (keydown.enter)="logSetByEnter(workout, exercise, set, $event)"
+                                    autocomplete="off"
+                                    min="0"
+                                    max="2000"
+                                    step="0.25"
+                                    inputmode="decimal"
+                                    [attr.aria-label]="setWords().loadName"
+                                    [ngModel]="draft ? draft.actualLoad : set.prescribedLoad"
+                                    (ngModelChange)="
+                                      updateSetDraft(set, {
+                                        actualLoad: $event,
+                                        actualLoadUnit: loadUnitOf(set),
+                                      })
+                                    "
+                                    [disabled]="readOnly"
+                                    data-set-focus="input"
+                                    [attr.data-set-id]="set.performanceId"
+                                /></label>
+                                <button
+                                  type="button"
+                                  aria-label="More weight"
+                                  i18n-aria-label
+                                  [disabled]="readOnly"
+                                  (click)="stepSet(set, 'load', 1)"
+                                >
+                                  +
+                                </button>
+                              </div>
+                              <!-- A last time + step set's reps start empty, before Start too, and ✓
+                                 asks for them (TRN-029 v2). -->
+                              <div class="set-step">
+                                <button
+                                  type="button"
+                                  aria-label="One rep less"
+                                  i18n-aria-label
+                                  [disabled]="readOnly"
+                                  (click)="stepSet(set, 'reps', -1)"
+                                >
+                                  −
+                                </button>
+                                <label
+                                  ><span i18n>Reps</span
+                                  ><input
+                                    type="number"
+                                    name="set-reps"
+                                    enterkeyhint="done"
+                                    (keydown.enter)="logSetByEnter(workout, exercise, set, $event)"
+                                    autocomplete="off"
+                                    min="0"
+                                    max="200"
+                                    step="1"
+                                    inputmode="numeric"
+                                    aria-label="Actual repetitions"
+                                    i18n-aria-label
+                                    [attr.aria-invalid]="repsAsked(workout, set, draft) || null"
+                                    [attr.aria-describedby]="
+                                      repsAsked(workout, set, draft)
+                                        ? 'set-error-' + set.performanceId
+                                        : null
+                                    "
+                                    [ngModel]="
+                                      draft
+                                        ? draft.actualRepetitions
+                                        : startsWithoutReps(set)
+                                          ? null
+                                          : set.prescribedRepetitionsMinimum
+                                    "
+                                    (ngModelChange)="
+                                      updateSetDraft(set, { actualRepetitions: $event })
+                                    "
+                                    [disabled]="readOnly"
+                                /></label>
+                                <button
+                                  type="button"
+                                  aria-label="One rep more"
+                                  i18n-aria-label
+                                  [disabled]="readOnly"
+                                  (click)="stepSet(set, 'reps', 1)"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              class="log-set"
+                              data-set-focus="tick"
+                              [attr.data-set-id]="set.performanceId"
+                              [disabled]="
+                                busy() ||
+                                readOnly ||
+                                !set.performanceId ||
+                                savingSetIds().has(set.performanceId)
+                              "
+                              (click)="logSet(workout, exercise, set, $event)"
+                              i18n
+                            >
+                              Log set
+                            </button>
+                          }
+                          <!-- Nothing is prescribed in a workout of one's own, so it has no target. -->
+                          @if (!own) {
+                            <p class="prescription">
+                              <span i18n>Target:</span> {{ prescribedReps(set) }}
+                              <span i18n>reps</span>
+                              <!-- The coach's load is for the prescribed lift, not a swap (TRN-029). -->
+                              @if (set.prescribedLoad !== null && !exercise.wasSubstituted) {
+                                ·
+                                <!-- A tap on the target opens its plates (W11), in the unit the workout is in. -->
+                                @if (
+                                  !readOnly &&
+                                  !collapsed(set) &&
+                                  set.prescribedLoadUnit === workoutUnit()
+                                ) {
+                                  <button
+                                    type="button"
+                                    class="target-weight"
+                                    aria-haspopup="dialog"
+                                    (click)="
+                                      openPlates(
+                                        exercise,
+                                        set.prescribedLoad,
+                                        set.prescribedLoadUnit
+                                      )
+                                    "
+                                  >
+                                    {{ set.prescribedLoad }}
+                                    {{ set.prescribedLoadUnit === 'Kilogram' ? 'kg' : 'lb' }}
+                                  </button>
+                                } @else {
+                                  {{ set.prescribedLoad }}
+                                  {{ set.prescribedLoadUnit === 'Kilogram' ? 'kg' : 'lb' }}
+                                }
+                              }
+                              @if (set.prescribedTargetRpe !== null) {
+                                · {{ prescribedEffort(set) }}
+                              }
+                              @if (set.restSeconds !== null) {
+                                · <span i18n>rest</span> {{ restLabel(set.restSeconds) }}
+                              }
+                              @if (set.tempo) {
+                                · <span i18n>tempo</span> {{ set.tempo }}
+                              }
+                            </p>
+                          }
+                          <!-- The coach's note on this set (C3), marked like their note on the exercise. -->
+                          @if (set.coachNotes) {
+                            <p class="coach-note" dir="auto">{{ set.coachNotes }}</p>
+                          }
+                          @if (!readOnly && !collapsed(set)) {
+                            @let effort = effortProblem(draft);
+                            <app-disclosure
+                              class="set-note"
+                              label="More options"
+                              i18n-label
+                              [open]="optionsShown(set)"
+                              (openChange)="optionsToggled(set, $event)"
+                            >
+                              <ng-template appDisclosureContent>
+                                <!-- How hard it was, as RPE or as reps left (STR-003); one is sent, the
+                                   ranges are said before the save (CLIENT-5, CLIENT-9). -->
+                                <div class="effort">
+                                  <label
+                                    ><span>{{ setWords().rpeCaption }}</span
+                                    ><input
+                                      type="number"
+                                      name="set-rpe"
+                                      enterkeyhint="done"
+                                      (keydown.enter)="
+                                        logSetByEnter(workout, exercise, set, $event)
+                                      "
+                                      autocomplete="off"
+                                      min="5"
+                                      max="10"
+                                      step="0.5"
+                                      inputmode="decimal"
+                                      [attr.aria-label]="setWords().rpeName"
+                                      [attr.aria-describedby]="'rpe-hint-' + set.performanceId"
+                                      [attr.aria-invalid]="effort === 'rpe' || null"
+                                      [ngModel]="draft?.actualRpe"
+                                      (ngModelChange)="
+                                        updateSetDraft(set, { actualRpe: $event, actualRir: null })
+                                      "
+                                    /><small
+                                      class="hint"
+                                      [class.hint-wrong]="effort === 'rpe'"
+                                      [id]="'rpe-hint-' + set.performanceId"
+                                      >{{ setWords().rpeHint }}</small
+                                    ></label
+                                  >
+                                  <label
+                                    ><span>{{ setWords().rirCaption }}</span
+                                    ><input
+                                      type="number"
+                                      name="set-rir"
+                                      enterkeyhint="done"
+                                      (keydown.enter)="
+                                        logSetByEnter(workout, exercise, set, $event)
+                                      "
+                                      autocomplete="off"
+                                      min="0"
+                                      max="5"
+                                      step="0.5"
+                                      inputmode="decimal"
+                                      [attr.aria-label]="setWords().rirName"
+                                      [attr.aria-describedby]="'rir-hint-' + set.performanceId"
+                                      [attr.aria-invalid]="effort === 'rir' || null"
+                                      [ngModel]="draft?.actualRir"
+                                      (ngModelChange)="
+                                        updateSetDraft(set, { actualRir: $event, actualRpe: null })
+                                      "
+                                    /><small
+                                      class="hint"
+                                      [class.hint-wrong]="effort === 'rir'"
+                                      [id]="'rir-hint-' + set.performanceId"
+                                      i18n
+                                      >0 to 5, in half steps</small
+                                    ></label
+                                  >
+                                </div>
+                                <label>
+                                  @if (toCoach) {
+                                    <span i18n>Note for your coach</span>
+                                  } @else {
+                                    <span i18n>Note (optional)</span>
+                                  }
+                                  <input
+                                    name="set-note"
+                                    enterkeyhint="done"
+                                    (keydown.enter)="logSetByEnter(workout, exercise, set, $event)"
+                                    autocomplete="off"
+                                    dir="auto"
+                                    maxlength="1000"
+                                    [ngModel]="draft?.clientNote"
+                                    (ngModelChange)="updateSetDraft(set, { clientNote: $event })"
+                                /></label>
+                              </ng-template>
+                            </app-disclosure>
+                          }
+                          <!-- A ✓ out for a second says so on its own line, muted; it is heard on the page's status line (CX05a). -->
+                          @if (set.performanceId && slowSetIds().has(set.performanceId)) {
+                            <p class="set-saving">{{ savingWords }}</p>
+                          } @else if (
+                            set.performanceId && setErrors()[set.performanceId];
+                            as setError
+                          ) {
+                            <p class="player-error" [id]="'set-error-' + set.performanceId">
+                              {{ setError }}
+                            </p>
+                          }
+                        </section>
+                      }
+                    </div>
+                    @if (own && !readOnly) {
+                      <!-- Only the last set goes, so the sets stay numbered as last time's (TRN-033). -->
+                      <div class="own-sets" role="group" [attr.aria-label]="setsLabel(exercise)">
+                        <button
+                          type="button"
+                          data-add-set
+                          [disabled]="exercise.sets.length >= setLimit"
+                          (click)="addSet(workout, exercise)"
+                          i18n
+                        >
+                          Add set
+                        </button>
+                        @if (exercise.sets.length) {
+                          <button
+                            type="button"
+                            data-remove-set
+                            (click)="removeLastSet(workout, exercise)"
+                            i18n
+                          >
+                            Remove last set
+                          </button>
+                        }
+                      </div>
+                      @if (exercise.sets.length >= setLimit) {
+                        <p class="own-limit" i18n>An exercise holds at most 20 sets.</p>
+                      }
+                    }
+                    <div class="exercise-actions">
+                      <!-- The barbell (W11): the draft weight as plates, a reading that changes no set. -->
+                      @if (!readOnly && editableSet(exercise) !== null) {
+                        <button
+                          type="button"
+                          class="plates-tool"
+                          aria-haspopup="dialog"
+                          [disabled]="busy()"
+                          (click)="openPlates(exercise)"
+                          i18n
+                        >
+                          Plates
+                        </button>
+                      }
+                      @for (
+                        assetId of exercise.mediaAssetIds;
+                        track assetId;
+                        let mediaIndex = $index
+                      ) {
+                        <button
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="showMedia(assetId, $event, exercise.prescribedExerciseName)"
+                          i18n
+                        >
+                          Watch demo {{ mediaIndex + 1 }}
+                        </button>
+                      }
+                      @if (
+                        exercise.modificationPolicy === 'CoachApprovedSwap' &&
+                        exercise.alternatives.length > 0 &&
+                        !readOnly
+                      ) {
+                        <app-menu
+                          class="swap-picker"
+                          label="Swap exercise"
+                          i18n-label
+                          variant="chip"
+                          align="start"
+                          [items]="swapChoices(exercise)"
+                          [current]="exercise.actualExerciseId"
+                          [disabled]="busy() || isWorkoutSaving(workout)"
+                          (chosen)="substitute(workout, exercise, $event)"
+                        />
+                      }
+                      @if (own && !readOnly && exercise.performanceId) {
+                        @if (hasNote(workout, exercise)) {
+                          <p class="own-stays" i18n>
+                            This exercise has a note, so it stays in this workout.
+                          </p>
+                        } @else {
+                          <button
+                            type="button"
+                            class="own-remove"
+                            data-remove-exercise
+                            (click)="removeExercise(workout, exercise)"
+                            i18n
+                          >
+                            Remove exercise
+                          </button>
+                        }
+                      }
+                    </div>
+                    @if (exerciseIndex + 1 < workout.exercises.length) {
+                      <p class="nextline" i18n>
+                        Next: {{ workout.exercises[exerciseIndex + 1].actualExerciseName }}
+                      </p>
+                    }
+                  </div>
                 </section>
               }
             }

@@ -230,6 +230,66 @@ async function accessible(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
+/** A box on the page, as the browser lays it out. */
+interface Box {
+  readonly top: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly right: number;
+}
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/**
+ * The player's status line after a confirmation (trainee fix plan CX45a): heard, not drawn, in the flow and never
+ * fixed over the page, so no box of it (the line or its words) overlaps any of `covered`'s. Read by bounding boxes:
+ * the old pill let taps through, so `elementFromPoint` never saw it.
+ */
+async function statusLineCovers(
+  page: Page,
+  words: string | RegExp,
+  covered: string,
+): Promise<void> {
+  const line = page.locator('.save-status');
+  await expect(line).toContainText(words);
+  await expect(line.locator('.save-status-text')).toHaveCount(0);
+  await expect(line).toHaveCSS('position', 'static');
+  const boxes = await page.evaluate((selector) => {
+    const box = (element: Element) => {
+      const { top, bottom, left, right } = element.getBoundingClientRect();
+      return { top, bottom, left, right };
+    };
+    const status = document.querySelector('.save-status')!;
+    return {
+      line: [status, ...status.querySelectorAll('span')].map(box),
+      covered: [...document.querySelectorAll(selector)].map(box),
+    };
+  }, covered);
+  expect(boxes.covered.length, `${covered} is on the page`).toBeGreaterThan(0);
+  for (const part of boxes.line) {
+    for (const under of boxes.covered) {
+      expect(overlaps(part, under), JSON.stringify({ part, under })).toBe(false);
+    }
+  }
+}
+
+/**
+ * A focused box in the player rings inside its own edge (CX45a): `outline-offset` -3px, and its caption ends
+ * above it, so the ring never crosses the caption.
+ */
+async function ringsInside(page: Page, name: string): Promise<void> {
+  const box = page.getByRole('spinbutton', { name, exact: true });
+  await box.focus();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveCSS('outline-offset', '-3px');
+  await expect(box).toHaveCSS('outline-style', 'solid');
+  const [caption, field] = await box.evaluate((input) => [
+    input.previousElementSibling!.getBoundingClientRect().bottom,
+    input.getBoundingClientRect().top,
+  ]);
+  expect(caption, `${name}'s caption ends above its box`).toBeLessThanOrEqual(field + 0.5);
+}
+
 for (const width of [390, 1440]) {
   test(`Progress at ${width}px shows chart, records, ranges and weight sheet`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -567,10 +627,13 @@ const clipWorkout = {
   exercises: [{ ...workoutExercise('Back squat', 'squat'), mediaAssetIds: [SQUAT_CLIP] }],
 };
 
-/** The shown exercise's clip, right under its name: a workout names its demos by id alone. */
+/**
+ * The shown exercise's clip, right under its name: a workout names its demos by id alone. The name and the clip sit
+ * in the exercise's first group (CX45a), no longer straight under the section.
+ */
 function exerciseClip(page: Page): Locator {
   return page.locator(
-    'section.workout-exercise > header.exercise-heading + app-demo-clip.exercise-clip',
+    'section.workout-exercise header.exercise-heading + app-demo-clip.exercise-clip',
   );
 }
 
@@ -650,6 +713,7 @@ test.describe('Workout player', () => {
   for (const width of [390, 1440]) {
     test(`Workout player at ${width}px logs a PR and finishes`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      let squatPuts = 0;
       await session(page, {
         'GET /api/training/me/today': (route) =>
           json(route, 200, {
@@ -672,8 +736,9 @@ test.describe('Workout player', () => {
             nextSkip: null,
             todayCoverage: null,
           }),
-        'PUT /api/training/me/workouts/workout-1/sets/set-squat': (route) =>
-          json(route, 200, {
+        'PUT /api/training/me/workouts/workout-1/sets/set-squat': (route) => {
+          squatPuts += 1;
+          return json(route, 200, {
             workoutExecutionId: 'workout-1',
             executionVersion: 2,
             setPerformanceId: 'set-squat',
@@ -689,7 +754,8 @@ test.describe('Workout player', () => {
             personalRecordRuleVersion: 2,
             recordKind: 'StrongestSet',
             estimatedMax: 122.5,
-          }),
+          });
+        },
         'POST /api/training/me/workouts/workout-1/complete': (route) =>
           json(route, 200, {
             id: 'workout-1',
@@ -764,11 +830,27 @@ test.describe('Workout player', () => {
       await expect(moreOptions).toBeFocused();
       await expect(moreOptions).toHaveCSS('color', 'rgb(20, 41, 30)');
       await expect(moreOptions).toHaveCSS('outline-color', 'rgb(21, 61, 51)');
-      await page.getByRole('spinbutton', { name: 'Actual load', exact: true }).fill('105');
-      await page.getByRole('button', { name: 'Log set' }).click();
+      // A focused box rings inside its own edge, never over its caption or the − and + beside it (CX45a).
+      await ringsInside(page, 'Actual load');
+      await ringsInside(page, 'Actual repetitions');
+      const load = page.getByRole('spinbutton', { name: 'Actual load', exact: true });
+      await load.fill('105');
+      if (width === 1440) {
+        // By keyboard alone, Enter in the box logs the set as ✓ does (CX45a); Shift+Enter sends nothing.
+        await load.press('Shift+Enter');
+        await expect(load).toBeFocused();
+        await load.press('Enter');
+      } else {
+        await page.getByRole('button', { name: 'Log set' }).click();
+      }
       await expect(page.getByText('PR', { exact: true })).toBeVisible();
-      // The pill names the record's kind and the set (T12b); the estimate is never said in the player.
-      await expect(page.locator('.save-status')).toContainText('New PR: 105 kg × 5');
+      // The record's sentence names its kind and the set (T12b), heard and not drawn over the header (CX45a); the
+      // estimate is never said in the player.
+      await statusLineCovers(page, 'New PR: 105 kg × 5', '.player-top .eyebrow, .player-top h1');
+      await expect(page.locator('.logged-set')).toHaveText('105 kg × 5');
+      expect(squatPuts).toBe(1);
+      if (width === 1440)
+        await expect(page.getByRole('button', { name: 'Edit set' })).toBeFocused();
       await expect(page.getByRole('timer')).toBeVisible();
       await page.clock.fastForward(61_000);
       await expect(page.getByText('Rest is over', { exact: true })).toBeVisible();
@@ -946,7 +1028,8 @@ test.describe('Workout player', () => {
       isCompleted: true,
       version: 1,
     });
-    await expect(page.getByText('Set saved.')).toBeVisible();
+    // Heard, not drawn (CX45a): the line holds the words, in the flow, over nothing of the header.
+    await statusLineCovers(page, 'Set saved.', '.player-top .eyebrow, .player-top h1');
     await expect(summary).toHaveText('');
     await expect(page.locator('.logged-set')).toHaveText('7 kg × 10');
     await expect(page.getByRole('timer')).toBeVisible();
@@ -1748,6 +1831,195 @@ test.describe('The phone’s Back over the player (CX05b)', () => {
   });
 });
 
+// Trainee fix plan CX45a: the player's small slips on a phone on its side and on the way back to it.
+test.describe('The player on its side and coming back (CX45a)', () => {
+  test.beforeAll(async ({ browser }) => {
+    clip ??= await recordClip(browser);
+  });
+
+  const HOW_TO =
+    'Stand tall, feet under the hips.\nStep forward and lower the back knee to just above the floor.\nPush through the front heel to stand.';
+
+  /** A trainee's walking lunge with its clip and How to do it, its first set not logged, then the goblet squat. */
+  async function openOwn(page: Page) {
+    const server = ownServer(
+      ownWorkout(
+        [
+          { ...ownExercise(WALKING_LUNGE, 1, [ownSet('lunge', 1)]), instructions: HOW_TO },
+          ownExercise(POOL[0], 2, [ownSet('goblet', 1)]),
+        ],
+        4,
+      ),
+      { pool: CLIP_POOL, clip },
+    );
+    await traineeSession(page, server.handlers, { weightUnitChosen: true });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto(`/training/today?sessionId=${OWN}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Walking lunge' })).toBeVisible();
+    await expect(exerciseClip(page)).toHaveAttribute('data-clip-state', 'ready');
+    return server;
+  }
+
+  /** Maya's back squat with its clip, How to do it, the coach's note, Last time, a weight note and its Target. */
+  async function openProgram(page: Page) {
+    const squat = {
+      ...clipWorkout.exercises[0],
+      instructions: 'Brace, sit between the heels, drive up through the whole foot.',
+      weightNote: {
+        move: 'StepUp',
+        increases: [2.5],
+        unit: 'Kilogram',
+        lastTimeDay: '2026-09-23',
+        workingSets: 1,
+        repetitionsAsked: 5,
+        reason: null,
+        exertionDisplay: 'Rpe',
+      },
+    };
+    await session(page, {
+      'GET /api/training/me/today': (route) =>
+        json(route, 200, {
+          isAllowed: true,
+          accessReason: 'Granted',
+          localDate: '2026-09-30',
+          workouts: [{ ...clipWorkout, exercises: [squat, workoutExercise('Row', 'row')] }],
+        }),
+      'GET /api/training/me/upcoming': (route) => json(route, 200, nothingUnfinished),
+      ...demoHandlers(clip, [clipGrant(SQUAT_CLIP)], []),
+    });
+    await page.clock.install({ time: new Date('2026-09-30T08:30:00Z') });
+    await page.goto('/training/today');
+    await expect(page.getByRole('heading', { level: 2, name: 'Back squat' })).toBeVisible();
+    await expect(page.locator('.prescription').first()).toContainText('Target:');
+    await expect(page.locator('.previous-performance')).toBeVisible();
+    await expect(page.locator('.weight-note')).toBeVisible();
+    await expect(exerciseClip(page)).toHaveAttribute('data-clip-state', 'ready');
+  }
+
+  /** The window's boxes of the first set's ✓ and two boxes, and of the exercise's heading, at the page's top. */
+  async function firstScreen(page: Page) {
+    await waitForFonts(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    return page.evaluate(() => {
+      const box = (selector: string) => {
+        const { top, bottom, left, right } = document
+          .querySelector(selector)!
+          .getBoundingClientRect();
+        return { top, bottom, left, right };
+      };
+      return {
+        scrolled: window.scrollY,
+        height: window.innerHeight,
+        width: document.documentElement.clientWidth,
+        heading: box('.exercise-heading'),
+        card: box('.set-card'),
+        controls: [
+          box('.set-card .log-set'),
+          box('.set-card input[name="set-load"]'),
+          box('.set-card input[name="set-reps"]'),
+        ],
+      };
+    });
+  }
+
+  for (const [kind, open] of [
+    ['a workout of one’s own with a clip and How to do it', openOwn],
+    ['a coach’s program set with its Target under Last time', openProgram],
+  ] as const) {
+    for (const [width, height] of [
+      [844, 390],
+      [667, 375],
+    ]) {
+      test(`${kind}: at ${width} × ${height} the first set, its ✓ and its boxes are on the first screen, beside the exercise`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        const seen = await firstScreen(page);
+        expect(seen.scrolled).toBe(0);
+        for (const control of seen.controls) {
+          expect(control.top, JSON.stringify(seen)).toBeGreaterThanOrEqual(0);
+          expect(control.bottom, JSON.stringify(seen)).toBeLessThanOrEqual(seen.height);
+          expect(control.right, JSON.stringify(seen)).toBeLessThanOrEqual(seen.width);
+        }
+        // Two columns starting on one line: the sets sit beside the exercise, not under it.
+        expect(seen.card.left).toBeGreaterThanOrEqual(seen.heading.right);
+        expect(Math.abs(seen.card.top - seen.heading.top)).toBeLessThan(24);
+        await accessible(page);
+      });
+    }
+  }
+
+  test('keeps one column at 844 × 390 with 200% text, and on a phone held upright', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openProgram(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+    let seen = await firstScreen(page);
+    expect(seen.card.top, JSON.stringify(seen)).toBeGreaterThanOrEqual(seen.heading.bottom);
+    expect(Math.abs(seen.card.left - seen.heading.left)).toBeLessThan(2);
+    await accessible(page);
+
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await page.setViewportSize({ width: 390, height: 844 });
+    seen = await firstScreen(page);
+    expect(seen.card.top, JSON.stringify(seen)).toBeGreaterThanOrEqual(seen.heading.bottom);
+    expect(Math.abs(seen.card.left - seen.heading.left)).toBeLessThan(2);
+  });
+
+  test('at 844 × 390, scrolled to the sets, Add set is heard and covers none of the set’s boxes', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openOwn(page);
+    await page.getByRole('button', { name: 'Add set' }).click();
+    await expect(page.locator('.set-card')).toHaveCount(2);
+    await page.evaluate(() =>
+      document.querySelector('.set-card')!.scrollIntoView({ block: 'start' }),
+    );
+    await statusLineCovers(page, 'Set added.', '.set-card input, .set-card button');
+    await accessible(page);
+  });
+
+  test('comes back by the plate’s CONTINUE on the exercise last shown, never by a reload', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const server = ownServer(
+      ownWorkout(
+        [
+          ownExercise(POOL[0], 1, [ownSet('goblet', 1)]),
+          ownExercise(POOL[1], 2, [ownSet('row', 1)]),
+        ],
+        2,
+      ),
+    );
+    await traineeSession(page, { ...server.handlers, ...traineeToday }, { weightUnitChosen: true });
+    await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+    await page.goto('/');
+    await page
+      .locator('section.today-card')
+      .getByRole('link', { name: 'Your workout', exact: true })
+      .click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    // Its only set logged (rima-beginner 22): T5a alone would open the cable row next time.
+    await page.getByRole('spinbutton', { name: 'Actual repetitions', exact: true }).fill('10');
+    await page.getByRole('button', { name: 'Log set' }).click();
+    await expect(page.locator('.logged-set')).toHaveCount(1);
+    expect(setPuts(server)).toEqual([`PUT ${OWN_ROUTE}/sets/set-goblet-1`]);
+
+    await page.locator('.player-top').getByRole('link', { name: 'Back to Today' }).click();
+    await expect(page).toHaveURL('/');
+    const plate = page.locator('app-client-tabs app-today-plate a.plate');
+    await expect(plate).toHaveAttribute('data-look', 'continue');
+    await plate.click();
+    await expect(page).toHaveURL(`/training/today?sessionId=${OWN}`);
+    await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+    await expect(page.getByText('EXERCISE 1 OF 2')).toBeVisible();
+  });
+});
+
 test.describe('A workout of one’s own (N9b3)', () => {
   for (const width of [390, 1440]) {
     test(`at ${width}px a trainee starts one, adds an exercise from TB Gym’s exercise library, logs it and finishes`, async ({
@@ -2349,7 +2621,8 @@ test.describe('A workout of one’s own (N9b3)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('button', { name: 'Add set' }).click();
     await expect(page.locator('.set-card')).toHaveCount(1);
-    await expect(page.locator('.save-status')).toContainText('Set added.');
+    // Heard, not drawn, in the flow over nothing of the header (CX45a).
+    await statusLineCovers(page, 'Set added.', '.player-top .eyebrow, .player-top h1');
     expect(server.writes).toEqual([
       { route: `DELETE ${OWN_ROUTE}/sets/set-goblet-2`, body: { version: 5 } },
       { route: `DELETE ${OWN_ROUTE}/exercises/perf-goblet`, body: { version: 6 } },
@@ -2405,6 +2678,12 @@ test.describe('A workout of one’s own (N9b3)', () => {
       await reps(card).fill('10');
       await rpe.fill('8.3');
       await expect(rpe).toHaveAttribute('aria-invalid', 'true');
+      // Focused, the refused box keeps its red edge in view: the 3px ring sits just inside it (CX45a).
+      await rpe.focus();
+      await expect(rpe).toHaveCSS('border-top-color', 'rgb(163, 38, 27)');
+      await expect(rpe).toHaveCSS('border-top-width', '2px');
+      await expect(rpe).toHaveCSS('outline-offset', '-5px');
+      await expect(rpe).toHaveCSS('outline-width', '3px');
       await card.getByRole('button', { name: 'Log set' }).click();
       await expect(card.locator('.player-error')).toHaveText(
         'How hard is a number from 5 to 10 in half steps, like 8 or 8.5.',

@@ -3768,26 +3768,90 @@ describe('TodayTraining on every phone (trainee fix plan T5b)', () => {
     });
   });
 
-  it('says Workout started. to screen readers only, and Set saved. on screen as before (V12)', async () => {
+  it('says Workout started., Set saved. and a record to screen readers only: nothing is drawn over the page (V12, CX45a)', async () => {
     const notStarted = day({
-      workouts: [workout({ workoutExecutionId: null, status: null, executionVersion: null })],
+      workouts: [
+        workout({
+          workoutExecutionId: null,
+          status: null,
+          executionVersion: null,
+          exercises: [
+            exercise({
+              sets: [
+                set(),
+                set({
+                  prescriptionId: 'prescription-2',
+                  performanceId: 'performance-2',
+                  position: 2,
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
     });
+    const started = day({
+      workouts: [
+        workout({
+          exercises: [
+            exercise({
+              sets: [
+                set(),
+                set({
+                  prescriptionId: 'prescription-2',
+                  performanceId: 'performance-2',
+                  position: 2,
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    const recordMyTrainingSet = vi
+      .fn<ApiClient['recordMyTrainingSet']>()
+      .mockReturnValueOnce(of(saved()))
+      .mockReturnValueOnce(
+        of(
+          saved({
+            setPerformanceId: 'performance-2',
+            actualLoad: 110,
+            actualRepetitions: 15,
+            isPersonalRecord: true,
+            recordKind: 'StrongestSet',
+          }),
+        ),
+      );
     const { fixture, host } = await render({
-      getMyTrainingToday: vi.fn().mockReturnValueOnce(of(notStarted)).mockReturnValue(of(day())),
+      getMyTrainingToday: vi.fn().mockReturnValueOnce(of(notStarted)).mockReturnValue(of(started)),
+      recordMyTrainingSet,
     });
     press(host, 'Start workout');
     await settle(fixture);
 
     const status = query(host, '.save-status');
     expect(status.getAttribute('role')).toBe('status');
+    // In the flow, never pinned over the header; it stays in the page while a workout is open.
+    expect(status.classList).toContain('save-status-live');
+    expect(status.classList).not.toContain('save-status-pinned');
     expect(textOf(status)).toBe('Workout started.');
     expect(status.querySelector('.save-status-text')).toBeNull();
     expect(query(status, 'span').classList).toContain('tb-visually-hidden');
 
+    query<HTMLButtonElement>(host.querySelectorAll('.set-card')[0], '.log-set').click();
+    await settle(fixture);
+    expect(textOf(status)).toBe('Set saved.');
+    expect(status.querySelector('.save-status-text')).toBeNull();
+    expect(query(status, 'span').classList).toContain('tb-visually-hidden');
+
+    // A record's sentence is heard too; its chip on the set shows it.
     press(host, 'Log set');
     await settle(fixture);
-    expect(textOf(query(status, '.save-status-text'))).toBe('Set saved.');
-    expect(status.querySelector('.tb-visually-hidden')).toBeNull();
+    expect(textOf(status)).toBe('New PR: 110 kg × 15');
+    expect(status.querySelector('.save-status-text')).toBeNull();
+    expect(query(status, 'span').classList).toContain('tb-visually-hidden');
+    expect(query(host, '.save-status')).toBe(status);
+    expect(status.classList).toContain('save-status-live');
   });
 
   it('captions a logged set from its own unit after a switch, and an edit keeps it (E12)', async () => {
@@ -4958,5 +5022,257 @@ describe('TodayTraining, a save that hangs (trainee fix plan CX05a)', () => {
     await settle(fixture);
     expect(addWorkoutNote).toHaveBeenCalledTimes(1);
     expect(api.completeMyWorkout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('TodayTraining, the player’s small slips (trainee fix plan CX45a)', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** Enter pressed in a box, as a keyboard sends it: the event, to read whether its default went. */
+  function enter(box: HTMLElement, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    box.dispatchEvent(event);
+    return event;
+  }
+
+  /** Back squat, then a Row of one set. */
+  const squatThenRow = (status: ClientWorkoutView['status'] = 'InProgress') =>
+    day({
+      workouts: [
+        workout({
+          status,
+          exercises: [
+            exercise(),
+            exercise({
+              prescriptionId: 'prescription-row',
+              performanceId: 'exercise-performance-2',
+              prescribedExerciseId: 'exercise-3',
+              prescribedExerciseName: 'Row',
+              actualExerciseId: 'exercise-3',
+              actualExerciseName: 'Row',
+              sets: [
+                set({ prescriptionId: 'prescription-row-1', performanceId: 'performance-row-1' }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+
+  /** The router leaves the player for another page of TB Gym and comes back: a new page, the same app. */
+  async function leaveAndReturn(fixture: ComponentFixture<TodayTraining>) {
+    expect(await fixture.componentInstance.canLeave()).toBe(true);
+    fixture.destroy();
+    const again = TestBed.createComponent(TodayTraining);
+    await settle(again);
+    return { fixture: again, host: again.nativeElement as HTMLElement };
+  }
+
+  const shownExercise = (host: HTMLElement) => textOf(query(host, '.workout-exercise h2'));
+
+  for (const box of ['Actual load', 'Actual repetitions']) {
+    it(`logs the set with Enter in its ${box === 'Actual load' ? 'weight' : 'reps'} box, as ✓ does`, async () => {
+      const { fixture, host, api } = await render();
+      document.body.append(host);
+      fill(host, 'Actual load', '62.5');
+      fill(host, 'Actual repetitions', '8');
+      await settle(fixture);
+
+      const typed = field(host, box);
+      typed.focus();
+      const pressed = enter(typed);
+      await settle(fixture);
+
+      expect(pressed.defaultPrevented).toBe(true);
+      expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+        'execution-1',
+        'performance-1',
+        expect.objectContaining({
+          load: 62.5,
+          loadUnit: 'Kilogram',
+          repetitions: 8,
+          isCompleted: true,
+        }),
+      );
+      expect(host.querySelector('.logged-set')).not.toBeNull();
+      // The program's rest starts, and focus goes where ✓ sends it.
+      expect(query(host, '[role="timer"]').textContent).toContain('2:00');
+      const edit = button(host, 'Edit set');
+      expect(document.activeElement).toBe(edit);
+      // The same key still held: its next repeat lands on Edit set and must not open the set again. A fresh press
+      // still edits.
+      expect(enter(edit, { repeat: true }).defaultPrevented).toBe(true);
+      expect(enter(edit).defaultPrevented).toBe(false);
+    });
+  }
+
+  it('logs with Enter in More options’ boxes too, and every box’s phone key reads Done', async () => {
+    const { fixture, host, api } = await render();
+    document.body.append(host);
+    await toggleFold(fixture, host, 'More options');
+    for (const name of ['set-load', 'set-reps', 'set-rpe', 'set-rir', 'set-note']) {
+      expect(query(host, `input[name="${name}"]`).getAttribute('enterkeyhint')).toBe('done');
+    }
+    fill(host, 'Actual RPE', '8.5');
+    await settle(fixture);
+    const rpe = field(host, 'Actual RPE');
+    rpe.focus();
+    enter(rpe);
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).toHaveBeenCalledExactlyOnceWith(
+      'execution-1',
+      'performance-1',
+      expect.objectContaining({ rpe: 8.5, isCompleted: true }),
+    );
+    expect(document.activeElement).toBe(button(host, 'Edit set'));
+  });
+
+  it('sends nothing for Shift+Enter, a held key’s repeats or Enter while an input method composes', async () => {
+    const { fixture, host, api } = await render();
+    document.body.append(host);
+    const load = field(host, 'Actual load');
+    load.focus();
+
+    expect(enter(load, { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(enter(load, { repeat: true }).defaultPrevented).toBe(true);
+    // The input method's own Enter is left alone.
+    expect(enter(load, { isComposing: true }).defaultPrevented).toBe(false);
+    await settle(fixture);
+
+    expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+    expect(host.querySelector('.logged-set')).toBeNull();
+    expect(document.activeElement).toBe(load);
+  });
+
+  it('sends nothing more for Enter while that set saves: the first save keeps its rest and its focus', async () => {
+    const save = new Subject<WorkoutSetSaveView>();
+    const recordMyTrainingSet = vi.fn(() => save);
+    const { fixture, host } = await render({ recordMyTrainingSet });
+    document.body.append(host);
+    const reps = field(host, 'Actual repetitions');
+    reps.focus();
+
+    enter(reps);
+    await settle(fixture);
+    expect(button(host, 'Log set').disabled).toBe(true);
+    expect(enter(reps).defaultPrevented).toBe(true);
+    await settle(fixture);
+    expect(recordMyTrainingSet).toHaveBeenCalledTimes(1);
+
+    save.next(saved());
+    save.complete();
+    await settle(fixture);
+    expect(recordMyTrainingSet).toHaveBeenCalledTimes(1);
+    expect(query(host, '[role="timer"]').textContent).toContain('2:00');
+    expect(document.activeElement).toBe(button(host, 'Edit set'));
+  });
+
+  it('sends nothing with Enter on a workout not started or finished', async () => {
+    const notStarted = day({
+      workouts: [workout({ workoutExecutionId: null, status: null, executionVersion: null })],
+    });
+    const { fixture, host, api } = await render({}, notStarted);
+    document.body.append(host);
+    // Not started: its boxes are disabled; a key that reaches one anyway sends nothing.
+    const load = field(host, 'Actual load');
+    expect(load.disabled).toBe(true);
+    enter(load);
+    await settle(fixture);
+    expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+  });
+
+  it('asks kg or lb? from Enter, and closing it gives focus back to the box', async () => {
+    const nothingNamed = day({
+      workouts: [
+        workout({
+          exercises: [
+            exercise({ sets: [set({ prescribedLoad: null, prescribedLoadUnit: null })] }),
+          ],
+        }),
+      ],
+    });
+    const { fixture, host, api } = await render({}, nothingNamed, undefined, accountUnit(null));
+    document.body.append(host);
+    fill(host, 'Actual load', '60');
+    await settle(fixture);
+    const load = field(host, 'Actual load');
+    load.focus();
+    enter(load);
+    await settle(fixture);
+    expect(textOf(query(dialog()!, 'h2'))).toBe('kg or lb?');
+    // The kit's dialog starts on its heading, so a held Enter presses none of its buttons.
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.tagName).not.toBe('BUTTON');
+
+    click(dialog()!, 'button[aria-label="Close"]');
+    await settle(fixture);
+    expect(dialog()).toBeNull();
+    expect(api.recordMyTrainingSet).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field(host, 'Actual load'));
+  });
+
+  describe('the place kept while the app is open', () => {
+    it('brings a program’s workout back on the exercise last shown, in a new player of the same app', async () => {
+      const { fixture, host } = await render({}, squatThenRow());
+      expect(shownExercise(host)).toBe('Back squat');
+      press(host, 'Next exercise →');
+      await settle(fixture);
+      expect(shownExercise(host)).toBe('Row');
+      expect(TestBed.inject(WorkoutMemory).lastShown('execution-1')).toBe('exercise-performance-2');
+
+      // Nothing typed: nothing waits, but the place does.
+      const back = await leaveAndReturn(fixture);
+      expect(shownExercise(back.host)).toBe('Row');
+      expect(TestBed.inject(WorkoutMemory).kept()).toEqual([]);
+
+      // Previous is told too.
+      press(back.host, 'Previous exercise');
+      await settle(back.fixture);
+      const again = await leaveAndReturn(back.fixture);
+      expect(shownExercise(again.host)).toBe('Back squat');
+    });
+
+    it('opens on the first exercise after a reload, as a first open does', async () => {
+      const first = await render({}, squatThenRow());
+      press(first.host, 'Next exercise →');
+      await settle(first.fixture);
+
+      TestBed.resetTestingModule();
+      const { host } = await render({}, squatThenRow());
+      expect(shownExercise(host)).toBe('Back squat');
+    });
+
+    it('forgets the place once a read shows the workout finished, and keeps none for one not started', async () => {
+      const getMyTrainingToday = vi
+        .fn()
+        .mockReturnValueOnce(of(squatThenRow()))
+        .mockReturnValue(of(squatThenRow('Completed')));
+      const { fixture } = await render({ getMyTrainingToday }, squatThenRow());
+      press(fixture.nativeElement as HTMLElement, 'Next exercise →');
+      await settle(fixture);
+      const memory = TestBed.inject(WorkoutMemory);
+      expect(memory.lastShown('execution-1')).toBe('exercise-performance-2');
+
+      // Finished on another phone: the next read shows it so.
+      const back = await leaveAndReturn(fixture);
+      expect(memory.lastShown('execution-1')).toBeNull();
+      expect(shownExercise(back.host)).toBe('Back squat');
+
+      TestBed.resetTestingModule();
+      const notStarted = day({
+        workouts: [workout({ workoutExecutionId: null, status: null, executionVersion: null })],
+      });
+      await render({}, notStarted);
+      expect(TestBed.inject(WorkoutMemory).shownWorkouts()).toEqual([]);
+    });
   });
 });

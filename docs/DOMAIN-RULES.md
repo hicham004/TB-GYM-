@@ -1268,6 +1268,11 @@ sign-in (Q8 (a)). A sign-out or a space switch with the player on screen, and an
 first, since there the work would go; a reload gets the browser's question and ends the memory; off the player those
 drop what is kept with no question (CX34). Nothing is logged on the way out (WEA-1; the trainee fix plan's CX05b2, the
 coachless review's B24, L34 and L32's × case).
+The player also keeps each running workout's exercise last shown, of one's own or a program's, in the same memory: when
+it comes back to that workout while the app is open, it opens there, after the exercise the address names and the first
+exercise holding kept numbers; one no longer in the workout falls through to where the player otherwise opens. It goes
+with the rest of that memory (a finish or a discard, here or as a read shows it, and Q8 (a)'s list); a reload ends it
+(the trainee fix plan's CX45a, the coachless review's L34).
 Finish saves a workout note typed and not yet saved before it finishes, through the note's own route (its cap,
 TRN-034's refusal and a released client's refusal unchanged), and its question says where the note goes; when the note
 is refused or does not go, nothing is finished, the box keeps its words and the page says why (the trainee fix plan's
@@ -1614,8 +1619,9 @@ for every set as a chosen one does), and asks before a finish with nothing logge
 a weight says "Type your reps first." and sends nothing; a weight more than twice last time's heaviest set of the
 exercise and at least 10 kg or 20 lb above it, in its own unit, is asked about first ("Is that right?", Log it or Fix
 it), unless a set already logged on it in this workout holds as much; the player opens on the exercise the exercise
-page added, else the first holding numbers typed and kept while the app is open (CX05b2, TRN-017), else the first with
-work left, else the last, the picker landing on the first it added; an empty workout
+page added, else the first holding numbers typed and kept while the app is open (CX05b2, TRN-017), else the exercise
+last shown while the app is open (CX45a, TRN-017; a program's workout too), else the first with work left, else the
+last, the picker landing on the first it added; an empty workout
 gives the accent to Add an exercise; and the finish summary has no "SESSION COMPLETE", no name line for "Workout"
 and counts the sets logged alone. The server answers every refusal.
 

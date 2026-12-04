@@ -271,6 +271,28 @@ describe('the exercise a workout of one’s own opens on (trainee fix plan T5a)'
     expect(landingExerciseIndex(finished)).toBe(0);
     expect(landingExerciseIndex(finished, 'own-exercise-2')).toBe(0);
   });
+
+  it('else on the exercise last shown while the app is open, for every running workout (CX45a)', () => {
+    const none = () => false;
+    // Rima's walk: the first exercise's only set logged, she comes back to it, not to where work is left.
+    expect(landingExerciseIndex(played(logged(1), row(2)), null, none, 'own-exercise-1')).toBe(0);
+    const program = {
+      ...played(row(1), row(2), row(3)),
+      own: false,
+    } as unknown as ClientWorkoutView;
+    expect(landingExerciseIndex(program, null, none, 'own-exercise-3')).toBe(2);
+    // The exercise named and the one holding typed numbers come first.
+    expect(landingExerciseIndex(program, 'own-exercise-2', none, 'own-exercise-3')).toBe(1);
+    const typed = (set: { performanceId: string | null }) => set.performanceId === 'own-set-2';
+    expect(landingExerciseIndex(program, null, typed, 'own-exercise-3')).toBe(1);
+    // One no longer in the workout falls through to T5a's rule; a finished workout opens on the first.
+    expect(landingExerciseIndex(played(logged(1), row(2)), null, none, 'own-exercise-9')).toBe(1);
+    expect(landingExerciseIndex(program, null, none, 'own-exercise-9')).toBe(0);
+    const finished = ownWorkoutAsPlayed(
+      ownWorkoutView({ status: 'Completed', exercises: [logged(1), row(2)] }),
+    );
+    expect(landingExerciseIndex(finished, null, none, 'own-exercise-2')).toBe(0);
+  });
 });
 
 describe('a refusal of a workout of one’s own', () => {

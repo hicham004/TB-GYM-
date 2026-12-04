@@ -356,7 +356,7 @@ textarea:focus-visible {
   color: var(--tb-accent-bright, #d9ed94);
 }
 .runner-summary-empty,
-.save-status-empty:not(.save-status-pinned),
+.save-status-empty:not(.save-status-live),
 .unit-note-empty {
   display: none;
 }

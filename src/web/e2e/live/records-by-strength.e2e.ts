@@ -278,7 +278,8 @@ test('a trainee on Free sees the owner example’s marks, a PR then the heaviest
   // 1. The lift's first workout is its starting line: 100 kg × 10 marks nothing, and its finish says so.
   await startingLine(page, tenantId, lift.id);
 
-  // 2. In the player: 110 × 15 is a PR, then 120 × 5 the heaviest weight, each said in the pill and marked on its set.
+  // 2. In the player: 110 × 15 is a PR, then 120 × 5 the heaviest weight, each heard on the status line (CX45a) and
+  // marked on its set.
   const workout = await ownWorkout(page, tenantId, lift.id, 2);
   await page.goto(`/training/today?sessionId=${workout.workoutExecutionId}`);
   const notice = page.locator('.save-status');

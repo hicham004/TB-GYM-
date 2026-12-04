@@ -25,6 +25,12 @@ export interface KeptWorkout {
   readonly unsettledNote: string | null;
 }
 
+/** Where a running workout was left (CX45a): its exercise shown, and whether it is a workout of one's own. */
+interface ShownPlace {
+  readonly exercisePerformanceId: string;
+  readonly own: boolean;
+}
+
 /**
  * Typed numbers wait while the app is open (the trainee fix plan's CX05b2, TRN-017). When the person goes from
  * the workout player to another page of TB Gym, the sets they changed and did not log, and the note box's words,
@@ -35,6 +41,9 @@ export interface KeptWorkout {
  * session and another account's sign-in all reset the tenant scope, which forgets everything at once (Q8 (a)).
  * Provided in root, it loads with the player's file: only the player imports it, so the first download does not
  * grow.
+ *
+ * It also keeps each running workout's exercise last shown (CX45a), so the player opens there again while the app
+ * is open; it goes with the rest.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkoutMemory {
@@ -42,6 +51,8 @@ export class WorkoutMemory {
   private readonly context = inject(TenantContext);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly held = new Map<string, KeptWorkout>();
+  /** The exercise last shown in each running workout, by workout execution id (CX45a). */
+  private readonly places = new Map<string, ShownPlace>();
   private key: string | null = null;
 
   constructor() {
@@ -80,7 +91,38 @@ export class WorkoutMemory {
 
   /** A workout finished or discarded, here or as a read shows it: nothing kept for it can be logged any more. */
   forget(workoutId: string): void {
-    this.keep(workoutId, null);
+    untracked(() => {
+      this.follow();
+      this.held.delete(workoutId);
+      this.places.delete(workoutId);
+    });
+  }
+
+  /** Notes the exercise shown in a running workout, by its performance id (CX45a); kept until the workout goes. */
+  show(workoutId: string, exercisePerformanceId: string, own: boolean): void {
+    untracked(() => {
+      this.follow();
+      if (this.key !== null) this.places.set(workoutId, { exercisePerformanceId, own });
+    });
+  }
+
+  /** The exercise last shown in a workout while the app is open, or null. */
+  lastShown(workoutId: string): string | null {
+    return untracked(() => {
+      this.follow();
+      return this.places.get(workoutId)?.exercisePerformanceId ?? null;
+    });
+  }
+
+  /** The workouts with an exercise last shown, so a read can forget those it shows ended. */
+  shownWorkouts(): readonly { readonly workoutExecutionId: string; readonly own: boolean }[] {
+    return untracked(() => {
+      this.follow();
+      return [...this.places].map(([workoutExecutionId, place]) => ({
+        workoutExecutionId,
+        own: place.own,
+      }));
+    });
   }
 
   /** Forgets what was kept for another space or session, whichever reset ran first. */
@@ -96,5 +138,6 @@ export class WorkoutMemory {
   private clear(): void {
     this.key = null;
     this.held.clear();
+    this.places.clear();
   }
 }

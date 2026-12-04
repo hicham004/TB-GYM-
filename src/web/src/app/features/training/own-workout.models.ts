@@ -131,14 +131,16 @@ export function isOwnWorkout(
  * The exercise a workout opens on (trainee fix plan T5a): the one named (the exercise page's "Add to your
  * workout" names the row it added, and since UI plan R7.3 the plate during a rest names the exercise the
  * player was left on), else the first holding numbers typed and not logged (CX05b2: kept while the app is
- * open), else, for a workout of one's own, the first with work left, a set still to log or none yet, else
- * the last, where Finish is. A program's workout opens on the first otherwise, and a finished one always
- * does.
+ * open), else the exercise last shown while the app is open (CX45a, any running workout), else, for a workout
+ * of one's own, the first with work left, a set still to log or none yet, else the last, where Finish is. A
+ * program's workout opens on the first otherwise, and a finished one always does. An exercise named or last
+ * shown that is no longer in the workout falls through to the next rule.
  */
 export function landingExerciseIndex(
   workout: ClientWorkoutView,
   performanceId: string | null = null,
   holdsTyped: (set: ClientSetView) => boolean = () => false,
+  lastShown: string | null = null,
 ): number {
   if (workout.status === 'Completed') return 0;
   const named = performanceId
@@ -147,6 +149,10 @@ export function landingExerciseIndex(
   if (named >= 0) return named;
   const typed = workout.exercises.findIndex((exercise) => exercise.sets.some(holdsTyped));
   if (typed >= 0) return typed;
+  const shown = lastShown
+    ? workout.exercises.findIndex((exercise) => exercise.performanceId === lastShown)
+    : -1;
+  if (shown >= 0) return shown;
   if (!isOwnWorkout(workout)) return 0;
   const open = workout.exercises.findIndex(
     (exercise) => !exercise.sets.length || exercise.sets.some((set) => !set.isCompleted),

@@ -3030,7 +3030,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   and says "Same as set 1"; ✓ with nothing typed asks for the reps; a weight more than twice last time's heaviest
   (and 10 kg or 20 lb above it) is asked about first ("Is that right?", Log it or Fix it); the player opens on the
   first exercise with work left, or the one the exercise page added, and the picker lands on the first it added.
-  Since CX05b2 a workout opened again while the app is open opens first on the exercise holding typed numbers.
+  Since CX05b2 a workout opened again while the app is open opens first on the exercise holding typed numbers;
+  since CX45a, else, coming back while the app is open, on the exercise last shown, for every workout.
 - The exercise ends on **one accent button** (trainee fix plan T5a): Next exercise, with Finish grey before it, or
   Finish on the last exercise; an empty workout of one's own gives the accent to Add an exercise.
 - A **rest timer ring** starts automatically, keeps time while the phone is locked, and keeps the
@@ -3066,6 +3067,15 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
 - Dark theme.
 - Backend: last-performance per exercise for pre-fill, and the PR rule (named, versioned,
   server-side, per `AGENTS.md`).
+- **The player's small slips** (the trainee fix plan's CX45a): its confirmations ("Set saved.", a record's sentence, a
+  set or an exercise added or removed, a swap, a note) are heard, not drawn, and nothing is drawn over the page: the
+  status line sits in the flow under the header, with CX05a's "Saving…" for a change on a line of its own; a record
+  keeps its chip, its burst and its buzz. Enter in a set's box (weight, reps and More options' three) logs it as ✓
+  does, through the same checks, and the phone's key reads Done; a held Enter's repeats do nothing, on the box and on
+  the Edit set it hands focus to. A focused box draws its ring inside its edge, and an effort box out of range keeps
+  its red edge outside the ring. On a
+  phone on its side (32rem tall or less) the top tightens, and where the body is 36rem wide in the page's own text the
+  exercise sits in two columns, its first set on the first screen (`today-training-short.scss`).
 - Trainee fix plan CX03b: in TB Gym's own space the set words are plain: "Weight" ("Weight (kg)", "Weight (lb)"),
   "How hard (optional)" with "RPE, 5 to 10 in half steps", and "Reps you had left (optional)", the boxes' names and
   refusals in the same words; the library, an exercise's page and the picker say "Front of thighs", "Back of
