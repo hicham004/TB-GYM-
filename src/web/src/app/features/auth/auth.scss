@@ -118,11 +118,35 @@
 }
 
 .auth-row {
-  align-items: center;
+  align-items: start;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8) var(--space-16);
   justify-content: space-between;
+}
+
+// The link beside the box is the box's row high, its words centred on the label's line.
+.auth-row > .auth-link {
+  align-items: center;
+  display: inline-flex;
+  min-block-size: var(--control-height-32);
+}
+
+// "Keep me signed in" and its quiet line, which starts under the label's words: the 16px box and its 8px gap.
+.auth-keep {
+  display: grid;
+}
+
+// Sign-in's box takes the line's room beside the link.
+.auth-row > .auth-keep {
+  flex: 1 1 auto;
+}
+
+// The hint adds no width of its own and wraps inside the box's column, so when it arrives once the app is live
+// (CX08b) the link keeps its place beside the box on a narrow phone.
+.auth-keep > .auth-hint {
+  contain: inline-size;
+  padding-inline-start: calc(16px + var(--space-8));
 }
 
 .auth-submit {

@@ -19,6 +19,7 @@ import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { PublicInvitation } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { FormAttempt } from '../../core/forms/form-attempt';
 import { houseMoment } from '../../core/i18n/house-dates';
 import { ActionTokenScrubber } from '../../core/security/action-token.service';
@@ -55,6 +56,7 @@ import { PasswordReveal } from '../../ui/password-reveal';
 export class AcceptInvitation implements OnInit {
   private readonly api = inject(ApiClient);
   private readonly auth = inject(AuthStore);
+  private readonly kept = inject(KeptOnThisPhone);
   private readonly csrf = inject(CsrfService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly handoff = inject(InvitationHandoff);
@@ -250,6 +252,9 @@ export class AcceptInvitation implements OnInit {
       // navigating away keeps it out of the history entry this page leaves behind.
       await this.scrubber.scrub(this.route);
       await this.auth.initialize(true);
+      // A new account is signed in for the browser session: a mark another sign-in left here goes (CX08b).
+      const signedIn = this.auth.user();
+      if (createsAccount && signedIn) this.kept.signedIn(signedIn.id, false);
       await this.tenants.load(result.tenantId);
       // A new coach starts on the coach dashboard; a new client completes their profile.
       await this.router.navigateByUrl(result.kind === 'Coach' ? '/' : '/profile');

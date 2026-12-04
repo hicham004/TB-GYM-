@@ -15,8 +15,10 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { ApiClient } from '../api/api-client';
 import { BodyweightUnit, CurrentUser } from '../api/api.models';
 import { CsrfService } from '../security/csrf.service';
+import { houseClientMembership } from '../tenancy/house-client';
 import { TenantStore } from '../tenancy/tenant.store';
 import { isThemeMode, PersonalModeStore, type ThemeMode } from '../theme/personal-mode.store';
+import { KeptOnThisPhone } from './kept-on-this-phone';
 
 /**
  * The mark the build leaves in each pre-rendered page: the homepage, what changed, sign-in and `/train`
@@ -49,6 +51,7 @@ export class AuthStore {
   private readonly csrf = inject(CsrfService);
   private readonly tenants = inject(TenantStore);
   private readonly theme = inject(PersonalModeStore);
+  private readonly kept = inject(KeptOnThisPhone);
   /** The build-time render of a pre-rendered page: no browser, no cookie, nothing to ask the API. */
   private readonly server = isPlatformServer(inject(PLATFORM_ID));
   private readonly startedSignedOut = startedSignedOut(this.server, inject(TransferState));
@@ -59,6 +62,11 @@ export class AuthStore {
   private quietFirstLoad = this.startedSignedOut && !this.server;
   private initialization: Promise<void> | null = null;
   private sessionRequest = 0;
+  /**
+   * The account the API named instead of the one on screen, when `stillSignedIn` found another account signed in from
+   * another tab: it is still signed in, so clearing this tab's ended session keeps its things and the mark (CX08b).
+   */
+  private signedInElsewhere: string | null = null;
   /** Personal settings save one at a time: the account's concurrency stamp rejects two at once. */
   private settingsQueue: Promise<unknown> = Promise.resolve();
 
@@ -96,6 +104,7 @@ export class AuthStore {
 
   async login(email: string, password: string, rememberMe: boolean): Promise<void> {
     const request = ++this.sessionRequest;
+    this.signedInElsewhere = null;
     // The chosen workspace is kept: signing in again after a session ended lands where the person
     // was (WEB-8). `TenantStore.load` keeps it only if this account is a member there.
     this.tenants.unload();
@@ -110,7 +119,16 @@ export class AuthStore {
       if (request !== this.sessionRequest) return;
       this.userState.set(user);
       this.theme.setMode(isThemeMode(user.preferredThemeMode) ? user.preferredThemeMode : 'system');
-      await this.tenants.load();
+      // The mark is set only for a sign-in kept on this phone by someone who trains with TB Gym (CX08b), which the
+      // account's memberships say; any other sign-in removes it, and another account's things go either way.
+      let keptByTrainee = false;
+      try {
+        await this.tenants.load();
+        keptByTrainee =
+          rememberMe && houseClientMembership(this.tenants.memberships()) !== undefined;
+      } finally {
+        if (request === this.sessionRequest) this.kept.signedIn(user.id, keptByTrainee);
+      }
     } finally {
       if (request === this.sessionRequest) this.loadingState.set(false);
     }
@@ -118,9 +136,12 @@ export class AuthStore {
 
   async logout(): Promise<void> {
     const request = ++this.sessionRequest;
+    this.signedInElsewhere = null;
     this.endedState.set(false);
     this.userState.set(null);
     this.theme.setMode('system');
+    // What this phone kept about the person goes, with the mark, before anything is sent (CX08b).
+    this.kept.wipe();
     // The chosen workspace is kept, as when a session ends by itself: signing in again lands where the
     // person was (X10). `TenantStore.load` keeps it only for an account that is a member there.
     this.tenants.unload();
@@ -139,13 +160,18 @@ export class AuthStore {
   /**
    * Clears a session that ended by itself, once the person has left the page they were on. It sends
    * nothing, since the server has no session left to end, and like signing out it keeps the chosen
-   * workspace, so signing in again lands where they were (WEB-8).
+   * workspace, so signing in again lands where they were (WEB-8), and wipes what this phone kept about
+   * the person (CX08b). When another account is signed in from another tab, only the ended account's things go.
    */
   expire(): void {
     ++this.sessionRequest;
+    const elsewhere = this.signedInElsewhere;
+    this.signedInElsewhere = null;
     this.endedState.set(false);
     this.userState.set(null);
     this.theme.setMode('system');
+    if (elsewhere) this.kept.forgetOthers(elsewhere);
+    else this.kept.wipe();
     this.tenants.unload();
     this.loadingState.set(false);
     this.initialization = Promise.resolve();
@@ -162,7 +188,9 @@ export class AuthStore {
     const request = this.sessionRequest;
     try {
       const user = await firstValueFrom(this.api.getCurrentUser());
-      return request === this.sessionRequest ? user?.id === shown.id : null;
+      if (request !== this.sessionRequest) return null;
+      this.signedInElsewhere = user && user.id !== shown.id ? user.id : null;
+      return user?.id === shown.id;
     } catch (error) {
       if (request !== this.sessionRequest) return null;
       return error instanceof HttpErrorResponse && error.status === 401 ? false : null;
@@ -202,6 +230,7 @@ export class AuthStore {
 
   private async loadSession(): Promise<void> {
     const request = ++this.sessionRequest;
+    this.signedInElsewhere = null;
     const quiet = this.quietFirstLoad;
     this.quietFirstLoad = false;
     if (!quiet) this.loadingState.set(true);
@@ -211,6 +240,9 @@ export class AuthStore {
       const user = await firstValueFrom(this.api.getCurrentUser());
       if (request !== this.sessionRequest) return;
       if (user === null) {
+        // The API says nobody: a session this browser held has ended, so what it kept goes (CX08b). A page served
+        // pre-rendered asked nothing and a check that failed learned nothing: neither wipes.
+        this.kept.wipe();
         this.forgetSession();
         return;
       }
@@ -221,6 +253,7 @@ export class AuthStore {
       if (previous !== null && previous.id !== user.id) this.tenants.clear();
       this.endedState.set(false);
       this.userState.set(user);
+      this.kept.forgetOthers(user.id);
       this.theme.setMode(isThemeMode(user.preferredThemeMode) ? user.preferredThemeMode : 'system');
       await this.tenants.load();
     } catch {

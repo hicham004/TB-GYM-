@@ -1782,6 +1782,7 @@ export type ConfirmEmailCheckResponse = {
   passwordNeeded: boolean;
   documents: Array<LegalDocumentToAccept>;
   email: string;
+  traineeSignUp: boolean;
 };
 
 export type ConfirmEmailRequest = {
@@ -1789,6 +1790,7 @@ export type ConfirmEmailRequest = {
   code: string;
   password?: null | string;
   legalDocumentIds?: null | Array<string>;
+  keepSignedIn?: boolean;
 };
 
 export type ContactFormStampView = {
@@ -4624,6 +4626,11 @@ export type ResendClientInvitationRequest = {
   version: number | string;
 };
 
+export type ResetPasswordCheckRequest = {
+  userId: string;
+  code: string;
+};
+
 export type ResetPasswordRequest = {
   userId: string;
   code: string;
@@ -6480,6 +6487,31 @@ export type RequestConfirmationLinkResponses = {
 
 export type RequestConfirmationLinkResponse =
   RequestConfirmationLinkResponses[keyof RequestConfirmationLinkResponses];
+
+export type CheckResetLinkData = {
+  body: ResetPasswordCheckRequest;
+  path?: never;
+  query?: never;
+  url: '/api/auth/reset-password/check';
+};
+
+export type CheckResetLinkErrors = {
+  /**
+   * Bad Request
+   */
+  400: ProblemDetails;
+};
+
+export type CheckResetLinkError = CheckResetLinkErrors[keyof CheckResetLinkErrors];
+
+export type CheckResetLinkResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type CheckResetLinkResponse = CheckResetLinkResponses[keyof CheckResetLinkResponses];
 
 export type ResetPasswordData = {
   body: ResetPasswordRequest;

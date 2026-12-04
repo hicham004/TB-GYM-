@@ -144,7 +144,12 @@ const SCREENS: {
     open: async (page) => {
       await mockSignedOut(page, {
         'POST /api/auth/confirm-email/check': (route) =>
-          json(route, 200, { passwordNeeded: true, documents: [], email: 'nour@example.test' }),
+          json(route, 200, {
+            passwordNeeded: true,
+            documents: [],
+            email: 'nour@example.test',
+            traineeSignUp: true,
+          }),
         'POST /api/auth/confirm-email': (route) =>
           json(route, 400, {
             code: 'invalid_or_expired_token',
@@ -153,6 +158,7 @@ const SCREENS: {
       });
       await page.goto(`/auth/confirm-email?userId=${ACCOUNT_ID}&code=confirm-code`);
       await expect(page.getByRole('button', { name: 'Confirm and sign in' })).toBeVisible();
+      await expect(page.getByLabel('Keep me signed in on this phone')).toBeChecked();
     },
     fail: async (page) => {
       await page.getByLabel('Password', { exact: true }).fill('cedar and sea at dawn');
@@ -914,4 +920,142 @@ test('under a dark scheme the signed-out screens keep their light page and a lig
   await page.getByRole('link', { name: 'Return to sign in' }).click();
   await expect(page.locator('h1')).toContainText('Welcome');
   await expect(darkSchemeBar).toHaveAttribute('content', '#f5f3ea');
+});
+
+/**
+ * Trainee fix plan CX08b (Q8): a trainee's password page offers to stay signed in on this phone, ticked; a coach's
+ * offers nothing. Sign-in says the lock is coming from the third wrong password.
+ */
+test.describe('staying signed in, and the lock said before it comes (CX08b)', () => {
+  test.use({ allowedConsoleErrors: { patterns: [/status of (400|401|429)/] } });
+
+  /** The password page for a link whose check answers `traineeSignUp`; what each confirmation sends. */
+  async function passwordPage(page: Page, traineeSignUp: boolean): Promise<unknown[]> {
+    const sent: unknown[] = [];
+    await mockSignedOut(page, {
+      'POST /api/auth/confirm-email/check': (route) =>
+        json(route, 200, {
+          passwordNeeded: true,
+          documents: [],
+          email: 'nour@example.test',
+          traineeSignUp,
+        }),
+      'POST /api/auth/confirm-email': (route) => {
+        sent.push(route.request().postDataJSON());
+        return route.fulfill({ status: 204 });
+      },
+    });
+    await page.goto(`/auth/confirm-email?userId=${ACCOUNT_ID}&code=confirm-code`);
+    await ready(page);
+    return sent;
+  }
+
+  for (const [width, big] of [
+    [390, false],
+    [360, true],
+  ] as const) {
+    test(`a trainee's password page keeps them signed in unless unticked, by keyboard, at ${width}px${big ? ' with 200% text' : ''}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const sent = await passwordPage(page, true);
+      if (big) await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+      const keep = page.getByLabel('Keep me signed in on this phone');
+      await expect(keep).toBeChecked();
+      await expect(keep).toHaveAccessibleDescription('Not your phone? Untick this.');
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`confirm-keep-${width}${big ? '-200' : ''}.png`),
+        fullPage: true,
+      });
+
+      // The box comes after the password and its eye, and Space unticks it.
+      const password = page.getByLabel('Password', { exact: true });
+      await password.fill('cedar and sea at dawn');
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: 'Show password' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(keep).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(keep).not.toBeChecked();
+      await page.keyboard.press('Enter');
+
+      await expect(page.getByText('Email confirmed')).toBeVisible();
+      expect(sent).toEqual([
+        {
+          userId: ACCOUNT_ID,
+          code: 'confirm-code',
+          password: 'cedar and sea at dawn',
+          legalDocumentIds: null,
+          keepSignedIn: false,
+        },
+      ]);
+    });
+  }
+
+  test("a coach's password page offers no box and keeps the sign-in to the browser session", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sent = await passwordPage(page, false);
+
+    await expect(page.getByLabel('Keep me signed in on this phone')).toHaveCount(0);
+    await expect(page.getByText('Not your phone?')).toHaveCount(0);
+    await page.getByLabel('Password', { exact: true }).fill('cedar and sea at dawn');
+    await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+
+    await expect(page.getByText('Email confirmed')).toBeVisible();
+    expect(sent).toEqual([expect.objectContaining({ keepSignedIn: false })]);
+  });
+
+  for (const [width, big] of [
+    [390, false],
+    [360, true],
+  ] as const) {
+    test(`sign-in says from the third wrong password that the fifth locks the account, at ${width}px${big ? ' with 200% text' : ''}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockSignedOut(page, {
+        'POST /api/auth/login': (route) =>
+          json(route, 401, { code: 'invalid_credentials', message: 'Unauthorized' }),
+      });
+      await page.goto('/auth/sign-in');
+      await ready(page);
+      if (big) await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      await page.getByLabel('Email').fill('nour@example.test');
+      await page.getByLabel('Password', { exact: true }).fill('not-the-password');
+      const signIn = page.getByRole('button', { name: 'Sign in' });
+      const warning = page.locator('[data-lock-ahead]');
+
+      for (const refusal of [1, 2]) {
+        await signIn.click();
+        await expect(page.locator('[data-just-signed-up]')).toBeVisible();
+        await expect(warning, `refusal ${refusal}`).toHaveCount(0);
+        await expect(signIn).toBeEnabled();
+      }
+      await signIn.click();
+
+      const lines = page.locator('#sign-in-summary > span');
+      await expect(lines.nth(0)).toHaveText('Email or password is incorrect.');
+      await expect(lines.nth(1)).toHaveText(
+        'Five wrong passwords in a row lock the account for 15 minutes. Not sure? Reset your password.',
+      );
+      await expect(lines.nth(2)).toHaveText(
+        'Just signed up? Open the link we emailed you to choose your password.',
+      );
+      await expect(warning.getByRole('link', { name: 'Reset your password' })).toHaveAttribute(
+        'href',
+        '/auth/forgot-password',
+      );
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`sign-in-lock-ahead-${width}${big ? '-200' : ''}.png`),
+        fullPage: true,
+      });
+    });
+  }
 });

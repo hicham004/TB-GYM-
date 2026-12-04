@@ -1059,6 +1059,7 @@ for (const width of [390, 1440]) {
             passwordNeeded: true,
             documents: [CONSUMER_TERMS],
             email: NOUR.email,
+            traineeSignUp: true,
           });
         },
         'POST /api/auth/confirm-email': (route) => {
@@ -1088,6 +1089,10 @@ for (const width of [390, 1440]) {
       'Placeholder sentence for the Consumer terms, not legal wording.',
     );
     await expect(page.getByRole('button', { name: 'Confirm and sign in' })).toBeVisible();
+    // Q8 (CX08b): kept signed in on this phone unless unticked.
+    const keep = page.getByLabel('Keep me signed in on this phone');
+    await expect(keep).toBeChecked();
+    await expect(keep).toHaveAccessibleDescription('Not your phone? Untick this.');
     await expectNoHorizontalOverflow(page);
     await expectAccessible(page);
     await page.screenshot({
@@ -1103,8 +1108,54 @@ for (const width of [390, 1440]) {
     await password.press('Enter');
 
     await expectTodayInTheHouse(page, asked);
-    expect(sent).toEqual([{ ...LINK, password: CHOSEN, legalDocumentIds: ['consumer-1'] }]);
+    expect(sent).toEqual([
+      { ...LINK, password: CHOSEN, legalDocumentIds: ['consumer-1'], keepSignedIn: true },
+    ]);
     expect(new URL(page.url()).searchParams.get('code')).toBeNull();
+    // This phone now holds the nameless mark (CX08b).
+    expect(await page.evaluate(() => localStorage.getItem('tb.kept-signed-in'))).toBe('1');
+  });
+}
+
+/** CX08b: signing in from `/train` opens Today in the house, one tap sooner than its own Open Today. */
+for (const path of ['/train', '/train/sign-up']) {
+  test(`Sign in from ${path} opens Today in TB Gym’s space for someone who trains with TB Gym and is also a coach’s client`, async ({
+    page,
+  }) => {
+    let signedIn = false;
+    const sent: unknown[] = [];
+    const asked = spacesAsked(page);
+    await page.clock.setFixedTime(new Date(NOW));
+    await mockSession(page, {
+      user: NOUR,
+      extra: {
+        'GET /api/auth/me': (route) => json(route, 200, signedIn ? NOUR : null),
+        'GET /api/tenants': (route) => json(route, 200, signedIn ? [ATLAS, HOUSE] : []),
+        'GET /api/auth/register/trainee': (route) => json(route, 200, openStatus()),
+        'POST /api/auth/login': (route) => {
+          sent.push(route.request().postDataJSON());
+          signedIn = true;
+          return json(route, 200, NOUR);
+        },
+        ...TRAINEE_TODAY,
+      },
+    });
+    await open(page, path);
+
+    // /train's header carries Sign in; its form carries "Already have an account? Sign in".
+    await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
+    await expect(page).toHaveURL(`/auth/sign-in?returnUrl=${encodeURIComponent(path)}`);
+    await ready(page);
+    await page.getByLabel('Email').fill(NOUR.email);
+    await page.getByLabel('Password', { exact: true }).fill(CHOSEN);
+    await page.getByLabel('Keep me signed in').check();
+    asked.today.length = 0;
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expectTodayInTheHouse(page, asked);
+    expect(sent).toEqual([{ email: NOUR.email, password: CHOSEN, rememberMe: true }]);
+    // Kept, by someone who trains with TB Gym: the mark (CX08b).
+    expect(await page.evaluate(() => localStorage.getItem('tb.kept-signed-in'))).toBe('1');
   });
 }
 

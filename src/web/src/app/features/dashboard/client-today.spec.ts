@@ -9,6 +9,7 @@ import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile, UpdateClientIntakeRequest } from '../../core/api/api.models';
 import type { ClientTrainingDayResult, OwnWorkoutView } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { MessagingRealtimeService } from '../../core/messaging/messaging-realtime.service';
 import { NotificationStore } from '../../core/notifications/notification.store';
@@ -1622,7 +1623,10 @@ describe('ClientToday', () => {
   });
 
   describe('the first run (trainee fix plan T4b)', () => {
-    afterEach(() => localStorage.clear());
+    afterEach(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
 
     const firstRun = (host: HTMLElement) => host.querySelector<HTMLElement>('app-today-first-run');
     const notStarted = (overrides: Partial<ClientSelfProfile> = {}) =>
@@ -1788,7 +1792,7 @@ describe('ClientToday', () => {
       expect(textOf(heading)).toBe('Your workout');
       expect(document.activeElement).toBe(heading);
       // Nothing is kept on the device: the profile's InProgress keeps it away everywhere.
-      expect(firstRunClosedHere('maya')).toBe(false);
+      expect(firstRunClosedHere(TestBed.inject(KeptOnThisPhone), 'maya')).toBe(false);
     });
   });
 

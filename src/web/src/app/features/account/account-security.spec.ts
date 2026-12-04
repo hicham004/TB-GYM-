@@ -222,6 +222,44 @@ describe('Settings › Password and security', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('wipes what this phone kept, and the mark, before reading the session again (CX08b)', async () => {
+    const { fixture, host, auth, router } = await render();
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    localStorage.setItem('tb.kept-signed-in', '1');
+    localStorage.setItem('tb.me:user-1:first-run.not-now', 'closed');
+    localStorage.setItem('tb-gym.active-tenant', 'tenant-1');
+    let heldWhenRead: string | null = 'not read';
+    auth.initialize.mockImplementation(() => {
+      heldWhenRead = localStorage.getItem('tb.kept-signed-in');
+      return Promise.resolve();
+    });
+
+    press(host, 'Sign out everywhere');
+    await settle(fixture);
+    press(dialog()!, 'Sign out everywhere');
+    await settle(fixture);
+
+    expect(heldWhenRead).toBeNull();
+    expect(localStorage.getItem('tb.me:user-1:first-run.not-now')).toBeNull();
+    expect(localStorage.getItem('tb-gym.active-tenant')).toBe('tenant-1');
+    localStorage.clear();
+  });
+
+  it('wipes nothing when signing out everywhere fails (CX08b)', async () => {
+    const { fixture, host } = await render({
+      revokeAllSessions: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+    });
+    localStorage.setItem('tb.kept-signed-in', '1');
+
+    press(host, 'Sign out everywhere');
+    await settle(fixture);
+    press(dialog()!, 'Sign out everywhere');
+    await settle(fixture);
+
+    expect(localStorage.getItem('tb.kept-signed-in')).toBe('1');
+    localStorage.clear();
+  });
+
   it('asks before a half-typed password change is left behind', async () => {
     const { fixture, host } = await render();
     const page = fixture.componentInstance;

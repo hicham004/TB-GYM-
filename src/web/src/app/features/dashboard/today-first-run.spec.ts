@@ -11,6 +11,7 @@ import type {
   UpdateClientIntakeRequest,
 } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -122,10 +123,16 @@ function choose(host: HTMLElement, legend: string, label: string): HTMLInputElem
   return radio;
 }
 
+/** Whether this phone keeps the card away for the account, read the way Today reads it. */
+function closedHere(userId: string | null): boolean {
+  return firstRunClosedHere(TestBed.inject(KeptOnThisPhone), userId);
+}
+
 describe('TodayFirstRun (trainee fix plan T4b)', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('asks three questions in a trainee’s words, as native radio groups, with nothing picked', async () => {
@@ -208,7 +215,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
     expect(saved.onboardingStatus).toBe('InProgress');
     expect(done).toHaveBeenCalledExactlyOnceWith(saved);
     // The server's InProgress keeps the card away everywhere: nothing is kept on this device.
-    expect(firstRunClosedHere(RANA.id)).toBe(false);
+    expect(closedHere(RANA.id)).toBe(false);
     expect(announced(host)).toBe('');
   });
 
@@ -317,11 +324,34 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
     press(host, 'Not now');
 
     expect(done).toHaveBeenCalledExactlyOnceWith(null);
-    expect(firstRunClosedHere(RANA.id)).toBe(true);
-    expect(firstRunClosedHere('user-someone-else')).toBe(false);
-    expect(firstRunClosedHere(null)).toBe(false);
+    expect(closedHere(RANA.id)).toBe(true);
+    expect(closedHere('user-someone-else')).toBe(false);
+    expect(closedHere(null)).toBe(false);
     expect(updateWeightUnit).not.toHaveBeenCalled();
     expect(api.updateSelfIntake).not.toHaveBeenCalled();
+  });
+
+  it('keeps Not now under the account where this phone keeps things, so it goes with the rest at sign-out (CX08b)', async () => {
+    const { host } = await render();
+
+    press(host, 'Not now');
+
+    // No mark: for this browser only, in session storage, under the account's id; never the old key.
+    expect(sessionStorage.getItem(`tb.me:${RANA.id}:first-run.not-now`)).toBe('closed');
+    expect(localStorage.getItem(`tb.first-run.not-now:${RANA.id}`)).toBeNull();
+
+    TestBed.inject(KeptOnThisPhone).wipe();
+    expect(closedHere(RANA.id)).toBe(false);
+  });
+
+  it('keeps Not now past the browser on a phone that keeps the trainee signed in (CX08b)', async () => {
+    localStorage.setItem('tb.kept-signed-in', '1');
+    const { host } = await render();
+
+    press(host, 'Not now');
+
+    expect(localStorage.getItem(`tb.me:${RANA.id}:first-run.not-now`)).toBe('closed');
+    expect(sessionStorage.length).toBe(0);
   });
 
   it('saves a unit picked alone to the account, sends no intake, and remembers the card as done here', async () => {
@@ -335,7 +365,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
     expect(updateWeightUnit).toHaveBeenCalledExactlyOnceWith('Pound');
     expect(api.updateSelfIntake).not.toHaveBeenCalled();
     expect(done).toHaveBeenCalledExactlyOnceWith(null);
-    expect(firstRunClosedHere(RANA.id)).toBe(true);
+    expect(closedHere(RANA.id)).toBe(true);
   });
 
   it('keeps the card and says so when the unit can’t be saved, sending no intake', async () => {
@@ -352,7 +382,7 @@ describe('TodayFirstRun (trainee fix plan T4b)', () => {
     expect(announced(host)).toBe('Your answers aren’t saved. Try again.');
     expect(api.updateSelfIntake).not.toHaveBeenCalled();
     expect(done).not.toHaveBeenCalled();
-    expect(firstRunClosedHere(RANA.id)).toBe(false);
+    expect(closedHere(RANA.id)).toBe(false);
   });
 
   it('saves once while the answer is on its way, however often Save is pressed', async () => {

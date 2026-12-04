@@ -515,3 +515,224 @@ describe('AuthStore when a session ends', () => {
     expect(auth.user()?.id).toBe('user-maya');
   });
 });
+
+/** What this phone keeps about a person, and the mark, follow the session (trainee fix plan CX08b, the phone rule). */
+describe('AuthStore and what stays on this phone', () => {
+  const MARK = 'tb.kept-signed-in';
+  const MAYA_KEPT = 'tb.me:user-maya:first-run.not-now';
+  const OMAR_KEPT = 'tb.me:user-omar:first-run.not-now';
+  const HOUSE = {
+    tenantId: 'house',
+    tenantName: 'TB Gym',
+    tenantSlug: 'tb-gym',
+    role: 'Client',
+    isHouse: true,
+  } as const;
+  const ATLAS = {
+    tenantId: 'atlas',
+    tenantName: 'Atlas',
+    tenantSlug: 'atlas',
+    role: 'Client',
+  } as const;
+  const HOUSE_COACH = { ...HOUSE, role: 'Coach' } as const;
+
+  function holdsMayasThings(): void {
+    localStorage.setItem(MARK, '1');
+    localStorage.setItem(MAYA_KEPT, 'closed');
+    sessionStorage.setItem(MAYA_KEPT, 'closed');
+  }
+
+  function configureSignIn(memberships: readonly object[]) {
+    const { api } = configure();
+    const login = vi.fn(() => of({ ...maya }));
+    Object.assign(api, { login });
+    api.getTenants.mockImplementation(() => of([...memberships]) as never);
+    return { api, login };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('wipes it at sign-out, before anything is sent, and keeps the chosen workspace', async () => {
+    const { api } = configure();
+    let heldWhenSent: string | null = 'not sent';
+    api.logout.mockImplementation(() => {
+      heldWhenSent = localStorage.getItem(MARK);
+      return of(undefined);
+    });
+    const auth = TestBed.inject(AuthStore);
+    await auth.initialize();
+    holdsMayasThings();
+    localStorage.setItem('tb-gym.active-tenant', 'house');
+
+    await auth.logout();
+
+    expect(heldWhenSent).toBeNull();
+    expect(localStorage.getItem(MARK)).toBeNull();
+    expect(localStorage.getItem(MAYA_KEPT)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.getItem('tb-gym.active-tenant')).toBe('house');
+  });
+
+  it('wipes it when a session that ended is cleared', async () => {
+    configure();
+    const auth = TestBed.inject(AuthStore);
+    await auth.initialize();
+    holdsMayasThings();
+
+    auth.markEnded();
+    expect(localStorage.getItem(MARK)).toBe('1');
+    auth.expire();
+
+    expect(localStorage.getItem(MARK)).toBeNull();
+    expect(localStorage.getItem(MAYA_KEPT)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('keeps the things and the mark of an account signed in from another tab when this tab’s session is cleared', async () => {
+    const { api } = configure();
+    const auth = TestBed.inject(AuthStore);
+    await auth.initialize();
+    // Omar signed in, kept, from another tab; this tab still shows Maya.
+    localStorage.setItem(MARK, '1');
+    localStorage.setItem(OMAR_KEPT, 'closed');
+    sessionStorage.setItem(MAYA_KEPT, 'closed');
+    api.getCurrentUser.mockImplementation(() => of({ ...maya, id: 'user-omar' }));
+
+    expect(await auth.stillSignedIn()).toBe(false);
+    auth.markEnded();
+    auth.expire();
+
+    expect(localStorage.getItem(MARK)).toBe('1');
+    expect(localStorage.getItem(OMAR_KEPT)).toBe('closed');
+    expect(sessionStorage.getItem(MAYA_KEPT)).toBeNull();
+  });
+
+  it('wipes everything when the check that ended the session found nobody signed in', async () => {
+    const { api } = configure();
+    const auth = TestBed.inject(AuthStore);
+    await auth.initialize();
+    holdsMayasThings();
+    localStorage.setItem(OMAR_KEPT, 'closed');
+    api.getCurrentUser.mockImplementation(() => of(null));
+
+    expect(await auth.stillSignedIn()).toBe(false);
+    auth.markEnded();
+    auth.expire();
+
+    expect(localStorage.getItem(MARK)).toBeNull();
+    expect(localStorage.getItem(OMAR_KEPT)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('wipes it when the session check answers nobody while the browser holds the mark', async () => {
+    const { api } = configure();
+    api.getCurrentUser.mockImplementation(() => of(null));
+    holdsMayasThings();
+
+    await TestBed.inject(AuthStore).initialize();
+
+    expect(localStorage.getItem(MARK)).toBeNull();
+    expect(localStorage.getItem(MAYA_KEPT)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('wipes nothing on a page served pre-rendered, which asked nothing', async () => {
+    const { api } = configure();
+    TestBed.configureTestingModule({
+      providers: [{ provide: PRERENDERED_FOR_VISITORS_ONLY, useValue: true }],
+    });
+    TestBed.inject(TransferState).set(RENDERED_SIGNED_OUT, true);
+    holdsMayasThings();
+
+    await TestBed.inject(AuthStore).initialize();
+
+    expect(api.getCurrentUser).not.toHaveBeenCalled();
+    expect(localStorage.getItem(MARK)).toBe('1');
+    expect(localStorage.getItem(MAYA_KEPT)).toBe('closed');
+  });
+
+  it('wipes nothing when the check fails: offline is not a session that ended', async () => {
+    const { api } = configure();
+    api.getCurrentUser.mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 0 })),
+    );
+    holdsMayasThings();
+
+    await TestBed.inject(AuthStore).initialize();
+
+    expect(localStorage.getItem(MARK)).toBe('1');
+    expect(localStorage.getItem(MAYA_KEPT)).toBe('closed');
+  });
+
+  it('drops another account’s things when the session found is someone else’s, and keeps the mark', async () => {
+    configure();
+    localStorage.setItem(MARK, '1');
+    localStorage.setItem(MAYA_KEPT, 'closed');
+    localStorage.setItem(OMAR_KEPT, 'closed');
+
+    await TestBed.inject(AuthStore).initialize();
+
+    expect(localStorage.getItem(OMAR_KEPT)).toBeNull();
+    expect(localStorage.getItem(MAYA_KEPT)).toBe('closed');
+    expect(localStorage.getItem(MARK)).toBe('1');
+  });
+
+  it('sets the mark after a sign-in kept on this phone by someone who trains with TB Gym', async () => {
+    configureSignIn([ATLAS, HOUSE]);
+    sessionStorage.setItem(MAYA_KEPT, 'closed');
+    localStorage.setItem(OMAR_KEPT, 'closed');
+
+    await TestBed.inject(AuthStore).login('maya@example.test', 'correct-horse-battery', true);
+
+    expect(localStorage.getItem(MARK)).toBe('1');
+    expect(localStorage.getItem(MAYA_KEPT)).toBe('closed');
+    expect(localStorage.getItem(OMAR_KEPT)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('removes the mark after any other sign-in: unticked, a coach’s client, or the house’s staff', async () => {
+    const cases: [readonly object[], boolean][] = [
+      [[HOUSE], false],
+      [[ATLAS], true],
+      [[HOUSE_COACH], true],
+    ];
+    for (const [memberships, rememberMe] of cases) {
+      TestBed.resetTestingModule();
+      configureSignIn(memberships);
+      localStorage.setItem(MARK, '1');
+      localStorage.setItem(MAYA_KEPT, 'closed');
+
+      await TestBed.inject(AuthStore).login('maya@example.test', 'correct', rememberMe);
+
+      expect(localStorage.getItem(MARK)).toBeNull();
+      expect(localStorage.getItem(MAYA_KEPT)).toBeNull();
+      expect(sessionStorage.getItem(MAYA_KEPT)).toBe('closed');
+      localStorage.clear();
+      sessionStorage.clear();
+    }
+  });
+
+  it('removes the mark when the workspaces cannot be read after signing in', async () => {
+    const { api } = configureSignIn([HOUSE]);
+    api.getTenants.mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    localStorage.setItem(MARK, '1');
+    localStorage.setItem(OMAR_KEPT, 'closed');
+
+    await expect(
+      TestBed.inject(AuthStore).login('maya@example.test', 'correct', true),
+    ).rejects.toBeDefined();
+
+    expect(localStorage.getItem(MARK)).toBeNull();
+    expect(localStorage.getItem(OMAR_KEPT)).toBeNull();
+  });
+});

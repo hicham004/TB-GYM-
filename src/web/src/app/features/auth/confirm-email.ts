@@ -18,10 +18,12 @@ import { firstValueFrom, map, type Observable } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { ConfirmEmailCheckResponse } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { FormAttempt } from '../../core/forms/form-attempt';
 import { ActionTokenScrubber } from '../../core/security/action-token.service';
 import { CsrfService } from '../../core/security/csrf.service';
 import { Button, ButtonLink } from '../../ui/button';
+import { Checkbox } from '../../ui/checkbox';
 import { Control, Field } from '../../ui/field';
 import { PasswordReveal } from '../../ui/password-reveal';
 import { LegalAcceptance } from '../legal/legal-acceptance';
@@ -47,7 +49,9 @@ const USED_OR_OLD = $localize`This link was already used, or it’s more than a 
  * (T2c), chooses its password here, with the documents in force, and is signed in and taken to Today (a coach's
  * Today for a new owner); a link that asks no password, of an account already confirmed, confirms with one tap and
  * goes on to sign in. The page names the account the link is for, so a password manager saves the pair, and asks the
- * password once, with its eye (CX07b, the coachless plan's default 13). A used link leads with Sign in.
+ * password once, with its eye (CX07b, the coachless plan's default 13). A used link leads with Sign in. A trainee's
+ * sign-up offers "Keep me signed in on this phone", ticked (CX08b, Q8): kept, the sign-in lasts 30 days and this phone
+ * holds the mark; a coach's registration offers no box and signs in for the browser session.
  */
 @Component({
   selector: 'app-confirm-email',
@@ -55,6 +59,7 @@ const USED_OR_OLD = $localize`This link was already used, or it’s more than a 
     AuthFrame,
     Button,
     ButtonLink,
+    Checkbox,
     ConfirmationLinkResend,
     Control,
     Field,
@@ -69,6 +74,7 @@ const USED_OR_OLD = $localize`This link was already used, or it’s more than a 
 export class ConfirmEmail implements OnInit {
   private readonly api = inject(ConfirmEmailApi);
   private readonly auth = inject(AuthStore);
+  private readonly kept = inject(KeptOnThisPhone);
   private readonly csrf = inject(CsrfService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -96,6 +102,8 @@ export class ConfirmEmail implements OnInit {
   protected readonly submitting = signal(false);
   /** Whether this link asks for a password: an account a sign-up made has none until it is chosen here. */
   protected readonly passwordNeeded = signal(false);
+  /** The link completes a sign-up into the house (CX08a): the page offers to keep the person signed in. */
+  protected readonly traineeSignUp = signal(false);
   /** The account's address, which the check answers for a link that checks out alone (CX07b). */
   protected readonly email = signal('');
   protected readonly error = signal<string | null>(null);
@@ -110,6 +118,7 @@ export class ConfirmEmail implements OnInit {
   );
   protected readonly form = this.formBuilder.nonNullable.group({
     password: ['', [Validators.required, Validators.minLength(12)]],
+    keepSignedIn: [true],
   });
 
   constructor() {
@@ -147,6 +156,7 @@ export class ConfirmEmail implements OnInit {
       const check = await firstValueFrom(this.read((answer) => answer));
       if (this.destroyRef.destroyed) return;
       this.passwordNeeded.set(check.passwordNeeded);
+      this.traineeSignUp.set(check.traineeSignUp === true);
       this.email.set(check.email ?? '');
       this.legal.documents.set(check.documents.map(toLegalToAccept));
       this.error.set(null);
@@ -202,6 +212,8 @@ export class ConfirmEmail implements OnInit {
     }
 
     const value = this.form.getRawValue();
+    // Only a trainee's password page offers the box; anywhere else the sign-in lasts the browser session.
+    const keepSignedIn = this.passwordNeeded() && this.traineeSignUp() && value.keepSignedIn;
     this.attempt.reset();
     this.submitting.set(true);
     this.error.set(null);
@@ -214,6 +226,7 @@ export class ConfirmEmail implements OnInit {
           code: this.code,
           password: this.passwordNeeded() ? value.password : null,
           legalDocumentIds: this.legal.documents().length > 0 ? this.legal.ids() : null,
+          keepSignedIn,
         }),
       );
     } catch (error) {
@@ -229,19 +242,22 @@ export class ConfirmEmail implements OnInit {
     if (this.destroyRef.destroyed) return;
     this.form.reset();
     await this.scrubber.scrub(this.route);
-    if (!this.destroyRef.destroyed) await this.confirmed();
+    if (!this.destroyRef.destroyed) await this.confirmed(keepSignedIn);
   }
 
   /**
    * A password chosen here signs the person in (L26): the session is read again, which also refreshes the
    * antiforgery token the new session needs, and Today opens. A blocked account, and an account confirmed without
-   * a password, have no session: they go on to sign in.
+   * a password, have no session: they go on to sign in. A sign-in kept on this phone leaves the mark; any other
+   * removes it (CX08b).
    */
-  private async confirmed(): Promise<void> {
+  private async confirmed(keptSignedIn: boolean): Promise<void> {
     if (this.passwordNeeded()) {
       await this.auth.initialize(true);
       if (this.destroyRef.destroyed) return;
-      if (this.auth.user()) {
+      const user = this.auth.user();
+      if (user) {
+        this.kept.signedIn(user.id, keptSignedIn);
         await this.router.navigateByUrl('/', { replaceUrl: true });
         return;
       }

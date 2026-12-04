@@ -62,6 +62,23 @@
               />
             </app-password-reveal>
           </app-field>
+          @if (traineeSignUp()) {
+            <!-- A trainee's sign-up stays signed in on this phone for 30 days unless unticked (CX08b, Q8). -->
+            <div class="auth-keep">
+              <app-checkbox label="Keep me signed in on this phone" i18n-label>
+                <input
+                  type="checkbox"
+                  appControl
+                  id="confirm-email-keep"
+                  formControlName="keepSignedIn"
+                  aria-describedby="confirm-email-keep-help"
+                />
+              </app-checkbox>
+              <p id="confirm-email-keep-help" class="auth-hint" i18n>
+                Not your phone? Untick this.
+              </p>
+            </div>
+          }
         }
 
         @if (legal.documents().length > 0) {

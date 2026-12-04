@@ -34,8 +34,21 @@ const TERMS: LegalDocumentToAccept = {
   publishedAtUtc: '2026-11-01T00:00:00Z',
 };
 const ADDRESS = 'rana@mail.example';
-const TRAINEE: ConfirmEmailCheckResponse = { passwordNeeded: true, documents: [], email: ADDRESS };
-const COACH: ConfirmEmailCheckResponse = { passwordNeeded: false, documents: [], email: ADDRESS };
+const TRAINEE: ConfirmEmailCheckResponse = {
+  passwordNeeded: true,
+  documents: [],
+  email: ADDRESS,
+  traineeSignUp: true,
+};
+/** A coach's registration chooses its password here too (T2c), and is no sign-up into the house (CX08a). */
+const COACH_SIGN_UP: ConfirmEmailCheckResponse = { ...TRAINEE, traineeSignUp: false };
+const COACH: ConfirmEmailCheckResponse = {
+  passwordNeeded: false,
+  documents: [],
+  email: ADDRESS,
+  traineeSignUp: false,
+};
+const MARK = 'tb.kept-signed-in';
 /** The page's own words for a link the server refused, or one it could never read (CX07b). */
 const USED_OR_OLD = 'This link was already used, or it’s more than a day old.';
 const SPENT = new HttpErrorResponse({
@@ -61,11 +74,11 @@ interface Visit {
 
 async function render(visit: Visit = {}) {
   const scrubber = { scrub: vi.fn(() => Promise.resolve()) };
-  const user = signal<{ email: string } | null>(null);
+  const user = signal<{ id: string; email: string } | null>(null);
   const auth = {
     user,
     initialize: vi.fn(() => {
-      if (visit.signedInAfter ?? true) user.set({ email: 'rana@mail.example' });
+      if (visit.signedInAfter ?? true) user.set({ id: 'user-rana', email: 'rana@mail.example' });
       return Promise.resolve();
     }),
   };
@@ -124,6 +137,8 @@ const textOf = (element: Element | null | undefined) =>
 describe('ConfirmEmail', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
+    localStorage.clear();
+    sessionStorage.clear();
   });
 
   describe('opening the link', () => {
@@ -286,6 +301,7 @@ describe('ConfirmEmail', () => {
         code: 'confirm-code-1',
         password: PASSWORD,
         legalDocumentIds: ['terms-1'],
+        keepSignedIn: true,
       });
       // The new session's antiforgery token comes with reading the session again (L26).
       expect(auth.initialize).toHaveBeenCalledWith(true);
@@ -404,6 +420,81 @@ describe('ConfirmEmail', () => {
     });
   });
 
+  /** Q8 (a): "Keep me signed in on this phone", ticked, on a trainee's password page alone (CX08b). */
+  describe('staying signed in on this phone', () => {
+    const box = (host: HTMLElement) => host.querySelector<HTMLInputElement>('#confirm-email-keep');
+
+    it('offers a trainee the box ticked, under the password, with its hint tied to it', async () => {
+      const { host } = await render();
+
+      const keep = box(host)!;
+      expect(keep.checked).toBe(true);
+      expect(textOf(keep.closest('app-checkbox'))).toBe('Keep me signed in on this phone');
+      const hint = query(host, '#confirm-email-keep-help');
+      expect(textOf(hint)).toBe('Not your phone? Untick this.');
+      expect(keep.getAttribute('aria-describedby')?.split(' ')).toContain(
+        'confirm-email-keep-help',
+      );
+      // Under the password, before the button.
+      const password = query(host, '#confirm-email-password');
+      expect(
+        password.compareDocumentPosition(keep) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('keeps the trainee signed in as the box stands, and leaves the mark on this phone', async () => {
+      const { fixture, host, api, navigate } = await render();
+
+      choosePassword(host);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(api.confirm.mock.calls[0][0].keepSignedIn).toBe(true);
+      expect(localStorage.getItem(MARK)).toBe('1');
+      expect(navigate).toHaveBeenCalledWith('/', { replaceUrl: true });
+    });
+
+    it('sends false once unticked, and removes a mark another sign-in left', async () => {
+      localStorage.setItem(MARK, '1');
+      localStorage.setItem('tb.me:user-omar:first-run.not-now', 'closed');
+      const { fixture, host, api } = await render();
+
+      choosePassword(host);
+      tick(host, 'Keep me signed in on this phone', false);
+      await settle(fixture);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(api.confirm.mock.calls[0][0].keepSignedIn).toBe(false);
+      expect(localStorage.getItem(MARK)).toBeNull();
+      expect(localStorage.getItem('tb.me:user-omar:first-run.not-now')).toBeNull();
+    });
+
+    it('offers a coach’s registration no box, sends false and leaves no mark', async () => {
+      const { fixture, host, api } = await render({ check: () => of(COACH_SIGN_UP) });
+
+      expect(box(host)).toBeNull();
+      expect(host.textContent).not.toContain('Not your phone?');
+      choosePassword(host);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(api.confirm.mock.calls[0][0].keepSignedIn).toBe(false);
+      expect(localStorage.getItem(MARK)).toBeNull();
+    });
+
+    it('leaves no mark when the confirmation makes no session: a blocked account', async () => {
+      const { fixture, host, api } = await render({ signedInAfter: false });
+
+      choosePassword(host);
+      press(host, 'Confirm and sign in');
+      await settle(fixture);
+
+      expect(api.confirm.mock.calls[0][0].keepSignedIn).toBe(true);
+      expect(localStorage.getItem(MARK)).toBeNull();
+    });
+  });
+
   describe('a link that needs no password', () => {
     it('confirms with one tap and goes on to sign in, with no session read', async () => {
       const { fixture, host, api, auth } = await render({ check: () => of(COACH) });
@@ -422,6 +513,7 @@ describe('ConfirmEmail', () => {
         code: 'confirm-code-1',
         password: null,
         legalDocumentIds: null,
+        keepSignedIn: false,
       });
       expect(auth.initialize).not.toHaveBeenCalled();
       expect(host.textContent).toContain('Email confirmed');

@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../core/api/api-error';
 import type { BodyweightUnit, ClientSelfProfile } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
@@ -13,25 +14,20 @@ import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button } from '../../ui/button';
 import { firstRunRequest } from '../intake/intake.models';
 
-const CLOSED_KEY = 'tb.first-run.not-now:';
+/** Kept about the person on this phone, under their account (CX08b): it goes at sign-out with the rest. */
+const NOT_NOW = 'first-run.not-now';
 
-/** True once the person put the first run away on this device: "Not now", or a unit saved alone. */
-export function firstRunClosedHere(userId: string | null | undefined): boolean {
-  if (!userId) return false;
-  try {
-    return localStorage.getItem(CLOSED_KEY + userId) === 'closed';
-  } catch {
-    return false;
-  }
+/** True once the person put the first run away on this phone: "Not now", or a unit saved alone. */
+export function firstRunClosedHere(
+  kept: KeptOnThisPhone,
+  userId: string | null | undefined,
+): boolean {
+  return kept.read(userId, NOT_NOW) === 'closed';
 }
 
-function closeFirstRunHere(userId: string | null | undefined): void {
-  if (!userId) return;
-  try {
-    localStorage.setItem(CLOSED_KEY + userId, 'closed');
-  } catch {
-    // Private windows and blocked storage: the card goes for this visit only.
-  }
+// Private windows and blocked storage keep nothing: the card goes for this visit only.
+function closeFirstRunHere(kept: KeptOnThisPhone, userId: string | null | undefined): void {
+  kept.keep(userId, NOT_NOW, 'closed');
 }
 
 type QuestionKey = 'unit' | 'goal' | 'background';
@@ -49,7 +45,7 @@ let nextCard = 0;
  * Three quick questions on a trainee's Today while their profile is not started (trainee fix plan T4b,
  * build 2): the unit is saved to the account, the goal and the training background to the profile
  * through the intake route with its version, so the server moves it to InProgress and the card never
- * returns. "Not now" is remembered on this device only. The card says it is done through `done`, with
+ * returns. "Not now" is remembered on this phone only, under the account (CX08b). The card says it is done through `done`, with
  * the profile as it now stands when it has one.
  */
 @Component({
@@ -62,6 +58,7 @@ let nextCard = 0;
 export class TodayFirstRun {
   private readonly api = inject(ApiClient);
   private readonly auth = inject(AuthStore);
+  private readonly kept = inject(KeptOnThisPhone);
   private readonly csrf = inject(CsrfService);
   private readonly self = inject(ClientSelfStore);
   private readonly units = inject(AccountWeightUnit);
@@ -119,7 +116,7 @@ export class TodayFirstRun {
 
   protected notNow(): void {
     if (this.saving()) return;
-    closeFirstRunHere(this.auth.user()?.id);
+    closeFirstRunHere(this.kept, this.auth.user()?.id);
     this.done.emit(null);
   }
 
@@ -137,13 +134,14 @@ export class TodayFirstRun {
         // The unit first: a failure keeps the card, and pressing Save again sends nothing it already holds.
         if (unit !== null) await owner.wait(this.units.save(unit as BodyweightUnit));
         if (goal === null && background === null) {
-          closeFirstRunHere(this.auth.user()?.id);
+          closeFirstRunHere(this.kept, this.auth.user()?.id);
           this.done.emit(null);
           return;
         }
         const profile = await this.sendAnswers(owner, goal, background);
         // A save that changed nothing leaves the profile not started: the card stays away here all the same.
-        if (profile.onboardingStatus === 'NotStarted') closeFirstRunHere(this.auth.user()?.id);
+        if (profile.onboardingStatus === 'NotStarted')
+          closeFirstRunHere(this.kept, this.auth.user()?.id);
         this.done.emit(profile);
       } catch (error) {
         if (!owner.current) return;

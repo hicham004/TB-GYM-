@@ -171,6 +171,8 @@ test('a visitor signs up with six fields, fixes a wrong address, chooses a passw
     page.getByText(`Choose a password for ${email}. You’ll use it to sign in.`),
   ).toBeVisible();
   await expect(page.locator('input[type="password"]')).toHaveCount(1);
+  // Q8 (CX08b): kept signed in on this phone unless unticked.
+  await expect(page.getByLabel('Keep me signed in on this phone')).toBeChecked();
   await acceptLegalDocuments(page);
   const password = page.getByLabel('Password', { exact: true });
   await password.fill(PASSWORD);
@@ -188,4 +190,24 @@ test('a visitor signs up with six fields, fixes a wrong address, chooses a passw
   await expect(page.locator('.today-coach')).toHaveCount(0);
   // A new trainee is asked the first run's three quick questions on Today (T4b).
   await expect(page.getByText('What are you training for?', { exact: true })).toBeVisible();
+
+  // Kept on this phone (CX08b): the sign-in cookie lasts about 30 days, and the phone holds the nameless mark.
+  const signInCookie = (await page.context().cookies()).find((cookie) =>
+    /^(__Host-)?tb-gym\.auth$/.test(cookie.name),
+  );
+  expect(signInCookie, 'the sign-in cookie').toBeDefined();
+  const daysLeft = (signInCookie!.expires * 1000 - Date.now()) / 86_400_000;
+  expect(daysLeft).toBeGreaterThan(29.9);
+  expect(daysLeft).toBeLessThan(30.1);
+  expect(await page.evaluate(() => localStorage.getItem('tb.kept-signed-in'))).toBe('1');
+
+  // Closing the browser drops its session cookies and keeps the 30-day one: `/` opens Today, not the homepage.
+  const kept = (await page.context().cookies()).filter((cookie) => cookie.expires !== -1);
+  await page.context().clearCookies();
+  await page.context().addCookies(kept);
+  await page.goto('/');
+  await expect(page.locator('section.today-card [data-start-own]')).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.locator('a.today-me .today-me-word')).toHaveText('Me');
 });

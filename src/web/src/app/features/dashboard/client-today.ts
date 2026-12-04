@@ -28,6 +28,7 @@ import {
 } from '../../core/client-self/client-self.store';
 import type { ClientTrainingDayResult } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { Motion } from '../../core/motion/motion';
 import { NotificationStore } from '../../core/notifications/notification.store';
 import { CsrfService } from '../../core/security/csrf.service';
@@ -133,6 +134,7 @@ export class ClientToday {
   private readonly locale = inject(LOCALE_ID);
   private readonly tenants = inject(TenantStore);
   private readonly auth = inject(AuthStore);
+  private readonly kept = inject(KeptOnThisPhone);
   private readonly notifications = inject(NotificationStore);
   private readonly access = inject(ClientAccessStore);
   protected readonly brand = inject(WorkspaceBrandStore);
@@ -834,7 +836,7 @@ export class ClientToday {
           this.voice.set(voiceOf(self));
           this.houseTrainee.set(self.selfDirected === true);
           this.ownProfile.set(self);
-          this.firstRunClosed.set(firstRunClosedHere(this.auth.user()?.id));
+          this.firstRunClosed.set(firstRunClosedHere(this.kept, this.auth.user()?.id));
           // Only a trainee of the house keeps routines; a coach's client would be answered 404 (T10b).
           if (self.selfDirected !== true) this.routinesSettled.set(true);
           else if (!this.routinesSettled()) void this.loadRoutines();

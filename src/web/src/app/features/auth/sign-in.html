@@ -51,9 +51,21 @@
     </app-field>
 
     <div class="auth-row">
-      <app-checkbox label="Keep me signed in" i18n-label>
-        <input type="checkbox" appControl id="sign-in-remember" formControlName="rememberMe" />
-      </app-checkbox>
+      <div class="auth-keep">
+        <app-checkbox label="Keep me signed in" i18n-label>
+          <input
+            type="checkbox"
+            appControl
+            id="sign-in-remember"
+            formControlName="rememberMe"
+            [aria-describedby]="rememberedHere() ? 'sign-in-remember-help' : null"
+          />
+        </app-checkbox>
+        <!-- Only once the app is live: the build cannot see the mark (CX08b). -->
+        @if (rememberedHere()) {
+          <p id="sign-in-remember-help" class="auth-hint" i18n>Not your phone? Untick this.</p>
+        }
+      </div>
       <a class="auth-link" routerLink="/auth/forgot-password" i18n>Forgot password?</a>
     </div>
 
@@ -65,6 +77,13 @@
         }
       } @else if (error()) {
         <span>{{ error() }}</span>
+        @if (lockAhead()) {
+          <!-- Said from the third wrong password on this page, before the fifth locks it (CX08b). -->
+          <span data-lock-ahead i18n
+            >Five wrong passwords in a row lock the account for 15 minutes. Not sure?
+            <a class="auth-link" routerLink="/auth/forgot-password">Reset your password</a>.</span
+          >
+        }
         @if (wrongPassword()) {
           <!-- A new sign-up has no password until its link is opened (T2a1, CX07b). -->
           <span data-just-signed-up i18n
@@ -82,17 +101,19 @@
       <app-confirmation-link-resend [email]="unconfirmedEmail()" />
     }
 
-    <!-- Disabled until the app is live, so the pre-rendered page never submits natively. -->
+    <!-- Disabled until the app is live, so the pre-rendered page never submits natively; it says so (CX08b). -->
     <button
       appButton
       type="submit"
       size="touch"
       class="auth-submit"
       [disabled]="!live()"
-      [loading]="submitting()"
+      [loading]="submitting() || !live()"
       aria-describedby="sign-in-summary"
     >
-      @if (submitting()) {
+      @if (!live()) {
+        <span i18n>Getting ready…</span>
+      } @else if (submitting()) {
         <span i18n>Signing in…</span>
       } @else {
         <span i18n>Sign in</span>

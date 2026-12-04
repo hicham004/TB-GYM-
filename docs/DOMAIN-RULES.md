@@ -278,6 +278,19 @@ as the person's own choice, as sign-in's box; no other page offers it, so a coac
 browser session. A reset link is read without being spent (`POST /api/auth/reset-password/check`: 204, or the
 reset's own 400 alike for a spent link, a made-up code and an unknown or empty account) before a new password is
 asked.
+The phone rule (CX08b): a page keeps something about a person in the browser only through `KeptOnThisPhone`, under
+the account's id, in local storage while the browser holds the mark and in session storage otherwise, so an unticked
+sign-in keeps nothing past the browser (first run's "Not now" is the one such thing). It is wiped, with the mark, at
+sign-out, at Sign out everywhere, when the account closes and when a session is found ended (an ended session
+cleared, or a check the API answers with nobody; a page served pre-rendered asks nothing and a failed check learns
+nothing, so neither wipes); another account's things go when someone else signs in, and a tab whose session ended
+because another account signed in from another tab drops only its own account's things. The chosen workspace and the
+display settings hold nothing about the person and keep their own keys. The mark, `tb.kept-signed-in`, holds "1" and
+no name, id or email: it is set after a sign-in kept on this phone by someone who trains with TB Gym (the password
+page's box ticked, or sign-in's box ticked by an account with a Client membership of the house) and removed by any
+other sign-in. Sign-in's "Keep me signed in" starts ticked where the mark is, with "Not your phone? Untick this.". A
+sign-in whose return address is `/train` or under it opens Today in the house for such an account. From the third
+wrong password on the page, the refusal says that five in a row lock the account for 15 minutes.
 Sign out everywhere and a password reset end every session of the account at once, and a password change every
 session but the one that made it. Five wrong passwords lock the account for 15 minutes, and a locked account is
 told so with the time left, whichever password is typed. A password asked again of someone signed in, to close the

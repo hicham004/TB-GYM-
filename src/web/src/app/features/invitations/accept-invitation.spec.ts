@@ -190,6 +190,38 @@ describe('AcceptInvitation', () => {
     expect(navigate).toHaveBeenCalledWith('/profile');
   });
 
+  /** Any sign-in but a trainee's kept one removes the mark (CX08b): a new account's is for the browser session. */
+  it('removes the mark another sign-in left once the new account is signed in', async () => {
+    localStorage.setItem('tb.kept-signed-in', '1');
+    localStorage.setItem('tb.me:user-omar:first-run.not-now', 'closed');
+    const { fixture, host, auth, router } = await render();
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    vi.mocked(auth.initialize).mockImplementation(async () =>
+      (auth.user as ReturnType<typeof signal<CurrentUser | null>>).set(user('rana@example.test')),
+    );
+
+    fill(host, 'Password', 'correct-horse-battery');
+    await settle(fixture);
+    press(host, 'Create account and join');
+    await settle(fixture);
+
+    expect(localStorage.getItem('tb.kept-signed-in')).toBeNull();
+    expect(localStorage.getItem('tb.me:user-omar:first-run.not-now')).toBeNull();
+    localStorage.clear();
+  });
+
+  it('keeps the mark when someone already signed in accepts: no new sign-in', async () => {
+    localStorage.setItem('tb.kept-signed-in', '1');
+    const { fixture, host, router } = await render({ signedInAs: user('rana@example.test') });
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    press(host, 'Accept invitation');
+    await settle(fixture);
+
+    expect(localStorage.getItem('tb.kept-signed-in')).toBe('1');
+    localStorage.clear();
+  });
+
   /** A coach invitation adds the person to the team (ADR 0026); they land on the coach dashboard. */
   it('joins a coach to the team and opens the coach dashboard rather than a client profile', async () => {
     const { fixture, host, api, tenants, router } = await render({

@@ -202,6 +202,45 @@ describe('CloseAccount', () => {
     });
   });
 
+  it('wipes what this phone kept about the person, and the mark, once the account is closed (CX08b)', async () => {
+    localStorage.setItem('tb.kept-signed-in', '1');
+    sessionStorage.setItem('tb.me:user-1:first-run.not-now', 'closed');
+    const { fixture, host, initialize } = await render();
+    let heldWhenRead: string | null = 'not read';
+    initialize.mockImplementation(() => {
+      heldWhenRead = localStorage.getItem('tb.kept-signed-in');
+      return Promise.resolve();
+    });
+
+    press(host, 'Close your TB Gym account');
+    await settle(fixture);
+    fill(dialog()!, 'Your password', 'Correct horse 12!');
+    await settle(fixture);
+    press(dialog()!, 'Close my account');
+    await settle(fixture);
+
+    expect(heldWhenRead).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+    localStorage.clear();
+  });
+
+  it('wipes nothing when the account is not closed (CX08b)', async () => {
+    localStorage.setItem('tb.kept-signed-in', '1');
+    const { fixture, host } = await render({
+      close: () => throwError(() => new HttpErrorResponse({ status: 500 })),
+    });
+
+    press(host, 'Close your TB Gym account');
+    await settle(fixture);
+    fill(dialog()!, 'Your password', 'Correct horse 12!');
+    await settle(fixture);
+    press(dialog()!, 'Close my account');
+    await settle(fixture);
+
+    expect(localStorage.getItem('tb.kept-signed-in')).toBe('1');
+    localStorage.clear();
+  });
+
   it('keeps the dialog open while closing, so its answer lands in it', async () => {
     const answer = new Subject<void>();
     const { fixture, host } = await render({ close: () => answer.asObservable() });

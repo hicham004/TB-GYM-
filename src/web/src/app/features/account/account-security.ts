@@ -14,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { FormAttempt } from '../../core/forms/form-attempt';
 import type { HoldsUnsavedWork } from '../../core/forms/leave-guard';
 import { UnsavedWork } from '../../core/forms/unsaved-work';
@@ -69,6 +70,7 @@ const EMPTY: PasswordDraft = { current: '', next: '', confirm: '' };
 export class AccountSecurity implements HoldsUnsavedWork {
   private readonly api = inject(ApiClient);
   protected readonly auth = inject(AuthStore);
+  private readonly kept = inject(KeptOnThisPhone);
   private readonly tenants = inject(TenantStore);
   private readonly csrf = inject(CsrfService);
   private readonly router = inject(Router);
@@ -181,8 +183,9 @@ export class AccountSecurity implements HoldsUnsavedWork {
     try {
       await this.csrf.refresh();
       await firstValueFrom(this.api.revokeAllSessions());
-      // Nothing typed here is worth keeping once every session has ended.
+      // Nothing typed here is worth keeping once every session has ended, nor anything this phone kept (CX08b).
       this.draft.set(EMPTY);
+      this.kept.wipe();
       await this.auth.initialize(true);
       await this.router.navigateByUrl('/auth/sign-in');
     } catch (error) {

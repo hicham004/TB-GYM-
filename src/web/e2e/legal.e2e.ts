@@ -308,6 +308,8 @@ for (const width of [1440, 390]) {
           code: 'confirm-code',
           password: 'cedar and sea at dawn',
           legalDocumentIds: ['terms-2', 'privacy-2'],
+          // A coach's registration offers no box and keeps the sign-in to the browser session (CX08b).
+          keepSignedIn: false,
         },
       ]);
     });
@@ -330,6 +332,7 @@ for (const width of [1440, 390]) {
               toAccept('consumer-1', 'ConsumerTerms'),
             ],
             email: 'nour@example.test',
+            traineeSignUp: true,
           });
         },
         'POST /api/auth/confirm-email': (route) => {
@@ -381,6 +384,7 @@ for (const width of [1440, 390]) {
           code: 'confirm-code',
           password: 'cedar and sea at dawn',
           legalDocumentIds: ['terms-2', 'privacy-2', 'consumer-1'],
+          keepSignedIn: true,
         },
       ]);
     });

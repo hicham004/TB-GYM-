@@ -13,6 +13,7 @@ import {
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { ACCOUNT_CLOSED_REASON } from '../../core/auth/session-expiry';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
@@ -49,6 +50,7 @@ export class CloseAccount {
   private readonly api = inject(CloseAccountApi);
   private readonly csrf = inject(CsrfService);
   private readonly auth = inject(AuthStore);
+  private readonly kept = inject(KeptOnThisPhone);
   private readonly tenants = inject(TenantStore);
   private readonly router = inject(Router);
   private readonly dialogs = inject(UiDialog);
@@ -130,7 +132,9 @@ export class CloseAccount {
     this.password.set('');
     this.closing.set(false);
     this.openDialog?.close();
-    // The server ended the session: read that back, forget the chosen space, and say so on sign-in.
+    // The server ended the session: forget what this phone kept (CX08b), read that back, forget the chosen space,
+    // and say so on sign-in.
+    this.kept.wipe();
     await this.auth.initialize(true);
     this.tenants.clear();
     await this.router.navigate(['/auth/sign-in'], {

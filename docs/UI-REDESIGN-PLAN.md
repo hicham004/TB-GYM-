@@ -1884,7 +1884,11 @@ Tokens are theme-ready from R1, so this costs little later.
   Share-menu steps on an iPhone or iPad, nothing inside the installed app.
 - **No service worker, on purpose.** Chromium reports the page installable without one (checked with
   its own installability errors), and nothing is cached, so a client's health data and a coach's
-  client list never sit in an offline cache. Not built: iPhone startup images (iOS shows its own
+  client list never sit in an offline cache. Nothing about a person is kept in browser storage either but by the phone
+  rule (CLI-019, trainee fix plan CX08b): kept under the account, past the browser only for a trainee who stays signed
+  in, and wiped at sign-out. A trainee's password page offers "Keep me signed in on this phone", ticked, with "Not your
+  phone? Untick this." under it; sign-in's "Keep me signed in" starts ticked, with the same line, on a phone that holds
+  the mark, and its button reads "Getting ready…" until the app is live. Not built: iPhone startup images (iOS shows its own
   launch screen until the page paints; not tested without a device), push and offline use.
 
 ---

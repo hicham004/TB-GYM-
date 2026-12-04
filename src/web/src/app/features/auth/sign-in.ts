@@ -13,8 +13,11 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { AuthStore } from '../../core/auth/auth.store';
+import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { ACCOUNT_CLOSED_REASON, SESSION_ENDED_REASON } from '../../core/auth/session-expiry';
 import { FormAttempt } from '../../core/forms/form-attempt';
+import { houseClientMembership } from '../../core/tenancy/house-client';
+import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { Control, Field } from '../../ui/field';
@@ -44,8 +47,10 @@ export class SignIn implements OnInit {
   private readonly auth = inject(AuthStore);
   private readonly document = inject(DOCUMENT);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly kept = inject(KeptOnThisPhone);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly tenants = inject(TenantStore);
   private readonly trainSignUp = inject(TrainSignUpOpen);
   private readonly summary = viewChild.required<ElementRef<HTMLElement>>('summary');
 
@@ -59,10 +64,22 @@ export class SignIn implements OnInit {
     this.route.snapshot.queryParamMap.get('reason') === ACCOUNT_CLOSED_REASON;
   /**
    * The page arrives as finished HTML (audit UIQ-13), and until the app has taken it over the button
-   * is disabled: Enter or a tap then does nothing, where a native submit would reload the page and
-   * lose what was typed. Once the app is live it submits.
+   * is disabled and says "Getting ready…" in the kit's loading look (CX08b): Enter or a tap then does
+   * nothing, where a native submit would reload the page and lose what was typed. Once the app is live it
+   * submits.
    */
   protected readonly live = signal(false);
+  /**
+   * This phone holds a sign-in kept by someone who trains with TB Gym (the mark, CX08b): the box starts ticked, with
+   * "Not your phone? Untick this." under it. Read once the app is live, never while building, which cannot know.
+   */
+  protected readonly rememberedHere = signal(false);
+  /**
+   * From the third wrong password on this page the refusal says the lock comes at the fifth (CX08b). The page counts
+   * its own refusals and asks the server nothing, so it reads alike for every address.
+   */
+  protected readonly lockAhead = signal(false);
+  private wrongPasswords = 0;
   /**
    * TB Gym's own sign-up is open or full (D7), so the last note offers it. Asked once the app is live,
    * never while building: the page is drawn without the note, and gains it in the browser.
@@ -87,6 +104,7 @@ export class SignIn implements OnInit {
   constructor() {
     afterNextRender(() => {
       this.live.set(true);
+      this.rememberedHere.set(this.kept.marked());
       void this.trainSignUp.read().then((open) => this.trainOpen.set(open));
     });
   }
@@ -96,7 +114,12 @@ export class SignIn implements OnInit {
    * into them, so nothing typed into the pre-rendered page before the app took it over is lost.
    */
   ngOnInit(): void {
-    this.form.setValue(typedBeforeTheApp(this.document), { emitEvent: false });
+    const typed = typedBeforeTheApp(this.document);
+    // The pre-rendered box starts unticked: the build cannot see the mark, so the box is ticked here (CX08b).
+    this.form.setValue(
+      { ...typed, rememberMe: typed.rememberMe || this.kept.marked() },
+      { emitEvent: false },
+    );
   }
 
   protected emailReasons(): string[] {
@@ -123,18 +146,31 @@ export class SignIn implements OnInit {
     this.submitting.set(true);
     this.error.set(null);
     this.wrongPassword.set(false);
+    this.lockAhead.set(false);
     const value = this.form.getRawValue();
     // The same unconfirmed email again keeps its "Send the link again", with its answer and its rest.
     if (value.email !== this.unconfirmedEmail()) this.needsConfirmation.set(false);
     try {
       await this.auth.login(value.email, value.password, value.rememberMe);
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+      // Signing in from `/train` opens Today in the house for someone who trains with TB Gym, as `/train`'s own Open
+      // Today does, one tap sooner (CX08b). A coach's client who came to sign up there goes back to it.
+      const house = returnsToTrain(returnUrl)
+        ? houseClientMembership(this.tenants.memberships())
+        : undefined;
+      if (house) {
+        this.tenants.select(house.tenantId);
+        await this.router.navigateByUrl('/');
+        return;
+      }
       await this.router.navigateByUrl(returnUrl?.startsWith('/') ? returnUrl : '/');
     } catch (error) {
       const code = error instanceof HttpErrorResponse ? error.error?.code : null;
       this.needsConfirmation.set(code === 'email_not_confirmed');
       this.unconfirmedEmail.set(code === 'email_not_confirmed' ? value.email : null);
       this.wrongPassword.set(isWrongPassword(error));
+      if (isWrongPassword(error)) this.wrongPasswords++;
+      this.lockAhead.set(isWrongPassword(error) && this.wrongPasswords >= 3);
       this.error.set(signInFailure(error));
     } finally {
       this.submitting.set(false);
@@ -159,6 +195,12 @@ function typedBeforeTheApp(document: Document): {
     password: field('sign-in-password')?.value ?? '',
     rememberMe: field('sign-in-remember')?.checked ?? false,
   };
+}
+
+/** `/train`, or an address under it, such as its sign-up form. */
+function returnsToTrain(returnUrl: string | null): boolean {
+  const path = returnUrl?.split(/[?#]/)[0] ?? '';
+  return path === '/train' || path.startsWith('/train/');
 }
 
 /** A 401 for the email and password typed: not a lock, which answers 429, nor a connection that failed. */

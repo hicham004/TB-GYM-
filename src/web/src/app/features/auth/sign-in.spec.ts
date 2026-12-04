@@ -1,11 +1,14 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { TenantMembership } from '../../core/api/api.models';
 import type { ConfirmationLinkRequest } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
+import { TenantStore } from '../../core/tenancy/tenant.store';
 import { button, field, fill, press, query, settle, tick } from '../../../testing/dom';
 import { TrainSignUpOpen } from '../train/train-open';
 import { ConfirmationLinkApi } from './confirmation-link-sender';
@@ -16,9 +19,18 @@ const confirmationLinks = vi.fn((body: ConfirmationLinkRequest) => {
   return of({ message: 'queued', developmentActionUrl: null, emailAvailable: true });
 });
 
-/** `trainOpen`: TB Gym's own sign-up is open or full, as the page reads it once the app is live (D7). */
-async function render(auth: Partial<AuthStore> = {}, url?: string, trainOpen = false) {
+/**
+ * `trainOpen`: TB Gym's own sign-up is open or full, as the page reads it once the app is live (D7). `memberships`: the
+ * account's spaces once signed in, as `AuthStore.login` leaves them in the tenant store.
+ */
+async function render(
+  auth: Partial<AuthStore> = {},
+  url?: string,
+  trainOpen = false,
+  memberships: readonly TenantMembership[] = [],
+) {
   const trainSignUp = { read: vi.fn(() => Promise.resolve(trainOpen)) };
+  const tenants = { memberships: signal(memberships), select: vi.fn() };
   await TestBed.configureTestingModule({
     imports: [SignIn],
     providers: [
@@ -30,6 +42,7 @@ async function render(auth: Partial<AuthStore> = {}, url?: string, trainOpen = f
       { provide: ConfirmationLinkApi, useValue: { request: confirmationLinks } },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
       { provide: TrainSignUpOpen, useValue: trainSignUp },
+      { provide: TenantStore, useValue: tenants },
     ],
   }).compileComponents();
 
@@ -43,8 +56,26 @@ async function render(auth: Partial<AuthStore> = {}, url?: string, trainOpen = f
     auth: TestBed.inject(AuthStore),
     router: TestBed.inject(Router),
     trainSignUp,
+    tenants,
   };
 }
+
+const HOUSE: TenantMembership = {
+  tenantId: 'house',
+  tenantName: 'TB Gym',
+  tenantSlug: 'tb-gym',
+  role: 'Client',
+  isHouse: true,
+};
+const ATLAS: TenantMembership = {
+  tenantId: 'atlas',
+  tenantName: 'Atlas Performance',
+  tenantSlug: 'atlas',
+  role: 'Client',
+};
+const MARK = 'tb.kept-signed-in';
+const textOf = (element: Element | null | undefined) =>
+  (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 /** The notes under the button, in order, each as a person reads it. */
 // A note's question and its link sit apart by the flex gap, not by a space in the markup.
@@ -59,6 +90,8 @@ const notes = (host: HTMLElement) =>
 describe('SignIn', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
+    localStorage.clear();
+    sessionStorage.clear();
   });
 
   /**
@@ -361,6 +394,101 @@ describe('SignIn', () => {
     expect(navigate).toHaveBeenCalledWith('/clients/42');
   });
 
+  /** CX08b: signing in from `/train` opens Today in the house, one tap sooner than `/train`'s own Open Today. */
+  describe('from /train', () => {
+    async function signInFrom(returnUrl: string, memberships: readonly TenantMembership[]) {
+      const page = await render(
+        {},
+        `/auth/sign-in?returnUrl=${encodeURIComponent(returnUrl)}`,
+        false,
+        memberships,
+      );
+      const navigate = vi.spyOn(page.router, 'navigateByUrl').mockResolvedValue(true);
+      fill(page.host, 'Email', 'nour@example.test');
+      fill(page.host, 'Password', 'correct-horse-battery');
+      press(page.host, 'Sign in');
+      await settle(page.fixture);
+      return { ...page, navigate };
+    }
+
+    it('opens Today with the house chosen first, for someone who trains with TB Gym', async () => {
+      for (const returnUrl of ['/train', '/train/sign-up']) {
+        const { navigate, tenants } = await signInFrom(returnUrl, [ATLAS, HOUSE]);
+
+        expect(tenants.select).toHaveBeenCalledExactlyOnceWith('house');
+        expect(navigate).toHaveBeenCalledExactlyOnceWith('/');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('goes back to the address for an account outside the house: a coach’s client signs up there', async () => {
+      const { navigate, tenants } = await signInFrom('/train/sign-up', [ATLAS]);
+
+      expect(tenants.select).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/train/sign-up');
+    });
+
+    it('goes back to the address for the house’s own staff', async () => {
+      const { navigate, tenants } = await signInFrom('/train', [{ ...HOUSE, role: 'Coach' }]);
+
+      expect(tenants.select).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/train');
+    });
+
+    it('keeps any other address, and one that only starts with the same letters', async () => {
+      for (const returnUrl of ['/progress', '/training-plans']) {
+        const { navigate, tenants } = await signInFrom(returnUrl, [HOUSE]);
+
+        expect(tenants.select).not.toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(returnUrl);
+        TestBed.resetTestingModule();
+      }
+    });
+  });
+
+  /** Q8 (CX08b): a phone that keeps a trainee signed in starts sign-in's box ticked. */
+  describe('on a phone that keeps a trainee signed in', () => {
+    it('starts the box ticked, with "Not your phone? Untick this." tied to it', async () => {
+      localStorage.setItem(MARK, '1');
+      const { fixture, host, auth, router } = await render();
+      vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      const box = field(host, 'Keep me signed in');
+      expect(box.checked).toBe(true);
+      expect(textOf(query(host, '#sign-in-remember-help'))).toBe('Not your phone? Untick this.');
+      expect(box.getAttribute('aria-describedby')).toBe('sign-in-remember-help');
+
+      fill(host, 'Email', 'nour@example.test');
+      fill(host, 'Password', 'correct-horse-battery');
+      press(host, 'Sign in');
+      await settle(fixture);
+      expect(auth.login).toHaveBeenCalledWith('nour@example.test', 'correct-horse-battery', true);
+    });
+
+    it('sends false once the box is unticked', async () => {
+      localStorage.setItem(MARK, '1');
+      const { fixture, host, auth, router } = await render();
+      vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      tick(host, 'Keep me signed in', false);
+      fill(host, 'Email', 'nour@example.test');
+      fill(host, 'Password', 'correct-horse-battery');
+      press(host, 'Sign in');
+      await settle(fixture);
+
+      expect(auth.login).toHaveBeenCalledWith('nour@example.test', 'correct-horse-battery', false);
+    });
+
+    it('starts unticked with no hint anywhere else, as before', async () => {
+      const { host } = await render();
+
+      const box = field(host, 'Keep me signed in');
+      expect(box.checked).toBe(false);
+      expect(host.querySelector('#sign-in-remember-help')).toBeNull();
+      expect(box.hasAttribute('aria-describedby')).toBe(false);
+    });
+  });
+
   it('says the account is closed after its person closed it, and nothing about an ended session', async () => {
     const { host } = await render({}, '/auth/sign-in?reason=account-closed');
 
@@ -384,6 +512,92 @@ describe('SignIn', () => {
     await settle(fixture);
     return host;
   }
+
+  /** CX08b: from the third wrong password on the page, the refusal says the fifth locks the account. */
+  describe('the lock, said before it comes', () => {
+    const WRONG = new HttpErrorResponse({
+      status: 401,
+      error: { code: 'invalid_credentials', message: 'Email or password is incorrect.' },
+    });
+    const lines = (host: HTMLElement) =>
+      Array.from(query(host, '#sign-in-summary').children).map((line) =>
+        (line.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+
+    it('says nothing of it for two refusals, then from the third, before the just-signed-up line', async () => {
+      const login = vi.fn(() => Promise.reject(WRONG));
+      const { fixture, host } = await render({ login });
+      fill(host, 'Email', 'nour@example.test');
+      fill(host, 'Password', 'wrong-password');
+
+      for (const refusal of [1, 2]) {
+        press(host, 'Sign in');
+        await settle(fixture);
+        expect(host.querySelector('[data-lock-ahead]'), `refusal ${refusal}`).toBeNull();
+      }
+
+      press(host, 'Sign in');
+      await settle(fixture);
+      expect(lines(host)).toEqual([
+        'Email or password is incorrect.',
+        'Five wrong passwords in a row lock the account for 15 minutes. Not sure? Reset your password.',
+        'Just signed up? Open the link we emailed you to choose your password.',
+        'Send it again',
+      ]);
+      expect(query<HTMLAnchorElement>(host, '[data-lock-ahead] a').getAttribute('href')).toBe(
+        '/auth/forgot-password',
+      );
+
+      // Another address reads alike: the page counts its own refusals and asks the server nothing.
+      fill(host, 'Email', 'someone-else@example.test');
+      press(host, 'Sign in');
+      await settle(fixture);
+      expect(host.querySelector('[data-lock-ahead]')).not.toBeNull();
+    });
+
+    it('says it under no lock and no failed connection, even after three wrong passwords', async () => {
+      const answers: unknown[] = [
+        WRONG,
+        WRONG,
+        WRONG,
+        new HttpErrorResponse({
+          status: 429,
+          error: { code: 'account_locked' },
+          headers: new HttpHeaders({ 'Retry-After': '840' }),
+        }),
+        new HttpErrorResponse({ status: 0 }),
+      ];
+      const login = vi.fn(() => Promise.reject(answers.shift()));
+      const { fixture, host } = await render({ login });
+      fill(host, 'Email', 'nour@example.test');
+      fill(host, 'Password', 'wrong-password');
+
+      const said: boolean[] = [];
+      for (let attempt = 0; attempt < 5; attempt++) {
+        press(host, 'Sign in');
+        await settle(fixture);
+        said.push(host.querySelector('[data-lock-ahead]') !== null);
+      }
+
+      expect(said).toEqual([false, false, true, false, false]);
+    });
+
+    it('counts only refused passwords: a failed connection between two is not a third', async () => {
+      const answers: unknown[] = [WRONG, new HttpErrorResponse({ status: 0 }), WRONG];
+      const login = vi.fn(() => Promise.reject(answers.shift()));
+      const { fixture, host } = await render({ login });
+      fill(host, 'Email', 'nour@example.test');
+      fill(host, 'Password', 'wrong-password');
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        press(host, 'Sign in');
+        await settle(fixture);
+      }
+
+      expect(login).toHaveBeenCalledTimes(3);
+      expect(host.querySelector('[data-lock-ahead]')).toBeNull();
+    });
+  });
 
   /** A locked account was told its password was wrong, even when it was right (AUTH-2). */
   it('says a locked account is locked, and when to try again', async () => {
@@ -478,5 +692,21 @@ describe('SignIn as the pre-rendered page', () => {
 
     expect(button(host, 'Sign in').disabled).toBe(false);
     expect(button(host, 'Sign in').type).toBe('submit');
+    expect(button(host, 'Sign in').classList.contains('tb-button--loading')).toBe(false);
+  });
+
+  /** CX08b: until the app is live the button says so, in the kit's loading look, and stays disabled. */
+  it('reads "Getting ready…" while the app is not live yet', async () => {
+    const { fixture, host } = await render();
+    (fixture.componentInstance as unknown as { live: { set(value: boolean): void } }).live.set(
+      false,
+    );
+    fixture.detectChanges();
+
+    const waiting = button(host, 'Getting ready…');
+    expect(waiting.disabled).toBe(true);
+    expect(waiting.classList.contains('tb-button--loading')).toBe(true);
+    expect(waiting.getAttribute('aria-disabled')).toBe('true');
+    expect(host.querySelector('#sign-in-remember-help')).toBeNull();
   });
 });

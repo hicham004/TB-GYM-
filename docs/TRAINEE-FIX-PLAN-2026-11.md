@@ -91,7 +91,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX07a | The form and email steps fixed · the form: any script's digits, date boxes that move on, an address with a dot, a trap box no filler knows, Arabic names | D19: the coaches' registration takes the same email rule. Default 17: the Lebanon line on the form. Left out: the invite sheet's and a profile's email check, and the profile's phone box (CX45b). | Done · 2026-12-03 · 7838dcf; four lines added to Waiting for the owner |
 | CX07b | The form and email steps fixed · the email steps: Check your email, the resend's clock, a used link, the password page, sign-in's and recovery's words | Default 13: "Confirm password" goes wherever a password is chosen from a link or an invitation. Left out: the email's own words (CX25) and reading a reset link early (CX08a, CX08b). | Done · 2026-12-04 · d0223fb; six lines added to Waiting for the owner |
 | CX08a | Staying signed in; the way back · the server | Q8 (a): 30 days on the confirming phone, the box shown ticked. Left out: nothing. | Done · 2026-12-04 · 80c4167; no lines added to Waiting for the owner |
-| CX08b | Staying signed in; the way back · on screen | Q8 (a): "Keep me signed in on this phone" ticked, "Not your phone? Untick this.", the phone rule; Sign out everywhere exists and now wipes the phone. Left out: "Open my week" (CX14). | Open |
+| CX08b1 | Staying signed in; the way back · on screen: the password page's box, what stays on this phone and the mark, sign-in's box from the mark, landing on Today, the lock said before it comes, the waiting button | Split from CX08b by its chat (2026-12-04): items 1 to 3, 5 to 7 and 9. Q8 (a): "Keep me signed in on this phone" ticked, "Not your phone? Untick this.", the phone rule; Sign out everywhere exists and now wipes the phone. Left out: the bar at `/` and the reset link read first (CX08b2). | Open |
+| CX08b2 | Staying signed in; the way back · on screen: the bar at `/`, a reset link read first | Split from CX08b by its chat (2026-12-04): items 4 and 8. Q8 (a): the nameless mark brings the bar. Left out: "Open my week" (CX14). | Open |
 | CX09 | The dock never covers a control | No decision asked. The dock takes the page's ground, which overturns the UI plan's see-through host: listed for the owner to judge after the phase. Left out: the client's pages and sheets on a laptop, and the coach's phone dock. | Open |
 | CX16a | A Programs place and the shelf · the server | Default 5: the plans on sale are read while asks are closed, and nobody can ask before the Whish account exists. Left out: nothing. | Open |
 | CX16b | A Programs place and the shelf · on screen: the dock's place, the shelf from today's data, prices with "paying opens soon" | Q3: "With Pro". Default 5: "paying opens soon" on the shelf and on Membership, no ask possible. Programs in the dock for Free and Pro. Max has no Programs place, since their coach's program stays in Training, and Training's links to the shelf go for every reader. Left out: "Start here", the photo, minutes and promise (CX19); a program's page and Try Day A (CX20); a free start (CX11). | Open |
@@ -3352,6 +3353,16 @@ the UI plan's bullet, the interaction and own specs' leaving cases, the memory's
 
 **Tests.** Vitest: a new `kept-on-this-phone.spec.ts` (keys under the account; local storage with the mark, session storage without; each wipe; another account's keys go; old keys removed once; storage that throws); `auth.store.spec.ts` (the wipes at sign-out, at an ended session and at a check that names nobody while the mark is there; none when a pre-rendered page asked nothing, none on a failed check; another account's keys); `confirm-email.spec.ts` (the box ticked with its hint for a trainee's link, none for a coach's; `keepSignedIn` as the box stands; the mark after a ticked confirmation); `sign-in.spec.ts` (the box from the mark; Today with the house chosen from `/train` and `/train/sign-up`, the address for an account outside the house; the lock sentence from the third refusal only, with CX07b's line after it; "Getting ready…" until live); `today-first-run.spec.ts`, `account-security.spec.ts` and `close-account.spec.ts` (the wipes); `home.spec.ts` and a new `home-way-back.spec.ts` (the bar with the mark and nobody signed in; none at `/about`, none signed in, none at build time; Hide removes the mark); `reset-password.spec.ts` (checked first; spent at once with no form; the form after a good check; the address scrubbed). Playwright, mocked: `auth.e2e.ts` (the password page's box, the reset page's early answer, the lock sentence), `home.e2e.ts` (the bar at 390 px, at 360 px with 200% text and in dark; nothing under it at the foot; axe), `train.e2e.ts` (Sign in from `/train` opens Today). Built: `e2e/built/home-prerender.e2e.ts` (a browser holding the mark and no sign-in cookie gets the finished homepage, then the bar once live, with the hero's heading unmoved; the pinned sign-in button reads "Getting ready…" before the app). Live: `e2e/live/train-sign-up.e2e.ts` (confirmed with the box ticked, the sign-in cookie is dated about 30 days out; with the session cookies dropped as a closed browser drops them, `/` opens Today), `e2e/live/sign-in-and-reset.e2e.ts` (a made-up reset link is answered before any password is typed). Stills only for the row's own check: 390 px, 360 px at 200% text, dark.
 
+**Split.** Its chat split it so (2026-12-04): CX08b1 builds items 1, 2, 3, 5, 6, 7 and 9 (the password page's box,
+the phone rule and its wipes, the mark, sign-in's box from the mark, landing on Today from `/train`, the lock said from
+the third refusal, the waiting button), with CLI-019's lines for them, ARCHITECTURE.md's bullet, the UI plan's bullet,
+section 3's lines on what the rule covers and the mark, the Vitest files named above but `home.spec.ts`,
+`home-way-back.spec.ts` and `reset-password.spec.ts`, `auth.e2e.ts`'s box and lock sentence, `train.e2e.ts`, the built
+spec's "Getting ready…", the live sign-up's 30-day cookie and `/` opening Today, and its own live pass. CX08b2 builds
+items 4 and 8: the bar at `/` (`home-way-back`, `home.spec.ts`, `home.e2e.ts`, the built spec's bar), the reset page's
+early check (`reset-password.spec.ts`, `auth.e2e.ts`'s early answer, `e2e/live/sign-in-and-reset.e2e.ts`), CLI-019's
+lines on the bar and the reset page, and section 3's "Open Today" until CX14, on CX08b1's helper and mark.
+
 ### CX09 · The dock never covers a control
 
 **Fixes** the coachless review's B9 and the dock half of its L7; B18 (L34's "How to do" opening under "Done"); and two laptop slips, Me's "Device follows your phone's…" (L7) and Notification settings hugging the left edge at 1440 px (B26's laptop part). The client's dock is shared, so every coaching space's clients get the change. Notification settings is shared too, and now centres for coaches as their inbox does. The coach's own phone dock (UI plan R9.3a) does not change.
@@ -5220,6 +5231,24 @@ Rows add their lines here: the row, the question, what was built, the other way,
   id is no id at all reads the same notice, as the server answers a wrong code alike, while a link missing its code or
   id keeps "This confirmation link is incomplete." The other way: a sentence of its own for a damaged link.
   Recommendation: keep.
+- **CX08b1 · what the phone rule covers, and what stays.** The row keeps the chosen workspace and the display settings
+  (the lead's call). Built: first run's "Not now" is the one thing kept about a person, now under the account and
+  wiped at sign-out; the chosen workspace, the coach dock's fold, the install banner's month of rest, the builders'
+  rail, tips and folds and the motion switch keep their own keys through every sign-out, and the launch frame still
+  goes at sign-out, as before. The other way:
+  wipe the chosen workspace too, which brings a person back to the space they were in (T1b, CLI-019).
+  Recommendation: keep.
+- **CX08b1 · the mark is a trainee's alone.** Built: only a kept sign-in by an account with a Client membership of the
+  house sets it, so a coach or a coach's client who ticks "Keep me signed in" gets the 30 days but no mark: what the
+  app keeps about them lasts the browser session, sign-in's box starts unticked for them, and CX08b2's bar never
+  greets them. The other way: the mark for every kept sign-in, with words for coaches. Recommendation: keep.
+- **CX08b1 · the old "Not now" removed, not moved.** The row removes the old keys. Built: they go at the first start of
+  this build, so a trainee who chose "Not now" before sees the three questions once more. The other way: move each
+  into the account's new place. Recommendation: keep; few trainees exist before go-live.
+- **CX08b1 · "Not now" without the mark lasts one tab.** Session storage belongs to one tab, so a trainee who did not
+  stay signed in sees the first run again in a new tab, and once more after closing the browser. The other way: local
+  storage for everyone, wiped at sign-out, which keeps it past the browser on a phone that is not theirs.
+  Recommendation: keep, as the row's rule says.
 
 ## 4. Where each finding went
 

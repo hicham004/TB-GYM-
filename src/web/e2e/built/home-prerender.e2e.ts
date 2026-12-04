@@ -165,8 +165,13 @@ test('sign-in is served as finished HTML to a visitor: its form, and a button th
   expect(preloads(html)).toEqual([REGULAR_FACE]);
   expect(html).toMatch(/<input[^>]*id="sign-in-email"[^>]*type="email"/);
   expect(html).toMatch(/<input[^>]*id="sign-in-password"[^>]*type="password"/);
-  // Disabled until the app is live, so Enter or a tap cannot submit natively and reload the page.
+  // Disabled until the app is live, so Enter or a tap cannot submit natively and reload the page; it says so, in
+  // the kit's loading look (CX08b).
   expect(html).toMatch(/<button(?=[^>]*auth-submit)(?=[^>]*\sdisabled)[^>]*>/);
+  expect(html).toMatch(
+    /<button(?=[^>]*auth-submit)(?=[^>]*tb-button--loading)[^>]*>\s*(<!--[^>]*-->\s*)*<span[^>]*>\s*Getting ready…\s*<\/span>/,
+  );
+  expect(pageText(html)).not.toMatch(/Not your phone\?/);
   expect(html).not.toMatch(/<input[^>]*\sname="/);
   expect(html).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/);
   expect(html).not.toMatch(/<link\s+rel="stylesheet"/);
@@ -624,12 +629,15 @@ test.describe('sign-in, taken over in place', () => {
     const submit = page.locator('button.auth-submit');
     await expect(page.getByRole('heading', { level: 1, name: /Welcome/ })).toBeVisible();
     await expect(submit).toBeDisabled();
+    // Until the app is live the pinned button says why it waits (CX08b), then reads Sign in.
+    await expect(submit).toHaveText('Getting ready…');
     await page.locator('#sign-in-email').fill('maya@example.test');
     await page.locator('#sign-in-password').fill('typed-before-the-app');
     await page.getByLabel('Keep me signed in').check();
     release();
 
     await expect(submit).toBeEnabled();
+    await expect(submit).toHaveText('Sign in');
     await expect(page.locator('#sign-in-email')).toHaveValue('maya@example.test');
     await expect(page.locator('#sign-in-password')).toHaveValue('typed-before-the-app');
     await submit.click();
