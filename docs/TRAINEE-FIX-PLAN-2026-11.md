@@ -115,7 +115,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX11b2 | Coach's workouts · on screen: the guide in the player, its reps and rest, the program's name in history and on the workout's page | D1 and default 2. Left out: the rest clock with no guide (CX12); the starter's finish after six (CX22). | Done · 2026-12-04 · 642f8ec; two lines added to Waiting for the owner |
 | CX15 | The health self-check | Default 16 and R21; the owner on the lawyer (2 Dec): open when built, plan-final's words, adjusted later. Left out: Try Day A's call (CX20), the questions in Arabic, and a self-check on Max. | Done · 2026-12-05 · fa0aa73; two lines added to Waiting for the owner |
 | CX12 | Rest clock in own workouts | No owner decision: plan-final's CX12, kept on the phone so TRN-033's checks stay. Left out: a rest heard on a locked phone, and a −15 s. | Done · 2026-12-05 · 8e6f31b; two lines added to Waiting for the owner |
-| CX13a | The first run · the server: five answers kept on the profile, the first run due on the account, the reveal's reads, one step to the week | The coachless plan's default 2, R12 and R25. The answers are the person's alone, so ADR 0004's staff correction does not reach them (the lead's call). Left out: "started from" in CX23a's TraineeCohorts v2 (one line with CX11a2's). | Open |
+| CX13a1 | The first run · the server: five answers kept on the profile, their change and the home ask, the named coach's read, the House page's count | Split from CX13a by its chat (2026-12-05): item 1, item 2's `answers`, items 3, 8 and 9. The coachless plan's R12 and R25. The answers are the person's alone, so ADR 0004's staff correction does not reach them (the lead's call). Left out: the first run due, its reads and its end (CX13a2). | Open |
+| CX13a2 | The first run · the server: the first run due on the account, the reveal's reads, one step to the week | Split from CX13a by its chat (2026-12-05): item 2's `firstRunDue` and items 4 to 7. The coachless plan's default 2. Left out: "started from" in CX23a's TraineeCohorts v2 (one line with CX11a2's). | Open |
 | CX13b | The first run · on screen: the bar, the questions as parts, Your answers on Me, the staff's card, the House page's count | The coachless plan's R12 (a default): no set-up for a trainee off Max; the answers are the profile. Left out: nothing. | Open |
 | CX13c | The first run · on screen: the ways in, the questions on the bar, the reveal with {Coach}'s card, Open my week, the shelf's "Start on {day}" and "I want one"; T4b's card for Max alone | Q2 (a): the card on the reveal once its settings are filled. Q3's names. Defaults 11 and 20. Left out: the goal's dinner plate and the food line (CX17c's plate guide, Pro's under the food ladder), the labelled line (CX14b), Try Day A free (CX20), the Max ways in (CX40). | Open |
 | CX13d | The first run · `/train` in phase B's words, with CX19c's card still first below the first screen | Q2 (a): CX19c's card stays first below the first screen. Left out: WhatsApp on /train (CX30); below the first screen, the program names, the three tiers with what each holds, and their prices (CX24's public read). | Open |
@@ -5263,6 +5264,17 @@ A live pass, on a fresh demo in a throwaway database of the chat's own, set up a
 
 **Split, if the session runs short.** First, item 1, item 2's `answers`, items 3 and 8 and the service (item 9) that maps them, with their tests and closing's. Then `firstRunDue` and items 4 to 7.
 
+**Split.** Its chat split it so (2026-12-05): CX13a1 builds item 1 (the `TraineeAnswers` migration, its checks and
+the freeze's two kept columns), item 2's `answers` on the self read and the staff's details, item 3 (the change and
+the home ask), item 8 (`homeProgramAsks`) and item 9 (`IFirstRunService`, `FirstRunService`, Training's
+`StarterMatchCandidatesAsync` and the code map), with `CX13TraineeAnswersDomainTests`, the change, who-may-call,
+staff-read, database and migration cases of `CX13FirstRunTests`, closing's and the House read's tests, CLI-032 as far
+as those go, the lines of CLI-004, CLI-006, CLI-013, CLI-026 and CLI-027, ADR 0004's and ADR 0041's lines and
+ARCHITECTURE.md's paragraph. CX13a2 builds item 2's `firstRunDue` and its tagged query, items 4 to 7 (the first run's
+read, the preview, `StarterWeek` 1.0 with `CX13StarterWeekDomainTests`, the end and its key), the rest of CLI-032 (when
+the first run is due, its routes and the one transaction), and the rest of `CX13FirstRunTests` (who is due, the
+preview, ending, the key, a listing and a day not on offer, the self read's queries and the tier pins).
+
 **Rules and docs.**
 
 - CLI-032, a new rule (CX23a takes CLI-030 and CX15 CLI-031). It says when the first run is due; the five answers, the days-a-week mark and their codes; who reads and who changes them; the end, the run's key and fingerprint; the home ask; the routes and the one transaction.
@@ -8884,6 +8896,10 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
 - **CX13a · words the coachless plan did not give:** "That program isn't on offer for your answers. Read your week
   again.", "That day isn't on offer any more. Read your week again." and "You already follow a program. You can change
   your answers on Me." Recommendation: keep.
+- **CX13a1 · words the plan did not give for a refused change of the answers** (a 400 on the field; the screens of
+  CX13b never send these): "Choose two days or more.", "Choose from 2 to 7 days a week.", "Send your days, a number of
+  days a week or Not sure yet: one of them.", "You've chosen your days, so change the days themselves.", "Where you
+  train isn't asked now." and "An answer you've given can be changed, not left empty." Recommendation: keep.
 - **CX13b · the lines on Your answers.** Built: the coachless plan's words, with "used for your plate" and "and
   reminders" left out until Food and reminders read an answer ("Used to explain your program", "Used for your week").
   Your gym's plates reads Me's own line, "Body weight and lifting weights start in this unit. You can switch inside a

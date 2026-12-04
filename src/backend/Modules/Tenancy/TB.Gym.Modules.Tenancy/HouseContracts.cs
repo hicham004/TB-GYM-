@@ -258,6 +258,10 @@ public sealed record HouseSettingView(
 /// How many documents a person who signs up today is asked to accept: those in force for a trainee, one of each kind
 /// (T4). Zero while none is published.
 /// </param>
+/// <param name="HomeProgramAsks">
+/// The house's current trainees, not one who left, who tapped "I want one", a program at home (CLI-032, the trainee fix
+/// plan's CX13a): a count, never who.
+/// </param>
 public sealed record HouseSignUpView(
     TraineeSignUpStatus Status,
     DateOnly WeekStartsOn,
@@ -265,7 +269,8 @@ public sealed record HouseSignUpView(
     int SignUpsThisWeek,
     int WaitingForConfirmation,
     int ExercisesInUse,
-    int DocumentsToAccept);
+    int DocumentsToAccept,
+    int HomeProgramAsks);
 
 /// <param name="Value">The new value as typed; null or blank empties the setting.</param>
 /// <param name="ExpectedVersion">The version the admin's page read, so two admins never overwrite each other.</param>

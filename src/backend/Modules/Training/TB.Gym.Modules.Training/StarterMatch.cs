@@ -113,10 +113,8 @@ public static class StarterMatch
 
         var level = LevelOf(answers.Experience);
         var place = PlaceOf(answers.Place);
-        var eligible = candidates
-            .Where(item => item is not null && item.Level is not null && item.Place is not null && item.RunPosition is null or <= 1)
-            .ToArray();
-        var homeOffered = eligible.Any(item => item.StartsHere && item.Place == HouseProgramPlace.Home);
+        var eligible = Eligible(candidates);
+        var homeOffered = HomeOfferedAmong(eligible);
 
         var (picked, levelFit) = AtPlace(eligible, place, level);
         var placeFit = answers.Place is null ? StarterPlaceFit.NotAsked : StarterPlaceFit.Matched;
@@ -136,6 +134,26 @@ public static class StarterMatch
                 : StarterDaysFit.More;
         return new StarterMatchResult(picked, picked is null ? null : levelFit, placeFit, daysFit, homeOffered, Key, Version);
     }
+
+    /// <summary>
+    /// Whether a start-here program at home is offered among <paramref name="candidates"/>, as <see cref="Match"/> says
+    /// it (<see cref="StarterMatchResult.HomeOffered"/>) whatever the answers: the first run asks the place only then
+    /// (CX13a), and a place is kept only then or once kept.
+    /// </summary>
+    public static bool HomeOffered(IEnumerable<StarterMatchCandidate> candidates)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        return HomeOfferedAmong(Eligible(candidates));
+    }
+
+    /// <summary>What the rule weighs: a level and a place, and never a run's later block.</summary>
+    private static StarterMatchCandidate[] Eligible(IEnumerable<StarterMatchCandidate> candidates) =>
+        candidates
+            .Where(item => item is not null && item.Level is not null && item.Place is not null && item.RunPosition is null or <= 1)
+            .ToArray();
+
+    private static bool HomeOfferedAmong(StarterMatchCandidate[] eligible) =>
+        eligible.Any(item => item.StartsHere && item.Place == HouseProgramPlace.Home);
 
     /// <summary>At one place: the programs at the person's level; with none, and the person past new, those for newcomers.</summary>
     private static (StarterMatchCandidate? Picked, StarterLevelFit? Fit) AtPlace(

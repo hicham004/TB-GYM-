@@ -62,6 +62,15 @@ internal sealed class HouseAdminService(
                 LegalAudience.Trainee,
                 new HashSet<Guid>())
             .Count;
+        // The current trainees who asked for a program at home (CLI-032), one count; the platform admin reads no tenant.
+        var homeProgramAsks = await dbContext.ClientProfiles
+            .IgnoreQueryFilters()
+            .CountAsync(
+                client =>
+                    client.TenantId == house.Id &&
+                    client.ReleasedAtUtc == null &&
+                    client.HomeProgramAskedAtUtc != null,
+                cancellationToken);
         return new HouseAdminView(
             new HouseWorkspaceView(house.Id, house.Name, house.Slug, house.TimeZoneId, house.WeekStartsOn, week.Today),
             views,
@@ -72,7 +81,8 @@ internal sealed class HouseAdminService(
                 taken,
                 waiting,
                 exercisesInUse,
-                documentsToAccept));
+                documentsToAccept,
+                homeProgramAsks));
     }
 
     public async Task<HouseSettingResult> ChangeSettingAsync(

@@ -1143,6 +1143,14 @@ read costs 6 commands while no week has five and 9 once one has, however many tr
 route's `houseMatchGuard` (`canMatch`) lets the router fall through to the not-found page in any other space, and
 `ownerGuard` sends a house Coach to Today.
 
+The trainee fix plan's CX13a1 keeps a trainee's answers on their profile (CLI-032; Clients' `TraineeAnswersRule`, a
+`TraineeAnswers` migration) behind `IFirstRunService` in Clients, which `FirstRunService` in Infrastructure implements
+(`/api/client-profile/me/answers` and `.../home-program`). It composes Clients' profile with Training's `StarterMatch`:
+Training answers the candidates through its own listing read (`TrainingApplicationService.StarterMatchCandidatesAsync`,
+tagged, reached as the concrete service, which DI registers once for both its interface and itself), and the answers
+map to StarterMatch's codes by name, so neither module references the other. The read of the shelf is made only when a
+place not yet kept arrives; a change costs no read otherwise.
+
 On the web (B4a) every screen shows the server's ending-soon flag and counts no days of its own: the list
 reads `planStatus`, the chat panel and the client's record the `PlanEndingSoon` item. The record's header
 therefore reads the client's overview too, once per page through `ClientWorkspaceContext.overviewForPage`,

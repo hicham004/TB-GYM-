@@ -33,4 +33,9 @@ in one unrestricted update model.
 - Backend validation remains authoritative even when Angular hides coach-only controls.
 - Sensitive intake values are excluded from logs, notification payloads, and generic audit
   messages.
+- Since the trainee fix plan's CX13a (4 Dec 2026, CLI-032): a self-directed trainee's coded answers (experience,
+  place, days a week and goal) and the house's ask for a program at home are the person's alone. The staff's
+  correction above does not reach them: no staff route writes them, the trainee's own coach reads them as the
+  private side, and a database check keeps them empty on any profile that is not self-directed. Each change keeps
+  its version and a history row naming the fields, never their values.
 

@@ -101,6 +101,43 @@ public sealed class ClientProfile : TenantEntity
     public DateTimeOffset? OnboardingCompletedAtUtc { get; private set; }
 
     /// <summary>
+    /// A self-directed trainee's answer to how long they have trained (CLI-032, the trainee fix plan's CX13a). This and
+    /// the other answers, the days-a-week mark, the first run's end, the run's key and fingerprint and the home ask stay
+    /// empty on every other profile (a database check), are the person's own (no staff route writes them, ADR 0004) and
+    /// are read by their named coach on the private side (CLI-013).
+    /// </summary>
+    public TraineeExperience? TrainingExperience { get; private set; }
+
+    /// <summary>Where they train; taken only while the first run asks it or once kept (CLI-032).</summary>
+    public TraineePlace? TrainingPlace { get; private set; }
+
+    /// <summary>The weekdays chosen, two to seven, as seven bits (<see cref="TraineeAnswersRule.ToBits"/>).</summary>
+    public int? TrainingDays { get; private set; }
+
+    /// <summary>2 to 7: the count of <see cref="TrainingDays"/> while days are kept, or a count given alone.</summary>
+    public int? DaysPerWeek { get; private set; }
+
+    /// <summary>"Not sure yet", answered with no days kept; true only while no days and no count are kept.</summary>
+    public bool DaysPerWeekNotSure { get; private set; }
+
+    public TraineeGoal? TrainingGoal { get; private set; }
+
+    /// <summary>When the first run ended: set once, by the first run kept, and never moved, closing an account included.</summary>
+    public DateTimeOffset? FirstRunEndedAtUtc { get; private set; }
+
+    /// <summary>
+    /// The key of the last run of the questions that was kept (unique in the tenant): a random id naming nobody, kept
+    /// with the end when the account closes.
+    /// </summary>
+    public Guid? RunCommandId { get; private set; }
+
+    /// <summary>The SHA-256, in lower-case hex, of that run's normalized payload; emptied when the account closes.</summary>
+    public string? RunFingerprint { get; private set; }
+
+    /// <summary>The first tap on "I want one", a program at home (CLI-032).</summary>
+    public DateTimeOffset? HomeProgramAskedAtUtc { get; private set; }
+
+    /// <summary>
     /// When this relationship ended — the owner released the client, or the client left (ADR 0027).
     /// Permanent: the record is kept but is read-only from then on, and a database trigger refuses any
     /// later change to the row. A client invited back gets a new profile; this one stays as it is.
@@ -334,6 +371,184 @@ public sealed class ClientProfile : TenantEntity
         return changed;
     }
 
+    /// <summary>
+    /// A self-directed trainee's answers as they now stand (CLI-032): an answer sent is kept, and one already kept is
+    /// changed, never emptied. The days a week come as one of three, each replacing the others it may: days (two to
+    /// seven, which also write their count and clear the mark), a count alone or the mark alone, the last two only while
+    /// no days are kept. Everything is checked before anything changes; a refusal is a
+    /// <see cref="TraineeAnswerRefusedException"/> naming the body's field.
+    /// </summary>
+    /// <param name="placeAsked">
+    /// Whether the first run asks where they train (an offered start-here program at home, CX19a's <c>homeOffered</c>):
+    /// a place is taken only then, or once one is kept.
+    /// </param>
+    /// <returns>The fields that changed, never their values, for the profile's change history.</returns>
+    public IReadOnlyList<string> ChangeAnswers(TraineeAnswersInput input, bool placeAsked)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        EnsureNotReleased();
+        EnsureSelfDirected();
+        if (input.Experience is { } experience && !Enum.IsDefined(experience) ||
+            input.Place is { } place && !Enum.IsDefined(place) ||
+            input.Goal is { } goal && !Enum.IsDefined(goal))
+        {
+            throw new ArgumentException("An answer the rule does not know.", nameof(input));
+        }
+
+        EnsureNotEmptied(input.Experience is null && TrainingExperience is not null, "experience");
+        EnsureNotEmptied(input.Place is null && TrainingPlace is not null, "place");
+        EnsureNotEmptied(input.Goal is null && TrainingGoal is not null, "goal");
+        if (input.Place is not null && TrainingPlace is null && !placeAsked)
+        {
+            throw new TraineeAnswerRefusedException("place", TraineeAnswersRule.PlaceNotAskedMessage);
+        }
+
+        // The three ways of saying the days a week are one answer.
+        var days = input.Days is { Count: > 0 } chosen ? chosen : null;
+        var countSent = input.DaysPerWeek is not null;
+        var markSent = input.DaysPerWeekNotSure == true;
+        if ((days is null ? 0 : 1) + (countSent ? 1 : 0) + (markSent ? 1 : 0) > 1)
+        {
+            throw new TraineeAnswerRefusedException("days", TraineeAnswersRule.OneOfThreeMessage);
+        }
+
+        int? bits = null;
+        if (days is not null)
+        {
+            bits = TraineeAnswersRule.ToBits(days);
+            if (TraineeAnswersRule.CountOf(bits.Value) < TraineeAnswersRule.MinimumDays)
+            {
+                throw new TraineeAnswerRefusedException("days", TraineeAnswersRule.TwoDaysMessage);
+            }
+        }
+        else if (countSent || markSent)
+        {
+            var field = countSent ? "daysPerWeek" : "daysPerWeekNotSure";
+            if (TrainingDays is not null)
+            {
+                throw new TraineeAnswerRefusedException(field, TraineeAnswersRule.DaysKeptMessage);
+            }
+
+            if (input.DaysPerWeek is < TraineeAnswersRule.MinimumDays or > TraineeAnswersRule.MaximumDays)
+            {
+                throw new TraineeAnswerRefusedException(field, TraineeAnswersRule.DaysPerWeekMessage);
+            }
+        }
+        else
+        {
+            EnsureNotEmptied(TrainingDays is not null || DaysPerWeek is not null || DaysPerWeekNotSure, "days");
+        }
+
+        var changed = new List<string>();
+        if (input.Experience is { } newExperience && newExperience != TrainingExperience)
+        {
+            TrainingExperience = newExperience;
+            changed.Add(nameof(TrainingExperience));
+        }
+
+        if (input.Place is { } newPlace && newPlace != TrainingPlace)
+        {
+            TrainingPlace = newPlace;
+            changed.Add(nameof(TrainingPlace));
+        }
+
+        if (input.Goal is { } newGoal && newGoal != TrainingGoal)
+        {
+            TrainingGoal = newGoal;
+            changed.Add(nameof(TrainingGoal));
+        }
+
+        if (bits is { } newBits)
+        {
+            if (TrainingDays != newBits)
+            {
+                TrainingDays = newBits;
+                changed.Add(nameof(TrainingDays));
+            }
+
+            SetDaysPerWeek(TraineeAnswersRule.CountOf(newBits), notSure: false, changed);
+        }
+        else if (countSent)
+        {
+            SetDaysPerWeek(input.DaysPerWeek, notSure: false, changed);
+        }
+        else if (markSent)
+        {
+            SetDaysPerWeek(null, notSure: true, changed);
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    /// The first tap on "I want one", a program at home (CLI-032); false when it was tapped before, and nothing changes.
+    /// </summary>
+    public bool AskForHomeProgram(DateTimeOffset now)
+    {
+        EnsureNotReleased();
+        EnsureSelfDirected();
+        if (HomeProgramAskedAtUtc is not null)
+        {
+            return false;
+        }
+
+        HomeProgramAskedAtUtc = now;
+        return true;
+    }
+
+    /// <summary>
+    /// A run of the questions kept (CLI-032): its key and the fingerprint of its normalized payload replace the last
+    /// run's, and the first run's end is set by the first one kept and never moved.
+    /// </summary>
+    /// <returns>The fields that changed, for the profile's change history.</returns>
+    public IReadOnlyList<string> KeepRun(Guid commandId, string fingerprint, DateTimeOffset now)
+    {
+        EnsureNotReleased();
+        EnsureSelfDirected();
+        if (commandId == Guid.Empty)
+        {
+            throw new ArgumentException("A run of the questions is kept under a non-empty key.", nameof(commandId));
+        }
+
+        if (!IsFingerprint(fingerprint))
+        {
+            throw new ArgumentException("A run's fingerprint is a SHA-256 in lower-case hex.", nameof(fingerprint));
+        }
+
+        var changed = new List<string>();
+        if (RunCommandId != commandId)
+        {
+            RunCommandId = commandId;
+            changed.Add(nameof(RunCommandId));
+        }
+
+        if (!string.Equals(RunFingerprint, fingerprint, StringComparison.Ordinal))
+        {
+            RunFingerprint = fingerprint;
+            changed.Add(nameof(RunFingerprint));
+        }
+
+        if (FirstRunEndedAtUtc is null)
+        {
+            FirstRunEndedAtUtc = now;
+            changed.Add(nameof(FirstRunEndedAtUtc));
+        }
+
+        return changed;
+    }
+
+    /// <summary>The answers as the person and their named coach read them; null on a profile that is not self-directed.</summary>
+    public TraineeAnswersView? TraineeAnswers() =>
+        IsSelfDirected
+            ? new TraineeAnswersView(
+                TrainingExperience,
+                TrainingPlace,
+                TraineeAnswersRule.FromBits(TrainingDays),
+                DaysPerWeek,
+                DaysPerWeekNotSure,
+                TrainingGoal)
+            : null;
+
     public bool UpdateCoachNotes(string? notes)
     {
         EnsureNotReleased();
@@ -489,6 +704,40 @@ public sealed class ClientProfile : TenantEntity
         SetIfChanged(nameof(Medications), Medications, null, value => Medications = value, changed);
         SetIfChanged(nameof(PreviousInjuries), PreviousInjuries, null, value => PreviousInjuries = value, changed);
         SetIfChanged(nameof(CoachNotes), CoachNotes, null, value => CoachNotes = value, changed);
+        // A trainee's answers, their days-a-week mark, the last run's fingerprint and the home ask go (CLI-032); the first
+        // run's end and the run's key, a random id naming nobody, stay as facts of use, as OnboardingCompletedAtUtc does.
+        if (TrainingExperience is not null)
+        {
+            TrainingExperience = null;
+            changed.Add(nameof(TrainingExperience));
+        }
+
+        if (TrainingPlace is not null)
+        {
+            TrainingPlace = null;
+            changed.Add(nameof(TrainingPlace));
+        }
+
+        if (TrainingDays is not null)
+        {
+            TrainingDays = null;
+            changed.Add(nameof(TrainingDays));
+        }
+
+        SetDaysPerWeek(null, notSure: false, changed);
+        if (TrainingGoal is not null)
+        {
+            TrainingGoal = null;
+            changed.Add(nameof(TrainingGoal));
+        }
+
+        SetIfChanged(nameof(RunFingerprint), RunFingerprint, null, value => RunFingerprint = value, changed);
+        if (HomeProgramAskedAtUtc is not null)
+        {
+            HomeProgramAskedAtUtc = null;
+            changed.Add(nameof(HomeProgramAskedAtUtc));
+        }
+
         AnonymisedAtUtc = now;
         changed.Add(nameof(AnonymisedAtUtc));
         return changed;
@@ -501,6 +750,42 @@ public sealed class ClientProfile : TenantEntity
             throw new ClientReleasedException();
         }
     }
+
+    /// <summary>A trainee's answers live on a self-directed profile alone (CLI-032); a coach's client never has them.</summary>
+    private void EnsureSelfDirected()
+    {
+        if (!IsSelfDirected)
+        {
+            throw new InvalidOperationException(TraineeAnswersRule.NotSelfDirectedMessage);
+        }
+    }
+
+    private static void EnsureNotEmptied(bool emptied, string field)
+    {
+        if (emptied)
+        {
+            throw new TraineeAnswerRefusedException(field, TraineeAnswersRule.KeptMessage);
+        }
+    }
+
+    /// <summary>The count and the mark, which replace each other; each change named once.</summary>
+    private void SetDaysPerWeek(int? daysPerWeek, bool notSure, List<string> changed)
+    {
+        if (DaysPerWeek != daysPerWeek)
+        {
+            DaysPerWeek = daysPerWeek;
+            changed.Add(nameof(DaysPerWeek));
+        }
+
+        if (DaysPerWeekNotSure != notSure)
+        {
+            DaysPerWeekNotSure = notSure;
+            changed.Add(nameof(DaysPerWeekNotSure));
+        }
+    }
+
+    private static bool IsFingerprint(string? value) =>
+        value is { Length: 64 } && value.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     /// <summary>
     /// The closed Health step (CLI-028): each health answer is weighed after the same normalising the save applies, so

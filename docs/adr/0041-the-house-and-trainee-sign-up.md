@@ -179,6 +179,10 @@ Pro+ could): the house's staff keep the access every coaching space's staff have
   under the owner's word of 2 Dec 2026, with plan-final's words for the lawyer to adjust: three questions before a
   session TB Gym hands over or one of its programs, on Free and Pro alone, only the date kept and only on the phone. It
   is a prompt the screens give, not a server check, and the Health step below Max stays closed.
+- A trainee's answers live on their profile in Clients (the trainee fix plan's CX13a, CLI-032), never on a phone:
+  the five as codes, the first run's end and key, and the first tap on "I want one", which the platform admin's House
+  read counts. Infrastructure maps the answers to StarterMatch's codes by name (`FirstRunService`), so the modules
+  still reference only the SharedKernel.
 
 ## Migration and recovery
 
@@ -208,4 +212,7 @@ once someone has. CX11a2's `CoachWorkouts` adds a workout's house session, progr
 program exercise, their checks, guard and indexes, and the history triggers that freeze them; its `Down` restores
 T10a's and T9a's triggers and drops the rest while no workout names a house session, and stops with "roll forward"
 once one does. CX11a3's `StarterDays` adds a follow's paused weeks and moved sessions, their indexes, house triggers and
-guard; its `Down` drops them while no week is paused and no session moved, and stops with "roll forward" once one is.
+guard; its `Down` drops them while no week is paused and no session moved, and stops with "roll forward" once one is. CX13a's
+`TraineeAnswers` adds a profile's answers, the first run's end, key and fingerprint and the home ask, their checks and
+the key's index, and keeps the end and the key through AccountClosure's freeze; its `Down` restores that freeze and
+drops them while nobody has answered, ended a first run or asked, and stops with "roll forward" once someone has.

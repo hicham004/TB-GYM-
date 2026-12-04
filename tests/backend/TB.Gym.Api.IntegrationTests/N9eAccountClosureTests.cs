@@ -992,6 +992,56 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.AreEqual(MediaAssetStatus.Ready, (await N9eAssetAsync(exerciseMedia.Id)).Status);
     }
 
+    // ---------- 10b. a trainee's answers (the trainee fix plan's CX13a1) ----------
+
+    [TestMethod]
+    public async Task CX13aClosingATraineesAccountEmptiesTheirAnswersAndHomeAskAndKeepsTheFirstRunsEndAndKey()
+    {
+        N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("cx13a-close");
+        using var talia = await N9a1TraineeAsync(house.TenantId, "cx13a-close-talia@example.test", "Talia", "Wexford", address: "198.51.100.181");
+        using var jad = await N9a1TraineeAsync(house.TenantId, "cx13a-close-jad@example.test", "Jad", "Saliba", address: "198.51.100.182");
+        var self = await CX13aSelfAsync(talia.Client);
+        await CX13aChangedAsync(talia.Client, CX13aBody(self.Version, experience: "UnderAYear", days: ["Monday", "Thursday"], goal: "LoseFat"));
+        await AssertStatusAsync(await CX13aAskHomeAsync(talia.Client), HttpStatusCode.NoContent);
+        var jadSelf = await CX13aSelfAsync(jad.Client);
+        await CX13aChangedAsync(jad.Client, CX13aBody(jadSelf.Version, experience: "NeverOrNotForYears", notSure: true));
+
+        // Talia's first run ended under a key with its fingerprint, as CX13a2's end keeps them (no route writes them yet).
+        var key = Guid.NewGuid();
+        var endedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        await Phase6ExecuteAsync(
+            """
+            UPDATE clients."ClientProfiles"
+            SET "RunCommandId" = @key, "FirstRunEndedAtUtc" = @ended, "RunFingerprint" = @fingerprint
+            WHERE "Id" = @id
+            """,
+            ("id", talia.ProfileId),
+            ("key", key),
+            ("ended", endedAt),
+            ("fingerprint", CX13aFingerprint));
+
+        await AssertStatusAsync(await N9eCloseAsync(talia.Client, Password), HttpStatusCode.NoContent);
+        await AssertStatusAsync(await N9eCloseAsync(jad.Client, Password), HttpStatusCode.NoContent);
+
+        // Every answer, the mark, the fingerprint and the home ask are gone; the end and the key stay, so a run already
+        // kept is never kept again.
+        var emptied = ((TraineeExperience?)null, (TraineePlace?)null, (int?)null, (int?)null, false, (TraineeGoal?)null, (string?)null, (DateTimeOffset?)null);
+        var closedTalia = (await N9eProfilesAsync(talia.UserId)).Single();
+        var closedJad = (await N9eProfilesAsync(jad.UserId)).Single();
+        foreach (var profile in new[] { closedTalia, closedJad })
+        {
+            Assert.IsNotNull(profile.AnonymisedAtUtc);
+            Assert.AreEqual(
+                emptied,
+                (profile.TrainingExperience, profile.TrainingPlace, profile.TrainingDays, profile.DaysPerWeek, profile.DaysPerWeekNotSure,
+                    profile.TrainingGoal, profile.RunFingerprint, profile.HomeProgramAskedAtUtc));
+        }
+
+        Assert.AreEqual(((DateTimeOffset?)endedAt, (Guid?)key), (closedTalia.FirstRunEndedAtUtc, closedTalia.RunCommandId));
+        Assert.AreEqual(((DateTimeOffset?)null, (Guid?)null), (closedJad.FirstRunEndedAtUtc, closedJad.RunCommandId));
+    }
+
     // ---------- 11. a former coach ----------
 
     [TestMethod]

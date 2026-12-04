@@ -1000,6 +1000,16 @@ internal sealed class ClientProfileApplicationService(
         };
     }
 
+    /// <summary>
+    /// The person's own profile for a request that already read their tier (<paramref name="tier"/>, null for a coach's
+    /// client or a blocked trainee): the first run's routes (CLI-032) answer with it.
+    /// </summary>
+    internal Task<ClientSelfProfile> SelfProfileAsync(
+        ClientProfile client,
+        HouseTier? tier,
+        CancellationToken cancellationToken) =>
+        ToSelfProfileAsync(client, new TierRead(tier), cancellationToken);
+
     private Task<CoachClientDetails> ToCoachDetailsAsync(
         ClientProfile client,
         CancellationToken cancellationToken) =>
@@ -1032,6 +1042,8 @@ internal sealed class ClientProfileApplicationService(
             HealthStepOpen = HealthStepOpen(client, HouseTierRule.CoachesTheTrainee(tier)),
             Trainee = client.IsSelfDirected,
             HouseTier = HouseTierReader.ToTraineeTier(tier),
+            // A trainee's answers (CLI-032) are the private side, withheld below from whoever does not coach them.
+            Answers = client.TraineeAnswers(),
         };
 
         // The business side to whoever may manage the client; the intake answers, the health fields and the coach's
@@ -1058,6 +1070,7 @@ internal sealed class ClientProfileApplicationService(
             Medications = null,
             PreviousInjuries = null,
             CoachNotes = null,
+            Answers = null,
             MayCoach = false,
         };
 
@@ -1157,5 +1170,6 @@ internal sealed class ClientProfileApplicationService(
             client.OnboardingStatus,
             client.OnboardingCompletedAtUtc,
             client.Version,
-            client.IsSelfDirected);
+            client.IsSelfDirected,
+            Answers: client.TraineeAnswers());
 }

@@ -199,6 +199,8 @@ public static class DependencyInjection
         services.AddScoped<ICoachMonthService, CoachMonthReader>();
         // The house's first weeks, for its Owner (CLI-030, trainee plan CX23a).
         services.AddScoped<ITraineeFirstWeeksService, TraineeCohortReader>();
+        // A trainee's answers and first run (CLI-032, trainee plan CX13a): Clients' answers with Training's StarterMatch.
+        services.AddScoped<IFirstRunService, FirstRunService>();
         services.AddScoped<ICoachingFeatureAccessService, CoachingFeatureAccessService>();
         // Which of the house's tiers a client is on today (SUB-019, notes plan N9b1).
         services.AddScoped<HouseTierReader>();
@@ -218,7 +220,9 @@ public static class DependencyInjection
         services.AddScoped<IExercisePoolService, ExercisePoolService>();
         services.AddScoped<IOwnExerciseService, OwnExerciseService>();
         services.AddScoped<IStrengthApplicationService, StrengthApplicationService>();
-        services.AddScoped<ITrainingApplicationService, TrainingApplicationService>();
+        services.AddScoped<TrainingApplicationService>();
+        services.AddScoped<ITrainingApplicationService>(provider =>
+            provider.GetRequiredService<TrainingApplicationService>());
         services.AddScoped<INutritionApplicationService, NutritionApplicationService>();
         services.AddScoped<IProgressApplicationService, ProgressApplicationService>();
         services.AddScoped<CheckInAccessResolver>();

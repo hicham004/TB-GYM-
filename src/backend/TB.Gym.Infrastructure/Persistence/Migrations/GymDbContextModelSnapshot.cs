@@ -928,6 +928,14 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("DaysPerWeek")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("DaysPerWeekNotSure")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(320)
@@ -937,6 +945,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("FirstRunEndedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("FoodAversions")
                         .HasMaxLength(4000)
@@ -961,6 +972,9 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("HeightEnteredValue")
                         .HasPrecision(7, 2)
                         .HasColumnType("numeric(7,2)");
+
+                    b.Property<DateTimeOffset?>("HomeProgramAskedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsCoachBlocked")
                         .HasColumnType("boolean");
@@ -1005,12 +1019,34 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ReleasedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("RunCommandId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RunFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("TrainingBackground")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
+
+                    b.Property<int?>("TrainingDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TrainingExperience")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("TrainingGoal")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("TrainingPlace")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .ValueGeneratedOnAdd()
@@ -1046,23 +1082,43 @@ namespace TB.Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ReleasedAtUtc")
                         .HasFilter("\"ReleasedAtUtc\" IS NOT NULL");
 
+                    b.HasIndex("TenantId", "RunCommandId")
+                        .IsUnique()
+                        .HasFilter("\"RunCommandId\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "UserId")
                         .IsUnique()
                         .HasFilter("\"UserId\" IS NOT NULL AND \"ReleasedAtUtc\" IS NULL");
 
                     b.ToTable("ClientProfiles", "clients", t =>
                         {
-                            t.HasCheckConstraint("CK_ClientProfiles_Anonymised", "\"AnonymisedAtUtc\" IS NULL OR (\"ReleasedAtUtc\" IS NOT NULL AND \"FirstName\" = 'Closed' AND \"LastName\" = 'account' AND \"Email\" = 'closed-' || replace(\"Id\"::text, '-', '') || '@closed.tbgym.invalid' AND \"NormalizedEmail\" = upper(\"Email\") AND \"PhoneNumber\" IS NULL AND \"BirthDate\" IS NULL AND \"HeightCentimeters\" IS NULL AND \"HeightEnteredValue\" IS NULL AND \"HeightEnteredUnit\" IS NULL AND \"WorkType\" IS NULL AND \"AverageDailySteps\" IS NULL AND \"TrainingBackground\" IS NULL AND \"FoodPreferences\" IS NULL AND \"FoodAversions\" IS NULL AND \"Goals\" IS NULL AND \"Allergies\" IS NULL AND \"Medications\" IS NULL AND \"PreviousInjuries\" IS NULL AND \"CoachNotes\" IS NULL)");
+                            t.HasCheckConstraint("CK_ClientProfiles_Anonymised", "\"AnonymisedAtUtc\" IS NULL OR (\"ReleasedAtUtc\" IS NOT NULL AND \"FirstName\" = 'Closed' AND \"LastName\" = 'account' AND \"Email\" = 'closed-' || replace(\"Id\"::text, '-', '') || '@closed.tbgym.invalid' AND \"NormalizedEmail\" = upper(\"Email\") AND \"PhoneNumber\" IS NULL AND \"BirthDate\" IS NULL AND \"HeightCentimeters\" IS NULL AND \"HeightEnteredValue\" IS NULL AND \"HeightEnteredUnit\" IS NULL AND \"WorkType\" IS NULL AND \"AverageDailySteps\" IS NULL AND \"TrainingBackground\" IS NULL AND \"FoodPreferences\" IS NULL AND \"FoodAversions\" IS NULL AND \"Goals\" IS NULL AND \"Allergies\" IS NULL AND \"Medications\" IS NULL AND \"PreviousInjuries\" IS NULL AND \"CoachNotes\" IS NULL AND \"TrainingExperience\" IS NULL AND \"TrainingPlace\" IS NULL AND \"TrainingDays\" IS NULL AND \"DaysPerWeek\" IS NULL AND NOT \"DaysPerWeekNotSure\" AND \"TrainingGoal\" IS NULL AND \"RunFingerprint\" IS NULL AND \"HomeProgramAskedAtUtc\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_ClientProfiles_AnswersSelfDirected", "\"IsSelfDirected\" OR (\"TrainingExperience\" IS NULL AND \"TrainingPlace\" IS NULL AND \"TrainingDays\" IS NULL AND \"DaysPerWeek\" IS NULL AND NOT \"DaysPerWeekNotSure\" AND \"TrainingGoal\" IS NULL AND \"FirstRunEndedAtUtc\" IS NULL AND \"RunCommandId\" IS NULL AND \"RunFingerprint\" IS NULL AND \"HomeProgramAskedAtUtc\" IS NULL)");
 
                             t.HasCheckConstraint("CK_ClientProfiles_AverageDailySteps", "\"AverageDailySteps\" IS NULL OR (\"AverageDailySteps\" >= 0 AND \"AverageDailySteps\" <= 100000)");
 
                             t.HasCheckConstraint("CK_ClientProfiles_CompletedOnboarding", "\"OnboardingStatus\" <> 'Completed' OR \"AnonymisedAtUtc\" IS NOT NULL OR (\"BirthDate\" IS NOT NULL AND \"HeightCentimeters\" IS NOT NULL AND \"Goals\" IS NOT NULL AND \"OnboardingCompletedAtUtc\" IS NOT NULL)");
 
+                            t.HasCheckConstraint("CK_ClientProfiles_DaysPerWeek", "\"DaysPerWeek\" IS NULL OR \"DaysPerWeek\" BETWEEN 2 AND 7");
+
+                            t.HasCheckConstraint("CK_ClientProfiles_DaysPerWeekNotSure", "NOT \"DaysPerWeekNotSure\" OR (\"TrainingDays\" IS NULL AND \"DaysPerWeek\" IS NULL)");
+
                             t.HasCheckConstraint("CK_ClientProfiles_HeightCentimeters", "\"HeightCentimeters\" IS NULL OR (\"HeightCentimeters\" >= 50 AND \"HeightCentimeters\" <= 300)");
 
                             t.HasCheckConstraint("CK_ClientProfiles_ReleasedHasKeeper", "\"ReleasedAtUtc\" IS NULL OR \"AssignedCoachUserId\" IS NOT NULL");
 
+                            t.HasCheckConstraint("CK_ClientProfiles_RunKey", "(\"RunCommandId\" IS NULL) = (\"FirstRunEndedAtUtc\" IS NULL) AND (\"RunFingerprint\" IS NULL OR (\"RunCommandId\" IS NOT NULL AND \"RunFingerprint\" ~ '^[0-9a-f]{64}$')) AND (\"RunCommandId\" IS NULL OR \"RunFingerprint\" IS NOT NULL OR \"AnonymisedAtUtc\" IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_ClientProfiles_TraineeBirthDate", "NOT \"IsSelfDirected\" OR \"AnonymisedAtUtc\" IS NOT NULL OR \"BirthDate\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ClientProfiles_TrainingDays", "\"TrainingDays\" IS NULL OR (\"TrainingDays\" BETWEEN 3 AND 127 AND bit_count(\"TrainingDays\"::bit(7)) >= 2 AND \"DaysPerWeek\" IS NOT NULL AND \"DaysPerWeek\" = bit_count(\"TrainingDays\"::bit(7)))");
+
+                            t.HasCheckConstraint("CK_ClientProfiles_TrainingExperience", "\"TrainingExperience\" IS NULL OR \"TrainingExperience\" IN ('NeverOrNotForYears', 'UnderAYear', 'OneToThreeYears', 'MoreThanThreeYears')");
+
+                            t.HasCheckConstraint("CK_ClientProfiles_TrainingGoal", "\"TrainingGoal\" IS NULL OR \"TrainingGoal\" IN ('LoseFat', 'BuildMuscle', 'GetStronger', 'FeelFitter')");
+
+                            t.HasCheckConstraint("CK_ClientProfiles_TrainingPlace", "\"TrainingPlace\" IS NULL OR \"TrainingPlace\" IN ('Gym', 'HomeWithDumbbells', 'HomeWithNothing')");
                         });
                 });
 

@@ -517,6 +517,16 @@ public sealed partial class GymDbContext(
                 .HasSentinel((ClientOnboardingStatus)0);
             // Self-directed is the house's alone (CLI-026); a trigger refuses the mark in any other workspace.
             entity.Property(client => client.IsSelfDirected).HasDefaultValue(false);
+            // A trainee's answers (CLI-032, trainee plan CX13a), by name; the days as seven bits, Sunday the lowest.
+            entity.Property(client => client.TrainingExperience).HasConversion<string>().HasMaxLength(32);
+            entity.Property(client => client.TrainingPlace).HasConversion<string>().HasMaxLength(32);
+            entity.Property(client => client.TrainingGoal).HasConversion<string>().HasMaxLength(32);
+            entity.Property(client => client.DaysPerWeekNotSure).HasDefaultValue(false);
+            entity.Property(client => client.RunFingerprint).HasMaxLength(64);
+            // A run's key is unique in the tenant, so a key replayed always finds the one profile that kept it.
+            entity.HasIndex(client => new { client.TenantId, client.RunCommandId })
+                .IsUnique()
+                .HasFilter("\"RunCommandId\" IS NOT NULL");
             // One current profile per person and address. An ended profile no longer counts, so a
             // former client invited back gets a new one beside it (ADR 0027).
             entity.HasIndex(client => new { client.TenantId, client.NormalizedEmail })
@@ -568,6 +578,33 @@ public sealed partial class GymDbContext(
                 table.HasCheckConstraint(
                     "CK_ClientProfiles_TraineeBirthDate",
                     "NOT \"IsSelfDirected\" OR \"AnonymisedAtUtc\" IS NOT NULL OR \"BirthDate\" IS NOT NULL");
+                // CLI-032 (trainee plan CX13a): a trainee's answers, each from its list, the days two to seven weekdays
+                // with their count, the count 2 to 7, and the mark only while neither is kept.
+                table.HasCheckConstraint(
+                    "CK_ClientProfiles_TrainingExperience",
+                    "\"TrainingExperience\" IS NULL OR \"TrainingExperience\" IN ('NeverOrNotForYears', 'UnderAYear', 'OneToThreeYears', 'MoreThanThreeYears')");
+                table.HasCheckConstraint(
+                    "CK_ClientProfiles_TrainingPlace",
+                    "\"TrainingPlace\" IS NULL OR \"TrainingPlace\" IN ('Gym', 'HomeWithDumbbells', 'HomeWithNothing')");
+                table.HasCheckConstraint(
+                    "CK_ClientProfiles_TrainingGoal",
+                    "\"TrainingGoal\" IS NULL OR \"TrainingGoal\" IN ('LoseFat', 'BuildMuscle', 'GetStronger', 'FeelFitter')");
+                table.HasCheckConstraint("CK_ClientProfiles_TrainingDays", TrainingDaysSql);
+                table.HasCheckConstraint(
+                    "CK_ClientProfiles_DaysPerWeek",
+                    "\"DaysPerWeek\" IS NULL OR \"DaysPerWeek\" BETWEEN 2 AND 7");
+                table.HasCheckConstraint(
+                    "CK_ClientProfiles_DaysPerWeekNotSure",
+                    "NOT \"DaysPerWeekNotSure\" OR (\"TrainingDays\" IS NULL AND \"DaysPerWeek\" IS NULL)");
+                // Every run kept has its key and fingerprint, and the first one kept ended the first run; closing an
+                // account empties the fingerprint and keeps the key and the end.
+                table.HasCheckConstraint(
+                    "CK_ClientProfiles_RunKey",
+                    "(\"RunCommandId\" IS NULL) = (\"FirstRunEndedAtUtc\" IS NULL)"
+                    + " AND (\"RunFingerprint\" IS NULL OR (\"RunCommandId\" IS NOT NULL AND \"RunFingerprint\" ~ '^[0-9a-f]{64}$'))"
+                    + " AND (\"RunCommandId\" IS NULL OR \"RunFingerprint\" IS NOT NULL OR \"AnonymisedAtUtc\" IS NOT NULL)");
+                // A coach's client, and a client the house invited, never hold any of it.
+                table.HasCheckConstraint("CK_ClientProfiles_AnswersSelfDirected", AnswersSelfDirectedSql);
             });
             ConfigureAuditable(entity);
         });

@@ -11,7 +11,8 @@ public sealed partial class GymDbContext
 
     /// <summary>
     /// What an anonymised client record holds (CLI-027), in SQL: the anonymous name, the reserved address of its
-    /// own id, and nothing else personal. A check, so no later write can put a person back into it.
+    /// own id, and nothing else personal, a trainee's answers, the last run's fingerprint and the home ask included
+    /// (CLI-032). A check, so no later write can put a person back into it.
     /// </summary>
     internal const string AnonymisedClientProfileSql =
         "\"AnonymisedAtUtc\" IS NULL OR (\"ReleasedAtUtc\" IS NOT NULL"
@@ -23,7 +24,29 @@ public sealed partial class GymDbContext
         + " AND \"WorkType\" IS NULL AND \"AverageDailySteps\" IS NULL AND \"TrainingBackground\" IS NULL"
         + " AND \"FoodPreferences\" IS NULL AND \"FoodAversions\" IS NULL AND \"Goals\" IS NULL"
         + " AND \"Allergies\" IS NULL AND \"Medications\" IS NULL AND \"PreviousInjuries\" IS NULL"
-        + " AND \"CoachNotes\" IS NULL)";
+        + " AND \"CoachNotes\" IS NULL"
+        + " AND \"TrainingExperience\" IS NULL AND \"TrainingPlace\" IS NULL AND \"TrainingDays\" IS NULL"
+        + " AND \"DaysPerWeek\" IS NULL AND NOT \"DaysPerWeekNotSure\" AND \"TrainingGoal\" IS NULL"
+        + " AND \"RunFingerprint\" IS NULL AND \"HomeProgramAskedAtUtc\" IS NULL)";
+
+    /// <summary>
+    /// A trainee's days (CLI-032, trainee plan CX13a) in SQL: two to seven weekdays as seven bits, with their count kept
+    /// beside them.
+    /// </summary>
+    internal const string TrainingDaysSql =
+        "\"TrainingDays\" IS NULL OR (\"TrainingDays\" BETWEEN 3 AND 127"
+        + " AND bit_count(\"TrainingDays\"::bit(7)) >= 2"
+        + " AND \"DaysPerWeek\" IS NOT NULL AND \"DaysPerWeek\" = bit_count(\"TrainingDays\"::bit(7)))";
+
+    /// <summary>
+    /// What only a self-directed profile holds (CLI-032): every answer, the days-a-week mark, the first run's end, the
+    /// run's key and fingerprint and the home ask stay empty on a coach's client and on a client the house invited.
+    /// </summary>
+    internal const string AnswersSelfDirectedSql =
+        "\"IsSelfDirected\" OR (\"TrainingExperience\" IS NULL AND \"TrainingPlace\" IS NULL AND \"TrainingDays\" IS NULL"
+        + " AND \"DaysPerWeek\" IS NULL AND NOT \"DaysPerWeekNotSure\" AND \"TrainingGoal\" IS NULL"
+        + " AND \"FirstRunEndedAtUtc\" IS NULL AND \"RunCommandId\" IS NULL AND \"RunFingerprint\" IS NULL"
+        + " AND \"HomeProgramAskedAtUtc\" IS NULL)";
 
     /// <summary>What an anonymised invitation holds (CLI-027): an accepted one, with nothing the coach typed left.</summary>
     internal const string AnonymisedClientInvitationSql =

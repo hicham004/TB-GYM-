@@ -778,6 +778,42 @@ public sealed partial class Phase3TrainingWorkflowTests
             (await N9a1HouseReadAsync(house.Admin)).SignUp);
     }
 
+    /// <summary>
+    /// The trainee fix plan's CX13a1: the read counts the house's current trainees who tapped "I want one" for a program
+    /// at home, never who they are; a second tap counts once, one who left is not counted, and the platform admin alone
+    /// reads it.
+    /// </summary>
+    [TestMethod]
+    public async Task CX13aTheAdminsReadCountsTheCurrentTraineesWhoAskedForAProgramAtHome()
+    {
+        using var house = await N9a1OpenHouseAsync("cx13a-asks");
+        Assert.AreEqual(0, (await N9a1HouseReadAsync(house.Admin)).SignUp!.HomeProgramAsks);
+        using var talia = await N9a1TraineeAsync(house.TenantId, "cx13a-asks-talia@example.test", "Talia", "Wexford", address: "198.51.100.171");
+        using var jad = await N9a1TraineeAsync(house.TenantId, "cx13a-asks-jad@example.test", "Jad", "Saliba", address: "198.51.100.172");
+        using var hana = await N9a1TraineeAsync(house.TenantId, "cx13a-asks-hana@example.test", "Hana", "Ostrova", address: "198.51.100.173");
+
+        // Two ask, one of them twice; the third never does.
+        foreach (var trainee in new[] { talia, jad, talia })
+        {
+            await AssertStatusAsync(await CX13aAskHomeAsync(trainee.Client), HttpStatusCode.NoContent);
+        }
+
+        Assert.AreEqual(2, (await N9a1HouseReadAsync(house.Admin)).SignUp!.HomeProgramAsks);
+
+        // One who left is not counted.
+        await N9a1LeaveAsync(jad.Client, "Training elsewhere for now");
+        Assert.AreEqual(1, (await N9a1HouseReadAsync(house.Admin)).SignUp!.HomeProgramAsks);
+
+        // The house's staff and its trainees read none of it, and nor does anyone signed out.
+        foreach (var caller in new[] { house.Owner, talia.Client, hana.Client })
+        {
+            Assert.AreEqual(HttpStatusCode.Forbidden, (await caller.GetAsync(N9a1HouseUrl)).StatusCode);
+        }
+
+        using var nobody = CreateClient();
+        Assert.AreEqual(HttpStatusCode.Unauthorized, (await nobody.GetAsync(N9a1HouseUrl)).StatusCode);
+    }
+
     // ---------- 4. the sweep ----------
 
     [TestMethod]
@@ -2040,7 +2076,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         DateOnly WeekStartsOn,
         DateOnly WeekEndsOnExclusive,
         int SignUpsThisWeek,
-        int WaitingForConfirmation);
+        int WaitingForConfirmation,
+        int HomeProgramAsks = 0);
 
     private sealed record N9a1StoredChange(string Setting, int Sequence, string? Value, Guid ChangedByUserId, DateTimeOffset ChangedAtUtc);
 

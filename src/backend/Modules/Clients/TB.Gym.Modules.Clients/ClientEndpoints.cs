@@ -288,6 +288,42 @@ public static class ClientEndpoints
         .ProducesProblem(StatusCodes.Status409Conflict)
         .RequireRateLimiting(RateLimitPolicies.RoutineWrite);
 
+        // A self-directed trainee's answers (CLI-032, the trainee fix plan's CX13a): the person's own, as they now stand.
+        // A current trainee of the house whom Max does not coach reaches it; anyone else reads 404.
+        selfGroup.MapPut("/me/answers", async (
+            ChangeTraineeAnswersRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IFirstRunService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.ChangeAnswersAsync(request, cancellationToken));
+        })
+        .WithName("ChangeOwnTraineeAnswers")
+        .Produces<ClientSelfProfile>()
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .RequireRateLimiting(RateLimitPolicies.RoutineWrite);
+
+        // "I want one", a program at home (CLI-032): the first tap is kept, a second changes nothing.
+        selfGroup.MapPost("/me/home-program", async (
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IFirstRunService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            var result = await service.AskForHomeProgramAsync(cancellationToken);
+            return result.Status == ClientCommandStatus.Success ? Results.NoContent() : ToResult(result);
+        })
+        .WithName("AskForHomeProgram")
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .RequireRateLimiting(RateLimitPolicies.RoutineWrite);
+
         // A client leaves the workspace themselves (ADR 0027). Their access ends with this request.
         selfGroup.MapPost("/me/leave", async (
             LeaveWorkspaceRequest request,

@@ -252,6 +252,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
         Assert.AreEqual(4L, await A7ScalarAsync(schemaSql));
         Assert.AreEqual(1L, await CX11aLiveFollowsOfAsync(talia.ProfileId));
+        // A refused way back still reverted the later migrations, each in its own transaction: up again before the app
+        // is used (trainee plan CX13a1's TraineeAnswers is one of them).
+        await migrator.MigrateAsync();
         Assert.IsNull((await CX11aStoppedAsync(talia.Client, follow.FollowId, follow.Version)).Follow);
         Assert.AreEqual(0L, await CX11aLiveFollowsOfAsync(talia.ProfileId));
     }
@@ -408,6 +411,9 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.Contains("roll forward", refused.MessageText);
             Assert.Contains(migration, await context.Database.GetAppliedMigrationsAsync());
             Assert.AreEqual(7L, await A7ScalarAsync(schemaSql), what);
+            // A refused way back still reverted the later migrations, each in its own transaction: up again before the app
+            // is used (trainee plan CX13a1's TraineeAnswers is one of them).
+            await migrator.MigrateAsync();
         }
 
         // With no day kept: back to the schema before it, the follow kept; then up again.

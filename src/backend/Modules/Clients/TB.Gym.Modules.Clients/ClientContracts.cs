@@ -107,6 +107,10 @@ public sealed record ClientSummary(
 /// The house's tier the trainee is on today (SUB-019); null when no tier grants, as for a blocked or former trainee,
 /// and for anyone who is not a trainee.
 /// </param>
+/// <param name="Answers">
+/// A self-directed trainee's answers (CLI-032, the trainee fix plan's CX13a): the private side, so null when
+/// <paramref name="MayCoach"/> is false, and null for anyone who is not a trainee.
+/// </param>
 public sealed record CoachClientDetails(
     Guid Id,
     Guid? UserId,
@@ -138,7 +142,8 @@ public sealed record CoachClientDetails(
     bool MayCoach = true,
     bool HealthStepOpen = true,
     bool Trainee = false,
-    TraineeTier? HouseTier = null);
+    TraineeTier? HouseTier = null,
+    TraineeAnswersView? Answers = null);
 
 /// <summary>
 /// When, why and by whom a client's relationship ended: released by the owner or left by the client.
@@ -196,6 +201,9 @@ public sealed record OwnCoachLineView(string Text, string What, DateOnly ShownOn
 /// The house's tier a self-directed trainee is on today (SUB-019, CLI-026): the highest plan that grants, Free when no
 /// paid plan does. Null for a coach's client, outside the house and for a blocked trainee.
 /// </param>
+/// <param name="Answers">
+/// A self-directed trainee's answers (CLI-032, the trainee fix plan's CX13a), on Max too; null for anyone else.
+/// </param>
 public sealed record ClientSelfProfile(
     Guid Id,
     string FirstName,
@@ -221,7 +229,8 @@ public sealed record ClientSelfProfile(
     bool SelfDirected = false,
     bool CoachedByTheHouse = false,
     bool HealthStepOpen = true,
-    TraineeTier? HouseTier = null);
+    TraineeTier? HouseTier = null,
+    TraineeAnswersView? Answers = null);
 
 /// <summary>
 /// The house's tier a trainee is on (SUB-019) as the Clients module names it: Free, Pro+ (Pro on screens, the owner's
