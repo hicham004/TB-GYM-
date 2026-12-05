@@ -19,6 +19,7 @@ import {
   overviewRow,
   TALA,
   traineeListView,
+  traineeWeekListView,
   waitingClient,
 } from '../../../testing/client-list-fixtures';
 import { attentionTarget } from '../dashboard/coach-today.models';
@@ -679,6 +680,41 @@ describe('Clients', () => {
         await settle(harness.fixture);
         expect(names(host)).toEqual(['Omar Fares']);
         expect(TestBed.inject(Router).url).toBe('/clients?tier=free');
+      });
+
+      it('says a trainee’s week where None scheduled stood: the starter to their coach, else a count (CX14e)', async () => {
+        const { host } = await render({
+          house: true,
+          isOwner: true,
+          getOverview: () => of(traineeWeekListView('برنامج البداية')),
+        });
+
+        // The starter's name in its own direction, then how far through it; heard as one sentence.
+        const omar = row(host, 'Omar Fares');
+        const value = query(omar, '.week-value');
+        expect(squash(value.textContent)).toBe('برنامج البداية · 2 of 6 done');
+        expect(value.querySelector('bdi')?.textContent).toBe('برنامج البداية');
+        expect(value.classList).toContain('is-starter');
+        expect(value.classList).not.toContain('is-none');
+        expect(squash(omar.querySelector('.week .tb-visually-hidden')?.textContent)).toBe(
+          'برنامج البداية: 2 of 6 sessions done',
+        );
+        // A count over the column's seven days; muted at none.
+        const dana = row(host, 'Dana Saliba');
+        expect(squash(query(dana, '.week-value').textContent)).toBe('3 workouts');
+        expect(query(dana, '.week-value').classList).not.toContain('is-none');
+        expect(squash(dana.querySelector('.week .tb-visually-hidden')?.textContent)).toBe(
+          '3 workouts done in the last 7 days',
+        );
+        const sami = query(row(host, 'Sami Aoun'), '.week-value');
+        expect([squash(sami.textContent), sami.classList.contains('is-none')]).toEqual([
+          'No workouts',
+          true,
+        ]);
+        // Never a workout's name, a lift or a record; a blocked trainee keeps Training not in plan.
+        expect(squash(row(host, 'Rana Haddad').querySelector('.week')?.textContent)).toBe(
+          'Training not in plan',
+        );
       });
 
       it('has no Tier chip outside the house, or on a house list with no trainee', async () => {

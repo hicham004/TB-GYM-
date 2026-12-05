@@ -9204,6 +9204,14 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
 - **CX14e · staff read "workouts" where the coachless plan says "sessions", since a logger's are workouts of their
   own, over the list's seven days and the page's week.** The other way: "sessions this week" everywhere.
   Recommendation: keep.
+- **CX14e · "no program running" on the row is read from the strip.** The row says the trainee's line where "None
+  scheduled" stood, so a trainee whose program has no session in the last seven days (one starting tomorrow, a week
+  with no session yet) reads their count too, Max included. The other way: a flag from the server that a program
+  runs, and "None scheduled" kept for those. Recommendation: keep; the count is true either way.
+- **CX14e · the page's line off Max only.** Built: the Owner's "Trains on their own" gains the week's count, and the
+  named coach reads the starter or the count in its place, for a trainee off Max; on Max the page keeps a coach's
+  client's header, whose Week section already counts the sessions. The other way: the named coach's line on Max too.
+  Recommendation: keep.
 - **CX38a and CX38b · words read before Ramadan.** Built and on, as the owner said on 2 December: "I'm fasting" and
   its hint, "Fasting this month?", "Ramadan has ended. Still fasting?", "Fasting: train 1 to 2 hours before iftar, or
   about 3 hours after.", "First week of fasting: keep your sessions lighter than usual.", the two safety lines, "Keep

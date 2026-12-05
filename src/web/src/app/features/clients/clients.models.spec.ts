@@ -45,6 +45,7 @@ import {
   planCell,
   planLabel,
   tierChip,
+  traineeWeek,
   type ClientListContext,
   type ClientRow,
   WAITING_FOR_COACH,
@@ -1133,3 +1134,104 @@ describe('trainees shown as trainees (T15, D15)', () => {
 });
 
 const KARL_TEST = coachClient('c-karl-t15', 'Karl', 'Saade');
+
+describe('a trainee’s week (CX14e, CLI-013)', () => {
+  const NONE_SCHEDULED = recentDays([
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+  ]);
+  const starter = { name: 'Full Body Starter', doneCount: 2, sessionCount: 6 };
+  const week = (...args: Parameters<typeof traineeRow>) =>
+    clientRow(traineeRow(...args), COACH_TODAY, context).week;
+
+  it('names the starter and how far through it the trainee is, for whoever coaches them', () => {
+    expect(
+      week(OMAR, 'Free', {
+        recentSessions: NONE_SCHEDULED,
+        traineeWeek: { starter, workouts: 1 },
+      }),
+    ).toEqual({
+      days: [],
+      value: '2 of 6 done',
+      summary: 'Full Body Starter: 2 of 6 sessions done',
+      quiet: false,
+      starter: 'Full Body Starter',
+    });
+  });
+
+  it('counts the workouts finished in the last seven days otherwise, muted at none', () => {
+    const counted = (workouts: number | string) =>
+      week(DANA, 'ProPlus', {
+        recentSessions: NONE_SCHEDULED,
+        traineeWeek: { starter: null, workouts },
+      });
+
+    expect(counted(0)).toEqual({
+      days: [],
+      value: 'No workouts',
+      summary: 'No workouts done in the last 7 days',
+      quiet: true,
+      starter: null,
+    });
+    expect([counted(1)?.value, counted(1)?.summary, counted(1)?.quiet]).toEqual([
+      '1 workout',
+      '1 workout done in the last 7 days',
+      false,
+    ]);
+    // Numbers may arrive as strings.
+    expect([counted('3')?.value, counted('3')?.summary]).toEqual([
+      '3 workouts',
+      '3 workouts done in the last 7 days',
+    ]);
+    expect(traineeWeek({ starter: null, workouts: 12 }).value).toBe('12 workouts');
+  });
+
+  it('keeps the strip for a trainee with sessions scheduled, Max included', () => {
+    const joe = week(JOE, 'Max', {
+      recentSessions: recentDays([
+        [1, 1],
+        [0, 0],
+        [1, 0],
+        [0, 0],
+        [0, 0],
+        [0, 0],
+        [0, 0],
+      ]),
+      traineeWeek: { starter, workouts: 1 },
+    });
+    expect([joe?.value, joe?.starter, joe?.quiet]).toEqual(['1 of 2', null, false]);
+    // On Max, with nothing scheduled, the count stands in "None scheduled"'s place as for any trainee.
+    expect(
+      week(SAMI, 'Max', {
+        recentSessions: NONE_SCHEDULED,
+        traineeWeek: { starter: null, workouts: 2 },
+      })?.value,
+    ).toBe('2 workouts');
+  });
+
+  it('says None scheduled without a week, and nothing while Training is not in the plan', () => {
+    // An older server, or a client the house invited: the week is never read into a coach's client's row.
+    expect(week(OMAR, 'Free', { recentSessions: NONE_SCHEDULED })).toMatchObject({
+      value: 'None scheduled',
+      quiet: true,
+      starter: null,
+    });
+    const invited = clientRow(
+      overviewRow(KARL_TEST, {
+        trainee: false,
+        recentSessions: NONE_SCHEDULED,
+        traineeWeek: { starter: null, workouts: 3 },
+      }),
+      COACH_TODAY,
+      context,
+    );
+    expect(invited.week?.value).toBe('None scheduled');
+    // A blocked trainee: Training is not in the plan, so no week at all.
+    expect(week(RANA, null)).toBeNull();
+  });
+});

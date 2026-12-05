@@ -946,6 +946,7 @@ export type ClientOverviewRow = {
   selfDirected?: boolean;
   trainee?: boolean;
   houseTier?: null | TraineeTier;
+  traineeWeek?: null | TraineeWeekView;
 };
 
 export type ClientOverviewStatus =
@@ -1036,6 +1037,7 @@ export type ClientProfileOverviewView = {
   attentionRuleVersion: number | string;
   trainingRuleKey: string;
   trainingRuleVersion: number | string;
+  traineeWeek?: null | TraineeWeekView;
 };
 
 export type ClientProgramPhase = 'Upcoming' | 'Current' | 'Finished';
@@ -5463,6 +5465,17 @@ export type TraineeSignUpStatusView = {
 };
 
 export type TraineeTier = 'Free' | 'ProPlus' | 'Max';
+
+export type TraineeWeekStarterView = {
+  name: string;
+  doneCount: number | string;
+  sessionCount: number | string;
+};
+
+export type TraineeWeekView = {
+  starter: null | TraineeWeekStarterView;
+  workouts: number | string;
+};
 
 export type TrainingLoadRoundingMode = 'Nearest' | 'Down' | 'Up';
 

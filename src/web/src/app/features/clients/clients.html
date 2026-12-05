@@ -5,7 +5,16 @@
     <div class="hover-card" aria-hidden="true" data-hover-card>
       <p class="hover-name" dir="auto">{{ row.name }}</p>
       @if (row.week; as week) {
-        <p class="hover-title"><ng-container i18n>Last 7 days</ng-container> · {{ week.value }}</p>
+        @if (week.starter) {
+          <!-- A trainee's starter counts the whole starter, not the last seven days (CX14e). -->
+          <p class="hover-title">
+            <bdi>{{ week.starter }}</bdi> · {{ week.value }}
+          </p>
+        } @else {
+          <p class="hover-title">
+            <ng-container i18n>Last 7 days</ng-container> · {{ week.value }}
+          </p>
+        }
         @if (week.days.length > 0) {
           <ol class="hover-days">
             @for (day of week.days; track day.date) {
@@ -262,12 +271,18 @@
                           }
                         </span>
                       }
+                      <!-- A trainee's starter is named in its own direction before how far they are (CX14e). -->
                       <span
                         class="week-value"
-                        [class.is-none]="week.days.length === 0"
+                        [class.is-none]="week.quiet"
+                        [class.is-starter]="week.starter !== null"
                         dir="auto"
                         aria-hidden="true"
-                        >{{ week.value }}</span
+                      >
+                        @if (week.starter) {
+                          <bdi>{{ week.starter }}</bdi> ·
+                        }
+                        {{ week.value }}</span
                       >
                       <span class="tb-visually-hidden">{{ week.summary }}</span>
                     } @else {

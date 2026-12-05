@@ -33,6 +33,15 @@
               @if (coachLine(); as line) {
                 <span class="plan-line" dir="auto">{{ line }}</span>
               }
+              @if (traineeLine(); as line) {
+                <!-- The named coach's read of a trainee on their own (CX14e); the starter in its own direction. -->
+                <span class="plan-line" dir="auto" data-trainee-week>
+                  @if (line.starter) {
+                    <bdi>{{ line.starter }}</bdi> ·
+                  }
+                  {{ line.text }}</span
+                >
+              }
             </div>
           </div>
           <div class="header-actions">

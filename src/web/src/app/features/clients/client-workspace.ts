@@ -34,6 +34,7 @@ import {
   renewalPrompt,
 } from './client-overview.models';
 import { ClientWorkspaceContext, otherCoachName } from './client-workspace.context';
+import { starterProgress, workoutsThisWeek } from './trainee-week';
 
 /**
  * One client's record (C3): the header, the section links and the open section. Each section is
@@ -216,18 +217,41 @@ export class ClientWorkspace {
   /**
    * The owner sees whose client this is when it is a team member's, and that nobody coaches them
    * yet while the client waits for a coach (N9d1b). A trainee Max does not coach trains on their own
-   * (T15); an owner who is the named coach gets no line.
+   * (T15), with the workouts they finished this house week once the overview says (CX14e: a count, the
+   * business side); an owner who is the named coach gets no line.
    */
   protected readonly coachLine = computed(() => {
     const profile = this.profile();
     const me = this.auth.user()?.id;
     if (!this.tenants.isOwner() || !profile || !me) return '';
     if (profile.assignedCoachUserId === me) return '';
-    if (this.context.onTheirOwn()) return $localize`Trains on their own`;
+    if (this.context.onTheirOwn()) {
+      const week = this.context.overview()?.traineeWeek;
+      const onOwn = $localize`Trains on their own`;
+      return week ? `${onOwn} · ${workoutsThisWeek(Number(week.workouts))}` : onOwn;
+    }
     if (this.context.waitingForCoach()) return $localize`Waiting for a coach`;
     return profile.assignedCoachUserId !== null && profile.assignedCoachUserId !== me
       ? $localize`Coached by ${profile.assignedCoachName}:coach:`
       : '';
+  });
+
+  /**
+   * The named coach's line on a trainee Max does not coach, who has no coach line (CX14e, CLI-013): while they follow
+   * the starter, its name and the whole starter's "2 of 6 done" (the private side, which the server sends to whoever
+   * coaches them alone); otherwise the workouts they finished this house week. Null until the overview says.
+   */
+  protected readonly traineeLine = computed<{ starter: string | null; text: string } | null>(() => {
+    const profile = this.profile();
+    const me = this.auth.user()?.id;
+    if (!profile || !me || profile.assignedCoachUserId !== me || !this.context.onTheirOwn()) {
+      return null;
+    }
+    const week = this.context.overview()?.traineeWeek;
+    if (!week) return null;
+    return week.starter
+      ? { starter: week.starter.name, text: starterProgress(week.starter) }
+      : { starter: null, text: workoutsThisWeek(Number(week.workouts)) };
   });
 
   /**

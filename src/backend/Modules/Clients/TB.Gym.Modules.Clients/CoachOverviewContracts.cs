@@ -482,6 +482,11 @@ public sealed record CoachPlanEndedView(
 /// The house's tier the trainee is on today (SUB-019: Free, Pro+ or Max), kept from the tier read the scope already
 /// makes; null when no tier grants, as for a blocked trainee, and for anyone who is not a trainee.
 /// </param>
+/// <param name="TraineeWeek">
+/// A trainee's week as staff read it (CLI-013, trainee fix plan CX14e): their workouts finished over the list's last
+/// seven days, and their starter while they follow it and the caller may coach them. Null for anyone not a trainee,
+/// outside the house, and while their plan does not include Training today, as for a blocked trainee.
+/// </param>
 public sealed record ClientOverviewRow(
     CoachClientRef Client,
     string? Goals,
@@ -507,7 +512,26 @@ public sealed record ClientOverviewRow(
     int? SessionsLeft = null,
     bool SelfDirected = false,
     bool Trainee = false,
-    TraineeTier? HouseTier = null);
+    TraineeTier? HouseTier = null,
+    TraineeWeekView? TraineeWeek = null);
+
+/// <summary>
+/// A trainee's week as staff read it (CLI-013, CLI-018; trainee fix plan CX14e). How many workouts they finished is an
+/// activity count, the business side, for any staff who reads the row; how far they are through the starter is the
+/// private side, for their Coach or the Owner who coaches them alone. Never a workout's name, a lift or a record.
+/// </summary>
+/// <param name="Starter">The starter the trainee follows, while they follow it and the caller may coach them; else null.</param>
+/// <param name="Workouts">
+/// Workouts finished (a program's, a coach's and one's own), each on the day it was done (TRN-035): over the list's last
+/// seven days on a row, over the house's calendar week on the trainee's page. One discarded or removed counts nothing.
+/// </param>
+public sealed record TraineeWeekView(TraineeWeekStarterView? Starter, int Workouts);
+
+/// <summary>
+/// The starter a trainee follows (TRN-038), as their coach reads it: the followed version's name and its sessions done and
+/// in all, the whole starter's, as the trainee's own starter read counts them (CX11a3).
+/// </summary>
+public sealed record TraineeWeekStarterView(string Name, int DoneCount, int SessionCount);
 
 /// <summary>
 /// One enrollment as a client's row sums it up (critique B4a): its name, what it includes, its length as it was
@@ -549,6 +573,9 @@ public enum ClientPlanLengthUnit
 /// The client's newest finished workout, with its duration and records, as Today's feed shows one;
 /// null when the plan does not include training or nothing has been finished (R3.5b).
 /// </param>
+/// <param name="TraineeWeek">
+/// A trainee's week as the row's (CX14e), its workouts counted over <see cref="Week"/>'s calendar week; null as on the row.
+/// </param>
 public sealed record ClientProfileOverviewView(
     DateOnly Today,
     CoachClientRef Client,
@@ -566,7 +593,8 @@ public sealed record ClientProfileOverviewView(
     string AttentionRuleKey,
     int AttentionRuleVersion,
     string TrainingRuleKey,
-    int TrainingRuleVersion);
+    int TrainingRuleVersion,
+    TraineeWeekView? TraineeWeek = null);
 
 /// <summary>The client list (C2), sorted by name, with the span the recent sessions were counted over.</summary>
 public sealed record ClientOverviewView(

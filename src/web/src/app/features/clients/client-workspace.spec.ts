@@ -1060,6 +1060,94 @@ describe('ClientWorkspace', () => {
         expect(header(coach.host)).toEqual(['Free · no end date']);
         expect(coach.host.textContent).not.toContain('Message Maya');
       });
+
+      describe('a trainee’s week (CX14e, CLI-013)', () => {
+        const withWeek = (traineeWeek: unknown) => ({
+          getClientOverview: vi.fn(() => of({ attention: [], traineeWeek })),
+        });
+        const lines = (host: HTMLElement) =>
+          Array.from(host.querySelectorAll('.plan-row .plan-line')).map((line) =>
+            (line.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          );
+        const STARTER = { name: 'Full Body Starter', doneCount: 2, sessionCount: 6 };
+
+        it('adds the week’s workouts to the owner’s “Trains on their own”, a count alone', async () => {
+          for (const [workouts, said] of [
+            [3, 'Trains on their own · 3 workouts this week'],
+            ['1', 'Trains on their own · 1 workout this week'],
+            [0, 'Trains on their own · No workouts this week'],
+          ] as const) {
+            TestBed.resetTestingModule();
+            const { host } = await render({
+              profile: { ...LEAS, trainee: true, houseTier: 'Free' } as CoachClientDetails,
+              enrollments: [FREE],
+              featureAccess: [decision('Messaging', false)],
+              api: withWeek({ starter: null, workouts }),
+            });
+            expect(lines(host)).toEqual(['Free · no end date', said]);
+          }
+          expect(document.querySelector('[data-trainee-week]')).toBeNull();
+        });
+
+        it('names the starter and how far through it to the named coach, a Coach or the owner', async () => {
+          const named = { ...PROFILE, trainee: true, houseTier: 'Free' } as CoachClientDetails;
+          const owner = await render({
+            profile: named,
+            enrollments: [FREE],
+            featureAccess: [decision('Messaging', false)],
+            api: withWeek({ starter: STARTER, workouts: 1 }),
+          });
+          expect(lines(owner.host)).toEqual([
+            'Free · no end date',
+            'Full Body Starter · 2 of 6 done',
+          ]);
+          expect(owner.host.querySelector('[data-trainee-week] bdi')?.textContent).toBe(
+            'Full Body Starter',
+          );
+
+          TestBed.resetTestingModule();
+          const coach = await render({
+            profile: {
+              ...named,
+              assignedCoachUserId: 'coach-9',
+              assignedCoachName: 'Nour Khoury',
+            } as CoachClientDetails,
+            enrollments: [FREE],
+            featureAccess: [decision('Messaging', false)],
+            userId: 'coach-9',
+            isOwner: false,
+            api: withWeek({ starter: null, workouts: 2 }),
+          });
+          expect(lines(coach.host)).toEqual(['Free · no end date', '2 workouts this week']);
+          expect(coach.host.querySelector('[data-trainee-week] bdi')).toBeNull();
+        });
+
+        it('says nothing more on Max, while blocked, or before the overview says', async () => {
+          const max = await render({
+            profile: { ...LEAS, trainee: true, houseTier: 'Max' } as CoachClientDetails,
+            api: withWeek({ starter: null, workouts: 4 }),
+          });
+          expect(max.host.textContent).toContain('Coached by Lea Khoury');
+          expect(max.host.textContent).not.toContain('this week');
+
+          TestBed.resetTestingModule();
+          const blocked = await render({
+            profile: { ...ON_FREE, houseTier: null } as CoachClientDetails,
+            enrollments: [{ ...FREE, effectiveStatus: 'Blocked' }],
+            featureAccess: [decision('Messaging', false, 'RelationshipBlocked')],
+            api: withWeek(null),
+          });
+          expect(lines(blocked.host)).toEqual(['Trainee', 'Trains on their own']);
+
+          TestBed.resetTestingModule();
+          const pending = await render({
+            profile: { ...PROFILE, trainee: true, houseTier: 'Free' } as CoachClientDetails,
+            enrollments: [FREE],
+            api: { getClientOverview: vi.fn(() => new Subject()) },
+          });
+          expect(pending.host.querySelector('[data-trainee-week]')).toBeNull();
+        });
+      });
     });
   });
 

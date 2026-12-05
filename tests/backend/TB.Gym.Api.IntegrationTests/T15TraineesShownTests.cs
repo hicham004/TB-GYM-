@@ -14,12 +14,15 @@ public sealed partial class Phase3TrainingWorkflowTests
 {
     // The house's reads before T15, measured on the commit before it with T15CTheHousesReadsCostNoCommandMore's own
     // trainees (artifacts/trainee-plan/T15/head-pins.txt): T15 keeps the tier the scope already read, so none moves.
+    // CX14e adds the trainees' weeks to the list and a trainee's page (TraineeWeekTag): their workouts in one read for
+    // any staff (23 to 24 and 17 to 18 for the Owner, who coaches none of them), and the starters in a second for the
+    // trainees the caller coaches (26 to 28 and 24 to 26 for the Coach every sign-up named).
     private const int T15HouseTodayOwnerPin = 22;
     private const int T15HouseTodayCoachPin = 26;
-    private const int T15HouseListOwnerPin = 23;
-    private const int T15HouseListCoachPin = 26;
-    private const int T15TraineePageOwnerPin = 17;
-    private const int T15TraineePageCoachPin = 24;
+    private const int T15HouseListOwnerPin = 24;
+    private const int T15HouseListCoachPin = 28;
+    private const int T15TraineePageOwnerPin = 18;
+    private const int T15TraineePageCoachPin = 26;
     private const int T15TraineeDetailsOwnerPin = 15;
     private const int T15TraineeDetailsCoachPin = 16;
     private const int T15InvitedDetailsOwnerPin = 8;
@@ -236,16 +239,21 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var rita = CreateClient();
         var ritaId = await R31InviteAsync(house.Coach!, rita, house.TenantId, "t15-queries-rita@example.test", "Rita", "Daher");
 
-        // The list, Today, a trainee's page and their details cost what they did before T15, the tiers in one command.
-        foreach (var (caller, who, pins) in new[]
+        // The list, Today, a trainee's page and their details cost what they did before T15, the tiers in one command; the
+        // list and the page read the trainees' weeks once, and their starters once more for the Coach who coaches them
+        // (CX14e). Today, the details and the month page read neither.
+        foreach (var (caller, who, pins, weekReads) in new[]
         {
-            (house.Owner, "owner", new[] { T15HouseTodayOwnerPin, T15HouseListOwnerPin, T15TraineePageOwnerPin, T15TraineeDetailsOwnerPin, T15InvitedDetailsOwnerPin, T15HouseMonthOwnerPin }),
-            (house.Coach!, "Coach", new[] { T15HouseTodayCoachPin, T15HouseListCoachPin, T15TraineePageCoachPin, T15TraineeDetailsCoachPin, T15InvitedDetailsCoachPin, T15HouseMonthCoachPin }),
+            (house.Owner, "owner", new[] { T15HouseTodayOwnerPin, T15HouseListOwnerPin, T15TraineePageOwnerPin, T15TraineeDetailsOwnerPin, T15InvitedDetailsOwnerPin, T15HouseMonthOwnerPin }, 1),
+            (house.Coach!, "Coach", new[] { T15HouseTodayCoachPin, T15HouseListCoachPin, T15TraineePageCoachPin, T15TraineeDetailsCoachPin, T15InvitedDetailsCoachPin, T15HouseMonthCoachPin }, 2),
         })
         {
             Assert.AreEqual((pins[0], 1), await T15MeasureAsync(caller, CoachTodayUrl, $"T15 house Today, the {who}"), who);
+            Assert.AreEqual(0, RequiredTodayQueryCounter.ReadsTagged(CoachOverviewReader.TraineeWeekTag).Commands, who);
             Assert.AreEqual((pins[1], 1), await T15MeasureAsync(caller, ClientOverviewUrl, $"T15 house client list, the {who}"), who);
+            Assert.AreEqual(weekReads, RequiredTodayQueryCounter.ReadsTagged(CoachOverviewReader.TraineeWeekTag).Commands, who);
             Assert.AreEqual((pins[2], 1), await T15MeasureAsync(caller, R33bOverviewUrl(maya.ProfileId), $"T15 a trainee's page, the {who}"), who);
+            Assert.AreEqual(weekReads, RequiredTodayQueryCounter.ReadsTagged(CoachOverviewReader.TraineeWeekTag).Commands, who);
             Assert.AreEqual((pins[3], 1), await T15MeasureAsync(caller, $"/api/clients/{maya.ProfileId}", $"T15 a trainee's details, the {who}"), who);
             Assert.AreEqual((pins[4], 0), await T15MeasureAsync(caller, $"/api/clients/{ritaId}", $"T15 an invited client's details, the {who}"), who);
             // The month page reads the caller's trainees once, and their tiers once.
@@ -258,6 +266,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         using var karl = await N9a1TraineeAsync(house.TenantId, "t15-queries-karl@example.test", "Karl", "Saade", address: "10.15.0.6");
         Assert.AreEqual((T15HouseTodayOwnerPin, 1), await T15MeasureAsync(house.Owner, CoachTodayUrl, "T15 house Today, two more trainees, the owner"));
         Assert.AreEqual((T15HouseListOwnerPin, 1), await T15MeasureAsync(house.Owner, ClientOverviewUrl, "T15 house client list, two more trainees, the owner"));
+        Assert.AreEqual((T15HouseListCoachPin, 1), await T15MeasureAsync(house.Coach!, ClientOverviewUrl, "T15 house client list, two more trainees, the Coach"));
         Assert.AreEqual((T15HouseMonthOwnerPin, 1), await T15MeasureAsync(house.Owner, CoachMonthUrl, "T15 house month page, two more trainees, the owner"));
         Assert.AreEqual((T15HouseMonthCoachPin, 1), await T15MeasureAsync(house.Coach!, CoachMonthUrl, "T15 house month page, two more trainees, the Coach"));
     }

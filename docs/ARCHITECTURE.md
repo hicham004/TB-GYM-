@@ -1139,6 +1139,13 @@ The trainee fix plan's T15 adds no read there: the scope keeps the tier `HouseTi
 trainee, which the row (`trainee`, `houseTier`) and This month's trainees' line take in memory, `isHouseFree` comes in
 the plan summaries' read, and a client's details carry the tier their read already made. The house's Today, list, a
 trainee's page and their details cost what they did before it (`T15CTheHousesReadsCostNoCommandMore` pins each).
+The trainee fix plan's CX14e adds the trainees' weeks to the list and a trainee's page (`traineeWeek`): one tagged,
+set-based read of the workouts they finished over the row's or the page's days, and a second of the live starter
+follows with their sessions done and in all, only for the trainees the caller coaches (both `TraineeWeekTag`), each read
+only for trainees whose plan includes Training. The house's list and a trainee's page cost one command more for an
+Owner who coaches none of them and two for their Coach, whatever their number (the T15 pins rise by those, and
+`CX14eTheTraineesWeeksCostTheSameCommandsForThreeTimesTheTrainees` holds them for three times the trainees); Today,
+the details and the month page read neither, and a coach's space nothing, so the pins above stand.
 
 Critique B10d adds the This month page's one read, `GET /api/coach-month` (`ICoachMonthService` in Clients,
 `CoachMonthReader` in Infrastructure), again with no schema change. Month numbers v2 (`MonthNumbersPolicy` in

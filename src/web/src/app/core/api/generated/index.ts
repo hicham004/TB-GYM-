@@ -2185,6 +2185,8 @@ export type {
   TraineeSignUpStatus,
   TraineeSignUpStatusView,
   TraineeTier,
+  TraineeWeekStarterView,
+  TraineeWeekView,
   TrainingLoadRoundingMode,
   TrainingLoadStrategy,
   TrainingLoadUnit,

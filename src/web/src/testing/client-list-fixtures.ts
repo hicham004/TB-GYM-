@@ -7,6 +7,7 @@ import type {
   CoachClientRef,
   CoachingFeature,
   TraineeTier,
+  TraineeWeekView,
 } from '../app/core/api/generated';
 import {
   attentionItem,
@@ -169,6 +170,31 @@ export function traineeListView(): ClientOverviewView {
       traineeRow(RANA, null),
       traineeRow(SAMI, 'Max'),
     ],
+  };
+}
+
+/**
+ * The house's list as T15's, each trainee's week where None scheduled would stand (CX14e): Omar follows the starter,
+ * 2 of 6 done, which his coach reads; Dana finished 3 workouts in the last seven days and Sami none. Joe on Max and
+ * Rana, blocked, keep T15's rows.
+ */
+export function traineeWeekListView(starterName = 'Full Body Starter'): ClientOverviewView {
+  const none = recentDays(Array.from({ length: 7 }, () => [0, 0] as const));
+  const weeks: Record<string, TraineeWeekView> = {
+    [OMAR.clientProfileId]: {
+      starter: { name: starterName, doneCount: 2, sessionCount: 6 },
+      workouts: 1,
+    },
+    [DANA.clientProfileId]: { starter: null, workouts: 3 },
+    [SAMI.clientProfileId]: { starter: null, workouts: 0 },
+  };
+  const view = traineeListView();
+  return {
+    ...view,
+    clients: view.clients.map((row) => {
+      const traineeWeek = weeks[row.client.clientProfileId];
+      return traineeWeek ? { ...row, recentSessions: none, traineeWeek } : row;
+    }),
   };
 }
 

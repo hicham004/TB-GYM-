@@ -6,6 +6,7 @@ import {
   houseListView,
   overviewRow,
   traineeListView,
+  traineeWeekListView,
   waitingClient,
 } from '../src/testing/client-list-fixtures';
 import { attentionItem, COACH_NOW, OWNER_ID } from '../src/testing/coach-today-fixtures';
@@ -648,6 +649,79 @@ test('Clients with trainees follows dark mode', async ({ page }) => {
   await expectNoHorizontalOverflow(page);
   await axe(page);
   await page.screenshot({ path: 'test-results/t15b-clients-dark-390.png', fullPage: true });
+});
+
+/**
+ * A trainee's week (CX14e, CLI-013): where None scheduled would stand, Omar's coach reads the starter he follows and
+ * how far through it he is, and Dana's and Sami's rows count their workouts of the last seven days.
+ */
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`Clients in TB Gym’s own space at ${width}px says each trainee’s week`, async ({ page }) => {
+    await openClients(page, width, height, {
+      membership: HOUSE_OWNER,
+      view: traineeWeekListView(),
+    });
+
+    const omar = clientRow(page, 'Omar Fares');
+    await expect(omar.locator('.week-value')).toHaveText('Full Body Starter · 2 of 6 done');
+    await expect(omar.locator('.week-value bdi')).toHaveText('Full Body Starter');
+    await expect(omar.locator('.week .tb-visually-hidden')).toHaveText(
+      'Full Body Starter: 2 of 6 sessions done',
+    );
+    await expect(clientRow(page, 'Dana Saliba').locator('.week-value')).toHaveText('3 workouts');
+    await expect(clientRow(page, 'Dana Saliba').locator('.week .tb-visually-hidden')).toHaveText(
+      '3 workouts done in the last 7 days',
+    );
+    await expect(clientRow(page, 'Sami Aoun').locator('.week-value')).toHaveText('No workouts');
+    await expect(clientRow(page, 'Rana Haddad').locator('.week')).toHaveText(
+      'Training not in plan',
+    );
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/cx14e-clients-week-${width}.png`, fullPage: true });
+
+    if (width === 1440) {
+      // The hover card counts the whole starter, so it drops "Last 7 days" for it, and keeps it for a count.
+      await omar.locator('.name').hover();
+      await expect(page.locator('[data-hover-card] .hover-title')).toHaveText(
+        'Full Body Starter · 2 of 6 done',
+      );
+      await page.mouse.move(0, 0);
+      await expect(page.locator('[data-hover-card]')).toHaveCount(0);
+      await clientRow(page, 'Dana Saliba').locator('.name').hover();
+      await expect(page.locator('[data-hover-card] .hover-title')).toHaveText(
+        'Last 7 days · 3 workouts',
+      );
+    }
+  });
+}
+
+test('a trainee’s long starter name wraps at 200% text on a 360px phone, in its own direction', async ({
+  page,
+}) => {
+  await openClients(page, 360, 800, {
+    membership: HOUSE_OWNER,
+    view: traineeWeekListView('برنامج البداية للمبتدئين في النادي'),
+  });
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  const value = clientRow(page, 'Omar Fares').locator('.week-value');
+  await expect(value).toHaveText('برنامج البداية للمبتدئين في النادي · 2 of 6 done');
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: 'test-results/cx14e-clients-week-200-360.png', fullPage: true });
+});
+
+test('Clients’ trainee weeks follow dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openClients(page, 390, 844, { membership: HOUSE_OWNER, view: traineeWeekListView() });
+
+  await expect(clientRow(page, 'Dana Saliba').locator('.week-value')).toHaveText('3 workouts');
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({ path: 'test-results/cx14e-clients-week-dark-390.png', fullPage: true });
 });
 
 test('Clients outside TB Gym’s own space has no Tier chip', async ({ page }) => {

@@ -66,6 +66,13 @@ internal sealed class CoachOverviewReader(
     /// </summary>
     internal const string OpenPlanAsksTag = "Coach overview: the house's open asks for a plan";
 
+    /// <summary>
+    /// Names the reads of the trainees' weeks on the list and a trainee's page (the trainee fix plan's CX14e): their
+    /// workouts finished, then the starters of those the caller may coach. Both carry it, for logs and for the tests that
+    /// count them.
+    /// </summary>
+    internal const string TraineeWeekTag = "Coach overview: the trainees' weeks";
+
     public async Task<CoachTodayView> GetTodayAsync(CancellationToken cancellationToken)
     {
         var scope = await LoadScopeAsync(null, cancellationToken);
@@ -168,6 +175,7 @@ internal sealed class CoachOverviewReader(
         var plans = await ReadPlanSummariesAsync(
             [.. states.Select(state => state.PlanEnrollmentId).OfType<Guid>()],
             cancellationToken);
+        var traineeWeeks = await ReadTraineeWeeksAsync(scope, states, recentFrom, today.AddDays(1), cancellationToken);
 
         var rows = states.Select(state =>
         {
@@ -202,7 +210,8 @@ internal sealed class CoachOverviewReader(
                 state.Signals.SessionsLeft,
                 state.Client.OwnCoachToday,
                 state.Client.Trainee,
-                HouseTierReader.ToTraineeTier(state.Client.Tier));
+                HouseTierReader.ToTraineeTier(state.Client.Tier),
+                traineeWeeks.GetValueOrDefault(state.Client.Id));
         }).ToArray();
         return new ClientOverviewView(
             today,
@@ -254,6 +263,7 @@ internal sealed class CoachOverviewReader(
             : null;
 
         var days = Days(state.Sessions, weekFrom, 7);
+        var traineeWeeks = await ReadTraineeWeeksAsync(scope, states, weekFrom, weekFrom.AddDays(7), cancellationToken);
         return new ClientProfileOverviewView(
             today,
             state.Client.Ref,
@@ -278,7 +288,82 @@ internal sealed class CoachOverviewReader(
             CoachAttentionPolicy.Key,
             CoachAttentionPolicy.Version,
             TrainingAttentionPolicy.Key,
-            TrainingAttentionPolicy.Version);
+            TrainingAttentionPolicy.Version,
+            traineeWeeks.GetValueOrDefault(state.Client.Id));
+    }
+
+    /// <summary>
+    /// Each listed trainee's week (CLI-013, the trainee fix plan's CX14e), for the trainees whose plan includes Training
+    /// today, as the row's sessions are read: how many workouts they finished on <c>[from, toExclusive)</c>, each on the day
+    /// it was done (TRN-035), for any staff who reads the row (an activity count, the business side); and the starter they
+    /// follow, its sessions done and in all, for those the caller may coach alone (the private side). One read counts every
+    /// trainee's workouts, and one reads the starters only when the caller may coach one of them, whatever their number;
+    /// none outside the house, where nobody is a trainee, and none with no trainee listed.
+    /// </summary>
+    private async Task<Dictionary<Guid, TraineeWeekView>> ReadTraineeWeeksAsync(
+        Scope scope,
+        IReadOnlyList<ClientState> states,
+        DateOnly from,
+        DateOnly toExclusive,
+        CancellationToken cancellationToken)
+    {
+        Guid[] trainees = [.. states
+            .Where(state => state.Client.Trainee && state.TrainingIncluded)
+            .Select(state => state.Client.Id)];
+        if (trainees.Length == 0)
+        {
+            return [];
+        }
+
+        // A workout discarded or removed (ADR 0042) is out of the trainee's record, and of the count with it.
+        var workouts = await dbContext.WorkoutExecutions.AsNoTracking()
+            .Where(item => trainees.Contains(item.ClientProfileId) &&
+                           item.Status == WorkoutExecutionStatus.Completed &&
+                           item.RemovedAtUtc == null &&
+                           item.StartedOn >= from &&
+                           item.StartedOn < toExclusive)
+            .GroupBy(item => item.ClientProfileId)
+            .Select(group => new { ClientProfileId = group.Key, Count = group.Count() })
+            .TagWith(TraineeWeekTag)
+            .ToDictionaryAsync(item => item.ClientProfileId, item => item.Count, cancellationToken);
+
+        // The live follow (one a trainee at most, UX_StarterFollows_OneLive), named as its version is, with the version's
+        // sessions in all and those a finished workout of this follow did, as the trainee's own starter read counts them.
+        var coached = scope.MayCoach(trainees);
+        var starters = coached.Length == 0
+            ? []
+            : await (
+                    from follow in dbContext.StarterFollows.AsNoTracking()
+                    join version in dbContext.ProgramTemplateVersions.AsNoTracking()
+                        on new { follow.TenantId, Id = follow.TemplateVersionId } equals new { version.TenantId, version.Id }
+                    where coached.Contains(follow.ClientProfileId) && follow.EndedAtUtc == null
+                    select new
+                    {
+                        follow.ClientProfileId,
+                        version.NameSnapshot,
+                        SessionCount = dbContext.ProgramTemplateSessions.Count(session =>
+                            dbContext.ProgramTemplateWeeks.Any(week =>
+                                week.TenantId == session.TenantId &&
+                                week.Id == session.TemplateWeekId &&
+                                week.TemplateVersionId == follow.TemplateVersionId)),
+                        DoneCount = dbContext.ProgramTemplateSessions.Count(session =>
+                            dbContext.ProgramTemplateWeeks.Any(week =>
+                                week.TenantId == session.TenantId &&
+                                week.Id == session.TemplateWeekId &&
+                                week.TemplateVersionId == follow.TemplateVersionId) &&
+                            dbContext.WorkoutExecutions.Any(workout =>
+                                workout.StarterFollowId == follow.Id &&
+                                workout.SourceTemplateSessionId == session.Id &&
+                                workout.Status == WorkoutExecutionStatus.Completed)),
+                    })
+                .TagWith(TraineeWeekTag)
+                .ToDictionaryAsync(
+                    item => item.ClientProfileId,
+                    item => new TraineeWeekStarterView(item.NameSnapshot, item.DoneCount, item.SessionCount),
+                    cancellationToken);
+        return trainees.ToDictionary(
+            id => id,
+            id => new TraineeWeekView(starters.GetValueOrDefault(id), workouts.GetValueOrDefault(id)));
     }
 
     // ---------- scope and per-client state ----------

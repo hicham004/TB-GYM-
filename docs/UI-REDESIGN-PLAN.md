@@ -2144,6 +2144,13 @@ limited to the coach's assigned clients.
     Max and "Coached by" on Max, no "Not set up yet" off Max, and Free's plan cell "Free" with "No end date". Off
     Max nobody named is not under the Coach chip's "Waiting for a coach"; on Max they wait as a client does. A
     blocked trainee reads "Trainee" and "Access blocked".
+  - Trainee fix plan CX14e (CLI-013, the coachless plan's default 19): where a trainee's "Status · last 7 days" cell
+    would read "None scheduled", it reads their week instead. To whoever coaches them, while they follow the starter,
+    "{Full Body Starter} · 2 of 6 done" (the whole starter's, the name in its own direction, heard as "{Full Body
+    Starter}: 2 of 6 sessions done"; the hover card drops "Last 7 days" for it); otherwise "No workouts", "1 workout"
+    or "3 workouts", the column's head giving the span (heard as "3 workouts done in the last 7 days"), muted at
+    none. A trainee with a program keeps the strip; a blocked trainee keeps "Training not in plan". Never a
+    workout's name, a lift or a record.
 - Built in R5.3a at `/invitations` (follows dark mode): **Waiting to join** with a count, then one row per
   person (face, name and email, the status pill, "Sent once · the newest link works until Oct 16", Send again
   and Cancel); **Earlier invitations (n)** closed, newest first, each Joined, Link ran out or Cancelled, the last
@@ -2295,6 +2302,10 @@ limited to the coach's assigned clients.
   what {name} logs, books their plans, and coaches them on Max.", "You see …" to the named Owner, "Nobody is named
   yet." beside Choose a coach) and "Remove from TB Gym" (its dialog "Remove {name} from TB Gym?", Remove
   permanently). The intake has no set-up banner off Max.
+- Trainee fix plan CX14e (CLI-013): off Max, the Owner's "Trains on their own" gains " · 3 workouts this week" ("No
+  workouts this week", "1 workout this week"), the house's calendar week; the named coach (a Coach, or the Owner
+  named), who has no coach line, reads "{Full Body Starter} · 2 of 6 done" in its place while the trainee follows
+  the starter, else "3 workouts this week". A blocked trainee has neither count.
 - Trainee fix plan CX13b1 (CLI-032): a trainee's coded answers on the intake, first, as one read-only card, **Their
   answers**: "Trained · Under a year", "Trains · At a gym" (only once kept), "Days · Thu, Sat" ("3 days a week" or
   "Not sure yet" when only a count or the mark is kept), "Wants · To lose fat", "Not answered yet" for a missing one,

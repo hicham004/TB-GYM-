@@ -10,6 +10,7 @@ import type {
   CoachAttentionItemView,
   CoachAttentionKind,
   SessionDayCountView,
+  TraineeWeekView,
 } from '../../core/api/generated';
 import { initialsOf } from '../../shell/initials';
 import { ageOn } from '../../ui/calendar';
@@ -24,6 +25,12 @@ import {
   weightsToApplyLine,
 } from '../dashboard/coach-today.models';
 import { featureLabels, money, sessionsLeft } from './client-service.models';
+import {
+  starterProgress,
+  starterSummary,
+  workoutCount,
+  workoutsLastSevenDays,
+} from './trainee-week';
 
 /**
  * The coach's client list (C2, critique B4a) in coach words: the server's status, attention, plan and
@@ -62,10 +69,17 @@ export interface ClientDay {
 export interface ClientWeek {
   /** Empty when nothing was scheduled: seven blank days would say nothing the words don't. */
   days: ClientDay[];
-  /** "3 of 4", or "None scheduled", beside the strip. */
+  /** "3 of 4", or "None scheduled", beside the strip; a trainee's "2 of 6 done" or "3 workouts" (CX14e). */
   value: string;
   /** The strip in words, for screen readers. */
   summary: string;
+  /** Nothing to count ("None scheduled", "No workouts"): the value is drawn muted. */
+  quiet: boolean;
+  /**
+   * The starter a trainee follows, named before the value in its own direction (CX14e): the value then counts the
+   * whole starter, not the last seven days. Null otherwise.
+   */
+  starter: string | null;
 }
 
 /** Something waiting for the coach, as a tag on the client's row that opens where it is handled. */
@@ -249,7 +263,7 @@ export function clientRow(
     sessions: sessionsChip(row),
     notSetUp:
       !onOwn && (row.onboardingStatus === 'NotStarted' || row.onboardingStatus === 'InProgress'),
-    week: row.recentSessions ? clientWeek(row.recentSessions, today) : null,
+    week: rowWeek(row, today),
     plan: planCell(row, today, context.locale),
     checkIn: lastCheckIn(row, context),
     checkInAt: row.featuresToday.includes('CheckIns') ? row.lastCheckInSentAtUtc : null,
@@ -731,6 +745,45 @@ export function lastCheckIn(
     : $localize`None sent yet`;
 }
 
+/**
+ * The row's week: the strip of sessions scheduled while training is in the plan, or, for a trainee with none scheduled
+ * in the seven days, their week as the server reads it in place of "None scheduled" (CX14e). A trainee with a
+ * program keeps the strip.
+ */
+function rowWeek(row: ClientOverviewRow, today: string): ClientWeek | null {
+  if (!row.recentSessions) return null;
+  const week = clientWeek(row.recentSessions, today);
+  return week.days.length === 0 && row.trainee === true && row.traineeWeek
+    ? traineeWeek(row.traineeWeek)
+    : week;
+}
+
+/**
+ * A trainee's week on the row (CX14e, CLI-013): to whoever coaches them, while they follow the starter, the whole
+ * starter's "2 of 6 done" after its name; otherwise the workouts they finished in the last seven days, the column's
+ * head giving the span.
+ */
+export function traineeWeek(view: TraineeWeekView): ClientWeek {
+  const starter = view.starter;
+  if (starter) {
+    return {
+      days: [],
+      value: starterProgress(starter),
+      summary: starterSummary(starter),
+      quiet: false,
+      starter: starter.name,
+    };
+  }
+  const workouts = Number(view.workouts);
+  return {
+    days: [],
+    value: workoutCount(workouts),
+    summary: workoutsLastSevenDays(workouts),
+    quiet: workouts === 0,
+    starter: null,
+  };
+}
+
 export function clientWeek(days: readonly SessionDayCountView[], today: string): ClientWeek {
   let done = 0;
   let scheduled = 0;
@@ -754,6 +807,8 @@ export function clientWeek(days: readonly SessionDayCountView[], today: string):
       days: [],
       value: $localize`None scheduled`,
       summary: $localize`Nothing scheduled in the last 7 days`,
+      quiet: true,
+      starter: null,
     };
   }
   const summary = [
@@ -765,6 +820,8 @@ export function clientWeek(days: readonly SessionDayCountView[], today: string):
     days: marks,
     value: $localize`${done}:done: of ${scheduled}:scheduled:`,
     summary: summary.join(', '),
+    quiet: false,
+    starter: null,
   };
 }
 

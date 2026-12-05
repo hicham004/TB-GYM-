@@ -53,6 +53,12 @@
   white-space: nowrap;
 }
 
+// A trainee's starter line (CX14e) is longer than a count, so it wraps where the strip's count does not.
+.week-value.is-starter {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .week-value.is-none,
 .no-training {
   color: var(--tb-muted);

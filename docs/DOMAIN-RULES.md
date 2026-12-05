@@ -160,7 +160,9 @@ is read by nobody. Every
 route that names a client is sorted business or private (`ClientSide`), one that says neither counting as private,
 and another coach's client, or for the Owner the private side of one they do not coach, answers as a missing one.
 Lists and Today follow (CLI-018, CLI-020, CHK-014, NUT-008). The house's first weeks (CLI-030) are business side,
-counts only, and a week of fewer than five joiners sends none. Chats stay private to their participants:
+counts only, and a week of fewer than five joiners sends none. A trainee's starter progress (TRN-038) is the private
+side, the count of the workouts they finished the business side (trainee plan CX14e): the Owner who coaches a trainee
+reads both, the Owner who does not the count alone. Chats stay private to their participants:
 after a reassignment the old coach loses the thread and the client keeps it read-only. The owner is
 no exception (audit COACH-13): a thread is live only between a client and the coach they are assigned
 to, so the owner's own thread closes the same way when they hand the client to a coach, and the owner
@@ -268,7 +270,12 @@ an attention reason, and never for a trainee Max does not coach, whose answers a
 and the tier they are on today (`houseTier`, SUB-019: `Free`, `ProPlus` or `Max`; null when none grants, as for a
 blocked trainee), kept from the tier read the scope already makes (trainee plan T15); neither is set in a coach's space
 or for a client the house invited. While Free names the row's plan, the plan says so (`isHouseFree`) and the row names
-no end (`planEndsOn` null), as SUB-019 says. Each row also carries (critique B4a) the current profile's date of birth, the age worked out on
+no end (`planEndsOn` null), as SUB-019 says. While a trainee's plan includes Training, the row and their page carry
+their week (`traineeWeek`, trainee plan CX14e): the workouts they finished, by the day each was done (TRN-035; one
+discarded or removed counts nothing), over the row's last seven days or the page's calendar week, for any staff who
+reads them, and the starter they follow (its name, sessions done and in all, the whole starter's) for whoever coaches
+them alone (CLI-013). A trainee with no program running reads it where "None scheduled" stood; Coach Today and This
+month do not change. Each row also carries (critique B4a) the current profile's date of birth, the age worked out on
 screen for the workspace's today (CLI-005; a returning client's new profile never takes the old one's, CLI-016); the
 plan whose last day the row shows, which the client's page names (R3.5b), as what it includes, its length as sold
 and its price, exact, in its own currency, with how many other plans run or are booked beside it, their prices never
