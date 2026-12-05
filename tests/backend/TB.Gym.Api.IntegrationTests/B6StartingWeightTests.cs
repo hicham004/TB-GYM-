@@ -428,6 +428,49 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// The trainee fix plan's CX43a (PRG-017): once a body-data consent is published, a trainee's "Where you start" waits
+    /// for their yes, on their route and the staff's, even when only the start is new (a weigh-in kept before it was
+    /// published); after the yes it writes the start from that weigh-in as before.
+    /// </summary>
+    [TestMethod]
+    public async Task CX43aATraineesStartWaitsForTheirYesAndIsThenWrittenAsBefore()
+    {
+        var today = N9b1FStartAtMidday();
+        using var house = await N9a1OpenHouseAsync("cx43a-start", withCoach: true);
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx43a-start-nour@example.test", "Nour", "Saad");
+        var startDay = today.AddDays(-10);
+        await B6WeighInAsync(trainee.Client, startDay, 80m);
+        var published = await A16aPublishAsync(house.Admin, "BodyDataConsent", "Platform", "1", null);
+
+        var self = await RequiredJsonAsync<A8OwnProfile>(await trainee.Client.GetAsync("/api/client-profile/me"));
+        await RefreshCsrfAsync(trainee.Client);
+        var own = await trainee.Client.PostAsJsonAsync(
+            "/api/client-profile/me/complete-onboarding",
+            B6Onboarding("Nour", self.Version, 80m, "Kilogram", startDay));
+        await AssertStatusAsync(own, HttpStatusCode.Conflict);
+        Assert.AreEqual("body_data_consent_required", await B6CodeAsync(own));
+        var details = await RequiredJsonAsync<TeamClientDetails>(await house.Coach!.GetAsync($"/api/clients/{trainee.ProfileId}"));
+        await RefreshCsrfAsync(house.Coach!);
+        var staff = await house.Coach!.PostAsJsonAsync(
+            $"/api/clients/{trainee.ProfileId}/complete-onboarding",
+            B6Onboarding("Nour", details.Version, 80m, "Kilogram", startDay));
+        await AssertStatusAsync(staff, HttpStatusCode.Conflict);
+        Assert.AreEqual("body_data_consent_required", await B6CodeAsync(staff));
+        Assert.AreEqual((1, 0), ((await CX43KeptAsync(trainee.ProfileId)).WeighIns, (await CX43KeptAsync(trainee.ProfileId)).Starts), "No start is kept.");
+
+        await RefreshCsrfAsync(trainee.Client);
+        await AssertStatusAsync(
+            await trainee.Client.PostAsJsonAsync("/api/legal/consents", new { documentVersionId = published.Id, tenantId = (Guid?)null }),
+            HttpStatusCode.OK);
+        await B6CompleteOnboardingAsync(trainee.Client, "Nour", 80m, "Kilogram", startDay);
+        var start = await B6StartAsync(house.Coach!, trainee.ProfileId);
+        Assert.AreEqual(
+            (startDay, 80m, StartingWeightOrigin.Intake),
+            (start.Starts.Single().MeasurementDate, start.Current!.ValueKilograms, start.Current.Origin));
+        Assert.AreEqual(1, (await ReadSliceAsync<ProgressView>(house.Coach!, B6ProgressUrl(trainee.ProfileId, startDay))).Days.Count(day => day.Observation is not null));
+    }
+
     private static async Task<string?> B6CodeAsync(HttpResponseMessage response)
     {
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

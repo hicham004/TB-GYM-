@@ -252,9 +252,9 @@ public sealed class N9c5HealthStepDomainTests
             Assert.DoesNotContain(typed, refused.ToString(), StringComparison.OrdinalIgnoreCase);
         }
 
-        // Its status keeps its number, beside the ones before it.
+        // Its status keeps its number, beside the ones before it and the body-data yes's after it (CX43a).
         Assert.AreEqual(
-            "Success 1, NotFound 2, Invalid 3, Conflict 4, HealthStepClosed 5",
+            "Success 1, NotFound 2, Invalid 3, Conflict 4, HealthStepClosed 5, BodyDataConsentRequired 6",
             string.Join(", ", Enum.GetValues<ClientCommandStatus>().Select(status => $"{status} {(int)status}")));
     }
 

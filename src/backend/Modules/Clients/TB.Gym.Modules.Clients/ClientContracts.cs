@@ -335,7 +335,8 @@ public sealed record ClientCommandResult(
     ClientCommandStatus Status,
     CoachClientDetails? CoachDetails = null,
     ClientSelfProfile? SelfProfile = null,
-    IReadOnlyDictionary<string, string[]>? Errors = null);
+    IReadOnlyDictionary<string, string[]>? Errors = null,
+    string? Message = null);
 
 public enum ClientCommandStatus
 {
@@ -349,6 +350,13 @@ public enum ClientCommandStatus
     /// answers 409 <c>health_step_closed</c>.
     /// </summary>
     HealthStepClosed = 5,
+
+    /// <summary>
+    /// Finishing set-up would keep a trainee's first weigh-in or start before their yes to the body-data consent
+    /// (PRG-017); nothing was saved. The API answers 409 <c>body_data_consent_required</c> with the result's message, the
+    /// trainee's sentence or the staff's.
+    /// </summary>
+    BodyDataConsentRequired = 6,
 }
 
 public enum BodyweightUnit

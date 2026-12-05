@@ -210,6 +210,8 @@ public static class DependencyInjection
         services.AddScoped<IClientRenewalService, ClientRenewalService>();
         services.AddScoped<IHousePlanAskService, HousePlanAskService>();
         services.AddScoped<LegalAcceptanceGate>();
+        // A trainee's yes before their body data is kept (PRG-017, trainee plan CX43a), asked by Progress and set-up.
+        services.AddScoped<BodyDataConsentGate>();
         services.AddScoped<ILegalConsentApplicationService, LegalConsentApplicationService>();
         services.AddScoped<ILegalDocumentAdminService, LegalDocumentAdminService>();
         services.AddScoped<ICoachCertificateAdminService, CoachCertificateAdminService>();

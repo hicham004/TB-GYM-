@@ -419,6 +419,57 @@ public sealed partial class Phase3TrainingWorkflowTests
             replacesVersionId = replaces,
         };
 
+    /// <summary>
+    /// The trainee fix plan's CX43a: the platform admin publishes, lists and withdraws the body-data consent like any
+    /// kind, anyone reads its text, and the list of documents in force shows it to a client of the house alone.
+    /// </summary>
+    [TestMethod]
+    public async Task CX43aTheBodyDataConsentIsPublishedListedAndWithdrawnAndListedForTheHousesClientsAlone()
+    {
+        using var house = await N9a1OpenHouseAsync("cx43a-legal", withCoach: true);
+        using var trainee = await N9a1TraineeAsync(house.TenantId, "cx43a-legal-maya@example.test", "Maya", "Rahman");
+        var published = await A16aPublishAsync(house.Admin, "BodyDataConsent", "Platform", "1", null);
+        Assert.AreEqual(("BodyDataConsent", "Platform", 0), (published.Kind, published.Context, published.AcceptanceCount));
+        Assert.AreEqual("BodyDataConsent", (await A16aVersionsAsync(house.Admin)).Single(item => item.Id == published.Id).Kind);
+        using var anonymous = CreateClient();
+        var text = await RequiredJsonAsync<A16aDocumentText>(await anonymous.GetAsync($"/api/legal/documents/{published.Id}"));
+        Assert.AreEqual(("BodyDataConsent", A16aText), (text.Kind, text.Content));
+
+        // The house's trainee sees it, in the house and with no workspace named; accepted, it reads so.
+        foreach (var url in new[] { "/api/legal/documents/current", $"/api/legal/documents/current?workspaceId={house.TenantId}" })
+        {
+            var listed = await RequiredJsonAsync<N9a1LegalDocument[]>(await trainee.Client.GetAsync(url));
+            Assert.IsFalse(listed.Single(item => item.Kind == "BodyDataConsent").IsAccepted, url);
+        }
+
+        await RefreshCsrfAsync(trainee.Client);
+        await AssertStatusAsync(
+            await trainee.Client.PostAsJsonAsync("/api/legal/consents", new { documentVersionId = published.Id, tenantId = (Guid?)null }),
+            HttpStatusCode.OK);
+        Assert.IsTrue((await RequiredJsonAsync<N9a1LegalDocument[]>(await trainee.Client.GetAsync("/api/legal/documents/current")))
+            .Single(item => item.Kind == "BodyDataConsent").IsAccepted);
+        Assert.AreEqual(1, (await A16aVersionsAsync(house.Admin)).Single(item => item.Id == published.Id).AcceptanceCount);
+
+        // Nobody else is shown it: the house's staff, a coach elsewhere, or that coach's client.
+        using var owner = CreateClient();
+        var tenant = await RegisterCoachAsync(owner, "cx43a-legal-owner@example.test", "Hadi Nasr", "CX43a Legal Gym");
+        using var client = CreateClient();
+        await R31InviteAsync(owner, client, tenant, "cx43a-legal-jad@example.test", "Jad", "Karam");
+        foreach (var (caller, workspaceId) in new[] { (house.Owner, house.TenantId), (house.Coach!, house.TenantId), (owner, tenant), (client, tenant) })
+        {
+            var shown = await RequiredJsonAsync<N9a1LegalDocument[]>(
+                await caller.GetAsync($"/api/legal/documents/current?workspaceId={workspaceId}"));
+            Assert.IsFalse(shown.Any(item => item.Kind == "BodyDataConsent"), $"Shown in {workspaceId}.");
+        }
+
+        // Withdrawn, it is in force for nobody: listed no more, its acceptance and words kept.
+        await RefreshCsrfAsync(house.Admin);
+        var withdrawn = await RequiredJsonAsync<A16aVersion>(await house.Admin.PostAsync($"{A16aAdminUrl}/{published.Id}/withdraw", null));
+        Assert.AreEqual((1, true), (withdrawn.AcceptanceCount, withdrawn.RetiredAtUtc is not null));
+        Assert.IsFalse((await RequiredJsonAsync<N9a1LegalDocument[]>(await trainee.Client.GetAsync("/api/legal/documents/current")))
+            .Any(item => item.Kind == "BodyDataConsent"));
+    }
+
     private static async Task<A16aVersion> A16aPublishAsync(
         HttpClient admin,
         string kind,

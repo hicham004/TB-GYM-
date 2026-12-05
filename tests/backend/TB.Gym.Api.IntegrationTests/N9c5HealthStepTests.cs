@@ -208,6 +208,43 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     // ---------- 3. after Max ends ----------
 
+    /// <summary>
+    /// The trainee fix plan's CX43a (PRG-017): with a body-data consent in force, finishing set-up asks the Health step
+    /// first, then the yes. Off Max a health answer is refused for the step as before; on Max the set-up waits for the
+    /// yes with nothing saved, then keeps the health answers with the first weigh-in.
+    /// </summary>
+    [TestMethod]
+    public async Task CX43aASetUpAsksTheHealthStepFirstThenWaitsForTheYes()
+    {
+        var today = N9b1FStartAtMidday();
+        using var space = await N9c5MaxSpaceAsync("cx43a-setup");
+        var house = space.House;
+        using var free = await N9a1TraineeAsync(house.TenantId, "cx43a-setup-free@example.test", address: "203.0.113.143");
+        using var max = await N9a1TraineeAsync(house.TenantId, "cx43a-setup-max@example.test", address: "203.0.113.144");
+        await N9c5OnMaxAsync(space, max);
+        var published = await A16aPublishAsync(house.Admin, "BodyDataConsent", "Platform", "1", null);
+
+        var freeSelf = await N9c5HSelfAsync(free.Client);
+        await N9c5HAssertClosedAsync(await N9a1CompleteOnboardingAsync(free.Client, N9c5HBorn, freeSelf.Version, today, N9c5HMarkers));
+
+        var maxSelf = await N9c5HSelfAsync(max.Client);
+        var waiting = await N9a1CompleteOnboardingAsync(max.Client, N9c5HBorn, maxSelf.Version, today, N9c5HMarkers);
+        var body = await waiting.Content.ReadAsStringAsync();
+        Assert.AreEqual(HttpStatusCode.Conflict, waiting.StatusCode, body);
+        Assert.Contains("body_data_consent_required", body);
+        Assert.DoesNotContain("n9c5h-marker", body);
+        Assert.AreEqual((N9c5HNoHealth, 0L), ((await N9c5HSelfAsync(max.Client)).Health, await N9c5HWeighInsAsync(max.ProfileId)));
+
+        await RefreshCsrfAsync(max.Client);
+        await AssertStatusAsync(
+            await max.Client.PostAsJsonAsync("/api/legal/consents", new { documentVersionId = published.Id, tenantId = (Guid?)null }),
+            HttpStatusCode.OK);
+        var kept = await N9a1CompleteOnboardingAsync(max.Client, N9c5HBorn, maxSelf.Version, today, N9c5HMarkers);
+        await AssertStatusAsync(kept, HttpStatusCode.OK);
+        Assert.AreEqual((N9c5HMarkers, 1L), ((await N9c5HSelfAsync(max.Client)).Health, await N9c5HWeighInsAsync(max.ProfileId)));
+        N9c5HAssertNoMarkerLogged();
+    }
+
     [TestMethod]
     public async Task N9c5HAfterMaxTheAnswersAreKeptAndMaySeeTheirEndButNotChange()
     {

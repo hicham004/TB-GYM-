@@ -437,7 +437,13 @@ own transaction, so neither module references Identity. A coach's registration (
 (CLI-024) carry none: the email confirmation (`EmailConfirmationService`) checks and records them through the same gate,
 in the confirmation's transaction, after the account's row lock (T2a, T2c). The gate holds a transaction advisory lock shared
 from the check to the join's commit, and publishing and withdrawing hold it alone, so a join never checks
-documents a publish is about to replace.
+documents a publish is about to replace. Beside it, `BodyDataConsentGate` (PRG-017, ADR 0044, the trainee fix plan's
+CX43a) answers whether a trainee of the house must accept the body-data consent before a new weigh-in, measurement, photo
+or set-up start is kept: Progress's writes pass their workspace calendar's `IsHouse` and the set-up's finish its profile,
+so outside the house it sends no query, and in it one tagged query reads the profile, the version in force and that
+account's acceptance. It takes no lock with publishing. Progress's own read of it,
+`GET /api/progress/me/body-data-consent`, answers in Progress's own contract of plain fields, so Progress references
+nothing new.
 
 Coach certificate lines (CLI-021, ADR 0039, notes plan N4a) are the one tenant-owned record in Identity:
 one text-only line per proof about a coach in one coaching space, under the global query filter and the

@@ -135,6 +135,9 @@ web container after changing any of the three. Write the privacy note yourself; 
   link asked for, and a confirmed one that waited for a place after `TraineeSignUps:RemoveWaitingAfterDays` days (90;
   1 to 365; change it in both processes or neither, since the API tells the person the day) (CLI-022 to CLI-025); on the same hourly tick it lets waiting sign-ups in as places open, oldest first,
   emailing each (D13), and renews each trainee's Free; `TraineeSignUps:SweepEnabled` switches off the removal alone.
+  Publish the body-data consent before sign-up opens (CX10b step 10): on the platform admin's Legal documents, kind
+  "Body data consent", the lawyer's words. Until one is published a trainee's weigh-ins, measurements and photos are
+  kept with no question; from then on each trainee is asked their yes at their first one (PRG-017, ADR 0044).
 - **The house's library** (LIB-007): put the sheet (`exercises.csv`, the form `HouseLibraryCommand` and `ExerciseSheet`
   describe: a first line naming name, type, equipment, movement, muscles, instructions, and clip, link or both) in one
   folder on the server with its clips, each converted to MP4 or WebM; a line names a clip, a YouTube or Vimeo link

@@ -1381,7 +1381,7 @@ public sealed class N9a1HouseSignUpDomainTests
     {
         // Kinds and audiences are stored and sent by name and number: neither is ever given to another.
         Assert.AreEqual(
-            "TermsOfService 1, PrivacyPolicy 2, HealthIntakeConsent 3, ConsumerTerms 4",
+            "TermsOfService 1, PrivacyPolicy 2, HealthIntakeConsent 3, ConsumerTerms 4, BodyDataConsent 5",
             string.Join(", ", Enum.GetValues<LegalDocumentKind>().Select(kind => $"{kind} {(int)kind}")));
         Assert.AreEqual(
             "Owner 1, Coach 2, Client 3, Trainee 4",
@@ -1389,14 +1389,14 @@ public sealed class N9a1HouseSignUpDomainTests
 
         Assert.AreEqual(
             "TermsOfService: Owner, Coach, Client, Trainee; PrivacyPolicy: Owner, Coach, Client, Trainee; " +
-            "HealthIntakeConsent: Client; ConsumerTerms: Trainee",
+            "HealthIntakeConsent: Client; ConsumerTerms: Trainee; BodyDataConsent: ",
             string.Join("; ", Enum.GetValues<LegalDocumentKind>().Select(kind =>
                 $"{kind}: {string.Join(", ", Enum.GetValues<LegalAudience>().Where(audience => LegalAcceptanceRule.AppliesTo(kind, audience)))}")));
 
         // A kind this rule does not know is asked of nobody.
         foreach (var audience in Enum.GetValues<LegalAudience>())
         {
-            Assert.IsFalse(LegalAcceptanceRule.AppliesTo((LegalDocumentKind)5, audience), audience.ToString());
+            Assert.IsFalse(LegalAcceptanceRule.AppliesTo((LegalDocumentKind)6, audience), audience.ToString());
             Assert.IsFalse(LegalAcceptanceRule.AppliesTo((LegalDocumentKind)0, audience), audience.ToString());
         }
     }

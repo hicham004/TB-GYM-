@@ -1517,6 +1517,34 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     // ---------- 8. legal documents ----------
 
+    /// <summary>
+    /// The trainee fix plan's CX43a (PRG-017): the body-data consent is asked at a trainee's first body data, never at
+    /// sign-up. With it in force a house sign-up is asked the other documents alone and cannot name it.
+    /// </summary>
+    [TestMethod]
+    public async Task CX43aASignUpWithTheBodyDataConsentInForceDoesNotAskIt()
+    {
+        using var house = await N9a1OpenHouseAsync("cx43a-body");
+        var terms = await A16aPublishAsync(house.Admin, "TermsOfService", "Platform", "cx43a-1", null);
+        var body = await A16aPublishAsync(house.Admin, "BodyDataConsent", "Workspace", "cx43a-1", null);
+        using var visitor = CreateClient();
+        foreach (var audience in new[] { "Trainee", "Client", "Coach", "Owner" })
+        {
+            CollectionAssert.AreEqual(new[] { terms.Id }, (await A16aToAcceptAsync(visitor, audience)).Select(item => item.Id).ToArray(), audience);
+        }
+
+        const string email = "cx43a-body-trainee@example.test";
+        var response = await N9a1SignUpAsync(visitor, email);
+        await AssertStatusAsync(response, HttpStatusCode.Accepted);
+        var link = (await RequiredJsonAsync<N9a1Answer>(response)).DevelopmentConfirmationUrl!;
+        CollectionAssert.AreEqual(new[] { terms.Id }, (await T2aCheckAsync(visitor, link)).Documents.Select(item => item.Id).ToArray());
+        var named = await N9a1ConfirmAsync(visitor, link, legalDocumentIds: [terms.Id, body.Id]);
+        await AssertStatusAsync(named, HttpStatusCode.BadRequest);
+        Assert.AreEqual("legal_acceptance_required", (await RequiredJsonAsync<N9a1Answer>(named)).Code);
+        await AssertStatusAsync(await N9a1ConfirmAsync(visitor, link, legalDocumentIds: [terms.Id]), HttpStatusCode.NoContent);
+        CollectionAssert.AreEquivalent(new[] { (terms.Id, "platform", (Guid?)null) }, await A16aAcceptancesAsync(email));
+    }
+
     [TestMethod]
     public async Task N9a1TheConsumerTermsAreAskedOnlyOfAHouseTraineeAndKeptWhenTheirEmailIsProven()
     {

@@ -256,6 +256,15 @@ public static class ProgressEndpoints
         .ProducesValidationProblem()
         .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // Whether the next weigh-in, measurement or photo asks the trainee's yes first (PRG-017), and the version to accept.
+        client.MapGet("/body-data-consent", async (
+            IProgressApplicationService service,
+            CancellationToken token) =>
+        {
+            var view = await service.GetOwnBodyDataConsentAsync(token);
+            return view is null ? Results.NotFound() : Results.Ok(view);
+        }).WithName("GetOwnBodyDataConsent").Produces<BodyDataConsentView>().ProducesProblem(StatusCodes.Status404NotFound);
+
         var coach = endpoints.MapGroup("/api/progress/clients/{clientProfileId:guid}")
             .RequireAuthorization(AuthorizationPolicies.TenantCoach)
             .WithMetadata(ClientSide.Private)

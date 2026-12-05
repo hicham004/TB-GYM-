@@ -292,8 +292,9 @@ public sealed record CurrentLegalDocument(
 /// that applies to them. Terms of Service and the Privacy Policy apply to everyone; the health intake
 /// consent to clients, whose health their coach reads; the consumer terms to trainees signing up into the
 /// house, and to nobody else. A trainee's health is asked only on Max (decision 33), so the health intake
-/// consent is not theirs at sign-up. A platform document is accepted once per person; a workspace document
-/// once per coaching space joined.
+/// consent is not theirs at sign-up. The body-data consent is asked of nobody joining: a trainee is asked it
+/// at their first body data instead (PRG-017). A platform document is accepted once per person; a workspace
+/// document once per coaching space joined.
 /// </summary>
 public static class LegalAcceptanceRule
 {
@@ -302,6 +303,8 @@ public static class LegalAcceptanceRule
         LegalDocumentKind.TermsOfService or LegalDocumentKind.PrivacyPolicy => true,
         LegalDocumentKind.HealthIntakeConsent => audience == LegalAudience.Client,
         LegalDocumentKind.ConsumerTerms => audience == LegalAudience.Trainee,
+        // Asked at a trainee's first weigh-in, measurement or photo (PRG-017), never at joining.
+        LegalDocumentKind.BodyDataConsent => false,
         _ => false,
     };
 
@@ -370,6 +373,13 @@ public enum LegalDocumentKind
     /// the platform admin from the lawyer's text, and never seeded.
     /// </summary>
     ConsumerTerms = 4,
+
+    /// <summary>
+    /// A trainee of the house's yes to TB Gym keeping their weigh-ins, measurements and photos (PRG-017, ADR 0044): the
+    /// house's alone, asked at their first one and never at joining, published by the platform admin from the owner's
+    /// text, and never seeded. Until a version is published, those are kept with no question.
+    /// </summary>
+    BodyDataConsent = 5,
 }
 
 public enum LegalConsentContext

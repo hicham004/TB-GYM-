@@ -16,7 +16,8 @@ internal sealed class ClientProfileApplicationService(
     ICurrentUser currentUser,
     ITenantContext tenantContext,
     CoachClientScope coachClientScope,
-    HouseTierReader houseTiers)
+    HouseTierReader houseTiers,
+    BodyDataConsentGate bodyDataConsent)
     : IClientProfileApplicationService
 {
     /// <summary>What a release writes on each plan and program it closes.</summary>
@@ -843,31 +844,53 @@ internal sealed class ClientProfileApplicationService(
             var unit = request.InitialBodyweightUnit == BodyweightUnit.Kilogram
                 ? RecordedMassUnit.Kilogram
                 : RecordedMassUnit.Pound;
-            if (existingObservation is null)
-            {
-                dbContext.BodyweightObservations.Add(BodyweightObservation.CreateInitial(
+            var firstWeighIn = existingObservation is null
+                ? BodyweightObservation.CreateInitial(
                     profile.TenantId,
                     profile.Id,
                     request.MeasurementDate,
                     request.InitialBodyweightValue,
                     unit,
-                    bodyweightSource));
-            }
+                    bodyweightSource)
+                : null;
 
             // The start is a record of its own beside that weigh-in (critique B6, PRG-014), unless the
             // profile already has one, filled in from a weigh-in logged before setup was finished.
-            if (!await dbContext.StartingWeights.AnyAsync(
+            var start = await dbContext.StartingWeights.AnyAsync(
                     item => item.ClientProfileId == profile.Id,
-                    cancellationToken))
-            {
-                dbContext.StartingWeights.Add(StartingWeight.Record(
+                    cancellationToken)
+                ? null
+                : StartingWeight.Record(
                     profile.TenantId,
                     profile.Id,
                     request.MeasurementDate,
                     request.InitialBodyweightValue,
                     unit,
-                    StartingWeightOrigin.Intake));
+                    StartingWeightOrigin.Intake);
+
+            // A trainee's first weigh-in and start wait for their yes (PRG-017), asked after every check above and
+            // before anything is saved; a finish that keeps no new body data asks nothing.
+            if ((firstWeighIn is not null || start is not null) &&
+                await bodyDataConsent.DueAsync(profile, cancellationToken) is not null)
+            {
+                bodyDataConsent.Refused(profile.Id);
+                return new ClientCommandResult(
+                    ClientCommandStatus.BodyDataConsentRequired,
+                    Message: bodyweightSource == BodyweightSource.Client
+                        ? BodyDataConsentGate.TraineeSentence
+                        : BodyDataConsentGate.StaffSentence);
             }
+
+            if (firstWeighIn is not null)
+            {
+                dbContext.BodyweightObservations.Add(firstWeighIn);
+            }
+
+            if (start is not null)
+            {
+                dbContext.StartingWeights.Add(start);
+            }
+
             dbContext.ClientProfileChanges.Add(ClientProfileChange.Create(
                 profile.TenantId,
                 profile.Id,

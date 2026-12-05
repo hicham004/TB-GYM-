@@ -87,12 +87,13 @@ internal sealed class LegalConsentApplicationService(
                 item.PublishedAtUtc,
             })
             .ToListAsync(cancellationToken);
-        // The consumer terms are the house's alone (ADR 0041): anyone else is neither shown nor asked them.
-        if (documents.Any(document => document.Kind == LegalDocumentKind.ConsumerTerms))
+        // The consumer terms and the body-data consent are the house's alone (ADR 0041, ADR 0044): anyone else is
+        // neither shown nor asked them.
+        if (documents.Any(document => IsHouseOnly(document.Kind)))
         {
             var houseId = await HouseClientOfAsync(userId, cancellationToken);
             documents.RemoveAll(document =>
-                document.Kind == LegalDocumentKind.ConsumerTerms &&
+                IsHouseOnly(document.Kind) &&
                 (houseId is null || (document.Context == LegalConsentContext.Workspace && workspaceId != houseId)));
         }
 
@@ -144,9 +145,9 @@ internal sealed class LegalConsentApplicationService(
             return new LegalConsentCommandResult(LegalConsentCommandStatus.NotFound);
         }
 
-        // The consumer terms are accepted by a client of the house, in the house (ADR 0041); for anyone else
-        // the document answers like one that does not exist.
-        if (document.Kind == LegalDocumentKind.ConsumerTerms)
+        // The consumer terms and the body-data consent are accepted by a client of the house, in the house (ADR 0041,
+        // ADR 0044); for anyone else the document answers like one that does not exist.
+        if (IsHouseOnly(document.Kind))
         {
             var houseId = await HouseClientOfAsync(userId, cancellationToken);
             if (houseId is null ||
@@ -219,6 +220,10 @@ internal sealed class LegalConsentApplicationService(
                 : Success(concurrent);
         }
     }
+
+    /// <summary>The kinds only a client of the house is shown and may accept.</summary>
+    private static bool IsHouseOnly(LegalDocumentKind kind) =>
+        kind is LegalDocumentKind.ConsumerTerms or LegalDocumentKind.BodyDataConsent;
 
     /// <summary>The house's id when the person is one of its clients today; null for everyone else.</summary>
     private async Task<Guid?> HouseClientOfAsync(Guid userId, CancellationToken cancellationToken) =>

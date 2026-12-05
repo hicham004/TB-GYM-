@@ -32,7 +32,28 @@ public interface IProgressApplicationService
     Task<ProgressDashboardView?> GetOwnDashboardAsync(DateOnly? from, DateOnly? endExclusive, RecordedMassUnit displayUnit, MeasurementUnit measurementDisplayUnit, CancellationToken cancellationToken);
     Task<ProgressDashboardView?> GetClientDashboardAsync(Guid clientProfileId, DateOnly? from, DateOnly? endExclusive, RecordedMassUnit displayUnit, MeasurementUnit measurementDisplayUnit, CancellationToken cancellationToken);
     Task<StartingWeightCommandResult> CorrectStartingWeightForClientAsync(Guid clientProfileId, CorrectStartingWeightRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Whether the signed-in trainee is asked the body-data consent at their next entry (PRG-017); null when they are no client here.</summary>
+    Task<BodyDataConsentView?> GetOwnBodyDataConsentAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Whether a person's next weigh-in, measurement or photo waits for their yes to the body-data consent (PRG-017, the
+/// trainee fix plan's CX43a), and when it does, the version to accept. Outside the house, for a client who is not a
+/// trainee, with no version published or once accepted, <see cref="Due"/> is false and no document is sent.
+/// </summary>
+public sealed record BodyDataConsentView(bool Due, BodyDataConsentDocumentView? Document = null);
+
+/// <summary>
+/// The version a trainee accepts with <c>POST /api/legal/consents</c>: its id, its name, the sentence beside the yes, its
+/// page (<c>/legal/{id}</c>), and whether it is asked in each space, so the acceptance names the house's id.
+/// </summary>
+public sealed record BodyDataConsentDocumentView(
+    Guid DocumentVersionId,
+    string Version,
+    string AcceptanceStatement,
+    string ContentUri,
+    bool InTheHouse);
 
 /// <summary>
 /// Corrects a client's starting weight (critique B6, PRG-014): the weight as it should read, the day it

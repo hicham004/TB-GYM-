@@ -179,6 +179,46 @@ public sealed class A16aLegalDocumentDomainTests
             null)!);
     }
 
+    /// <summary>
+    /// The trainee fix plan's CX43a (PRG-017): the body-data consent is asked at a trainee's first body data, so no
+    /// joining audience is asked it, shown it or allowed to name it, in either context.
+    /// </summary>
+    [TestMethod]
+    public void CX43aNobodyJoiningIsAskedTheBodyDataConsent()
+    {
+        foreach (var audience in Enum.GetValues<LegalAudience>())
+        {
+            Assert.IsFalse(LegalAcceptanceRule.AppliesTo(LegalDocumentKind.BodyDataConsent, audience), $"{audience}");
+        }
+
+        var terms = Current(LegalDocumentKind.TermsOfService, LegalConsentContext.Platform, "en");
+        var consumer = Current(LegalDocumentKind.ConsumerTerms, LegalConsentContext.Platform, "en");
+        var bodyOnce = Current(LegalDocumentKind.BodyDataConsent, LegalConsentContext.Platform, "en");
+        var bodyHere = Current(LegalDocumentKind.BodyDataConsent, LegalConsentContext.Workspace, "ar");
+        CurrentLegalDocument[] current = [terms, consumer, bodyOnce, bodyHere];
+        var none = new HashSet<Guid>();
+
+        foreach (var audience in Enum.GetValues<LegalAudience>())
+        {
+            var shown = LegalAcceptanceRule.ToShow(current, audience, none);
+            Assert.IsFalse(shown.Any(item => item.Kind == LegalDocumentKind.BodyDataConsent), $"{audience} is shown it.");
+            var named = shown.Select(item => item.Id).ToArray();
+            CollectionAssert.AreEquivalent(
+                shown.ToArray(),
+                LegalAcceptanceRule.Check(current, audience, none, named)!.ToArray(),
+                $"{audience} joins without it.");
+            Assert.IsNull(
+                LegalAcceptanceRule.Check(current, audience, none, [.. named, bodyOnce.Id]),
+                $"{audience} cannot name it.");
+            Assert.IsNull(LegalAcceptanceRule.Check(current, audience, none, [.. named, bodyHere.Id]));
+        }
+
+        CollectionAssert.AreEqual(
+            new[] { terms, consumer },
+            LegalAcceptanceRule.ToShow(current, LegalAudience.Trainee, none).ToArray(),
+            "A trainee signing up is asked the terms and the consumer terms, never the body-data consent.");
+    }
+
     private static CurrentLegalDocument Current(LegalDocumentKind kind, LegalConsentContext context, string culture) =>
         new(Guid.NewGuid(), kind, context, culture);
 }

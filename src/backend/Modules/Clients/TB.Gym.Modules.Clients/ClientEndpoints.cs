@@ -431,6 +431,11 @@ public static class ClientEndpoints
                 code = "health_step_closed",
                 message = HealthStepClosedException.Sentence,
             }),
+            ClientCommandStatus.BodyDataConsentRequired => Results.Conflict(new
+            {
+                code = "body_data_consent_required",
+                message = result.Message,
+            }),
             _ => Results.Conflict(new
             {
                 code = "concurrency_conflict",

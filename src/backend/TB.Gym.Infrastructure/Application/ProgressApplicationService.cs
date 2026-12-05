@@ -15,7 +15,8 @@ internal sealed partial class ProgressApplicationService(
     ITenantContext tenantContext,
     IMediaApplicationService mediaService,
     ICoachingFeatureAccessService featureAccessService,
-    HouseTierReader houseTierReader)
+    HouseTierReader houseTierReader,
+    BodyDataConsentGate bodyDataConsent)
     : IProgressApplicationService
 {
     private const int DefaultWindowDays = 84;
@@ -340,6 +341,12 @@ internal sealed partial class ProgressApplicationService(
                 request.Value,
                 request.Unit,
                 source);
+            // Asked after the entry's own checks, so a yes is never asked for one the server would refuse (PRG-017).
+            if (await bodyDataConsent.DueAsync(clientProfileId, settings.IsHouse, cancellationToken) is not null)
+            {
+                return Conflict(BodyDataConsentGate.Code, BodyDataRefusal(clientProfileId, source == BodyweightSource.Client));
+            }
+
             dbContext.BodyweightObservations.Add(observation);
             await dbContext.SaveChangesAsync(cancellationToken);
             return new ProgressCommandResult(
@@ -758,6 +765,13 @@ internal sealed partial class ProgressApplicationService(
                 request.Value,
                 request.Unit,
                 source);
+            if (await bodyDataConsent.DueAsync(clientProfileId, calendar.IsHouse, cancellationToken) is not null)
+            {
+                return MeasurementConflict(
+                    BodyDataConsentGate.Code,
+                    BodyDataRefusal(clientProfileId, source == BodyMeasurementSource.Client));
+            }
+
             dbContext.BodyMeasurements.Add(measurement);
             await dbContext.SaveChangesAsync(cancellationToken);
             return new BodyMeasurementCommandResult(
@@ -1045,6 +1059,14 @@ internal sealed partial class ProgressApplicationService(
                 "A photo already exists for that local date and pose. Remove it before adding another.");
         }
 
+        // Before the upload reaches the media store, so a photo refused for the yes keeps no bytes (PRG-017).
+        if (await bodyDataConsent.DueAsync(clientProfileId, calendar.IsHouse, cancellationToken) is not null)
+        {
+            return PhotoConflict(
+                BodyDataConsentGate.Code,
+                BodyDataRefusal(clientProfileId, source == ProgressPhotoSource.Client));
+        }
+
         // The title is derived, never taken from user input or client identity, so health-adjacent
         // detail cannot leak into media metadata or logs.
         var stored = await mediaService.UploadAsync(
@@ -1279,6 +1301,36 @@ internal sealed partial class ProgressApplicationService(
 
     private static ProgressPhotoCommandResult PhotoConflict(string code, string message) =>
         new(ProgressPhotoCommandStatus.Conflict, Code: code, Message: message);
+
+    public async Task<BodyDataConsentView?> GetOwnBodyDataConsentAsync(CancellationToken cancellationToken)
+    {
+        var client = await FindSelfAsync(cancellationToken);
+        if (client is null)
+        {
+            return null;
+        }
+
+        return await bodyDataConsent.DueAsync(client, cancellationToken) is { } due
+            ? new BodyDataConsentView(
+                true,
+                new BodyDataConsentDocumentView(
+                    due.Id,
+                    due.Version,
+                    due.AcceptanceStatement,
+                    due.ContentUri,
+                    due.InTheHouse))
+            : new BodyDataConsentView(false);
+    }
+
+    /// <summary>
+    /// The sentence a write refused for the trainee's yes answers with: the trainee's on their own routes, the staff's on
+    /// theirs (L106). The refusal is logged by the profile's id and the code alone.
+    /// </summary>
+    private string BodyDataRefusal(Guid clientProfileId, bool own)
+    {
+        bodyDataConsent.Refused(clientProfileId);
+        return own ? BodyDataConsentGate.TraineeSentence : BodyDataConsentGate.StaffSentence;
+    }
 
     private Task<ClientProfile?> FindSelfAsync(CancellationToken cancellationToken) =>
         currentUser.UserId is not { } userId

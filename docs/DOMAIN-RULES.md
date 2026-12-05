@@ -130,6 +130,12 @@ are a fourth kind, asked only of a trainee signing up into the house (CLI-024) a
 coach or invited client is shown, asked or allowed to name them, and outside the house's clients the
 document reads as one that does not exist. A trainee is not asked the health intake consent at sign-up,
 since their health is asked only on Max (decision 33). No wording of it is in the repository.
+The body-data consent (the trainee fix plan's CX43a, ADR 0044) is a fifth kind, the house's alone as the consumer terms
+are: no sign-up, invitation or registration asks it or lets it be named; a trainee is asked it at their first new
+weigh-in, measurement, photo or set-up start (PRG-017); only a client of the house may accept it (anyone else is answered
+404, and a version asked in each space must name the house); and the list of documents in force shows it to nobody
+else. No wording of it is in the repository, so nothing is asked until the owner publishes one. The kind is stored by
+name: an older build cannot read a published version of it, so once one is published a rollback rolls forward instead.
 
 **CLI-011** The owner invites coaches by email; accepting creates an active Coach membership (or
 reactivates a removed coach's). Only the owner manages coach invitations and removes coaches, and a
@@ -568,6 +574,8 @@ Their screens take TB Gym's words from that one read (trainee plan T3b; words tr
 known, never a coach's): they are told "TB Gym's coach can see what you log" on `/train`, on Me and on the photo
 sheets (decision D6: the house's staff may open what a trainee logs), and a note in a program's workout is a note
 kept with the workout that nobody at TB Gym is told of (D11), which the server already makes true.
+Their new weigh-ins, measurements, photos and set-up start wait for their yes to the body-data consent once the owner
+publishes one, whoever types them (PRG-017).
 Decision 25's note (a trainee's screens name the house, never a person) changed with the owner's Q2 (a) of 3 Dec 2026
 (the trainee fix plan's CX19c): once CLI-023's coach card holds a name, TB Gym's coach's card (the photo, the first
 name, "TB Gym's coach" and up to two lines) shows on `/train` below its first screen, on the programs page ("Written
@@ -2755,6 +2763,28 @@ On screen (CX42d) "Hide my weight line" sits at the weight card's foot on that P
 and is saved before the card changes. Hidden, the card reads "Your weight line is hidden." with "Show my weight line"
 and draws no figure, change, "Last weighed" line, chart or All weigh-ins; "+ Log weight" and the range switch stay.
 Your entries, Today, Me and every staff read never read it, and a coach's client's own Progress shows no switch.
+
+**PRG-017** Body data kept only after the trainee's yes (the trainee fix plan's CX43a; the owner's Q9 (a) of 2 Dec
+2026; ADR 0044; the lead's calls L103 to L106). A self-directed trainee of the house (CLI-026), on Max too, has a new
+weigh-in, measurement, photo or set-up start ("Where you start", PRG-014) kept only once their own account has accepted
+the body-data consent in force (CLI-010's fifth kind), once per person or in the house as that version is asked. Until
+the platform admin publishes a version they are kept as before; a withdrawn version asks nothing; a new version asks
+again at the next new entry, since a yes is to particular words. Each write asks `BodyDataConsentGate` after its own
+checks (a day in the future, a day or a pose already taken, the value's range, the house's age, the Health step) and
+before anything is stored, a photo before its upload reaches the media store, so no bytes are kept and nothing counts
+against the allowance. Refused, it answers 409 `body_data_consent_required` and keeps nothing: to the trainee "TB Gym
+keeps weigh-ins, measurements and photos only after you say yes. Add one on Progress to be asked.", and to the house's
+staff, whose entries for the trainee wait too, "This trainee hasn’t said yes yet to TB Gym keeping their weigh-ins,
+measurements and photos. They are asked at their first one." Staff accepting the document never stand for the trainee.
+Corrections, date moves, a start's correction and a photo's removal never ask, and what was kept before stays, read and
+corrected as before (L104). A coach's client, a client the house invited and anyone outside the house are never asked,
+and outside the house the gate sends no query. `GET /api/progress/me/body-data-consent` (the client's own profile,
+`ClientProfiles.CurrentFor`) answers `due` and, while due, the version's id, name, acceptance sentence, `/legal/{id}`
+page and `inTheHouse` (asked in each space, so the acceptance names the house); the yes is recorded by
+`POST /api/legal/consents`. No lock is taken with publishing: a write that read the state just before a version was
+published keeps that one entry, and the next one asks. A refusal is logged by the profile's id and the code alone,
+never a value typed. Taking the yes back, and what else is body data (a height, a sex, a check-in's typed weight, the
+calorie log), wait for the owner and the lawyer (the trainee fix plan's section 3).
 
 ## 8. Messaging, notifications, media, and libraries
 
