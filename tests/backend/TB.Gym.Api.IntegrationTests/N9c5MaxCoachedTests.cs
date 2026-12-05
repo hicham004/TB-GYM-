@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using TB.Gym.Infrastructure.Application;
 using TB.Gym.Modules.Clients;
+using TB.Gym.Modules.Training;
 
 namespace TB.Gym.Api.IntegrationTests;
 
@@ -246,6 +247,48 @@ public sealed partial class Phase3TrainingWorkflowTests
         var afterMax = await N9a1NoteOnTodaysWorkoutAsync(maya.Client, "Back to training alone");
         Assert.AreEqual(0L, await N9a1QueuedAsync("ClientWorkoutNote", "AggregateId", afterMax));
         Assert.AreEqual(1L, await N9a1QueuedAsync("ClientWorkoutNote", "AggregateId", mayasWorkout));
+    }
+
+    /// <summary>
+    /// The trainee fix plan's CX14a (its CX14a2 half): a trainee on Max is a trainee of the house, so the day read carries
+    /// their week and the week read their standing: a logger's with nothing planned (Max asks no days a week), then the
+    /// program their Coach gives them, done on the day its last session is.
+    /// </summary>
+    [TestMethod]
+    public async Task N9c5CCX14aATraineeOnMaxReadsTheWeekAndTheStandingOfTheProgramTheirCoachGives()
+    {
+        var today = N9b1FStartAtMidday();
+        using var space = await N9c5MaxSpaceAsync("cx14a2-week");
+        var house = space.House;
+        await CX14aWeekStartsTodayAsync(house.TenantId, today);
+        using var maya = await N9a1TraineeAsync(house.TenantId, "n9c5c-cx14a2-maya@example.test", "Maya", "Rahman");
+        using var farah = await N9a1TraineeAsync(house.TenantId, "n9c5c-cx14a2-farah@example.test", "Farah", "Saleh");
+        var booked = await N9c5OnMaxAsync(space, maya);
+
+        // Nothing planned yet: the week, and a logger's standing with no target.
+        Assert.AreEqual(new ClientDayWeekView(0, false, null), (await CX14aDayAsync(maya.Client)).Week);
+        var standing = await CX14aStandingAsync(maya.Client);
+        Assert.AreEqual((WeekStandingKind.Logger, (int?)null, 0), (standing.Kind, standing.Target, standing.Done));
+
+        // The house's Coach gives her a one-week program from today on Max (built on Farah's plan, as N9c5's feed does).
+        var training = await CreateTrainingResourcesAsync(house.Coach!, farah.ProfileId, 8, 1, today);
+        var mayas = training with
+        {
+            Enrollment = new CoverageEnrollment(booked.Outcome!.EnrollmentId!.Value, today.AddDays(28), 0),
+            Max = await RecordWorkingMaxAsync(house.Coach!, maya.ProfileId, training.Exercise.Id, 100m),
+        };
+        var block = await AssignAsync(house.Coach!, maya.ProfileId, mayas, today);
+        standing = await CX14aStandingAsync(maya.Client);
+        Assert.AreEqual(
+            (WeekStandingKind.Program, (int?)1, 0, (DateOnly?)null, (int?)1, (int?)block.Weeks.Length),
+            (standing.Kind, standing.Target, standing.Done, standing.DoneOn, standing.Week, standing.Weeks));
+        CollectionAssert.AreEqual(new[] { new ClientWeekPairView("A", today, false, false) }, standing.Pairs.ToArray());
+
+        // Today's session done: the day read counts it and the week is done today.
+        await R25bFinishTodaysWorkoutAsync(maya.Client, 82.5m);
+        Assert.AreEqual(new ClientDayWeekView(1, false, today), (await CX14aDayAsync(maya.Client)).Week);
+        standing = await CX14aStandingAsync(maya.Client);
+        Assert.AreEqual((1, (DateOnly?)today, true), (standing.Done, standing.DoneOn, standing.Pairs[0].Done));
     }
 
     // ---------- 5. the private side is the coach's ----------

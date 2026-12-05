@@ -137,6 +137,14 @@ public static class StarterWeek
         var finished = state.Count > 0 && doneCount == state.Count;
         var doneDays = state.DoneOn.Where(day => day is not null).Select(day => day!.Value).ToArray();
         var dueDay = due >= 0 ? placed.Single(item => item.Index == due) : null;
+        var heldSessions = programWeek is { } heldWeek
+            ? Enumerable.Range(0, state.Count)
+                .Where(index => engine.Weeks[index] == heldWeek)
+                .Select(index => state.Pair(index, weekOf, placed.FirstOrDefault(item => item.Index == index)))
+                .ToArray()
+            : [];
+        // The week's last needed session, once every one of its program week is done; never in a week that places nothing.
+        DateOnly? weekDoneOn = programWeek is { } doneWeek && current.Final.Count > 0 ? state.WeekDoneOn(doneWeek) : null;
         return new StarterWeekReading(
             weekOf,
             engine.IsPaused(weekOf),
@@ -155,7 +163,38 @@ public static class StarterWeek
             state.Count,
             finished,
             doneDays.Length == 0 ? null : doneDays.Min(),
-            finished ? doneDays.Max() : null);
+            finished ? doneDays.Max() : null,
+            heldSessions,
+            weekDoneOn);
+    }
+
+    /// <summary>
+    /// A session finished on <see cref="StarterWeekInput.Today"/> (the day it was done) as the finish names it (CX14a): its
+    /// letter, and whether it came back, read as things stood before it was done: placed on an earlier day of this week
+    /// (still here), or placed in an earlier house week and missed there (carried). A session done early, or on its day,
+    /// did not come back. Null for a session the starter does not hold.
+    /// </summary>
+    public static StarterSessionFinishReading? ReadFinish(StarterWeekInput input, Guid sessionId)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(input.Finishes);
+        var before = State.Of(input with { Finishes = [.. input.Finishes.Where(finish => finish.SessionId != sessionId)] });
+        var index = before.IndexOf(sessionId);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var today = input.Today;
+        var weekOf = StarterDaysRule.WeekOf(today, input.WeekStartsOn);
+        var cameBack = before.Current.Final.Any(item => item.Index == index && item.Day < today);
+        for (var week = before.Engine.StartWeek; week < weekOf && !cameBack; week = week.AddDays(7))
+        {
+            bool[] finishedThen = [.. before.DoneOn.Select(day => day is { } done && done < week)];
+            cameBack = before.Engine.PlaceWeek(week, finishedThen).Final.Any(item => item.Index == index);
+        }
+
+        return new StarterSessionFinishReading(before.LetterAt(index), cameBack);
     }
 
     /// <summary>
@@ -563,6 +602,24 @@ public static class StarterWeek
 
         public int IndexOf(Guid sessionId) => Array.IndexOf(ids, sessionId);
 
+        public string LetterAt(int index) => letters[index];
+
+        /// <summary>
+        /// A session of the held program week as the bar draws it: on the day it was done this week, else on the day this
+        /// week places it; no day when it was done in an earlier week or this week places it nowhere.
+        /// </summary>
+        public StarterWeekPair Pair(int index, DateOnly weekOf, PlacedDay? placed)
+        {
+            if (placed is not null)
+            {
+                return new StarterWeekPair(ids[index], letters[index], placed.Day, placed.Done, placed.View.Moved);
+            }
+
+            var done = DoneOn[index];
+            DateOnly? day = done is { } on && on >= weekOf && on < weekOf.AddDays(7) ? on : null;
+            return new StarterWeekPair(ids[index], letters[index], day, done is not null, false);
+        }
+
         /// <summary>The house day the program week was done: its last session's finish once every one is finished.</summary>
         public DateOnly? WeekDoneOn(int week)
         {
@@ -654,6 +711,14 @@ public sealed record StarterWeekDay(Guid SessionId, int Week, string Letter, Dat
 /// <param name="Next">The first session placed after today.</param>
 /// <param name="MoveTo">While <paramref name="Due"/> is still here, the day "Move it to" names.</param>
 /// <param name="NewWeek">Today is the week's first day and the week places a session after today.</param>
+/// <param name="WeekSessions">
+/// The sessions of <paramref name="ProgramWeek"/> in order, each on its day this week (the day it was done, else the day
+/// placed): the bar's pairs (CX14a). Empty once every session was finished before this week.
+/// </param>
+/// <param name="WeekDoneOn">
+/// The day the last session of <paramref name="ProgramWeek"/> was finished, once all are; null until then, and in a week
+/// that places nothing (a paused week, or one before the start day's).
+/// </param>
 public sealed record StarterWeekReading(
     DateOnly WeekOf,
     bool Paused,
@@ -672,7 +737,18 @@ public sealed record StarterWeekReading(
     int SessionCount,
     bool Finished,
     DateOnly? FirstDoneOn,
-    DateOnly? FinishedOn);
+    DateOnly? FinishedOn,
+    IReadOnlyList<StarterWeekPair> WeekSessions,
+    DateOnly? WeekDoneOn);
+
+/// <summary>A session of the program week a house week holds, as the bar draws it (CX14a).</summary>
+/// <param name="Day">Its day this week: the day it was done, else the day placed; null when done in an earlier week or not placed.</param>
+/// <param name="Moved">It stands on that day because the trainee moved it there.</param>
+public sealed record StarterWeekPair(Guid SessionId, string Letter, DateOnly? Day, bool Done, bool Moved);
+
+/// <summary>A starter session finished, as the finish names it (CX14a).</summary>
+/// <param name="CameBack">Done on a later day than placed this week, or carried from an earlier house week.</param>
+public sealed record StarterSessionFinishReading(string Letter, bool CameBack);
 
 /// <summary>Why CX14a's checks refuse a move (TRN-038).</summary>
 public enum StarterMoveRefusal

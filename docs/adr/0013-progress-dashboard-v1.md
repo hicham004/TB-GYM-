@@ -114,6 +114,9 @@ The `RecentDays = 7` span is a presentation choice, not a domain rule, and is st
 (`recentFrom`, `recentToExclusive`, `recentDayCount`) so a client renders the denominator it was
 actually given rather than assuming seven.
 
+Since the trainee fix plan's CX14a2, a target the person set (the starter's placed sessions, a program's planned ones,
+or their days a week) makes Today's "1 of 2 this week" honest; with none set, nothing is counted against.
+
 Deferred: physical purge of tombstoned bytes, per-client storage quotas, counting derivative bytes
 toward the workspace quota, correcting a mis-dated bodyweight observation, mesocycle-aligned
 summaries, side-by-side photo comparison, exports, and any coupling to nutrition calculations.

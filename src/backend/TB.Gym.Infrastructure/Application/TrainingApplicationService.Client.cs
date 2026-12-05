@@ -131,37 +131,7 @@ internal sealed partial class TrainingApplicationService
                 today, start, []);
         }
 
-        var rows = await (
-            from session in dbContext.TrainingSessions.AsNoTracking()
-            join week in dbContext.MesocycleWeeks.AsNoTracking()
-                on new { session.TenantId, Id = session.MesocycleWeekId }
-                equals new { week.TenantId, week.Id }
-            join block in dbContext.TrainingMesocycles.AsNoTracking()
-                on new { week.TenantId, Id = week.MesocycleId }
-                equals new { block.TenantId, block.Id }
-            where block.ClientProfileId == client.Id && block.Status != MesocycleStatus.Cancelled &&
-                  session.ScheduledDate >= start && session.ScheduledDate < end && week.IsPublished
-            orderby session.ScheduledDate, session.Position
-            select new { session.Id, session.ScheduledDate, BlockId = block.Id, block.StartDate,
-                block.EndDateExclusive, week.WeekNumber, block.TimeZoneId, block.RevealAllWeeks })
-            .Take(50).ToListAsync(cancellationToken);
-        // A house program whose own plan no longer grants has nothing to do this week (TRN-034).
-        var closedBlocks = await HouseProgramsClosedAsync(rows.Select(row => row.BlockId).ToArray(), cancellationToken);
-        rows = rows.Where(row => !closedBlocks.Contains(row.BlockId)).ToList();
-        var shownEarly = await ProgramsShownEarlyAsync(client.Id, access, today,
-            rows.Select(row => (row.BlockId, row.RevealAllWeeks, row.StartDate, row.EndDateExclusive)),
-            cancellationToken);
-        var visible = rows.Where(row => TrainingCalendarPolicy.GetWeekAvailability(
-                row.StartDate, row.WeekNumber, row.TimeZoneId, clock.UtcNow,
-                RevealCounts(row.BlockId, row.RevealAllWeeks, row.StartDate, today, shownEarly), true).IsVisible)
-            .ToArray();
-        var ids = visible.Select(row => (Guid?)row.Id).ToArray();
-        var completed = await dbContext.WorkoutExecutions.AsNoTracking()
-            .Where(item => ids.Contains(item.TrainingSessionId) &&
-                           item.Status == WorkoutExecutionStatus.Completed)
-            .Select(item => item.TrainingSessionId!.Value)
-            .ToListAsync(cancellationToken);
-        var completedIds = completed.ToHashSet();
+        var visible = await WeekProgramSessionsAsync(client.Id, access, today, start, cancellationToken);
         // Every workout the client finished this week, on the day it was done (`WorkoutDay` v1, T8): workouts of their
         // own (TRN-033) and a program's alike. A session keeps its planned day in Scheduled and Completed.
         var done = await dbContext.WorkoutExecutions.AsNoTracking()
@@ -176,11 +146,15 @@ internal sealed partial class TrainingApplicationService
             var date = start.AddDays(offset);
             var sessions = visible.Where(row => row.ScheduledDate == date).ToArray();
             return new ClientTrainingWeekDayView(date, sessions.Length,
-                sessions.Count(row => completedIds.Contains(row.Id)),
+                sessions.Count(row => row.DoneOn is not null),
                 done.Count(item => item.Own && item.StartedOn == date),
                 done.Count(item => item.StartedOn == date));
         }).ToArray();
-        return new(true, access.Reason.ToString(), today, start, days);
+        // A trainee of the house: how the week stands against their own target, for the bar (CX14a); no query otherwise.
+        var standing = await TraineeTodayAsync(client, cancellationToken) is { } trainee
+            ? await StandingAsync(client, access, today, start, trainee, [.. done.Select(item => item.StartedOn)], visible, cancellationToken)
+            : null;
+        return new(true, access.Reason.ToString(), today, start, days, standing);
     }
 
     public async Task<ClientTrainingDayResult> GetTodayAsync(CancellationToken cancellationToken)
@@ -200,8 +174,13 @@ internal sealed partial class TrainingApplicationService
 
         // Carry on (TRN-033): the client's unfinished workout of their own, beside the day's sessions.
         var ownWorkout = await ReadUnfinishedOwnWorkoutAsync(client.Id, cancellationToken);
-        // TB Gym's starter on its follower's day (CX14a); null, with no query, for a coach's client.
-        var starter = await ReadStarterDayAsync(client, today, cancellationToken);
+        // A trainee of the house: TB Gym's starter on its follower's day and the week the plate reads (CX14a); null, with
+        // no query, for a coach's client.
+        var trainee = await TraineeTodayAsync(client, cancellationToken);
+        var starter = trainee?.Starter is { } followed
+            ? await StarterDayViewAsync(followed, client.Id, today, cancellationToken)
+            : null;
+        var houseWeek = trainee is null ? null : await DayWeekAsync(client, access, today, trainee, cancellationToken);
         var schedule = await (
             from session in dbContext.TrainingSessions.AsNoTracking()
             join week in dbContext.MesocycleWeeks.AsNoTracking()
@@ -255,7 +234,7 @@ internal sealed partial class TrainingApplicationService
         schedule = schedule.Where(item => !closedPrograms.Contains(item.MesocycleId)).ToList();
         if (schedule.Count == 0)
         {
-            return new ClientTrainingDayResult(true, access.Reason.ToString(), today, [], ownWorkout, starter);
+            return new ClientTrainingDayResult(true, access.Reason.ToString(), today, [], ownWorkout, starter, houseWeek);
         }
 
         var sessionIds = schedule.Select(item => item.SessionId).ToArray();
@@ -325,7 +304,7 @@ internal sealed partial class TrainingApplicationService
                     weightNotes,
                     instructions);
         }).ToArray();
-        return new ClientTrainingDayResult(true, access.Reason.ToString(), today, workouts, ownWorkout, starter);
+        return new ClientTrainingDayResult(true, access.Reason.ToString(), today, workouts, ownWorkout, starter, houseWeek);
     }
 
     public async Task<TrainingCommandResult> StartWorkoutAsync(
@@ -598,7 +577,10 @@ internal sealed partial class TrainingApplicationService
                     clock.UtcNow));
             }
             await dbContext.SaveChangesAsync(cancellationToken);
-            var summary = await BuildFinishSummaryAsync(execution, reader!, cancellationToken);
+            // What comes next is the finish's alone, for a trainee of the house (CX14a); the past workout's read shares
+            // the summary without it.
+            var summary = await WithWhatComesNextAsync(
+                await BuildFinishSummaryAsync(execution, reader!, cancellationToken), execution, reader!, cancellationToken);
             if (mesocycleCompleted)
             {
                 summary = summary with

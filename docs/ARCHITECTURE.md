@@ -541,6 +541,12 @@ tagged fact reads, Clients' chosen weekdays by value and the listing's minutes f
 Training), which also gives CX11a3's move its two day checks. Today's `starter` adds `starter-day-follow` and
 `starter-day-program`, and with a session due `starter-day-exercises`, `starter-day-names` and last time; a coach's client
 asks nothing more.
+CX14a2 composes the rest of the week there too (`TrainingApplicationService.WeekStanding.cs`), from Training's programs,
+workouts and the same `StarterWeek` reading and Clients' days a week, and `WeekStanding` (pure, in Training) counts the
+standing: the day read's `week` adds `day-week-finishes` (and for a program `week-planned-sessions` and `week-finished-sessions`, the
+week read's own two, now shared and tagged), the week read's `standing` the follow and program reads, Upcoming's
+`stillHere` `upcoming-still-here`, and a trainee's finish `finish-program-next` or, for an older follow, `finish-follow`.
+Each new read is asked for a trainee of the house alone; a coach's client's three reads ask nothing more.
 On the web (CX11b1) the starter's calls (read, follow with a key made once a tap, stop, a session's read) are the lazy
 `features/training/starter-api.ts`, outside `ApiClient`, and a session's start is `OwnWorkoutApi.startFromHouseSession`;
 each write waits for `CsrfService.refresh()`. The shelf reads the starter beside its programs when it shows Start here,

@@ -1101,6 +1101,57 @@ public sealed partial class Phase3TrainingWorkflowTests
     private static string N9c3SListingUrl(Guid templateId) => $"/api/training/templates/{templateId}/house-listing";
 
     /// <summary>The staff offer a program to the house's trainees, in a run's place when one is given.</summary>
+    // ---------- CX14a: a program's session still here ----------
+
+    /// <summary>
+    /// The trainee fix plan's CX14a (its CX14a2 half, TRN-020): Upcoming names a Pro trainee's earliest session of this house
+    /// week planned before today and not started, which a late start takes, until it is started; finished late, the finish
+    /// says it came back and names the next session from today on; once the plan stops granting, nothing is still here.
+    /// </summary>
+    [TestMethod]
+    public async Task N9c3SCX14aAProTraineesMissedSessionIsStillHereUntilStartedAndNoneOnceItsPlanStops()
+    {
+        var today = N9b1FStartAtMidday();
+        using var setup = await CX11a2HouseAsync("cx14a2-still");
+        var house = setup.House;
+        await CX14aWeekStartsTodayAsync(house.TenantId, today);
+        using var maya = await N9a1TraineeAsync(house.TenantId, "cx14a2-still-maya@example.test", "Maya", "Haddad", address: "198.51.100.160");
+        var passId = (await N9c1AskAndBookAsync(house.Space, maya)).Outcome!.EnrollmentId!.Value;
+        await N9c3AStartedAsync(maya.Client, setup.PlainListing.ListingId, setup.Plain.Id, Guid.NewGuid());
+        var sessions = await N9c3SSessionsAsync(maya.Client);
+        var (a1, b1) = (sessions[0], sessions[1]);
+        Assert.AreEqual((today, today.AddDays(2)), (a1.ScheduledDate, b1.ScheduledDate));
+
+        // Day one: nothing is behind.
+        Assert.IsNull((await T8UpcomingAsync(maya.Client)).StillHere);
+
+        // Day four: both of the week's sessions were missed; the earliest is still here, with its name and day.
+        N9b1FSetHouseDay(today.AddDays(3));
+        Assert.AreEqual(
+            new UpcomingTrainingSessionView(a1.SessionId, today, "Day A", null),
+            (await T8UpcomingAsync(maya.Client)).StillHere);
+
+        // Started late, it is no longer still here; the other is.
+        var starting = await N9c3SSessionAsync(maya.Client, a1.SessionId);
+        await AssertStatusAsync(starting, HttpStatusCode.OK);
+        var late = await ReadSlicePayloadAsync<WorkoutExecutionView>(starting);
+        var upcoming = await T8UpcomingAsync(maya.Client);
+        Assert.AreEqual(new UpcomingTrainingSessionView(b1.SessionId, today.AddDays(2), "Day B", null), upcoming.StillHere);
+
+        // Finished today: it came back, and next is week 2's Day A (the one still here is behind); today counts it.
+        var set = upcoming.UnfinishedWorkouts.Single().Workout.Exercises[0].Sets[0];
+        var saved = await A3LogAsync(maya.Client, late.Id, set.PerformanceId!.Value, 5, 60m, null, late.Version);
+        var summary = (await A3FinishAsync(maya.Client, late.Id, saved.ExecutionVersion)).FinishSummary!;
+        Assert.AreEqual(
+            ((string?)null, (bool?)true, (WorkoutFinishNextView?)new WorkoutFinishNextView(today.AddDays(7), "Day A", null)),
+            CX14aWhatNext(summary));
+        Assert.AreEqual(new ClientDayWeekView(1, false, null), (await CX14aDayAsync(maya.Client)).Week);
+
+        // The staff cancel the Pro plan: its program's sessions are closed, so nothing is still here.
+        await N9c3SStatusAsync(house.Owner, maya.ProfileId, passId, "cancel");
+        Assert.IsNull((await T8UpcomingAsync(maya.Client)).StillHere);
+    }
+
     private static async Task<HouseProgramListingView> N9c3SOfferAsync(
         HttpClient staff,
         Guid templateId,

@@ -102,6 +102,78 @@ public sealed partial class Phase3TrainingWorkflowTests
     }
 
     /// <summary>
+    /// The trainee fix plan's CX14a (its CX14a2 half): a trainee's finish says what comes next. A coach's workout names its
+    /// session's letter; a session done on its day did not come back, one done after its placed day did; next is the
+    /// starter's next placed session or the program's next session from today on; a logger's workout of their own has no
+    /// next. The past workout's read shares the summary without them, and a coach's client finishes as before.
+    /// </summary>
+    [TestMethod]
+    public async Task CX04CX14aATraineesFinishSaysWhatComesNextAndWhetherItCameBackWhileOthersFinishAsBefore()
+    {
+        var today = N9b1FStartAtMidday();
+
+        // A coach's client finishes as before: none of it.
+        using var coach = CreateClient();
+        var tenant = await RegisterCoachAsync(coach, "cx04-cx14a2-coach@example.test", "Coach", "CX14a2 Finish");
+        using var rana = CreateClient();
+        var ranaId = await InviteAndAcceptAsync(coach, rana, "cx04-cx14a2-rana@example.test", true);
+        SetTenant(rana, tenant);
+        var resources = await CreateTrainingResourcesAsync(coach, ranaId, 4, 3, today);
+        await AssignAsync(coach, ranaId, resources, today);
+        var ranas = await T12aProgramSetAsync(rana, 5, 100m);
+        Assert.AreEqual(((string?)null, (bool?)null, (WorkoutFinishNextView?)null), CX14aWhatNext(ranas.Summary), "a coach's client");
+
+        using var setup = await CX11a2HouseAsync("cx04-cx14a2");
+        var house = setup.House;
+        await CX14aWeekStartsTodayAsync(house.TenantId, today);
+
+        // A Pro program's Day A on its day: not back; next, its Day B two days on.
+        using var maya = await N9a1TraineeAsync(house.TenantId, "cx04-cx14a2-maya@example.test", "Maya", "Haddad", address: "198.51.100.180");
+        await N9c1AskAndBookAsync(house.Space, maya);
+        await N9c3AStartedAsync(maya.Client, setup.PlainListing.ListingId, setup.Plain.Id, Guid.NewGuid());
+        var (workout, day) = await A3StartTodayAsync(maya.Client);
+        var saved = await A3LogAsync(maya.Client, workout.Id, day.Exercises[0].Sets[0].PerformanceId!.Value, 5, 60m, null, workout.Version);
+        Assert.AreEqual(
+            ((string?)null, (bool?)false, (WorkoutFinishNextView?)new WorkoutFinishNextView(today.AddDays(2), "Day B", null)),
+            CX14aWhatNext((await A3FinishAsync(maya.Client, workout.Id, saved.ExecutionVersion)).FinishSummary!),
+            "a program's session");
+
+        // A logger's workout of their own: no letter, not back, nothing next.
+        using var jad = await N9a1TraineeAsync(house.TenantId, "cx04-cx14a2-jad@example.test", "Jad", "Saliba", address: "198.51.100.181");
+        var (own, _) = await T12aFinishedOwnAsync(jad.Client, (house.SquatId, [(5, 40m)]));
+        Assert.AreEqual(((string?)null, (bool?)false, (WorkoutFinishNextView?)null), CX14aWhatNext(own), "a logger");
+
+        // The starter, today and three days on chosen. Day A on its day: its letter, not back, Day B next.
+        using var talia = await N9a1TraineeAsync(house.TenantId, "cx04-cx14a2-talia@example.test", "Talia", "Wexford", address: "198.51.100.182");
+        await CX14aChooseDaysAsync(talia.Client, today, today.AddDays(3));
+        await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today, Guid.NewGuid());
+        var sessions = await CX11a2SessionsAsync(setup.Starter.Id);
+        var dayA = await CX11a2DoneAsync(talia.Client, await CX11a2StartedAsync(talia.Client, sessions[0]));
+        Assert.AreEqual(
+            ((string?)"A", (bool?)false, (WorkoutFinishNextView?)new WorkoutFinishNextView(today.AddDays(3), "Day B", "B")),
+            CX14aWhatNext(dayA.FinishSummary!),
+            "Day A");
+
+        // Day B missed and done the day after: back at it; next, week 2's Day A on the next week's first chosen day.
+        N9b1FSetHouseDay(today.AddDays(4));
+        var dayB = await CX11a2DoneAsync(talia.Client, await CX11a2StartedAsync(talia.Client, sessions[1]));
+        Assert.AreEqual(
+            ((string?)"B", (bool?)true, (WorkoutFinishNextView?)new WorkoutFinishNextView(today.AddDays(7), "Day A", "A")),
+            CX14aWhatNext(dayB.FinishSummary!),
+            "Day B, late");
+
+        // The past workout's read shares the summary, not what came next.
+        Assert.AreEqual(
+            ((string?)null, (bool?)null, (WorkoutFinishNextView?)null),
+            CX14aWhatNext((await T9bReadAsync(talia.Client, dayA.Id)).Summary!),
+            "the past workout's read");
+    }
+
+    /// <summary>What a finish says comes next: the starter's letter, whether it came back, and the next session.</summary>
+    private static (string? Letter, bool? CameBack, WorkoutFinishNextView? Next) CX14aWhatNext(WorkoutFinishSummaryView summary) =>
+        (summary.StarterLetter, summary.CameBack, summary.Next);
+
+    /// <summary>
     /// <see cref="T12aFinishedOwnAsync"/>, with the query counter reset just before the finish, so it counts the
     /// finish's commands alone.
     /// </summary>

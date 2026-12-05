@@ -452,7 +452,85 @@ public sealed partial class Phase3TrainingWorkflowTests
         }
     }
 
+    /// <summary>
+    /// The trainee fix plan's CX14a (its CX14a2 half, PRG-009, R11): the week read's standing counts a trainee's week
+    /// against their own target: the starter's program week, a program's sessions this week, or a logger's days against
+    /// their days a week ("not sure yet" and no answer count with no target). A coach's client reads the strip alone, and
+    /// Upcoming names no session of theirs still here. The house's week is moved to start today.
+    /// </summary>
+    [TestMethod]
+    public async Task T8CX14aTheWeeksStandingCountsTheStarterAProgramOrALoggersDaysAgainstTheirOwnTarget()
+    {
+        var today = N9b1FStartAtMidday();
+        using var setup = await CX11a2HouseAsync("cx14a2-standing");
+        var house = setup.House;
+        await CX14aWeekStartsTodayAsync(house.TenantId, today);
+
+        // The starter with today and three days on chosen: week 1 of 2, Day A today and Day B on the other day.
+        using var talia = await N9a1TraineeAsync(house.TenantId, "cx14a2-standing-talia@example.test", "Talia", "Wexford", address: "198.51.100.170");
+        await CX14aChooseDaysAsync(talia.Client, today, today.AddDays(3));
+        await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today, Guid.NewGuid());
+        var a1 = (await CX11a2SessionsAsync(setup.Starter.Id))[0];
+        var standing = await CX14aStandingAsync(talia.Client);
+        Assert.AreEqual(
+            (WeekStandingKind.Starter, (int?)2, 0, (DateOnly?)null, false, (string?)CX11a2Starter, (int?)1, (int?)2, (string?)StarterWeek.Key, (string?)"2.0"),
+            (standing.Kind, standing.Target, standing.Done, standing.DoneOn, standing.Paused, standing.ProgramName, standing.Week,
+                standing.Weeks, standing.Rule, standing.RuleVersion));
+        CollectionAssert.AreEqual(
+            new[] { new ClientWeekPairView("A", today, false, false), new ClientWeekPairView("B", today.AddDays(3), false, false) },
+            standing.Pairs.ToArray());
+        await CX11a2DoneAsync(talia.Client, await CX11a2StartedAsync(talia.Client, a1));
+        standing = await CX14aStandingAsync(talia.Client);
+        Assert.AreEqual((1, true, (DateOnly?)null), (standing.Done, standing.Pairs[0].Done, standing.DoneOn));
+
+        // A Pro program running today: this week's two sessions, named after it, no rule of the starter's.
+        using var maya = await N9a1TraineeAsync(house.TenantId, "cx14a2-standing-maya@example.test", "Maya", "Haddad", address: "198.51.100.171");
+        await N9c1AskAndBookAsync(house.Space, maya);
+        await N9c3AStartedAsync(maya.Client, setup.PlainListing.ListingId, setup.Plain.Id, Guid.NewGuid());
+        standing = await CX14aStandingAsync(maya.Client);
+        Assert.AreEqual(
+            (WeekStandingKind.Program, (int?)2, 0, (DateOnly?)null, (string?)CX11a2Plain, (int?)1, (int?)2, (string?)null),
+            (standing.Kind, standing.Target, standing.Done, standing.DoneOn, standing.ProgramName, standing.Week, standing.Weeks,
+                standing.Rule));
+        CollectionAssert.AreEqual(
+            new[] { new ClientWeekPairView("A", today, false, false), new ClientWeekPairView("B", today.AddDays(2), false, false) },
+            standing.Pairs.ToArray());
+
+        // Loggers: three days a week, one done; "not sure yet" and no answer, counted with no target.
+        using var jad = await N9a1TraineeAsync(house.TenantId, "cx14a2-standing-jad@example.test", "Jad", "Saliba", address: "198.51.100.172");
+        using var rana = await N9a1TraineeAsync(house.TenantId, "cx14a2-standing-rana@example.test", "Rana", "Khoury", address: "198.51.100.173");
+        using var omar = await N9a1TraineeAsync(house.TenantId, "cx14a2-standing-omar@example.test", "Omar", "Farah", address: "198.51.100.174");
+        await CX14aDaysPerWeekAsync(jad.Client, 3);
+        await CX14aNotSureAsync(rana.Client);
+        await T12aFinishedOwnAsync(jad.Client, (house.SquatId, [(5, 40m)]));
+        await T12aFinishedOwnAsync(rana.Client, (house.SquatId, [(5, 40m)]));
+        foreach (var (who, trainee, target, done) in new[] { ("three days", jad, (int?)3, 1), ("not sure yet", rana, null, 1), ("no answer", omar, null, 0) })
+        {
+            standing = await CX14aStandingAsync(trainee.Client);
+            Assert.AreEqual(
+                (WeekStandingKind.Logger, target, done, (DateOnly?)null, (string?)null, (int?)null, 0),
+                (standing.Kind, standing.Target, standing.Done, standing.DoneOn, standing.ProgramName, standing.Week, standing.Pairs.Count),
+                who);
+        }
+
+        // A coach's client with a session missed: the strip alone, and nothing still here.
+        using var coach = CreateClient();
+        await RegisterCoachAsync(coach, "cx14a2-standing-zeina@example.test", "Zeina Aoun", "CX14a2 Standing Gym");
+        using var karim = CreateClient();
+        var karimId = await InviteAndAcceptAsync(coach, karim, "cx14a2-standing-karim@example.test", true);
+        var resources = await CreateTrainingResourcesAsync(coach, karimId, 8, 1, today);
+        await AssignAsync(coach, karimId, resources, today);
+        N9b1FSetHouseDay(today.AddDays(2));
+        var week = await T8WeekAsync(karim);
+        Assert.AreEqual((true, 7, (ClientWeekStandingView?)null), (week.IsAllowed, week.Days.Count, week.Standing));
+        var upcoming = await T8UpcomingAsync(karim);
+        Assert.AreEqual((true, (UpcomingTrainingSessionView?)null), (upcoming.HasAssignedProgram, upcoming.StillHere));
+    }
+
     // ---------- helpers ----------
+
+    private static async Task<ClientWeekStandingView> CX14aStandingAsync(HttpClient trainee) =>
+        (await T8WeekAsync(trainee)).Standing ?? throw new AssertFailedException("The week read holds no standing.");
 
     private const string T8ColumnSql =
         """SELECT count(*) FROM information_schema.columns WHERE table_schema = 'training' AND table_name = 'WorkoutExecutions' AND column_name = 'StartedOn'""";

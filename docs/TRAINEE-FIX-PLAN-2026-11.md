@@ -9084,6 +9084,30 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   followed version's name, as CX11a3's read and its refusals name it, so a program renamed after a follow keeps its
   old name for that follow. The other way: the program's current name. Recommendation: keep, as no template edit
   reaches an assigned program.
+- **CX14a2 · the finish's next passes over a session still here.** Built: after a finish the starter's next is today's
+  session if one is still to do today, else the first placed after today; a missed one still here is not named there
+  (Today names it, once). The other way: name the session still here first. Recommendation: keep; R11 names a miss in
+  one place, never at the finish.
+- **CX14a2 · whose week a finish's next follows.** Built: the trainee's, not the workout's: a workout of one's own
+  finished by a follower of the starter names the starter's next, and with a program covering today a finish names the
+  program's next. The other way: by the workout (one's own names nothing). Recommendation: keep; it is the week the bar
+  shows.
+- **CX14a2 · the standing stays the starter's through the week it is finished.** Built: while the house week holds one
+  of the starter's program weeks the standing is the starter's, so the week its last session is done reads "2 of 2"
+  to its end, though Today's `starter` goes the next day (CX14a1); the week after counts the logger's days. The other
+  way: the logger's days from the day after the last session. Recommendation: keep.
+- **CX14a2 · Upcoming's next for a follower with a program to come.** Built: with no program covering today (L85) the
+  starter's next placed session is Upcoming's next, even when a program starting later has an earlier session; with a
+  program covering today the program's next stays. The other way: the earlier of the two. Recommendation: keep (L85).
+- **CX14a2 · a program's pair done late or early.** Built: a program's pair carries the day it was done when that was
+  this week (a session done late stands on its done day, as the starter's do), else its planned day, and none when it
+  was done in an earlier week. The other way: always the planned day, as the coach's strip reads it. Recommendation:
+  keep; the bar shows when it happened.
+- **CX14a2 · a program's last week once it is done.** A program completes when its last session is done, and a
+  completed program no longer covers today (L85). Built: the bar keeps its week, done ("1 of 1", done that day), to
+  the program's last day, unless the trainee follows the starter, whose week Today then shows again. The other way:
+  the logger's days from the moment the program completes. Recommendation: keep; otherwise a program's last week
+  could never read done.
 - **CX14b · {Coach}'s three lines on Today, the coachless plan's drafts:** "Twice a week is enough to start.", "Sore
   today? That's normal after a first session. It eases in two or three days. Sharp pain, joint pain or swelling isn't
   soreness: rest it, and see a doctor if it stays." and "Week 2 is the same moves, a little heavier." Built: labelled

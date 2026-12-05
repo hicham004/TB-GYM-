@@ -13,6 +13,10 @@ public sealed partial class Phase3TrainingWorkflowTests
 {
     private const string CX14aTodayUrl = "/api/training/me/today";
 
+    private const string CX14aWeekUrl = "/api/training/me/week";
+
+    private const string CX14aUpcomingUrl = "/api/training/me/upcoming";
+
     /// <summary>The day read's tagged reads, in the order <see cref="CX14aMeasuredAsync"/> counts them.</summary>
     private static readonly string[] CX14aTags =
     [
@@ -27,8 +31,6 @@ public sealed partial class Phase3TrainingWorkflowTests
     ];
 
     private static readonly int[] CX14aEveryReadOnce = [1, 1, 1, 1, 1, 1, 1, 1];
-
-    private static readonly int[] CX14aFollowReadOnly = [1, 0, 0, 0, 0, 0, 0, 0];
 
     private static readonly int[] CX14aFollowAndProgramReads = [1, 1, 0, 0, 0, 0, 0, 0];
 
@@ -295,9 +297,9 @@ public sealed partial class Phase3TrainingWorkflowTests
         CollectionAssert.AreEqual(CX14aEveryReadOnce, reads, "the follower");
         Assert.AreEqual((follow.FollowId, (Guid?)a1), (read.Starter!.FollowId, read.Starter.Due?.SessionId));
 
-        // A trainee with no follow: one read, nothing shown.
+        // A trainee with no follow: the follow's read, and the program's for whose week it is (CX14a2), nothing shown.
         (reads, read) = await CX14aMeasuredAsync(jad.Client);
-        CollectionAssert.AreEqual(CX14aFollowReadOnly, reads, "no follow");
+        CollectionAssert.AreEqual(CX14aFollowAndProgramReads, reads, "no follow");
         Assert.IsNull(read.Starter);
 
         // A client the house invited and a coach's client, Training open to each: nothing asked, nothing shown.
@@ -317,6 +319,43 @@ public sealed partial class Phase3TrainingWorkflowTests
         Assert.IsNull(read.Starter);
         N9b1FSetHouseDay(program.EndDateExclusive);
         Assert.AreEqual((Guid?)a1, (await CX14aStarterAsync(maya.Client)).Due?.SessionId);
+    }
+
+    /// <summary>
+    /// CX14a2's reads, counted on Today, the week and Upcoming: a coach's client asks none of the house's and only the week
+    /// read's own two (renamed, not added); a logger of the house asks the follow and the program once each; a trainee whose
+    /// Pro program covers today reads its week and its session still here once each.
+    /// </summary>
+    [TestMethod]
+    public async Task CX14aTheWeeksReadsAreAskedOnceForATraineeOfTheHouseAndNotForACoachsClient()
+    {
+        var today = N9b1FStartAtMidday();
+        using var setup = await CX11a2HouseAsync("cx14a-reads");
+        var house = setup.House;
+        await CX14aWeekStartsTodayAsync(house.TenantId, today);
+        using var jad = await N9a1TraineeAsync(house.TenantId, "cx14a-reads-jad@example.test", "Jad", "Saliba", address: "198.51.100.248");
+        using var maya = await N9a1TraineeAsync(house.TenantId, "cx14a-reads-maya@example.test", "Maya", "Haddad", address: "198.51.100.249");
+        using var coach = CreateClient();
+        await RegisterCoachAsync(coach, "cx14a-reads-zeina@example.test", "Zeina Aoun", "CX14a Reads Gym");
+        using var karim = CreateClient();
+        var karimId = await InviteAndAcceptAsync(coach, karim, "cx14a-reads-karim@example.test", true);
+        var resources = await CreateTrainingResourcesAsync(coach, karimId, 8, 1, today);
+        await AssignAsync(coach, karimId, resources, today);
+
+        // Read order: day week, week sessions, week sessions done, still here, follow, program.
+        Assert.AreEqual((0, 0, 0, 0, 0, 0), await CX14aWeekReadsAsync(karim, CX14aTodayUrl), "a coach's client's day");
+        Assert.AreEqual((0, 1, 1, 0, 0, 0), await CX14aWeekReadsAsync(karim, CX14aWeekUrl), "a coach's client's week");
+        Assert.AreEqual((0, 0, 0, 0, 0, 0), await CX14aWeekReadsAsync(karim, CX14aUpcomingUrl), "a coach's client's upcoming");
+
+        Assert.AreEqual((1, 0, 0, 0, 1, 1), await CX14aWeekReadsAsync(jad.Client, CX14aTodayUrl), "a logger's day");
+        Assert.AreEqual((0, 1, 1, 0, 1, 1), await CX14aWeekReadsAsync(jad.Client, CX14aWeekUrl), "a logger's week");
+        Assert.AreEqual((0, 0, 0, 0, 1, 0), await CX14aWeekReadsAsync(jad.Client, CX14aUpcomingUrl), "a logger's upcoming");
+
+        await N9c1AskAndBookAsync(house.Space, maya);
+        await N9c3AStartedAsync(maya.Client, setup.PlainListing.ListingId, setup.Plain.Id, Guid.NewGuid());
+        Assert.AreEqual((1, 1, 1, 0, 1, 1), await CX14aWeekReadsAsync(maya.Client, CX14aTodayUrl), "a program's day");
+        Assert.AreEqual((0, 1, 1, 0, 1, 1), await CX14aWeekReadsAsync(maya.Client, CX14aWeekUrl), "a program's week");
+        Assert.AreEqual((0, 0, 0, 1, 0, 0), await CX14aWeekReadsAsync(maya.Client, CX14aUpcomingUrl), "a program's upcoming");
     }
 
     [TestMethod]
@@ -376,6 +415,17 @@ public sealed partial class Phase3TrainingWorkflowTests
 
     private static async Task<ClientStarterDayView> CX14aStarterAsync(HttpClient trainee) =>
         (await CX14aDayAsync(trainee)).Starter ?? throw new AssertFailedException("Today holds no starter.");
+
+    /// <summary>CX14a2's tagged reads on one read of <paramref name="url"/>, in the order its test names them.</summary>
+    private async Task<(int, int, int, int, int, int)> CX14aWeekReadsAsync(HttpClient caller, string url)
+    {
+        RequiredTodayQueryCounter.Reset();
+        await AssertStatusAsync(await caller.GetAsync(url), HttpStatusCode.OK);
+        int Count(string tag) => RequiredTodayQueryCounter.ReadsTagged(tag).Commands;
+        return (Count(TrainingApplicationService.DayWeekFinishesTag), Count(TrainingApplicationService.WeekSessionsTag),
+            Count(TrainingApplicationService.WeekSessionsDoneTag), Count(TrainingApplicationService.UpcomingStillHereTag),
+            Count(TrainingApplicationService.StarterDayFollowTag), Count(TrainingApplicationService.StarterDayProgramTag));
+    }
 
     /// <summary>Today's read with each of <see cref="CX14aTags"/> counted.</summary>
     private async Task<(int[] Reads, ClientTrainingDayResult Day)> CX14aMeasuredAsync(HttpClient caller)

@@ -70,8 +70,13 @@ internal sealed partial class TrainingApplicationService
             .Where(item => visibleWeekIds.Contains(item.MesocycleWeekId) && !item.HasStarted &&
                 item.ScheduledDate > today && item.ScheduledDate <= through)
             .OrderBy(item => item.ScheduledDate).ThenBy(item => item.Position).ThenBy(item => item.Id)
-            .Select(item => new UpcomingTrainingSessionView(item.Id, item.ScheduledDate, item.Name))
+            .Select(item => new UpcomingTrainingSessionView(item.Id, item.ScheduledDate, item.Name, null))
             .FirstOrDefaultAsync(cancellationToken);
+        // A trainee of the house: the starter's next when the starter is the day's, and a program's session still here
+        // (CX14a); nothing more is asked for anyone else.
+        var (traineeNext, stillHere) = await TraineeUpcomingAsync(
+            client, calendar, coverage.ActiveBlock is not null, hasProgram, visibleWeekIds, next, cancellationToken);
+        next = traineeNext;
 
         // Page metadata before loading any exercise trees. Hidden rows never contribute content;
         // the cursor advances over them so they cannot prevent a later visible workout being read.
@@ -97,7 +102,7 @@ internal sealed partial class TrainingApplicationService
             .Select(item => item.Id).ToArray();
         var unfinished = await ReadWorkoutDetailsAsync(visibleIds, 0, cancellationToken, clientRead: true);
         return new(true, access.Reason.ToString(), today, timeZoneId, hasProgram, hasVisibleSessions, through,
-            next, unfinished, candidates.Count > UnfinishedPageSize ? skip + UnfinishedPageSize : null, coverage);
+            next, unfinished, candidates.Count > UnfinishedPageSize ? skip + UnfinishedPageSize : null, coverage, stillHere);
     }
 
     private async Task<TodayTrainingCoverageView> GetTodayCoverageAsync(

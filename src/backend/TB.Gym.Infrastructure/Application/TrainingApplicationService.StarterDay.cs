@@ -9,7 +9,7 @@ namespace TB.Gym.Infrastructure.Application;
 /// L35): composed here from Training's follow (CX11a3's facts), Clients' chosen weekdays and the listing's minutes, so the
 /// modules still reference only the SharedKernel. Only a current self-directed trainee of the house who follows the
 /// starter, whom no program block covers today (L85), reads it; a coach's client asks the database nothing more. Nothing
-/// here logs.
+/// here logs. CX14a2's week, upcoming and finish reads take the same trainee's day (<see cref="TraineeTodayAsync"/>).
 /// </summary>
 internal sealed partial class TrainingApplicationService
 {
@@ -26,14 +26,11 @@ internal sealed partial class TrainingApplicationService
     internal const string StarterDayNamesTag = "starter-day-names";
 
     /// <summary>
-    /// The followed starter on <paramref name="today"/>, or null: for anyone but the house's own self-directed trainee
-    /// (no query for a coach's client), with no live follow, while a program block covers today and its plan still
-    /// grants, and from the day after the last session was finished.
+    /// The house's own self-directed trainee's day, or null for anyone else (no query for a coach's client): their live
+    /// follow of the starter, a program block covering today whose plan still grants (L85: it comes first), and, when no
+    /// program covers today, the starter as `StarterWeek` 2.0 reads it. The day, week and finish reads share it.
     /// </summary>
-    private async Task<ClientStarterDayView?> ReadStarterDayAsync(
-        ClientProfile client,
-        DateOnly today,
-        CancellationToken cancellationToken)
+    private async Task<TraineeToday?> TraineeTodayAsync(ClientProfile client, CancellationToken cancellationToken)
     {
         if (!client.IsSelfDirected)
         {
@@ -46,34 +43,56 @@ internal sealed partial class TrainingApplicationService
             return null;
         }
 
-        var live = await (
-                from follow in dbContext.StarterFollows.AsNoTracking()
-                join version in dbContext.ProgramTemplateVersions.AsNoTracking()
-                    on new { follow.TenantId, Id = follow.TemplateVersionId } equals new { version.TenantId, version.Id }
-                join listing in dbContext.HouseProgramListings.AsNoTracking()
-                    on new { follow.TenantId, Id = follow.ListingId } equals new { listing.TenantId, listing.Id } into listings
-                from listing in listings.DefaultIfEmpty()
-                where follow.ClientProfileId == client.Id && follow.EndedAtUtc == null
-                select new { Follow = follow, version.NameSnapshot, Minutes = listing == null ? null : listing.MinutesPerSession })
-            .TagWith(StarterDayFollowTag)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (live is null || await ProgramCoversTodayAsync(client.Id, today, cancellationToken))
-        {
-            return null;
-        }
+        var live = await LiveStarterFollowAsync(client.Id, cancellationToken);
+        var (program, finished) = await ProgramCoveringTodayAsync(client.Id, calendar.Today, cancellationToken);
+        var starter = live is null || program is not null
+            ? null
+            : await StarterTodayAsync(live, client, calendar.Today, calendar.WeekStartsOn, cancellationToken);
+        return new TraineeToday(program, starter, finished);
+    }
 
+    /// <summary>The trainee's live follow of the starter, its program's name and its listing's minutes; null with none.</summary>
+    private Task<LiveStarterFollow?> LiveStarterFollowAsync(Guid clientProfileId, CancellationToken cancellationToken) =>
+        (from follow in dbContext.StarterFollows.AsNoTracking()
+         join version in dbContext.ProgramTemplateVersions.AsNoTracking()
+             on new { follow.TenantId, Id = follow.TemplateVersionId } equals new { version.TenantId, version.Id }
+         join listing in dbContext.HouseProgramListings.AsNoTracking()
+             on new { follow.TenantId, Id = follow.ListingId } equals new { listing.TenantId, listing.Id } into listings
+         from listing in listings.DefaultIfEmpty()
+         where follow.ClientProfileId == clientProfileId && follow.EndedAtUtc == null
+         select new LiveStarterFollow(follow, version.NameSnapshot, listing == null ? null : listing.MinutesPerSession))
+        .TagWith(StarterDayFollowTag)
+        .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>The live follow on <paramref name="today"/> as `StarterWeek` 2.0 reads it; null when its version holds no session.</summary>
+    private async Task<StarterToday?> StarterTodayAsync(
+        LiveStarterFollow live,
+        ClientProfile client,
+        DateOnly today,
+        DayOfWeek weekStartsOn,
+        CancellationToken cancellationToken)
+    {
         var facts = await StarterFactsAsync(live.Follow, cancellationToken);
         if (facts.Sessions.Count == 0)
         {
             return null;
         }
 
-        var reading = StarterWeek.Read(StarterWeekInputOf(
-            live.Follow,
-            facts,
-            today,
-            calendar.WeekStartsOn,
-            TraineeAnswersRule.FromBits(client.TrainingDays)));
+        var input = StarterWeekInputOf(live.Follow, facts, today, weekStartsOn, TraineeAnswersRule.FromBits(client.TrainingDays));
+        return new StarterToday(live, facts, input, StarterWeek.Read(input));
+    }
+
+    /// <summary>
+    /// The followed starter on <paramref name="today"/> as Today shows it, or null from the day after its last session was
+    /// finished.
+    /// </summary>
+    private async Task<ClientStarterDayView?> StarterDayViewAsync(
+        StarterToday starter,
+        Guid clientProfileId,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var (live, facts, _, reading) = starter;
         if (reading.Finished && reading.FinishedOn < today)
         {
             return null;
@@ -103,12 +122,12 @@ internal sealed partial class TrainingApplicationService
                 dueDay.Day,
                 row.ExerciseCount,
                 dueDay.StillHere,
-                await StarterDueExercisesAsync(client.Id, dueDay.SessionId, today, cancellationToken),
+                await StarterDueExercisesAsync(clientProfileId, dueDay.SessionId, today, cancellationToken),
                 reading.MoveTo);
         }
 
         return new ClientStarterDayView(
-            live.NameSnapshot,
+            live.Name,
             live.Follow.Id,
             live.Follow.Version,
             reading.WeekOf,
@@ -133,28 +152,36 @@ internal sealed partial class TrainingApplicationService
     }
 
     /// <summary>
-    /// Whether a program block of the trainee covers today, neither completed nor cancelled (as Today's coverage reads a
-    /// block), whose plan still grants it (a house program shut by its plan has nothing to do, TRN-034): a running program
-    /// comes first (L85).
+    /// The program blocks of the trainee covering today whose plan still grants them (a house program shut by its plan has
+    /// nothing to do, TRN-034), a primary one first: the running one, neither completed nor cancelled (as Today's coverage
+    /// reads a block; it comes first, L85), and one completed before its last day (every session done), whose week the bar
+    /// keeps.
     /// </summary>
-    private async Task<bool> ProgramCoversTodayAsync(Guid clientProfileId, DateOnly today, CancellationToken cancellationToken)
+    private async Task<(CoveringProgram? Running, CoveringProgram? Finished)> ProgramCoveringTodayAsync(
+        Guid clientProfileId,
+        DateOnly today,
+        CancellationToken cancellationToken)
     {
         var covering = await dbContext.TrainingMesocycles.AsNoTracking()
             .Where(item => item.ClientProfileId == clientProfileId &&
-                           item.Status != MesocycleStatus.Completed &&
                            item.Status != MesocycleStatus.Cancelled &&
                            item.StartDate <= today &&
                            item.EndDateExclusive > today)
-            .Select(item => item.Id)
+            .OrderBy(item => item.Kind == MesocycleKind.Primary ? 0 : 1)
+            .ThenBy(item => item.StartDate)
+            .ThenBy(item => item.Id)
+            .Select(item => new CoveringProgram(item.Id, item.Name, item.StartDate, item.EndDateExclusive,
+                item.Status == MesocycleStatus.Completed))
             .TagWith(StarterDayProgramTag)
             .ToArrayAsync(cancellationToken);
         if (covering.Length == 0)
         {
-            return false;
+            return (null, null);
         }
 
-        var closed = await HouseProgramsClosedAsync(covering, cancellationToken);
-        return covering.Any(id => !closed.Contains(id));
+        var closed = await HouseProgramsClosedAsync([.. covering.Select(item => item.Id)], cancellationToken);
+        CoveringProgram[] open = [.. covering.Where(item => !closed.Contains(item.Id))];
+        return (open.FirstOrDefault(item => !item.Completed), open.FirstOrDefault(item => item.Completed));
     }
 
     /// <summary>

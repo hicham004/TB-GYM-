@@ -1502,7 +1502,14 @@ client still waits for the day (TRN-034). Today lists such a session while its w
 done once finished, and "last time" (TRN-029) counts it from the day it was done. Since the trainee fix plan's T8
 (the second review's R1 and R2) it is not listed again on its own day once finished before it, and Upcoming's next
 session is the earliest one not yet started, so a session done early or still open is never "next"; the Training
-page offers "See today's workout" on a finished session only on the day today's read lists it.
+page offers "See today's workout" on a finished session only on the day today's read lists it. Since CX14a2 Upcoming
+carries, for a trainee of the house with a program, `stillHere`: the earliest session of this house week planned before
+today and not started, in a week shown, of a program not cancelled whose plan still grants (TRN-034), the one a late
+start takes; null for anyone else. For a follower of the starter whom no program covers today (L85) `nextSession` is
+the starter's next placed session with its `letter` (TRN-039). A trainee's finish (a program's or one's own; never the
+past workout's read) names `next`, the next session of whose week it is (a program covering today first, else the
+starter: today's if one is still to do, else the next placed; a logger none), a coach's workout's `starterLetter`, and
+`cameBack` (done later than placed or planned, or carried from an earlier house week; never for one's own).
 
 **TRN-021** Training signals v1 (`MissedSinceLastWorkoutAndUnsharedWeek`, R3.1) tell a coach about a
 client's training. Missed sessions are those TRN-020 calls Missed, scheduled after the day the
@@ -1858,7 +1865,10 @@ something done: history (`startedOn` beside the session's `date`, the page newes
 `scheduled` and `completed` and the strip drawn from them, Progress's planned against done, Coach Today and its
 adherence, the program timeline (which marks a late one, TRN-020), Upcoming's list of unfinished workouts and where a
 lift stands (STR-019). So a coach's client who does Monday's session on Wednesday reads it in history and the records
-on Wednesday, and it still counts as Monday's in the week and for the coach.
+on Wednesday, and it still counts as Monday's in the week and for the coach. Since CX14a2 Today's read carries `week`
+for a trainee of the house (Free, Pro and Max) alone, from one grouped read of this house week's finished workouts by
+the day they were done: `trainedToday` (today's, a program's and one's own), `trainedBeforeToday` (one on an earlier day
+of the week) and `weekDoneOn` (the week's standing's, PRG-009 §8).
 
 **TRN-036** A routine (`WorkoutRoutine`, the trainee fix plan's T10a; decision D9, which changes decision 28; the lead's
 call L10). A current client of the house, as for a workout of one's own (TRN-033), saves a finished workout of their
@@ -2050,7 +2060,11 @@ sessions and those done, the sessions done of all, the start day, `paused`, `new
 and a session is placed after it), the listing's minutes, `due` (with its moves in use in the library, each with the
 library's name, its `SessionGuide` v1 guide and last time before today, TRN-029, and, while still here, `moveTo`),
 `doneToday`, `weekDoneToday`, `next`, the first day one was done and `finished`. It is shown on the day the last session
-is done and is null from the next, and for anyone else; a coach's client's read asks nothing more.
+is done and is null from the next, and for anyone else; a coach's client's read asks nothing more. Since CX14a2 a
+reading also gives the held program week's sessions in order, each with its letter, its day (placed, else the day it was
+done this week, else none), done and moved, and the day the last of them was done once all are (never in a week that
+places nothing); and, for a finish, its session's letter and whether it came back: placed on an earlier day of this
+week or in an earlier house week, as things stood on the day it was done with that finish set aside.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 
@@ -3465,6 +3479,11 @@ mesocycle contributes only sessions that have a `WorkoutExecution`; completed/in
 remain historical numerators and each such execution's session remains in the denominator, while
 never-started withdrawn sessions are excluded. Cancellation therefore yields `1 of 1`, never `0 of
 0` or `1 of 0`, after one completed workout and mutates no training history.
+Since the trainee fix plan's CX14a2 (the coachless plan's R11) the week read's `standing`, for a trainee of the house
+alone, counts Today's week against the person's own target: the starter's placed sessions, a program's planned ones they
+can see, or their days a week (none with "Not sure yet"), with `doneOn` the day it was reached; a program done before
+its last day keeps its week, done, to that day, unless the starter is Today's again (L85). It is never a score, a
+percentage or a streak, and it never counts a miss.
 
 **MED-011** Production object bytes live in one private Cloudflare R2 bucket in the EU
 jurisdiction, reached over S3 at the account's own EU endpoint with the fixed signing region `auto`

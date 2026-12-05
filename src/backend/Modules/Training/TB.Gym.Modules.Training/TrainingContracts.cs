@@ -1378,13 +1378,24 @@ public sealed record ProgramEditPreviewView(
 /// follows it and whom no program block covers today (a running program comes first); null for anyone else, and from the
 /// day after its last session was finished.
 /// </param>
+/// <param name="Week">
+/// This house week's workouts as the plate reads them (CX14a), for every trainee of the house (Free, Pro and Max); null
+/// for anyone else.
+/// </param>
 public sealed record ClientTrainingDayResult(
     bool IsAllowed,
     string AccessReason,
     DateOnly LocalDate,
     IReadOnlyList<ClientWorkoutView> Workouts,
     OwnWorkoutView? OwnWorkout = null,
-    ClientStarterDayView? Starter = null);
+    ClientStarterDayView? Starter = null,
+    ClientDayWeekView? Week = null);
+
+/// <summary>A trainee's house week on the day read (TRN-035, CX14a): what the plate needs without the week read.</summary>
+/// <param name="TrainedToday">Workouts finished that were done today (`WorkoutDay` v1), a program's and one's own.</param>
+/// <param name="TrainedBeforeToday">One was finished that was done on an earlier day of this house week.</param>
+/// <param name="WeekDoneOn">The day the week's standing was reached (<see cref="ClientWeekStandingView.DoneOn"/>); null until then.</param>
+public sealed record ClientDayWeekView(int TrainedToday, bool TrainedBeforeToday, DateOnly? WeekDoneOn);
 
 /// <summary>
 /// The followed starter on the follower's day (TRN-039, `StarterWeek` 2.0, CX14a): the facts Today and the plate read.
@@ -1473,12 +1484,65 @@ public sealed record ClientStarterExerciseView(
     SessionGuideExerciseView Guide,
     PreviousExercisePerformanceView? LastTime);
 
+/// <param name="Standing">
+/// How a trainee of the house stands against their own target this house week, for the bar (CX14a, PRG-009); null for
+/// anyone else.
+/// </param>
 public sealed record ClientTrainingWeekView(
     bool IsAllowed,
     string AccessReason,
     DateOnly LocalDate,
     DateOnly WeekStart,
-    IReadOnlyList<ClientTrainingWeekDayView> Days);
+    IReadOnlyList<ClientTrainingWeekDayView> Days,
+    ClientWeekStandingView? Standing = null);
+
+/// <summary>Whose week the bar counts (CX14a): a program running today comes first, then the starter, else the logger's own.</summary>
+public enum WeekStandingKind
+{
+    /// <summary>TB Gym's starter, the program week this house week holds (`StarterWeek`).</summary>
+    Starter = 1,
+
+    /// <summary>A program running today, or one done before its last day: this house week's sessions the trainee can see.</summary>
+    Program = 2,
+
+    /// <summary>Neither: the days of the week with a finished workout against their days a week.</summary>
+    Logger = 3,
+}
+
+/// <summary>
+/// A trainee's house week against a target of their own (CX14a, PRG-009, R11): never a score, a percentage or a streak,
+/// and nothing in it counts a miss.
+/// </summary>
+/// <param name="Target">
+/// The starter's program week's sessions, a program's sessions this week, or a logger's days a week (null with "not sure
+/// yet" or none).
+/// </param>
+/// <param name="Done">Those finished (whenever they were), or a logger's days of this week with a finished workout.</param>
+/// <param name="DoneOn">The day the week's last needed workout was finished, once done reaches the target; never with no target, or in a week that places nothing.</param>
+/// <param name="Paused">The starter's week is paused.</param>
+/// <param name="ProgramName">The starter's or the program's name; null for a logger.</param>
+/// <param name="Week">The program week; null for a logger.</param>
+/// <param name="Weeks">The program's weeks; null for a logger.</param>
+/// <param name="Pairs">One per planned session, in order; none for a logger.</param>
+/// <param name="Rule">`StarterWeek`'s key for a starter, which placed the pairs; null otherwise.</param>
+public sealed record ClientWeekStandingView(
+    WeekStandingKind Kind,
+    int? Target,
+    int Done,
+    DateOnly? DoneOn,
+    bool Paused,
+    string? ProgramName,
+    int? Week,
+    int? Weeks,
+    IReadOnlyList<ClientWeekPairView> Pairs,
+    string? Rule = null,
+    string? RuleVersion = null);
+
+/// <summary>A planned session on the bar (CX14a).</summary>
+/// <param name="Letter">A, B, … by its order in the week.</param>
+/// <param name="Day">Its day this week (after moves; the day it was done once done); null when done in an earlier week or not placed this week.</param>
+/// <param name="Moved">The trainee moved it to that day.</param>
+public sealed record ClientWeekPairView(string Letter, DateOnly? Day, bool Done, bool Moved);
 
 /// <param name="Scheduled">The program's sessions of the day the client can see.</param>
 /// <param name="Completed">Those of them finished.</param>
@@ -1497,6 +1561,14 @@ public sealed record ClientTrainingWeekDayView(
     int OwnCompleted = 0,
     int Trained = 0);
 
+/// <param name="NextSession">
+/// The next session not started on a later day: a program's, or for a trainee the starter is the day's for, the starter's
+/// next placed session (CX14a).
+/// </param>
+/// <param name="StillHere">
+/// For a trainee of the house with a program: the earliest session of this house week planned before today and not started
+/// that a late start would take (TRN-020 v2, TRN-034); null when there is none, and for anyone else (CX14a).
+/// </param>
 public sealed record ClientTrainingUpcomingView(
     bool IsAllowed,
     string AccessReason,
@@ -1508,9 +1580,12 @@ public sealed record ClientTrainingUpcomingView(
     UpcomingTrainingSessionView? NextSession,
     IReadOnlyList<DatedWorkoutView> UnfinishedWorkouts,
     int? NextSkip,
-    TodayTrainingCoverageView? TodayCoverage);
+    TodayTrainingCoverageView? TodayCoverage,
+    UpcomingTrainingSessionView? StillHere = null);
 
-public sealed record UpcomingTrainingSessionView(Guid SessionId, DateOnly Date, string Name);
+/// <param name="Date">Its day: the day planned, or for the starter the day placed.</param>
+/// <param name="Letter">The starter's session's letter (A, B, …, CX14a); null for a program's.</param>
+public sealed record UpcomingTrainingSessionView(Guid SessionId, DateOnly Date, string Name, string? Letter = null);
 
 /// <summary>
 /// Which block, if any, covers the workspace's today, so the client's Today can tell a rest day from
@@ -1955,6 +2030,18 @@ public sealed record WorkoutVolumeView(TrainingLoadUnit Unit, decimal LoadTimesR
 /// Set only when this workout finished its program, every session done (TRN-013): the program's facts
 /// for the client's share card (R6.1a, TRN-030).
 /// </param>
+/// <param name="StarterLetter">
+/// At a trainee's finish of a coach's workout (TRN-038, CX14a): the letter of the starter session it was started from.
+/// </param>
+/// <param name="Next">
+/// At a trainee's finish (CX14a): what comes next, the starter's session (today's if still to do, else the first placed
+/// after today) or the program's first session not started from today on; null for a logger, for anyone else and on the
+/// past workout's read.
+/// </param>
+/// <param name="CameBack">
+/// At a trainee's finish (CX14a): the session was done on a later day than placed or planned, or carried from an earlier
+/// house week; false for a workout of one's own; null for anyone else and on the past workout's read.
+/// </param>
 public sealed record WorkoutFinishSummaryView(
     int DurationSeconds,
     int CompletedSetCount,
@@ -1962,7 +2049,14 @@ public sealed record WorkoutFinishSummaryView(
     IReadOnlyList<WorkoutVolumeView> Volume,
     IReadOnlyList<WorkoutPersonalRecordView> PersonalRecords,
     IReadOnlyList<WorkoutStartingLineView> StartingLines,
-    ClientProgramSummaryView? FinishedProgram = null);
+    ClientProgramSummaryView? FinishedProgram = null,
+    string? StarterLetter = null,
+    WorkoutFinishNextView? Next = null,
+    bool? CameBack = null);
+
+/// <summary>The session after a finish (CX14a).</summary>
+/// <param name="Letter">The starter's session's letter; null for a program's.</param>
+public sealed record WorkoutFinishNextView(DateOnly Date, string Name, string? Letter);
 
 /// <summary>
 /// A line a workout started (TRN-019): an exercise in one unit, or with no weight, that no earlier finished workout
