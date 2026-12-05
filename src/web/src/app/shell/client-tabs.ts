@@ -77,8 +77,11 @@ export function dockSides(places: readonly ClientTab[]): [ClientTab[], ClientTab
   return [places.slice(0, before), places.slice(before)];
 }
 
-/** The build's three rim words fit the plate's rim, or it is drawn flat for every look (§5 M0). */
-const RIM_WORDS_FIT = plateForm([RIM_WORDS.start, RIM_WORDS.today, RIM_WORDS.continue]) === 'round';
+/**
+ * The build's ten rim words fit the plate's rim, or it is drawn flat for every look (§5 M0): START, TODAY, CONTINUE and,
+ * since the trainee fix plan's CX14c, the seven days the next session's look names.
+ */
+export const RIM_WORDS_FIT = plateForm(Object.values(RIM_WORDS)) === 'round';
 
 /**
  * The client's bar, a floating dock (UI plan R7.1b, §5 M0): Training, Programs, Nutrition, Progress and
@@ -190,7 +193,12 @@ export class ClientTabs {
    * rest still counting comes first (R7.3), and at zero the begun workout's look is back.
    */
   protected readonly plate = computed(() =>
-    plateOf(this.shownDay(), this.todayIsThePage(), this.restRunning() ? this.days.rest() : null),
+    plateOf(
+      this.shownDay(),
+      this.todayIsThePage(),
+      this.restRunning() ? this.days.rest() : null,
+      this.locale,
+    ),
   );
   /**
    * How the look arrives in the frame it is first known again after the player (§5 M0, "Motion"), and
@@ -428,15 +436,17 @@ export class ClientTabs {
   }
 
   /**
-   * The look's arrival after the player: the tick turns when the player said this workout finished;
-   * CONTINUE's arc grows from the count the plate last drew of the same workout; anything else is
-   * drawn still. The finished word is taken here, by whatever look comes first.
+   * The look's arrival after the player: the tick turns when the player said this workout finished, and the
+   * week's ring closes when that workout finished the week (CX14c); CONTINUE's arc grows from the count the
+   * plate last drew of the same workout; anything else is drawn still. The finished word is taken here, by
+   * whatever look comes first.
    */
   private arrivalOf(view: PlateView): PlateArrival | null {
     const day = this.shownDay();
     const finished = this.days.takeFinished(day?.localDate ?? null);
     if (day === null) return null;
     if (view.look === 'done') return finished ? { move: 'finish' } : null;
+    if (view.look === 'week') return finished ? { move: 'close' } : null;
     if (view.look !== 'continue' || view.arc === null) return null;
     const drawn = this.days.lastDrawn();
     return drawn !== null &&

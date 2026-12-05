@@ -180,6 +180,18 @@
       stroke-dasharray: 52 60;
     }
 
+    // After the player said the workout that finished the week (CX14c): the full ring closes from the top
+    // while the tick draws, with no turn. Dashes longer than the ring (245 units) and the tick.
+    .plate.moves .m-close .p-week {
+      animation: tb-plate-close 600ms var(--tb-ease) backwards;
+      stroke-dasharray: 246 246;
+    }
+
+    .plate.moves .m-close .p-tick {
+      animation: tb-plate-tick var(--tb-duration-slow) var(--tb-ease) backwards;
+      stroke-dasharray: 52 60;
+    }
+
     // The same workout carried on: the arc grows from the count the plate last drew.
     .plate.moves .m-sweep .p-arc {
       animation: tb-plate-sweep 600ms var(--tb-ease) backwards;
@@ -208,6 +220,16 @@
   @keyframes tb-plate-tick {
     from {
       stroke-dashoffset: 58px;
+    }
+
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes tb-plate-close {
+    from {
+      stroke-dashoffset: 246px;
     }
 
     to {
@@ -252,6 +274,11 @@
 // The quiet plate's TODAY, on another page.
 .p-word.p-mute {
   fill: var(--tb-on-brand-muted);
+}
+
+// The next session's weekday (CX14c), on every page: 4.5:1 or more on the night disc.
+.p-word.p-day {
+  fill: var(--tb-on-brand);
 }
 
 .p-track,
@@ -314,6 +341,25 @@
   stroke-width: 1.6;
 }
 
+// The next session's day (CX14c): the quiet plate's disc with a solid rim.
+.p-next {
+  fill: var(--tb-night);
+  stroke: var(--tb-on-brand-muted);
+  stroke-width: 1.6;
+}
+
+// The week done (CX14c): the night disc, and the accent ring at radius 39, 10 wide, to the plate's edge
+// (3:1 or more against the disc and the dock).
+.p-night {
+  fill: var(--tb-night);
+}
+
+.p-week {
+  fill: none;
+  stroke: var(--tb-accent);
+  stroke-width: 10;
+}
+
 // A 1 px rim at full strength (7.6:1 at worst), not the dock's 28 % hairline.
 .p-bare {
   fill: var(--tb-night);
@@ -347,7 +393,9 @@
 
   .p-disc,
   .p-done,
+  .p-night,
   .p-quiet,
+  .p-next,
   .p-bare {
     fill: Canvas;
     stroke: CanvasText;
@@ -359,6 +407,7 @@
 
   .p-word,
   .p-word.p-mute,
+  .p-word.p-day,
   .p-time,
   .p-hub {
     fill: CanvasText;
@@ -372,6 +421,7 @@
   }
 
   .p-arc,
+  .p-week,
   .p-tick {
     stroke: Highlight;
   }

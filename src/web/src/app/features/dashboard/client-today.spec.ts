@@ -3442,6 +3442,32 @@ describe('ClientToday hands its day to the day’s store (UI plan R7.2a)', () =>
       setsLogged: 0,
       sets: 10,
       markedDone: false,
+      // A coach's client's day read carries no `week`: no facts for the plate (CX14c).
+      nextOn: null,
+      weekDoneToday: false,
+      trainedBefore: false,
+    });
+  });
+
+  it('hands over the day’s facts with a trainee’s card: the next session’s day, the week done, an earlier workout (CX14c)', async () => {
+    await render({
+      day: {
+        ...day(),
+        week: { trainedToday: 1, trainedBeforeToday: true, weekDoneOn: TODAY },
+      },
+      upcoming: upcoming({
+        nextSession: { sessionId: 'session-c', date: '2026-09-23', name: 'Lower B' },
+      }),
+    });
+
+    expect(TestBed.inject(ClientDayStore).day()).toMatchObject({
+      localDate: TODAY,
+      kind: 'rest-day',
+      nextOn: '2026-09-23',
+      weekDoneToday: true,
+      trainedBefore: true,
+      // The day read's `trainedToday` marks the day as the week's read does (B21).
+      markedDone: true,
     });
   });
 

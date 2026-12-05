@@ -13,7 +13,7 @@ import {
 import { ApiClient } from '../api/api-client';
 import { TenantContext } from '../tenancy/tenant-context';
 import { TenantStore } from '../tenancy/tenant.store';
-import { mapUpcomingTraining, trainingCard } from './client-day.models';
+import { dayFactsOf, mapUpcomingTraining, trainingCard } from './client-day.models';
 import {
   ClientDayStore,
   DAY_REREAD_AFTER_MS,
@@ -64,6 +64,9 @@ describe('ClientDayStore', () => {
       name: 'Day A',
       setsLogged: 0,
       sets: 0,
+      nextOn: null,
+      weekDoneToday: false,
+      trainedBefore: false,
     });
     const done = trainingCard(
       starterDayRead({ doneToday: starterSession(), firstDoneOn: TODAY }),
@@ -90,6 +93,123 @@ describe('ClientDayStore', () => {
     });
     const paused = trainingCard(starterDayRead({ paused: true }), starterUpcoming(), false);
     expect(keptDayOf(paused, TODAY, false)).toMatchObject({ sessionId: null, name: null });
+  });
+
+  it('keeps the day’s facts a trainee’s reads hold, and none for a coach’s client (CX14c)', () => {
+    const week = { trainedToday: 2, trainedBeforeToday: true, weekDoneOn: '2026-11-24' };
+    const next = { sessionId: 'session-2', date: '2026-11-26', name: 'Lower A', letter: null };
+    const read = { ...restDay(), week };
+    const later = mapUpcomingTraining({ ...upcomingView(), nextSession: next });
+    expect(dayFactsOf(read, later)).toEqual({
+      nextOn: '2026-11-26',
+      weekDoneToday: true,
+      trainedBefore: true,
+      trainedToday: true,
+    });
+    // The week done on an earlier day is not today's; upcoming's read failing leaves no next day.
+    expect(dayFactsOf({ ...read, week: { ...week, weekDoneOn: '2026-11-23' } }, null)).toEqual({
+      nextOn: null,
+      weekDoneToday: false,
+      trainedBefore: true,
+      trainedToday: true,
+    });
+    // A coach's client's day read carries no `week`: no next day even with a next session, and no mark.
+    expect(dayFactsOf(restDay(), later)).toEqual({
+      nextOn: null,
+      weekDoneToday: false,
+      trainedBefore: false,
+      trainedToday: false,
+    });
+
+    const card = trainingCard(read, later, false);
+    expect(keptDayOf(card, '2026-11-24', false, dayFactsOf(read, later))).toMatchObject({
+      kind: 'rest-day',
+      markedDone: true,
+      nextOn: '2026-11-26',
+      weekDoneToday: true,
+      trainedBefore: true,
+    });
+    // A rest day with a session of this week still here keeps no next day: that session is the day's to do.
+    const stillHere = mapUpcomingTraining({
+      ...upcomingView(),
+      nextSession: next,
+      stillHere: { sessionId: 'session-0', date: '2026-11-23', name: 'Upper B' },
+    });
+    expect(
+      keptDayOf(
+        trainingCard(read, stillHere, false),
+        '2026-11-24',
+        false,
+        dayFactsOf(read, stillHere),
+      ),
+    ).toMatchObject({ kind: 'rest-day', nextOn: null });
+    // No facts handed over: none kept.
+    expect(keptDayOf(card, '2026-11-24', false)).toMatchObject({
+      markedDone: false,
+      nextOn: null,
+      weekDoneToday: false,
+      trainedBefore: false,
+    });
+  });
+
+  it('keeps the facts Today hands over with its card, and those of its own read off Today (CX14c)', async () => {
+    const week = { trainedToday: 0, trainedBeforeToday: true, weekDoneOn: null };
+    const next = { sessionId: 'session-2', date: '2026-11-26', name: 'Lower A', letter: null };
+    const read = { ...restDay(), week };
+    const { store, getMyTrainingToday } = setup(
+      () => of(read),
+      () => of({ ...upcomingView(), nextSession: next }),
+    );
+    store.visit(true);
+    const later = mapUpcomingTraining({ ...upcomingView(), nextSession: next });
+    store.fromToday(trainingCard(read, later, false), '2026-11-24', false, dayFactsOf(read, later));
+    expect(store.day()).toMatchObject({
+      kind: 'rest-day',
+      markedDone: false,
+      nextOn: '2026-11-26',
+      weekDoneToday: false,
+      trainedBefore: true,
+    });
+    expect(getMyTrainingToday).not.toHaveBeenCalled();
+
+    store.changed();
+    store.visit(false);
+    await settle();
+    expect(getMyTrainingToday).toHaveBeenCalledTimes(1);
+    expect(store.day()).toMatchObject({
+      kind: 'rest-day',
+      nextOn: '2026-11-26',
+      trainedBefore: true,
+    });
+  });
+
+  it('marks the day done off Today when a trainee’s day read says a workout was finished today, after a reload too (B21, CX14c)', async () => {
+    // A logger finished a workout of their own today, then reloaded on Training: no word from the player.
+    const read = {
+      ...restDay(),
+      week: { trainedToday: 1, trainedBeforeToday: false, weekDoneOn: null },
+    };
+    const own = setup(
+      () => of(read),
+      () =>
+        of({ ...upcomingView(), todayCoverage: { activeBlock: null, nextBlockStartDate: null } }),
+    );
+    own.store.visit(false);
+    await settle();
+    expect(own.store.day()).toMatchObject({ kind: 'nothing-assigned', markedDone: true });
+    TestBed.resetTestingModule();
+
+    // A coach's client's day read carries no `week`: after a reload the plate stays quiet until Today is opened.
+    const client = setup(() => of(restDay()));
+    client.store.visit(false);
+    await settle();
+    expect(client.store.day()).toMatchObject({
+      kind: 'rest-day',
+      markedDone: false,
+      nextOn: null,
+      weekDoneToday: false,
+      trainedBefore: false,
+    });
   });
 
   it('keeps what Today hands over, in the frame its card is drawn, and reads nothing on Today', async () => {

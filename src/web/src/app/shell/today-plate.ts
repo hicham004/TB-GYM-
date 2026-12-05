@@ -6,9 +6,10 @@ import {
   inject,
   input,
   linkedSignal,
+  LOCALE_ID,
   signal,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, formatDate } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import type { KeptDay, PlateRest } from '../core/client-day/client-day.store';
 import { rowSwitchedOff } from '../core/motion/motion-switch';
@@ -16,9 +17,12 @@ import { rowSwitchedOff } from '../core/motion/motion-switch';
 /**
  * The plate's looks (UI plan R7.2b, §5 M0 "Its looks"): START, TODAY and CONTINUE on the accent disc,
  * the finished tick on the night disc, the quiet dashed plate, and the bare plate while the day is not
- * known. Since R7.3 also the rest's time left, on the accent disc, while a rest runs off the player.
+ * known. Since R7.3 also the rest's time left, on the accent disc, while a rest runs off the player. Since the
+ * trainee fix plan's CX14c, for a trainee of TB Gym's own space, the next session's weekday on the quiet plate's
+ * solid rim (`next`) and the finished plate's ring drawn full on the day their week is done (`week`).
  */
-export type PlateLook = 'start' | 'today' | 'continue' | 'done' | 'quiet' | 'bare' | 'resting';
+export type PlateLook =
+  'start' | 'today' | 'continue' | 'done' | 'week' | 'quiet' | 'next' | 'bare' | 'resting';
 
 /** The rest's seconds left of its whole length, as the dock counts them on its own tick (R7.3). */
 export interface PlateRestLeft {
@@ -26,8 +30,11 @@ export interface PlateRestLeft {
   readonly total: number;
 }
 
+/** A day of the week on the rim (CX14c), Sunday first as `getUTCDay` counts. */
+export type DayRimWord = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
+
 /** The rim's word, by key; the words themselves are `RIM_WORDS`. */
-export type RimWord = 'start' | 'today' | 'continue';
+export type RimWord = 'start' | 'today' | 'continue' | DayRimWord;
 
 /** What the plate draws, its name for a screen reader and where it leads: all three change together. */
 export interface PlateView {
@@ -48,24 +55,40 @@ export interface PlateView {
   readonly exercise: string | null;
   /** `aria-current="page"`: the plate leads to Today and Today is the page. */
   readonly current: boolean;
+  /** The next session's day on the `next` look (its weekday on the rim and the flat label); null otherwise. */
+  readonly day: string | null;
 }
 
-/** The rim's three words, each a translation unit with its limit in the note. */
+/**
+ * The rim's ten words, each a translation unit with its limit in the note: the three looks' and, since CX14c, the
+ * seven days the next session's look names (they stay Latin in an Arabic build, the coachless plan's default 15).
+ */
 export const RIM_WORDS: Readonly<Record<RimWord, string>> = {
   start: $localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Start`,
   today: $localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Today`,
   continue: $localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Continue`,
+  mon: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Mon`,
+  tue: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Tue`,
+  wed: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Wed`,
+  thu: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Thu`,
+  fri: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Fri`,
+  sat: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Sat`,
+  sun: $localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Sun`,
 };
+
+/** The days by `getUTCDay`'s count, Sunday first. */
+const DAY_WORDS: readonly DayRimWord[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 /**
  * The plate drawn flat: its label, like any place's (hidden from screen readers; the link is named).
  * While a rest runs the label is its time left instead (R7.3).
  */
-const FLAT_LABELS: Readonly<Record<Exclude<PlateLook, 'resting'>, string>> = {
+const FLAT_LABELS: Readonly<Record<Exclude<PlateLook, 'resting' | 'next'>, string>> = {
   start: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Start`,
   today: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Today`,
   continue: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Continue`,
   done: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Done`,
+  week: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Done`,
   quiet: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Today`,
   bare: $localize`:The client dock's Today plate drawn flat, as a place's label; about 8 characters:Today`,
 };
@@ -122,15 +145,15 @@ export function rimLength(word: string): number | null {
   return Math.round(length * 10) / 10;
 }
 
-/** A word fits the rim when it runs 88.6 units or less (START 47.6, TODAY 49.5, CONTINUE 77.4). */
+/** A word fits the rim when it runs 88.6 units or less (START 47.6, TODAY 49.5, CONTINUE 77.4, MON 32.6). */
 export function rimFits(word: string): boolean {
   const length = rimLength(word);
   return length !== null && length <= RIM_ROOM;
 }
 
 /**
- * Round only when every one of the build's words fits: one that does not draws the plate flat for
- * every look, so the dock's height never changes with the day.
+ * Round only when every one of the build's words fits (its ten since CX14c): one that does not draws the plate
+ * flat for every look, so the dock's height never changes with the day.
  */
 export function plateForm(words: readonly string[]): 'round' | 'flat' {
   return words.every(rimFits) ? 'round' : 'flat';
@@ -147,6 +170,48 @@ const MARKED_DONE_KINDS: readonly string[] = [
 ];
 
 /**
+ * The kinds whose plate would be quiet on a trainee's day with nothing due (CX14c): the starter's rest day, a program's
+ * rest day (the day's store keeps no next day while a session of this week is still here) and between programs.
+ */
+const NEXT_KINDS: readonly string[] = ['starter-rest', 'rest-day', 'between-programs'];
+
+/** The day letters name a session one to six days ahead (the lead's call L90), so "THU" never points at the wrong week. */
+const NEXT_WITHIN_DAYS = 6;
+
+/** A house day (`YYYY-MM-DD`) at UTC noon, so its weekday is the date's own whatever the device's zone; null when not one. */
+function noonOf(date: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const noon = Date.parse(`${date}T12:00:00Z`);
+  return Number.isNaN(noon) ? null : noon;
+}
+
+/** The rim's word for a house day's weekday, worked out from the date itself, never the device's today. */
+export function dayRimWordOf(date: string): DayRimWord | null {
+  const noon = noonOf(date);
+  return noon === null ? null : DAY_WORDS[new Date(noon).getUTCDay()];
+}
+
+/** A house day's weekday in the app's locale: "Thursday", or with `short` "Thu". */
+export function plateDayName(date: string, locale: string, short = false): string {
+  return formatDate(`${date}T12:00:00Z`, short ? 'EEE' : 'EEEE', locale, '+0000');
+}
+
+/**
+ * The next session's day the plate names on a day whose plate would be quiet (CX14c): one to six days after the day's
+ * `localDate`; null otherwise, and for anyone whose store keeps no next day (a coach's client, a logger).
+ */
+function nextDayOf(day: KeptDay): { date: string; word: DayRimWord } | null {
+  if (day.nextOn === null || !NEXT_KINDS.includes(day.kind)) return null;
+  const from = noonOf(day.localDate);
+  const to = noonOf(day.nextOn);
+  if (from === null || to === null) return null;
+  const ahead = Math.round((to - from) / 86_400_000);
+  if (ahead < 1 || ahead > NEXT_WITHIN_DAYS) return null;
+  const word = dayRimWordOf(day.nextOn);
+  return word === null ? null : { date: day.nextOn, word };
+}
+
+/**
  * The name a workout of one's own reads under until it is named (the server's rule, `OwnWorkouts.Name`); the plate
  * keeps its own check, since `shell/` imports nothing under `features/`.
  */
@@ -157,12 +222,13 @@ const OWN_WORKOUT_NAME = 'Workout';
  * while it is not known (the bare plate). On Today START and CONTINUE open the workout's address; every
  * other look, and every look on another page, leads to Today. A rest still counting (`rest`, R7.3) comes
  * first, on every page: its look opens the player on the exercise it was left on, and its name holds no
- * seconds, so it never changes while the rest counts.
+ * seconds, so it never changes while the rest counts. `locale` writes the next session's weekday in its name (CX14c).
  */
 export function plateOf(
   day: KeptDay | null,
   todayIsThePage: boolean,
   rest: PlateRest | null = null,
+  locale = 'en-US',
 ): PlateView {
   if (rest !== null) {
     return {
@@ -174,6 +240,7 @@ export function plateOf(
       sessionId: rest.sessionId,
       exercise: rest.exercise,
       current: false,
+      day: null,
     };
   }
   const toToday = (look: PlateLook, word: RimWord | null, name: string, arc: PlateView['arc']) => ({
@@ -185,7 +252,18 @@ export function plateOf(
     sessionId: null,
     exercise: null,
     current: todayIsThePage,
+    day: null,
   });
+  // The finished plate, the week's on the day a trainee's week is done (CX14c).
+  const finished = (kept: KeptDay): PlateView =>
+    kept.weekDoneToday
+      ? toToday(
+          'week',
+          null,
+          $localize`:The client dock's plate on the day the week's training is done:Today: week done`,
+          null,
+        )
+      : toToday('done', null, doneName(), null);
   const today = $localize`:The client dock's Today plate, named for where it leads:Today`;
   if (day === null) return toToday('bare', null, today, null);
   const name = day.name ?? '';
@@ -201,6 +279,7 @@ export function plateOf(
             sessionId: day.sessionId,
             exercise: null,
             current: false,
+            day: null,
           }
         : toToday(
             'today',
@@ -221,6 +300,7 @@ export function plateOf(
             sessionId: null,
             exercise: null,
             current: false,
+            day: null,
           }
         : toToday(
             'today',
@@ -253,14 +333,26 @@ export function plateOf(
         sessionId: day.sessionId,
         exercise: null,
         current: false,
+        day: null,
       };
     }
     case 'completed':
     case 'starter-done':
-      return toToday('done', null, doneName(), null);
+      return finished(day);
     default: {
-      if (day.markedDone && MARKED_DONE_KINDS.includes(day.kind)) {
-        return toToday('done', null, doneName(), null);
+      if (day.markedDone && MARKED_DONE_KINDS.includes(day.kind)) return finished(day);
+      // A trainee's day with nothing due (CX14c): the next session's weekday, on every page.
+      const next = nextDayOf(day);
+      if (next !== null) {
+        return {
+          ...toToday(
+            'next',
+            next.word,
+            $localize`:The client dock's plate on a day with nothing due, naming the weekday of the next session:${plateDayName(next.date, locale)}:day:: your next session`,
+            null,
+          ),
+          day: next.date,
+        };
       }
       // Anything else, a kind a later row adds included: the quiet plate, its word only off Today.
       return toToday('quiet', todayIsThePage ? null : 'today', today, null);
@@ -312,14 +404,17 @@ export const PLATE_MOVES = 'R7.2';
 
 /**
  * How the plate's look arrives in the frame it is first known again after the workout player closes
- * (UI plan R7.2c, §5 M0 "Motion"): the tick drawn with one turn, or the arc grown from the count the
- * plate last drew. The dock decides it; any other arrival is drawn still.
+ * (UI plan R7.2c, §5 M0 "Motion"): the tick drawn with one turn, the week's full ring closed from the top as
+ * the tick draws (CX14c), or the arc grown from the count the plate last drew. The dock decides it; any
+ * other arrival is drawn still.
  */
 export type PlateArrival =
-  { readonly move: 'finish' } | { readonly move: 'sweep'; readonly from: number };
+  | { readonly move: 'finish' }
+  | { readonly move: 'close' }
+  | { readonly move: 'sweep'; readonly from: number };
 
-/** How a picture is drawn as it comes: still, faded in over the last one, finished, or swept. */
-export type PlateMove = 'still' | 'fade' | 'finish' | 'sweep';
+/** How a picture is drawn as it comes: still, faded in over the last one, finished, closed, or swept. */
+export type PlateMove = 'still' | 'fade' | 'finish' | 'close' | 'sweep';
 
 /** One picture of the plate: drawn afresh, and moved once, each time what it shows changes. */
 interface PlatePicture {
@@ -389,6 +484,7 @@ export class TodayPlate {
   });
   /** The moves' class, left off when `tb-motion-off` names R7.2; the stylesheet asks the rest. */
   protected readonly moves = !rowSwitchedOff(inject(DOCUMENT).defaultView, PLATE_MOVES);
+  private readonly locale = inject(LOCALE_ID);
 
   private readonly held = signal<PlateView | null>(null);
   private pressed = false;
@@ -441,9 +537,15 @@ export class TodayPlate {
     return { head: word.slice(0, -1), last: word.slice(-1) };
   });
 
-  /** The flat plate's label: the look's word, or the time left while a rest counts (R7.3). */
-  protected flatLabel(look: PlateLook): string {
-    return look === 'resting' ? this.restTime() : FLAT_LABELS[look];
+  /**
+   * The flat plate's label: the look's word, the time left while a rest counts (R7.3), or the next session's
+   * weekday, short, in the app's locale (CX14c).
+   */
+  protected flatLabel(view: PlateView): string {
+    if (view.look === 'resting') return this.restTime();
+    if (view.look === 'next')
+      return view.day === null ? '' : plateDayName(view.day, this.locale, true);
+    return FLAT_LABELS[view.look];
   }
 
   /** The picture's move while it plays; still once it has ended. */
@@ -451,13 +553,14 @@ export class TodayPlate {
     return this.rested() === picture.serial ? 'still' : picture.move;
   }
 
-  /** A move has ended: the group's turn or fade, the arc's sweep or the flat place's fade. */
+  /** A move has ended: the group's turn or fade, the arc's sweep, the week's ring closing or the flat place's fade. */
   protected ended(event: AnimationEvent, serial: number): void {
     const target = event.target;
     if (
       target instanceof Element &&
       (target.classList.contains('turn') ||
         target.classList.contains('p-arc') ||
+        target.classList.contains('p-week') ||
         target.classList.contains('flat'))
     ) {
       this.rested.set(serial);

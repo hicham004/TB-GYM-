@@ -123,6 +123,9 @@ export function keptDay(overrides: Partial<KeptDay> = {}): KeptDay {
     setsLogged: 0,
     sets: 14,
     markedDone: false,
+    nextOn: null,
+    weekDoneToday: false,
+    trainedBefore: false,
     ...overrides,
   };
 }

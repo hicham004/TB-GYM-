@@ -5,12 +5,20 @@ import { ApiClient } from '../api/api-client';
 import { TenantAsyncScope } from '../tenancy/tenant-async-scope';
 import { TenantContext } from '../tenancy/tenant-context';
 import { TenantStore } from '../tenancy/tenant.store';
-import { mapUpcomingTraining, trainingCard, type TrainingCard } from './client-day.models';
+import {
+  type DayFacts,
+  dayFactsOf,
+  mapUpcomingTraining,
+  NO_DAY_FACTS,
+  trainingCard,
+  type TrainingCard,
+} from './client-day.models';
 
 /**
  * What the client's day shows (UI plan R7.2a, §5 M0 "The day's store"): the kind of Today's card on
  * the workspace's date, the workout's address and name, the sets logged of its sets, and whether today
- * is marked done (by the week's read on Today, or by a workout of one's own the player saw finished).
+ * is marked done (by the week's read on Today, by a workout of one's own the player saw finished, or, for a
+ * trainee of TB Gym's own space, by the day read's `week`); since CX14c also the day's facts the plate reads.
  */
 export interface KeptDay {
   readonly localDate: string;
@@ -24,6 +32,15 @@ export interface KeptDay {
   readonly setsLogged: number;
   readonly sets: number;
   readonly markedDone: boolean;
+  /**
+   * The next session's day the plate may name (the trainee fix plan's CX14c): upcoming's, kept only while the day read
+   * carries `week` (a trainee of TB Gym's own space), and none on a rest day with a session of this week still here.
+   */
+  readonly nextOn: string | null;
+  /** The week's standing was reached today: the finished plate becomes the week's (CX14c). */
+  readonly weekDoneToday: boolean;
+  /** A workout was finished on an earlier day of this house week (for CX18's dinner face). */
+  readonly trainedBefore: boolean;
 }
 
 /** `failed`: the day could not be read and nothing is kept; the plate is then bare (§5 M0, "Its looks"). */
@@ -76,9 +93,25 @@ export const DAY_REREAD_AFTER_MS = 60_000;
 /** And on the fifteenth minute in view. */
 export const DAY_REREAD_EVERY_MS = 15 * 60_000;
 
-/** The day a card draws, as the store keeps it. */
-export function keptDayOf(card: TrainingCard, localDate: string, markedDone: boolean): KeptDay {
-  const base = { localDate, kind: card.kind, markedDone };
+/**
+ * The day a card draws, as the store keeps it, with the day's facts (CX14c): a workout finished today, as the day read
+ * says it, marks the day as the week or the player does (B21).
+ */
+export function keptDayOf(
+  card: TrainingCard,
+  localDate: string,
+  markedDone: boolean,
+  facts: DayFacts = NO_DAY_FACTS,
+): KeptDay {
+  const base = {
+    localDate,
+    kind: card.kind,
+    markedDone: markedDone || facts.trainedToday,
+    // A session still here is the day's to do, so its plate never points to a later day.
+    nextOn: card.kind === 'rest-day' && card.stillHere !== null ? null : facts.nextOn,
+    weekDoneToday: facts.weekDoneToday,
+    trainedBefore: facts.trainedBefore,
+  };
   switch (card.kind) {
     case 'scheduled':
     case 'in-progress':
@@ -153,7 +186,10 @@ export class ClientDayStore {
   private onToday = false;
   /** The dock has asked for the day: until then the store makes no request of its own (R7.2a). */
   private asked = false;
-  /** The date a workout of one's own was seen finished: the two reads never say it. */
+  /**
+   * The date a workout of one's own was seen finished: a coach's client's two reads never say it (a trainee's
+   * day read does, CX14c).
+   */
   private ownFinishedOn: string | null = null;
   /** The player's word that the workout it showed finished, with the day's date; taken once (R7.2c). */
   private finishedOn: string | null = null;
@@ -211,17 +247,24 @@ export class ClientDayStore {
   }
 
   /**
-   * Today hands over what its card draws, in the frame it is drawn: from then on the plate and the card
-   * cannot differ. A read of the store's own still out is dropped.
+   * Today hands over what its card draws, in the frame it is drawn, with the day's facts its reads hold
+   * (CX14c): from then on the plate and the card cannot differ. A read of the store's own still out is dropped.
    */
-  fromToday(card: TrainingCard, localDate: string, weekMarksDone: boolean): void {
+  fromToday(
+    card: TrainingCard,
+    localDate: string,
+    weekMarksDone: boolean,
+    facts: DayFacts = NO_DAY_FACTS,
+  ): void {
     untracked(() => {
       this.follow();
       if (this.key === null) return;
       ++this.request;
       if (this.ownFinishedOn !== null && this.ownFinishedOn !== localDate)
         this.ownFinishedOn = null;
-      this.keep(keptDayOf(card, localDate, weekMarksDone || this.ownFinishedOn === localDate));
+      this.keep(
+        keptDayOf(card, localDate, weekMarksDone || this.ownFinishedOn === localDate, facts),
+      );
     });
   }
 
@@ -241,8 +284,8 @@ export class ClientDayStore {
    * The workout player tells what it knows as it happens. Started and sets logged change what is kept
    * at once, when it is the same workout. Finished and discarded cannot say what the day shows next, so
    * they clear what is kept and the day is read again; a workout of one's own finished is kept as the
-   * mark of the player's date, since the two reads never say it. A read of the store's own still out may
-   * have been answered before the word, so any word drops it.
+   * mark of the player's date, since a coach's client's two reads never say it. A read of the store's own
+   * still out may have been answered before the word, so any word drops it.
    */
   fromPlayer(word: PlayerWord): void {
     untracked(() => {
@@ -354,9 +397,18 @@ export class ClientDayStore {
       if (this.ownFinishedOn !== null && this.ownFinishedOn !== localDate)
         this.ownFinishedOn = null;
       // Off Today the quiet plate stands for both a hidden card and nothing assigned.
-      const card = trainingCard(day, mapUpcomingTraining(upcoming), false);
+      const mapped = mapUpcomingTraining(upcoming);
+      const card = trainingCard(day, mapped, false);
       const sameDayMark = kept !== null && kept.localDate === localDate && kept.markedDone;
-      this.keep(keptDayOf(card, localDate, sameDayMark || this.ownFinishedOn === localDate));
+      // A trainee's day read says a workout was finished today, so a reload here keeps the tick (B21, CX14c).
+      this.keep(
+        keptDayOf(
+          card,
+          localDate,
+          sameDayMark || this.ownFinishedOn === localDate,
+          dayFactsOf(day, mapped),
+        ),
+      );
     } catch {
       if (this.request !== request) return;
       // A failed quiet read keeps what is shown.

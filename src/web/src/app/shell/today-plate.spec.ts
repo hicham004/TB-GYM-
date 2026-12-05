@@ -1,14 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
-import { trainingCard } from '../core/client-day/client-day.models';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dayFactsOf, trainingCard } from '../core/client-day/client-day.models';
 import { keptDayOf, type KeptDay, type PlateRest } from '../core/client-day/client-day.store';
 import { day, upcoming } from '../../testing/today-fixtures';
 import { keptDay } from '../../testing/client-dock-fakes';
 import { settle } from '../../testing/dom';
 import {
   ARC_LENGTH,
+  dayRimWordOf,
   type PlateArrival,
+  plateDayName,
   plateForm,
   PLATE_MOVES,
   plateMoveOf,
@@ -202,6 +204,54 @@ const ROWS: readonly Row[] = [
     elsewhere: { look: 'quiet', word: 'today', name: 'Today', ...TO_TODAY, current: false },
   })),
   {
+    // The trainee fix plan's CX14c (the owner's Q4 (a)): a trainee's day with nothing due names the next session's day.
+    day: 'a trainee’s day with nothing due and the next session three days on',
+    kept: keptDay({
+      kind: 'starter-rest',
+      sessionId: 'starter-b',
+      name: 'Day B',
+      nextOn: '2026-09-23',
+    }),
+    today: {
+      look: 'next',
+      word: 'wed',
+      arc: null,
+      name: 'Wednesday: your next session',
+      ...TO_TODAY,
+      current: true,
+      day: '2026-09-23',
+    },
+    elsewhere: {
+      look: 'next',
+      word: 'wed',
+      arc: null,
+      name: 'Wednesday: your next session',
+      ...TO_TODAY,
+      current: false,
+      day: '2026-09-23',
+    },
+  },
+  {
+    // CX14c: on the day the week is done, the finished plate is the week's.
+    day: 'the day a trainee’s week is done',
+    kept: keptDay({
+      kind: 'starter-done',
+      sessionId: 'starter-b',
+      name: 'Day B',
+      sets: 0,
+      weekDoneToday: true,
+    }),
+    today: {
+      look: 'week',
+      word: null,
+      arc: null,
+      name: 'Today: week done',
+      ...TO_TODAY,
+      current: true,
+    },
+    elsewhere: { look: 'week', word: null, name: 'Today: week done', ...TO_TODAY, current: false },
+  },
+  {
     day: 'Training closed, with today marked done all the same',
     kept: keptDay({ kind: 'access-closed', sessionId: null, name: null, markedDone: true }),
     today: { look: 'quiet' },
@@ -235,6 +285,180 @@ describe('plateOf: the plate’s look, word, name, address and current page (UI 
   });
 });
 
+/** A house day `days` after another, counted at UTC noon. */
+const after = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The trainee fix plan's CX14c (the owner's Q4 (a)): the next session's day, and the week done. */
+describe('the plate’s day letters and the week’s ring (CX14c)', () => {
+  const NEXT_KINDS = ['starter-rest', 'rest-day', 'between-programs'] as const;
+
+  it('names the next session’s weekday on each quiet kind of a trainee’s day, one to six days ahead, and never at seven', () => {
+    // Sun 20 Sep 2026: Mon 21 is one day ahead, Sat 26 six.
+    const words = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    for (const kind of NEXT_KINDS) {
+      for (let ahead = 1; ahead <= 6; ahead++) {
+        const kept = keptDay({
+          kind,
+          sessionId: null,
+          name: null,
+          nextOn: after('2026-09-20', ahead),
+        });
+        for (const onToday of [true, false]) {
+          expect(plateOf(kept, onToday), `${kind} +${ahead}`).toMatchObject({
+            look: 'next',
+            word: words[ahead - 1],
+            name: `${names[ahead - 1]}: your next session`,
+            link: '/',
+            current: onToday,
+          });
+        }
+      }
+      for (const ahead of [7, 8, 0, -1]) {
+        const kept = keptDay({
+          kind,
+          sessionId: null,
+          name: null,
+          nextOn: after('2026-09-20', ahead),
+        });
+        expect(plateOf(kept, true).look, `${kind} +${ahead}`).toBe('quiet');
+        expect(plateOf(kept, false)).toMatchObject({ look: 'quiet', word: 'today', day: null });
+      }
+    }
+  });
+
+  it('keeps the quiet plate without the day read’s week, for a program’s session still here, a logger and every other kind', () => {
+    // A coach's client: their day read carries no `week`, so nothing is kept to name, whatever comes next.
+    const later = upcoming({
+      nextSession: { sessionId: 'lower-b', date: '2026-09-22', name: 'Lower B' },
+    });
+    const client = keptDayOf(
+      trainingCard(day(), later, false),
+      '2026-09-20',
+      false,
+      dayFactsOf(day(), later),
+    );
+    expect(plateOf(client, false)).toMatchObject({ look: 'quiet', word: 'today' });
+    // A trainee's rest day with a session of this week still here: that session is the day's, not the next one.
+    const trainee = {
+      ...day(),
+      week: { trainedToday: 0, trainedBeforeToday: false, weekDoneOn: null },
+    };
+    const stillHere = upcoming({
+      nextSession: { sessionId: 'lower-b', date: '2026-09-22', name: 'Lower B' },
+      stillHere: { sessionId: 'upper-b', date: '2026-09-17', name: 'Upper B' },
+    });
+    const kept = keptDayOf(
+      trainingCard(trainee, stillHere, false),
+      '2026-09-20',
+      false,
+      dayFactsOf(trainee, stillHere),
+    );
+    expect(kept.kind).toBe('rest-day');
+    expect(plateOf(kept, true).look).toBe('quiet');
+    // The same trainee once nothing is still here: the next session's letters.
+    expect(
+      plateOf(
+        keptDayOf(
+          trainingCard(trainee, later, false),
+          '2026-09-20',
+          false,
+          dayFactsOf(trainee, later),
+        ),
+        true,
+      ),
+    ).toMatchObject({ look: 'next', word: 'tue', day: '2026-09-22' });
+    // A logger's start card (nothing planned) and the other quiet kinds never name a day.
+    for (const kind of [
+      'nothing-assigned',
+      'week-not-shared',
+      'hidden',
+      'access-closed',
+    ] as const) {
+      const other = keptDay({ kind, sessionId: null, name: null, nextOn: '2026-09-22' });
+      expect(plateOf(other, true).look, kind).toBe('quiet');
+    }
+    // A day marked done stays the finished plate.
+    expect(
+      plateOf(keptDay({ kind: 'starter-rest', markedDone: true, nextOn: '2026-09-22' }), true).look,
+    ).toBe('done');
+  });
+
+  it('draws the finished plate as the week’s only on the day the week is done, on Today and off it', () => {
+    const finished = [
+      keptDay({ kind: 'completed', weekDoneToday: true }),
+      keptDay({ kind: 'starter-done', weekDoneToday: true }),
+      // A logger whose workout of their own reached their days a week.
+      keptDay({ kind: 'nothing-assigned', markedDone: true, weekDoneToday: true }),
+      keptDay({ kind: 'rest-day', markedDone: true, weekDoneToday: true }),
+    ];
+    for (const kept of finished) {
+      for (const onToday of [true, false]) {
+        expect(plateOf(kept, onToday), kept.kind).toMatchObject({
+          look: 'week',
+          word: null,
+          name: 'Today: week done',
+          link: '/',
+          current: onToday,
+        });
+      }
+      // The next day the plate is the day's again.
+      expect(plateOf({ ...kept, weekDoneToday: false }, true).look).toBe('done');
+    }
+    // Only the finished plate: a session due or a workout begun keeps its look, and a rest still comes first.
+    expect(plateOf(keptDay({ weekDoneToday: true }), true).look).toBe('start');
+    expect(plateOf(keptDay({ kind: 'in-progress', weekDoneToday: true }), false).look).toBe(
+      'today',
+    );
+    expect(
+      plateOf(keptDay({ kind: 'completed', weekDoneToday: true }), false, {
+        endsAt: 0,
+        total: 90,
+        sessionId: 'own-1',
+        name: 'Workout',
+        exercise: null,
+        own: true,
+      }).look,
+    ).toBe('resting');
+  });
+
+  it('works the weekday out from the date itself, never the device’s clock, at a time zone’s edge', () => {
+    // A device far west (UTC−11) and far east (UTC+14) of the date's own day: local midnight is the day before or
+    // after there, so a weekday read from a local date would be a day off. Thu 10 Dec 2026, at UTC noon, is a Thursday
+    // in both.
+    for (const offsetMinutes of [660, -840]) {
+      const shift = -offsetMinutes * 60_000;
+      const zone = vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(offsetMinutes);
+      const weekday = vi.spyOn(Date.prototype, 'getDay').mockImplementation(function (this: Date) {
+        return new Date(this.getTime() + shift).getUTCDay();
+      });
+      try {
+        expect(dayRimWordOf('2026-12-10'), String(offsetMinutes)).toBe('thu');
+        expect(plateDayName('2026-12-10', 'en-US')).toBe('Thursday');
+        expect(plateDayName('2026-12-10', 'en-US', true)).toBe('Thu');
+        expect(
+          plateOf(
+            keptDay({ kind: 'starter-rest', localDate: '2026-12-08', nextOn: '2026-12-10' }),
+            true,
+          ),
+        ).toMatchObject({ look: 'next', word: 'thu', name: 'Thursday: your next session' });
+      } finally {
+        zone.mockRestore();
+        weekday.mockRestore();
+      }
+    }
+    // Across a year's end and Beirut's March clock change (Sun 29 Mar 2026 begins at 01:00).
+    expect(
+      plateOf(keptDay({ kind: 'rest-day', localDate: '2026-12-31', nextOn: '2027-01-01' }), true),
+    ).toMatchObject({ look: 'next', word: 'fri' });
+    expect(
+      plateOf(keptDay({ kind: 'rest-day', localDate: '2026-03-28', nextOn: '2026-03-29' }), true),
+    ).toMatchObject({ look: 'next', word: 'sun' });
+    expect(dayRimWordOf('not a day')).toBeNull();
+  });
+});
+
 describe('the rim’s word (§5 M0, "The plate")', () => {
   it('measures START, TODAY and CONTINUE by the face’s advances, and all three fit', () => {
     expect(rimLength('Start')).toBe(47.6);
@@ -250,6 +474,17 @@ describe('the rim’s word (§5 M0, "The plate")', () => {
     expect(rimFits('Go on')).toBe(false);
     expect(rimFits('ابدأ')).toBe(false);
     expect(rimFits('')).toBe(false);
+  });
+
+  it('measures the seven day words, MON the longest, and all ten of the build’s words fit (CX14c)', () => {
+    const words = Object.values(RIM_WORDS);
+    expect(words).toHaveLength(10);
+    expect(words.slice(3)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(rimLength('Mon')).toBe(32.6);
+    expect(Math.max(...words.slice(3).map((word) => rimLength(word)!))).toBe(32.6);
+    expect(plateForm(words)).toBe('round');
+    // One day word in Arabic draws every look flat, as any word that does not fit does.
+    expect(plateForm(words.map((word) => (word === 'Thu' ? 'الخميس' : word)))).toBe('flat');
   });
 
   it('is round with the build’s words, and flat for every look when one of them does not fit', () => {
@@ -364,6 +599,52 @@ describe('TodayPlate', () => {
     expect(bare.host.querySelector('.flat .label')?.textContent?.trim()).toBe('Today');
   });
 
+  it('draws the next session’s day on the quiet plate’s disc with a solid rim, its weekday in full white (CX14c)', async () => {
+    const kept = keptDay({
+      kind: 'starter-rest',
+      sessionId: null,
+      name: null,
+      nextOn: '2026-09-24',
+    });
+    const { host, link } = await render(plateOf(kept, true));
+    expect(link().classList).not.toContain('accent');
+    expect(link().getAttribute('aria-label')).toBe('Thursday: your next session');
+    expect(link().getAttribute('aria-current')).toBe('page');
+    expect(link().getAttribute('href')).toBe('/');
+    const rim = host.querySelector('circle.p-next')!;
+    expect(rim.getAttribute('r')).toBe('42');
+    expect(host.querySelector('circle.p-quiet')).toBeNull();
+    expect(host.querySelector('circle.p-ring')?.getAttribute('r')).toBe('9');
+    const word = host.querySelector('text.p-word')!;
+    expect(word.classList).toContain('p-day');
+    expect(word.classList).not.toContain('p-mute');
+    expect(word.querySelector('textPath')?.textContent).toBe('Thu');
+    expect(word.querySelector('tspan')?.textContent).toBe('u');
+    // Flat: the quiet drawing with a solid ring, labelled with the day's short name.
+    const flatRing = host.querySelector('.flat .drawing circle')!;
+    expect(flatRing.getAttribute('stroke-dasharray')).toBeNull();
+    expect(host.querySelector('.flat .label')?.textContent?.trim()).toBe('Thu');
+    expect(host.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+
+  it('draws the week done as the night disc and the tick inside a full accent ring to the plate’s edge (CX14c)', async () => {
+    const { host, link } = await render(
+      plateOf(keptDay({ kind: 'completed', weekDoneToday: true }), false),
+    );
+    expect(link().classList).not.toContain('accent');
+    expect(link().getAttribute('aria-label')).toBe('Today: week done');
+    expect(host.querySelector('circle.p-night')?.getAttribute('r')).toBe('44');
+    const ring = host.querySelector('circle.p-week')!;
+    expect(ring.getAttribute('r')).toBe('39');
+    expect(ring.getAttribute('transform')).toBe('rotate(-90 44 44)');
+    expect(host.querySelector('circle.p-done')).toBeNull();
+    expect(host.querySelector('path.p-tick')?.getAttribute('d')).toBe('M29 45.5l10.5 10.5L60 34');
+    expect(host.querySelector('text')).toBeNull();
+    // Flat: the done drawing with its ring 3.2 wide, labelled Done.
+    expect(host.querySelector('.flat .drawing circle')?.getAttribute('stroke-width')).toBe('3.2');
+    expect(host.querySelector('.flat .label')?.textContent?.trim()).toBe('Done');
+  });
+
   it('is drawn flat for every look where the build’s words do not fit the rim', async () => {
     const { host } = await render(plateOf(keptDay(), true), true);
     expect(host.classList).toContain('flat-only');
@@ -439,6 +720,7 @@ describe('TodayPlate, its moves', () => {
     expect(plateMoveOf(null, null)).toBe('still');
     expect(plateMoveOf('bare', null)).toBe('still');
     expect(plateMoveOf('bare', { move: 'finish' })).toBe('finish');
+    expect(plateMoveOf('bare', { move: 'close' })).toBe('close');
     expect(plateMoveOf(null, { move: 'sweep', from: 2 })).toBe('sweep');
     expect(plateMoveOf('start', null)).toBe('fade');
     // An arrival is only ever over the bare plate: over another look it is a change.
@@ -492,6 +774,29 @@ describe('TodayPlate, its moves', () => {
     );
   });
 
+  it('closes the week’s ring from the top as the tick draws, with no turn, when the dock names it (CX14c)', async () => {
+    const { fixture, group, flat, move, set } = await render(plateOf(null, true));
+    await set(plateOf(keptDay({ kind: 'starter-done', weekDoneToday: true }), true), {
+      move: 'close',
+    });
+    expect(move()).toBe('close');
+    expect(group().classList).not.toContain('m-finish');
+    expect(group().querySelector('.p-week')).not.toBeNull();
+    expect(move(flat())).toBe('still');
+
+    // The tick's end (320 ms) does not rest it; the ring's (600 ms) does.
+    group()
+      .querySelector('.p-tick')!
+      .dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(fixture);
+    expect(move()).toBe('close');
+    group()
+      .querySelector('.p-week')!
+      .dispatchEvent(new Event('animationend', { bubbles: true }));
+    await settle(fixture);
+    expect(move()).toBe('still');
+  });
+
   it('rests a picture once its move has ended, so showing it again replays nothing; the tick’s own end does not count', async () => {
     const { fixture, group, move, set } = await render(plateOf(null, true));
     await set(plateOf(keptDay({ kind: 'completed' }), true), { move: 'finish' });
@@ -534,6 +839,7 @@ describe('the plate during a rest', () => {
           sessionId: 'session-b',
           exercise: 'exercise-performance-2',
           current: false,
+          day: null,
         });
       }
     }

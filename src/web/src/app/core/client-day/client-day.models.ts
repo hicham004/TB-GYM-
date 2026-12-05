@@ -411,3 +411,42 @@ export const STARTER_KINDS: readonly TrainingCard['kind'][] = [
   'starter-done',
   'starter-rest',
 ];
+
+/**
+ * What the day's two reads say beyond the card, for the dock's plate (the trainee fix plan's CX14c, on CX14a's `week`):
+ * all from the day read's `week`, which the server sends for a trainee of TB Gym's own space alone, so a coach's client
+ * gets none of it.
+ */
+export interface DayFacts {
+  /** Upcoming's next session's day, kept only while the day read carries `week`. */
+  readonly nextOn: string | null;
+  /** The week's standing was reached today (`week.weekDoneOn` is the day's `localDate`). */
+  readonly weekDoneToday: boolean;
+  /** A workout was finished on an earlier day of this house week (CX18's dinner face reads it). */
+  readonly trainedBefore: boolean;
+  /** A workout was finished today, a program's or one's own: the day's mark, from a read alone (B21). */
+  readonly trainedToday: boolean;
+}
+
+/** No facts: a coach's client, and a day kept before CX14c's reads. */
+export const NO_DAY_FACTS: DayFacts = {
+  nextOn: null,
+  weekDoneToday: false,
+  trainedBefore: false,
+  trainedToday: false,
+};
+
+/** The plate's facts from the day read and upcoming (CX14c); upcoming may be missing when its read failed. */
+export function dayFactsOf(
+  day: ClientTrainingDayResult,
+  upcoming: UpcomingTraining | null,
+): DayFacts {
+  const week = day.week;
+  if (!week) return NO_DAY_FACTS;
+  return {
+    nextOn: upcoming?.nextSession?.date ?? null,
+    weekDoneToday: week.weekDoneOn != null && week.weekDoneOn === day.localDate,
+    trainedBefore: week.trainedBeforeToday,
+    trainedToday: Number(week.trainedToday) > 0,
+  };
+}

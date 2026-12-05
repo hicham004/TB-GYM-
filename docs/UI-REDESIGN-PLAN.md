@@ -194,7 +194,11 @@ lists, the same way.
   Today opens the session's page (`/training/house-sessions/{id}`) and never starts it ("Start Day A" inside
   it does, after CX15's check); away from Today the plate reads TODAY in lime. A program's session still
   here leaves the rest day's look, since the player holds no missed session until Training's "Do it now"
-  starts it. The quiet plate beside the start card stays for a trainee with nothing planned. (5) The unread
+  starts it. The quiet plate beside the start card stays for a trainee with nothing planned. The rest of Q4 (a)
+  (the trainee fix plan's CX14c): on a trainee's day with nothing due (the starter's rest day, a program's rest day
+  with no session still here, between programs) the plate's rim names the weekday of their next session when it
+  falls one to six days ahead ("THU"; further off, the quiet plate), and on the day their week is done the finished
+  plate's ring is drawn full, closing from the top after the player. (5) The unread
   number becomes a dot. (6) The frame's small second rim line is not built. (7) The player keeps the
   whole screen, so the plate is not on it; the rest clock the frame put on the plate waits for his go as
   R7.3, and the lift's name on the rim is not built. (8) The chat's composer and the check-in's actions
@@ -2867,10 +2871,13 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   C 642, D 689, E 600, F 577, G 712, H 719, I 423, J 545, K 678, L 521, M 816, N 719, O 712, P 641, Q 712,
   R 664, S 611, T 580, U 690, V 638, W 949, X 655, Y 632, Z 599. A word holding any other character (an
   accent, a space, a script without capitals: Safari cannot join Arabic on a path) does not fit. The rule
-  is applied to the build's three words together: if one does not fit, the plate is drawn flat for every
-  look, never for one look, so the dock's height never changes with the day. Each rim word is a
+  is applied to the build's ten words together (START, TODAY, CONTINUE and, since the trainee fix plan's
+  CX14c, the seven day words MON to SUN; MON, the longest, runs 32.6): if one does not fit, the plate is
+  drawn flat for every look, never for one look, so the dock's height never changes with the day; the day
+  words stay Latin in an Arabic build (the coachless plan's default 15). Each rim word is a
   translation unit of its own, in sentence case, with its limit in the note
-  (`$localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Start``). Colours: the
+  (`$localize`:plate rim|One word, A to Z only, drawn in capitals; about 8 letters:Start``; a day's
+  `$localize`:plate rim, a day of the week|One word, A to Z only, drawn in capitals; about 3 letters:Thu``). Colours: the
   disc `--tb-accent`; the word, the fine rings and the sets arc `--tb-on-accent`; the arc's track
   `--tb-on-accent` at 16 % (3.4:1 under the arc at worst; past 22 % it falls under 3:1); the hub
   `--tb-night`; on the night disc the ring and the tick `--tb-accent`, the quiet plate's dashes, its small
@@ -2910,7 +2917,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   | TB Gym's starter, a session placed today or still here from an earlier day of this week (`starter-due`, the trainee fix plan's CX14b, the owner's Q4 (a)) | START on Today, TODAY elsewhere; named "Start workout: {Day A}" and "Today: {Day A} is due" | opens the session's page, `/training/house-sessions/{id}`, which never starts it (its "Start Day A" does) | goes to Today |
   | A workout begun (`in-progress`, an earlier day's included, or one's own) | CONTINUE on Today, TODAY elsewhere; on both, the sets logged of its sets as an arc from the top, where the rim's hairline was; no arc for a workout of one's own or before the first set | opens the workout | goes to Today |
   | Finished: every session of today done, a starter session done today (`starter-done`), or, with no session today, a workout of one's own finished today | a night disc with a ring and a tick in the accent | Today's own tab: it is the page, so the tap does nothing, as a tap on the current place does today | goes to Today |
-  | Anything else: a rest day (a program's session still here included, CX14b), a starter's day with nothing due (`starter-rest`, which takes a workout of one's own finished as a rest day does), a week not shared, between programs, nothing assigned, a trainee's start card, Training closed or outside the plan, an ended plan, a kind a later row adds | the quiet plate: a night disc with a dashed rim; no word on Today, and on another page TODAY on its rim in `--tb-on-brand-muted` | Today's own tab | goes to Today |
+  | The week done: finished on the day a trainee of TB Gym's own space reached their week (the day read's `week.weekDoneOn` is today; the trainee fix plan's CX14c, the owner's Q4 (a)) | `week`: the night disc and the tick, its accent ring drawn full at radius 39 and 10 wide, reaching the plate's edge; named "Today: week done"; flat, the done drawing with its ring 3.2 wide, "Done". The next day the plate is the day's again | Today's own tab | goes to Today |
+  | A trainee's day with nothing due and a next session one to six days ahead: the starter's rest day (`starter-rest`), a program's rest day with no session still here, between programs (CX14c, the lead's call L90) | `next`: the quiet plate's night disc and centre ring with a solid rim (1.6 wide, `--tb-on-brand-muted`), and on every page the next session's weekday in capitals on the rim, in `--tb-on-brand` ("THU"); named "{Thursday}: your next session"; flat, the quiet drawing with a solid ring, labelled with the day's short name in the app's locale. The weekday is the date's own (at UTC noon), never the device's today | Today's own tab | goes to Today |
+  | Anything else: a rest day (a program's session still here included, CX14b), a starter's day with nothing due (`starter-rest`, which takes a workout of one's own finished as a rest day does), a week not shared, between programs, nothing assigned, a trainee's start card, Training closed or outside the plan, an ended plan, a kind a later row adds; a coach's client, a logger's start card and a next session a week or more away included | the quiet plate: a night disc with a dashed rim; no word on Today, and on another page TODAY on its rim in `--tb-on-brand-muted` | Today's own tab | goes to Today |
   | Not known yet, or the day cannot be read | the bare plate: the night disc with a 1 px rim in `--tb-on-brand-muted` (7.6:1 at worst; the dock's 28 % hairline would be under 2.1:1 on the disc, and this look lasts while the day cannot be read), no dashes, no word, nothing in the accent | Today's own tab | goes to Today |
 
   Away from Today the plate always leads to Today. It is the only link to Today on those pages, and a
@@ -2924,13 +2933,18 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   workout: {name}"; "Today: {name} is due"; "Continue workout: {name}, {n} of {m} sets logged" with the
   card's own plural ("1 of 1 set logged"), or "Continue workout: {name}" where no arc is drawn (a workout
   of one's own, or no set logged yet), and "Continue your workout" for a workout of one's own still named
-  "Workout"; "Today: {name}, in progress" (a workout begun, on another page); "Today: workout done"; and
-  "Today" for the quiet and the bare plate. The look, the name and the address change together, so all
-  three are held while the plate is pressed or holds focus. The name is never a live region: a change of
-  look is not announced. Where the plate leads to Today and Today is the page, it carries
-  `aria-current="page"`; where it opens the workout, no place is marked. A finished workout of one's own
-  is known from the player in the same visit and from the week's read on Today; after a cold start on
-  another page the plate stays quiet until Today is opened (the two reads cannot say it).
+  "Workout"; "Today: {name}, in progress" (a workout begun, on another page); "Today: workout done";
+  "Today: week done"; "{Thursday}: your next session"; and "Today" for the quiet and the bare plate. The
+  look, the name and the address change together, so all three are held while the plate is pressed or
+  holds focus. The name is never a live region: a change of look is not announced. Where the plate leads
+  to Today and Today is the page, it carries `aria-current="page"`; where it opens the workout, no place
+  is marked. A finished workout of one's own is known from the player in the same visit, from the week's
+  read on Today, and for a trainee of TB Gym's own space from the day read's `week.trainedToday` (the
+  trainee fix plan's CX14c), so after a cold start on another page their plate shows the tick; a coach's
+  client's day read carries no `week`, so theirs stays quiet until Today is opened. The day's store keeps
+  the facts the two new looks read (`nextOn`, `weekDoneToday`, and `trainedBefore` for CX18's dinner
+  face), from Today's hand-over and from its own read; `nextOn` only while the day read carries `week`,
+  and none on a rest day with a session still here.
 - **Rule 5 with the plate.** The plate is navigation and the dock's one accent. On a page other than Today
   it does not count as that page's primary action (rule 5 of §2), and every page keeps its own main
   button: Training's hero keeps Start workout and Continue workout, which open the same workout as the
@@ -3018,7 +3032,9 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   (`transform-origin: 44px 44px`, never `fill-box`, never the link) over 600 ms, once. A trainee who
   started from the card is included; the first of two sessions, after which the look is START, is not.
   When that look is CONTINUE again for the same workout: the arc grows over 600 ms from the count the
-  plate last drew. Any other look that arrives, a reload and a day found finished are drawn still, the arc
+  plate last drew. When that look is the week done (CX14c) and the player said the same: the full ring
+  closes from the top over 600 ms while the tick draws over 320 ms, with no turn. Any other look that
+  arrives, a reload and a day found finished are drawn still, the arc
   and the tick simply there: the plate has no first-paint draw-in such as the week's rings have. Every
   move eases on `--tb-ease`. The shadow does not turn. With reduced motion or either switch every look is
   there at once.

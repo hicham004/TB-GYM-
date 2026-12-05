@@ -18,7 +18,8 @@ import {
 import { settle } from '../../testing/dom';
 import { fakeClientAccess } from '../../testing/today-fixtures';
 import { CLIENT_TABS, clientTabState } from './client-navigation';
-import { ClientTabs, dockSides } from './client-tabs';
+import { ClientTabs, dockSides, RIM_WORDS_FIT } from './client-tabs';
+import { RIM_WORDS } from './today-plate';
 import { CLIENT_TABS_BLOCK_SIZE } from './client-tabs-block-size';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../ui/drawn-together';
 
@@ -855,6 +856,44 @@ describe('the plate in the dock', () => {
     }).compileComponents();
   }
 
+  it('fits the build’s ten rim words, the seven day words among them, so the plate is round (CX14c)', () => {
+    expect(Object.keys(RIM_WORDS)).toEqual([
+      'start',
+      'today',
+      'continue',
+      'mon',
+      'tue',
+      'wed',
+      'thu',
+      'fri',
+      'sat',
+      'sun',
+    ]);
+    expect(RIM_WORDS_FIT).toBe(true);
+  });
+
+  it('names the next session’s weekday on a trainee’s day with nothing due, on Today and off it (CX14c)', async () => {
+    const next = keptDay({
+      kind: 'starter-rest',
+      sessionId: 'starter-b',
+      name: 'Day B',
+      nextOn: '2026-09-24',
+    });
+    const today = await render(fakeClientAccess(), 0, '/', { day: fakeClientDay(next) });
+    expect(today.plate()?.getAttribute('data-look')).toBe('next');
+    expect(today.plate()?.getAttribute('aria-label')).toBe('Thursday: your next session');
+    expect(today.plate()?.getAttribute('aria-current')).toBe('page');
+    expect(today.host.querySelector('app-today-plate textPath')?.textContent).toBe('Thu');
+    TestBed.resetTestingModule();
+
+    const training = await render(fakeClientAccess(), 0, '/training/program', {
+      day: fakeClientDay(next),
+    });
+    expect(training.plate()?.getAttribute('data-look')).toBe('next');
+    expect(training.plate()?.getAttribute('href')).toBe('/');
+    expect(training.plate()?.getAttribute('aria-current')).toBeNull();
+  });
+
   it('splits the places either side of it: two and two, one and two, one and one, or one after it', () => {
     const four = CLIENT_TABS.filter((tab) => tab.key !== 'today' && tab.key !== 'programs');
     expect(sideKeys(dockSides(four))).toEqual([
@@ -1170,6 +1209,41 @@ describe('the plate after the player', () => {
     await fresh.know(done());
     expect(fresh.move()).toBe('still');
     expect(day.takeFinished).not.toHaveBeenCalled();
+  });
+
+  it('closes the week’s ring once after the player when that workout finished the week, still otherwise (CX14c)', async () => {
+    const week = () => keptDay({ kind: 'starter-done', sets: 0, weekDoneToday: true });
+    const day = fakeClientDay();
+    day.finished(DATE);
+    const after = await renderAfterPlayer(day, '/');
+    await after.know(week());
+    expect(after.plate().getAttribute('data-look')).toBe('week');
+    expect(after.move()).toBe('close');
+    expect(after.group().classList).not.toContain('m-finish');
+    expect(day.takeFinished).toHaveBeenCalledExactlyOnceWith(DATE);
+    TestBed.resetTestingModule();
+
+    // Off Today too, when the store's read lands.
+    const training = fakeClientDay();
+    training.finished(DATE);
+    const elsewhere = await renderAfterPlayer(training, '/training/program');
+    await elsewhere.know(week());
+    expect(elsewhere.move()).toBe('close');
+    TestBed.resetTestingModule();
+
+    // No word from the player (Today opened later), or a reload: the ring is simply there.
+    const quiet = await renderAfterPlayer(fakeClientDay(), '/');
+    await quiet.know(week());
+    expect(quiet.move()).toBe('still');
+    TestBed.resetTestingModule();
+
+    const reloaded = fakeClientDay();
+    reloaded.finished(DATE);
+    const { fixture } = await render(fakeClientAccess(), 0, '/', { day: reloaded });
+    const fresh = pieces(fixture);
+    await fresh.know(week());
+    expect(fresh.plate().getAttribute('data-look')).toBe('week');
+    expect(fresh.move()).toBe('still');
   });
 
   it('grows CONTINUE’s arc from the count the plate last drew of the same workout, in that frame only', async () => {

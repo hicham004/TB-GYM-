@@ -10,7 +10,14 @@ import {
 } from '../src/testing/house-program-fixtures';
 import { historyPage, programView } from '../src/testing/training-program-fixtures';
 import { personFacing } from './axe-target-size';
-import { starterDay, starterDue, STATES, TODAY, trainingWeek } from './client-day-fixtures';
+import {
+  starterDay,
+  starterDue,
+  starterSession,
+  STATES,
+  TODAY,
+  trainingWeek,
+} from './client-day-fixtures';
 import { demoHandlers, pictureGrant } from './demo-clip-support';
 import { houseWorkspace } from './health-check';
 import {
@@ -55,6 +62,18 @@ const GRANTED = (['Training', 'Nutrition', 'Messaging'] as const).map((feature) 
   decision(feature, false),
 );
 
+/** Day A of the starter's week 2, placed on Thursday 24 Sep (the trainee fix plan's CX14c). */
+const WEEK_2_A = starterSession({
+  sessionId: starterSessionId(2, 'Day A'),
+  weekNumber: 2,
+  day: '2026-09-24',
+});
+/** Upcoming for a follower of the starter: its next placed session, with its letter (CX14a). */
+const STARTER_NEXT_UPCOMING = {
+  ...STATES['nothing assigned'].upcoming,
+  nextSession: { sessionId: WEEK_2_A.sessionId, date: '2026-09-24', name: 'Day A', letter: 'A' },
+};
+
 /** The day as the plate shows it (UI plan R7.2b): the reads `GET /api/training/me/today` and `/upcoming` answer. */
 const DAYS = {
   /** A session due: START on Today, TODAY elsewhere. */
@@ -76,6 +95,47 @@ const DAYS = {
     }),
     upcoming: STATES['nothing assigned'].upcoming,
     heading: 'Today · Day A',
+  },
+  /**
+   * A trainee's rest day on the starter (the trainee fix plan's CX14c): week 1 done yesterday, Day A of week 2 placed on
+   * Thursday 24 Sep, four days on, so the plate names THU.
+   */
+  'starter-next': {
+    day: {
+      ...starterDay({ weekDoneCount: 2, doneCount: 2, firstDoneOn: '2026-09-17', next: WEEK_2_A }),
+      week: { trainedToday: 0, trainedBeforeToday: true, weekDoneOn: '2026-09-19' },
+    },
+    upcoming: STARTER_NEXT_UPCOMING,
+    heading: 'Rest day',
+  },
+  /** The day a trainee's week is done (CX14c): Day B finished this morning, after Day A on Thursday 17. */
+  'starter-week': {
+    day: {
+      ...starterDay({
+        weekDoneCount: 2,
+        doneCount: 2,
+        firstDoneOn: '2026-09-17',
+        doneToday: starterSession({
+          sessionId: starterSessionId(1, 'Day B'),
+          letter: 'B',
+          name: 'Day B',
+        }),
+        weekDoneToday: true,
+        next: WEEK_2_A,
+      }),
+      week: { trainedToday: 1, trainedBeforeToday: true, weekDoneOn: TODAY },
+    },
+    upcoming: STARTER_NEXT_UPCOMING,
+    heading: 'Week 1 done.',
+  },
+  /** A trainee who logs workouts of their own and finished one today (B21, CX14c): the day read's week says it. */
+  'logger-done': {
+    day: {
+      ...STATES['nothing assigned'].day,
+      week: { trainedToday: 1, trainedBeforeToday: false, weekDoneOn: null },
+    },
+    upcoming: STATES['nothing assigned'].upcoming,
+    heading: 'Nothing assigned yet',
   },
 } as const;
 type DayName = keyof typeof DAYS;
@@ -1664,6 +1724,262 @@ test.describe('the plate on TB Gym’s starter (the trainee fix plan’s CX14b)'
     await plate(page).click();
     await expect(page).toHaveURL('/');
     await settled(page, '/', 'start');
+  });
+});
+
+// ---------- The plate's day letters and the week's ring (the trainee fix plan's CX14c) ----------
+
+test.describe('the plate’s day letters and the week’s ring (the trainee fix plan’s CX14c)', () => {
+  /** A trainee of TB Gym's own space on Free, whose dock is Training · plate · Programs, Progress. */
+  const TRAINEE = { membership: HOUSE, extra: { ...ON_FREE, ...SHELF } };
+  const PROGRAMS = '/training/house-programs';
+  const TRAINING = {
+    'GET /api/training/me/program': (route: Route) => json(route, 200, programView()),
+    'GET /api/training/me/history': (route: Route) => json(route, 200, historyPage()),
+  };
+
+  const SCENES = [
+    { name: 'next', day: 'starter-next', at: '/', look: 'next', current: 'page', word: 'Thu' },
+    {
+      name: 'next-elsewhere',
+      day: 'starter-next',
+      at: PROGRAMS,
+      look: 'next',
+      current: null,
+      word: 'Thu',
+    },
+    { name: 'week', day: 'starter-week', at: '/', look: 'week', current: 'page', word: null },
+    {
+      name: 'week-elsewhere',
+      day: 'starter-week',
+      at: PROGRAMS,
+      look: 'week',
+      current: null,
+      word: null,
+    },
+  ] as const;
+  const NAMES = { next: 'Thursday: your next session', week: 'Today: week done' } as const;
+  const FLAT = { next: 'Thu', week: 'Done' } as const;
+
+  for (const mode of ['light', 'dark'] as const) {
+    for (const scene of SCENES) {
+      test(`${mode}: the ${scene.name} look at 390 px, then flat at 320 px, at 200 % text and at 844 × 390, both directions`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const address = `${scene.at}?mode=${mode}`;
+        await openAsClient(page, address, { ...TRAINEE, day: scene.day });
+        await settled(page, address, scene.look);
+        expect(await plateNow(page)).toMatchObject({
+          name: NAMES[scene.look],
+          href: '/',
+          current: scene.current,
+          round: true,
+          word: scene.word,
+          arc: false,
+        });
+        await waitForFonts(page);
+        expect.soft(await measure(page)).toEqual([]);
+        await page.screenshot({
+          path: test.info().outputPath(`plate-${scene.name}-${mode}-390.png`),
+          clip: { x: 0, y: 844 - 220, width: 390, height: 220 },
+        });
+        for (const [width, height, text] of [
+          [320, 844, 100],
+          [390, 844, 200],
+          [844, 390, 100],
+        ] as const) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate((size) => {
+            document.documentElement.style.fontSize = size === 100 ? '' : `${size}%`;
+          }, text);
+          for (const direction of ['ltr', 'rtl'] as const) {
+            await page.evaluate((dir) => (document.documentElement.dir = dir), direction);
+            const where = `${width} × ${height} at ${text} %, ${direction}`;
+            await expect.poll(async () => (await plateNow(page)).round, where).toBe(false);
+            const flat = await plate(page).evaluate((link) => ({
+              label: link.querySelector('.flat .label')?.textContent?.trim(),
+              filled: getComputedStyle(link.querySelector('.flat')!, '::before').content !== 'none',
+            }));
+            expect.soft(flat, where).toEqual({ label: FLAT[scene.look], filled: false });
+            expect.soft(await measure(page), where).toEqual([]);
+            await expectNoHorizontalOverflow(page);
+          }
+          await page.screenshot({
+            path: test
+              .info()
+              .outputPath(`plate-${scene.name}-${mode}-${width}x${height}-${text}.png`),
+          });
+          await page.evaluate(() => (document.documentElement.dir = 'ltr'));
+        }
+      });
+    }
+  }
+
+  for (const look of ['next', 'week'] as const) {
+    test(`the plate's ${look} look at 390 px matches its baseline`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openAsClient(page, '/', {
+        ...TRAINEE,
+        day: look === 'next' ? 'starter-next' : 'starter-week',
+      });
+      await settled(page, '/', look);
+      await waitForFonts(page);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(page.locator('app-client-tabs')).toHaveScreenshot(`plate-${look}-390.png`);
+    });
+  }
+
+  test('every letter of the seven day words has a place on the rim, both directions, also at 1440 px with 200 % text', async ({
+    page,
+  }) => {
+    test.slow();
+    // Each day two days after the day read's date, off Today, so the store reads the pair afresh on each load.
+    let next = '2026-09-21';
+    const before = (date: string) =>
+      new Date(Date.parse(`${date}T12:00:00Z`) - 2 * 86_400_000).toISOString().slice(0, 10);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, PROGRAMS, {
+      ...TRAINEE,
+      day: 'starter-next',
+      extra: {
+        ...TRAINEE.extra,
+        'GET /api/training/me/today': (route: Route) =>
+          json(route, 200, { ...DAYS['starter-next'].day, localDate: before(next) }),
+        'GET /api/training/me/upcoming': (route: Route) =>
+          json(route, 200, {
+            ...STARTER_NEXT_UPCOMING,
+            localDate: before(next),
+            nextSession: { ...STARTER_NEXT_UPCOMING.nextSession, date: next },
+          }),
+      },
+    });
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    for (const [index, word] of days.entries()) {
+      next = `2026-09-${21 + index}`;
+      if (index > 0) await page.reload();
+      await settled(page, PROGRAMS, 'next');
+      await waitForFonts(page);
+      for (const direction of ['ltr', 'rtl'] as const) {
+        await page.evaluate((dir) => (document.documentElement.dir = dir), direction);
+        for (const [width, height, text] of [
+          [390, 844, 100],
+          [1440, 900, 200],
+        ] as const) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate((size) => {
+            document.documentElement.style.fontSize = size === 100 ? '' : `${size}%`;
+          }, text);
+          const letters = await rimLetters(page);
+          const where = `${word} ${direction} ${width} px ${text} %`;
+          expect.soft(letters.word, where).toBe(word);
+          expect.soft(letters.capitals, where).toBe('uppercase');
+          expect.soft(letters.placed, where).toEqual([true, true, true]);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+      }
+      await page.evaluate(() => (document.documentElement.dir = 'ltr'));
+    }
+  });
+
+  for (const brand of BRANDS) {
+    for (const mode of ['light', 'dark'] as const) {
+      test(`${brand.name} ${mode}: the day's word 4.5:1 on the night disc, the full ring 3:1 against the disc and the dock`, async ({
+        page,
+      }) => {
+        let look: 'starter-next' | 'starter-week' = 'starter-next';
+        const query = new URLSearchParams({ mode });
+        if (brand.query) query.set('brand', brand.query);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openAsClient(page, `${PROGRAMS}?${query}`, {
+          membership: brand.brandColor
+            ? { ...HOUSE, brandColor: brand.brandColor, accentColor: brand.accentColor }
+            : HOUSE,
+          extra: {
+            ...TRAINEE.extra,
+            'GET /api/training/me/today': (route: Route) => json(route, 200, DAYS[look].day),
+            'GET /api/training/me/upcoming': (route: Route) =>
+              json(route, 200, DAYS[look].upcoming),
+          },
+        });
+        await settled(page, PROGRAMS, 'next');
+        const colours = () =>
+          page.evaluate(() => {
+            const canvas = document.createElement('canvas').getContext('2d')!;
+            const toHex = (value: string) => {
+              canvas.fillStyle = '#000000';
+              canvas.fillStyle = value;
+              return canvas.fillStyle;
+            };
+            const link = document.querySelector<HTMLElement>('app-client-tabs a.plate')!;
+            const style = (selector: string) => {
+              const element = link.querySelector(selector);
+              return element === null ? null : getComputedStyle(element);
+            };
+            return {
+              word: style('text.p-word') ? toHex(style('text.p-word')!.fill) : null,
+              next: style('.p-next') ? toHex(style('.p-next')!.fill) : null,
+              rim: style('.p-next') ? toHex(style('.p-next')!.stroke) : null,
+              night: style('.p-night') ? toHex(style('.p-night')!.fill) : null,
+              ring: style('.p-week') ? toHex(style('.p-week')!.stroke) : null,
+              dock: toHex(
+                getComputedStyle(document.querySelector('app-client-tabs nav.client-tabs')!)
+                  .backgroundColor,
+              ),
+            };
+          });
+        const next = await colours();
+        expect.soft(contrast(next.next!, next.word!), 'day word').toBeGreaterThanOrEqual(4.5);
+        expect.soft(contrast(next.next!, next.rim!), 'solid rim').toBeGreaterThanOrEqual(3);
+
+        look = 'starter-week';
+        await page.reload();
+        await settled(page, PROGRAMS, 'week');
+        const week = await colours();
+        expect
+          .soft(contrast(week.night!, week.ring!), 'ring on the disc')
+          .toBeGreaterThanOrEqual(3);
+        expect.soft(contrast(week.dock, week.ring!), 'ring on the dock').toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+
+  test('a reload on Training after a workout of one’s own shows the tick (B21); a coach’s client’s rest day stays quiet', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAsClient(page, '/training/program', {
+      ...TRAINEE,
+      day: 'logger-done',
+      extra: { ...TRAINEE.extra, ...TRAINING },
+    });
+    await settled(page, '/training/program', 'done');
+    await page.reload();
+    await settled(page, '/training/program', 'done');
+    expect(await plateNow(page)).toMatchObject({ name: 'Today: workout done', href: '/' });
+
+    // A coach's client's day read carries no `week`: their rest day, a session two days on, keeps the quiet plate.
+    await openAsClient(page, '/training/program', { day: 'rest', extra: TRAINING });
+    await settled(page, '/training/program', 'quiet');
+    expect(await plateNow(page)).toMatchObject({ name: 'Today', word: 'Today' });
+  });
+
+  test('axe and the target-size check pass on both looks at 390 px', async ({ page }) => {
+    for (const day of ['starter-next', 'starter-week'] as const) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openAsClient(page, PROGRAMS, { ...TRAINEE, day });
+      await settled(page, PROGRAMS, day === 'starter-next' ? 'next' : 'week');
+      await waitForFonts(page);
+      const result = await new AxeBuilder({ page })
+        .include('app-client-tabs')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(
+        (await personFacing(page, result.violations)).map((violation) => violation.id),
+        day,
+      ).toEqual([]);
+    }
   });
 });
 

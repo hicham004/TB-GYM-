@@ -21,8 +21,9 @@
   (blur)="blur()"
 >
   <!-- Each picture is drawn afresh when what it shows changes, so its move (R7.2c, §5 M0 "Motion")
-       plays once, in the frame it arrives: still, faded in, the tick drawn with one turn, or the arc
-       grown from the count the plate last drew. -->
+       plays once, in the frame it arrives: still, faded in, the tick drawn with one turn, the week's
+       ring closed from the top as the tick draws (CX14c), or the arc grown from the count the plate
+       last drew. -->
   @for (picture of pictures(); track picture.serial) {
     @let shows = picture.view;
     @let move = moveOf(picture);
@@ -37,6 +38,7 @@
           class="turn"
           [class.m-fade]="move === 'fade'"
           [class.m-finish]="move === 'finish'"
+          [class.m-close]="move === 'close'"
           [class.m-sweep]="move === 'sweep'"
           (animationend)="ended($event, picture.serial)"
         >
@@ -45,8 +47,20 @@
               <circle class="p-done" cx="44" cy="44" r="41" />
               <path class="p-tick" d="M29 45.5l10.5 10.5L60 34" />
             }
+            @case ('week') {
+              <!-- The week done (the trainee fix plan's CX14c): the night disc and the tick, the accent
+                   ring drawn full to the plate's edge, from the top so it can close from there. -->
+              <circle class="p-night" cx="44" cy="44" r="44" />
+              <circle class="p-week" cx="44" cy="44" r="39" transform="rotate(-90 44 44)" />
+              <path class="p-tick" d="M29 45.5l10.5 10.5L60 34" />
+            }
             @case ('quiet') {
               <circle class="p-quiet" cx="44" cy="44" r="42" />
+              <circle class="p-ring" cx="44" cy="44" r="9" />
+            }
+            @case ('next') {
+              <!-- The next session's day (CX14c): the quiet plate with a solid rim; its weekday on the rim. -->
+              <circle class="p-next" cx="44" cy="44" r="42" />
               <circle class="p-ring" cx="44" cy="44" r="9" />
             }
             @case ('bare') {
@@ -94,7 +108,12 @@
           @if (rim(); as word) {
             <!-- Live text on the top half-circle; the last letter carries no tracking after it, so
                  every engine centres the word. Capitals come from the stylesheet. -->
-            <text class="p-word" [class.p-mute]="shows.look === 'quiet'" text-anchor="middle">
+            <text
+              class="p-word"
+              [class.p-mute]="shows.look === 'quiet'"
+              [class.p-day]="shows.look === 'next'"
+              text-anchor="middle"
+            >
               <!-- prettier-ignore -->
               <textPath [attr.href]="'#' + rimId" startOffset="50%">{{ word.head }}<tspan>{{ word.last }}</tspan></textPath>
             </text>
@@ -121,6 +140,18 @@
               stroke-linejoin="round"
             />
           }
+          @case ('week') {
+            <!-- The done drawing with its ring drawn full, 3.2 wide (CX14c). -->
+            <circle class="acc-line" cx="12" cy="12" r="10.4" fill="none" stroke-width="3.2" />
+            <path
+              class="acc-line"
+              d="M7.4 12.5l3.1 3.1 6.1-6.4"
+              fill="none"
+              stroke-width="2.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          }
           @case ('quiet') {
             <circle
               cx="12"
@@ -133,6 +164,11 @@
             />
             <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6" />
           }
+          @case ('next') {
+            <!-- The quiet drawing with a solid ring (CX14c); the label is the day's short name. -->
+            <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+          }
           @case ('bare') {
             <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" />
           }
@@ -142,7 +178,7 @@
           }
         }
       </svg>
-      <span class="label" aria-hidden="true">{{ flatLabel(shows.look) }}</span>
+      <span class="label" aria-hidden="true">{{ flatLabel(shows) }}</span>
     </span>
   }
 </a>

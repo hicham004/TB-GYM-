@@ -881,7 +881,12 @@ that shows one of {Coach}'s lines. Since CX14b2 a trainee's week, when the week 
 card in place of the strip: the block sits outside the drawn-together gate, hidden until the core draws, so its file
 loads as the week answers and the core waits for the bar rather than the whole patience. The bar's options menu and
 the card's "Move it to" send through `StarterApi`, loaded by a dynamic import only when one is sent; a coach's client
-keeps the strip and loads none of it. Today's reveal (`features/dashboard/open-moment.ts`)
+keeps the strip and loads none of it. Since CX14c the store also keeps the day's facts from CX14a's `week` on the day
+read (`dayFactsOf`: upcoming's next session's day, the week done today, a workout finished earlier this week, and the
+day's mark from a workout finished today), handed over with Today's card and taken from its own read off Today, so the
+plate can name the next session's weekday and draw the week's full ring, and a reload off Today keeps the tick; a
+coach's client's day read carries no `week`, so nothing changes for them, and a cold start off Today still adds only
+the day's two reads. Today's reveal (`features/dashboard/open-moment.ts`)
 listens on the document while Today is on screen, so START and CONTINUE grow the day's card (marked
 `data-day-card`), or the plate's own box when no part of the card is in the window, into the player; the
 dock holds no reveal code. The plate's moves (the press, a new look fading in, and after the player the

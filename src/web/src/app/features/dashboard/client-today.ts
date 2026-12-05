@@ -21,6 +21,7 @@ import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile } from '../../core/api/api.models';
 import {
+  dayFactsOf,
   mapStarterDay,
   STARTER_KINDS,
   type TrainingCard,
@@ -548,7 +549,14 @@ export class ClientToday {
       const date = this.localDate();
       if (!this.coreDrawn() || this.trainingLoading() || card === null || date === null) return;
       const today = this.week()?.days.find((weekDay) => weekDay.date === date);
-      this.days.fromToday(card, date, today !== undefined && weekDayDone(today));
+      // With the day's facts its reads hold, for the plate's day letters and week ring (the trainee fix plan's CX14c).
+      const read = this.day();
+      this.days.fromToday(
+        card,
+        date,
+        today !== undefined && weekDayDone(today),
+        read === null ? undefined : dayFactsOf(read, this.upcoming()),
+      );
     });
     effect(() => {
       this.scope.epoch();

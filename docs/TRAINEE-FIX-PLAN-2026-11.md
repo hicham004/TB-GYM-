@@ -9173,6 +9173,11 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   moved pair (a dashed outline). Recommendation: keep; the day under it already says where it went.
 - **CX14c · the plate's day letters name a day within the next six days; a session further away leaves the quiet
   plate, so "THU" never points at the wrong week.** The other way: letters for any next session. Recommendation: keep.
+- **CX14c · the full ring for every week a trainee keeps.** The row draws it "on the day the week is done", and CX14a's
+  `weekDoneOn` is set for each standing. Built: the ring for the starter's week, a house program's week (on its last
+  session) and a logger's days-a-week target (on the day the target is reached, a workout of their own closing it after
+  the player too). The other way: the starter's week alone. Recommendation: keep; the plate and Today's bar then say
+  the same.
 - **CX14d · the finish's tiles become one line in TB Gym's own space ("34 min · 8 sets · 4 moves"), with no volume; a
   coach's client keeps the tiles.** The other way: the tiles for everyone. Recommendation: keep.
 - **CX14d · a Max trainee is never asked how many days a week they want to train:** their coach plans their week. The
