@@ -25,6 +25,7 @@ const WEEK: UiMenuItem[] = [
         [size]="size()"
         [selected]="selected()"
         [disabled]="disabled()"
+        [busy]="busy()"
         [current]="current()"
         (chosen)="chosen($event)"
       />
@@ -41,6 +42,7 @@ class Host {
   readonly size = signal<'default' | 'touch'>('default');
   readonly selected = signal(false);
   readonly disabled = signal(false);
+  readonly busy = signal(false);
   readonly current = signal<string | null>(null);
   readonly dir = signal<'ltr' | 'rtl' | null>(null);
   readonly mode = signal<'dark' | null>(null);
@@ -370,6 +372,31 @@ describe('UiMenu', () => {
     await settle(view.fixture);
 
     expect(list(view.element)).toBeNull();
+  });
+
+  it('while a chosen change is saved, turns, says it is unavailable, opens nothing and keeps focus (CX14b)', async () => {
+    const view = await render((host) => {
+      host.icon.set('more');
+      host.busy.set(true);
+    });
+    const button = trigger(view.element);
+    button.focus();
+
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.classList).toContain('tb-icon-button--loading');
+    button.click();
+    await settle(view.fixture);
+    expect(list(view.element)).toBeNull();
+    expect(document.activeElement).toBe(button);
+
+    view.host.busy.set(false);
+    await settle(view.fixture);
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    expect(button.classList).not.toContain('tb-icon-button--loading');
+    button.click();
+    await settle(view.fixture);
+    expect(list(view.element)).not.toBeNull();
   });
 
   it('closes again on a second press of its button', async () => {

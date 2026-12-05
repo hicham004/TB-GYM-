@@ -13,13 +13,18 @@ import {
   LOCALE_ID,
   signal,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile } from '../../core/api/api.models';
-import { STARTER_KINDS, type TrainingCard } from '../../core/client-day/client-day.models';
+import {
+  mapStarterDay,
+  STARTER_KINDS,
+  type TrainingCard,
+} from '../../core/client-day/client-day.models';
 import { ClientDayStore } from '../../core/client-day/client-day.store';
 import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { ClientCoachStore } from '../../core/client-self/client-coach.store';
@@ -34,7 +39,7 @@ import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
 import { Motion } from '../../core/motion/motion';
 import { NotificationStore } from '../../core/notifications/notification.store';
 import { CsrfService } from '../../core/security/csrf.service';
-import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
+import { TenantAsyncScope, type TenantOperation } from '../../core/tenancy/tenant-async-scope';
 import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { countDisplay } from '../../shell/coach-navigation';
@@ -43,10 +48,13 @@ import { Avatar } from '../../ui/avatar';
 import { Button, ButtonLink } from '../../ui/button';
 import { drawnTogether } from '../../ui/drawn-together';
 import { Icon } from '../../ui/icon';
+import { UiMenu, type UiMenuItem } from '../../ui/menu';
 import { StatusLabel } from '../../ui/status-label';
+import { WeekBar, weekDays, weekdayOf, type Weekday } from '../../ui/week-bar';
 import { FirstRunVisit, HANDED_OVER } from '../first-run/first-run-visit';
 import { InstallCard } from '../install/install-card';
 import { OwnWorkoutApi } from '../training/own-workout-api';
+import type { StarterApi } from '../training/starter-api';
 import { ownRefusal, shownWorkoutName, startRefusalWords } from '../training/own-workout.models';
 import {
   mapRoutines,
@@ -82,6 +90,7 @@ import {
   daysBetween,
   starterDayWords,
   starterMinutesWords,
+  starterChangeRefusal,
   starterMoveLines,
   starterSizeLine,
 } from './today-starter.models';
@@ -118,6 +127,7 @@ export const TODAY_ROUTINES = 3;
     DatePipe,
     Icon,
     InstallCard,
+    UiMenu,
     RouterLink,
     StatusLabel,
     TodayAlso,
@@ -125,6 +135,7 @@ export const TODAY_ROUTINES = 3;
     TodayFirstRun,
     TodayPlanLine,
     TodayRenewal,
+    WeekBar,
   ],
   templateUrl: './client-today.html',
   styleUrls: [
@@ -170,6 +181,8 @@ export class ClientToday {
   private cancelPreload: (() => void) | null = null;
   private preloadAsked = false;
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  /** The week's options on the bar (CX14b item 6), whose button takes focus back after a change. */
+  private readonly weekMenu = viewChild(UiMenu);
   private readonly trainingHeading = viewChild<ElementRef<HTMLElement>>('trainingHeading');
   private readonly also = viewChild(TodayAlso);
   private readonly coachMessage = viewChild(TodayCoachMessage);
@@ -408,6 +421,60 @@ export class ClientToday {
     if (!start) return null;
     return new Date(Date.parse(`${start}T12:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
   });
+  /**
+   * The trainee's week as the bar draws it (CX14b item 3): a trainee of TB Gym's own space, whose week read carries its
+   * standing (L86); null for anyone else, who keeps the strip, and while the week is closed.
+   */
+  protected readonly standing = computed(() => {
+    const week = this.week();
+    return week?.isAllowed ? week.standing : null;
+  });
+  /** The bar has been drawn in its deferred block: the week and the card wait for it, within the page's patience. */
+  protected readonly barDrawn = signal(false);
+  /** The house week's seven days in order, from its first day. */
+  protected readonly barDays = computed(() => {
+    const start = this.week()?.weekStart;
+    return weekDays(start ? weekdayOf(start) : null);
+  });
+  /** Every workout finished on each day of the week (TRN-035), which a logger's bar says each day by. */
+  protected readonly barTrained = computed(() => {
+    const trained: Partial<Record<Weekday, number>> = {};
+    for (const day of this.week()?.days ?? []) {
+      trained[weekdayOf(day.date)] = day.trained ?? day.completed + day.ownCompleted;
+    }
+    return trained;
+  });
+  /** Where the bar remembers what it drew (CX14b item 7): this space, this person and the house's date. */
+  protected readonly barMemory = computed(() => {
+    const tenant = this.tenants.selectedTenantId();
+    const user = this.auth.user()?.id;
+    const date = this.week()?.localDate;
+    return tenant && user && date ? `${tenant}|${user}|${date}` : null;
+  });
+  /** TB Gym's starter as the day read holds it, for the week's options and the move (CX14b item 6). */
+  private readonly starterDay = computed(() => {
+    const view = this.day()?.starter;
+    return view ? mapStarterDay(view) : null;
+  });
+  /**
+   * The bar's "This week's options" (CX14b item 6): "Pause this week", or while paused "Carry on this week", for a
+   * follower of the starter from the house week holding its start day on (CX11a3 refuses a pause before it); none
+   * once the starter is finished, nor for anyone else.
+   */
+  protected readonly weekOptions = computed<readonly UiMenuItem[] | null>(() => {
+    const starter = this.starterDay();
+    if (this.standing()?.kind !== 'starter' || starter === null || starter.finished) return null;
+    if (daysBetween(starter.weekOf, starter.startsOn) >= 7) return null;
+    return starter.paused
+      ? [{ label: $localize`Carry on this week`, action: 'carry-on' }]
+      : [{ label: $localize`Pause this week`, action: 'pause' }];
+  });
+  /** A pause or its carrying on is being sent, and why the last was refused (CX14b item 6). */
+  protected readonly weekBusy = signal(false);
+  protected readonly weekProblem = signal<string | null>(null);
+  /** A session still here is being moved, and why the last move was refused. */
+  protected readonly moving = signal(false);
+  protected readonly moveProblem = signal<string | null>(null);
   /** The plan line has read what it says, or could not (CX02b): what is below the day's card waits for it. */
   protected readonly planLineSettled = signal(false);
   /** The Pro card shows, holding the page's filled button: Start a workout steps back to an outline. */
@@ -426,6 +493,8 @@ export class ClientToday {
       (!this.houseTrainee() || this.routinesSettled()) &&
       // {Coach}'s card on a day that shows one of their lines (CX14b), so its label never lands under the card.
       this.coachLineReady() &&
+      // A trainee's bar (CX14b item 3), loaded as the week answered, so the week and the card still arrive together.
+      (this.standing() === null || this.barDrawn()) &&
       (this.week() !== null || this.weekFailed()),
   );
   /** Also today and the coach's message, drawn below once they and everything above have answered. */
@@ -510,6 +579,7 @@ export class ClientToday {
       this.startingRoutine.set(null);
       this.planLineSettled.set(false);
       this.proCardShown.set(false);
+      this.resetStarterChanges();
       this.risen.clear();
       if (tenant) {
         void this.load();
@@ -756,6 +826,103 @@ export class ClientToday {
     return `/training/house-sessions/${encodeURIComponent(sessionId)}`;
   }
 
+  /** "Pause this week" or "Carry on this week" from the bar's options (CX14b item 6), the follow's version read. */
+  protected async weekOption(action: string): Promise<void> {
+    const starter = this.starterDay();
+    if (starter === null || (action !== 'pause' && action !== 'carry-on')) return;
+    return this.changeStarter(
+      (api) =>
+        action === 'pause'
+          ? api.pauseWeek(starter.followId, starter.weekOf, starter.version)
+          : api.carryOnWeek(starter.followId, starter.weekOf, starter.version),
+      this.weekBusy,
+      this.weekProblem,
+      () => this.weekMenu()?.focus(),
+    );
+  }
+
+  /** "Move it to {Monday}": the session still here to CX14a's `moveTo`, the follow's version read (CX14b item 6). */
+  protected async moveStillHere(): Promise<void> {
+    const starter = this.starterDay();
+    const due = starter?.due;
+    if (!starter || !due?.stillHere || due.moveTo === null) return;
+    const moveTo = due.moveTo;
+    return this.changeStarter(
+      (api) => api.moveSession(starter.followId, due.sessionId, moveTo, starter.version),
+      this.moving,
+      this.moveProblem,
+      // The button has gone with the session: focus moves to the card that replaced it.
+      () => this.trainingHeading()?.nativeElement.focus(),
+    );
+  }
+
+  /**
+   * Sends a change of the starter's week after the antiforgery refresh (a tap may come straight after signing in), then
+   * reads the day, what is coming and the week again, so the card and the bar redraw from them. While it is out its
+   * control is busy; a refusal is said where it was asked, a stale version once the day and the week are read again.
+   * Nothing is kept on the phone.
+   */
+  private async changeStarter(
+    send: (api: StarterApi) => Observable<unknown>,
+    busy: WritableSignal<boolean>,
+    problem: WritableSignal<string | null>,
+    focusAfter: () => void,
+  ): Promise<void> {
+    if (this.weekBusy() || this.moving()) return;
+    return this.scope.run('starter-week', async (owner) => {
+      busy.set(true);
+      this.weekProblem.set(null);
+      this.moveProblem.set(null);
+      try {
+        const api = await owner.wait(this.starterApi());
+        await owner.wait(this.csrf.refresh());
+        await owner.wait(firstValueFrom(send(api)));
+        this.startProblem.set(null);
+        await this.readAfterChange(owner);
+        if (owner.current) setTimeout(focusAfter);
+      } catch (error) {
+        if (!owner.current) return;
+        const refusal = starterChangeRefusal(error);
+        if (refusal.reread) await this.readAfterChange(owner);
+        if (owner.current) problem.set(refusal.message);
+      } finally {
+        if (owner.current) busy.set(false);
+      }
+    });
+  }
+
+  /** The starter's calls, loaded with the first change sent, so Today's own file does not carry them. */
+  private async starterApi(): Promise<StarterApi> {
+    const { StarterApi } = await import('../training/starter-api');
+    return this.injector.get(StarterApi);
+  }
+
+  /** The day, what is coming and the week read again together after a change; a failure reads them as on arrival. */
+  private async readAfterChange(owner: TenantOperation): Promise<void> {
+    const generation = this.generation;
+    try {
+      const [day, upcoming, week] = await owner.wait(
+        Promise.all([
+          firstValueFrom(this.api.getMyTrainingToday()),
+          firstValueFrom(this.api.getMyUpcomingTraining()),
+          firstValueFrom(this.api.getMyTrainingWeek()),
+        ]),
+      );
+      if (generation !== this.generation) return;
+      this.day.set(day);
+      this.upcoming.set(mapUpcomingTraining(upcoming));
+      this.week.set(mapTrainingWeek(week));
+      this.weekFailed.set(false);
+      this.cardHeld = false;
+      this.lastReadAt = Date.now();
+    } catch {
+      if (owner.current && generation === this.generation) {
+        void this.load();
+        void this.loadWeek();
+      }
+    }
+  }
+
   /** Whether the day's date is the week's last: a program's session still here then reads "the week ends today". */
   protected endsToday(day: string): boolean {
     const date = this.localDate();
@@ -886,7 +1053,9 @@ export class ClientToday {
           // Why a start was refused belonged to the day as it was (one left open, the day's limit).
           if (this.localDate() !== before.date || this.card()?.kind !== before.kind) {
             this.startProblem.set(null);
+            this.moveProblem.set(null);
           }
+          if (this.localDate() !== before.date) this.weekProblem.set(null);
           // Only a day drawn counts as read: one held back or failed is asked again on the next beat.
           this.lastReadAt = Date.now();
           // Focus on the card's heading stays there: a card of another kind brings its own heading.
@@ -1073,5 +1242,15 @@ export class ClientToday {
     this.startingRoutine.set(null);
     this.planLineSettled.set(false);
     this.proCardShown.set(false);
+    this.resetStarterChanges();
+  }
+
+  /** The bar is drawn afresh in another space, and nothing sent or refused there carries over. */
+  private resetStarterChanges(): void {
+    this.barDrawn.set(false);
+    this.weekBusy.set(false);
+    this.weekProblem.set(null);
+    this.moving.set(false);
+    this.moveProblem.set(null);
   }
 }

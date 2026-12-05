@@ -4,8 +4,11 @@ import type {
   CheckInAssignmentListItem,
   CheckInAssignmentListView,
   ClientTrainingWeekView,
+  ClientWeekStandingView,
   OwnPlansView,
+  WeekStandingKind,
 } from '../../core/api/generated';
+import type { WeekBarStanding } from '../../ui/week-bar';
 import { todaySessions, type TodaySessions } from '../account/own-sessions.models';
 
 export interface TrainingWeek {
@@ -13,19 +16,67 @@ export interface TrainingWeek {
   accessReason: string;
   localDate: string;
   weekStart: string;
-  /** A program's sessions planned and done each day, and the workouts of one's own finished (TRN-033). */
-  days: { date: string; scheduled: number; completed: number; ownCompleted: number }[];
+  /**
+   * A program's sessions planned and done each day, the workouts of one's own finished (TRN-033), and every workout
+   * finished on the day it was done (`WorkoutDay` v1, TRN-035), which a logger's bar says each day by.
+   */
+  days: {
+    date: string;
+    scheduled: number;
+    completed: number;
+    ownCompleted: number;
+    trained?: number;
+  }[];
+  /**
+   * A trainee of TB Gym's own space: whose week it is and how it stands against their own target, which Today draws as
+   * the bar (CX14a's `standing`, the trainee fix plan's CX14b); null for anyone else, who keeps the strip.
+   */
+  standing: WeekBarStanding | null;
 }
 
 export function mapTrainingWeek(value: ClientTrainingWeekView): TrainingWeek {
   return {
-    ...value,
+    isAllowed: value.isAllowed,
+    accessReason: value.accessReason,
+    localDate: value.localDate,
+    weekStart: value.weekStart,
     days: value.days.map((day) => ({
       date: day.date,
       scheduled: Number(day.scheduled),
       completed: Number(day.completed),
       // A read from before workouts of one's own carries none.
       ownCompleted: Number(day.ownCompleted ?? 0),
+      ...(day.trained === undefined ? {} : { trained: Number(day.trained) }),
+    })),
+    standing: value.standing ? mapWeekStanding(value.standing) : null,
+  };
+}
+
+const STANDING_KINDS: Record<WeekStandingKind, WeekBarStanding['kind']> = {
+  Starter: 'starter',
+  Program: 'program',
+  Logger: 'logger',
+};
+
+const wholeOrNull = (value: null | number | string | undefined): number | null =>
+  value === null || value === undefined ? null : Number(value);
+
+/** CX14a's week standing as the bar takes it: numbers as numbers, and the kind in the bar's own words. */
+export function mapWeekStanding(view: ClientWeekStandingView): WeekBarStanding {
+  return {
+    kind: STANDING_KINDS[view.kind],
+    target: wholeOrNull(view.target),
+    done: Number(view.done),
+    doneOn: view.doneOn,
+    paused: view.paused,
+    programName: view.programName,
+    week: wholeOrNull(view.week),
+    weeks: wholeOrNull(view.weeks),
+    pairs: view.pairs.map((pair) => ({
+      letter: pair.letter,
+      day: pair.day,
+      done: pair.done,
+      moved: pair.moved,
     })),
   };
 }

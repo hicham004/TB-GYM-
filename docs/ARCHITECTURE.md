@@ -876,7 +876,12 @@ workout's name is the card's link, stretched over it. Since the trainee fix plan
 Gym's starter (`starter-due`, `starter-done`, `starter-rest`, from CX14a's `starter` on the day read), decided in
 `trainingCard` so the dock decides as Today does; on Today the starter's START opens the session's page before it starts
 (`/training/house-sessions/{id}`), which the reveal takes too, and Today reads `HouseCoachStore` (lazy) only on a day
-that shows one of {Coach}'s lines. Today's reveal (`features/dashboard/open-moment.ts`)
+that shows one of {Coach}'s lines. Since CX14b2 a trainee's week, when the week read carries CX14a's standing, is the
+`WeekBar` (`ui/week-bar.ts`, with its own stylesheet and `WeekBarMemory`) in a `@defer (on immediate)` block above the
+card in place of the strip: the block sits outside the drawn-together gate, hidden until the core draws, so its file
+loads as the week answers and the core waits for the bar rather than the whole patience. The bar's options menu and
+the card's "Move it to" send through `StarterApi`, loaded by a dynamic import only when one is sent; a coach's client
+keeps the strip and loads none of it. Today's reveal (`features/dashboard/open-moment.ts`)
 listens on the document while Today is on screen, so START and CONTINUE grow the day's card (marked
 `data-day-card`), or the plate's own box when no part of the card is in the window, into the player; the
 dock holds no reveal code. The plate's moves (the press, a new look fading in, and after the player the

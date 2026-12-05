@@ -2070,6 +2070,12 @@ week or in an earlier house week, as things stood on the day it was done with th
 Today draws the starter's card from that read alone, a session due or still here as the hero whose name opens its page
 before it starts and whose plate reads START there (never starting it), and every next session's name a link to that
 page, so a session can be done early; a session still here is said by its day, never counted or called missed (R11).
+Since CX14b2 Today's week bar draws the week read's standing (TRN-020): a plate pair for each pair, filled once done,
+the collars shut on the day the week's standing was reached, no plates on a paused week, a logger's done then the
+rest of their days a week; its line names the program's week and what is done of what is planned, never a miss or a
+score. From the house week holding the start day until the starter is finished, the bar's options pause this week or
+carry it on, and a session still here moves to `moveTo` ("Move it to {Monday}"); each is sent through CX11a3's routes
+with the follow's version read, after a fresh antiforgery token, and Today reads the day and the week again after it.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

@@ -12,8 +12,8 @@ const STARTER = '/api/training/me/starter';
  * CX11a3's routes): its read, following it from a house day, stopping it, and a session of TB Gym's program read
  * before it starts. Kept out of `ApiClient`, which is in every page's first download, so it loads with the shelf
  * and the session's page. The server answers 404 to anyone who is not a current self-directed trainee of the
- * house. A write is sent only once the component that sends it has read a fresh antiforgery token; its start day,
- * pauses and moves wait for Today's week (CX14b).
+ * house. A write is sent only once the component that sends it has read a fresh antiforgery token. Today sends a
+ * week's pause, its carrying on and a session's move (CX14b), loading this file only when one is sent.
  */
 @Injectable({ providedIn: 'root' })
 export class StarterApi {
@@ -54,10 +54,46 @@ export class StarterApi {
       .pipe(map(toStarter));
   }
 
+  /**
+   * Pauses the house week starting `weekOf` (CX11a3's route, Today's "Pause this week", CX14b item 6): the week places
+   * nothing, kept as a date with no reason. Sent with the follow's version read; answers the starter's read.
+   */
+  pauseWeek(followId: string, weekOf: string, version: number): Observable<Starter> {
+    return this.http
+      .put<StarterView>(this.pauseUrl(followId, weekOf), { version })
+      .pipe(map(toStarter));
+  }
+
+  /** Takes the pause of the house week starting `weekOf` back (Today's "Carry on this week"). */
+  carryOnWeek(followId: string, weekOf: string, version: number): Observable<Starter> {
+    return this.http
+      .delete<StarterView>(this.pauseUrl(followId, weekOf), { body: { version } })
+      .pipe(map(toStarter));
+  }
+
+  /** Moves a session still here to `movedTo` (Today's "Move it to {Monday}", CX14a's `moveTo`), kept as a date alone. */
+  moveSession(
+    followId: string,
+    sessionId: string,
+    movedTo: string,
+    version: number,
+  ): Observable<Starter> {
+    return this.http
+      .put<StarterView>(
+        `${STARTER}/${encodeURIComponent(followId)}/moves/${encodeURIComponent(sessionId)}`,
+        { movedTo, version },
+      )
+      .pipe(map(toStarter));
+  }
+
   /** A session of TB Gym's program before it starts: its moves, their guide and what a start would answer now. */
   session(sessionId: string): Observable<HouseSessionView> {
     return this.http.get<HouseSessionView>(
       `/api/training/me/house-sessions/${encodeURIComponent(sessionId)}`,
     );
+  }
+
+  private pauseUrl(followId: string, weekOf: string): string {
+    return `${STARTER}/${encodeURIComponent(followId)}/pauses/${encodeURIComponent(weekOf)}`;
   }
 }

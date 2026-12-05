@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 import { mapStarterDay, trainingCard } from '../../core/client-day/client-day.models';
 import {
@@ -17,6 +18,7 @@ import {
   daysBetween,
   starterDayWords,
   starterMoveLines,
+  starterChangeRefusal,
   starterSizeLine,
 } from './today-starter.models';
 
@@ -150,5 +152,32 @@ describe('the starter’s words on Today (CX14b)', () => {
         TODAY,
       ),
     ).toBe(false);
+  });
+});
+
+describe('a refused change to the starter’s week on Today (CX14b2)', () => {
+  const refused = (status: number, error: object | null = null) =>
+    starterChangeRefusal(new HttpErrorResponse({ status, error }));
+
+  it('reads the week again after a stale version or a refusal in the server’s words, and not after a fault', () => {
+    expect(refused(409, { code: 'concurrency_conflict', message: 'Stale.' })).toEqual({
+      message: 'This week changed on another phone or tab. It’s up to date now, so try again.',
+      reread: true,
+    });
+    expect(
+      refused(409, {
+        code: 'starter_move_day',
+        message: 'Pick a day in the next six days with no other session.',
+      }),
+    ).toEqual({ message: 'Pick a day in the next six days with no other session.', reread: true });
+    expect(refused(0)).toEqual({
+      message: 'Couldn’t change this week. Check your connection and try again.',
+      reread: false,
+    });
+    expect(starterChangeRefusal(new Error('offline'))).toMatchObject({ reread: false });
+    expect(refused(503)).toEqual({
+      message: 'Couldn’t change this week. Try again.',
+      reread: false,
+    });
   });
 });

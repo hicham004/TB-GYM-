@@ -1,4 +1,6 @@
 import { formatDate, formatNumber } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { apiErrorMessage } from '../../core/api/api-error';
 import type {
   StarterDay,
   StarterMoveDay,
@@ -135,4 +137,40 @@ export function beforeStart(card: TrainingCard, today: string): boolean {
     card.next !== null &&
     daysBetween(today, card.starter.startsOn) > 0
   );
+}
+
+/** A change of the starter's week the server refused (CX14b item 6): its words, and whether Today reads its day again. */
+export interface StarterChangeRefusal {
+  readonly message: string;
+  /** The day and the week may have moved on: Today reads them again before it says why. */
+  readonly reread: boolean;
+}
+
+/**
+ * The words for a pause, its carrying on or a move the server refused (CX14b item 6): a version no longer the latest
+ * (409 `concurrency_conflict`) reads the day and the week again and says so; any other refusal says the server's own
+ * words ("Pick a day in the next six days with no other session.") once they are read again; a lost connection or a
+ * server fault reads nothing and asks for another try.
+ */
+export function starterChangeRefusal(error: unknown): StarterChangeRefusal {
+  if (!(error instanceof HttpErrorResponse) || error.status === 0) {
+    return {
+      message: $localize`Couldn’t change this week. Check your connection and try again.`,
+      reread: false,
+    };
+  }
+  const code = (error.error as { code?: unknown } | null)?.code;
+  if (code === 'concurrency_conflict') {
+    return {
+      message: $localize`This week changed on another phone or tab. It’s up to date now, so try again.`,
+      reread: true,
+    };
+  }
+  if (error.status >= 500) {
+    return { message: $localize`Couldn’t change this week. Try again.`, reread: false };
+  }
+  return {
+    message: apiErrorMessage(error, $localize`Couldn’t change this week. Try again.`),
+    reread: true,
+  };
 }

@@ -115,6 +115,33 @@ describe('StarterApi', () => {
     expect((await stopped).follow).toBeNull();
   });
 
+  it('pauses a house week and carries it on at the week’s own address, each with the version read (CX14b)', async () => {
+    const paused = firstValueFrom(api.pauseWeek(STARTER_FOLLOW_ID, '2026-11-23', 5));
+    const pause = http.expectOne(`/api/training/me/starter/${STARTER_FOLLOW_ID}/pauses/2026-11-23`);
+    expect(pause.request.method).toBe('PUT');
+    expect(pause.request.body).toEqual({ version: 5 });
+    pause.flush(followedStarter(0));
+    expect((await paused).follow?.followId).toBe(STARTER_FOLLOW_ID);
+
+    const carried = firstValueFrom(api.carryOnWeek(STARTER_FOLLOW_ID, '2026-11-23', 6));
+    const carry = http.expectOne(`/api/training/me/starter/${STARTER_FOLLOW_ID}/pauses/2026-11-23`);
+    expect(carry.request.method).toBe('DELETE');
+    expect(carry.request.body).toEqual({ version: 6 });
+    carry.flush(followedStarter(0));
+    expect((await carried).follow?.followId).toBe(STARTER_FOLLOW_ID);
+  });
+
+  it('moves a session to its new day with the version read (CX14b)', async () => {
+    const id = starterSessionId(1, 'Day B');
+    const moved = firstValueFrom(api.moveSession(STARTER_FOLLOW_ID, id, '2026-11-30', 7));
+    const request = http.expectOne(`/api/training/me/starter/${STARTER_FOLLOW_ID}/moves/${id}`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ movedTo: '2026-11-30', version: 7 });
+    request.flush(followedStarter(0));
+
+    expect((await moved).follow?.followId).toBe(STARTER_FOLLOW_ID);
+  });
+
   it('reads a session before it starts at its own address', async () => {
     const id = starterSessionId(1, 'Day A');
     const read = firstValueFrom(api.session(id));

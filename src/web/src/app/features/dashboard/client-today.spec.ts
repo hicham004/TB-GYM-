@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
-import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,10 +21,11 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
 import { OwnWorkoutApi } from '../training/own-workout-api';
+import { StarterApi } from '../training/starter-api';
 import type { UpcomingTraining } from '../training/training-read.models';
 import type { RenewalStatus } from './renewal.models';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../../ui/drawn-together';
-import { press, settle } from '../../../testing/dom';
+import { menuChoices, press, settle } from '../../../testing/dom';
 import {
   finishedProfile,
   halfwayProfile,
@@ -41,6 +42,7 @@ import {
   starterDayRead,
   starterDue,
   starterSession,
+  starterStanding,
   starterUpcoming,
   TODAY,
   upcoming,
@@ -108,6 +110,8 @@ async function render(
     /** What `GET /api/house/coach` answers (CX14b's {Coach} lines): a card, none (a 204, the default) or a failure. */
     houseCoach?: HouseCoachCardView | null | 'fail';
     providers?: unknown[];
+    /** How deferred blocks load: as in the app, unless a test drives them by hand (CX14b's bar). */
+    deferBlocks?: DeferBlockBehavior;
   } = {},
 ) {
   const coachRead = vi.fn(() => {
@@ -208,7 +212,7 @@ async function render(
       ...((options.providers ?? []) as never[]),
     ],
     // A trainee's plan line is deferred (CX02b): drawn as in the app, once its chunk has loaded.
-    deferBlockBehavior: DeferBlockBehavior.Playthrough,
+    deferBlockBehavior: options.deferBlocks ?? DeferBlockBehavior.Playthrough,
   }).compileComponents();
   const fixture = TestBed.createComponent(ClientToday);
   await settle(fixture);
@@ -4056,5 +4060,353 @@ describe('ClientToday: TB Gym’s starter on Today, and a program’s session st
     const plain = await render({ day: day(), upcoming: upcoming() });
     expect(plain.read()).toContain('Nothing left to do today.');
     expect(plain.read()).toContain('View training');
+  });
+});
+
+describe('ClientToday: the bar, Pause this week and the move (trainee fix plan CX14b2)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const OPTIONS = 'This week’s options';
+  const card = (host: HTMLElement) => host.querySelector<HTMLElement>('section.today-card')!;
+  const heading = (host: HTMLElement) => card(host).querySelector<HTMLElement>('h2')!;
+  const barSection = (host: HTMLElement) =>
+    host.querySelector<HTMLElement>('section.today-week--bar');
+  const line = (host: HTMLElement) => textOf(host.querySelector('[data-week-line]'));
+  const options = (host: HTMLElement) =>
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${OPTIONS}"]`);
+  const weekWith = (standing = starterStanding()) => ({ ...trainingWeek(), standing });
+  const dayB = starterSession({
+    sessionId: 'starter-b',
+    letter: 'B',
+    name: 'Day B',
+    day: '2026-09-22',
+  });
+  const fakeStarterApi = () => ({
+    pauseWeek: vi.fn((): unknown => of(null)),
+    carryOnWeek: vi.fn((): unknown => of(null)),
+    moveSession: vi.fn((): unknown => of(null)),
+  });
+  interface Reads {
+    today?: ReturnType<typeof vi.fn>;
+    week?: ReturnType<typeof vi.fn>;
+    starterApi?: ReturnType<typeof fakeStarterApi>;
+    deferBlocks?: DeferBlockBehavior;
+  }
+  /** A follower of the starter on Sunday 20 Sep, in week 1, whose week read carries its standing. */
+  async function barOf(read: ClientTrainingDayResult, reads: Reads = {}) {
+    const today = reads.today ?? vi.fn(() => of(read));
+    const week = reads.week ?? vi.fn(() => of(weekWith()));
+    const starterApi = reads.starterApi ?? fakeStarterApi();
+    const upcomingRead = vi.fn(() => of(starterUpcoming()));
+    const rendered = await render({
+      ...trainee({
+        getMyTrainingToday: today,
+        getMyTrainingWeek: week,
+        getMyUpcomingTraining: upcomingRead,
+      }),
+      day: read,
+      upcoming: starterUpcoming(),
+      providers: [{ provide: StarterApi, useValue: starterApi }],
+      deferBlocks: reads.deferBlocks,
+    });
+    return { ...rendered, today, week, upcomingRead, starterApi };
+  }
+  async function choose(fixture: Parameters<typeof settle>[0], host: HTMLElement, label: string) {
+    const trigger = options(host)!;
+    trigger.click();
+    await settle(fixture);
+    const choice = menuChoices(trigger).find((each) => textOf(each) === label);
+    if (!choice) throw new Error(`No “${label}” in the week’s options.`);
+    choice.click();
+    await settle(fixture);
+    await settle(fixture);
+  }
+  const conflict = (code: string, message = '') =>
+    throwError(() => new HttpErrorResponse({ status: 409, error: { code, message } }));
+
+  it('draws a trainee’s week as the bar in place of the strip, with its line; a coach’s client keeps the strip', async () => {
+    const { host } = await barOf(starterDayRead({ due: starterDue() }));
+    const section = barSection(host)!;
+    expect(section.getAttribute('aria-label')).toBe('This week’s training');
+    expect(section.classList).not.toContain('today-week--held');
+    expect(section.querySelector('app-week-bar')).not.toBeNull();
+    expect(host.querySelector('.today-week-days')).toBeNull();
+    expect(line(host)).toBe('Week 1 of Full Body Starter · 1 of 2 done');
+    // Today's pair is placed today, the first done; today's letter underlined.
+    const states = Array.from(section.querySelectorAll('.plate'))
+      .filter((_, index) => index % 2 === 0)
+      .map((plate) => plate.getAttribute('data-state'));
+    expect(states).toEqual(['done', 'today']);
+    expect(section.querySelector('.letter.today')?.getAttribute('data-day')).toBe('Sunday');
+    // The bar stands above the card.
+    expect(
+      section.compareDocumentPosition(card(host)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    TestBed.resetTestingModule();
+
+    // A logger: their days a week, no options.
+    const logger = await render({
+      ...trainee({
+        getMyTrainingWeek: vi.fn(() =>
+          of(
+            weekWith(
+              starterStanding({
+                kind: 'Logger',
+                target: 3,
+                done: 1,
+                programName: null,
+                week: null,
+                weeks: null,
+                pairs: [],
+              }),
+            ),
+          ),
+        ),
+      }),
+      day: day(),
+      upcoming: nothingAssigned(),
+    });
+    expect(line(logger.host)).toBe('1 of 3 this week');
+    expect(options(logger.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const client = await render();
+    expect(client.host.querySelector('app-week-bar')).toBeNull();
+    expect(barSection(client.host)).toBeNull();
+    expect(client.host.querySelector('.today-week-days')).not.toBeNull();
+  });
+
+  it('holds the week and the card until the bar is drawn, then draws them at once, not after the whole patience', async () => {
+    const started = Date.now();
+    const { fixture, host } = await barOf(starterDayRead({ due: starterDue() }), {
+      deferBlocks: DeferBlockBehavior.Manual,
+    });
+    // The bar's block is in the page, held out of sight, while Today waits for it.
+    expect(barSection(host)?.classList).toContain('today-week--held');
+    expect(host.querySelector('.today-waiting')).not.toBeNull();
+    expect(host.querySelector('#today-training-heading')).toBeNull();
+
+    const [bar] = await fixture.getDeferBlocks();
+    await bar.render(DeferBlockState.Complete);
+    await settle(fixture);
+
+    expect(host.querySelector('.today-waiting')).toBeNull();
+    expect(barSection(host)?.classList).not.toContain('today-week--held');
+    expect(host.querySelector('#today-training-heading')).not.toBeNull();
+    expect(Date.now() - started).toBeLessThan(DRAWN_TOGETHER_PATIENCE_MS);
+  });
+
+  it('offers the week’s options to a starter’s follower from the week holding the start day, and to nobody else', async () => {
+    const following = await barOf(starterDayRead({ due: starterDue() }));
+    const trigger = options(following.host)!;
+    expect(trigger.closest('.foot')).not.toBeNull();
+    trigger.click();
+    await settle(following.fixture);
+    expect(menuChoices(trigger).map(textOf)).toEqual(['Pause this week']);
+    TestBed.resetTestingModule();
+
+    // Before the house week holding the start day: CX11a3 refuses a pause there.
+    const before = await barOf(
+      starterDayRead({ startsOn: '2026-09-21', next: starterSession({ day: '2026-09-21' }) }),
+    );
+    expect(options(before.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    // The last session finished.
+    const finished = await barOf(
+      starterDayRead({ doneToday: starterSession(), finished: true, weekDoneToday: true }),
+    );
+    expect(options(finished.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    // A program's week: its bar, no options.
+    const program = await render({
+      ...trainee({
+        getMyTrainingWeek: vi.fn(() =>
+          of(
+            weekWith(
+              starterStanding({
+                kind: 'Program',
+                programName: 'Upper-Body Strength v3',
+                week: 4,
+                weeks: 8,
+              }),
+            ),
+          ),
+        ),
+      }),
+      day: day(),
+      upcoming: upcoming(),
+    });
+    expect(line(program.host)).toBe('Week 4 of Upper-Body Strength v3 · 1 of 2 done');
+    expect(options(program.host)).toBeNull();
+  });
+
+  it('pauses this week only once the token is refreshed, with the version read, then reads the day and the week again', async () => {
+    const paused = starterDayRead({ paused: true, next: dayB, firstDoneOn: '2026-09-17' });
+    const today = vi
+      .fn()
+      .mockReturnValueOnce(of(starterDayRead({ due: starterDue() })))
+      .mockReturnValue(of(paused));
+    const week = vi
+      .fn()
+      .mockReturnValueOnce(of(weekWith()))
+      .mockReturnValue(of(weekWith(starterStanding({ paused: true }))));
+    const { fixture, host, starterApi, upcomingRead } = await barOf(
+      starterDayRead({ due: starterDue() }),
+      { today, week },
+    );
+    const refresh = vi.mocked(TestBed.inject(CsrfService).refresh);
+    refresh.mockClear();
+    let resolveRefresh: () => void = () => undefined;
+    refresh.mockReturnValueOnce(new Promise<void>((resolve) => (resolveRefresh = resolve)));
+    const reads = { today: today.mock.calls.length, week: week.mock.calls.length };
+
+    await choose(fixture, host, 'Pause this week');
+    // Nothing is sent before the token.
+    expect(starterApi.pauseWeek).not.toHaveBeenCalled();
+    expect(options(host)?.getAttribute('aria-disabled')).toBe('true');
+    resolveRefresh();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(starterApi.pauseWeek).toHaveBeenCalledWith('follow-1', '2026-09-14', 3);
+    expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(
+      starterApi.pauseWeek.mock.invocationCallOrder[0],
+    );
+    expect(today.mock.calls.length).toBe(reads.today + 1);
+    expect(week.mock.calls.length).toBe(reads.week + 1);
+    expect(upcomingRead.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      starterApi.pauseWeek.mock.invocationCallOrder[0],
+    );
+    // The card and the bar redraw from the new reads; the button is free again, now offering Carry on.
+    expect(textOf(heading(host))).toBe('This week is paused.');
+    expect(line(host)).toBe('Week 1 of Full Body Starter · paused this week');
+    expect(options(host)?.getAttribute('aria-disabled')).toBeNull();
+    expect(document.activeElement).toBe(options(host));
+    options(host)!.click();
+    await settle(fixture);
+    expect(menuChoices(options(host)!).map(textOf)).toEqual(['Carry on this week']);
+  });
+
+  it('carries a paused week on, the token refreshed first, with the version read', async () => {
+    const pausedDay = starterDayRead({ paused: true, next: dayB, version: 4 });
+    const { fixture, host, starterApi } = await barOf(pausedDay, {
+      week: vi.fn(() => of(weekWith(starterStanding({ paused: true })))),
+    });
+    const refresh = vi.mocked(TestBed.inject(CsrfService).refresh);
+    refresh.mockClear();
+
+    await choose(fixture, host, 'Carry on this week');
+
+    expect(starterApi.carryOnWeek).toHaveBeenCalledWith('follow-1', '2026-09-14', 4);
+    expect(starterApi.pauseWeek).not.toHaveBeenCalled();
+    expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(
+      starterApi.carryOnWeek.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('moves a session still here to the day CX14a names, then reads the day again and puts focus on the new card', async () => {
+    const stillHere = starterDayRead({
+      due: starterDue({ stillHere: true, day: '2026-09-17', moveTo: '2026-09-22' }),
+    });
+    const moved = starterDayRead({ next: dayB, firstDoneOn: '2026-09-15' });
+    const today = vi.fn().mockReturnValueOnce(of(stillHere)).mockReturnValue(of(moved));
+    const { fixture, host, starterApi } = await barOf(stillHere, { today });
+    const refresh = vi.mocked(TestBed.inject(CsrfService).refresh);
+    refresh.mockClear();
+
+    const move = card(host).querySelector<HTMLButtonElement>('[data-starter-move]')!;
+    expect(textOf(move)).toBe('Move it to Tuesday');
+    move.click();
+    await settle(fixture);
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(starterApi.moveSession).toHaveBeenCalledWith('follow-1', 'starter-a', '2026-09-22', 3);
+    expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(
+      starterApi.moveSession.mock.invocationCallOrder[0],
+    );
+    expect(textOf(heading(host))).toBe('Rest day.');
+    expect(card(host).querySelector('[data-starter-move]')).toBeNull();
+    expect(document.activeElement).toBe(heading(host));
+  });
+
+  it('offers no move when no day in the next six is free', async () => {
+    const { host } = await barOf(
+      starterDayRead({ due: starterDue({ stillHere: true, day: '2026-09-17', moveTo: null }) }),
+    );
+    expect(textOf(card(host).querySelector('[data-starter-still-here]'))).toBe(
+      'Thursday’s session is still here.',
+    );
+    expect(card(host).querySelector('[data-starter-move]')).toBeNull();
+  });
+
+  it('says a stale version once the day and the week are read again, and the server’s own words otherwise', async () => {
+    const stillHere = starterDayRead({
+      due: starterDue({ stillHere: true, day: '2026-09-17', moveTo: '2026-09-22' }),
+    });
+    const starterApi = fakeStarterApi();
+    starterApi.moveSession
+      .mockReturnValueOnce(conflict('concurrency_conflict'))
+      .mockReturnValueOnce(
+        conflict('starter_move_day', 'Pick a day in the next six days with no other session.'),
+      )
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const { fixture, host, today, week } = await barOf(stillHere, { starterApi });
+    const problem = () => textOf(card(host).querySelector('.today-problem'));
+    const moveOnce = async () => {
+      card(host).querySelector<HTMLButtonElement>('[data-starter-move]')!.click();
+      await settle(fixture);
+      await settle(fixture);
+    };
+    let reads = today.mock.calls.length;
+
+    await moveOnce();
+    expect(problem()).toBe(
+      'This week changed on another phone or tab. It’s up to date now, so try again.',
+    );
+    expect(today.mock.calls.length).toBe(reads + 1);
+    expect(week.mock.calls.length).toBeGreaterThan(1);
+    expect(card(host).querySelector('.today-problem')?.getAttribute('role')).toBe('alert');
+
+    reads = today.mock.calls.length;
+    await moveOnce();
+    expect(problem()).toBe('Pick a day in the next six days with no other session.');
+    expect(today.mock.calls.length).toBe(reads + 1);
+
+    // A lost connection reads nothing again.
+    reads = today.mock.calls.length;
+    await moveOnce();
+    expect(problem()).toBe('Couldn’t change this week. Check your connection and try again.');
+    expect(today.mock.calls.length).toBe(reads);
+  });
+
+  it('says a refused pause under the bar’s line, and keeps the button busy while one is out', async () => {
+    const starterApi = fakeStarterApi();
+    const pending = new Subject<null>();
+    starterApi.pauseWeek
+      .mockReturnValueOnce(pending)
+      .mockReturnValueOnce(conflict('starter_week_over', 'This week is over.'));
+    const { fixture, host } = await barOf(starterDayRead({ due: starterDue() }), { starterApi });
+
+    await choose(fixture, host, 'Pause this week');
+    expect(options(host)?.getAttribute('aria-disabled')).toBe('true');
+    // A second press while it is out opens nothing and sends nothing.
+    options(host)!.click();
+    await settle(fixture);
+    expect(options(host)?.getAttribute('aria-expanded')).not.toBe('true');
+    expect(starterApi.pauseWeek).toHaveBeenCalledTimes(1);
+    pending.next(null);
+    pending.complete();
+    await settle(fixture);
+    await settle(fixture);
+    expect(options(host)?.getAttribute('aria-disabled')).toBeNull();
+
+    await choose(fixture, host, 'Pause this week');
+    const refused = barSection(host)!.querySelector('.today-problem');
+    expect(textOf(refused)).toBe('This week is over.');
+    expect(refused?.getAttribute('role')).toBe('alert');
+    expect(card(host).querySelector('.today-problem')).toBeNull();
   });
 });

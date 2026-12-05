@@ -133,3 +133,27 @@
     inline-size: min(2rem, 100% - 0.375rem);
   }
 }
+
+// A trainee's bar (CX14b item 3): drawn while Today waits, out of sight until the week and the card arrive together.
+.today-week--held {
+  display: none;
+}
+
+// The bar's waiting shape, should its file still be on its way once the page is drawn.
+.today-week-bar-waiting {
+  block-size: 9.25rem;
+  border-radius: 12px;
+  background: var(--color-surface-subtle);
+}
+
+// A pause or its carrying on refused, under the bar's line, as the card says its own refusals.
+.today-week .today-problem {
+  background: var(--tb-danger-soft);
+  border-radius: 8px;
+  color: var(--tb-ink);
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.75rem;
+}

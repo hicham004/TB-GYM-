@@ -13,6 +13,7 @@ import {
   starterDayRead,
   starterDue,
   starterSession,
+  starterStanding,
   starterUpcoming,
   TODAY,
   upcoming,
@@ -22,6 +23,7 @@ import {
   checkInRow,
   coachMessage,
   mapTrainingWeek,
+  mapWeekStanding,
   nutritionRow,
   type ReadState,
   rowAccessLabel,
@@ -420,7 +422,48 @@ describe('Today and workouts of one’s own (notes plan N9b3, TRN-033)', () => {
         { date: '2026-09-15', scheduled: 0, completed: 0, ownCompleted: 1 },
         { date: '2026-09-16', scheduled: 1, completed: 0, ownCompleted: 0 },
       ],
+      standing: null,
     });
+  });
+
+  it('reads CX14a’s standing and each day’s workouts as numbers, for the bar (CX14b)', () => {
+    const week = mapTrainingWeek({
+      ...trainingWeek(),
+      days: [
+        { date: '2026-09-14', scheduled: 0, completed: 0, ownCompleted: 0, trained: '2' },
+        { date: '2026-09-15', scheduled: 0, completed: 0, ownCompleted: 0 },
+      ],
+      standing: starterStanding({ target: '2', done: '1', week: '1', weeks: '3' }),
+    });
+
+    expect(week.days.map((each) => each.trained)).toEqual([2, undefined]);
+    expect(week.standing).toEqual({
+      kind: 'starter',
+      target: 2,
+      done: 1,
+      doneOn: null,
+      paused: false,
+      programName: 'Full Body Starter',
+      week: 1,
+      weeks: 3,
+      pairs: [
+        { letter: 'A', day: '2026-09-17', done: true, moved: false },
+        { letter: 'B', day: TODAY, done: false, moved: false },
+      ],
+    });
+    // A logger's: no target with "Not sure yet", no program, no pairs.
+    expect(
+      mapWeekStanding(
+        starterStanding({
+          kind: 'Logger',
+          target: null,
+          programName: null,
+          week: null,
+          weeks: null,
+          pairs: [],
+        }),
+      ),
+    ).toMatchObject({ kind: 'logger', target: null, week: null, weeks: null, pairs: [] });
   });
 
   it('ticks a day once every session is done and anything was done, a session or a workout of one’s own (T6, V6)', () => {

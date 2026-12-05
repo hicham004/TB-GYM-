@@ -9154,6 +9154,23 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
 - **CX14b1 · a session due over one done today.** With a session done today and another still here, the card shows
   the one still here (the plate's START opens it), not "Day A done.". The other way: the one done, the other named as
   next. Recommendation: keep.
+- **CX14b2 · a planned pair on Today in the control line.** The row asks for CX13b's tokens for each state, and CX13b
+  outlines a planned pair in the accent ink, which is also today's. Built: on Today a planned pair is outlined in
+  `--color-border-control`, today's in `--tb-accent-ink`, a done pair filled; the first run's bar keeps its accent
+  outline. The other way: every planned pair in the accent ink, today's told apart by its underlined letter alone.
+  Recommendation: keep.
+- **CX14b2 · where a refusal is said.** The row says it "on the card's line". Built: a refused pause or carry on under
+  the bar's line, beside the menu that sent it; a refused move under "Move it to" in the card. The other way: both in
+  the card. Recommendation: keep, each beside its own button.
+- **CX14b2 · a logger with no target counts workouts.** Built: "{n} workouts this week" counts the week's finished
+  workouts (two on one day are two), at least the standing's `done`; with a target the line counts days, as CX14a's
+  `done` does. The other way: days in both. Recommendation: keep; the words say workouts.
+- **CX14b2 · no week's options on the day the starter is finished.** Built: the menu shows from the house week holding
+  the start day until the last session is done; the day it is done there is nothing left to pause. The other way: the
+  menu through that day too. Recommendation: keep.
+- **CX14b2 · a moved pair looks like any other.** CX14a marks a pair `moved`; built: it is drawn by its state alone
+  (planned, today or done), with `data-moved` for tests, its letter under its new day. The other way: a mark for a
+  moved pair (a dashed outline). Recommendation: keep; the day under it already says where it went.
 - **CX14c · the plate's day letters name a day within the next six days; a session further away leaves the quiet
   plate, so "THU" never points at the wrong week.** The other way: letters for any next session. Recommendation: keep.
 - **CX14d · the finish's tiles become one line in TB Gym's own space ("34 min · 8 sets · 4 moves"), with no volume; a

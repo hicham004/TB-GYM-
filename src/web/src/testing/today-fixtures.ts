@@ -11,6 +11,7 @@ import type {
   ClientStarterDueView,
   ClientStarterSessionView,
   ClientTrainingDayResult,
+  ClientWeekStandingView,
   ClientWorkoutView,
   SessionGuideExerciseView,
 } from '../app/core/api/generated';
@@ -180,6 +181,32 @@ export function starterDayRead(
   starter: Partial<ClientStarterDayView> = {},
 ): ClientTrainingDayResult {
   return { ...day(), starter: starterDay(starter) };
+}
+
+/**
+ * CX14a's week standing of a follower of the starter, as Today's bar draws it (CX14b): week 1 of Full Body Starter, Day A
+ * done on Thursday 17 Sep and Day B placed today, Sunday 20 Sep.
+ */
+export function starterStanding(
+  overrides: Partial<ClientWeekStandingView> = {},
+): ClientWeekStandingView {
+  return {
+    kind: 'Starter',
+    target: 2,
+    done: 1,
+    doneOn: null,
+    paused: false,
+    programName: 'Full Body Starter',
+    week: 1,
+    weeks: 3,
+    pairs: [
+      { letter: 'A', day: '2026-09-17', done: true, moved: false },
+      { letter: 'B', day: TODAY, done: false, moved: false },
+    ],
+    rule: 'StarterWeek',
+    ruleVersion: '2.0',
+    ...overrides,
+  };
 }
 
 /** The upcoming read of a follower of the starter: no block covers today, none comes later. */

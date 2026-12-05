@@ -15,6 +15,7 @@ import {
   starterDay,
   starterDue,
   starterSession,
+  starterStanding,
   STATES,
   TODAY,
   trainingWeek,
@@ -609,6 +610,8 @@ interface TraineeToday {
   readonly day?: () => object;
   /** The week's days over nothing scheduled: each may set `scheduled`, `completed` and `ownCompleted`. */
   readonly week?: readonly { scheduled?: number; completed?: number; ownCompleted?: number }[];
+  /** CX14a's standing on the week's read, which draws Today's bar (CX14b2); a read without one draws the strip. */
+  readonly standing?: () => object;
   /** Training is outside the trainee's plan. */
   readonly closed?: boolean;
   /** The training card's heading once it is drawn; the offer to start a workout by default. */
@@ -711,6 +714,7 @@ async function openTraineeToday(
             completed: 0,
             ...options.week?.[index],
           })),
+          ...(options.standing ? { standing: options.standing() } : {}),
         }),
       'GET /api/client-renewal/me': (route: Route) => json(route, 200, planRunning),
       'GET /api/messaging/conversations': (route: Route) =>
@@ -2100,13 +2104,24 @@ const STARTER_DAY_B = starterSession({
 const STARTER_STATES = {
   'first day, Day A due': {
     day: () => starterDay({ startsOn: TODAY, due: starterDue() }),
+    standing: () =>
+      starterStanding({
+        target: 1,
+        pairs: [{ letter: 'A', day: TODAY, done: false, moved: false }],
+      }),
     heading: 'Today · Day A',
     says: 'last time 8 kg × 10',
+    line: 'Week 1 of Full Body Starter · 0 of 1 done',
   },
   'Thursday’s session still here': {
-    day: () => starterDay({ due: starterDue({ stillHere: true, day: '2026-09-17' }) }),
+    day: () =>
+      starterDay({
+        due: starterDue({ stillHere: true, day: '2026-09-17', moveTo: '2026-09-21' }),
+      }),
+    standing: () => starterStanding(),
     heading: 'Day A',
     says: 'Thursday’s session is still here.',
+    line: 'Week 1 of Full Body Starter · 0 of 2 done',
   },
   'Day A done today': {
     day: () =>
@@ -2117,8 +2132,16 @@ const STARTER_STATES = {
         doneCount: 1,
         firstDoneOn: TODAY,
       }),
+    standing: () =>
+      starterStanding({
+        target: 1,
+        done: 1,
+        doneOn: TODAY,
+        pairs: [{ letter: 'A', day: TODAY, done: true, moved: false }],
+      }),
     heading: 'Day A done.',
     says: 'Next: Tuesday · Day B',
+    line: 'Week 1 of Full Body Starter · 1 of 1 done',
   },
   'week 1 done today': {
     day: () =>
@@ -2130,8 +2153,18 @@ const STARTER_STATES = {
         firstDoneOn: '2026-09-17',
         next: starterSession({ weekNumber: 2, day: '2026-09-22' }),
       }),
+    standing: () =>
+      starterStanding({
+        done: 2,
+        doneOn: TODAY,
+        pairs: [
+          { letter: 'A', day: '2026-09-17', done: true, moved: false },
+          { letter: 'B', day: TODAY, done: true, moved: false },
+        ],
+      }),
     heading: 'Week 1 done.',
     says: '2 of 2. That’s the whole week.',
+    line: 'Week 1 of Full Body Starter · 2 of 2 done',
   },
   'a rest day after the first session': {
     day: () =>
@@ -2141,33 +2174,69 @@ const STARTER_STATES = {
         doneCount: 1,
         firstDoneOn: '2026-09-19',
       }),
+    standing: () =>
+      starterStanding({
+        target: 1,
+        done: 1,
+        doneOn: '2026-09-19',
+        pairs: [{ letter: 'A', day: '2026-09-19', done: true, moved: false }],
+      }),
     heading: 'Rest day.',
     says: 'Next: Tuesday · Day B, about 35 minutes.',
+    line: 'Week 1 of Full Body Starter · 1 of 1 done',
   },
   'a paused week': {
     day: () => starterDay({ next: STARTER_DAY_B, paused: true, firstDoneOn: '2026-09-17' }),
+    standing: () => starterStanding({ paused: true, pairs: [] }),
     heading: 'This week is paused.',
     says: 'Day B is next, on Tuesday.',
+    line: 'Week 1 of Full Body Starter · paused this week',
   },
   'a new week': {
     day: () => starterDay({ next: STARTER_DAY_B, newWeek: true, firstDoneOn: '2026-09-17' }),
+    standing: () =>
+      starterStanding({
+        target: 1,
+        done: 1,
+        doneOn: '2026-09-17',
+        pairs: [{ letter: 'A', day: '2026-09-17', done: true, moved: false }],
+      }),
     heading: 'New week.',
     says: 'Day B is Tuesday.',
+    line: 'Week 1 of Full Body Starter · 1 of 1 done',
   },
   'the day before the start': {
     day: () => starterDay({ startsOn: '2026-09-21', next: starterSession({ day: '2026-09-21' }) }),
+    // Before the house week holding the start day, the week is the trainee's own (CX14a): their days a week.
+    standing: () =>
+      starterStanding({
+        kind: 'Logger',
+        target: 2,
+        programName: null,
+        week: null,
+        weeks: null,
+        pairs: [],
+      }),
     heading: 'Tomorrow · Day A',
     says: 'about 35 minutes · 4 moves',
+    line: '0 of 2 this week',
   },
 } as const;
 type StarterState = keyof typeof STARTER_STATES;
 
 /** A trainee of the house who follows the starter, with {Coach} named on the card settings. */
-async function openStarterToday(page: Page, state: StarterState, width = 390, height = 844) {
+async function openStarterToday(
+  page: Page,
+  state: StarterState,
+  width = 390,
+  height = 844,
+  extra: TraineeToday['extra'] = {},
+) {
   await openTraineeToday(page, width, height, {
     day: STARTER_STATES[state].day,
+    standing: STARTER_STATES[state].standing,
     heading: STARTER_STATES[state].heading,
-    extra: { 'GET /api/house/coach': (route: Route) => json(route, 200, RAMI_CARD) },
+    extra: { 'GET /api/house/coach': (route: Route) => json(route, 200, RAMI_CARD), ...extra },
   });
 }
 
@@ -2185,8 +2254,13 @@ for (const state of Object.keys(STARTER_STATES) as StarterState[]) {
 
     const card = page.locator('section.today-card');
     await expect(card).toContainText(STARTER_STATES[state].says);
+    // The bar above the card, in place of the strip, with its line (CX14b2).
+    const bar = page.locator('section.today-week--bar');
+    await expect(bar.locator('[data-week-line]')).toHaveText(STARTER_STATES[state].line);
+    await expect(page.locator('.today-week-days')).toHaveCount(0);
     // R11: no count of a miss, no red, no streak.
     await expect(card).not.toContainText(/missed|overdue|streak|late/i);
+    await expect(bar).not.toContainText(/missed|overdue|streak|late|%/i);
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
     await page.screenshot({
@@ -2291,6 +2365,164 @@ test('at 390px a starter’s rest day matches its baseline: the next session, {C
   await next.getByRole('link', { name: 'Day B' }).focus();
   await page.keyboard.press('Tab');
   await expect(own).toBeFocused();
+});
+
+// ---------- Today is the week: the bar, Pause this week and the move (the trainee fix plan's CX14b2) ----------
+
+const STARTER_FOLLOW = '00000000-0000-4000-8000-00000000f011';
+const PAUSE_URL = `/api/training/me/starter/${STARTER_FOLLOW}/pauses/2026-09-14`;
+/** What CX11a3's routes answer; Today reads the day and the week again rather than reading this. */
+const STARTER_ANSWER = {
+  isAllowed: true,
+  accessReason: 'Granted',
+  today: TODAY,
+  follow: null,
+  sessions: [],
+  nextSessionId: null,
+  doneCount: 0,
+  sessionCount: 0,
+  isFinished: false,
+  finishedOn: null,
+};
+
+test('at 390px the keyboard reaches the week’s options, then the card’s link, then Move (CX14b2)', async ({
+  page,
+}) => {
+  await openStarterToday(page, 'Thursday’s session still here');
+
+  const options = page.getByRole('button', { name: 'This week’s options' });
+  const name = page.locator('#today-training-heading a.today-open');
+  const move = page.getByRole('button', { name: 'Move it to Monday' });
+  await expect(move).toBeVisible();
+  // The bar stands above the card, its options under its line.
+  const bar = (await page.locator('section.today-week--bar').boundingBox())!;
+  const card = (await page.locator('section.today-card').boundingBox())!;
+  expect(bar.y + bar.height).toBeLessThanOrEqual(card.y + 1);
+  await options.focus();
+  await page.keyboard.press('Tab');
+  await expect(name).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(move).toBeFocused();
+  await page.screenshot({
+    path: test.info().outputPath('cx14b2-today-move-focused-390.png'),
+    fullPage: true,
+  });
+});
+
+test('at 390px a starter’s week pauses and carries on by keyboard, sent with the version, the bar and the card redrawn with no reload (CX14b2)', async ({
+  page,
+}) => {
+  let paused = false;
+  const sent: { method: string; body: unknown }[] = [];
+  const rest = STARTER_STATES['a rest day after the first session'];
+  const pausedWeek = STARTER_STATES['a paused week'];
+  const change = (to: boolean) => (route: Route) => {
+    sent.push({ method: route.request().method(), body: route.request().postDataJSON() });
+    paused = to;
+    return json(route, 200, STARTER_ANSWER);
+  };
+  await openTraineeToday(page, 390, 844, {
+    day: () => (paused ? pausedWeek : rest).day(),
+    standing: () => (paused ? pausedWeek : rest).standing(),
+    heading: rest.heading,
+    extra: {
+      'GET /api/house/coach': (route: Route) => json(route, 200, RAMI_CARD),
+      [`PUT ${PAUSE_URL}`]: change(true),
+      [`DELETE ${PAUSE_URL}`]: change(false),
+    },
+  });
+  await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
+
+  const heading = page.locator('#today-training-heading');
+  const line = page.locator('section.today-week--bar [data-week-line]');
+  const options = page.getByRole('button', { name: 'This week’s options' });
+  await expect(line).toHaveText(rest.line);
+  await options.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  const pause = page.getByRole('button', { name: 'Pause this week' });
+  await expect(pause).toBeFocused();
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx14b2-today-options-open-390.png'),
+    fullPage: true,
+  });
+  await page.keyboard.press('Enter');
+
+  await expect(heading).toHaveText('This week is paused.');
+  await expect(line).toHaveText(pausedWeek.line);
+  await expect(page.locator('section.today-week--bar .plate')).toHaveCount(0);
+  await expect(options).toBeFocused();
+  expect(sent).toEqual([{ method: 'PUT', body: { version: 3 } }]);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx14b2-today-paused-390.png'),
+    fullPage: true,
+  });
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Carry on this week' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(heading).toHaveText('Rest day.');
+  await expect(line).toHaveText(rest.line);
+  expect(sent).toEqual([
+    { method: 'PUT', body: { version: 3 } },
+    { method: 'DELETE', body: { version: 3 } },
+  ]);
+  expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
+});
+
+test('at 390px a session still here moves to the day named, sent with the version, and the card reads the new day (CX14b2)', async ({
+  page,
+}) => {
+  let moved = false;
+  const sent: unknown[] = [];
+  const still = STARTER_STATES['Thursday’s session still here'];
+  const dayB = { sessionId: STARTER_DAY_B.sessionId, letter: 'B', name: 'Day B' };
+  await openTraineeToday(page, 390, 844, {
+    day: () => (moved ? starterDay({ due: starterDue(dayB) }) : still.day()),
+    standing: () =>
+      moved
+        ? starterStanding({
+            target: 1,
+            pairs: [{ letter: 'B', day: TODAY, done: false, moved: false }],
+          })
+        : still.standing(),
+    heading: still.heading,
+    extra: {
+      'GET /api/house/coach': (route: Route) => json(route, 200, RAMI_CARD),
+      [`PUT /api/training/me/starter/${STARTER_FOLLOW}/moves/${STARTER_DAY_A}`]: (route: Route) => {
+        sent.push(route.request().postDataJSON());
+        moved = true;
+        return json(route, 200, STARTER_ANSWER);
+      },
+    },
+  });
+
+  await page.getByRole('button', { name: 'Move it to Monday' }).click();
+
+  const heading = page.locator('#today-training-heading');
+  await expect(heading).toHaveText('Today · Day B');
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Move it to/ })).toHaveCount(0);
+  expect(sent).toEqual([{ movedTo: '2026-09-21', version: 3 }]);
+  await expect(page.locator('section.today-week--bar [data-week-line]')).toHaveText(
+    'Week 1 of Full Body Starter · 0 of 1 done',
+  );
+  await page.screenshot({
+    path: test.info().outputPath('cx14b2-today-moved-390.png'),
+    fullPage: true,
+  });
+});
+
+test('a week read with no standing, as a coach’s client’s, keeps the strip and no week’s options (CX14b2)', async ({
+  page,
+}) => {
+  await openTraineeToday(page, 390, 844);
+  await expect(page.locator('.today-week-days')).toBeVisible();
+  await expect(page.locator('app-week-bar')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'This week’s options' })).toHaveCount(0);
 });
 
 test('a rest day of a trainee’s program says a session of this week still here, linked to Training, and the plate stays quiet (CX14b)', async ({

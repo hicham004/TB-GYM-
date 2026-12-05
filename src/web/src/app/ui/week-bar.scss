@@ -1,0 +1,210 @@
+// The letters' gap and size are shares of their row, each a hair short of it, so seven always fit on
+// one line where they can, sub-pixels and all.
+:host {
+  --week-bar-gap: clamp(0px, calc((100% - 7 * 2.5rem) / 6 - 0.25px), 0.375rem);
+  color: var(--tb-ink);
+  display: block;
+}
+
+.drawing {
+  block-size: auto;
+  display: block;
+  inline-size: 100%;
+  max-block-size: 7.5rem;
+}
+
+.shaft {
+  fill: var(--tb-ink);
+}
+
+.sleeve {
+  fill: var(--tb-muted);
+}
+
+.collar {
+  fill: none;
+  stroke: var(--tb-ink);
+  stroke-width: 3;
+}
+
+// A planned session: an outlined plate on the bar's own ground, so the sleeve passes behind it.
+.plate {
+  fill: var(--week-bar-ground, var(--tb-bg));
+  stroke: var(--tb-accent-ink);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+// Today's bar (CX14b): a pair still to do is outlined in the control line, one placed today in the accent ink, and
+// one done is filled in the accent ink with a lime edge; each 3:1 against the page in light and dark.
+.plate--planned {
+  stroke: var(--color-border-control);
+}
+
+.plate--today {
+  stroke: var(--tb-accent-ink);
+}
+
+.plate--done {
+  fill: var(--tb-accent-ink);
+  stroke: var(--tb-accent);
+}
+
+// Shut against the plates once the week is done: filled in the bar's ink.
+.collar--shut {
+  fill: var(--tb-ink);
+}
+
+// Along the shaft (56% of the bar) where seven letters fit, as wide as seven need otherwise, and the
+// whole width once they cannot fit on one line (200% text), where the row wraps.
+.days {
+  column-gap: var(--week-bar-gap);
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: clamp(min(100%, 21.5rem), 56%, 100%);
+  justify-content: center;
+  margin-block-start: 0.25rem;
+  margin-inline: auto;
+  row-gap: 0.25rem;
+}
+
+.day {
+  align-items: center;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  inline-size: clamp(2.5rem, calc((100% - 6 * var(--week-bar-gap)) / 7 - 0.2px), 2.75rem);
+}
+
+.letter {
+  align-items: center;
+  background: none;
+  block-size: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  color: var(--tb-muted);
+  display: flex;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  inline-size: 100%;
+  justify-content: center;
+  line-height: 1;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+
+// The chalk circle: drawn inside the letter's box, so the box keeps its size either way.
+.letter::before {
+  block-size: 2.125rem;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  content: '';
+  inline-size: 2.125rem;
+  inset: 50% auto auto 50%;
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.letter.chosen {
+  color: var(--tb-ink);
+  font-weight: 600;
+}
+
+.letter.chosen::before {
+  border-color: var(--tb-ink);
+}
+
+button.letter {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button.letter:hover:not(.chosen)::before {
+  border-color: var(--tb-line-strong);
+}
+
+button.letter:focus-visible {
+  outline: var(--focus-ring-width) solid var(--tb-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+// Today's letter, underlined with a 3 px bar in the accent ink, centred in either direction.
+.letter.today {
+  color: var(--tb-ink);
+  font-weight: 700;
+}
+
+.letter.today::after {
+  background: var(--tb-accent-ink);
+  block-size: 3px;
+  border-radius: 2px;
+  content: '';
+  inline-size: 1.25rem;
+  inset-block-end: 0.125rem;
+  inset-inline: 0;
+  margin-inline: auto;
+  position: absolute;
+}
+
+.session {
+  block-size: 1.25rem;
+  color: var(--tb-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+// Today's one line under the bar, the page's own controls at its end; it wraps beside them at 200% text.
+.foot {
+  align-items: center;
+  display: flex;
+  gap: var(--space-4);
+  justify-content: center;
+  margin-block-start: 0.25rem;
+}
+
+.line {
+  color: var(--tb-ink);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 1.35;
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+@media (forced-colors: active) {
+  .shaft,
+  .sleeve {
+    fill: CanvasText;
+  }
+
+  .collar,
+  .plate {
+    stroke: CanvasText;
+  }
+
+  .plate {
+    fill: Canvas;
+  }
+
+  .plate--done,
+  .collar--shut,
+  .letter.today::after {
+    fill: CanvasText;
+    background: CanvasText;
+  }
+
+  .letter.chosen::before {
+    border-color: CanvasText;
+  }
+
+  button.letter.chosen::before {
+    border-color: ButtonText;
+  }
+}

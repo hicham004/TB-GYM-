@@ -1607,7 +1607,10 @@ Semantic success, warning, danger and info colours are re-tuned to sit on cream 
     `.tb-player-reveal` rules in `_ui.scss`, beside the theme switch's), given up for a plain cut when
     the new page takes over 300 ms; the player's two chunks preload on idle once Today's reads settle,
     or on a press, and the player's parts rise once its read lands. A modifier click, reduced motion,
-    the switch and a browser without the feature keep the plain navigation. Since R7.2c the client dock's
+    the switch and a browser without the feature keep the plain navigation. Today's week bar (trainee fix plan
+    CX14b2, the switch `CX14`): a pair done since the bar last drew in this app load fills over 320 ms, then the
+    collars close with a small overshoot over 320 ms; a first draw, a reload, another day, an unchanged read and
+    reduced motion draw it still. Since R7.2c the client dock's
     plate opens the workout through the same reveal (Today listens on the document; the page grows from
     the card, or the plate's box when no part of the card shows), and the plate moves in its own
     stylesheet behind the switch `R7.2` (`tb-motion-off = R7.2`): the press (0.97, 120 ms), a new look
@@ -1840,7 +1843,10 @@ Tokens are theme-ready from R1, so this costs little later.
   buttons named by their day with `aria-pressed`, one tab stop that the arrows move (mirrored right to left), 44 px
   where seven fit and 40 px on a 320 px phone, in a row centred on the shaft where seven fit and wrapping at 200%
   text. A new pair pops in (`Motion.pop`). It reads no `window` or `dataset`, so a build-time render draws it. Shown
-  in the lab, bare and pickable; CX14b extends it in place.
+  in the lab, bare and pickable; CX14b extends it in place. Since CX14b2 it also takes a week's `standing` (Today's):
+  each pair planned (the control line), today's (the accent ink, its letter underlined) or done (filled), the collars
+  shut once the standing is reached, a line and a hidden list of the days under it, and projected content beside the
+  line (Today's options menu); its styles moved to `week-bar.scss`.
 - Built in R6.2a: two more packages, `@angular/platform-server` and `@angular/ssr`, pinned to the
   installed Angular version, for one thing only: the production build renders the homepage as finished
   HTML (`index.html`) and keeps the plain shell as `index.csr.html`; there is no Node server. nginx serves
@@ -3053,7 +3059,8 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   button. Since R7.2c the big button is the dock's plate (§5 M0): the card's filled Open workout,
   Continue workout and Carry on are gone, and the workout's name is the card's link, stretched over it;
   View workout, a trainee's Start a workout and its routines stay.
-- A **week strip** with completion rings.
+- A **week strip** with completion rings. Since the trainee fix plan's CX14b2 a trainee of TB Gym's own space reads
+  the week's bar in its place (below); a coach's client keeps the strip.
 - A nutrition macro ring, a check-in-due card and the coach's latest message.
 - Audit A9 (2026-10-20): the hero's kicker names the program's week ("Week 4 of 6 · Today"; the duration
   waits for a planned time, see Follow-ups); the coach card shows the coach's newest message even after
@@ -3080,8 +3087,18 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   workout of one's own as a text button. {Coach}'s three lines stand under the card in serif italic with a light label
   from the coach card's first name. The Pro card stays beside the starter, its "Choose a program" outlined while the
   plate reads START. A rest day of a program with a session of this week still here names it, linked to Training, in
-  place of "Nothing left to do today." and "View training". The bar on Today, Pause this week and the move wait for
-  CX14b2; a coach's client's Today is as before.
+  place of "Nothing left to do today." and "View training". A coach's client's Today is as before.
+- Trainee fix plan CX14b2 (2026-12-05): above a trainee's card, in place of the strip, the week is the bar (`WeekBar`
+  with the week read's standing): a pair of plates per planned session, outlined in the control line, today's in the
+  accent ink with its day's letter underlined, a done pair filled; the collars shut once the week's standing is
+  reached; a paused week bare. Under it one centred line: "Week 1 of Full Body Starter · 1 of 2 done", "Week 3 of 3 ·
+  1 session to go" in a starter's last week, "Week 1 of Full Body Starter · paused this week", a logger's "1 of 3 this
+  week" or "1 workout this week" with no target; the days are said once in a hidden list. Beside the line a follower
+  of the starter has "This week's options" (a 44 px "more" button, from the house week holding the start day until the
+  starter is finished) with "Pause this week" or "Carry on this week"; a session still here has the text button "Move
+  it to {Monday}" under its name when CX14a names a free day. Each is sent after a fresh antiforgery token; the day
+  and the week are read again, and a refusal says the server's sentence (a stale version: "This week changed on
+  another phone or tab. It's up to date now, so try again."). The bar is deferred and Today's core waits for it.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3600,7 +3617,12 @@ with "Day B is {Tuesday}."; "This week is paused." with "Day B is next, on {Tues
 weekday's whole name, a later one `houseDay`'s. {Coach}'s lines, labelled "— {Coach}, to everyone starting out",
 "… after session one", "… in week one" (unlabelled while the coach card names nobody). A program's rest day: "{Lower B}
 is still here. Do it today; the week ends {Sunday}." ("… the week ends today."; "Do it today." without the week). The
-way back's bar: "Open my week" (was "Open Today").
+way back's bar: "Open my week" (was "Open Today"). Since CX14b2 the bar's line: "Week {1} of {Full Body Starter} ·
+{1} of {2} done"; "Week {3} of {3} · {1} session to go"; "Week {1} of {Full Body Starter} · paused this week"; a logger's "{1} of {3}
+this week", or "Nothing logged this week yet", "{1} workout this week" with no target; its hidden days "{Monday}: Day
+A, done", "… no session"; "This week's options", "Pause this week", "Carry on this week"; "Move it to {Monday}";
+"Couldn't change this week. Try again." ("… Check your connection and try again."), "This week changed on another
+phone or tab. It's up to date now, so try again.".
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

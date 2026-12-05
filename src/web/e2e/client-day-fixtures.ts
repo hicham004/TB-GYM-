@@ -198,3 +198,25 @@ export const starterDay = (starter: Record<string, unknown> = {}) => ({
     ...starter,
   },
 });
+
+/**
+ * CX14a's week standing of a follower of the starter, as Today's bar draws it (the trainee fix plan's CX14b2): week 1
+ * of Full Body Starter, Day A on Thursday 17 Sep and Day B today, neither done yet.
+ */
+export const starterStanding = (overrides: Record<string, unknown> = {}) => ({
+  kind: 'Starter',
+  target: 2,
+  done: 0,
+  doneOn: null,
+  paused: false,
+  programName: 'Full Body Starter',
+  week: 1,
+  weeks: 3,
+  pairs: [
+    { letter: 'A', day: '2026-09-17', done: false, moved: false },
+    { letter: 'B', day: TODAY, done: false, moved: false },
+  ],
+  rule: 'StarterWeek',
+  ruleVersion: '2.0',
+  ...overrides,
+});

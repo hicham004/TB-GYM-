@@ -67,10 +67,55 @@
     </div>
   </header>
 
+  <!-- A trainee of TB Gym's own space reads their week as the bar (CX14b item 3). Deferred, and in the page while Today
+       waits, held out of sight, so its file loads as the week answers and the week and the card still arrive together;
+       a coach's client's Today never loads it. -->
+  @if (standing(); as weekStanding) {
+    <section
+      class="today-week today-week--bar"
+      [class.today-week--held]="!coreDrawn()"
+      aria-label="This week’s training"
+      i18n-aria-label
+    >
+      @defer (on immediate) {
+        <app-week-bar
+          [days]="barDays()"
+          [standing]="weekStanding"
+          [today]="week()?.localDate ?? null"
+          [trained]="barTrained()"
+          [memoryKey]="barMemory()"
+          [held]="!coreDrawn()"
+          (drawn)="barDrawn.set(true)"
+        >
+          <!-- The starter's week options (CX14b item 6), a quiet button at the end of the bar's line. -->
+          @if (weekOptions(); as options) {
+            <app-menu
+              class="today-week-options"
+              icon="more"
+              size="touch"
+              label="This week’s options"
+              i18n-label
+              [items]="options"
+              [busy]="weekBusy()"
+              (chosen)="weekOption($event)"
+            />
+          }
+        </app-week-bar>
+      } @placeholder {
+        <div class="today-week-bar-waiting" aria-hidden="true"></div>
+      }
+      @if (weekProblem(); as problem) {
+        <p class="today-problem" role="alert">{{ problem }}</p>
+      }
+    </section>
+  }
+
   @if (coreDrawn()) {
-    @if (week(); as currentWeek) {
+    @if (standing() !== null) {
+      <!-- The bar above stands for the week. -->
+    } @else if (week(); as currentWeek) {
       @if (currentWeek.isAllowed) {
-        <section class="today-week" aria-label="This week's training" i18n-aria-label>
+        <section class="today-week" aria-label="This week’s training" i18n-aria-label>
           <div class="today-week-top">
             <strong i18n>This week</strong>
             @let progress = weekProgress();
@@ -454,6 +499,26 @@
                     >{{ current.due.name }}</a
                   >
                 </h2>
+                <!-- To the first free day in the next six (CX14a's moveTo); none when there is no such day. -->
+                @if (current.due.moveTo; as moveTo) {
+                  <p class="starter-own starter-move-to">
+                    <button
+                      appButton
+                      type="button"
+                      variant="link"
+                      size="touch"
+                      data-starter-move
+                      [loading]="moving()"
+                      (click)="moveStillHere()"
+                      i18n
+                    >
+                      Move it to {{ dayWords(moveTo) }}
+                    </button>
+                  </p>
+                }
+                @if (moveProblem(); as problem) {
+                  <p class="today-problem" role="alert">{{ problem }}</p>
+                }
               } @else {
                 <h2 id="today-training-heading" #trainingHeading tabindex="-1" i18n>
                   Today ·
