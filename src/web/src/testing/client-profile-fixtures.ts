@@ -90,7 +90,8 @@ export function personalRecords(
   items: ClientPersonalRecordsResult['items'] = [],
   overrides: Partial<ClientPersonalRecordsResult> = {},
 ): ClientPersonalRecordsResult {
-  return { isAllowed: true, accessReason: 'Granted', items, ...overrides };
+  // More than one workout behind the list unless a test says otherwise (CX42a's `startingLineOnly`).
+  return { isAllowed: true, accessReason: 'Granted', items, startingLineOnly: false, ...overrides };
 }
 
 /**

@@ -967,6 +967,7 @@ export type ClientPersonalRecordsResult = {
   isAllowed: boolean;
   accessReason: string;
   items: Array<ClientPersonalRecordView>;
+  startingLineOnly: boolean;
 };
 
 export type ClientPersonalRecordView = {
@@ -1369,6 +1370,7 @@ export type ClientWorkoutHistoryItemView = {
   volume: Array<WorkoutVolumeView>;
   personalRecords: Array<WorkoutPersonalRecordView>;
   notes: Array<WorkoutNoteView>;
+  startingLines: Array<WorkoutStartingLineView>;
   isOwnWorkout?: boolean;
 };
 
@@ -2203,6 +2205,7 @@ export type CurrentUserResponse = {
   preferredThemeMode: string;
   preferredWeightUnit: string;
   weightUnitChosen: boolean;
+  hidesWeightLine: boolean;
 };
 
 export type DailyNutritionLogStatus = 'InProgress' | 'Completed';
@@ -5793,6 +5796,10 @@ export type WeekProgressionSteps = {
 
 export type WeekStandingKind = 'Starter' | 'Program' | 'Logger';
 
+export type WeightLineRequest = {
+  hidden: null | boolean;
+};
+
 export type WeightUnitRequest = {
   unit: string;
 };
@@ -6907,6 +6914,36 @@ export type UpdateOwnWeightUnitResponses = {
 
 export type UpdateOwnWeightUnitResponse =
   UpdateOwnWeightUnitResponses[keyof UpdateOwnWeightUnitResponses];
+
+export type UpdateOwnWeightLineData = {
+  body: WeightLineRequest;
+  path?: never;
+  query?: never;
+  url: '/api/auth/me/weight-line';
+};
+
+export type UpdateOwnWeightLineErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Unauthorized
+   */
+  401: unknown;
+};
+
+export type UpdateOwnWeightLineError = UpdateOwnWeightLineErrors[keyof UpdateOwnWeightLineErrors];
+
+export type UpdateOwnWeightLineResponses = {
+  /**
+   * OK
+   */
+  200: CurrentUserResponse;
+};
+
+export type UpdateOwnWeightLineResponse =
+  UpdateOwnWeightLineResponses[keyof UpdateOwnWeightLineResponses];
 
 export type CheckConfirmationLinkData = {
   body: ConfirmEmailCheckRequest;

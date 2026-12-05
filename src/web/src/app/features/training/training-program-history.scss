@@ -42,3 +42,9 @@
 .history-chevron:dir(rtl) {
   transform: scaleX(-1);
 }
+// The logbook's starting line (CX42b): said in the row's own words after its records, with no mark and no accent
+// (ADR 0043; the UI plan's §2 rule 9), and wrapped whole at 200% text.
+.history-starting {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}

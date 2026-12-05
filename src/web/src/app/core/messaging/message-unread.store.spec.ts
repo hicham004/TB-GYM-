@@ -18,6 +18,7 @@ const ALPHA_USER: CurrentUser = {
   preferredThemeMode: 'system',
   preferredWeightUnit: 'Kilogram',
   weightUnitChosen: false,
+  hidesWeightLine: false,
   emailConfirmed: true,
   roles: [],
 };

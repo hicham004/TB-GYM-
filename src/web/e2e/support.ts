@@ -129,6 +129,7 @@ export const SIGNED_IN_USER = {
   preferredWeightUnit: 'Kilogram',
   // Nobody chose a unit yet (T4a): the player then saves a person's first pick as the account's.
   weightUnitChosen: false,
+  hidesWeightLine: false,
   emailConfirmed: true,
   roles: [],
 };

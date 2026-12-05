@@ -55,6 +55,7 @@ import {
   type TrainingProgramRead,
 } from './training-program.models';
 import { recordFigures, recordMark, spokenMark } from './record-marks';
+import { countLines, startingLineHeading } from './workout-counts';
 import {
   mapRoutines,
   ROUTINES_FRAGMENT,
@@ -235,22 +236,16 @@ export class TrainingProgram extends GuardedSheets {
       ? $localize`Your workouts`
       : $localize`Your program`;
   });
-  /** The page with no program, for a trainee of TB Gym's own space: their own workouts, as Max reads it too. */
-  protected readonly ownEmpty = computed(() => {
-    if (this.profile() !== 'max') {
-      return {
-        heading: $localize`Train on your own`,
-        // Shown only before the first finished workout now (T10b): nothing is below yet.
-        description: $localize`Start a workout, pick exercises and log each set.`,
-      };
-    }
-    return {
-      heading: $localize`No program yet`,
-      description: this.waitingForCoach()
-        ? $localize`TB Gym will give you a new coach, who will put your program here. Until then, start a workout of your own.`
-        : $localize`Your coach will put your program here. Until then, start a workout of your own.`,
-    };
-  });
+  /**
+   * Max's page with no program (T3b): their coach will put one here, and until then they start workouts of their
+   * own. A trainee of their own has no empty state (the trainee fix plan's CX42b): their lead is the row.
+   */
+  protected readonly ownEmpty = computed(() => ({
+    heading: $localize`No program yet`,
+    description: this.waitingForCoach()
+      ? $localize`TB Gym will give you a new coach, who will put your program here. Until then, start a workout of your own.`
+      : $localize`Your coach will put your program here. Until then, start a workout of your own.`,
+  }));
   /**
    * A trainee's program of TB Gym's whose Pro+ plan no longer grants (TRN-034, notes plan N9c3): its
    * sessions are closed and what was logged stays. None opens the player, not even one already started:
@@ -283,14 +278,13 @@ export class TrainingProgram extends GuardedSheets {
   protected readonly routinesSettled = signal(false);
   /**
    * What leads the page of a trainee with no program running (T10b, V8): a skeleton until history and the
-   * routines have answered, so nothing jumps; then the empty state before the first finished workout, and
-   * after it the row of actions alone, with no picture and no heading. Max keeps the empty state, whose words
-   * say their coach will put a program there.
+   * routines have answered, so nothing jumps; then the row of actions alone, with no picture and no heading,
+   * before the first finished workout as after it (the trainee fix plan's CX42b: no stock empty state). Max
+   * keeps the empty state, whose words say their coach will put a program there.
    */
   protected readonly ownLead = computed<'waiting' | 'empty' | 'row'>(() => {
     if (this.profile() !== 'trainee') return 'empty';
-    if (this.historyLoading() || !this.routinesSettled()) return 'waiting';
-    return this.history().length > 0 || this.historyError() !== null ? 'row' : 'empty';
+    return this.historyLoading() || !this.routinesSettled() ? 'waiting' : 'row';
   });
   /**
    * "Your routines" (T10b) wherever workouts of one's own start, once history has answered: with a routine, or
@@ -685,6 +679,16 @@ export class TrainingProgram extends GuardedSheets {
   /** A history row's record: "110 kg × 15", or "15" for most reps (T12b). */
   protected recordSet(record: HistoryRecord): string {
     return recordFigures(record.kind, record.reps, record.load, record.unit, this.locale);
+  }
+
+  /**
+   * The logbook's line on a row whose workout started lines (CX42b): "Your starting line: 3 moves, 6 sets.", as the
+   * finish heads its own (CX14d), with the row's counts; null when it started none.
+   */
+  protected startingLineWords(item: HistoryWorkout): string | null {
+    return item.startingLines.length > 0
+      ? startingLineHeading(countLines(item.startingLines))
+      : null;
   }
 
   protected routineExercises(routine: RoutineCard): string {

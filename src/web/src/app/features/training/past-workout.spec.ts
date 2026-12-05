@@ -1015,6 +1015,97 @@ describe('PastWorkoutPage (the trainee fix plan’s T9c)', () => {
     });
   });
 
+  describe('the lines it started (the trainee fix plan’s CX42b)', () => {
+    type Line = NonNullable<ClientWorkoutDetailResult['summary']>['startingLines'][number];
+    const line = (overrides: Partial<Line> = {}): Line => ({
+      exerciseId: 'exercise-1',
+      exerciseName: 'Goblet squat',
+      unit: 'Kilogram',
+      setCount: 3,
+      repetitions: 8,
+      load: 60,
+      ...overrides,
+    });
+    const withLines = (detail: ClientWorkoutDetailResult, lines: Line[]) => ({
+      ...detail,
+      summary: { ...detail.summary!, startingLines: lines },
+    });
+    const section = (host: HTMLElement) => query(host, '[data-starting-lines]');
+    const rows = (host: HTMLElement) =>
+      Array.from(section(host).querySelectorAll('li')).map((row) => parts(row));
+
+    it('says them after the exercises and before the notes, counted in TB Gym’s own space', async () => {
+      const { host } = await render({
+        get: () =>
+          of(
+            withLines(ownDetail(), [
+              line(),
+              line({
+                unit: 'Pound',
+                setCount: 1,
+                repetitions: 5,
+                load: '135' as unknown as number,
+              }),
+              line({
+                exerciseId: 'exercise-2',
+                exerciseName: 'Push-up',
+                unit: null,
+                setCount: 2,
+                repetitions: 12,
+                load: null,
+              }),
+              line({
+                exerciseId: 'exercise-3',
+                exerciseName: 'Plank',
+                unit: null,
+                setCount: 1,
+                repetitions: 1,
+                load: null,
+              }),
+            ]),
+          ),
+      });
+
+      // Goblet squat in kg and in lb is one move.
+      expect(textOf(query(section(host), 'h2'))).toBe('Your starting line: 3 moves, 7 sets.');
+      expect(section(host).getAttribute('aria-labelledby')).toBe(query(section(host), 'h2').id);
+      expect(rows(host)).toEqual([
+        'Goblet squat 3 sets · best 60 kg × 8',
+        'Goblet squat 1 set · 135 lb × 5',
+        'Push-up 2 sets · best 12 reps',
+        'Plank 1 set · 1 rep',
+      ]);
+      expect(query(section(host), '.start-exercise').getAttribute('dir')).toBe('auto');
+      // After the last exercise's card, before the workout's notes; never marked, and no "Next time".
+      expect(section(host).previousElementSibling?.matches('app-card')).toBe(true);
+      expect(section(host).nextElementSibling?.matches('.notes')).toBe(true);
+      expect(section(host).querySelector('.pr-badge')).toBeNull();
+      expect(textOf(host)).not.toContain('Next time');
+    });
+
+    it('heads them plainly for a coach’s client, on a program’s workout', async () => {
+      const { host } = await render({
+        url: '/training/workouts/execution-1',
+        get: () =>
+          of(withLines(programDetail(), [line({ exerciseName: 'Back squat', setCount: 1 })])),
+        api: { getSelfProfile: vi.fn(() => of(finishedProfile())) },
+      });
+
+      expect(textOf(query(section(host), 'h2'))).toBe('Your starting line');
+      expect(rows(host)).toEqual(['Back squat 1 set · 60 kg × 8']);
+    });
+
+    it('says nothing of them when the workout started none, or the read names none', async () => {
+      const { host } = await render();
+      expect(host.querySelector('[data-starting-lines]')).toBeNull();
+      expect(host.querySelector('.notes')).not.toBeNull();
+      TestBed.resetTestingModule();
+
+      const older = await render({ get: () => of({ ...ownDetail(), summary: null }) });
+      expect(older.host.querySelector('[data-starting-lines]')).toBeNull();
+    });
+  });
+
   describe('its states', () => {
     it('shows a skeleton under the back link while it loads', async () => {
       const pending = new Subject<ClientWorkoutDetailResult>();

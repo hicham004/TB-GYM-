@@ -1331,14 +1331,14 @@ for (const [width, height] of [
   [320, 640],
   [1440, 900],
 ] as const) {
-  test(`at ${width}px a trainee’s Training leads with its actions, then Your routines, then Finished workouts (T10b)`, async ({
+  test(`at ${width}px a trainee’s Training leads with its actions, then Your routines, then Your logbook (T10b, CX42b)`, async ({
     page,
   }) => {
     await openTraineeTraining(page, width, height, routinesOn());
 
     await expect(page.locator('.kicker')).toHaveText('Your workouts');
     await expect(page.locator('app-empty-state')).toHaveCount(0);
-    await expect(page.locator('h2')).toHaveText(['Your routines', 'Finished workouts']);
+    await expect(page.locator('h2')).toHaveText(['Your routines', 'Your logbook']);
     const cards = page.locator('.routine');
     await expect(cards.locator('.routine-name')).toHaveText([
       'Push day',
@@ -1608,5 +1608,338 @@ test.describe('a past workout not there (T9c)', () => {
       '/training/program',
     );
     await axe(page);
+  });
+});
+
+// The trainee fix plan's CX42b: a trainee's Training is the logbook (the row with no picture, "Your logbook", a first
+// workout's starting line on its row), and every client's past workout's page says "Your starting line".
+
+/** Goblet squat's starting line in the trainee's first workout: 3 sets, the strongest 24 kg × 10. */
+const gobletLine = {
+  exerciseId: 'goblet',
+  exerciseName: 'Goblet squat',
+  unit: 'Kilogram' as const,
+  setCount: 3,
+  repetitions: 10,
+  load: 24,
+};
+/** Push-ups, a lift with no weight, which the second workout started beside its Goblet squat record. */
+const pushUpLine = {
+  exerciseId: 'push-up',
+  exerciseName: 'Push-up',
+  unit: null,
+  setCount: 2,
+  repetitions: 12,
+  load: null,
+};
+/** The first workout: no record, only its starting line. */
+const firstOwn = historyItem({
+  ...ownFinished,
+  personalRecords: [],
+  startingLines: [gobletLine],
+});
+/** A second workout, the day after: a Goblet squat PR, and Push-ups started. */
+const secondOwn = historyItem({
+  ...ownFinished,
+  workoutExecutionId: 'own-second',
+  date: '2026-09-30',
+  completedAtUtc: '2026-09-30T18:10:00Z',
+  startingLines: [pushUpLine],
+});
+/** The first workout's page: its sets as T9a reads them, with no record and its starting line. */
+function firstPast() {
+  const past = ownPast();
+  return {
+    ...past,
+    summary: { ...past.summary, personalRecords: [], startingLines: [gobletLine] },
+  };
+}
+
+async function openLogbook(
+  page: Page,
+  width: number,
+  height: number,
+  items: ReturnType<typeof historyItem>[],
+  extra: Record<string, (route: Route) => Promise<void> | void> = {},
+) {
+  await page.setViewportSize({ width, height });
+  await mockSession(page, {
+    memberships: [house],
+    user,
+    extra: {
+      'GET /api/client-access/me': (route: Route) => json(route, 200, traineeDecisions),
+      'GET /api/training/me/program': (route: Route) =>
+        json(route, 200, programView({ program: null })),
+      'GET /api/training/me/history': (route: Route) => json(route, 200, historyPage(items)),
+      'GET /api/client-profile/me': (route: Route) =>
+        json(route, 200, finishedProfile({ selfDirected: true })),
+      ...extra,
+    },
+  });
+  await page.goto('/training/program');
+  await expect(page.getByRole('heading', { name: 'Training', level: 1 })).toBeVisible();
+  await expect(page.locator('[data-own-row]')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Your logbook' })).toBeVisible();
+  await waitForFonts(page);
+}
+
+const LOGBOOK_LINE =
+  'Each workout you finish is kept here, with its sets and any records. Your first one sets your starting line.';
+
+for (const { name, width, height, dark, large } of [
+  { name: '390', width: 390, height: 844, dark: false, large: false },
+  { name: '360-200', width: 360, height: 800, dark: false, large: true },
+  { name: '390-dark', width: 390, height: 844, dark: true, large: false },
+]) {
+  test(`at ${name} a trainee’s day one leads with the row and the logbook’s first line, with no picture (CX42b)`, async ({
+    page,
+  }) => {
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    await openLogbook(page, width, height, []);
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expect(page.locator('app-empty-state')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Train on your own' })).toHaveCount(0);
+    await expect(page.locator('[data-own-row] > *')).toHaveText([
+      'Start a workout',
+      'Browse exercises',
+    ]);
+    await expect(page.locator('[data-own-row] .tb-button--filled')).toHaveText('Start a workout');
+    await expect(page.locator('main h2')).toHaveText(['Your logbook']);
+    await expect(page.locator('section[aria-labelledby="history-heading"] .empty-line')).toHaveText(
+      LOGBOOK_LINE,
+    );
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx42b-day-one-${name}.png`),
+      fullPage: true,
+    });
+  });
+
+  test(`at ${name} the logbook says a first workout’s starting line, and a later one’s after its records (CX42b)`, async ({
+    page,
+  }) => {
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    await openLogbook(page, width, height, [secondOwn, firstOwn]);
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const [second, first] = [
+      page.locator('.history-item').nth(0),
+      page.locator('.history-item').nth(1),
+    ];
+    await expect(first.locator('.records')).toHaveCount(0);
+    await expect(first.locator('[data-starting-line]')).toHaveText(
+      'Your starting line: 1 move, 3 sets.',
+    );
+    await expect(second.locator('.records li')).toHaveCount(1);
+    await expect(second.locator('[data-starting-line]')).toHaveText(
+      'Your starting line: 1 move, 2 sets.',
+    );
+    // Said after the row's records, and never marked.
+    expect(
+      await second
+        .locator('[data-starting-line]')
+        .evaluate((line) => line.previousElementSibling?.matches('ul.records') ?? false),
+    ).toBe(true);
+    await expect(page.locator('[data-starting-line] .pr-badge')).toHaveCount(0);
+    await expect(page.locator('app-empty-state')).toHaveCount(0);
+    if (large) {
+      // Wrapped whole inside its row at 200% text.
+      const [line, row] = [
+        await first.locator('[data-starting-line]').boundingBox(),
+        await first.boundingBox(),
+      ];
+      expect(line!.x + line!.width).toBeLessThanOrEqual(row!.x + row!.width + 1);
+    }
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx42b-logbook-${name}.png`),
+      fullPage: true,
+    });
+  });
+
+  test(`at ${name} a first workout’s page says Your starting line after its exercises (CX42b)`, async ({
+    page,
+  }) => {
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    await openLogbook(page, width, height, [firstOwn], {
+      [PAST_ROUTE]: (route: Route) => json(route, 200, firstPast()),
+    });
+    await openPastWorkout(page);
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const starting = page.locator('[data-starting-lines]');
+    await expect(starting.getByRole('heading', { level: 2 })).toHaveText(
+      'Your starting line: 1 move, 3 sets.',
+    );
+    await expect(starting.locator('li')).toHaveText([/^Goblet squat\s*3 sets · best 24 kg × 10$/]);
+    await expect(page.locator('main h2')).toHaveText([
+      'Goblet squat',
+      'Plank',
+      'Your starting line: 1 move, 3 sets.',
+      'Workout notes',
+    ]);
+    // No "Next time" line: the page may be weeks old.
+    await expect(page.getByText('these are the numbers to beat')).toHaveCount(0);
+    await expect(page.locator('.set .pr-badge')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx42b-past-workout-${name}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('by keyboard a trainee reaches the row, then a logbook row, and its page with the starting line (CX42b)', async ({
+  page,
+}) => {
+  await openLogbook(page, 390, 844, [firstOwn], {
+    [PAST_ROUTE]: (route: Route) => json(route, 200, firstPast()),
+  });
+
+  await page.getByRole('heading', { name: 'Training', level: 1 }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Start a workout' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Browse exercises' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.history-item a.history-top')).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL('/training/workouts/own-past');
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Your starting line: 1 move, 3 sets.' }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath('cx42b-past-workout-keyboard.png'),
+    fullPage: true,
+  });
+});
+
+test('at 390px a coach’s client’s Training keeps Finished workouts, and their workout’s page says Your starting line (CX42b)', async ({
+  page,
+}) => {
+  const benchLine = {
+    exerciseId: 'bench',
+    exerciseName: 'Bench press',
+    unit: 'Kilogram' as const,
+    setCount: 1,
+    repetitions: 6,
+    load: 62.5,
+  };
+  const benchSet = {
+    prescriptionId: 'set-prescription-1',
+    performanceId: 'set-9',
+    position: 1,
+    setType: 'Normal',
+    prescribedRepetitionsMinimum: 6,
+    prescribedRepetitionsMaximum: 6,
+    prescribedLoad: 60,
+    prescribedLoadUnit: 'Kilogram',
+    loadStrategy: 'Direct',
+    loadStep: null,
+    prescribedTargetRpe: 8,
+    prescribedTargetRir: null,
+    restSeconds: 90,
+    tempo: null,
+    coachNotes: null,
+    actualRepetitions: 6,
+    actualLoad: 62.5,
+    actualLoadUnit: 'Kilogram',
+    actualRpe: null,
+    actualRir: null,
+    isCompleted: true,
+    clientNote: null,
+  };
+  const programPast = {
+    isAllowed: true,
+    accessReason: 'Granted',
+    own: null,
+    program: {
+      sessionId: 'session-5',
+      mesocycleId: 'block-1',
+      workoutExecutionId: 'w-s5',
+      name: 'Upper A',
+      coachNotes: null,
+      status: 'Completed',
+      startedAtUtc: '2026-09-28T17:00:00Z',
+      executionVersion: 4,
+      exercises: [
+        {
+          prescriptionId: 'exercise-prescription-1',
+          performanceId: 'exercise-1',
+          prescribedExerciseId: 'bench',
+          prescribedExerciseName: 'Bench press',
+          actualExerciseId: 'bench',
+          actualExerciseName: 'Bench press',
+          wasSubstituted: false,
+          modificationPolicy: 'Locked',
+          alternatives: [],
+          coachNotes: null,
+          mediaAssetIds: [],
+          previousPerformance: null,
+          sets: [benchSet],
+        },
+      ],
+      notes: [],
+    },
+    programName: 'Strength Foundations',
+    startedOn: '2026-09-28',
+    plannedOn: '2026-09-28',
+    summary: {
+      durationSeconds: 3120,
+      completedSetCount: 1,
+      totalSetCount: 1,
+      volume: [],
+      personalRecords: [],
+      startingLines: [benchLine],
+      finishedProgram: null,
+    },
+    actions: {
+      canLog: false,
+      canFinish: false,
+      canDiscard: false,
+      canRemove: false,
+      canCorrect: false,
+    },
+    nextNotesSkip: null,
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockSession(page, {
+    memberships: [membership],
+    user,
+    extra: {
+      'GET /api/client-access/me': (route: Route) => json(route, 200, decisions),
+      'GET /api/training/me/program': (route: Route) => json(route, 200, programView()),
+      'GET /api/training/me/history': (route: Route) =>
+        json(
+          route,
+          200,
+          historyPage([historyItem({ personalRecords: [], startingLines: [benchLine] })]),
+        ),
+      'GET /api/client-profile/me': (route: Route) => json(route, 200, finishedProfile()),
+      'GET /api/training/me/workouts/w-s5': (route: Route) => json(route, 200, programPast),
+    },
+  });
+  await page.goto('/training/program');
+  await expect(page.getByRole('heading', { name: 'Finished workouts' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your logbook' })).toHaveCount(0);
+  await expect(page.locator('[data-starting-line]')).toHaveCount(0);
+  await waitForFonts(page);
+
+  await page.locator('.history-item a.history-top').first().click();
+  await expect(page).toHaveURL('/training/workouts/w-s5');
+  const starting = page.locator('[data-starting-lines]');
+  await expect(starting.getByRole('heading', { level: 2 })).toHaveText('Your starting line');
+  await expect(starting.locator('li')).toHaveText([/^Bench press\s*1 set · 62.5 kg × 6$/]);
+  await waitForFonts(page);
+  await expectNoHorizontalOverflow(page);
+  await axe(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx42b-coach-client-past-workout-390.png'),
+    fullPage: true,
   });
 });

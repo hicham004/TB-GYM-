@@ -316,6 +316,58 @@ describe('mapWorkoutHistory', () => {
     expect(items[0]).toMatchObject({ name: 'Workout', programName: '', isOwn: true });
     expect(items[1].programName).toBe('Strength Foundations');
   });
+
+  it('names the lines each workout started, as numbers, and none from a read without them (CX42a, CX42b)', () => {
+    const items = mapWorkoutHistory(
+      historyPage([
+        historyItem({
+          workoutExecutionId: 'first',
+          startingLines: [
+            {
+              exerciseId: 'squat',
+              exerciseName: 'Back squat',
+              unit: 'Pound',
+              setCount: '3',
+              repetitions: '8',
+              load: '135',
+            },
+            {
+              exerciseId: 'push-up',
+              exerciseName: 'Push-up',
+              unit: null,
+              setCount: 2,
+              repetitions: 12,
+              load: null,
+            },
+          ],
+        }),
+        historyItem({ workoutExecutionId: 'second' }),
+        // A read from before CX42a carries no field.
+        { ...historyItem({ workoutExecutionId: 'older' }), startingLines: undefined as never },
+      ]),
+    ).items;
+
+    expect(items[0].startingLines).toEqual([
+      {
+        exerciseId: 'squat',
+        exercise: 'Back squat',
+        unit: 'Pound',
+        setCount: 3,
+        repetitions: 8,
+        load: 135,
+      },
+      {
+        exerciseId: 'push-up',
+        exercise: 'Push-up',
+        unit: null,
+        setCount: 2,
+        repetitions: 12,
+        load: null,
+      },
+    ]);
+    expect(items[1].startingLines).toEqual([]);
+    expect(items[2].startingLines).toEqual([]);
+  });
 });
 
 describe('addDays', () => {

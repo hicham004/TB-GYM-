@@ -6,6 +6,7 @@ import type {
   WorkoutNoteView,
 } from '../../core/api/generated';
 import type { RecordKind } from './record-marks';
+import { mapStartingLines, type StartingLine } from './starting-lines.models';
 import { amount, weight } from './standing-words';
 import { setClientTargetText } from './training-read.models';
 
@@ -75,6 +76,11 @@ export interface PastWorkoutView {
   /** The player's key for a running one: its own id, or its program session's. */
   readonly sessionId: string;
   readonly exercises: readonly PastExercise[];
+  /**
+   * The lines the workout started, as its finish named them (TRN-019, CX04); empty when it started none, while it
+   * runs, and from a read from before they were sent.
+   */
+  readonly startingLines: readonly StartingLine[];
   readonly notes: readonly PastNote[];
   readonly actions: PastWorkoutActions;
 }
@@ -179,6 +185,7 @@ export function mapPastWorkout(
     canCorrect: result.actions.canCorrect,
   };
   const doneOn = result.startedOn ?? null;
+  const startingLines = mapStartingLines(result.summary?.startingLines);
   const own = result.own;
   if (own) {
     const running = own.status === 'InProgress';
@@ -201,6 +208,7 @@ export function mapPastWorkout(
           name: exercise.exerciseName,
           sets: exercise.sets.map((set, index) => pastSet(set, index, records, null, locale)),
         })),
+        startingLines,
         notes: pastNotes(own.notes),
         actions,
       },
@@ -236,6 +244,7 @@ export function mapPastWorkout(
           ),
         ),
       })),
+      startingLines,
       notes: pastNotes(program.notes),
       actions,
     },

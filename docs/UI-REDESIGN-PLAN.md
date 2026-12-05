@@ -3284,7 +3284,7 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   late reads "Done late" with the day it was done, as the coach's timeline does (TRN-020 v2).
 - Critique B19 (TRN-031): a coach can keep finished programs back, and the server then sends none, so with
   nothing running or coming the page shows its empty state above Finished workouts. No word of why.
-- Notes plan N9b4: a self-directed trainee's "Train on your own" (and Today's start card) offers "Browse exercises",
+- Notes plan N9b4: a self-directed trainee's Training (and Today's start card) offers "Browse exercises",
   TB Gym's pool at `/training/pool`: a search, Muscle and Equipment chips kept in the address, cards whose demos
   loop like a GIF with one "Pause demos", and an exercise's page with its clip, its facts, "How to do it" and
   "Start a workout" ("Add to your workout" while one is unfinished).
@@ -3297,6 +3297,14 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   before a tap, from the server's read.
 - Trainee fix plan CX15: a trainee's Do it now (after its question) and Start now, and the page before a session's
   "Start {session}", ask the health self-check first (§5 M2); closed, nothing starts and the button works again.
+- Trainee fix plan CX42b: in TB Gym's own space (Free, Pro and Max) Training is the logbook. A trainee with no program
+  leads with "Start a workout" (filled) and "Browse exercises" alone, on day one too: no picture, heading or
+  description ("Train on your own" is retired; Max keeps "No program yet"). "Finished workouts" reads "Your logbook",
+  before the first workout "Each workout you finish is kept here, with its sets and any records. Your first one sets
+  your starting line.", and a row whose workout started lines says "Your starting line: 3 moves, 6 sets." after its
+  records, said and never marked. Every client's past workout's page lists the lines it started after its exercises,
+  as the finish does ("3 sets · best 60 kg × 8"), headed "Your starting line" (with the counts in TB Gym's own space)
+  and with no "Next time" line. A coach's client's Training keeps "Finished workouts" and no line.
 
 **M4. Nutrition day**
 - A **day strip** instead of a date input.
@@ -3614,6 +3622,7 @@ appendix A.
 | RPE (optional), Reps left (optional) | How hard (optional), "RPE, 5 to 10 in half steps"; Reps you had left (optional) |
 | Quadriceps, Hamstrings, Adductors, Abductors *(the coaches' library)* | Front of thighs, Back of thighs, Inner thighs, Outer thighs *(TB Gym's library, an exercise's page, the picker)* |
 | Workout *(a workout of one's own nobody named, as stored)* | Your workout |
+| Finished workouts *(Training)* | Your logbook *(TB Gym's own space, Max included; trainee fix plan CX42b)* |
 | Target: *(a program's set, in the player)* | Guide: *(a coach's workout's set, CX11b2; the guide is never a prescription)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a

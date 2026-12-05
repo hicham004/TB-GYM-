@@ -310,8 +310,9 @@
       }
     } @else if (houseTrainee()) {
       <!-- A trainee of TB Gym's own space trains on their own (TRN-033, notes plan N9b3); Max's words say
-           their coach will put a program here (T3b). Once history has answered: the empty state before the
-           first finished workout, the row of actions alone after it (T10b, V8). -->
+           their coach will put a program here (T3b). Once history has answered, a trainee's lead is the row of
+           actions alone, before the first finished workout as after it (T10b, V8, CX42b); Max keeps the empty
+           state. -->
       @switch (ownLead()) {
         @case ('waiting') {
           <div class="hero hero-skeleton" data-own-waiting>
@@ -489,7 +490,12 @@
     @if (current.isAllowed) {
       <section class="block" aria-labelledby="history-heading">
         <div class="block-head">
-          <h2 id="history-heading" i18n>Finished workouts</h2>
+          <!-- In TB Gym's own space, Max included, Training is the logbook (the coachless plan's 5.11, CX42b). -->
+          @if (houseTrainee()) {
+            <h2 id="history-heading" i18n>Your logbook</h2>
+          } @else {
+            <h2 id="history-heading" i18n>Finished workouts</h2>
+          }
         </div>
         @if (historyLoading()) {
           <app-skeleton label="Loading your finished workouts…" i18n-label [lines]="2" />
@@ -501,9 +507,16 @@
             </button>
           </div>
         } @else if (history().length === 0) {
-          <p class="empty-line" i18n>
-            Workouts you finish will appear here, with any personal records you set.
-          </p>
+          @if (houseTrainee()) {
+            <p class="empty-line" i18n>
+              Each workout you finish is kept here, with its sets and any records. Your first one
+              sets your starting line.
+            </p>
+          } @else {
+            <p class="empty-line" i18n>
+              Workouts you finish will appear here, with any personal records you set.
+            </p>
+          }
         } @else {
           <ul class="history">
             @for (item of historyShown(); track item.id) {
@@ -574,6 +587,13 @@
                       </li>
                     }
                   </ul>
+                }
+                <!-- The lines a first workout, or a new lift, started (TRN-019): said after the records, never
+                     marked (ADR 0043), in the words the finish heads them with (CX42b). -->
+                @if (houseTrainee()) {
+                  @if (startingLineWords(item); as words) {
+                    <p class="history-starting" data-starting-line>{{ words }}</p>
+                  }
                 }
                 @if (item.notes.length > 0) {
                   <ul class="history-notes">

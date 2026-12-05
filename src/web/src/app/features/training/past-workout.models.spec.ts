@@ -157,6 +157,46 @@ describe('a past workout’s page, as it reads the server (trainee fix plan T9c)
     expect(plain.workout.programName).toBeNull();
   });
 
+  it('names the lines the workout started, as numbers, and none from a summary without them (CX42b)', () => {
+    const line = {
+      exerciseId: 'goblet',
+      exerciseName: 'Goblet squat',
+      unit: 'Kilogram' as const,
+      setCount: '2',
+      repetitions: '10',
+      load: '24.5',
+    };
+    const read = mapPastWorkout(
+      detail({ summary: { ...detail().summary!, startingLines: [line] } }),
+      'en-GB',
+    );
+    if (!read?.allowed) throw new Error('A workout was expected.');
+    expect(read.workout.startingLines).toEqual([
+      {
+        exerciseId: 'goblet',
+        exercise: 'Goblet squat',
+        unit: 'Kilogram',
+        setCount: 2,
+        repetitions: 10,
+        load: 24.5,
+      },
+    ]);
+
+    // None while it runs (no summary), and none from a read from before CX04.
+    const running = mapPastWorkout(
+      detail({ own: ownWorkoutView({ status: 'InProgress' }), summary: null }),
+      'en-GB',
+    );
+    if (!running?.allowed) throw new Error('A workout was expected.');
+    expect(running.workout.startingLines).toEqual([]);
+    const older = mapPastWorkout(
+      detail({ summary: { ...detail().summary!, startingLines: undefined as never } }),
+      'en-GB',
+    );
+    if (!older?.allowed) throw new Error('A workout was expected.');
+    expect(older.workout.startingLines).toEqual([]);
+  });
+
   it('answers closed Training with its reason, and a read with no workout as none', () => {
     expect(
       mapPastWorkout(detail({ isAllowed: false, accessReason: 'Expired', own: null }), 'en-GB'),

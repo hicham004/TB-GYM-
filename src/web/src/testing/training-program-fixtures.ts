@@ -136,6 +136,8 @@ export function historyItem(
       },
     ],
     notes: [],
+    // A workout after the first starts no line unless a test says so (CX42a).
+    startingLines: [],
     ...overrides,
   };
 }

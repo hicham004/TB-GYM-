@@ -1,8 +1,4 @@
-import type {
-  WorkoutFinishSummaryView,
-  WorkoutPersonalRecordView,
-  WorkoutStartingLineView,
-} from '../../core/api/generated';
+import type { WorkoutFinishSummaryView, WorkoutPersonalRecordView } from '../../core/api/generated';
 import { EASE, type Motion } from '../../core/motion/motion';
 import { daysBetween, starterDayWords } from '../dashboard/today-starter.models';
 import {
@@ -13,6 +9,7 @@ import {
   spokenMark,
   type RecordKind,
 } from './record-marks';
+import { mapStartingLines, startingLineRows, type StartingLineRow } from './starting-lines.models';
 import { countLines, movesWords, setsWords, startingLineHeading } from './workout-counts';
 
 /**
@@ -89,41 +86,15 @@ export function finishRecordLines(
   }));
 }
 
-/** One line the workout started (trainee fix plan CX04): "Back squat  3 sets · best 60 kg × 8". */
-export interface FinishStartingLine {
-  readonly key: string;
-  readonly exercise: string;
-  readonly figures: string;
-}
-
 /**
- * The summary's starting lines (TRN-019, CX04): each line the workout started, an exercise in one unit or with no
- * weight, with its sets and its strongest set, the number to beat next time. Said, never marked: no mark, no estimate.
+ * The summary's starting lines (TRN-019, CX04): each line the workout started, worded where the logbook and a past
+ * workout's page word theirs (`starting-lines.models.ts`, CX42b).
  */
 export function finishStartingLines(
   summary: WorkoutFinishSummaryView,
   locale: string,
-): FinishStartingLine[] {
-  return (summary.startingLines ?? []).map((line) => ({
-    key: `${line.exerciseId}:${line.unit ?? 'none'}`,
-    exercise: line.exerciseName,
-    figures: startingLineFigures(line, locale),
-  }));
-}
-
-/** "3 sets · best 60 kg × 8", "1 set · 60 kg × 8"; with no weight "2 sets · best 12 reps", "1 set · 12 reps". */
-export function startingLineFigures(line: WorkoutStartingLineView, locale: string): string {
-  const reps = Number(line.repetitions);
-  const best =
-    line.load === null || line.load === undefined || line.load === ''
-      ? reps === 1
-        ? $localize`1 rep`
-        : $localize`${recordFigures('MostReps', reps, null, null, locale)}:reps: reps`
-      : recordFigures('StrongestSet', reps, line.load, line.unit, locale);
-  const sets = Number(line.setCount);
-  return sets === 1
-    ? $localize`1 set · ${best}:best:`
-    : $localize`${sets}:sets: sets · best ${best}:best:`;
+): StartingLineRow[] {
+  return startingLineRows(mapStartingLines(summary.startingLines), locale);
 }
 
 /**

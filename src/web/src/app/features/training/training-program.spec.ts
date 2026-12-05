@@ -811,13 +811,12 @@ describe('TrainingProgram', () => {
       const navigate = navigation();
       const refresh = vi.mocked(TestBed.inject(CsrfService).refresh);
 
-      // Before the first finished workout (T10b): the empty state, which says nothing is below yet.
-      const empty = host.querySelector('app-empty-state')!;
-      expect(textOf(empty.querySelector('h2'))).toBe('Train on your own');
-      expect(textOf(empty.querySelector('p'))).toBe(
-        'Start a workout, pick exercises and log each set.',
-      );
-      const start = empty.querySelector<HTMLButtonElement>('button[data-start-own]')!;
+      // Before the first finished workout too, the lead is the row alone (CX42b): no stock empty state.
+      expect(host.querySelector('app-empty-state')).toBeNull();
+      expect(read()).not.toContain('Train on your own');
+      const start = query(host, '[data-own-row]').querySelector<HTMLButtonElement>(
+        'button[data-start-own]',
+      )!;
       expect(textOf(start)).toBe('Start a workout');
       expect(start.disabled).toBe(false);
       expect(read()).not.toContain('Nothing assigned yet');
@@ -851,23 +850,21 @@ describe('TrainingProgram', () => {
         getSelfProfile: trainee(),
       });
 
-      const empty = host.querySelector('app-empty-state')!;
-      const browse = empty.querySelector<HTMLAnchorElement>('a[data-browse-pool]')!;
+      const row = query(host, '[data-own-row]');
+      const browse = row.querySelector<HTMLAnchorElement>('a[data-browse-pool]')!;
       expect(textOf(browse)).toBe('Browse exercises');
       expect(browse.getAttribute('href')).toBe('/training/pool');
       expect(browse.classList).toContain('tb-button--outlined');
       expect(browse.classList).toContain('tb-button--touch');
       // Side by side, or one under the other, spaced by Training's own styles.
-      const actions = empty.querySelector<HTMLElement>('.own-actions')!;
-      expect(Array.from(actions.children).map((action) => textOf(action))).toEqual([
+      expect(row.classList).toContain('own-actions');
+      expect(Array.from(row.children).map((action) => textOf(action))).toEqual([
         'Start a workout',
         'Browse exercises',
       ]);
-      expect(getComputedStyle(actions).display).toBe('flex');
-      expect(getComputedStyle(actions).flexWrap).toBe('wrap');
-      expect(empty.querySelector('button[data-start-own]')?.classList).toContain(
-        'tb-button--filled',
-      );
+      expect(getComputedStyle(row).display).toBe('flex');
+      expect(getComputedStyle(row).flexWrap).toBe('wrap');
+      expect(row.querySelector('button[data-start-own]')?.classList).toContain('tb-button--filled');
     });
 
     it('offers the pool to nobody else: not beside a program, not a coach’s client, not when the profile is unread', async () => {
@@ -1316,7 +1313,7 @@ describe('TrainingProgram', () => {
         getMyWorkoutHistory: vi.fn(() => of(historyPage([]))),
         getSelfProfile: trainee(),
       });
-      expect(first.host.querySelector('app-empty-state .own-actions')).not.toBeNull();
+      expect(first.host.querySelector('[data-own-row]')).not.toBeNull();
       expect(housePrograms(first.host)).toHaveLength(0);
       expect(first.host.querySelector('.house-next')).toBeNull();
       TestBed.resetTestingModule();
@@ -1946,12 +1943,12 @@ describe('TrainingProgram', () => {
       expect(row.querySelector('h2, svg')).toBeNull();
       expect(row.querySelector('[data-start-own]')?.classList).toContain('tb-button--filled');
       expect(row.querySelector('[data-browse-pool]')?.classList).toContain('tb-button--outlined');
-      // The row, then Your routines, then Finished workouts.
+      // The row, then Your routines, then the logbook (CX42b).
       const headings = Array.from(host.querySelectorAll('h2')).map((heading) => textOf(heading));
-      expect(headings).toEqual(['Your routines', 'Finished workouts']);
+      expect(headings).toEqual(['Your routines', 'Your logbook']);
     });
 
-    it('keeps the empty state before the first finished workout, routines or none', async () => {
+    it('leads with the row before the first finished workout too, routines or none (CX42b)', async () => {
       const { host, textOf } = await render(
         {
           getMyTrainingProgram: noProgram(),
@@ -1963,8 +1960,11 @@ describe('TrainingProgram', () => {
         routinesOn(routinesView([])),
       );
 
-      expect(textOf(host.querySelector('app-empty-state h2'))).toBe('Train on your own');
-      expect(host.querySelector('[data-own-row]')).toBeNull();
+      expect(host.querySelector('app-empty-state')).toBeNull();
+      expect(Array.from(query(host, '[data-own-row]').children).map((a) => textOf(a))).toEqual([
+        'Start a workout',
+        'Browse exercises',
+      ]);
       // Nothing to save from yet, so no list says how.
       expect(host.querySelector('[data-routines]')).toBeNull();
     });
@@ -2308,7 +2308,9 @@ describe('TrainingProgram', () => {
         getSelfProfile: trainee(),
         getOwnCoach,
       });
-      expect(own.textOf(own.host.querySelector('app-empty-state h2'))).toBe('Train on your own');
+      expect(own.host.querySelector('app-empty-state')).toBeNull();
+      expect(own.host.querySelector('[data-own-row]')).not.toBeNull();
+      expect(own.read()).not.toContain('No program yet');
       TestBed.resetTestingModule();
 
       const coached = await render({ getMyTrainingProgram: noProgram(), getOwnCoach });
@@ -2430,6 +2432,148 @@ describe('TrainingProgram', () => {
       expect(onMax.textOf(onMax.host.querySelector('.history-notes .note-from'))).toBe(
         'Your coach',
       );
+    });
+  });
+
+  describe('Training as the logbook (the trainee fix plan’s CX42b)', () => {
+    const noProgram = () => vi.fn(() => of(programView({ program: null })));
+    const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
+    const max = () =>
+      vi.fn(() => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })));
+    /** A line a workout started (CX04's `WorkoutStartingLineView`). */
+    const line = (
+      exerciseId: string,
+      setCount: number,
+      unit: 'Kilogram' | 'Pound' | null = 'Kilogram',
+    ) => ({
+      exerciseId,
+      exerciseName: exerciseId,
+      unit,
+      setCount,
+      repetitions: 8,
+      load: unit === null ? null : 60,
+    });
+    const historyWith = (...items: ReturnType<typeof historyItem>[]) =>
+      vi.fn(() => of(historyPage(items)));
+    const logbook = (host: HTMLElement) =>
+      query(host, 'section[aria-labelledby="history-heading"]');
+
+    it('leads a trainee’s day one with the row and keeps the logbook’s first line', async () => {
+      const { host, textOf } = await render({
+        getMyTrainingProgram: noProgram(),
+        getMyWorkoutHistory: historyWith(),
+        getSelfProfile: trainee(),
+      });
+
+      expect(host.querySelector('app-empty-state')).toBeNull();
+      expect(Array.from(query(host, '[data-own-row]').children).map((a) => textOf(a))).toEqual([
+        'Start a workout',
+        'Browse exercises',
+      ]);
+      expect(textOf(logbook(host))).toBe(
+        'Your logbook Each workout you finish is kept here, with its sets and any records. Your first one sets your starting line.',
+      );
+    });
+
+    it('says a row’s starting line after its records, counting each exercise once whatever its units', async () => {
+      const { host, textOf } = await render({
+        getMyTrainingProgram: noProgram(),
+        getSelfProfile: trainee(),
+        getMyWorkoutHistory: historyWith(
+          historyItem({
+            workoutExecutionId: 'w-3',
+            startingLines: [line('Plank', 1, null)],
+          }),
+          historyItem({
+            workoutExecutionId: 'w-2',
+            personalRecords: [],
+            startingLines: [],
+          }),
+          historyItem({
+            workoutExecutionId: 'w-1',
+            personalRecords: [],
+            startingLines: [
+              line('Back squat', 2, 'Kilogram'),
+              line('Back squat', 1, 'Pound'),
+              line('Bench press', 2),
+              line('Push-up', 1, null),
+            ],
+          }),
+        ),
+      });
+
+      expect(textOf(query(host, 'h2#history-heading'))).toBe('Your logbook');
+      const [withRecords, none, first] = Array.from(host.querySelectorAll('.history-item'));
+      // After the row's records, never in their place, and with no mark of its own.
+      const said = query(withRecords, '[data-starting-line]');
+      expect(textOf(said)).toBe('Your starting line: 1 move, 1 set.');
+      expect(said.previousElementSibling?.matches('ul.records')).toBe(true);
+      expect(said.querySelector('.pr-badge, app-icon, svg')).toBeNull();
+      expect(none.querySelector('[data-starting-line]')).toBeNull();
+      // Back squat in kg and in lb is one move with three sets.
+      expect(textOf(query(first, '[data-starting-line]'))).toBe(
+        'Your starting line: 3 moves, 6 sets.',
+      );
+      expect(
+        query(first, '[data-starting-line]').previousElementSibling?.matches('.history-meta'),
+      ).toBe(true);
+    });
+
+    it('gives Max the logbook and keeps their empty state', async () => {
+      const { host, textOf } = await render({
+        getMyTrainingProgram: noProgram(),
+        getMyWorkoutHistory: historyWith(historyItem({ startingLines: [line('Deadlift', 3)] })),
+        getSelfProfile: max(),
+        getOwnCoach: vi.fn(() => of({ name: 'Nadim Khoury' })),
+      });
+
+      expect(textOf(host.querySelector('app-empty-state h2'))).toBe('No program yet');
+      expect(textOf(query(host, 'h2#history-heading'))).toBe('Your logbook');
+      expect(textOf(query(host, '[data-starting-line]'))).toBe(
+        'Your starting line: 1 move, 3 sets.',
+      );
+    });
+
+    it('gives a trainee’s program workout the line as their own workouts get it', async () => {
+      const { host, textOf } = await render({
+        getSelfProfile: trainee(),
+        getMyWorkoutHistory: historyWith(historyItem({ startingLines: [line('Row', 2)] })),
+      });
+
+      expect(host.querySelector('.hero')).not.toBeNull();
+      expect(textOf(query(host, 'h2#history-heading'))).toBe('Your logbook');
+      expect(textOf(query(host, '[data-starting-line]'))).toBe(
+        'Your starting line: 1 move, 2 sets.',
+      );
+    });
+
+    it('leaves a coach’s client’s Training as it was: Finished workouts, no line', async () => {
+      const { host, textOf } = await render({
+        getMyWorkoutHistory: historyWith(historyItem({ startingLines: [line('Row', 2)] })),
+      });
+      expect(textOf(query(host, 'h2#history-heading'))).toBe('Finished workouts');
+      expect(host.querySelector('[data-starting-line]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const empty = await render({
+        getMyTrainingProgram: noProgram(),
+        getMyWorkoutHistory: historyWith(),
+      });
+      expect(empty.read()).toContain('Nothing assigned yet');
+      expect(empty.textOf(logbook(empty.host))).toBe(
+        'Finished workouts Workouts you finish will appear here, with any personal records you set.',
+      );
+    });
+
+    it('keeps words true for anyone while the reader is unknown', async () => {
+      const { host, textOf } = await render({
+        getSelfProfile: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 }))),
+        getMyWorkoutHistory: historyWith(historyItem({ startingLines: [line('Row', 2)] })),
+      });
+
+      expect(host.querySelector('[data-profile-failed]')).not.toBeNull();
+      expect(textOf(query(host, 'h2#history-heading'))).toBe('Finished workouts');
+      expect(host.querySelector('[data-starting-line]')).toBeNull();
     });
   });
 });

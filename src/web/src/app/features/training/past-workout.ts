@@ -52,9 +52,11 @@ import {
   type PastWorkoutView,
 } from './past-workout.models';
 import { recordMark, type RecordKind } from './record-marks';
+import { startingLineRows } from './starting-lines.models';
 import { mapTrainingProgram } from './training-program.models';
 import { trainingReadAccessLabel } from './training-read.models';
 import { RoutineNameSheet } from './routine-name-sheet';
+import { countLines, startingLineHeading } from './workout-counts';
 import {
   mapRoutines,
   routineLimitWords,
@@ -74,7 +76,8 @@ interface Problem {
 /**
  * A past workout's page (the trainee fix plan's T9c, F7, on T9a's read): any workout of the client's opens
  * from Training's history, shaped like the exercise page. Each exercise is a card of its sets as they were
- * logged, a program's with what each asked for, with its records; then the workout's notes. A trainee repeats
+ * logged, a program's with what each asked for, with its records; then the lines it started (CX42b), as its finish
+ * said them, and the workout's notes. A trainee repeats
  * it with "Start from this workout", as history offers it. A finished workout of one's own may be removed from
  * the header's menu, and each logged set of it corrected from its own (T9b, D5); a program's workout only
  * reads, in every coaching space. The server's `actions` decide what is offered, and the server refuses the
@@ -168,6 +171,23 @@ export class PastWorkoutPage extends GuardedSheets {
     if (workout.plannedFor) parts.push($localize`planned for ${this.day(workout.plannedFor)}:day:`);
     if (workout.minutes !== null) parts.push($localize`${workout.minutes}:minutes: min`);
     return parts.join(' · ');
+  });
+  /**
+   * The lines the workout started (TRN-019, CX42b), each said as the finish says it (CX04): "3 sets · best 60 kg ×
+   * 8". No "Next time" line: the page may be weeks old.
+   */
+  protected readonly startingRows = computed(() =>
+    startingLineRows(this.workout()?.startingLines ?? [], this.locale),
+  );
+  /**
+   * Their heading with the counts in TB Gym's own space, as the finish heads them (CX14d): "Your starting line: 4
+   * moves, 8 sets."; null for a coach's client and an unknown reader, whose heading is the plain "Your starting line".
+   */
+  protected readonly startingCounted = computed(() => {
+    const voice = this.voice();
+    return voice === 'trainee' || voice === 'max'
+      ? startingLineHeading(countLines(this.workout()?.startingLines ?? []))
+      : null;
   });
   /** The page's one filled action, for a trainee, where history offers it too. */
   protected readonly startOffered = computed(() => {

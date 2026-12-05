@@ -7,6 +7,7 @@ import type {
   TrainingLoadUnit,
 } from '../../core/api/generated';
 import { bestOfEachKind, type RecordKind } from './record-marks';
+import { mapStartingLines, type StartingLine } from './starting-lines.models';
 
 /** One session as the Training page lists it; its state comes from the server (TRN-020). */
 export interface ProgramSession {
@@ -104,6 +105,8 @@ export interface HistoryWorkout {
   readonly totalSets: number;
   readonly volume: readonly { readonly unit: TrainingLoadUnit; readonly amount: number }[];
   readonly records: readonly HistoryRecord[];
+  /** The lines the workout started, as its finish named them (TRN-019, CX42a); empty when it started none. */
+  readonly startingLines: readonly StartingLine[];
   /** The notes on the workout, the coach's and the client's, oldest first (P4). */
   readonly notes: readonly HistoryNote[];
 }
@@ -228,6 +231,8 @@ export function mapWorkoutHistory(value: ClientWorkoutHistoryPage): WorkoutHisto
           load: record.kind === 'MostReps' || record.load == null ? null : Number(record.load),
           unit: record.unit,
         })),
+        // A read from before CX42a names no starting line.
+        startingLines: mapStartingLines(item.startingLines),
         // A history read from before notes were sent has none.
         notes: (item.notes ?? []).map((note) => ({
           id: note.id,

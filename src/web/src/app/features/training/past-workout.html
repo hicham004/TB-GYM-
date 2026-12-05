@@ -195,6 +195,27 @@
           <p class="muted" i18n>There are no exercises in this workout.</p>
         }
 
+        <!-- The lines the workout started (TRN-019): as its finish said them, said and never marked (ADR 0043); for
+             every client, counted in TB Gym's own space (CX42b). -->
+        @if (startingRows().length > 0) {
+          <section class="starting" aria-labelledby="past-starting-heading" data-starting-lines>
+            @if (startingCounted(); as counted) {
+              <h2 id="past-starting-heading">{{ counted }}</h2>
+            } @else {
+              <h2 id="past-starting-heading" i18n>Your starting line</h2>
+            }
+            <ul class="start-list">
+              @for (line of startingRows(); track line.key) {
+                <li>
+                  <span class="start-exercise" dir="auto">{{ line.exercise }}</span
+                  >&ngsp;
+                  <span class="start-figures">{{ line.figures }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
         <section class="notes" aria-labelledby="past-notes-heading">
           <h2 id="past-notes-heading" i18n>Workout notes</h2>
           @if (current.notes.length > 0) {
