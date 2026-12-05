@@ -40,6 +40,25 @@ function dashboard(): HTMLElement {
   return host;
 }
 
+/**
+ * The same parts in TB Gym's own order (trainee fix plan CX42c): the lifts first, then Your workouts' bars, then the
+ * weight line with its figure and chart.
+ */
+function houseDashboard(): HTMLElement {
+  const host = dashboard();
+  const sections = document.createElement('div');
+  sections.className = 'house-sections';
+  sections.innerHTML = `<section data-lifts><ul class="record-list"><li>Back squat</li></ul></section>`;
+  const bars = host.querySelector('app-bar-chart')!;
+  const workouts = document.createElement('section');
+  workouts.setAttribute('data-workouts', '');
+  workouts.append(bars);
+  const weight = host.querySelector('.hero-card')!;
+  sections.append(workouts, weight);
+  host.append(sections);
+  return host;
+}
+
 /** Gives `path` a drawing box, as a browser measures one; jsdom measures nothing. */
 function boxed(path: SVGGraphicsElement, x: number, width: number): void {
   Object.assign(path, { getBBox: () => ({ x, y: 0, width, height: 40 }) });
@@ -183,6 +202,32 @@ describe('progress moment (W13)', () => {
     expect(calls[0][0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
     expect(calls[0][1].duration).toBe(200);
     expect(motion.countUp).not.toHaveBeenCalled();
+  });
+
+  it('finds its parts in TB Gym’s own order, the bars above the weight line (CX42c)', () => {
+    host.remove();
+    host = houseDashboard();
+    boxed(host.querySelector<SVGPathElement>('.trend-line')!, 160, 544);
+    const motion = fakeMotion({ allowed: true });
+
+    drawProgress(host, motion as unknown as Motion, { to: 71.2, format: String });
+
+    const targets = (animate.mock.contexts as Element[]).map(name);
+    // The bars come first on the page now; each part is still found, wherever it sits, and moved once.
+    expect(targets.filter((target) => target === 'i')).toHaveLength(2);
+    expect(targets.filter((target) => target === 'svg')).toHaveLength(1);
+    expect(targets.filter((target) => target === 'i.observation')).toHaveLength(3);
+    expect(motion.countUp).toHaveBeenCalledWith(host.querySelector('[data-figure]'), 71.2, String, {
+      moment: PROGRESS_MOMENT,
+      duration: FIGURE_DURATION,
+    });
+
+    animate.mockClear();
+    fadeProgress(host, motion as unknown as Motion);
+    expect((animate.mock.contexts as Element[]).map(name)).toEqual([
+      'app-bar-chart',
+      'app-trend-chart',
+    ]);
   });
 
   it('leaves the page as the template drew it where motion is not allowed', () => {

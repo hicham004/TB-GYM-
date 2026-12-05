@@ -204,6 +204,7 @@ const HEIGHT = 240;
       }
       .trend-chart {
         border-radius: 1rem;
+        container: trend / inline-size;
         padding: 1rem;
         background: var(--tb-surface, #fff);
         color: var(--tb-ink, #182d27);
@@ -293,6 +294,16 @@ const HEIGHT = 240;
       }
       .readings .end {
         text-align: end;
+      }
+      /* A phone at 200% text has no room for the three side by side: first, change and last stack. */
+      @container trend (inline-size < 16rem) {
+        .readings {
+          grid-template-columns: 1fr;
+          justify-items: start;
+        }
+        .readings .end {
+          text-align: start;
+        }
       }
       .reading-date {
         color: var(--tb-muted, #4f6057);

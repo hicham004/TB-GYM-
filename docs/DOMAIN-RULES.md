@@ -2727,7 +2727,7 @@ span, measurements and photos) start no earlier than `[today - N + 1, today + 1)
 zone: a window asked for further back is moved inside it, one wholly before it answers that first day, and nothing
 is refused for asking. Nothing dated before it is read at all, not as a trend's warm-up, a whole week's mean or an
 earlier day's date, and each read names the reach it applied, which Progress and Your entries say in one sentence.
-Progress's sentence ends "See My plan.", linked to the client's plan, and its chart offers only the ranges the reach
+Progress's sentence ends "See Membership.", linked to the client's plan, and its chart offers only the ranges the reach
 covers: 4 w from 28 days, 12 w from 84, All beyond 84, and no switch with fewer than two (the trainee fix plan's T6;
 a range past the reach would show the whole reach under its name, which the server's clamp already reads).
 Everything logged is kept, nothing is locked or deleted, and the whole shows again while a paid plan grants and the

@@ -1,4 +1,9 @@
-import type { TrainingLoadUnit, WorkoutStartingLineView } from '../../core/api/generated';
+import type {
+  ClientPersonalRecordView,
+  TrainingLoadUnit,
+  WorkoutStartingLineView,
+} from '../../core/api/generated';
+import { houseDay } from '../../core/i18n/house-dates';
 import { recordFigures } from './record-marks';
 
 /**
@@ -56,14 +61,58 @@ export function startingLineRows(
 
 /** "3 sets · best 60 kg × 8", "1 set · 60 kg × 8"; with no weight "2 sets · best 12 reps", "1 set · 12 reps". */
 export function startingLineFigures(line: StartingLine, locale: string): string {
-  const reps = line.repetitions;
-  const best =
-    line.load === null
-      ? reps === 1
-        ? $localize`1 rep`
-        : $localize`${recordFigures('MostReps', reps, null, null, locale)}:reps: reps`
-      : recordFigures('StrongestSet', reps, line.load, line.unit, locale);
+  const best = bestSet(line.repetitions, line.load, line.unit, locale);
   return line.setCount === 1
     ? $localize`1 set · ${best}:best:`
     : $localize`${line.setCount}:sets: sets · best ${best}:best:`;
+}
+
+/** A line's strongest set: "60 kg × 8" in the unit lifted, or with no weight "12 reps", "1 rep". */
+export function bestSet(
+  repetitions: number,
+  load: number | string | null,
+  unit: TrainingLoadUnit | null,
+  locale: string,
+): string {
+  if (load === null || load === '') {
+    return repetitions === 1
+      ? $localize`1 rep`
+      : $localize`${recordFigures('MostReps', repetitions, null, null, locale)}:reps: reps`;
+  }
+  return recordFigures('StrongestSet', repetitions, load, unit, locale);
+}
+
+/** One line of Progress's "Your starting line": "Back squat", "best 60 kg × 8 · Wed 2 Dec". */
+export interface RecordsStartingLine {
+  readonly key: string;
+  readonly exercise: string;
+  /** "best 60 kg × 8", "best 12 reps". */
+  readonly figures: string;
+  readonly day: string;
+  readonly isoDate: string;
+}
+
+/**
+ * The records list while one workout lies behind it (`startingLineOnly`, CX42a; Progress in TB Gym's own space, CX42c):
+ * each exercise in each unit once, with its PR's set as the number to beat, said and never marked, so no mark, no
+ * estimate and no heaviest weight. A line with no weight is its most reps.
+ */
+export function recordsStartingLines(
+  items: readonly ClientPersonalRecordView[],
+  today: string,
+  locale: string,
+): RecordsStartingLine[] {
+  return items
+    .filter((item) => item.kind !== 'HeaviestWeight')
+    .map((item) => {
+      const unit = item.kind === 'MostReps' ? null : (item.unit ?? null);
+      const load = item.kind === 'MostReps' ? null : item.load;
+      return {
+        key: `${item.exerciseId}:${unit ?? 'none'}`,
+        exercise: item.exerciseName,
+        figures: $localize`best ${bestSet(Number(item.repetitions), load, unit, locale)}:best:`,
+        day: houseDay(item.date, locale, today),
+        isoDate: item.date,
+      };
+    });
 }

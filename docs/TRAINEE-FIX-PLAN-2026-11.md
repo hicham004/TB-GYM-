@@ -8421,7 +8421,9 @@ Rows add their lines here: the row, the question, what was built, the other way,
 - **T12b · the coaches' empty sentences.** v1's "Each one appears when Maya lifts more than before at the same number of
   reps" is untrue under v2, and a lift logged once already lists its PR (T12a). Built: "No records yet. They appear here
   once Maya logs a workout." on the client page and the coach's list; the trainee's "Your best completed lifts will appear
-  here." stays. The other way: explain the starting line there. Recommendation: keep.
+  here." stays. The other way: explain the starting line there. Recommendation: keep. Since CX42c a trainee's Progress
+  in TB Gym's own space explains it, the other way named here: "After your first workout, each move’s starting line
+  shows here.", then "Your starting line" after one workout; the coaches' sentences are unchanged.
 - **T12b · four exercises on the client page.** Built: the client page's card shows its first four exercises with all
   their lines, so a PR never shows without its heaviest weight; "All records" opens the rest, as before. The other way:
   four lines. Recommendation: keep.
@@ -9387,6 +9389,18 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   header's menu, as "Workout done." broke before CX14d. Built: nothing. The other way: cap the heading as CX14d did,
   `font-size: min(clamp(1.95rem, 7vw, 2.4rem), 13vw)` in `past-workout.scss`, which changes nothing at 100% text.
   Recommendation: the other way, in T24c's sweep or a small row before it.
+- **CX42c · the period's row: the switch above Free's note.** The row puts the range switch and Free's reach note in a
+  row of their own after Your lifts (L101) and names no order inside it. Built: the switch first, then the note (and
+  the All note under it), as the page's top had them. The other way: the note first, then the switch. Recommendation:
+  keep; the switch is what a hand reaches for, and the note explains it.
+- **CX42c · a Progress that cannot be read offers no Log weight.** Today's page keeps "+ Log weight" in its top row
+  when the read fails; in TB Gym's own space it lives at the weight line's foot, which needs the read. Built: the
+  error and its Try again alone, as the row moves the button. The other way: "+ Log weight" under the error too.
+  Recommendation: keep; Your entries (`/progress`) logs a weight as well, and a read that fails offline would fail
+  the save too.
+- **CX42c · the weight line's foot: Log weight above All weigh-ins.** The row moves both to the card's foot. Built:
+  "+ Log weight" first, then the All weigh-ins fold, so opening the list never moves the button (CX42d puts "Hide my
+  weight line" beside it). The other way: the fold first, the button last. Recommendation: keep.
 
 ## 4. Where each finding went
 
@@ -9576,7 +9590,8 @@ true for all.
 | `features/intake/intake.models.ts:260, 262, 264`; `intake-fields.ts:312` | "So your coach knows who they are working with."; "What do you want out of coaching? Your coach builds your plan around it."; "So your plan fits the way you live and eat. …"; "So your coach can reach you." | "So TB Gym knows who you are."; "What do you want out of training?"; "All of this is optional."; "So TB Gym can reach you about your plan." | as today |
 | `features/progress/photo-sheets.ts:230, 395, 494`; `entry-sheets.ts:412`; `progress-entries.html:337` | "Your coach can see these photos. …"; "… your coach cannot see it."; "It leaves your coach's view. …"; "Photo removed. Your coach can no longer see it."; "Your coach cannot see these. …" | "TB Gym's coach can see these photos. …"; "… TB Gym's coach cannot see it."; "It leaves TB Gym's coach's view. …"; "Photo removed. TB Gym's coach can no longer see it."; "TB Gym's coach cannot see these. …" | as today |
 | `features/progress/progress-entries.models.ts:55` | "Added by your coach" | "Added by TB Gym" | as today |
-| `features/progress/progress-dashboard.html:442-450` | "Nutrition logging" / "This is not part of the current plan." | CX03b: "Meal plans" / "Meal plans come with Max, coached by TB Gym." | not shown |
+| `features/progress/progress-dashboard.html:442-450` | "Nutrition logging" / "This is not part of the current plan." | CX03b: "Meal plans" / "Meal plans come with Max, coached by TB Gym."; since CX42c one quiet line at the page's foot, with no card | not shown |
+| `features/progress/progress-dashboard.html` (the person's own Progress in TB Gym's own space) | "THE LONG VIEW" and an eyebrow on each card; "Personal records" / "Your best completed lifts will appear here."; "Your weight trend" / "Your weight chart will appear after your first entry."; "Measurements you log will show their changes here."; "Log photos over time to compare them here."; "Workouts you finish are counted here."; "All entries"; the footnote | CX42c, in this order: "Your lifts" ("Your starting line" after one workout, "Next time, these are the numbers to beat."; "After your first workout, each move’s starting line shows here." and Open Training; "Your lifts couldn’t be loaded."), the period's row, "Your workouts" only with a count, "Your weight line" ("Weighing in is optional. Once a week, at the same time of day, is enough to draw your line."; All weigh-ins, Open Your entries), "Measurements and photos" ("Optional. Add them only if you want to."; Add measurements, Add photos); no capital label, no footnote | as a trainee, with the nutrition card under its heading |
 | `features/nutrition/today-nutrition.html:3-45`; `features/checkins/my-checkins.html:5-7`, `checkin-flow.html:8`; `features/messaging/messages.ts` (empty list) | "See what your coach planned, then log what you ate." and the week of days; "Your coach's questions, one at a time. …"; "Check-ins are closed"; "No messages yet" / "Your coach starts the conversation. …" | CX03b, where the plan holds none: "Meal plans come with Max", "Check-ins come with Max", "Messages come with Max", each over "With Max, TB Gym coaches you: a meal plan, check-ins and messages beside your training. On Free and Pro you train on your own." and Back to Today; no lede, no week. Closed for another reason, Messages' empty list says "Messages are closed" over the plan's sentence, and an open one "Your messages show here." | as today |
 | `core/client-self/closed-words.ts` (was `core/i18n/display-labels.ts`) | "Your coach has paused your access, so check-ins are closed." (and meals', messaging's); "Your coaching has ended, so … closed."; "… is not in your plan. Ask your coach." | CX03b: "TB Gym has paused your access, so … closed."; "You no longer train with TB Gym, so … closed."; "Meals aren’t part of your plan." where no card shows. While who reads is not known, for anyone: "Your access is paused, so … closed."; "Your place here has ended, so … closed."; "… aren’t part of your plan." | TB Gym's two sentences; "… Ask your coach." kept |
 | `features/training/training-read.models.ts:86-104`; `features/dashboard/today.models.ts:405-419` | "Your coach has paused your access."; "Your coaching plan has ended. Contact your coach."; "Training is not available. Contact your coach." | "TB Gym has paused your access."; "Training is closed for now. Check back soon."; "Training isn't available right now." | as a trainee |

@@ -1,0 +1,91 @@
+// The person's own Progress in TB Gym's own space (trainee fix plan CX42c): one column in the client's phone-wide
+// page, the lifts first, then the period's row, with no capital labels and no card standing empty.
+.house-sections {
+  display: grid;
+  gap: 1rem;
+}
+.house .panel {
+  min-block-size: 0;
+}
+.house .hero-card {
+  margin-block-end: 0;
+}
+.house h2 {
+  margin: 0;
+}
+.lead-line {
+  color: var(--tb-muted, #4f6057);
+  margin: 0.75rem 0 0;
+}
+.lifts-failed {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin-block-start: 0.75rem;
+}
+.lifts-failed p {
+  color: var(--tb-muted, #4f6057);
+  margin: 0;
+}
+// "Open Training", "Add measurements", "Add photos": 44 px targets (audit A9) that wrap whole at 200% text.
+.text-link {
+  align-items: center;
+  color: var(--tb-accent-ink, #153d33);
+  display: inline-flex;
+  font-weight: 700;
+  min-block-size: 2.75rem;
+  text-underline-offset: 0.2rem;
+}
+.add-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+// The period's row: the range switch and Free's reach note, which set every section after it (L101).
+.period {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.period .range-note {
+  margin: 0;
+}
+// The weight line's foot: "+ Log weight" at its start, then "All weigh-ins".
+.card-foot {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block-start: 1rem;
+}
+.card-foot .log-button {
+  margin-inline-start: 0;
+}
+.weight-line .all-entries {
+  margin-block-start: 0.5rem;
+}
+// Measurements and photos: one card, each half under its own h3, a hairline between them.
+.body-card h3 {
+  font-size: 1.05rem;
+  line-height: 1.2;
+  margin: 0;
+}
+.body-card .half {
+  margin-block-start: 0.75rem;
+}
+.body-card .half + .half {
+  border-block-start: 1px solid var(--tb-line, #d9dfd1);
+  padding-block-start: 0.75rem;
+}
+.body-card .half .section-top {
+  align-items: center;
+}
+.body-card .half .section-top a {
+  margin-block: 0;
+}
+// A trainee on Free or Pro: the meal plans' one quiet line at the page's foot, no card (CX03b1's words).
+.meal-plans-line {
+  color: var(--tb-muted, #4f6057);
+  font-size: 0.85rem;
+  margin: 0;
+}

@@ -1,5 +1,5 @@
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -55,6 +55,7 @@ import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
 import { PhotoCompare } from '../../ui/photo-compare';
 import { BeforeAfterButton } from '../share-cards/before-after-button';
 import { recordListExercises } from '../training/record-marks';
+import { recordsStartingLines } from '../training/starting-lines.models';
 import { EntrySheets } from './entry-sheets';
 import { dayWords, weighInRows, type Audience } from './progress-entries.models';
 import { bodyweightShown } from '../../core/units/body-units';
@@ -69,6 +70,7 @@ import { bodyweightShown } from '../../core/units/body-units';
     DatePipe,
     DecimalPipe,
     EntrySheets,
+    NgTemplateOutlet,
     RouterLink,
     TrendChart,
     BarChart,
@@ -77,7 +79,7 @@ import { bodyweightShown } from '../../core/units/body-units';
     UiDisclosureContent,
   ],
   templateUrl: './progress-dashboard.html',
-  styleUrls: ['./progress-dashboard.scss', './start-lines.scss'],
+  styleUrls: ['./progress-dashboard.scss', './start-lines.scss', './progress-house.scss'],
 })
 export class ProgressDashboardView {
   readonly clientId = input<string | null>(null);
@@ -111,6 +113,16 @@ export class ProgressDashboardView {
     const result = this.personalRecords();
     return result?.isAllowed ? recordListExercises(result.items, this.today(), this.locale) : [];
   });
+  /**
+   * "Your starting line" in TB Gym's own space (CX42c): while every set behind the list is one workout's
+   * (`startingLineOnly`, CX42a), its first sets are the numbers to beat, never records. Null otherwise.
+   */
+  protected readonly startingLine = computed(() => {
+    const result = this.personalRecords();
+    return this.house() && result?.isAllowed && result.startingLineOnly && result.items.length
+      ? recordsStartingLines(result.items, this.today(), this.locale)
+      : null;
+  });
   /** The ⓘ beside "Personal records" is open: what a record is (T12b). */
   protected readonly aboutRecords = signal(false);
   protected readonly aboutRecordsLabel = $localize`What a personal record is`;
@@ -124,6 +136,14 @@ export class ProgressDashboardView {
   /** Says each time a read has answered, for a page that draws something below the charts. */
   readonly answered = output<void>();
   protected readonly coachMode = computed(() => this.clientId() !== null);
+  /**
+   * The person's own Progress in TB Gym's own space (the open membership's `isHouse`: a trainee on Free, Pro or Max,
+   * or a client the house invited), which reads its lifts first (trainee fix plan CX42c, L100). Known before the page
+   * draws, so the order never jumps. A coach's client's own Progress and every coach's read keep today's page.
+   */
+  protected readonly house = computed(
+    () => !this.coachMode() && this.tenants.selectedMembership()?.isHouse === true,
+  );
   /**
    * The ranges the switch offers: on Free, only those its reach covers, and no switch with fewer than two
    * (trainee fix plan T6, V9). A coach's read has no reach.
@@ -211,6 +231,23 @@ export class ProgressDashboardView {
       !this.coachMode() &&
       (this.dashboard()?.photos.poses ?? []).some((pose) => pose.photos.length >= 2),
   );
+  /**
+   * Your workouts is drawn only once it holds a count (CX42c): a workout finished in the period, or a program's
+   * sessions. With Training closed it is not drawn; Your lifts says why.
+   */
+  protected readonly workoutsShown = computed(() => {
+    const training = this.dashboard()?.training;
+    const counts = training?.available ? training.context : null;
+    if (!counts) return false;
+    if (counts.ownWorkoutsCounted && counts.windowScheduledSessionCount === 0) {
+      return counts.windowOwnCompletedWorkoutCount > 0;
+    }
+    return (
+      counts.windowScheduledSessionCount > 0 ||
+      counts.windowCompletedWorkoutCount > 0 ||
+      counts.windowOwnCompletedWorkoutCount > 0
+    );
+  });
   protected readonly trainingBars = computed(() => {
     const training = this.dashboard()?.training.context;
     return training

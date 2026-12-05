@@ -1,8 +1,11 @@
-<div class="progress-page" [class.coach]="coachMode()">
+<div class="progress-page" [class.coach]="coachMode()" [class.house]="house()">
   <!-- A coach reads this inside a client's record, whose own heading and tabs say where they are. -->
   @if (!coachMode()) {
     <header class="page-head">
-      <p class="eyebrow" i18n>THE LONG VIEW</p>
+      <!-- TB Gym's own space reads no capital labels (trainee fix plan CX42c). -->
+      @if (!house()) {
+        <p class="eyebrow" i18n>THE LONG VIEW</p>
+      }
       <h1 i18n>Progress</h1>
       <p i18n>Small entries add up. See what has changed.</p>
     </header>
@@ -14,49 +17,15 @@
       <button appButton type="button" size="touch" (click)="retry()" i18n>Try again</button>
     </div>
   }
-  <!-- Range switch and the one action share a row, so the action keeps its full label on a phone. -->
-  <div class="toolbar">
-    <!-- On Free only the ranges its reach covers, and no switch with fewer than two (T6, V9). -->
-    @if (dashboard() && ranges().length > 1) {
-      <div class="range" role="group" aria-label="Chart range" i18n-aria-label>
-        @if (ranges().includes('4w')) {
-          <button
-            type="button"
-            [attr.aria-pressed]="range() === '4w'"
-            (click)="changeRange('4w')"
-            i18n
-          >
-            4 w
-          </button>
-        }
-        @if (ranges().includes('12w')) {
-          <button
-            type="button"
-            [attr.aria-pressed]="range() === '12w'"
-            (click)="changeRange('12w')"
-            i18n
-          >
-            12 w
-          </button>
-        }
-        @if (ranges().includes('all')) {
-          <button
-            type="button"
-            [attr.aria-pressed]="range() === 'all'"
-            (click)="changeRange('all')"
-            i18n
-          >
-            All
-          </button>
-        }
-      </div>
-    }
-    @if (!coachMode()) {
-      <button appButton type="button" class="log-button" (click)="sheets.logWeight()" i18n>
-        + Log weight
-      </button>
-    }
-  </div>
+  @if (!house()) {
+    <!-- Range switch and the one action share a row, so the action keeps its full label on a phone. -->
+    <div class="toolbar">
+      <ng-container [ngTemplateOutlet]="rangeSwitch" />
+      @if (!coachMode()) {
+        <ng-container [ngTemplateOutlet]="logWeight" />
+      }
+    </div>
+  }
   @if (loading()) {
     <div class="skeleton" role="status" aria-label="Loading progress" i18n-aria-label>
       <div></div>
@@ -64,6 +33,306 @@
       <div></div>
     </div>
   } @else if (dashboard(); as view) {
+    @if (house()) {
+      <!-- TB Gym's own space (CX42c, L100): the lifts first, all-time; then the period's row, which sets every
+           section after it (L101); each section drawn only with something in it. -->
+      <div class="house-sections">
+        <section class="panel lifts" aria-labelledby="records-heading" data-lifts>
+          <div class="records-title">
+            <h2 id="records-heading">
+              @if (startingLine()) {
+                <ng-container i18n>Your starting line</ng-container>
+              } @else {
+                <ng-container i18n>Your lifts</ng-container>
+              }
+            </h2>
+            <ng-container [ngTemplateOutlet]="aboutToggle" />
+          </div>
+          <ng-container [ngTemplateOutlet]="aboutText" />
+          @if (!view.training.available) {
+            <p class="empty">{{ unavailableReason(view.training.reason) }}</p>
+          } @else if (!personalRecords()?.isAllowed) {
+            <!-- Refused while Training is open, or failed: never an empty list that looks like no lifts. -->
+            <div class="lifts-failed" data-lifts-failed>
+              <p i18n>Your lifts couldn’t be loaded.</p>
+              <button
+                appButton
+                type="button"
+                variant="outlined"
+                size="touch"
+                (click)="retry()"
+                i18n
+              >
+                Try again
+              </button>
+            </div>
+          } @else if (startingLine(); as lines) {
+            <!-- One workout lies behind the list: its first sets are the numbers to beat, said, never marked. -->
+            <ul class="record-list" data-starting-lines>
+              @for (line of lines; track line.key) {
+                <li>
+                  <!-- The space keeps the name and its set apart where the line is read as one. -->
+                  <span class="record-lift" dir="auto">{{ line.exercise }}</span
+                  >&ngsp;<span class="record-line"
+                    ><strong>{{ line.figures }}</strong
+                    ><span aria-hidden="true"> · </span><span class="tb-visually-hidden">, </span
+                    ><time [attr.datetime]="line.isoDate">{{ line.day }}</time></span
+                  >
+                </li>
+              }
+            </ul>
+            <p class="lead-line" data-next-time i18n>Next time, these are the numbers to beat.</p>
+          } @else if (recordExercises().length) {
+            <ng-container [ngTemplateOutlet]="recordList" />
+          } @else {
+            <p class="lead-line" i18n>
+              After your first workout, each move’s starting line shows here.
+            </p>
+            <a class="text-link" routerLink="/training/program" data-open-training i18n
+              >Open Training</a
+            >
+          }
+        </section>
+
+        @if (ranges().length > 1 || view.reach) {
+          <div class="period" data-period>
+            <ng-container [ngTemplateOutlet]="rangeSwitch" />
+            <ng-container [ngTemplateOutlet]="rangeNotes" />
+          </div>
+        }
+
+        @if (workoutsShown()) {
+          <section class="panel" aria-labelledby="training-heading" data-workouts>
+            <h2 id="training-heading" i18n>Your workouts</h2>
+            <ng-container [ngTemplateOutlet]="trainingBody" />
+          </section>
+        }
+
+        <section class="hero-card weight-line" aria-labelledby="weight-heading" data-weight-line>
+          <div class="section-top">
+            <h2 id="weight-heading" i18n>Your weight line</h2>
+            <ng-container [ngTemplateOutlet]="dateSpan" />
+          </div>
+          <ng-container [ngTemplateOutlet]="weightBody" />
+          <div class="card-foot">
+            <ng-container [ngTemplateOutlet]="logWeight" />
+          </div>
+          @if (entries().length) {
+            <app-disclosure class="all-entries" label="All weigh-ins" i18n-label>
+              <ng-template appDisclosureContent>
+                <ng-container [ngTemplateOutlet]="entryList" />
+                <a routerLink="/progress" i18n>Open Your entries</a>
+              </ng-template>
+            </app-disclosure>
+          }
+        </section>
+
+        <section class="panel body-card" aria-labelledby="body-heading" data-body>
+          <h2 id="body-heading" i18n>Measure&shy;ments and photos</h2>
+          @if (!view.measurements.length && view.photos.photoCount === 0) {
+            <!-- Never asked for: neither counts days nor pushes a frequency (the coachless plan's 3.6 and 3.10). -->
+            <p class="lead-line" i18n>Optional. Add them only if you want to.</p>
+            <div class="add-links">
+              <ng-container [ngTemplateOutlet]="addMeasurements" />
+              <ng-container [ngTemplateOutlet]="addPhotos" />
+            </div>
+          } @else {
+            <div class="half" data-half="measurements">
+              @if (view.measurements.length) {
+                <div class="section-top">
+                  <h3 id="measurements-heading">
+                    <ng-container [ngTemplateOutlet]="measurementsName" />
+                  </h3>
+                  <ng-container [ngTemplateOutlet]="manageLink" />
+                </div>
+                <ng-container [ngTemplateOutlet]="measurementList" />
+              } @else {
+                <ng-container [ngTemplateOutlet]="addMeasurements" />
+              }
+            </div>
+            <div class="half" data-half="photos">
+              @if (view.photos.photoCount > 0) {
+                <div class="section-top">
+                  <h3 id="photos-heading"><ng-container [ngTemplateOutlet]="photosName" /></h3>
+                  <ng-container [ngTemplateOutlet]="viewAllLink" />
+                </div>
+                <ng-container [ngTemplateOutlet]="photosBody" />
+              } @else {
+                <ng-container [ngTemplateOutlet]="addPhotos" />
+              }
+            </div>
+          }
+        </section>
+
+        <!-- A trainee on Free or Pro: one quiet line, no card (CX03b1's words). -->
+        @if (mealPlansWithMax(view.nutrition)) {
+          <p class="meal-plans-line" data-meal-plans>{{ mealPlansLine }}</p>
+        } @else {
+          <ng-container [ngTemplateOutlet]="nutritionPanel" />
+        }
+      </div>
+    } @else {
+      <ng-container [ngTemplateOutlet]="rangeNotes" />
+      <section class="hero-card" aria-labelledby="weight-heading">
+        <div class="section-top">
+          <div>
+            <p class="eyebrow" i18n>BODYWEIGHT</p>
+            <h2 id="weight-heading">
+              @if (coachMode()) {
+                <ng-container i18n>Weight trend</ng-container>
+              } @else {
+                <ng-container i18n>Your weight trend</ng-container>
+              }
+            </h2>
+          </div>
+          <ng-container [ngTemplateOutlet]="dateSpan" />
+        </div>
+        <ng-container [ngTemplateOutlet]="weightBody" />
+      </section>
+
+      <div class="two-up">
+        <section class="panel" aria-labelledby="measurements-heading">
+          <div class="section-top">
+            <div>
+              <p class="eyebrow" i18n>THE DETAILS</p>
+              <h2 id="measurements-heading">
+                <ng-container [ngTemplateOutlet]="measurementsName" />
+              </h2>
+            </div>
+            @if (!coachMode()) {
+              <ng-container [ngTemplateOutlet]="manageLink" />
+            }
+          </div>
+          @if (!view.measurements.length) {
+            @if (coachMode()) {
+              <p class="empty" dir="auto" i18n>{{ who() }} has no measurements in this period.</p>
+            } @else {
+              <p class="empty" i18n>Measurements you log will show their changes here.</p>
+            }
+          } @else {
+            <ng-container [ngTemplateOutlet]="measurementList" />
+          }
+        </section>
+        <section class="panel" aria-labelledby="photos-heading">
+          <div class="section-top">
+            <div>
+              <p class="eyebrow" i18n>VISUAL HISTORY</p>
+              <h2 id="photos-heading"><ng-container [ngTemplateOutlet]="photosName" /></h2>
+            </div>
+            @if (!coachMode()) {
+              <ng-container [ngTemplateOutlet]="viewAllLink" />
+            }
+          </div>
+          <ng-container [ngTemplateOutlet]="photosBody" />
+        </section>
+      </div>
+
+      <div class="two-up">
+        <section class="panel" aria-labelledby="records-heading">
+          <div class="section-top">
+            <div>
+              <p class="eyebrow" i18n>STRONGER</p>
+              <div class="records-title">
+                <h2 id="records-heading">
+                  @if (coachMode()) {
+                    <ng-container i18n>Strength records</ng-container>
+                  } @else {
+                    <ng-container i18n>Personal records</ng-container>
+                  }
+                </h2>
+                <ng-container [ngTemplateOutlet]="aboutToggle" />
+              </div>
+            </div>
+          </div>
+          <ng-container [ngTemplateOutlet]="aboutText" />
+          @if (!view.training.available) {
+            <p class="empty">{{ unavailableReason(view.training.reason) }}</p>
+          } @else if (personalRecords()?.isAllowed && recordExercises().length) {
+            <ng-container [ngTemplateOutlet]="recordList" />
+          } @else if (coachMode()) {
+            <p class="empty" dir="auto" i18n>
+              No records yet. They appear here once {{ who() }} logs a workout.
+            </p>
+          } @else {
+            <p class="empty" i18n>Your best completed lifts will appear here.</p>
+          }
+        </section>
+        <div class="stack">
+          <section class="panel" aria-labelledby="training-heading">
+            <div class="section-top">
+              <div>
+                <p class="eyebrow" i18n>SHOWING UP</p>
+                <h2 id="training-heading" i18n>Training</h2>
+              </div>
+            </div>
+            <ng-container [ngTemplateOutlet]="trainingBody" />
+          </section>
+          <ng-container [ngTemplateOutlet]="nutritionPanel" />
+        </div>
+      </div>
+
+      <!-- A coach's list of weigh-ins, with its corrections, is under "Entries and corrections". -->
+      @if (!coachMode()) {
+        <app-disclosure class="all-entries" variant="panel" label="All entries" i18n-label>
+          <ng-template appDisclosureContent>
+            @if (!entries().length) {
+              <p class="empty" i18n>No weight entries in this period yet.</p>
+            } @else {
+              <ng-container [ngTemplateOutlet]="entryList" />
+            }
+            <a routerLink="/progress" i18n>Open the full entry history and corrections</a>
+          </ng-template>
+        </app-disclosure>
+      }
+      <p class="footnote" i18n>
+        These figures show recorded activity side by side. One does not explain another.
+      </p>
+    }
+  }
+</div>
+
+<!-- Each part is written once and placed in TB Gym's own order or in today's (trainee fix plan CX42c). -->
+
+<ng-template #rangeSwitch>
+  <!-- On Free only the ranges its reach covers, and no switch with fewer than two (T6, V9). -->
+  @if (dashboard() && ranges().length > 1) {
+    <div class="range" role="group" aria-label="Chart range" i18n-aria-label>
+      @if (ranges().includes('4w')) {
+        <button
+          type="button"
+          [attr.aria-pressed]="range() === '4w'"
+          (click)="changeRange('4w')"
+          i18n
+        >
+          4 w
+        </button>
+      }
+      @if (ranges().includes('12w')) {
+        <button
+          type="button"
+          [attr.aria-pressed]="range() === '12w'"
+          (click)="changeRange('12w')"
+          i18n
+        >
+          12 w
+        </button>
+      }
+      @if (ranges().includes('all')) {
+        <button
+          type="button"
+          [attr.aria-pressed]="range() === 'all'"
+          (click)="changeRange('all')"
+          i18n
+        >
+          All
+        </button>
+      }
+    </div>
+  }
+</ng-template>
+
+<ng-template #rangeNotes>
+  @if (dashboard(); as view) {
     @if (!coachMode() && view.reach; as reach) {
       <p class="range-note" data-reach i18n>
         On {{ freeName }}, Progress shows
@@ -76,430 +345,411 @@
         <p class="range-note" data-year-note i18n>The other sections show the latest 12 months.</p>
       }
     } @else if (range() === 'all') {
-      <p class="range-note" i18n>
+      <p class="range-note" data-all-note i18n>
         Showing all recorded weight entries. The other sections show the latest 12 months.
       </p>
     }
-    <section class="hero-card" aria-labelledby="weight-heading">
-      <div class="section-top">
-        <div>
-          <p class="eyebrow" i18n>BODYWEIGHT</p>
-          <h2 id="weight-heading">
-            @if (coachMode()) {
-              <ng-container i18n>Weight trend</ng-container>
-            } @else {
-              <ng-container i18n>Your weight trend</ng-container>
-            }
-          </h2>
-        </div>
-        <!-- Both ends are days the chart covers: the window's exclusive end is the day after today. -->
-        <span class="date-span"
-          >{{ (progress()?.from ?? view.from) + 'T12:00:00' | date: 'd MMM y' }} –
-          {{ today() + 'T12:00:00' | date: 'd MMM y' }}</span
+  }
+</ng-template>
+
+<ng-template #logWeight>
+  <button appButton type="button" class="log-button" (click)="sheets.logWeight()" i18n>
+    + Log weight
+  </button>
+</ng-template>
+
+<ng-template #dateSpan>
+  @if (dashboard(); as view) {
+    <!-- Both ends are days the chart covers: the window's exclusive end is the day after today. -->
+    <span class="date-span"
+      >{{ (progress()?.from ?? view.from) + 'T12:00:00' | date: 'd MMM y' }} –
+      {{ today() + 'T12:00:00' | date: 'd MMM y' }}</span
+    >
+  }
+</ng-template>
+
+<ng-template #weightBody>
+  @if (dashboard(); as view) {
+    @if (entries().length) {
+      <div class="weight-figure">
+        <!-- The number in its own span: it counts up on the first draw (W13) through that span's
+             one text node, with the unit left alone. -->
+        <strong
+          ><span data-figure>{{ shown(entries()[0].displayValue) }}</span>
+          <small>{{ view.displayUnit === 'Kilogram' ? 'kg' : 'lb' }}</small></strong
         >
-      </div>
-      @if (entries().length) {
-        <div class="weight-figure">
-          <!-- The number in its own span: it counts up on the first draw (W13) through that span's
-               one text node, with the unit left alone. -->
-          <strong
-            ><span data-figure>{{ shown(entries()[0].displayValue) }}</span>
-            <small>{{ view.displayUnit === 'Kilogram' ? 'kg' : 'lb' }}</small></strong
+        @if (range() !== 'all' && weightChange(); as change) {
+          <span class="delta" [class.up]="change.mark === '↑'"
+            ><span class="delta-mark" [class.level]="change.mark === '→'">{{ change.mark }}</span>
+            {{ change.text }}</span
           >
-          @if (range() !== 'all' && weightChange(); as change) {
-            <span class="delta" [class.up]="change.mark === '↑'"
-              ><span class="delta-mark" [class.level]="change.mark === '→'">{{ change.mark }}</span>
-              {{ change.text }}</span
-            >
-          } @else {
-            <span class="delta" i18n
-              >Recorded from {{ entries()[entries().length - 1].date | date: 'd MMM y' }}</span
-            >
-          }
-        </div>
-        <!-- The person counts their weigh-ins; a coach reads how often the client weighs. -->
-        @if (coachMode()) {
-          <p class="context" i18n>
-            Last weighed {{ entries()[0].date | date: 'd MMM' }} · {{ entries().length }} of
-            {{ progress()?.days?.length ?? view.windowDayCount }} days recorded
-          </p>
         } @else {
-          <p class="context" i18n>
-            Last weighed {{ entries()[0].date | date: 'd MMM' }} ·
-            {entries().length, plural, =1 {1 weigh-in} other {{{ entries().length }} weigh-ins}}
-            in this period
-          </p>
+          <span class="delta" i18n
+            >Recorded from {{ entries()[entries().length - 1].date | date: 'd MMM y' }}</span
+          >
         }
-      } @else if (coachMode()) {
-        <p class="empty" dir="auto" i18n>{{ who() }} has no weigh-ins in this period.</p>
-      } @else if (view.reach; as reach) {
-        <!-- Older weigh-ins are kept past the reach (PRG-015): never "first" here. -->
-        <p class="empty" data-reach-empty i18n>
-          {reach.windowDays, plural,
-            =1 {No weigh-ins today.}
-            other {No weigh-ins in your last {{ reach.windowDays }} days.}
-          }
+      </div>
+      <!-- The person counts their weigh-ins; a coach reads how often the client weighs. -->
+      @if (coachMode()) {
+        <p class="context" i18n>
+          Last weighed {{ entries()[0].date | date: 'd MMM' }} · {{ entries().length }} of
+          {{ progress()?.days?.length ?? view.windowDayCount }} days recorded
         </p>
       } @else {
-        <p class="empty" i18n>Your weight chart will appear after your first entry.</p>
+        <p class="context" i18n>
+          Last weighed {{ entries()[0].date | date: 'd MMM' }} ·
+          {entries().length, plural, =1 {1 weigh-in} other {{{ entries().length }} weigh-ins}}
+          in this period
+        </p>
       }
-      <!-- Where the client started, whatever the chart's range: their first start, each comeback, and
-           the change since the first, as the server worked it out (critique B6, PRG-014). -->
-      @if (start(); as story) {
-        <div class="start" data-start>
-          <ul class="start-lines" role="list">
-            @for (line of story.lines; track line.key) {
-              <li>{{ line.text }}</li>
-            }
-          </ul>
-          @if (story.sinceStart; as since) {
-            <p class="since-start">{{ since }}</p>
-          }
-          @if (correctable(); as current) {
-            <button
-              appButton
-              type="button"
-              variant="text"
-              class="correct-start"
-              (click)="sheets.correctStart(current)"
-              i18n
-            >
-              Correct start
-            </button>
-          }
-        </div>
-      }
-      @if (progress() && entries().length) {
-        <app-trend-chart
-          [points]="chartPoints()"
-          [weeks]="chartWeeks()"
-          [unit]="view.displayUnit === 'Kilogram' ? 'kg' : 'lb'"
-          [audience]="coachMode() ? 'coach' : 'self'"
-          [today]="today()"
-        />
-      }
-    </section>
-
-    <div class="two-up">
-      <section class="panel" aria-labelledby="measurements-heading">
-        <div class="section-top">
-          <div>
-            <p class="eyebrow" i18n>THE DETAILS</p>
-            <!-- A soft hyphen: at 200% text on a phone the word breaks there, with a hyphen (UIQ-3). -->
-            <h2 id="measurements-heading" i18n>Measure&shy;ments</h2>
-          </div>
-          @if (!coachMode()) {
-            <a routerLink="/progress" [queryParams]="{ tab: 'measurements' }" i18n>Manage</a>
-          }
-        </div>
-        @if (!view.measurements.length) {
-          @if (coachMode()) {
-            <p class="empty" dir="auto" i18n>{{ who() }} has no measurements in this period.</p>
-          } @else {
-            <p class="empty" i18n>Measurements you log will show their changes here.</p>
-          }
-        } @else {
-          <ul class="measurement-list">
-            @for (measurement of view.measurements; track measurement.measurementType) {
-              <li>
-                <span>{{ measurementLabel(measurement.measurementType) }}</span>
-                <strong
-                  >{{ measurement.latestDisplayValue | number: '1.0-2' }}
-                  <small>{{
-                    measurement.displayUnit === 'Percent'
-                      ? '%'
-                      : measurement.displayUnit === 'Inch'
-                        ? 'in'
-                        : 'cm'
-                  }}</small></strong
-                >
-                @if (measurement.change; as change) {
-                  <small class="measurement-delta"
-                    >{{ change.delta > 0 ? '+' : '' }}{{ change.delta | number: '1.0-2' }} since
-                    {{ change.fromDate | date: 'd MMM' }}</small
-                  >
-                } @else {
-                  <small i18n>First entry</small>
-                }
-              </li>
-            }
-          </ul>
+    } @else if (coachMode()) {
+      <p class="empty" dir="auto" i18n>{{ who() }} has no weigh-ins in this period.</p>
+    } @else if (view.reach; as reach) {
+      <!-- Older weigh-ins are kept past the reach (PRG-015): never "first" here. -->
+      <p class="empty" data-reach-empty i18n>
+        {reach.windowDays, plural,
+          =1 {No weigh-ins today.}
+          other {No weigh-ins in your last {{ reach.windowDays }} days.}
         }
-      </section>
-      <section class="panel" aria-labelledby="photos-heading">
-        <div class="section-top">
-          <div>
-            <p class="eyebrow" i18n>VISUAL HISTORY</p>
-            <h2 id="photos-heading" i18n>Photos</h2>
-          </div>
-          @if (!coachMode()) {
-            <a routerLink="/progress" [queryParams]="{ tab: 'photos' }" i18n>View all</a>
-          }
-        </div>
-        @if (photoPair(); as pair) {
-          <app-photo-compare
-            [beforeSrc]="pair.before.thumbnailUrl!"
-            [afterSrc]="pair.after.thumbnailUrl!"
-            [beforeLabel]="(pair.before.photoDate | date: 'd MMM y') ?? ''"
-            [afterLabel]="(pair.after.photoDate | date: 'd MMM y') ?? ''"
-          />
-        } @else if (view.photos.photoCount > 0) {
-          @if (coachMode()) {
-            <p class="empty" i18n>Two photos in the same pose are needed for a comparison.</p>
-          } @else {
-            <p class="empty" i18n>
-              Two photos in the same pose are needed for a comparison. Your photos are under View
-              all.
-            </p>
-          }
-        } @else if (coachMode()) {
-          <p class="empty" dir="auto" i18n>{{ who() }} has no progress photos in this period.</p>
-        } @else {
-          <p class="empty" i18n>Log photos over time to compare them here.</p>
-        }
-        @if (canMakeBeforeAfter()) {
-          <div class="before-after">
-            <app-before-after-button />
-          </div>
-        }
-        @if (view.photos.photoCount > 0) {
-          <div class="photo-timeline">
-            @for (pose of view.photos.poses; track pose.pose) {
-              @for (photo of pose.photos; track photo.id) {
-                <div class="photo-tile">
-                  @if (photo.thumbnailUrl && grantedPreviewIds().has(photo.mediaAssetId)) {
-                    <img
-                      [src]="photo.thumbnailUrl"
-                      alt="Progress photo preview"
-                      i18n-alt
-                      loading="lazy"
-                    />
-                  } @else {
-                    <span i18n>Preview unavailable</span>
-                  }
-                  <small>{{ photo.photoDate | date: 'd MMM' }} · {{ pose.pose }}</small>
-                </div>
-              }
-            }
-          </div>
-          @if (view.photos.previewPhotoCount < view.photos.photoCount) {
-            @if (coachMode()) {
-              <p class="context" i18n>
-                Showing {{ view.photos.previewPhotoCount }} of {{ view.photos.photoCount }} photos.
-                The full list is under Entries and corrections.
-              </p>
-            } @else {
-              <p class="context" i18n>
-                Showing {{ view.photos.previewPhotoCount }} of {{ view.photos.photoCount }} photos.
-                View all for the full history.
-              </p>
-            }
-          }
-        }
-      </section>
-    </div>
-
-    <div class="two-up">
-      <section class="panel" aria-labelledby="records-heading">
-        <div class="section-top">
-          <div>
-            <p class="eyebrow" i18n>STRONGER</p>
-            <div class="records-title">
-              <h2 id="records-heading">
-                @if (coachMode()) {
-                  <ng-container i18n>Strength records</ng-container>
-                } @else {
-                  <ng-container i18n>Personal records</ng-container>
-                }
-              </h2>
-              <!-- What a record is (T12b): beside the heading, never inside it, so its name stays. -->
-              @if (!coachMode()) {
-                <button
-                  appIconButton
-                  type="button"
-                  size="touch"
-                  class="records-about-toggle"
-                  [label]="aboutRecordsLabel"
-                  [attr.aria-expanded]="aboutRecords()"
-                  [attr.aria-controls]="aboutRecords() ? 'records-about' : null"
-                  (click)="aboutRecords.set(!aboutRecords())"
-                >
-                  <app-icon name="info" />
-                </button>
-              }
-            </div>
-          </div>
-        </div>
-        @if (aboutRecords() && !coachMode()) {
-          <p class="records-about" id="records-about" i18n>
-            PR is your strongest set so far on an exercise. Sets are compared by an estimate of the
-            most you could lift once: weight × (1 + reps ÷ 30). So 110 kg × 15 beats 120 kg × 5.
-            Heaviest weight is the most weight you have lifted for at least one rep. Your first
-            workout with an exercise sets your starting line.
-          </p>
-        }
-        @if (!view.training.available) {
-          <p class="empty">{{ unavailableReason(view.training.reason) }}</p>
-        } @else if (personalRecords()?.isAllowed && recordExercises().length) {
-          <!-- Each exercise once: its PR, its heaviest weight when another set, its most reps (T12b). -->
-          <ul class="record-list">
-            @for (exercise of recordExercises(); track exercise.key) {
-              <li>
-                <span class="record-lift" dir="auto">{{ exercise.exercise }}</span>
-                <ul class="record-lines">
-                  @for (line of exercise.lines; track line.key) {
-                    <li [attr.data-record-kind]="line.kind">
-                      <span class="record-line"
-                        ><span class="record-mark" aria-hidden="true">{{ line.mark }}</span
-                        ><span class="tb-visually-hidden">{{ line.spoken }}, </span
-                        ><span aria-hidden="true"> · </span><strong>{{ line.figures }}</strong
-                        ><span aria-hidden="true"> · </span
-                        ><span class="tb-visually-hidden">, </span
-                        ><time [attr.datetime]="line.isoDate">{{ line.day }}</time></span
-                      >
-                      @if (line.estimate) {
-                        &ngsp;<small class="record-estimate">{{ line.estimate }}</small>
-                      }
-                    </li>
-                  }
-                </ul>
-              </li>
-            }
-          </ul>
-        } @else if (coachMode()) {
-          <p class="empty" dir="auto" i18n>
-            No records yet. They appear here once {{ who() }} logs a workout.
-          </p>
-        } @else {
-          <p class="empty" i18n>Your best completed lifts will appear here.</p>
-        }
-      </section>
-      <div class="stack">
-        <section class="panel" aria-labelledby="training-heading">
-          <div class="section-top">
-            <div>
-              <p class="eyebrow" i18n>SHOWING UP</p>
-              <h2 id="training-heading" i18n>Training</h2>
-            </div>
-          </div>
-          @if (!view.training.available) {
-            <p class="empty">{{ unavailableReason(view.training.reason) }}</p>
-          } @else if (view.training.context; as training) {
-            @if (training.ownWorkoutsCounted && training.windowScheduledSessionCount === 0) {
-              <!-- Nothing planned: a workout of one's own is counted as done, never against a plan (TRN-033). -->
-              @if (training.windowOwnCompletedWorkoutCount === 0) {
-                @if (coachMode()) {
-                  <p class="empty" dir="auto" data-own-workouts i18n>
-                    {{ who() }} has finished no workouts in this period.
-                  </p>
-                } @else {
-                  <p class="empty" data-own-workouts i18n>Workouts you finish are counted here.</p>
-                }
-              } @else {
-                <div class="own-workouts" data-own-workouts>
-                  <strong>{{ training.recentOwnCompletedWorkoutCount }}</strong
-                  ><span i18n>
-                    {training.recentOwnCompletedWorkoutCount, plural, =1 {workout} other {workouts}}
-                    finished in the last
-                    {training.recentDayCount, plural,
-                      =1 {day}
-                      other {{{ training.recentDayCount }} days}
-                    }</span
-                  >
-                  <p class="context" i18n>
-                    {training.windowOwnCompletedWorkoutCount, plural,
-                      =1 {1 workout}
-                      other {{{ training.windowOwnCompletedWorkoutCount }} workouts}
-                    }
-                    finished in this period
-                  </p>
-                </div>
-              }
-            } @else {
-              <app-bar-chart
-                [bars]="trainingBars()"
-                label="Completed workouts compared with scheduled workouts"
-              />
-              @if (training.windowOwnCompletedWorkoutCount > 0) {
-                @if (coachMode()) {
-                  <p class="context" data-own-workouts i18n>
-                    Also
-                    {training.windowOwnCompletedWorkoutCount, plural,
-                      =1 {1 workout}
-                      other {{{ training.windowOwnCompletedWorkoutCount }} workouts}
-                    }
-                    of their own in this period
-                  </p>
-                } @else {
-                  <p class="context" data-own-workouts i18n>
-                    Also
-                    {training.windowOwnCompletedWorkoutCount, plural,
-                      =1 {1 workout}
-                      other {{{ training.windowOwnCompletedWorkoutCount }} workouts}
-                    }
-                    of your own in this period
-                  </p>
-                }
-              }
-            }
-          }
-        </section>
-
-        <section class="panel nutrition-panel" aria-labelledby="nutrition-heading">
-          <div class="section-top">
-            <div>
-              <p class="eyebrow" i18n>DAILY RHYTHM</p>
-              @if (mealPlansWithMax(view.nutrition)) {
-                <h2 id="nutrition-heading" i18n>Meal plans</h2>
-              } @else {
-                <h2 id="nutrition-heading" i18n>Nutrition logging</h2>
-              }
-            </div>
-          </div>
-          @if (mealPlansWithMax(view.nutrition)) {
-            <p class="empty">{{ mealPlansLine }}</p>
-          } @else if (!view.nutrition.available) {
-            <p class="empty">{{ unavailableReason(view.nutrition.reason) }}</p>
-          } @else if (view.nutrition.context; as nutrition) {
-            <strong>{{ nutrition.recentLoggedDayCount }} of {{ nutrition.recentDayCount }}</strong
-            ><span i18n> days logged recently</span>
-            <p class="context" i18n>
-              {{ nutrition.windowLoggedDayCount }} of {{ view.windowDayCount }} days logged in this
-              period
-            </p>
-          }
-        </section>
-      </div>
-    </div>
-
-    <!-- A coach's list of weigh-ins, with its corrections, is under "Entries and corrections". -->
-    @if (!coachMode()) {
-      <app-disclosure class="all-entries" variant="panel" label="All entries" i18n-label>
-        <ng-template appDisclosureContent>
-          @if (!entries().length) {
-            <p class="empty" i18n>No weight entries in this period yet.</p>
-          } @else {
-            <ol>
-              @for (entry of entries(); track entry.date) {
-                <li>
-                  <time [attr.datetime]="entry.date">{{ day(entry.date) }}</time
-                  ><strong
-                    >{{ shown(entry.displayValue) }}
-                    {{ view.displayUnit === 'Kilogram' ? 'kg' : 'lb' }}</strong
-                  >
-                </li>
-              }
-            </ol>
-          }
-          <a routerLink="/progress" i18n>Open the full entry history and corrections</a>
-        </ng-template>
-      </app-disclosure>
+      </p>
+    } @else if (house()) {
+      <!-- Neutral about a body: optional, and nothing counts days (the coachless plan's 3.6). -->
+      <p class="empty" data-weigh-in-optional i18n>
+        Weighing in is optional. Once a week, at the same time of day, is enough to draw your line.
+      </p>
+    } @else {
+      <p class="empty" i18n>Your weight chart will appear after your first entry.</p>
     }
-    <p class="footnote" i18n>
-      These figures show recorded activity side by side. One does not explain another.
+    <!-- Where the client started, whatever the chart's range: their first start, each comeback, and
+         the change since the first, as the server worked it out (critique B6, PRG-014). -->
+    @if (start(); as story) {
+      <div class="start" data-start>
+        <ul class="start-lines" role="list">
+          @for (line of story.lines; track line.key) {
+            <li>{{ line.text }}</li>
+          }
+        </ul>
+        @if (story.sinceStart; as since) {
+          <p class="since-start">{{ since }}</p>
+        }
+        @if (correctable(); as current) {
+          <button
+            appButton
+            type="button"
+            variant="text"
+            class="correct-start"
+            (click)="sheets.correctStart(current)"
+            i18n
+          >
+            Correct start
+          </button>
+        }
+      </div>
+    }
+    @if (progress() && entries().length) {
+      <app-trend-chart
+        [points]="chartPoints()"
+        [weeks]="chartWeeks()"
+        [unit]="view.displayUnit === 'Kilogram' ? 'kg' : 'lb'"
+        [audience]="coachMode() ? 'coach' : 'self'"
+        [today]="today()"
+      />
+    }
+  }
+</ng-template>
+
+<ng-template #entryList>
+  @if (dashboard(); as view) {
+    <ol>
+      @for (entry of entries(); track entry.date) {
+        <li>
+          <time [attr.datetime]="entry.date">{{ day(entry.date) }}</time
+          ><strong
+            >{{ shown(entry.displayValue) }}
+            {{ view.displayUnit === 'Kilogram' ? 'kg' : 'lb' }}</strong
+          >
+        </li>
+      }
+    </ol>
+  }
+</ng-template>
+
+<!-- A soft hyphen: at 200% text on a phone the word breaks there, with a hyphen (UIQ-3). -->
+<ng-template #measurementsName><ng-container i18n>Measure&shy;ments</ng-container></ng-template>
+
+<ng-template #photosName><ng-container i18n>Photos</ng-container></ng-template>
+
+<ng-template #manageLink>
+  <a routerLink="/progress" [queryParams]="{ tab: 'measurements' }" i18n>Manage</a>
+</ng-template>
+
+<ng-template #viewAllLink>
+  <a routerLink="/progress" [queryParams]="{ tab: 'photos' }" i18n>View all</a>
+</ng-template>
+
+<ng-template #addMeasurements>
+  <a
+    class="text-link"
+    routerLink="/progress"
+    [queryParams]="{ tab: 'measurements' }"
+    data-add-measurements
+    i18n
+    >Add measurements</a
+  >
+</ng-template>
+
+<ng-template #addPhotos>
+  <a class="text-link" routerLink="/progress" [queryParams]="{ tab: 'photos' }" data-add-photos i18n
+    >Add photos</a
+  >
+</ng-template>
+
+<ng-template #measurementList>
+  @if (dashboard(); as view) {
+    <ul class="measurement-list">
+      @for (measurement of view.measurements; track measurement.measurementType) {
+        <li>
+          <span>{{ measurementLabel(measurement.measurementType) }}</span>
+          <strong
+            >{{ measurement.latestDisplayValue | number: '1.0-2' }}
+            <small>{{
+              measurement.displayUnit === 'Percent'
+                ? '%'
+                : measurement.displayUnit === 'Inch'
+                  ? 'in'
+                  : 'cm'
+            }}</small></strong
+          >
+          @if (measurement.change; as change) {
+            <small class="measurement-delta"
+              >{{ change.delta > 0 ? '+' : '' }}{{ change.delta | number: '1.0-2' }} since
+              {{ change.fromDate | date: 'd MMM' }}</small
+            >
+          } @else {
+            <small i18n>First entry</small>
+          }
+        </li>
+      }
+    </ul>
+  }
+</ng-template>
+
+<ng-template #photosBody>
+  @if (dashboard(); as view) {
+    @if (photoPair(); as pair) {
+      <app-photo-compare
+        [beforeSrc]="pair.before.thumbnailUrl!"
+        [afterSrc]="pair.after.thumbnailUrl!"
+        [beforeLabel]="(pair.before.photoDate | date: 'd MMM y') ?? ''"
+        [afterLabel]="(pair.after.photoDate | date: 'd MMM y') ?? ''"
+      />
+    } @else if (view.photos.photoCount > 0) {
+      @if (coachMode()) {
+        <p class="empty" i18n>Two photos in the same pose are needed for a comparison.</p>
+      } @else {
+        <p class="empty" i18n>
+          Two photos in the same pose are needed for a comparison. Your photos are under View all.
+        </p>
+      }
+    } @else if (coachMode()) {
+      <p class="empty" dir="auto" i18n>{{ who() }} has no progress photos in this period.</p>
+    } @else {
+      <p class="empty" i18n>Log photos over time to compare them here.</p>
+    }
+    @if (canMakeBeforeAfter()) {
+      <div class="before-after">
+        <app-before-after-button />
+      </div>
+    }
+    @if (view.photos.photoCount > 0) {
+      <div class="photo-timeline">
+        @for (pose of view.photos.poses; track pose.pose) {
+          @for (photo of pose.photos; track photo.id) {
+            <div class="photo-tile">
+              @if (photo.thumbnailUrl && grantedPreviewIds().has(photo.mediaAssetId)) {
+                <img
+                  [src]="photo.thumbnailUrl"
+                  alt="Progress photo preview"
+                  i18n-alt
+                  loading="lazy"
+                />
+              } @else {
+                <span i18n>Preview unavailable</span>
+              }
+              <small>{{ photo.photoDate | date: 'd MMM' }} · {{ pose.pose }}</small>
+            </div>
+          }
+        }
+      </div>
+      @if (view.photos.previewPhotoCount < view.photos.photoCount) {
+        @if (coachMode()) {
+          <p class="context" i18n>
+            Showing {{ view.photos.previewPhotoCount }} of {{ view.photos.photoCount }} photos. The
+            full list is under Entries and corrections.
+          </p>
+        } @else {
+          <p class="context" i18n>
+            Showing {{ view.photos.previewPhotoCount }} of {{ view.photos.photoCount }} photos. View
+            all for the full history.
+          </p>
+        }
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #aboutToggle>
+  <!-- What a record is (T12b): beside the heading, never inside it, so its name stays. -->
+  @if (!coachMode()) {
+    <button
+      appIconButton
+      type="button"
+      size="touch"
+      class="records-about-toggle"
+      [label]="aboutRecordsLabel"
+      [attr.aria-expanded]="aboutRecords()"
+      [attr.aria-controls]="aboutRecords() ? 'records-about' : null"
+      (click)="aboutRecords.set(!aboutRecords())"
+    >
+      <app-icon name="info" />
+    </button>
+  }
+</ng-template>
+
+<ng-template #aboutText>
+  @if (aboutRecords() && !coachMode()) {
+    <p class="records-about" id="records-about" i18n>
+      PR is your strongest set so far on an exercise. Sets are compared by an estimate of the most
+      you could lift once: weight × (1 + reps ÷ 30). So 110 kg × 15 beats 120 kg × 5. Heaviest
+      weight is the most weight you have lifted for at least one rep. Your first workout with an
+      exercise sets your starting line.
     </p>
   }
-</div>
+</ng-template>
+
+<ng-template #recordList>
+  <!-- Each exercise once: its PR, its heaviest weight when another set, its most reps (T12b). -->
+  <ul class="record-list">
+    @for (exercise of recordExercises(); track exercise.key) {
+      <li>
+        <span class="record-lift" dir="auto">{{ exercise.exercise }}</span>
+        <ul class="record-lines">
+          @for (line of exercise.lines; track line.key) {
+            <li [attr.data-record-kind]="line.kind">
+              <span class="record-line"
+                ><span class="record-mark" aria-hidden="true">{{ line.mark }}</span
+                ><span class="tb-visually-hidden">{{ line.spoken }}, </span
+                ><span aria-hidden="true"> · </span><strong>{{ line.figures }}</strong
+                ><span aria-hidden="true"> · </span><span class="tb-visually-hidden">, </span
+                ><time [attr.datetime]="line.isoDate">{{ line.day }}</time></span
+              >
+              @if (line.estimate) {
+                &ngsp;<small class="record-estimate">{{ line.estimate }}</small>
+              }
+            </li>
+          }
+        </ul>
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #trainingBody>
+  @if (dashboard(); as view) {
+    @if (!view.training.available) {
+      <p class="empty">{{ unavailableReason(view.training.reason) }}</p>
+    } @else if (view.training.context; as training) {
+      @if (training.ownWorkoutsCounted && training.windowScheduledSessionCount === 0) {
+        <!-- Nothing planned: a workout of one's own is counted as done, never against a plan (TRN-033). -->
+        @if (training.windowOwnCompletedWorkoutCount === 0) {
+          @if (coachMode()) {
+            <p class="empty" dir="auto" data-own-workouts i18n>
+              {{ who() }} has finished no workouts in this period.
+            </p>
+          } @else {
+            <p class="empty" data-own-workouts i18n>Workouts you finish are counted here.</p>
+          }
+        } @else {
+          <div class="own-workouts" data-own-workouts>
+            <strong>{{ training.recentOwnCompletedWorkoutCount }}</strong
+            ><span i18n>
+              {training.recentOwnCompletedWorkoutCount, plural, =1 {workout} other {workouts}}
+              finished in the last
+              {training.recentDayCount, plural,
+                =1 {day}
+                other {{{ training.recentDayCount }} days}
+              }</span
+            >
+            <p class="context" i18n>
+              {training.windowOwnCompletedWorkoutCount, plural,
+                =1 {1 workout}
+                other {{{ training.windowOwnCompletedWorkoutCount }} workouts}
+              }
+              finished in this period
+            </p>
+          </div>
+        }
+      } @else {
+        <app-bar-chart
+          [bars]="trainingBars()"
+          label="Completed workouts compared with scheduled workouts"
+        />
+        @if (training.windowOwnCompletedWorkoutCount > 0) {
+          @if (coachMode()) {
+            <p class="context" data-own-workouts i18n>
+              Also
+              {training.windowOwnCompletedWorkoutCount, plural,
+                =1 {1 workout}
+                other {{{ training.windowOwnCompletedWorkoutCount }} workouts}
+              }
+              of their own in this period
+            </p>
+          } @else {
+            <p class="context" data-own-workouts i18n>
+              Also
+              {training.windowOwnCompletedWorkoutCount, plural,
+                =1 {1 workout}
+                other {{{ training.windowOwnCompletedWorkoutCount }} workouts}
+              }
+              of your own in this period
+            </p>
+          }
+        }
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #nutritionPanel>
+  @if (dashboard(); as view) {
+    <section class="panel nutrition-panel" aria-labelledby="nutrition-heading">
+      <div class="section-top">
+        <div>
+          @if (!house()) {
+            <p class="eyebrow" i18n>DAILY RHYTHM</p>
+          }
+          @if (mealPlansWithMax(view.nutrition)) {
+            <h2 id="nutrition-heading" i18n>Meal plans</h2>
+          } @else {
+            <h2 id="nutrition-heading" i18n>Nutrition logging</h2>
+          }
+        </div>
+      </div>
+      @if (mealPlansWithMax(view.nutrition)) {
+        <p class="empty">{{ mealPlansLine }}</p>
+      } @else if (!view.nutrition.available) {
+        <p class="empty">{{ unavailableReason(view.nutrition.reason) }}</p>
+      } @else if (view.nutrition.context; as nutrition) {
+        <strong>{{ nutrition.recentLoggedDayCount }} of {{ nutrition.recentDayCount }}</strong
+        ><span i18n> days logged recently</span>
+        <p class="context" i18n>
+          {{ nutrition.windowLoggedDayCount }} of {{ view.windowDayCount }} days logged in this
+          period
+        </p>
+      }
+    </section>
+  }
+</ng-template>
 
 <app-entry-sheets
   #sheets

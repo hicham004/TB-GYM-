@@ -39,6 +39,7 @@ import {
   YOUTUBE_WATCH,
 } from './demo-clip-support';
 import { keepFasting } from './fasting';
+import { personFacing } from './axe-target-size';
 import { answerHealthCheck, healthSheet, houseWorkspace } from './health-check';
 import { expect, json, mockSession, SIGNED_IN_USER, test, waitForFonts } from './support';
 import { docsPicture } from './docs-pictures';
@@ -443,7 +444,7 @@ for (const width of [390, 1440]) {
     ]);
     // The page's content sits on the shell's own margin, as the other tabs do: 16 px on a phone; on a
     // wide screen it is centred, at least the shell's 32 px in.
-    const pageBox = await page.locator('.progress-page .toolbar').boundingBox();
+    const pageBox = await page.locator('.progress-page .house-sections').boundingBox();
     const main = await page.locator('main').boundingBox();
     const start = Math.round((pageBox?.x ?? 0) - (main?.x ?? 0));
     const end = Math.round(
@@ -455,13 +456,13 @@ for (const width of [390, 1440]) {
     await expect(own).toContainText('3 workouts finished in the last 7 days');
     await expect(own).toContainText('14 workouts finished in this period');
     await expect(page.locator('app-bar-chart')).toHaveCount(0);
-    // Free holds no meal plans: the last panel is "Meal plans" and says where they come from (CX03b, M5).
-    const meals = page.locator('section[aria-labelledby="nutrition-heading"]');
-    await expect(meals.locator('.eyebrow')).toHaveText('DAILY RHYTHM');
-    await expect(meals.getByRole('heading', { level: 2 })).toHaveText('Meal plans');
-    await expect(meals.locator('.empty')).toHaveText(
+    // Free holds no meal plans: one quiet line at the page's foot says where they come from, with no card
+    // and no capital label (CX03b, CX42c).
+    await expect(page.locator('[data-meal-plans]')).toHaveText(
       'Meal plans come with Max, coached by TB Gym.',
     );
+    await expect(page.locator('section[aria-labelledby="nutrition-heading"]')).toHaveCount(0);
+    await expect(page.locator('.eyebrow')).toHaveCount(0);
     await expect(page.getByText('Nutrition logging')).toHaveCount(0);
     // Under All the sentence stays, where "Showing all recorded weight entries" would be untrue.
     await page.getByRole('button', { name: 'All', exact: true }).click();
@@ -480,7 +481,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test('a Free trainee whose Progress reaches 30 days is offered no range, and Log weight keeps its place (T6, V9)', async ({
+test('a Free trainee whose Progress reaches 30 days is offered no range, and Log weight sits at the weight line’s foot (T6, V9, CX42c)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -498,28 +499,304 @@ test('a Free trainee whose Progress reaches 30 days is offered no range, and Log
     'On Free, Progress shows your last 30 days. Everything you log is kept, and all of it shows here again on a paid plan. See Membership.',
   );
   await expect(page.getByRole('group', { name: 'Chart range' })).toHaveCount(0);
-  await expect(
-    page.locator('.toolbar').getByRole('button', { name: '+ Log weight' }),
-  ).toBeVisible();
+  // The note alone heads the sections it sets, after Your lifts (L101); Log weight is the weight line's.
+  await expect(page.locator('[data-period] [data-reach]')).toBeVisible();
+  await expect(page.locator('.toolbar')).toHaveCount(0);
+  const logWeight = page
+    .locator('[data-weight-line] .card-foot')
+    .getByRole('button', { name: '+ Log weight' });
+  await expect(logWeight).toBeVisible();
 
   // A focus ring at the content's edge has room inside the page's clip, in any browser: Log weight's ring
-  // (3 px, 3 px out) ends inside the page's own box, which clips sideways.
+  // (3 px, 3 px out) ends inside the page's own box, which clips sideways, and inside its card.
   const room = await page.evaluate(() => {
     const clip = document.querySelector('.progress-page')!.getBoundingClientRect();
-    const button = document.querySelector('.toolbar .log-button')!.getBoundingClientRect();
-    const content = document.querySelector('.toolbar')!.getBoundingClientRect();
-    return { start: content.left - clip.left, end: clip.right - button.right };
+    const button = document.querySelector('.card-foot .log-button')!.getBoundingClientRect();
+    const card = document.querySelector('[data-weight-line]')!.getBoundingClientRect();
+    const content = document.querySelector('.house-sections')!.getBoundingClientRect();
+    return {
+      start: content.left - clip.left,
+      end: clip.right - button.right,
+      inCard: Math.min(button.left - card.left, card.right - button.right),
+    };
   });
   expect(room.end, 'room for the ring beside Log weight').toBeGreaterThanOrEqual(6);
   expect(room.start, 'room for a ring at the content’s start').toBeGreaterThanOrEqual(6);
+  expect(room.inCard, 'room for the ring inside the weight line').toBeGreaterThanOrEqual(6);
+  await logWeight.focus();
+  await expect(logWeight).toBeFocused();
   const link = reach.getByRole('link', { name: 'Membership' });
   await link.focus();
   await expect(link).toBeFocused();
   await waitForFonts(page);
   await accessible(page);
   await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
-  expect(await pastTheEdge(page, '[data-reach], .toolbar')).toEqual([]);
+  expect(
+    await pastTheEdge(page, '[data-reach], [data-period], [data-weight-line] .card-foot'),
+  ).toEqual([]);
   await accessible(page);
+});
+
+// The trainee fix plan's CX42c: a trainee's own Progress in TB Gym's own space puts the lifts first ("Your starting line"
+// while one workout lies behind them), then the period's row, "Your workouts" with a count, "Your weight line" holding
+// Log weight and All weigh-ins, one card of measurements and photos and the meal plans' line; no capital labels.
+
+/** A lift's standing record as the records list sends it (TRN-019). */
+const standing = (overrides: Record<string, unknown>) => ({
+  exerciseId: 'goblet',
+  exerciseName: 'Goblet squat',
+  kind: 'StrongestSet',
+  date: '2026-09-28',
+  repetitions: 10,
+  load: 24,
+  unit: 'Kilogram',
+  estimatedMax: null,
+  ruleKey: 'StrengthRecords',
+  ruleVersion: 2,
+  ...overrides,
+});
+/** After the first workout: Goblet squat 24 kg × 10 and push-ups with no weight, one workout behind the list. */
+const firstLifts = [
+  standing({}),
+  standing({
+    exerciseId: 'push-up',
+    exerciseName: 'Push-up',
+    kind: 'MostReps',
+    repetitions: 12,
+    load: null,
+    unit: null,
+  }),
+];
+/** After a second workout with a record: 26 kg × 10 the PR, and 28 kg × 4 the heaviest weight. */
+const laterLifts = [
+  standing({ date: '2026-09-29', load: 26 }),
+  standing({ kind: 'HeaviestWeight', date: '2026-09-29', repetitions: 4, load: 28 }),
+  firstLifts[1],
+];
+const noWeighIns = { ...progress, days: [], weeks: [] };
+
+type Scene = 'day-one' | 'first-workout' | 'record';
+
+/** The trainee's Progress at each step: day one on Pro (no reach), then a first workout and a record on Free. */
+async function houseProgress(page: Page, scene: Scene): Promise<void> {
+  const counted = scene === 'day-one' ? 0 : scene === 'first-workout' ? 1 : 2;
+  const dashboardView = {
+    ...freeDashboard,
+    ...(scene === 'day-one' ? { reach: undefined, from: '2026-07-08', windowDayCount: 84 } : {}),
+    measurements:
+      scene === 'day-one' ? { measurements: [], observedDayCount: 0 } : freeDashboard.measurements,
+    training: {
+      ...freeDashboard.training,
+      context: {
+        ...freeDashboard.training.context,
+        recentOwnCompletedWorkoutCount: counted,
+        windowOwnCompletedWorkoutCount: counted,
+      },
+    },
+  };
+  await traineeSession(page, {
+    'GET /api/progress/me/dashboard': (route) => json(route, 200, dashboardView),
+    'GET /api/progress/me': (route) =>
+      json(route, 200, scene === 'day-one' ? noWeighIns : { ...progress, from: '2026-07-02' }),
+    'GET /api/progress/me/span': (route) =>
+      json(route, 200, { firstDate: '2026-09-21', lastDate: '2026-09-28' }),
+    'GET /api/training/me/personal-records': (route) =>
+      json(route, 200, {
+        isAllowed: true,
+        accessReason: 'Granted',
+        items: scene === 'day-one' ? [] : scene === 'first-workout' ? firstLifts : laterLifts,
+        startingLineOnly: scene === 'first-workout',
+      }),
+  });
+  await page.goto('/progress/dashboard');
+  await expect(page.getByRole('heading', { level: 1, name: 'Progress' })).toBeVisible();
+  await expect(page.locator('[data-lifts]')).toBeVisible();
+}
+
+/** Axe, with a target the pinned dock covers at the first scroll judged where a person reaches it. */
+async function axeClean(page: Page): Promise<void> {
+  const result = await new AxeBuilder({ page }).analyze();
+  expect(
+    (await personFacing(page, result.violations)).map(
+      (violation) =>
+        `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
+    ),
+  ).toEqual([]);
+}
+
+const HOUSE_PARTS = '[data-lifts], [data-period], [data-workouts], [data-weight-line], [data-body]';
+
+for (const { name, width, height, dark, large } of [
+  { name: '390', width: 390, height: 844, dark: false, large: false },
+  { name: '360-200', width: 360, height: 800, dark: false, large: true },
+  { name: '390-dark', width: 390, height: 844, dark: true, large: false },
+]) {
+  test(`at ${name} a trainee’s day one reads Your lifts first, then the switch, the weight line and the optional body card (CX42c)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    await houseProgress(page, 'day-one');
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expect(page.locator('.progress-page h2')).toHaveText([
+      'Your lifts',
+      'Your weight line',
+      'Measure\u00adments and photos',
+    ]);
+    await expect(page.locator('.eyebrow')).toHaveCount(0);
+    await expect(page.locator('.footnote')).toHaveCount(0);
+    await expect(page.locator('[data-lifts] .lead-line')).toHaveText(
+      'After your first workout, each move’s starting line shows here.',
+    );
+    await expect(page.getByRole('link', { name: 'Open Training' })).toHaveAttribute(
+      'href',
+      '/training/program',
+    );
+    await expect(page.locator('[data-period]').getByRole('button')).toHaveText([
+      '4 w',
+      '12 w',
+      'All',
+    ]);
+    await expect(page.locator('[data-workouts]')).toHaveCount(0);
+    await expect(page.locator('[data-weigh-in-optional]')).toHaveText(
+      'Weighing in is optional. Once a week, at the same time of day, is enough to draw your line.',
+    );
+    await expect(page.locator('[data-weight-line] app-disclosure')).toHaveCount(0);
+    await expect(page.locator('[data-body] .lead-line')).toHaveText(
+      'Optional. Add them only if you want to.',
+    );
+    await expect(page.locator('[data-body] a')).toHaveText(['Add measurements', 'Add photos']);
+    await expect(page.locator('[data-meal-plans]')).toHaveText(
+      'Meal plans come with Max, coached by TB Gym.',
+    );
+    await waitForFonts(page);
+    expect(await pastTheEdge(page, HOUSE_PARTS)).toEqual([]);
+    // The page's foot ends above the dock's ground, scrolled to the end (CX09).
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const [line, ground] = await page.evaluate(() => [
+      document.querySelector('[data-meal-plans]')!.getBoundingClientRect().bottom,
+      document.querySelector('app-client-tabs')!.getBoundingClientRect().top,
+    ]);
+    expect(line, 'the meal plans’ line ends above the dock').toBeLessThanOrEqual(ground + 0.5);
+    await axeClean(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx42c-day-one-${name}.png`),
+      fullPage: true,
+    });
+  });
+
+  test(`at ${name} after a first workout a trainee’s lifts read Your starting line, with no mark (CX42c)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    await houseProgress(page, 'first-workout');
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const lifts = page.locator('[data-lifts]');
+    await expect(lifts.getByRole('heading', { level: 2 })).toHaveText('Your starting line');
+    await expect(lifts.getByRole('button', { name: 'What a personal record is' })).toBeVisible();
+    await expect(lifts.locator('[data-starting-lines] .record-lift')).toHaveText([
+      'Goblet squat',
+      'Push-up',
+    ]);
+    await expect(lifts.locator('[data-starting-lines] strong')).toHaveText([
+      'best 24 kg × 10',
+      'best 12 reps',
+    ]);
+    await expect(lifts.locator('[data-starting-lines] time')).toHaveText([
+      'Mon 28 Sep',
+      'Mon 28 Sep',
+    ]);
+    await expect(lifts.locator('.record-mark')).toHaveCount(0);
+    await expect(lifts.locator('[data-next-time]')).toHaveText(
+      'Next time, these are the numbers to beat.',
+    );
+    await expect(page.locator('[data-workouts] [data-own-workouts]')).toContainText(
+      '1 workout finished in the last 7 days',
+    );
+    // Free's note heads the sections it sets, after the lifts (L101).
+    await expect(page.locator('[data-period] [data-reach]')).toContainText('your last 90 days');
+    await expect(page.locator('[data-half="measurements"] h3')).toHaveText('Measure\u00adments');
+    await expect(page.locator('[data-half="photos"]')).toHaveText('Add photos');
+    await waitForFonts(page);
+    expect(await pastTheEdge(page, HOUSE_PARTS)).toEqual([]);
+    await axeClean(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx42c-first-workout-${name}.png`),
+      fullPage: true,
+    });
+  });
+
+  test(`at ${name} after a record a trainee’s lifts read Your lifts with their marks (CX42c)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    await houseProgress(page, 'record');
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const lifts = page.locator('[data-lifts]');
+    await expect(lifts.getByRole('heading', { level: 2 })).toHaveText('Your lifts');
+    await expect(lifts.locator('.record-mark')).toHaveText(['PR', 'Heaviest weight', 'Most reps']);
+    await expect(lifts.locator('.record-line strong')).toHaveText([
+      '26 kg × 10',
+      '28 kg × 4',
+      '12',
+    ]);
+    await expect(lifts.locator('[data-next-time]')).toHaveCount(0);
+    // All weigh-ins opens at the weight line's foot, with the way to Your entries.
+    await page.locator('[data-weight-line] summary').filter({ hasText: 'All weigh-ins' }).click();
+    await expect(page.locator('[data-weight-line] .all-entries li')).toHaveCount(2);
+    await expect(page.getByRole('link', { name: 'Open Your entries' })).toHaveAttribute(
+      'href',
+      '/progress',
+    );
+    await waitForFonts(page);
+    expect(await pastTheEdge(page, HOUSE_PARTS)).toEqual([]);
+    await axeClean(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx42c-record-${name}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('by keyboard a trainee’s Progress reads in its own order: the ⓘ, Open Training, the switch, Log weight, then Add measurements and Add photos (CX42c)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await houseProgress(page, 'day-one');
+  const about = page.getByRole('button', { name: 'What a personal record is' });
+  await about.focus();
+  await page.keyboard.press('Enter');
+  await expect(about).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('[data-lifts] #records-about')).toBeVisible();
+
+  const reached: string[] = [];
+  for (let step = 0; step < 7; step++) {
+    await page.keyboard.press('Tab');
+    reached.push(
+      await page.evaluate(() =>
+        (document.activeElement?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      ),
+    );
+  }
+  expect(reached).toEqual([
+    'Open Training',
+    '4 w',
+    '12 w',
+    'All',
+    '+ Log weight',
+    'Add measurements',
+    'Add photos',
+  ]);
+  await page.getByRole('button', { name: '+ Log weight' }).focus();
+  await expect(page.getByRole('button', { name: '+ Log weight' })).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath('cx42c-keyboard-390.png') });
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Log weight' })).toBeVisible();
 });
 
 const workoutSet = (position: number, id: string) => ({

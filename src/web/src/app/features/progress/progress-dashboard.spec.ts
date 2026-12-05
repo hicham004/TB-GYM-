@@ -9,7 +9,7 @@ import type { ProgressDashboardView as ProgressDashboardContract } from '../../c
 import { AuthStore } from '../../core/auth/auth.store';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { press, query, settle, toggleFold } from '../../../testing/dom';
+import { fold, press, query, settle, toggleFold } from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { ProgressDashboardView } from './progress-dashboard';
@@ -160,9 +160,11 @@ async function render(
 async function renderWith(
   result: Observable<ProgressDashboardContract>,
   api: Partial<ApiClient> = {},
-  options: { providers?: Provider[]; clientId?: string; readOnly?: boolean } = {},
+  options: { providers?: Provider[]; clientId?: string; readOnly?: boolean; house?: boolean } = {},
 ) {
   const selectedTenantId = signal('tenant-1');
+  // TB Gym's own space (the open membership's `isHouse`) reads its lifts first (CX42c); a coach's space unless said.
+  const selectedMembership = signal({ tenantId: 'tenant-1', isHouse: options.house === true });
   const createMediaAccessBatch = vi.fn((assetIds: string[]) =>
     of({ items: assetIds.map((assetId) => ({ assetId })) }),
   );
@@ -210,7 +212,7 @@ async function renderWith(
           ...api,
         },
       },
-      { provide: TenantStore, useValue: { selectedTenantId } },
+      { provide: TenantStore, useValue: { selectedTenantId, selectedMembership } },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
       { provide: UiSheet, useValue: { open: vi.fn(() => ({ close: vi.fn() })) } },
       ...(options.providers ?? []),
@@ -1824,5 +1826,645 @@ describe('ProgressDashboardView, weights, weigh-ins and days (CX45b2)', () => {
     expect(context(host)).toBe('Last weighed 22 Aug · 1 of 1 days recorded');
     expect(host.textContent).not.toContain('in this period ·');
     expect(host.textContent).not.toContain('weigh-in in this period');
+  });
+});
+
+/**
+ * Trainee fix plan CX42c: the person's own Progress in TB Gym's own space puts its lifts first ("Your starting line"
+ * while one workout lies behind them), then the period's row, "Your workouts" only with a count, "Your weight line"
+ * holding Log weight and All weigh-ins, one card of measurements and photos and the meal plans' line, with no capital
+ * labels and no footnote (L100, L101). A coach's client's own Progress and every coach's read keep today's page.
+ */
+describe('ProgressDashboardView in TB Gym’s own space (CX42c)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const REACH = {
+    methodKey: 'FreeProgressReach',
+    methodVersion: '1.0',
+    windowDays: '90',
+    earliestShown: '2026-05-25',
+  };
+  const closed = (feature: string, reason = 'NoEntitlement') => ({
+    feature,
+    availability: 'Unavailable',
+    reason,
+    context: null,
+  });
+  /** Training open: by default a trainee with no program and 9 workouts of their own in the period. */
+  const training = (overrides: Record<string, unknown> = {}) => ({
+    feature: 'Training',
+    availability: 'Available',
+    reason: 'Granted',
+    context: {
+      recentFrom: '2026-08-16',
+      recentToExclusive: '2026-08-23',
+      recentDayCount: '7',
+      recentScheduledSessionCount: '0',
+      recentCompletedWorkoutCount: '0',
+      windowScheduledSessionCount: '0',
+      windowCompletedWorkoutCount: '0',
+      windowInProgressWorkoutCount: '0',
+      lastCompletedDate: null,
+      ownWorkoutsCounted: true,
+      recentOwnCompletedWorkoutCount: '2',
+      windowOwnCompletedWorkoutCount: '9',
+      lastOwnCompletedDate: '2026-08-22',
+      ...overrides,
+    },
+  });
+  const record = (overrides: Record<string, unknown>) => ({
+    exerciseId: 'squat',
+    exerciseName: 'Back squat',
+    kind: 'StrongestSet',
+    date: '2026-08-15',
+    repetitions: 8,
+    load: '60.000',
+    unit: 'Kilogram',
+    estimatedMax: '76.000',
+    ruleKey: 'StrengthRecords',
+    ruleVersion: 2,
+    ...overrides,
+  });
+  /** A first workout: 8 × 60 kg then 6 × 62.5 kg, 5 × 135 lb on the same lift, and push-ups with no weight. */
+  const firstWorkout = [
+    record({}),
+    record({
+      kind: 'HeaviestWeight',
+      repetitions: 6,
+      load: '62.500',
+      estimatedMax: null,
+    }),
+    record({ repetitions: 5, load: '135.000', unit: 'Pound', estimatedMax: null }),
+    record({
+      exerciseId: 'push-up',
+      exerciseName: 'Push-up',
+      kind: 'MostReps',
+      repetitions: 12,
+      load: null,
+      unit: null,
+      estimatedMax: null,
+    }),
+  ];
+  const lifts = (items: unknown[], startingLineOnly = false) =>
+    vi.fn(() => of({ isAllowed: true, accessReason: 'Granted', items, startingLineOnly } as never));
+  const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
+  const maxTrainee = () =>
+    vi.fn(() => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })));
+  const noWeighIns = () =>
+    vi.fn(() =>
+      of({
+        from: '2026-06-01',
+        toExclusive: '2026-08-23',
+        displayUnit: 'Kilogram',
+        days: [],
+        weeks: [],
+        trend: TREND,
+      } as never),
+    );
+  const textOf = (element: Element | null) =>
+    (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  /** What a sighted reader takes in, without the words written for a screen reader alone. */
+  const seen = (element: Element | null) => {
+    if (!element) return '';
+    const copy = element.cloneNode(true) as Element;
+    copy.querySelectorAll('.tb-visually-hidden').forEach((node) => node.remove());
+    return textOf(copy);
+  };
+  const headings = (host: HTMLElement) =>
+    Array.from(host.querySelectorAll('h1, h2, h3')).map((heading) => seen(heading));
+  /** The page's sections in the order a reader meets them. */
+  const parts = (host: HTMLElement) =>
+    Array.from(host.querySelector('.house-sections')?.children ?? []).map((part) =>
+      part.matches('[data-lifts]')
+        ? 'lifts'
+        : part.matches('[data-period]')
+          ? 'period'
+          : part.matches('[data-workouts]')
+            ? 'workouts'
+            : part.matches('[data-weight-line]')
+              ? 'weight line'
+              : part.matches('[data-body]')
+                ? 'measurements and photos'
+                : part.matches('[data-meal-plans]')
+                  ? 'meal plans line'
+                  : part.matches('.nutrition-panel')
+                    ? 'nutrition card'
+                    : part.tagName.toLowerCase(),
+    );
+  const link = (host: HTMLElement, words: string) =>
+    Array.from(host.querySelectorAll('a')).find((item) => textOf(item) === words) ?? null;
+  const house = (
+    dashboard: ProgressDashboardContract,
+    api: Partial<ApiClient> = {},
+    options: { providers?: Provider[] } = {},
+  ) =>
+    renderWith(
+      of(dashboard),
+      { getSelfProfile: trainee() as never, ...api },
+      { ...options, house: true },
+    );
+
+  describe('the order, for Free, Pro and Max', () => {
+    it('reads Free’s lifts, its period, its workouts, its weight line, its body and the meal plans’ line, with no capital label', async () => {
+      const { host } = await house(
+        contract({ reach: REACH, training: training(), nutrition: closed('Nutrition') }),
+        { getMyTrainingPersonalRecords: lifts([]) as never },
+      );
+
+      expect(parts(host)).toEqual([
+        'lifts',
+        'period',
+        'workouts',
+        'weight line',
+        'measurements and photos',
+        'meal plans line',
+      ]);
+      expect(headings(host)).toEqual([
+        'Progress',
+        'Your lifts',
+        'Your workouts',
+        'Your weight line',
+        'Measure\u00adments and photos',
+        'Measure\u00adments',
+        'Photos',
+      ]);
+      expect(host.querySelector('.page-head p')?.textContent?.trim()).toBe(
+        'Small entries add up. See what has changed.',
+      );
+      expect(host.querySelectorAll('.eyebrow')).toHaveLength(0);
+      expect(host.querySelector('.footnote')).toBeNull();
+      expect(host.querySelector('.toolbar')).toBeNull();
+      expect(host.textContent).not.toContain('One does not explain another');
+      expect(textOf(query(host, '[data-meal-plans]'))).toBe(
+        'Meal plans come with Max, coached by TB Gym.',
+      );
+      expect(host.querySelector('.nutrition-panel')).toBeNull();
+    });
+
+    it('reads Pro’s period row as the switch alone, and its meal plans’ line', async () => {
+      const { host } = await house(
+        contract({ training: training(), nutrition: closed('Nutrition') }),
+        { getMyTrainingPersonalRecords: lifts([]) as never },
+      );
+
+      const period = query(host, '[data-period]');
+      expect(Array.from(period.querySelectorAll('.range button')).map(textOf)).toEqual([
+        '4 w',
+        '12 w',
+        'All',
+      ]);
+      expect(period.querySelector('[data-reach]')).toBeNull();
+      expect(parts(host).at(-1)).toBe('meal plans line');
+    });
+
+    it('keeps Max’s nutrition card last, under its heading, with no eyebrow', async () => {
+      const { host } = await house(
+        contract({
+          training: training({
+            ownWorkoutsCounted: false,
+            windowScheduledSessionCount: '12',
+            windowCompletedWorkoutCount: '10',
+            windowOwnCompletedWorkoutCount: '0',
+          }),
+        }),
+        {
+          getSelfProfile: maxTrainee() as never,
+          getMyTrainingPersonalRecords: lifts([]) as never,
+        },
+      );
+
+      expect(parts(host)).toEqual([
+        'lifts',
+        'period',
+        'workouts',
+        'weight line',
+        'measurements and photos',
+        'nutrition card',
+      ]);
+      const card = query(host, '.nutrition-panel');
+      expect(textOf(card.querySelector('h2'))).toBe('Nutrition logging');
+      expect(card.querySelector('.eyebrow')).toBeNull();
+      expect(textOf(card)).toContain('6 of 7 days logged recently');
+      expect(host.querySelector('[data-meal-plans]')).toBeNull();
+    });
+
+    it('keeps the headings a ladder and the ⓘ its name and state', async () => {
+      const { fixture, host } = await house(
+        contract({ training: training(), nutrition: closed('Nutrition') }),
+        { getMyTrainingPersonalRecords: lifts(firstWorkout) as never },
+      );
+
+      expect(host.querySelectorAll('h1')).toHaveLength(1);
+      expect(
+        Array.from(host.querySelectorAll('[data-body] h3')).map((heading) => seen(heading)),
+      ).toEqual(['Measure\u00adments', 'Photos']);
+      const toggle = query<HTMLButtonElement>(host, '[data-lifts] button.records-about-toggle');
+      expect(toggle.getAttribute('aria-label')).toBe('What a personal record is');
+      expect(query(host, '#records-heading').contains(toggle)).toBe(false);
+      toggle.click();
+      await settle(fixture);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(textOf(query(host, '[data-lifts] #records-about'))).toContain(
+        'Your first workout with an exercise sets your starting line.',
+      );
+    });
+  });
+
+  describe('Your lifts', () => {
+    const openTraining = () => contract({ training: training(), nutrition: closed('Nutrition') });
+
+    it('says where the lifts will show before the first workout, with the way to Training, and no empty card words', async () => {
+      const { host } = await house(openTraining(), {
+        getMyTrainingPersonalRecords: lifts([]) as never,
+      });
+
+      const section = query(host, '[data-lifts]');
+      expect(textOf(section.querySelector('h2'))).toBe('Your lifts');
+      expect(section.querySelector('.record-list')).toBeNull();
+      expect(textOf(section.querySelector('.lead-line'))).toBe(
+        'After your first workout, each move’s starting line shows here.',
+      );
+      expect(link(host, 'Open Training')?.getAttribute('href')).toBe('/training/program');
+      expect(host.textContent).not.toContain('Your best completed lifts will appear here.');
+    });
+
+    it('reads one workout’s first sets as its starting line: no mark, no estimate, no heaviest weight', async () => {
+      const { host } = await house(openTraining(), {
+        getMyTrainingPersonalRecords: lifts(firstWorkout, true) as never,
+      });
+
+      const section = query(host, '[data-lifts]');
+      expect(seen(section.querySelector('h2'))).toBe('Your starting line');
+      expect(section.querySelector('button.records-about-toggle')).not.toBeNull();
+      expect(
+        Array.from(section.querySelectorAll('[data-starting-lines] > li')).map((line) =>
+          seen(line),
+        ),
+      ).toEqual([
+        'Back squat best 60 kg × 8 · Sat 15 Aug',
+        'Back squat best 135 lb × 5 · Sat 15 Aug',
+        'Push-up best 12 reps · Sat 15 Aug',
+      ]);
+      expect(section.querySelector('.record-mark')).toBeNull();
+      expect(section.querySelector('.record-estimate')).toBeNull();
+      expect(section.textContent).not.toContain('62.5');
+      expect(section.querySelector('time')?.getAttribute('datetime')).toBe('2026-08-15');
+      expect(textOf(section.querySelector('[data-next-time]'))).toBe(
+        'Next time, these are the numbers to beat.',
+      );
+    });
+
+    it('lists the records once a second workout lies behind them', async () => {
+      const { host } = await house(openTraining(), {
+        getMyTrainingPersonalRecords: lifts(firstWorkout, false) as never,
+      });
+
+      const section = query(host, '[data-lifts]');
+      expect(seen(section.querySelector('h2'))).toBe('Your lifts');
+      expect(section.querySelector('[data-starting-lines]')).toBeNull();
+      expect(
+        Array.from(section.querySelectorAll('.record-lines > li')).map((line) => seen(line)),
+      ).toEqual([
+        'PR · 60 kg × 8 · Sat 15 Aug about 76 kg estimated max',
+        'Heaviest weight · 62.5 kg × 6 · Sat 15 Aug',
+        'PR · 135 lb × 5 · Sat 15 Aug',
+        'Most reps · 12 · Sat 15 Aug',
+      ]);
+      expect(section.querySelector('[data-next-time]')).toBeNull();
+    });
+
+    it('says a refused or failed read plainly, and Try again reads the page again', async () => {
+      for (const read of [
+        vi.fn(() => of({ isAllowed: false, accessReason: 'Expired', items: [] } as never)),
+        vi.fn(() => throwError(() => new Error('offline'))),
+      ]) {
+        const dashboard = vi.fn(() => of(openTraining()));
+        const { fixture, host } = await house(openTraining(), {
+          getMyProgressDashboard: dashboard as never,
+          getMyTrainingPersonalRecords: read as never,
+        });
+
+        const failed = query(host, '[data-lifts] [data-lifts-failed]');
+        expect(textOf(failed.querySelector('p'))).toBe('Your lifts couldn’t be loaded.');
+        expect(host.querySelector('[data-lifts] .record-list')).toBeNull();
+        press(failed, 'Try again');
+        await settle(fixture);
+        expect(dashboard).toHaveBeenCalledTimes(2);
+        expect(read).toHaveBeenCalledTimes(2);
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('says why with Training closed, and draws no workouts', async () => {
+      const { host } = await house(contract({ nutrition: closed('Nutrition') }), {
+        getMyTrainingPersonalRecords: lifts([]) as never,
+      });
+
+      expect(textOf(query(host, '[data-lifts] .empty'))).toBe('This subscription has ended.');
+      expect(host.querySelector('[data-lifts-failed]')).toBeNull();
+      expect(host.querySelector('[data-workouts]')).toBeNull();
+    });
+  });
+
+  describe('Your workouts', () => {
+    const records = { getMyTrainingPersonalRecords: lifts([]) as never };
+
+    it('is not drawn before a workout is finished in the period', async () => {
+      const { host } = await house(
+        contract({
+          training: training({
+            recentOwnCompletedWorkoutCount: '0',
+            windowOwnCompletedWorkoutCount: '0',
+          }),
+        }),
+        records,
+      );
+
+      expect(host.querySelector('[data-workouts]')).toBeNull();
+      expect(host.textContent).not.toContain('Workouts you finish are counted here.');
+    });
+
+    it('counts the workouts of one’s own under its heading', async () => {
+      const { host } = await house(contract({ training: training() }), records);
+
+      const section = query(host, '[data-workouts]');
+      expect(textOf(section.querySelector('h2'))).toBe('Your workouts');
+      expect(textOf(section.querySelector('[data-own-workouts]'))).toBe(
+        '2 workouts finished in the last 7 days 9 workouts finished in this period',
+      );
+    });
+
+    it('draws a program’s bars, with the workouts of one’s own beside them', async () => {
+      const { host } = await house(
+        contract({
+          training: training({
+            recentScheduledSessionCount: '3',
+            windowScheduledSessionCount: '12',
+            windowCompletedWorkoutCount: '10',
+          }),
+        }),
+        records,
+      );
+
+      const section = query(host, '[data-workouts]');
+      expect(section.querySelector('app-bar-chart')).not.toBeNull();
+      expect(textOf(section.querySelector('[data-own-workouts]'))).toBe(
+        'Also 9 workouts of your own in this period',
+      );
+    });
+
+    it('draws a program’s sessions before any is done', async () => {
+      const { host } = await house(
+        contract({
+          training: training({
+            ownWorkoutsCounted: false,
+            windowScheduledSessionCount: '4',
+            windowOwnCompletedWorkoutCount: '0',
+          }),
+        }),
+        records,
+      );
+
+      expect(query(host, '[data-workouts]').querySelector('app-bar-chart')).not.toBeNull();
+    });
+  });
+
+  describe('the period’s row', () => {
+    const records = { getMyTrainingPersonalRecords: lifts([]) as never };
+    const before = (first: Element, second: Element) =>
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+    it('heads the sections it sets after Your lifts, with the switch and Free’s reach note', async () => {
+      const { host } = await house(contract({ reach: REACH, training: training() }), records);
+
+      const period = query(host, '[data-period]');
+      expect(before(query(host, '[data-lifts]'), period)).toBe(true);
+      expect(before(period, query(host, '[data-weight-line]'))).toBe(true);
+      expect(period.querySelectorAll('.range button')).toHaveLength(3);
+      expect(textOf(period.querySelector('[data-reach]'))).toBe(
+        'On Free, Progress shows your last 90 days. Everything you log is kept, and all of it shows here again on a paid plan. See Membership.',
+      );
+      expect(
+        period
+          .querySelector<HTMLAnchorElement>('[data-reach] a[data-my-plan]')
+          ?.getAttribute('href'),
+      ).toBe('/plan');
+    });
+
+    it('takes the All note with it', async () => {
+      const { fixture, host } = await house(contract({ training: training() }), {
+        ...records,
+        getMyBodyweightSpan: vi.fn(() =>
+          of({ firstDate: '2026-06-01', lastDate: '2026-08-22' }),
+        ) as never,
+      });
+
+      press(query(host, '[data-period]'), 'All');
+      await settle(fixture);
+
+      expect(textOf(query(host, '[data-period] [data-all-note]'))).toBe(
+        'Showing all recorded weight entries. The other sections show the latest 12 months.',
+      );
+    });
+
+    it('shows Free’s note alone where its short reach offers no switch', async () => {
+      const { host } = await house(
+        contract({ reach: { ...REACH, windowDays: '30' }, training: training() }),
+        records,
+      );
+
+      const period = query(host, '[data-period]');
+      expect(period.querySelector('.range')).toBeNull();
+      expect(textOf(period.querySelector('[data-reach]'))).toContain('your last 30 days');
+    });
+
+    it('draws no row, and no section, while the page cannot be read', async () => {
+      const { host } = await renderWith(
+        throwError(() => new Error('offline')),
+        { getSelfProfile: trainee() as never },
+        { house: true },
+      );
+
+      expect(host.querySelector('[role="alert"]')).not.toBeNull();
+      expect(host.querySelector('[data-period]')).toBeNull();
+      expect(host.querySelector('[data-weight-line]')).toBeNull();
+      expect(host.querySelector('.toolbar')).toBeNull();
+    });
+  });
+
+  describe('Your weight line', () => {
+    const records = { getMyTrainingPersonalRecords: lifts([]) as never };
+
+    it('holds + Log weight at its foot, which opens the one Log weight sheet', async () => {
+      const open = vi.fn(() => ({ close: vi.fn(), closed: new Subject<unknown>() }));
+      const { fixture, host } = await house(contract({ training: training() }), records, {
+        providers: [{ provide: UiSheet, useValue: { open } }],
+      });
+
+      const button = query<HTMLButtonElement>(host, '[data-weight-line] .card-foot .log-button');
+      expect(textOf(button)).toBe('+ Log weight');
+      expect(host.querySelectorAll('.log-button')).toHaveLength(1);
+      button.click();
+      await settle(fixture);
+      expect((open.mock.calls[0] as unknown as [unknown, { title: string }])[1].title).toBe(
+        'Log weight',
+      );
+    });
+
+    it('says weighing in is optional while the period holds no weigh-in, and offers no All weigh-ins', async () => {
+      const { host } = await house(contract({ ...emptySections, training: training() }), {
+        ...records,
+        getMyProgress: noWeighIns() as never,
+      });
+
+      const card = query(host, '[data-weight-line]');
+      expect(textOf(card.querySelector('[data-weigh-in-optional]'))).toBe(
+        'Weighing in is optional. Once a week, at the same time of day, is enough to draw your line.',
+      );
+      expect(card.textContent).not.toContain('Your weight chart will appear');
+      expect(card.querySelector('app-disclosure')).toBeNull();
+      expect(card.querySelector('.card-foot .log-button')).not.toBeNull();
+    });
+
+    it('keeps Free’s line for its reach', async () => {
+      const { host } = await house(
+        contract({ ...emptySections, reach: REACH, training: training() }),
+        { ...records, getMyProgress: noWeighIns() as never },
+      );
+
+      expect(textOf(query(host, '[data-weight-line] [data-reach-empty]'))).toBe(
+        'No weigh-ins in your last 90 days.',
+      );
+      expect(host.querySelector('[data-weigh-in-optional]')).toBeNull();
+    });
+
+    it('opens All weigh-ins at its foot while the period holds one, with the way to Your entries', async () => {
+      const { fixture, host } = await house(contract({ training: training() }), records);
+
+      expect(() => fold(host, 'All entries')).toThrow();
+      const details = await toggleFold(fixture, host, 'All weigh-ins');
+      expect(query(host, '[data-weight-line]').contains(details)).toBe(true);
+      expect(
+        Array.from(details.querySelectorAll('li')).map((row) => [
+          textOf(row.querySelector('time')),
+          textOf(row.querySelector('strong')),
+        ]),
+      ).toEqual([['Sat 22 Aug', '81.5 kg']]);
+      expect(link(host, 'Open Your entries')?.getAttribute('href')).toBe('/progress');
+      expect(host.textContent).not.toContain('Open the full entry history and corrections');
+    });
+  });
+
+  describe('Measurements and photos', () => {
+    const records = { getMyTrainingPersonalRecords: lifts([]) as never };
+    const waist = contract().measurements;
+
+    it('says they are optional, with a way to each, while the period holds neither', async () => {
+      const { host } = await house(contract({ ...emptySections, training: training() }), records);
+
+      const card = query(host, '[data-body]');
+      expect(card.querySelectorAll('h3')).toHaveLength(0);
+      expect(textOf(card.querySelector('.lead-line'))).toBe(
+        'Optional. Add them only if you want to.',
+      );
+      expect(link(host, 'Add measurements')?.getAttribute('href')).toBe(
+        '/progress?tab=measurements',
+      );
+      expect(link(host, 'Add photos')?.getAttribute('href')).toBe('/progress?tab=photos');
+      expect(host.textContent).not.toContain('Measurements you log will show their changes here.');
+      expect(host.textContent).not.toContain('Log photos over time to compare them here.');
+    });
+
+    it('draws the half that holds something, and only the other’s link', async () => {
+      const { host } = await house(
+        contract({ ...emptySections, measurements: waist, training: training() }),
+        records,
+      );
+
+      const measurements = query(host, '[data-half="measurements"]');
+      expect(seen(measurements.querySelector('h3'))).toBe('Measure\u00adments');
+      expect(link(host, 'Manage')?.getAttribute('href')).toBe('/progress?tab=measurements');
+      expect(measurements.querySelectorAll('.measurement-list li')).toHaveLength(1);
+      const photos = query(host, '[data-half="photos"]');
+      expect(photos.querySelector('h3')).toBeNull();
+      expect(textOf(photos)).toBe('Add photos');
+      expect(link(host, 'Add measurements')).toBeNull();
+    });
+
+    it('draws both halves as built, each with its own link', async () => {
+      const { host } = await house(contract({ training: training() }), records);
+
+      expect(
+        Array.from(host.querySelectorAll('[data-body] h3')).map((heading) => seen(heading)),
+      ).toEqual(['Measure\u00adments', 'Photos']);
+      expect(link(host, 'View all')?.getAttribute('href')).toBe('/progress?tab=photos');
+      expect(host.querySelectorAll('[data-body] .photo-tile')).toHaveLength(2);
+      expect(link(host, 'Add measurements')).toBeNull();
+      expect(link(host, 'Add photos')).toBeNull();
+    });
+  });
+
+  describe('a coach’s client and a coach keep today’s page', () => {
+    const eyebrows = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('.eyebrow')).map((eyebrow) => textOf(eyebrow));
+
+    it('keeps a coach’s client’s own Progress: its eyebrows, order, toolbar, All entries and footnote', async () => {
+      const { host } = await renderWith(of(contract({ training: training() })));
+
+      expect(host.querySelector('.house-sections')).toBeNull();
+      expect(eyebrows(host)).toEqual([
+        'THE LONG VIEW',
+        'BODYWEIGHT',
+        'THE DETAILS',
+        'VISUAL HISTORY',
+        'STRONGER',
+        'SHOWING UP',
+        'DAILY RHYTHM',
+      ]);
+      expect(headings(host)).toEqual([
+        'Progress',
+        'Your weight trend',
+        'Measure\u00adments',
+        'Photos',
+        'Personal records',
+        'Training',
+        'Nutrition logging',
+      ]);
+      expect(query(host, '.toolbar .log-button')).not.toBeNull();
+      expect(fold(host, 'All entries')).not.toBeNull();
+      expect(textOf(host.querySelector('.footnote'))).toBe(
+        'These figures show recorded activity side by side. One does not explain another.',
+      );
+    });
+
+    it('keeps the house staff’s read of a trainee as it was', async () => {
+      const dashboard = contract({ training: training() });
+      const { host } = await renderWith(
+        of(dashboard),
+        {
+          getClientProgressDashboard: vi.fn(() => of(dashboard)) as never,
+          getClientProgress: vi.fn(() =>
+            of({ days: [], weeks: [], trend: TREND, displayUnit: 'Kilogram' } as never),
+          ) as never,
+          getClientTrainingPersonalRecords: lifts(firstWorkout, true) as never,
+        },
+        { clientId: 'client-9', house: true },
+      );
+
+      expect(host.querySelector('.house-sections')).toBeNull();
+      expect(headings(host)).toEqual([
+        'Weight trend',
+        'Measure\u00adments',
+        'Photos',
+        'Strength records',
+        'Training',
+        'Nutrition logging',
+      ]);
+      expect(query(host, '.toolbar .range')).not.toBeNull();
+      // A coach reads the marks, whatever lies behind them.
+      expect(host.querySelector('.record-mark')).not.toBeNull();
+      expect(host.querySelector('[data-starting-lines]')).toBeNull();
+      expect(host.querySelector('.footnote')).not.toBeNull();
+    });
   });
 });

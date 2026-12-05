@@ -3369,6 +3369,19 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   "Last weighed 2 Dec · 3 weigh-ins in this period"; a coach keeps "12 of 84 days recorded". All entries writes its
   days as Your entries does ("Wed 2 Dec", the year for another year), and Chart values as the app does.
   Measurements keep up to two decimals (CX42).
+- Trainee fix plan CX42c: the person's own Progress in TB Gym's own space (Free, Pro, Max, and a client the house
+  invited) reads, under "Progress" and its lede: "Your lifts" first, all-time, with its ⓘ (the records list as built;
+  "Your starting line" while one workout lies behind it, each lift's best set with no mark, then "Next time, these are
+  the numbers to beat."; before any workout "After your first workout, each move’s starting line shows here." and Open
+  Training; a refused or failed read "Your lifts couldn’t be loaded." and Try again); then the period's row (the range
+  switch and Free's reach note, which set every section after it, L101); "Your workouts" only with a count; "Your
+  weight line" with "+ Log weight" and "All weigh-ins" (Open Your entries) at its foot, and "Weighing in is optional.
+  Once a week, at the same time of day, is enough to draw your line." with none; one "Measurements and photos" card,
+  "Optional. Add them only if you want to." with Add measurements and Add photos when it holds neither; and the meal
+  plans' line as one quiet line for Free and Pro (Max keeps its card). No capital labels and no footnote. A coach's
+  client's own Progress and a coach's read keep the page above (L100). On every Progress the weight chart's first
+  reading, its change and its last stack when the chart is narrower than 16rem (a phone at 200% text), so none runs
+  past the card.
 
 **M6. Check-in**
 - A step-by-step form (one question per screen, a progress bar), photo capture, and a
@@ -3623,6 +3636,8 @@ appendix A.
 | Quadriceps, Hamstrings, Adductors, Abductors *(the coaches' library)* | Front of thighs, Back of thighs, Inner thighs, Outer thighs *(TB Gym's library, an exercise's page, the picker)* |
 | Workout *(a workout of one's own nobody named, as stored)* | Your workout |
 | Finished workouts *(Training)* | Your logbook *(TB Gym's own space, Max included; trainee fix plan CX42b)* |
+| Personal records, All entries *(Progress)* | Your lifts ("Your starting line" after one workout), All weigh-ins *(the person's own Progress in TB Gym's own space; CX42c)* |
+| Your weight trend; Bodyweight *(Progress)* | Your weight line *(the same; CX42c)* |
 | Target: *(a program's set, in the player)* | Guide: *(a coach's workout's set, CX11b2; the guide is never a prescription)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a
