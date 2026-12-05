@@ -9,8 +9,10 @@ import {
   previewView,
 } from '../src/testing/first-run-fixtures';
 import {
+  housePlansView,
   housePrograms,
   houseSessionView,
+  proPass,
   starterSessionId,
   STARTER_LISTING,
 } from '../src/testing/house-program-fixtures';
@@ -55,6 +57,8 @@ const DAYS = ['Day A', 'Day B', 'Day C'] as const;
 interface Scene {
   readonly previews: FirstRunPreviewRequest[];
   readonly ends: Record<string, unknown>[];
+  /** Each "I want one" sent (CX13a's home ask). */
+  readonly homeAsks: number[];
 }
 
 interface Options {
@@ -63,11 +67,15 @@ interface Options {
   readonly run?: Partial<FirstRunView>;
   /** The reveal's read: the free starter for a newcomer unless said. */
   readonly preview?: (request: FirstRunPreviewRequest) => unknown;
+  /** The trainee holds Pro (the programs read's pass). */
+  readonly pro?: boolean;
+  /** What the house sells: asks closed with Pro on sale unless said. */
+  readonly plans?: unknown;
 }
 
 async function openFirstRun(page: Page, options: Options = {}): Promise<Scene> {
   await page.setViewportSize({ width: options.width ?? 390, height: options.height ?? 844 });
-  const scene: Scene = { previews: [], ends: [] };
+  const scene: Scene = { previews: [], ends: [], homeAsks: [] };
   let profile = finishedProfile({ selfDirected: true, firstRunDue: true });
   const sessions = Object.fromEntries(
     DAYS.map((name) => [
@@ -104,8 +112,22 @@ async function openFirstRun(page: Page, options: Options = {}): Promise<Scene> {
         profile = endedProfile(profile) as typeof profile;
         return json(route, 200, profile);
       },
+      'POST /api/client-profile/me/home-program': (route: Route) => {
+        scene.homeAsks.push(scene.homeAsks.length + 1);
+        return route.fulfill({ status: 204 });
+      },
       'GET /api/training/me/house-programs': (route: Route) =>
-        json(route, 200, housePrograms({ today: FIRST_RUN_TODAY })),
+        json(
+          route,
+          200,
+          housePrograms({ today: FIRST_RUN_TODAY, pass: options.pro ? proPass() : null }),
+        ),
+      'GET /api/house-plans/me': (route: Route) =>
+        json(
+          route,
+          200,
+          options.plans ?? housePlansView({ today: FIRST_RUN_TODAY, asksOpen: false }),
+        ),
       ...sessions,
       ...demoHandlers(Buffer.alloc(0), GRANTS),
       ...houseWorkspace(FIRST_RUN_TODAY),
@@ -373,10 +395,8 @@ test('“Just log my workouts” ends the run with nothing and opens Today, whic
   await expect(page).toHaveURL('/');
 });
 
-test('a pick that needs Pro shows the free starter beside it, which is the week opened', async ({
-  page,
-}) => {
-  const scene = await openFirstRun(page, { preview: paidPreviewView });
+/** "Follow a program" as someone who has trained for years, on Tuesday and Friday, to get stronger. */
+async function toPaidReveal(page: Page): Promise<void> {
   await page.locator('[data-way="follow"]').click();
   await pick(page, 'More than three years');
   await expect(page.locator('[data-points-to]')).toHaveText(
@@ -386,15 +406,106 @@ test('a pick that needs Pro shows the free starter beside it, which is the week 
   await day(page, 'Friday');
   await page.locator('[data-next]').click();
   await pick(page, 'Get stronger');
+  await expect(heading(page)).toHaveText('Your week.');
+}
 
-  const card = page.locator('[data-week-card]');
-  await expect(card.locator('#first-run-program strong')).toHaveText('Full Body Starter');
-  await expect(card.locator('[data-why]')).toHaveText(
-    'Why this one: it’s free, while Strength Base 1 comes with Pro, and it’s 3 days a week, more than you chose.',
+for (const [width, height, dark, large] of [
+  [390, 844, false, false],
+  [360, 780, true, true],
+] as const) {
+  test(`at ${width}px${dark ? ' in dark mode' : ''}${large ? ' with 200% text' : ''} a pick that needs Pro shows its card and price, then the free starter is the week opened`, async ({
+    page,
+  }) => {
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    const scene = await openFirstRun(page, { width, height, preview: paidPreviewView });
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const tag = `cx13c2-paid-${width}${dark ? '-dark' : ''}${large ? '-200' : ''}`;
+    await toPaidReveal(page);
+
+    const card = page.locator('[data-week-card]');
+    await expect(card.locator('#first-run-program strong')).toHaveText('Strength Base 1');
+    await expect(card.locator('[data-price-line]')).toHaveText(
+      'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+    );
+    await expect(page.locator('[data-start-line]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open my week' })).toHaveCount(0);
+    const read = page.locator('[data-read-day]');
+    await expect(read.getByRole('heading', { level: 2 })).toHaveText('Day A');
+    await expect(read.getByRole('listitem')).toHaveText([
+      'Back squat · 3 × 5',
+      'Barbell row · 2 × 8–12',
+    ]);
+    await expect(page.locator('[data-day-open], [data-day-folded]')).toHaveCount(0);
+    expect(scene.previews).toHaveLength(1);
+    await expectScreen(page, `${tag}-card`);
+
+    await page.getByRole('button', { name: 'Start with Full Body Starter, free' }).click();
+    await expect(card.locator('#first-run-program strong')).toHaveText('Full Body Starter');
+    await expect(card.locator('[data-why]')).toHaveText(
+      'Why this one: it’s free, while Strength Base 1 comes with Pro, and it’s 3 days a week, more than you chose.',
+    );
+    await expect(heading(page)).toBeFocused();
+    expect(scene.previews).toHaveLength(2);
+    expect(scene.previews[1]).toMatchObject({ listingId: STARTER_LISTING });
+    await expectScreen(page, `${tag}-starter`);
+    await page.getByRole('button', { name: 'Open my week' }).click();
+    await expect(page).toHaveURL('/');
+    expect(scene.ends[0]).toMatchObject({ starterListingId: STARTER_LISTING });
+  });
+}
+
+test('on Pro a pick that needs Pro ends with “See it on Programs”, which opens the shelf', async ({
+  page,
+}) => {
+  const scene = await openFirstRun(page, { preview: paidPreviewView, pro: true });
+  await toPaidReveal(page);
+
+  await expect(page.locator('[data-price-line]')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Start with Full Body Starter, free' }),
+  ).toHaveCount(0);
+  await expectScreen(page, 'cx13c2-paid-pro-390');
+  await page.getByRole('button', { name: 'See it on Programs' }).click();
+
+  await expect(page).toHaveURL('/training/house-programs');
+  expect(scene.ends[0]).toMatchObject({ starterListingId: null, startsOn: null });
+  expect(scene.ends[0]).toHaveProperty('answers.experience', 'MoreThanThreeYears');
+});
+
+test('“Start today instead” starts the week today and offers the first day back; “I want one” says its thanks', async ({
+  page,
+}) => {
+  const scene = await openFirstRun(page);
+  await page.locator('[data-way="follow"]').click();
+  await pick(page, 'Under a year');
+  await day(page, 'Thursday');
+  await day(page, 'Saturday');
+  await page.locator('[data-next]').click();
+  await pick(page, 'Build muscle');
+  await expect(page.locator('[data-start-line]')).toHaveText('Starts tomorrow, Thu 3 Dec');
+
+  // By keyboard: the toggle keeps the focus while the week is read again.
+  const toggle = page.locator('[data-start-toggle]');
+  await expect(toggle).toHaveText('Start today instead');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-start-line]')).toHaveText('Starts today, Wed 2 Dec');
+  await expect(toggle).toHaveText('Start on Thu 3 Dec instead');
+  await expect(toggle).toBeFocused();
+  await expect(page.locator('[data-day-open] h2')).toHaveText('Day A · Wednesday');
+  expect(scene.previews.at(-1)).toMatchObject({ startsOn: FIRST_RUN_TODAY });
+
+  const ask = page.locator('[data-home-ask]');
+  await expect(ask).toHaveText('Written for a gym. No home program yet. I want one');
+  await ask.getByRole('button', { name: 'I want one' }).click();
+  await expect(ask).toHaveText(
+    'Written for a gym. No home program yet. Thanks. TB Gym has noted it.',
   );
-  expect(scene.previews).toHaveLength(2);
-  expect(scene.previews[1]).toMatchObject({ listingId: STARTER_LISTING });
+  await expect(page.locator('[data-home-ask-thanks]')).toBeFocused();
+  expect(scene.homeAsks).toHaveLength(1);
+  await expectScreen(page, 'cx13c2-start-today-390');
+
   await page.getByRole('button', { name: 'Open my week' }).click();
   await expect(page).toHaveURL('/');
-  expect(scene.ends[0]).toMatchObject({ starterListingId: STARTER_LISTING });
+  expect(scene.ends[0]).toMatchObject({ startsOn: FIRST_RUN_TODAY });
 });

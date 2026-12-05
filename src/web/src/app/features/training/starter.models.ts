@@ -177,8 +177,13 @@ export interface StarterFoot {
   readonly kind: StarterCard['kind'];
   /** "2 of 9 sessions done", "All 9 sessions done on Thu 26 Nov.", "You follow Home Starter."; null to start. */
   readonly line: string | null;
-  /** "Start today", for a screen reader "Start Full Body Starter today". */
+  /**
+   * "Start today", for a screen reader "Start Full Body Starter today"; once the first run keeps days that start it
+   * later (CX13c item 11), "Start Full Body Starter on Thursday".
+   */
   readonly startName: string;
+  /** The day the follow starts on and its weekday ("Thursday"), when later than today; null starts it today. */
+  readonly startsLater: { readonly date: string; readonly weekday: string } | null;
   /** The next session's page, "Open Day B"; null while its workout runs or none is left. */
   readonly open: { readonly sessionId: string; readonly label: string } | null;
   /** The workout running, which "Carry on" opens in the player. */
@@ -191,12 +196,18 @@ export function starterFoot(
   program: { readonly listingId: string; readonly name: string },
   starter: Starter,
   locale: string,
+  laterDay: string | null = null,
 ): StarterFoot {
   const card = starterCard(program.listingId, starter);
+  const weekday = laterDay === null ? null : weekdayOfDate(laterDay, locale);
   const base = {
     kind: card.kind,
     line: null,
-    startName: $localize`Start ${program.name}:program: today`,
+    startName:
+      weekday === null
+        ? $localize`Start ${program.name}:program: today`
+        : $localize`Start ${program.name}:program: on ${weekday}:day:`,
+    startsLater: laterDay !== null && weekday !== null ? { date: laterDay, weekday } : null,
     open: null,
     carryOn: null,
     stopLabel: $localize`Stop ${program.name}:program:`,
@@ -222,6 +233,13 @@ export function starterFoot(
             : null,
       };
   }
+}
+
+/** A house date's weekday, in full, in the reader's language: "Thursday". */
+function weekdayOfDate(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(
+    new Date(`${date}T12:00:00Z`),
+  );
 }
 
 /** A follow or a stop the server refused: its words, and whether the shelf reads again. */

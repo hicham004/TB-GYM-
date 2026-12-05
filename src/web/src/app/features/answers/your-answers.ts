@@ -4,22 +4,28 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   LOCALE_ID,
   output,
   signal,
   TemplateRef,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { ClientSelfProfile } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
-import { Button } from '../../ui/button';
+import { Button, ButtonLink } from '../../ui/button';
 import type { ModalSurface } from '../../ui/modal-surface';
 import { UiSheet } from '../../ui/sheet';
 import { UiToast } from '../../ui/toast';
+import { ANSWER_AGAIN } from '../first-run/first-run-visit';
+import { followWords } from '../first-run/first-run.models';
 import { AnswerSheet, answersOf, type AnswerSheetResult } from './answer-sheet';
 import { AnswersApi } from './answers-api';
 import {
@@ -36,12 +42,13 @@ import {
  * Your answers (the trainee fix plan's CX13b2, UI plan M8; the coachless plan's R12): what a trainee of TB Gym's
  * own space whom Max does not coach told TB Gym, one row an answer with what it is used for and a Change that opens
  * its question in a sheet. Their answers are their profile: no set-up waits for them. After a change, while they
- * follow a starter, the reveal is read with the new answers, and a different pick is named for after it. Nothing is
- * kept on the phone, and no answer reaches analytics or a log line.
+ * follow a starter, the reveal is read with the new answers, and a different pick is named for after it. While the
+ * first run may run (CX13c item 9), "Answer the questions" opens it again on its first question. Nothing is kept on the
+ * phone, and no answer reaches analytics or a log line.
  */
 @Component({
   selector: 'app-your-answers',
-  imports: [AnswerSheet, Button],
+  imports: [AnswerSheet, Button, ButtonLink, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="panel" data-your-answers>
@@ -72,6 +79,22 @@ import {
       </ul>
       <!-- Present from the first render, so the line is heard when a change brings it. -->
       <p class="moved" role="status" data-program-keeps-running>{{ moved() }}</p>
+      @if (mayRun()) {
+        <!-- The first run again (CX13c item 9): it opens on its first question, these answers in it. -->
+        <div class="again" data-answer-again>
+          <p class="again-line" data-again-line>{{ againLine() }}</p>
+          <a
+            appButton
+            variant="outlined"
+            routerLink="/start"
+            [queryParams]="{ step: 'experience' }"
+            [state]="againState"
+            data-answer-the-questions
+            i18n
+            >Answer the questions</a
+          >
+        </div>
+      }
     </div>
 
     <ng-template #sheet>
@@ -165,6 +188,23 @@ import {
     .moved:empty {
       display: none;
     }
+
+    .again {
+      align-items: center;
+      border-block-start: 1px solid var(--tb-line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      justify-content: space-between;
+      padding: 1rem 0;
+    }
+
+    .again-line {
+      color: var(--tb-ink);
+      flex: 1 1 12rem;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class YourAnswers {
@@ -174,6 +214,7 @@ export class YourAnswers {
   private readonly toast = inject(UiToast);
   private readonly locale = inject(LOCALE_ID);
   private readonly tenants = inject(TenantStore);
+  private readonly coaches = inject(HouseCoachStore);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly sheetTemplate = viewChild.required<TemplateRef<unknown>>('sheet');
   private openSheet: DialogRef<unknown, ModalSurface> | null = null;
@@ -192,6 +233,13 @@ export class YourAnswers {
   protected readonly sheetBusy = signal(false);
   /** "Your program keeps running…" after a change that would pick another program. */
   protected readonly moved = signal('');
+  /** Whether the first run may run again (CX13a's `mayRun`): no starter followed and no program running. */
+  protected readonly mayRun = computed(() => this.firstRun()?.mayRun === true);
+  /** "Four questions, then Rami’s program for you. Free.", in the first screen's forms (CX13c item 3). */
+  protected readonly againLine = computed(() =>
+    followWords(this.firstRun()?.askPlace === true, this.coaches.card()?.firstName ?? null),
+  );
+  protected readonly againState = { [ANSWER_AGAIN]: true };
 
   protected readonly rows = computed(() =>
     yourAnswerRows(answersOf(this.profile()), {
@@ -204,6 +252,10 @@ export class YourAnswers {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.openSheet?.close());
+    // The coach's first name, for the run's line, once it may run (CX19c's card, read once per space and session).
+    effect(() => {
+      if (this.mayRun()) untracked(() => void this.coaches.read().catch(() => null));
+    });
   }
 
   protected change(key: YourAnswerKey): void {

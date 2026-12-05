@@ -35,6 +35,9 @@ import { EmptyState } from '../../ui/empty-state';
 import { Skeleton } from '../../ui/skeleton';
 import { HousePlansApi } from '../account/house-plans-api';
 import { openAskOf, type HousePlans } from '../account/house-plans.models';
+import { AnswersApi } from '../answers/answers-api';
+import type { FirstRun } from '../answers/answers.models';
+import { HomeAsk } from '../answers/home-ask';
 import { byCoach } from '../house/house-coach-card';
 import { HealthCheck } from './health-check';
 import { overFortyFiveLine, overFortyFiveWords } from './health-check.models';
@@ -45,6 +48,7 @@ import {
   coachedOnMax,
   equipmentLine,
   factsLine,
+  homeAskShown,
   laterBlock,
   maxDetail,
   priceLine,
@@ -53,7 +57,9 @@ import {
   runningStranded,
   sessionLine,
   setsText,
+  shelfHomeLead,
   startHerePrograms,
+  starterStartDay,
   startQuestion,
   startRefusal,
   suitsShown,
@@ -103,6 +109,7 @@ interface MaxRead {
     Button,
     ButtonLink,
     EmptyState,
+    HomeAsk,
     HouseProgramMaxes,
     NgTemplateOutlet,
     RouterLink,
@@ -119,6 +126,8 @@ export class HousePrograms extends GuardedSheets {
   private readonly api = inject(HouseProgramsApi);
   private readonly starters = inject(StarterApi);
   private readonly housePlans = inject(HousePlansApi);
+  /** The first run's read (CX13a), for the start-here card's day and the home ask (CX13c item 11). */
+  private readonly answers = inject(AnswersApi);
   private readonly self = inject(ClientSelfStore);
   /** The client's day in one place, which the dock's plate reads (UI plan R7.2a). */
   private readonly days = inject(ClientDayStore);
@@ -150,6 +159,7 @@ export class HousePrograms extends GuardedSheets {
   private rereadOnClose = false;
 
   protected readonly loadingLabel = $localize`Loading TB Gym’s programs…`;
+  protected readonly homeLead = shelfHomeLead();
 
   /** The tiers as the page names them (Q3, trainee plan CX03a): from the one source, never typed here. */
   protected readonly proName = houseTierName('ProPlus');
@@ -164,6 +174,14 @@ export class HousePrograms extends GuardedSheets {
   protected readonly read = signal<HouseProgramsRead | null>(null);
   /** The starter as the trainee follows it, read beside the programs when one starts here (CX11b1). */
   protected readonly starter = signal<Starter | null>(null);
+  /**
+   * The first run's read beside the programs while one starts here, off Max (CX13c item 11): the day a follow starts
+   * on and whether a home program to start here is offered. Null when not read or the read failed, which leaves the
+   * start-here card as CX11b1 draws it and shows no "I want one".
+   */
+  private readonly firstRun = signal<FirstRun | null>(null);
+  /** The day a start-here follow starts on when later than today ("Start on Thursday"); null starts it today. */
+  private readonly laterDay = computed(() => starterStartDay(this.firstRun()));
   /** What the house sells, read on Free alone; null when not read or the read failed. */
   private readonly plans = signal<HousePlans | null>(null);
   /**
@@ -282,8 +300,12 @@ export class HousePrograms extends GuardedSheets {
       typing: this.typingButton(program, read),
       refusal: program.refusal === null ? null : refusalWords(program.refusal, program, context),
       lastStart: program.lastStartDay ? this.day(program.lastStartDay) : null,
-      // A start-here card's foot, from the starter's read (CX11b1); drawn on Start here's cards alone.
-      starter: program.startsHere && starter ? starterFoot(program, starter, this.locale) : null,
+      // A start-here card's foot, from the starter's read (CX11b1), on the first run's day (CX13c); drawn on Start
+      // here's cards alone.
+      starter:
+        program.startsHere && starter
+          ? starterFoot(program, starter, this.locale, this.laterDay())
+          : null,
     }));
   });
 
@@ -300,6 +322,13 @@ export class HousePrograms extends GuardedSheets {
   protected readonly otherCards = computed(() =>
     this.cards().filter((card) => !this.startingHere().has(card.program.listingId)),
   );
+  /** "No home program yet. I want one" under the Start here cards (CX13c item 11). */
+  protected readonly homeAsk = computed(() =>
+    homeAskShown(
+      this.startHereCards().map((card) => card.program),
+      this.firstRun(),
+    ),
+  );
 
   constructor() {
     super();
@@ -308,6 +337,7 @@ export class HousePrograms extends GuardedSheets {
       this.closeSheets();
       this.read.set(null);
       this.starter.set(null);
+      this.firstRun.set(null);
       this.following.set(null);
       this.plans.set(null);
       this.coachedByTheHouse.set(null);
@@ -355,19 +385,27 @@ export class HousePrograms extends GuardedSheets {
         // is nothing to ask for. The starter matters while a program starts here. All are read at once, so
         // Free waits for no second round trip; a starter that cannot be read fails the page, whose Try again
         // reads them all, since its cards would otherwise offer a start on a guess.
-        const [plans, max, starter]: [HousePlans | null, MaxRead | null, Starter | null] =
-          await Promise.all([
-            read.pass === null ? this.readPlans(owner) : Promise.resolve(null),
-            read.pass === null ? this.readMax(owner) : Promise.resolve(null),
-            read.programs.some((program) => program.startsHere)
-              ? owner.wait(firstValueFrom(this.starters.starter()))
-              : Promise.resolve(null),
-          ]);
+        // The first run's read waits for Max's answer alone: Max is never asked it (the server answers 404 there).
+        const startsHere = read.programs.some((program) => program.startsHere);
+        const maxRead = read.pass === null ? this.readMax(owner) : Promise.resolve(null);
+        const [plans, max, starter, firstRun]: [
+          HousePlans | null,
+          MaxRead | null,
+          Starter | null,
+          FirstRun | null,
+        ] = await Promise.all([
+          read.pass === null ? this.readPlans(owner) : Promise.resolve(null),
+          maxRead,
+          startsHere ? owner.wait(firstValueFrom(this.starters.starter())) : Promise.resolve(null),
+          startsHere
+            ? maxRead.then((onMax) => (onMax?.coached ? null : this.readFirstRun(owner)))
+            : Promise.resolve(null),
+        ]);
         if (starter !== null && !starter.isAllowed) {
           this.present(null, null, null, null, 'closed');
           return;
         }
-        this.present(read, max?.coached === true ? null : plans, max, starter, 'ready');
+        this.present(read, max?.coached === true ? null : plans, max, starter, 'ready', firstRun);
       } catch (error) {
         if (!owner.current) return;
         const status = error instanceof HttpErrorResponse ? error.status : null;
@@ -459,25 +497,35 @@ export class HousePrograms extends GuardedSheets {
 
   /**
    * The over-45 line under Start's question (CX15, plan-final 3.10): for a trainee the self-check asks, a program worked
-   * out from maxes, and the profile's birth date and training background (the rule's one place); none otherwise, or
-   * when the profile cannot be read.
+   * out from maxes, and the profile's birth date and how long they trained, the coded answer before T4b's words (the
+   * rule's one place, CX13c); none otherwise, or when the profile cannot be read.
    */
   private async overFortyFive(program: HouseProgram, today: string): Promise<string | null> {
     if (program.maxes.length === 0) return null;
     const profile = await this.self.read().catch(() => null);
     if (voiceOf(profile) !== 'trainee') return null;
-    return overFortyFiveLine(profile?.birthDate, profile?.trainingBackground, today, true)
+    const history = {
+      experience: profile?.answers?.experience ?? null,
+      trainingBackground: profile?.trainingBackground ?? null,
+    };
+    return overFortyFiveLine(profile?.birthDate, history, today, true)
       ? overFortyFiveWords()
       : null;
   }
 
   /**
    * "Start today" or "Run it again, a little heavier" on a start-here card (CX11b1): follows the version read from
-   * the house's day, free, then opens its first session's page. Nothing asks first: following starts no session.
+   * the house's day, free, then opens its first session's page. "Start on Thursday" (CX13c item 11) follows from the
+   * first run's day instead, and the card then reads as a followed one, with its toast. Nothing asks first: following
+   * starts no session.
    */
-  protected async followStarter(program: HouseProgram): Promise<void> {
+  protected async followStarter(
+    program: HouseProgram,
+    startsOn: string | null = null,
+  ): Promise<void> {
     const read = this.read();
     if (!read || this.following() !== null) return;
+    const day = startsOn ?? read.today;
     await this.scope.run('starter', async (owner) => {
       this.following.set(program.listingId);
       this.startProblem.set(null);
@@ -486,12 +534,18 @@ export class HousePrograms extends GuardedSheets {
         // A follow straight after sign-in needs the token read after it (as Start does).
         await owner.wait(this.csrf.refresh());
         const starter = await owner.wait(
-          firstValueFrom(
-            this.starters.follow(program.listingId, program.templateVersionId, read.today),
-          ),
+          firstValueFrom(this.starters.follow(program.listingId, program.templateVersionId, day)),
         );
         this.starter.set(starter);
-        if (starter.nextSessionId) {
+        const later =
+          day !== read.today ? starterFoot(program, starter, this.locale, day).startsLater : null;
+        if (later !== null) {
+          // Its day is later: nothing to open today. The card reads as followed, and the toast says when.
+          this.toast.show($localize`${program.name}:program: starts on ${later.weekday}:day:.`, {
+            tone: 'success',
+          });
+          this.keepFocus();
+        } else if (starter.nextSessionId) {
           await this.router.navigate(['/training/house-sessions', starter.nextSessionId], {
             state: { from: 'programs' },
           });
@@ -599,13 +653,25 @@ export class HousePrograms extends GuardedSheets {
     max: MaxRead | null,
     starter: Starter | null,
     state: PageState,
+    firstRun: FirstRun | null = null,
   ): void {
     this.read.set(read);
     this.starter.set(starter);
+    this.firstRun.set(firstRun);
     this.plans.set(plans);
     this.coachedByTheHouse.set(max?.coached ?? null);
     this.waitingForCoach.set(max?.waiting === true);
     this.state.set(state);
+  }
+
+  /** The first run's read (CX13a); a 404 or a failure leaves the cards as CX11b1 draws them. */
+  private async readFirstRun(owner: TenantOperation): Promise<FirstRun | null> {
+    try {
+      return await owner.wait(this.answers.firstRun());
+    } catch {
+      owner.check();
+      return null;
+    }
   }
 
   /** What the house sells; a 404 or a failure leaves the pass card's first sentence alone. */

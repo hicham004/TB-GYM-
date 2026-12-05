@@ -1,5 +1,6 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test';
 import { emptyCoachTodayView } from '../src/testing/coach-today-fixtures';
+import { firstRunView } from '../src/testing/first-run-fixtures';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import { STATES } from './client-day-fixtures';
 
@@ -205,6 +206,10 @@ export async function mockSession(
           'GET /api/house-plans/me': (route: Route) => json(route, 200, HOUSE_PLANS_OFF),
           // The shelf and Max on Membership read TB Gym's coach card (CX19c): none named, unless the spec says.
           'GET /api/house/coach': (route: Route) => route.fulfill({ status: 204 }),
+          // The first run's read (CX13a), which the shelf reads beside its programs (CX13c): not due, ended with
+          // nothing kept and no home program offered, unless the spec answers otherwise. The profile says not due.
+          'GET /api/client-profile/me/first-run': (route: Route) =>
+            json(route, 200, firstRunView({ due: false, ended: true })),
         }
       : {}),
     // The coach's plate reads the day off Today (UI plan R9.2b): a coaching space with nobody waiting,

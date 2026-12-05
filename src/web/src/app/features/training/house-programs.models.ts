@@ -274,6 +274,47 @@ export function startHerePrograms(
   return onMax ? [] : programs.filter((program) => program.startsHere);
 }
 
+/** What the shelf reads of the first run (CX13a's read): the house's day, the day a follow would start, the days kept. */
+export interface ShelfFirstRun {
+  readonly today: string;
+  readonly startsOn: string | null;
+  readonly askPlace: boolean;
+  readonly answers: { readonly days: readonly string[] };
+}
+
+/**
+ * The day a start-here card's follow starts on (CX13c item 11; the coachless plan's 3.5): the first run's `startsOn`
+ * while days are kept and it falls after today, so "Start today" reads "Start on Thursday". Null keeps "Start today":
+ * no days kept, today chosen, or the first run not read.
+ */
+export function starterStartDay(firstRun: ShelfFirstRun | null): string | null {
+  if (firstRun === null || firstRun.answers.days.length === 0 || firstRun.startsOn === null) {
+    return null;
+  }
+  return firstRun.startsOn > firstRun.today ? firstRun.startsOn : null;
+}
+
+/**
+ * Whether "No home program yet. I want one" stands under the Start here cards (CX13c item 11): while a gym's program
+ * stands there and none at home (the first run's `askPlace` false). None with no start-here card (on Max, or none
+ * offered), and none when the first run could not be read.
+ */
+export function homeAskShown(
+  startHere: readonly HouseProgram[],
+  firstRun: ShelfFirstRun | null,
+): boolean {
+  if (firstRun === null || firstRun.askPlace) return false;
+  return (
+    startHere.some((program) => program.place === 'Gym') &&
+    !startHere.some((program) => program.place === 'Home')
+  );
+}
+
+/** The shelf's line before "I want one". */
+export function shelfHomeLead(): string {
+  return $localize`No home program yet.`;
+}
+
 /** What a kind of equipment is called in "What you need"; null for the kinds that add no word. */
 export function equipmentWord(kind: HouseProgramEquipment): string | null {
   switch (kind) {

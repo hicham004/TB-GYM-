@@ -23,20 +23,24 @@ import {
   NavigationError,
   NavigationSkipped,
   Router,
+  RouterLink,
 } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import type { DayOfWeek, TraineeAnswers } from '../../core/api/api.models';
-import type { EndFirstRunRequest } from '../../core/api/generated';
+import type { EndFirstRunRequest, FirstRunPreviewRequest } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import type { HouseCoach } from '../../core/house/house-coach';
 import { HouseCoachStore } from '../../core/house/house-coach.store';
+import { houseTierName } from '../../core/i18n/house-tier-names';
 import { Motion } from '../../core/motion/motion';
 import { Button } from '../../ui/button';
 import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
 import { Icon } from '../../ui/icon';
 import { WeekBar, weekDays } from '../../ui/week-bar';
+import { HousePlansApi } from '../account/house-plans-api';
+import type { HousePlans } from '../account/house-plans.models';
 import { AnswerQuestion } from '../answers/answer-question';
 import { AnswersApi } from '../answers/answers-api';
 import {
@@ -47,13 +51,20 @@ import {
   type FirstRunPreview,
   type FirstRunProgram,
 } from '../answers/answers.models';
+import { HomeAsk } from '../answers/home-ask';
 import { HouseCoachCard } from '../house/house-coach-card';
 import { HouseProgramsApi } from '../training/house-programs-api';
-import { daysAWeek, factsLine, type HouseProgram } from '../training/house-programs.models';
+import {
+  daysAWeek,
+  factsLine,
+  priceLine,
+  setsText,
+  type HouseProgram,
+} from '../training/house-programs.models';
 import { followRefusal } from '../training/starter.models';
 import { IntentIdempotencyKey } from '../training/training-assignment-state';
 import { FirstRunDay } from './first-run-day';
-import { HANDED_OVER, FirstRunVisit } from './first-run-visit';
+import { ANSWER_AGAIN, HANDED_OVER, FirstRunVisit } from './first-run-visit';
 import {
   byLine,
   counterWords,
@@ -68,7 +79,11 @@ import {
   plannedPairs,
   pointedTo,
   questionsOf,
+  readDayHeading,
+  revealHomeLead,
   startLine,
+  startToggleWords,
+  startWithWords,
   stepFrom,
   stepsOf,
   weekLetters,
@@ -82,14 +97,19 @@ import {
 /** How many of the page's own history entries stand before this one (item 7), kept in each entry's state. */
 const DEPTH = 'firstRunDepth';
 
-/** How an end is sent: with nothing, with the answers alone, or with the answers and the starter. */
-type EndWay = 'nothing' | 'answers' | 'week';
+/**
+ * How an end is sent: with nothing, with the answers alone, or with the answers and the starter. `programs` sends the
+ * answers alone, as `answers` does, then opens the shelf rather than Today (a Pro reader's paid pick, item 6).
+ */
+type EndWay = 'nothing' | 'answers' | 'programs' | 'week';
 
 /** The reveal as drawn: the program shown, its week and why, from the preview read. */
 interface Reveal {
   readonly program: FirstRunProgram;
   readonly week: NonNullable<FirstRunPreview['week']>;
   readonly why: string;
+  /** A pick that needs Pro (item 6): its card to read, with no start line and no Open my week. */
+  readonly paid: boolean;
 }
 
 /** A refused or failed end, said under its button; `openToday` offers the way out when the run cannot end here. */
@@ -112,9 +132,11 @@ interface EndProblem {
     AnswerQuestion,
     Button,
     FirstRunDay,
+    HomeAsk,
     HouseCoachCard,
     Icon,
     NgTemplateOutlet,
+    RouterLink,
     UiDisclosure,
     UiDisclosureContent,
     WeekBar,
@@ -126,6 +148,7 @@ interface EndProblem {
 export class FirstRunPage {
   private readonly answersApi = inject(AnswersApi);
   private readonly programsApi = inject(HouseProgramsApi);
+  private readonly plansApi = inject(HousePlansApi);
   private readonly coaches = inject(HouseCoachStore);
   private readonly self = inject(ClientSelfStore);
   private readonly visit = inject(FirstRunVisit);
@@ -143,10 +166,13 @@ export class FirstRunPage {
   /** Today handed the person over (item 2): a run found no longer due opens Today again. Read once, as it opens. */
   private readonly handedOver =
     (this.location.getState() as Record<string, unknown> | null)?.[HANDED_OVER] === true;
+  /** Your answers' "Answer the questions" opened it (item 9): it starts on the first question, Back leaving to Me. */
+  private readonly again =
+    (this.location.getState() as Record<string, unknown> | null)?.[ANSWER_AGAIN] === true;
   /** One key a payload for the page's life: a retry of the same end sends it again. */
   private readonly keys = new IntentIdempotencyKey(() => crypto.randomUUID());
   /** An answer was given in this visit of the page: a later step opened without one starts at the first screen. */
-  private touched = false;
+  private touched = this.again;
   /** The run is ending or the page is leaving: the steps the walk back passes are not drawn. */
   private leaving = false;
   private previewKey: string | null = null;
@@ -155,11 +181,23 @@ export class FirstRunPage {
   protected readonly run = signal<FirstRun | null>(null);
   /** The programs read (TRN-034), for the facts line and Day A's moves; null when it could not be read. */
   private readonly programs = signal<readonly HouseProgram[] | null>(null);
+  /** The reader holds a Pro plan (the programs read's pass): a paid pick is theirs to start on the shelf. */
+  protected readonly onPro = signal(false);
+  /** What the house sells, for a paid pick's price as the shelf says it (CX16b2); null unread or failed. */
+  private readonly plans = signal<HousePlans | null>(null);
+  /** "Start today instead" was pressed: the reveal is read with today as its start (item 5). */
+  private readonly startToday = signal(false);
+  /** The day the reveal offered before today was asked for, which "Start on {day} instead" goes back to. */
+  private readonly laterDay = signal<string | null>(null);
+  /** "Start with {starter}, free" was pressed: the reveal is read for the free starter beside the paid pick. */
+  private readonly besideListing = signal<string | null>(null);
   protected readonly coach = signal<HouseCoach | null>(null);
   protected readonly draft = signal<TraineeAnswers>(NO_ANSWERS);
   protected readonly step = signal<FirstRunStep>('way');
   protected readonly preview = signal<FirstRunPreview | null>(null);
   protected readonly previewState = signal<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  /** The reveal is read again with the week still drawn (the start day toggled, item 5). */
+  protected readonly rereading = signal(false);
   protected readonly ending = signal<EndWay | null>(null);
   protected readonly problem = signal<EndProblem | null>(null);
 
@@ -170,6 +208,8 @@ export class FirstRunPage {
 
   protected readonly loadingLabel = $localize`Loading your first week…`;
   protected readonly daysName = $localize`Your days`;
+  protected readonly homeLead = revealHomeLead();
+  protected readonly proName = houseTierName('ProPlus');
   protected readonly bones = [1, 2, 3];
   protected readonly week = computed(() => weekDays(this.run()?.weekStartsOn ?? null));
   protected readonly askPlace = computed(() => this.run()?.askPlace === true);
@@ -226,7 +266,46 @@ export class FirstRunPage {
       reason = { kind: 'beside', pickName: preview.pick?.name ?? program.name };
       fit = daysFitOf(draft.days.length, programDays);
     }
-    return { program, week, why: whyLine(reason, fit, programDays) };
+    const paid = program === preview.pick && !program.startsHere;
+    return { program, week, why: whyLine(reason, fit, programDays), paid };
+  });
+  /** The paid pick's own words (item 6): on Free its price as the shelf says it, and the starter offered beside it. */
+  protected readonly price = computed(() =>
+    this.reveal()?.paid && !this.onPro() ? priceLine(this.plans(), this.locale) : null,
+  );
+  protected readonly getProName = computed(() => {
+    const reveal = this.reveal();
+    return reveal
+      ? $localize`Get ${this.proName}:tier:, to start ${reveal.program.name}:program:`
+      : '';
+  });
+  protected readonly startWith = computed(() => {
+    const preview = this.preview();
+    return this.reveal()?.paid && !this.onPro() && preview?.freeStarter
+      ? startWithWords(preview.freeStarter.name)
+      : null;
+  });
+  /** A paid pick's first day to read: its moves' names and sets from the programs read, no demo (item 6). */
+  protected readonly readDay = computed(() => {
+    const reveal = this.reveal();
+    if (!reveal?.paid) return null;
+    const first = listingOf(this.programs(), reveal.program.listingId)?.sampleWeek[0];
+    if (!first || first.exercises.length === 0) return null;
+    return {
+      heading: readDayHeading(reveal.week.sessions[0]?.letter ?? 'A'),
+      moves: first.exercises.map((exercise, place) => ({
+        key: `${place}:${exercise.exerciseId}`,
+        name: exercise.name,
+        sets: setsText(exercise),
+      })),
+    };
+  });
+  /** "Start today instead", or "Start on Thu 3 Dec instead" once today was asked for (item 5); none on a paid pick. */
+  protected readonly startToggle = computed(() => {
+    const reveal = this.reveal();
+    const run = this.run();
+    if (!reveal || reveal.paid || !run) return null;
+    return startToggleWords(reveal.week, run.today, this.laterDay(), this.locale);
   });
   protected readonly facts = computed(() => {
     const listing = listingOf(this.programs(), this.reveal()?.program.listingId);
@@ -238,9 +317,14 @@ export class FirstRunPage {
   protected readonly starts = computed(() => {
     const reveal = this.reveal();
     const run = this.run();
-    return reveal && run ? startLine(reveal.week.startsOn, run.today, this.locale) : '';
+    return reveal && run && !reveal.paid
+      ? startLine(reveal.week.startsOn, run.today, this.locale)
+      : '';
   });
-  protected readonly letters = computed(() => weekLetters(this.reveal()?.week.sessions ?? []));
+  /** A paid pick's week is not placed for them: the bar keeps their days, with no letters and no plates. */
+  protected readonly letters = computed(() =>
+    this.reveal()?.paid ? {} : weekLetters(this.reveal()?.week.sessions ?? []),
+  );
   protected readonly days = computed(() =>
     (this.reveal()?.week.sessions ?? []).map((session) => ({
       ...session,
@@ -271,10 +355,11 @@ export class FirstRunPage {
   protected async load(): Promise<void> {
     this.state.set('loading');
     try {
-      const [run, programs, coach] = await Promise.all([
+      const [run, programs, coach, plans] = await Promise.all([
         this.answersApi.firstRun(),
         firstValueFrom(this.programsApi.programs()).catch(() => null),
         this.coaches.read().catch(() => null),
+        firstValueFrom(this.plansApi.plans()).catch(() => null),
       ]);
       if (this.destroyRef.destroyed) return;
       if (!run.mayRun || (this.handedOver && !run.due)) {
@@ -285,6 +370,8 @@ export class FirstRunPage {
       }
       this.run.set(run);
       this.programs.set(programs?.programs ?? null);
+      this.onPro.set(programs?.pass != null);
+      this.plans.set(plans);
       this.coach.set(coach);
       this.draft.set(run.answers);
       this.state.set('ready');
@@ -316,12 +403,14 @@ export class FirstRunPage {
   protected answered(question: FirstRunQuestion, answers: TraineeAnswers): void {
     this.draft.set(answers);
     this.touched = true;
+    this.forgetRevealChoices();
     if (question === 'place') this.riseMoves();
     void this.go(this.after(question));
   }
 
   protected pickDays(days: readonly DayOfWeek[]): void {
     this.touched = true;
+    this.forgetRevealChoices();
     this.draft.update((draft) => ({ ...draft, days: [...days] }));
   }
 
@@ -331,9 +420,12 @@ export class FirstRunPage {
     void this.go('goal');
   }
 
-  /** "← Back" on a question: the phone's own Back, so the entries stay as they were made. */
+  /**
+   * "← Back" on a question: the phone's own Back, so the entries stay as they were made. Opened from Your answers, the
+   * first question has no first screen behind it: Back leaves to Me.
+   */
   protected back(): void {
-    if (this.depth() > 0) this.location.back();
+    if (this.depth() > 0 || this.again) this.location.back();
     else void this.go('way', true);
   }
 
@@ -352,6 +444,49 @@ export class FirstRunPage {
   protected readPreview(): Promise<void> {
     this.previewKey = null;
     return this.loadPreview();
+  }
+
+  /**
+   * "Start today instead" reads the reveal again with today as its start; "Start on {day} instead" reads it again with
+   * the day it offered first (item 5). The week stays drawn while the new one is read, so the button keeps its place.
+   */
+  protected toggleStart(): void {
+    const reveal = this.reveal();
+    const run = this.run();
+    if (!reveal || !run || this.previewState() === 'loading' || this.rereading()) return;
+    if (reveal.week.startsOn !== run.today) {
+      this.laterDay.set(reveal.week.startsOn);
+      this.startToday.set(true);
+    } else {
+      this.startToday.set(false);
+    }
+    this.problem.set(null);
+    void this.loadPreview(true);
+  }
+
+  /**
+   * "I want one" is kept on the profile, which moves its version: the run is read again for it, so the end is not
+   * refused as stale. A failed read leaves it to the end's own re-read.
+   */
+  protected async askNoted(): Promise<void> {
+    try {
+      const fresh = await this.answersApi.firstRun();
+      if (this.destroyRef.destroyed) return;
+      this.run.update((run) => (run === null ? run : { ...run, version: fresh.version }));
+    } catch {
+      // The end reads the run again on a stale version.
+    }
+  }
+
+  /** "Start with {starter}, free": the reveal turns to the free starter the preview offers beside the paid pick. */
+  protected startWithStarter(): void {
+    const starter = this.preview()?.freeStarter;
+    if (!starter || this.previewState() === 'loading' || this.rereading()) return;
+    this.besideListing.set(starter.listingId);
+    this.problem.set(null);
+    void this.loadPreview().then(() =>
+      afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector }),
+    );
   }
 
   /**
@@ -374,7 +509,7 @@ export class FirstRunPage {
           const profile = await this.answersApi.end({ ...body, version, idempotencyKey });
           if (this.destroyRef.destroyed) return;
           this.self.accept(profile);
-          await this.leave();
+          await this.leave(way === 'programs' ? '/training/house-programs' : '/');
           return;
         } catch (error) {
           if (attempt > 0 || codeOf(error) !== 'concurrency_conflict') throw error;
@@ -464,14 +599,15 @@ export class FirstRunPage {
   }
 
   /**
-   * Leaves the first run for Today (item 7): back through the page's own entries to its first, which Today then
-   * replaces, so Back from Today leaves to what came before the first run, never to a question.
+   * Leaves the first run for Today (item 7), or for the shelf after a Pro reader's paid pick (item 6): back through the
+   * page's own entries to its first, which that page then replaces, so Back from it leaves to what came before the
+   * first run, never to a question.
    */
-  private async leave(): Promise<void> {
+  private async leave(to = '/'): Promise<void> {
     this.leaving = true;
     const behind = this.depth();
     if (behind > 0) await this.walkBack(behind);
-    await this.router.navigateByUrl('/', { replaceUrl: true }).catch(() => false);
+    await this.router.navigateByUrl(to, { replaceUrl: true }).catch(() => false);
   }
 
   /** The browser's history `steps` back, resolved once the router has answered the move. */
@@ -500,31 +636,50 @@ export class FirstRunPage {
   // ---------- the reveal ----------
 
   /**
-   * The reveal from the preview read (CX13a), at once. A pick that needs Pro is read again for the free starter the
-   * preview offers beside it, since the first run never starts a paid program (its own card is CX13c2's).
+   * The reveal from the preview read (CX13a), at once. A pick that needs Pro shows its own card first (item 6); the
+   * free starter beside it is read by its listing once "Start with {starter}, free" asks for it. Today as the start is
+   * sent once "Start today instead" asks for it. `quiet` keeps the week drawn while the new one is read.
    */
-  private async loadPreview(): Promise<void> {
-    const request = toPreviewRequest(this.draft(), this.placeNeeded());
+  private async loadPreview(quiet = false): Promise<void> {
+    const request = this.previewRequest();
     if (request === null) return;
     const key = JSON.stringify(request);
     if (key === this.previewKey && this.previewState() !== 'failed') return;
     this.previewKey = key;
-    this.previewState.set('loading');
+    const keep = quiet && this.preview() !== null && this.previewState() === 'ready';
+    if (keep) this.rereading.set(true);
+    else this.previewState.set('loading');
     try {
-      let preview = await this.answersApi.preview(request);
-      if (preview.pick && !preview.pick.startsHere && preview.freeStarter) {
-        preview = await this.answersApi.preview({
-          ...request,
-          listingId: preview.freeStarter.listingId,
-        });
-      }
+      const preview = await this.answersApi.preview(request);
       if (this.destroyRef.destroyed || this.previewKey !== key) return;
       this.preview.set(preview);
       this.previewState.set('ready');
-      this.riseReveal();
+      if (!keep) this.riseReveal();
     } catch {
       if (!this.destroyRef.destroyed && this.previewKey === key) this.previewState.set('failed');
+    } finally {
+      if (this.previewKey === key) this.rereading.set(false);
     }
+  }
+
+  /** The preview's request: the answers, the free starter once asked for by its listing, and today once asked for. */
+  private previewRequest(): FirstRunPreviewRequest | null {
+    const request = toPreviewRequest(this.draft(), this.placeNeeded());
+    const run = this.run();
+    if (request === null || run === null) return null;
+    const listingId = this.besideListing();
+    return {
+      ...request,
+      ...(listingId !== null ? { listingId } : {}),
+      ...(this.startToday() ? { startsOn: run.today } : {}),
+    };
+  }
+
+  /** A changed answer reads a new reveal: the start day and the starter beside a paid pick are asked for afresh. */
+  private forgetRevealChoices(): void {
+    this.startToday.set(false);
+    this.laterDay.set(null);
+    this.besideListing.set(null);
   }
 
   private endBody(way: EndWay): Omit<EndFirstRunRequest, 'version' | 'idempotencyKey'> | null {
@@ -538,9 +693,12 @@ export class FirstRunPage {
       days: request.days,
       goal: request.goal,
     };
-    if (way === 'answers') return { answers, starterListingId: null, startsOn: null };
+    if (way === 'answers' || way === 'programs') {
+      return { answers, starterListingId: null, startsOn: null };
+    }
     const reveal = this.reveal();
-    if (reveal === null) return null;
+    // The first run never starts a paid program.
+    if (reveal === null || reveal.paid) return null;
     return {
       answers,
       starterListingId: reveal.program.listingId,

@@ -147,6 +147,10 @@
                   </li>
                 }
               </ul>
+              @if (homeAsk()) {
+                <!-- A gym's program starts here and none at home: the ask is counted for the House page (CX13c). -->
+                <app-home-ask class="home-ask" [lead]="homeLead" />
+              }
             </section>
           }
           @if (otherCards().length > 0) {
@@ -301,14 +305,23 @@
               size="touch"
               variant="accent"
               [loading]="following() === card.program.listingId"
-              (click)="followStarter(card.program)"
+              (click)="followStarter(card.program, starter.startsLater?.date ?? null)"
               data-follow-starter
             >
-              <span i18n
-                >Start<span class="tb-visually-hidden"
-                  >&ngsp;<bdi dir="auto">{{ card.program.name }}</bdi></span
-                >&ngsp;today</span
-              >
+              @if (starter.startsLater; as later) {
+                <!-- The first run's days start it later (CX13c): it follows on that day. -->
+                <span i18n
+                  >Start<span class="tb-visually-hidden"
+                    >&ngsp;<bdi dir="auto">{{ card.program.name }}</bdi></span
+                  >&ngsp;on {{ later.weekday }}</span
+                >
+              } @else {
+                <span i18n
+                  >Start<span class="tb-visually-hidden"
+                    >&ngsp;<bdi dir="auto">{{ card.program.name }}</bdi></span
+                  >&ngsp;today</span
+                >
+              }
             </button>
           }
           @case ('following') {

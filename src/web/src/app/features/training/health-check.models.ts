@@ -1,3 +1,4 @@
+import type { TraineeExperience } from '../../core/api/api.models';
 import type { ClientWorkoutView } from '../../core/api/generated';
 import type { ClientVoice } from '../../core/client-self/client-self.store';
 import { addYears, ageOn, isIsoDate, type IsoDate } from '../../ui/calendar';
@@ -26,26 +27,46 @@ export function healthCheckStillAnswers(kept: string | null, today: IsoDate): bo
 
 /**
  * T4b's first-run answers that mean new to hard training, kept as their words (the server stores the words picked, in
- * English). CX13c makes the rule read the profile's coded experience first (`NeverOrNotForYears`, `UnderAYear`).
+ * English), for trainees who answered before the coded experience existed.
  */
 const NEW_TO_HARD_TRAINING: readonly string[] = ['New to it', 'Under a year'];
 
+/** The coded experiences that mean new to hard training (CX13a's `answers.experience`). */
+const NEW_TO_HARD_TRAINING_CODES: readonly TraineeExperience[] = [
+  'NeverOrNotForYears',
+  'UnderAYear',
+];
+
+/** How long someone has trained, from the profile: the coded answer (CX13a) and T4b's words. */
+export interface TrainingHistory {
+  readonly experience?: TraineeExperience | null;
+  readonly trainingBackground?: string | null;
+}
+
+/**
+ * Whether someone is new to hard training (CX13c): the profile's coded experience first, never or not for years and
+ * under a year in, one to three years and more out; with no coded answer kept, T4b's words for trainees who answered
+ * before. The intake's free text or nothing: not new, since the line states it as a fact.
+ */
+export function newToHardTraining(history: TrainingHistory): boolean {
+  if (history.experience != null) return NEW_TO_HARD_TRAINING_CODES.includes(history.experience);
+  return NEW_TO_HARD_TRAINING.includes((history.trainingBackground ?? '').trim());
+}
+
 /**
  * The over-45 line (plan-final 3.10; the safety research's reading of the PAR-Q+'s 45 and over): a program worked out
- * from maxes, started by someone 45 or more on the house's today whose training background is new to it or under a
- * year. No birth date, any other background, the intake's free text or none: no line. The rule's one place.
+ * from maxes, started by someone 45 or more on the house's today who is new to hard training (`newToHardTraining`).
+ * No birth date, or not new to it: no line. The rule's one place.
  */
 export function overFortyFiveLine(
   birthDate: string | null | undefined,
-  trainingBackground: string | null | undefined,
+  history: TrainingHistory,
   today: IsoDate,
   worksFromMaxes: boolean,
 ): boolean {
   if (!worksFromMaxes) return false;
   const age = ageOn(birthDate, today);
-  return (
-    age !== null && age >= 45 && NEW_TO_HARD_TRAINING.includes((trainingBackground ?? '').trim())
-  );
+  return age !== null && age >= 45 && newToHardTraining(history);
 }
 
 /** The over-45 line's words, under the Start question of a program worked out from maxes. */

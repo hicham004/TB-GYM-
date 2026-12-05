@@ -47,6 +47,9 @@ import { finishedProfile } from '../../../testing/intake-fixtures';
 import { AuthStore } from '../../core/auth/auth.store';
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans, type HousePlans } from '../account/house-plans.models';
+import { AnswersApi } from '../answers/answers-api';
+import { toFirstRun, type FirstRun } from '../answers/answers.models';
+import { firstRunView } from '../../../testing/first-run-fixtures';
 import { ClientSelfStore } from '../../core/client-self/client-self.store';
 import type { HouseCoach } from '../../core/house/house-coach';
 import { HOUSE_COACH_PHOTO_SOURCE, type HouseCoachPhoto } from '../../core/house/house-coach-photo';
@@ -86,6 +89,33 @@ interface Answers {
    * its sheet, for the account `ACCOUNT`.
    */
   readonly healthCheck?: ReturnType<typeof fakeHealthCheck> | 'real';
+  /** The first run's read (CX13a, read for CX13c2): refused unless told, which leaves the cards as CX11b1 drew them. */
+  readonly firstRun?: () => Promise<FirstRun>;
+  readonly askForHomeProgram?: () => Promise<void>;
+}
+
+/** The first run's read as the shelf meets it: ended, Tuesday and Thursday kept, so a follow starts on Tuesday 17. */
+function shelfRun(overrides: Parameters<typeof firstRunView>[0] = {}): () => Promise<FirstRun> {
+  return () =>
+    Promise.resolve(
+      toFirstRun(
+        firstRunView({
+          due: false,
+          ended: true,
+          today: HOUSE_TODAY,
+          startsOn: '2026-11-17',
+          answers: {
+            experience: 'UnderAYear',
+            place: null,
+            days: ['Tuesday', 'Thursday'],
+            daysPerWeek: 2,
+            daysPerWeekNotSure: false,
+            goal: 'BuildMuscle',
+          },
+          ...overrides,
+        }),
+      ),
+    );
 }
 
 const ACCOUNT = 'account-1';
@@ -155,6 +185,12 @@ async function render(answers: Answers = {}) {
     session: vi.fn(),
   };
   const toast = { show: vi.fn() };
+  const answersApi = {
+    firstRun: vi.fn(
+      answers.firstRun ?? (() => Promise.reject(new HttpErrorResponse({ status: 404 }))),
+    ),
+    askForHomeProgram: vi.fn(answers.askForHomeProgram ?? (() => Promise.resolve())),
+  };
   const gate = answers.healthCheck ?? fakeHealthCheck();
   if (answers.healthCheck === undefined && gate !== 'real') {
     gate.fake.ask.mockImplementation(() => {
@@ -183,6 +219,7 @@ async function render(answers: Answers = {}) {
       { provide: HouseProgramsApi, useValue: api },
       { provide: StarterApi, useValue: starters },
       { provide: HousePlansApi, useValue: housePlans },
+      { provide: AnswersApi, useValue: answersApi },
       { provide: ApiClient, useValue: profiles },
       { provide: CsrfService, useValue: csrf },
       { provide: UiToast, useValue: toast },
@@ -211,6 +248,7 @@ async function render(answers: Answers = {}) {
     profiles,
     houseCoach,
     starters,
+    answersApi,
     csrf,
     calls,
     toast,
@@ -2053,6 +2091,141 @@ describe('HousePrograms', () => {
       const { host } = await render({ self: onMax, programs: bothStarters });
 
       expect(host.querySelector('[data-start-here], [data-starter]')).toBeNull();
+    });
+  });
+
+  describe('the first run on the shelf (the trainee fix plan’s CX13c2)', () => {
+    const gymStarter = read(housePrograms({ programs: [starterProgram(), houseProgram()] }));
+    const bothStarters = read(
+      housePrograms({ programs: [starterProgram(), homeStarter(), houseProgram()] }),
+    );
+    const foot = (host: HTMLElement, listingId: string) =>
+      card(host, listingId).querySelector<HTMLElement>('[data-starter]')!;
+
+    it('reads the first run beside the programs: “Start on Tuesday” follows on that day and stays on the shelf', async () => {
+      const { host, starters, answersApi, calls, navigate, toast, settle } = await render({
+        programs: gymStarter,
+        firstRun: shelfRun(),
+      });
+
+      expect(answersApi.firstRun).toHaveBeenCalledTimes(1);
+      const start = foot(host, STARTER_LISTING).querySelector('[data-follow-starter]')!;
+      // "Start on Tuesday" on screen; the program's name for a screen reader.
+      expect(textOf(start)).toBe('Start Full Body Starter on Tuesday');
+      expect(textOf(start.querySelector('.tb-visually-hidden'))).toBe('Full Body Starter');
+
+      press(foot(host, STARTER_LISTING), 'Start Full Body Starter on Tuesday');
+      await settle();
+      await settle();
+
+      expect(calls).toEqual(['csrf', 'follow']);
+      expect(starters.follow).toHaveBeenCalledWith(
+        STARTER_LISTING,
+        starterProgram().templateVersionId,
+        '2026-11-17',
+      );
+      expect(navigate).not.toHaveBeenCalled();
+      expect(toast.show).toHaveBeenCalledWith('Full Body Starter starts on Tuesday.', {
+        tone: 'success',
+      });
+      expect(foot(host, STARTER_LISTING).getAttribute('data-starter')).toBe('following');
+    });
+
+    it('keeps “Start today” with no days kept, or with today chosen', async () => {
+      const none = await render({
+        programs: gymStarter,
+        firstRun: shelfRun({
+          startsOn: null,
+          answers: {
+            experience: null,
+            place: null,
+            days: [],
+            daysPerWeek: null,
+            daysPerWeekNotSure: false,
+            goal: null,
+          },
+        }),
+      });
+      expect(textOf(foot(none.host, STARTER_LISTING).querySelector('[data-follow-starter]'))).toBe(
+        'Start Full Body Starter today',
+      );
+      TestBed.resetTestingModule();
+
+      const today = await render({
+        programs: gymStarter,
+        firstRun: shelfRun({ startsOn: HOUSE_TODAY }),
+      });
+      expect(textOf(foot(today.host, STARTER_LISTING).querySelector('[data-follow-starter]'))).toBe(
+        'Start Full Body Starter today',
+      );
+      press(foot(today.host, STARTER_LISTING), 'Start Full Body Starter today');
+      await today.settle();
+      await today.settle();
+      expect(today.starters.follow).toHaveBeenCalledWith(
+        STARTER_LISTING,
+        starterProgram().templateVersionId,
+        HOUSE_TODAY,
+      );
+      expect(today.navigate).toHaveBeenCalled();
+    });
+
+    it('asks for a home program under Start here while a gym’s starts here and none at home, then thanks them', async () => {
+      const { host, answersApi, fixture } = await render({
+        programs: gymStarter,
+        firstRun: shelfRun(),
+      });
+
+      const ask = host.querySelector('[data-start-here] [data-home-ask]')!;
+      expect(textOf(ask)).toBe('No home program yet. I want one');
+      // Under the Start here cards, before the other programs.
+      expect(ask.closest('app-home-ask')?.previousElementSibling?.matches('ul.programs')).toBe(
+        true,
+      );
+      const button = ask.querySelector<HTMLButtonElement>('[data-home-ask-button]')!;
+      button.click();
+      button.click();
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(answersApi.askForHomeProgram).toHaveBeenCalledTimes(1);
+      expect(textOf(host.querySelector('[data-home-ask]'))).toBe(
+        'No home program yet. Thanks. TB Gym has noted it.',
+      );
+    });
+
+    it('asks nothing once a home program starts here, or with no start-here program at all', async () => {
+      const home = await render({ programs: bothStarters, firstRun: shelfRun({ askPlace: true }) });
+      expect(home.host.querySelector('[data-home-ask]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const none = await render({
+        programs: read(housePrograms({ programs: [houseProgram(), powerbuilding()] })),
+        firstRun: shelfRun(),
+      });
+      expect(none.answersApi.firstRun).not.toHaveBeenCalled();
+      expect(none.host.querySelector('[data-home-ask]')).toBeNull();
+    });
+
+    it('on Max reads no first run and changes nothing', async () => {
+      const { host, answersApi } = await render({
+        self: () => of(finishedProfile({ selfDirected: true, coachedByTheHouse: true })),
+        programs: gymStarter,
+        firstRun: shelfRun(),
+      });
+
+      expect(answersApi.firstRun).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-home-ask], [data-start-here]')).toBeNull();
+    });
+
+    it('a failed first-run read leaves the card as it was drawn, with no home ask', async () => {
+      const { host, answersApi } = await render({ programs: gymStarter });
+
+      expect(answersApi.firstRun).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('[data-programs-error], .load-failed')).toBeNull();
+      expect(textOf(foot(host, STARTER_LISTING).querySelector('[data-follow-starter]'))).toBe(
+        'Start Full Body Starter today',
+      );
+      expect(host.querySelector('[data-home-ask]')).toBeNull();
     });
   });
 

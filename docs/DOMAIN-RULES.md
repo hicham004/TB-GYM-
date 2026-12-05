@@ -678,8 +678,9 @@ Only the date it was passed (the house's day) is kept, on this phone under CLI-0
 or notice carries either. It asks again once the house's day reaches that date plus one year (a 29 February from 28
 February), and on a new phone, after a sign-out and, for someone not kept signed in, in a new tab. Start's question
 for a program worked out from maxes adds "You're over 45 and new to hard training. …" for such a trainee 45 or older
-on the house's day (`ageOn`) whose training background is "New to it" or "Under a year" (plan-final 3.10; one pure
-rule, `overFortyFiveLine`). After the questions, the first session TB Gym hands over that the player shows in
+on the house's day (`ageOn`) new to hard training: their coded experience (CLI-032) "Never, or not for years" or
+"Under a year", and only while none is kept, a training background of "New to it" or "Under a year" (plan-final 3.10;
+CX13c2; one pure rule, `overFortyFiveLine`). After the questions, the first session TB Gym hands over that the player shows in
 progress carries one quiet line, "Stop at once and get medical help if you feel chest pain, faintness, dizziness or
 unusual shortness of breath.", while it runs and the app stays open. It is a prompt the screens give, not a check the
 server keeps: the server starts a session or a program without it, since it holds neither the answers nor the date.
@@ -740,9 +741,12 @@ the house's current trainees who asked for a program at home (`homeProgramAsks`)
 empties the answers, the mark, the fingerprint and the home ask and keeps the end and the key (CLI-027). On screen
 (CX13c1): Today hands a trainee whose first run is due to `/start` before its core draws, in place of its own entry
 and once a visit; the page asks the questions one a screen on the week's bar, reads the reveal from the preview (a pick
-that needs Pro shows the free starter beside it, read again by its listing) and ends the run with one request under
+that needs Pro shows its own card and price and follows nothing; "Start with {starter}, free" reads the free starter
+by its listing, CX13c2; "Start today instead" reads it again from today) and ends the run with one request under
 one key a payload for the page's life and the read's version (a stale version is read again and sent once more under
-the same key); nothing is kept on the phone. Its guard and the server let in a trainee off Max alone.
+the same key); nothing is kept on the phone. Its guard and the server let in a trainee off Max alone. Your answers
+opens it again at its first question while `mayRun` holds, and the shelf (CX13c2) starts a start-here program on the
+first chosen day the read gives (StarterFollow's window, TRN-038) and asks "I want one" while no home program stands.
 
 ## 3. Products, enrollments, payments, programs, and access
 

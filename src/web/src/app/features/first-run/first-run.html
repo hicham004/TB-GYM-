@@ -51,7 +51,7 @@
             [days]="week()"
             [chosen]="draft().days"
             [sessions]="letters()"
-            [planned]="days().length"
+            [planned]="reveal()?.paid ? 0 : days().length"
           />
           <h1 #heading tabindex="-1" i18n>Your <span class="serif">week.</span></h1>
           @switch (previewState()) {
@@ -72,7 +72,25 @@
             }
             @case ('ready') {
               @if (reveal(); as shown) {
-                <p class="starts" data-start-line>{{ starts() }}</p>
+                @if (!shown.paid) {
+                  <div class="start-row">
+                    <p class="starts" aria-live="polite" data-start-line>{{ starts() }}</p>
+                    @if (startToggle(); as toggle) {
+                      <!-- One button whose words change, so it keeps the focus while the week is read again. -->
+                      <button
+                        appButton
+                        type="button"
+                        variant="link"
+                        class="start-toggle"
+                        [loading]="rereading()"
+                        (click)="toggleStart()"
+                        data-start-toggle
+                      >
+                        {{ toggle }}
+                      </button>
+                    }
+                  </div>
+                }
                 <section class="card" aria-labelledby="first-run-program" data-week-card>
                   @if (coach(); as named) {
                     <app-house-coach-card [coach]="named" />
@@ -91,48 +109,115 @@
                   @if (goal(); as line) {
                     <p class="goal" data-goal-line>{{ line }}</p>
                   }
+                  @if (price(); as line) {
+                    <!-- A pick that needs Pro, on Free: what Pro costs, as the shelf says it (CX16b2). -->
+                    <p class="price" data-price-line>{{ line.text }}</p>
+                    @if (line.getPro) {
+                      <a
+                        class="get-pro"
+                        routerLink="/plan"
+                        [attr.aria-label]="getProName()"
+                        data-get-pro
+                        i18n
+                        >Get {{ proName }}</a
+                      >
+                    }
+                  }
                 </section>
 
-                @for (day of days(); track day.sessionId; let first = $first) {
-                  @if (first) {
-                    <section
-                      class="day"
-                      [attr.aria-labelledby]="'first-run-day-' + day.letter"
-                      data-day-open
-                    >
-                      <h2 [id]="'first-run-day-' + day.letter">{{ day.heading }}</h2>
-                      <app-first-run-day
-                        [sessionId]="day.sessionId"
-                        [today]="run()?.today ?? null"
-                      />
+                @if (shown.paid) {
+                  <!-- Its first day to read: names and sets, no demo, and no day to fall on. -->
+                  @if (readDay(); as day) {
+                    <section class="day" aria-labelledby="first-run-read-day" data-read-day>
+                      <h2 id="first-run-read-day">{{ day.heading }}</h2>
+                      <ul class="read-moves" role="list">
+                        @for (move of day.moves; track move.key) {
+                          <li>
+                            <bdi dir="auto">{{ move.name }}</bdi> · {{ move.sets }}
+                          </li>
+                        }
+                      </ul>
                     </section>
-                  } @else {
-                    <app-disclosure class="day folded" [label]="day.heading" data-day-folded>
-                      <ng-template appDisclosureContent>
+                  }
+                } @else {
+                  @for (day of days(); track day.sessionId; let first = $first) {
+                    @if (first) {
+                      <section
+                        class="day"
+                        [attr.aria-labelledby]="'first-run-day-' + day.letter"
+                        data-day-open
+                      >
+                        <h2 [id]="'first-run-day-' + day.letter">{{ day.heading }}</h2>
                         <app-first-run-day
                           [sessionId]="day.sessionId"
                           [today]="run()?.today ?? null"
                         />
-                      </ng-template>
-                    </app-disclosure>
+                      </section>
+                    } @else {
+                      <app-disclosure class="day folded" [label]="day.heading" data-day-folded>
+                        <ng-template appDisclosureContent>
+                          <app-first-run-day
+                            [sessionId]="day.sessionId"
+                            [today]="run()?.today ?? null"
+                          />
+                        </ng-template>
+                      </app-disclosure>
+                    }
                   }
                 }
 
+                @if (!askPlace()) {
+                  <!-- No home program to start here is offered: the ask is counted for the House page. -->
+                  <app-home-ask class="home-ask" [lead]="homeLead" (noted)="askNoted()" />
+                }
+
                 <div class="actions">
-                  <button
-                    appButton
-                    type="button"
-                    variant="accent"
-                    size="touch"
-                    class="open-week"
-                    [loading]="ending() === 'week'"
-                    [disabled]="ending() !== null && ending() !== 'week'"
-                    (click)="end('week')"
-                    data-open-week
-                    i18n
-                  >
-                    Open my week
-                  </button>
+                  @if (!shown.paid) {
+                    <button
+                      appButton
+                      type="button"
+                      variant="accent"
+                      size="touch"
+                      class="open-week"
+                      [loading]="ending() === 'week'"
+                      [disabled]="(ending() !== null && ending() !== 'week') || rereading()"
+                      (click)="end('week')"
+                      data-open-week
+                      i18n
+                    >
+                      Open my week
+                    </button>
+                  } @else if (onPro()) {
+                    <!-- Pro holds the paid pick: Start stays on the shelf (TRN-034). -->
+                    <button
+                      appButton
+                      type="button"
+                      variant="accent"
+                      size="touch"
+                      class="open-week"
+                      [loading]="ending() === 'programs'"
+                      [disabled]="ending() !== null && ending() !== 'programs'"
+                      (click)="end('programs')"
+                      data-see-programs
+                      i18n
+                    >
+                      See it on Programs
+                    </button>
+                  } @else if (startWith(); as words) {
+                    <!-- The first run never starts a paid program: the free starter beside it, on its own reveal. -->
+                    <button
+                      appButton
+                      type="button"
+                      variant="accent"
+                      size="touch"
+                      class="open-week"
+                      [disabled]="ending() !== null"
+                      (click)="startWithStarter()"
+                      data-start-with-starter
+                    >
+                      {{ words }}
+                    </button>
+                  }
                   @if (problem(); as said) {
                     <ng-container *ngTemplateOutlet="refusal; context: { $implicit: said }" />
                   }

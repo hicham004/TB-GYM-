@@ -20,8 +20,12 @@ import {
   plannedPairs,
   pointedTo,
   questionsOf,
+  readDayHeading,
   reasonWords,
+  revealHomeLead,
   startLine,
+  startToggleWords,
+  startWithWords,
   stepFrom,
   stepsOf,
   weekdayOf,
@@ -234,5 +238,29 @@ describe('the reveal’s words (CX13c)', () => {
     expect(endRefusalKind('idempotency_conflict')).toBe('key');
     expect(endRefusalKind('starter_followed')).toBe('other');
     expect(endRefusalKind(null)).toBe('other');
+  });
+
+  it('offers today while the week starts later and today is on offer, then the first day back (CX13c2)', () => {
+    const later = { startsOn: '2026-12-03', startTodayApplies: true };
+    expect(startToggleWords(later, '2026-12-02', null, LOCALE)).toBe('Start today instead');
+    expect(
+      startToggleWords({ ...later, startTodayApplies: false }, '2026-12-02', null, LOCALE),
+    ).toBeNull();
+    const today = { startsOn: '2026-12-02', startTodayApplies: false };
+    expect(startToggleWords(today, '2026-12-02', '2026-12-03', LOCALE)).toBe(
+      'Start on Thu 3 Dec instead',
+    );
+    expect(startToggleWords(today, '2026-12-02', '2026-12-05', LOCALE)).toBe(
+      'Start on Sat 5 Dec instead',
+    );
+    // A week that starts today by the days chosen offers nothing else.
+    expect(startToggleWords(today, '2026-12-02', null, LOCALE)).toBeNull();
+    expect(startToggleWords(today, '2026-12-02', '2026-12-02', LOCALE)).toBeNull();
+  });
+
+  it('words the paid pick’s parts and the home ask’s line (CX13c2)', () => {
+    expect(startWithWords('Full Body Starter')).toBe('Start with Full Body Starter, free');
+    expect(readDayHeading('A')).toBe('Day A');
+    expect(revealHomeLead()).toBe('Written for a gym. No home program yet.');
   });
 });

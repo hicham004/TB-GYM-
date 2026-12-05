@@ -9021,6 +9021,21 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   to show), "This couldn't be saved. Try again." ("Just log my workouts" not sent), "This day couldn't load." (a day's
   moves not read), Day A's line under the bar as "Day A: Goblet squat and Push-up.", and the screen reader's
   "Loading your first week…" and "Loading the day's moves…". Recommendation: keep.
+- **CX13c2 · "Start on {day}" stays on the shelf.** Built: the follow is sent for that day, the card turns to the
+  followed card at once and a toast says "{program} starts on Thursday."; "Start today" still opens Day A's page. The
+  other way: open Day A's page days before it falls. Recommendation: keep.
+- **CX13c2 · a pick that needs Pro, on the reveal.** Built: "Your week." stays as the heading, the bar keeps the chosen
+  days with no letters, and Day A to read comes from the programs read's first week under "Day A" (no weekday, since
+  nothing is dated). On Pro, "See it on Programs" ends the run with the answers alone and "I'd rather log my own
+  workouts" stays under it. The other way: the pick's dated week from the preview, which reads as if it were started.
+  Recommendation: keep.
+- **CX13c2 · "I want one" stands wherever no home start-here program is offered**, on the reveal also beside a pick
+  that needs Pro; the thanks follows the lead on the same line ("No home program yet. Thanks. TB Gym has noted it."), and
+  a failed send reuses "This couldn't be saved. Try again." with the button kept. The other way: only for a trainee who
+  answered a gym, and the lead replaced by the thanks. Recommendation: keep.
+- **CX13c2 · words the plan did not give:** the shelf's toast "{program} starts on {weekday}.", the screen reader's
+  "Get Pro, to start {program}" on the reveal's Get Pro, and Your answers' "Answer the questions" placed under its
+  follow line at the foot of the panel. Recommendation: keep.
 - **CX13d · /train's lead line.** Built nameless and count-free: "Sign up, answer a few questions, and TB Gym's coach
   puts a week of training on the days you choose. Free, and it stays free." The shared link likewise reads "A few
   questions…". The other way: the coachless plan's "answer four questions, and {Coach}, TB Gym's coach, puts…", which

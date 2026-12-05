@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { TraineeExperience } from '../../core/api/api.models';
 import type { ClientWorkoutView } from '../../core/api/generated';
 import {
   asksHealthCheck,
   handedOver,
   healthCheckStillAnswers,
+  newToHardTraining,
   overFortyFiveLine,
   overFortyFiveWords,
 } from './health-check.models';
@@ -34,32 +36,106 @@ describe('the health self-check’s rules (the trainee fix plan’s CX15)', () =
     const today = '2026-11-20';
 
     it('shows from the 45th birthday, not the day before', () => {
-      expect(overFortyFiveLine('1981-11-20', 'New to it', today, true)).toBe(true);
-      expect(overFortyFiveLine('1981-11-21', 'New to it', today, true)).toBe(false);
-      expect(overFortyFiveLine('1950-01-01', 'Under a year', today, true)).toBe(true);
+      expect(
+        overFortyFiveLine('1981-11-20', { trainingBackground: 'New to it' }, today, true),
+      ).toBe(true);
+      expect(
+        overFortyFiveLine('1981-11-21', { trainingBackground: 'New to it' }, today, true),
+      ).toBe(false);
+      expect(
+        overFortyFiveLine('1950-01-01', { trainingBackground: 'Under a year' }, today, true),
+      ).toBe(true);
     });
 
     it('counts a birth on 29 February to the 28th in a common year', () => {
-      expect(overFortyFiveLine('1980-02-29', 'New to it', '2025-02-28', true)).toBe(true);
-      expect(overFortyFiveLine('1980-02-29', 'New to it', '2025-02-27', true)).toBe(false);
+      expect(
+        overFortyFiveLine('1980-02-29', { trainingBackground: 'New to it' }, '2025-02-28', true),
+      ).toBe(true);
+      expect(
+        overFortyFiveLine('1980-02-29', { trainingBackground: 'New to it' }, '2025-02-27', true),
+      ).toBe(false);
     });
 
     it('shows for “New to it” and “Under a year” alone', () => {
-      expect(overFortyFiveLine('1970-05-01', 'New to it', today, true)).toBe(true);
-      expect(overFortyFiveLine('1970-05-01', 'Under a year', today, true)).toBe(true);
-      expect(overFortyFiveLine('1970-05-01', '1 to 3 years', today, true)).toBe(false);
-      expect(overFortyFiveLine('1970-05-01', 'More than 3 years', today, true)).toBe(false);
       expect(
-        overFortyFiveLine('1970-05-01', 'Ran on and off for years. New to it', today, true),
+        overFortyFiveLine('1970-05-01', { trainingBackground: 'New to it' }, today, true),
+      ).toBe(true);
+      expect(
+        overFortyFiveLine('1970-05-01', { trainingBackground: 'Under a year' }, today, true),
+      ).toBe(true);
+      expect(
+        overFortyFiveLine('1970-05-01', { trainingBackground: '1 to 3 years' }, today, true),
       ).toBe(false);
-      expect(overFortyFiveLine('1970-05-01', null, today, true)).toBe(false);
-      expect(overFortyFiveLine('1970-05-01', '', today, true)).toBe(false);
+      expect(
+        overFortyFiveLine('1970-05-01', { trainingBackground: 'More than 3 years' }, today, true),
+      ).toBe(false);
+      expect(
+        overFortyFiveLine(
+          '1970-05-01',
+          { trainingBackground: 'Ran on and off for years. New to it' },
+          today,
+          true,
+        ),
+      ).toBe(false);
+      expect(overFortyFiveLine('1970-05-01', { trainingBackground: null }, today, true)).toBe(
+        false,
+      );
+      expect(overFortyFiveLine('1970-05-01', { trainingBackground: '' }, today, true)).toBe(false);
+    });
+
+    it('reads the coded experience first: never or not for years and under a year in, the rest out (CX13c)', () => {
+      const coded = (experience: TraineeExperience) =>
+        overFortyFiveLine('1970-05-01', { experience }, today, true);
+      expect(coded('NeverOrNotForYears')).toBe(true);
+      expect(coded('UnderAYear')).toBe(true);
+      expect(coded('OneToThreeYears')).toBe(false);
+      expect(coded('MoreThanThreeYears')).toBe(false);
+      expect(newToHardTraining({ experience: 'UnderAYear' })).toBe(true);
+      expect(newToHardTraining({ experience: 'MoreThanThreeYears' })).toBe(false);
+    });
+
+    it('reads the coded answer before T4b’s words, and T4b’s words with none coded', () => {
+      expect(
+        overFortyFiveLine(
+          '1970-05-01',
+          { experience: 'MoreThanThreeYears', trainingBackground: 'New to it' },
+          today,
+          true,
+        ),
+      ).toBe(false);
+      expect(
+        overFortyFiveLine(
+          '1970-05-01',
+          { experience: 'NeverOrNotForYears', trainingBackground: 'More than 3 years' },
+          today,
+          true,
+        ),
+      ).toBe(true);
+      expect(
+        overFortyFiveLine(
+          '1970-05-01',
+          { experience: null, trainingBackground: 'Under a year' },
+          today,
+          true,
+        ),
+      ).toBe(true);
+      expect(overFortyFiveLine('1981-11-21', { experience: 'UnderAYear' }, today, true)).toBe(
+        false,
+      );
+      expect(overFortyFiveLine('1970-05-01', { experience: 'UnderAYear' }, today, false)).toBe(
+        false,
+      );
+      expect(overFortyFiveLine('1970-05-01', {}, today, true)).toBe(false);
     });
 
     it('needs a birth date and a program worked out from maxes', () => {
-      expect(overFortyFiveLine(null, 'New to it', today, true)).toBe(false);
-      expect(overFortyFiveLine('not a day', 'New to it', today, true)).toBe(false);
-      expect(overFortyFiveLine('1970-05-01', 'New to it', today, false)).toBe(false);
+      expect(overFortyFiveLine(null, { trainingBackground: 'New to it' }, today, true)).toBe(false);
+      expect(overFortyFiveLine('not a day', { trainingBackground: 'New to it' }, today, true)).toBe(
+        false,
+      );
+      expect(
+        overFortyFiveLine('1970-05-01', { trainingBackground: 'New to it' }, today, false),
+      ).toBe(false);
     });
 
     it('says plan-final’s words', () => {

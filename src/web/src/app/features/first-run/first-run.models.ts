@@ -173,6 +173,40 @@ export function startLine(startsOn: string, today: string, locale: string): stri
   return $localize`Starts ${day}:day:`;
 }
 
+/**
+ * The button beside the start line (item 5): "Start today instead" while the week starts later and the server says
+ * today may be asked for; once today was asked for, "Start on Thu 3 Dec instead", back to the day it offered first.
+ * Null with neither: the week starts today by the days chosen, or today is not on offer.
+ */
+export function startToggleWords(
+  week: { readonly startsOn: string; readonly startTodayApplies: boolean },
+  today: string,
+  laterDay: string | null,
+  locale: string,
+): string | null {
+  if (week.startsOn !== today) {
+    return week.startTodayApplies ? $localize`Start today instead` : null;
+  }
+  return laterDay !== null && laterDay !== today
+    ? $localize`Start on ${houseDay(laterDay, locale, today)}:day: instead`
+    : null;
+}
+
+/** The reveal's line while where they train is not asked (item 5): the starter is written for a gym. */
+export function revealHomeLead(): string {
+  return $localize`Written for a gym. No home program yet.`;
+}
+
+/** "Start with Full Body Starter, free": the free starter beside a pick that needs Pro (item 6). */
+export function startWithWords(starter: string): string {
+  return $localize`Start with ${starter}:program:, free`;
+}
+
+/** "Day A": the heading of a program's first day the reveal shows to read, with no day to fall on (item 6). */
+export function readDayHeading(letter: string): string {
+  return $localize`Day ${letter}:letter:`;
+}
+
 /** The weekday a house date falls on. */
 export function weekdayOf(date: string): DayOfWeek {
   const day = new Date(`${date}T12:00:00Z`).getUTCDay();

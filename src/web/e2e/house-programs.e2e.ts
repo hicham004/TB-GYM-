@@ -1,6 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
-import type { HousePlansView, HouseProgramsView, StarterView } from '../src/app/core/api/generated';
+import type {
+  FirstRunView,
+  HousePlansView,
+  HouseProgramsView,
+  StarterView,
+} from '../src/app/core/api/generated';
+import { firstRunView } from '../src/testing/first-run-fixtures';
 import {
   BASE_1_LISTING,
   BASE_2_LISTING,
@@ -141,6 +147,8 @@ interface Options {
   readonly profile?: Parameters<typeof finishedProfile>[0];
   /** This phone has not answered the health self-check (CX15); it keeps today's date unless told. */
   readonly asksHealthCheck?: boolean;
+  /** The first run's read (CX13a, read beside the programs for CX13c2); support's not-due read unless told. */
+  readonly firstRun?: Partial<FirstRunView>;
 }
 
 interface Scene {
@@ -155,6 +163,8 @@ interface Scene {
   readonly follows: unknown[];
   readonly stops: unknown[];
   starter: StarterView;
+  /** Each "I want one" sent (CX13c2). */
+  homeAsks: number;
 }
 
 async function session(page: Page, options: Options = {}): Promise<Scene> {
@@ -167,6 +177,7 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
     follows: [],
     stops: [],
     starter: options.starter ?? starterView(),
+    homeAsks: 0,
   };
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -232,6 +243,17 @@ async function session(page: Page, options: Options = {}): Promise<Scene> {
       ),
     'GET /api/house/coach': (route) =>
       options.coach ? json(route, 200, options.coach) : route.fulfill({ status: 204 }),
+    // The first run (CX13c2): its read beside the programs, and "I want one".
+    ...(options.firstRun
+      ? {
+          'GET /api/client-profile/me/first-run': (route: Route) =>
+            json(route, 200, firstRunView({ due: false, ended: true, ...options.firstRun })),
+        }
+      : {}),
+    'POST /api/client-profile/me/home-program': (route) => {
+      scene.homeAsks++;
+      return route.fulfill({ status: 204 });
+    },
     [`POST /api/training/me/house-programs/${BASE_1_LISTING}/start`]: (route) => {
       scene.starts.push(route.request().postDataJSON());
       const answer = options.start?.(scene) ?? { status: 200, body: startedView() };
@@ -1249,6 +1271,104 @@ test('at 360px with 200% text in dark, a followed starter’s card wraps and kee
     path: test.info().outputPath('cx11b1-starter-following-360-dark-200.png'),
     fullPage: true,
   });
+});
+
+/** The first run as the shelf reads it (CX13c2): Tuesday and Thursday kept, so a follow starts on Tuesday 17 Nov. */
+const DAYS_KEPT: Partial<FirstRunView> = {
+  today: HOUSE_TODAY,
+  startsOn: '2026-11-17',
+  answers: {
+    experience: 'UnderAYear',
+    place: null,
+    days: ['Tuesday', 'Thursday'],
+    daysPerWeek: 2,
+    daysPerWeekNotSure: false,
+    goal: 'BuildMuscle',
+  },
+};
+
+test('at 390px the starter’s card starts on the first day kept, and “I want one” says its thanks (CX13c2)', async ({
+  page,
+}) => {
+  const scene = await openPrograms(page, 390, 844, { firstRun: DAYS_KEPT });
+  forgetLoadCalls(scene);
+
+  const starter = card(page, STARTER_LISTING);
+  const follow = starter.getByRole('button', {
+    name: 'Start Full Body Starter on Tuesday',
+    exact: true,
+  });
+  // "Start on Tuesday" to the eye; the program's name is there for a screen reader.
+  await expect(follow).toHaveText('Start Full Body Starter on Tuesday');
+  const ask = page.locator('[data-start-here] [data-home-ask]');
+  await expect(ask).toHaveText('No home program yet. I want one');
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx13c2-shelf-start-on-390.png'),
+    fullPage: true,
+  });
+
+  // By keyboard: the ask, then the follow.
+  await ask.getByRole('button', { name: 'I want one' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(ask).toHaveText('No home program yet. Thanks. TB Gym has noted it.');
+  await expect(page.locator('[data-home-ask-thanks]')).toBeFocused();
+  expect(scene.homeAsks).toBe(1);
+
+  await follow.focus();
+  await page.keyboard.press('Enter');
+  await expect(starter.locator('[data-starter]')).toHaveAttribute('data-starter', 'following');
+  await expect(page).toHaveURL('/training/house-programs');
+  await expect(page.getByText('Full Body Starter starts on Tuesday.')).toBeVisible();
+  expect(scene.follows).toEqual([
+    expect.objectContaining({ listingId: STARTER_LISTING, startsOn: '2026-11-17' }),
+  ]);
+  expect(tokenBeforeEachWrite(scene.calls)).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath('cx13c2-shelf-followed-390.png'),
+    fullPage: true,
+  });
+});
+
+test('at 360px with 200% text in dark, “Start on Tuesday” and “I want one” wrap and keep their contrast (CX13c2)', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openPrograms(page, 360, 780, { firstRun: DAYS_KEPT });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+  await expect(
+    card(page, STARTER_LISTING).getByRole('button', {
+      name: 'Start Full Body Starter on Tuesday',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator('[data-home-ask]')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx13c2-shelf-360-dark-200.png'),
+    fullPage: true,
+  });
+});
+
+test('with a home program to start here, the shelf asks nothing, and no days kept keeps Start today (CX13c2)', async ({
+  page,
+}) => {
+  await openPrograms(page, 390, 844, {
+    programs: () => housePrograms({ programs: [starterProgram(), homeStarter(), houseProgram()] }),
+    firstRun: { askPlace: true },
+  });
+
+  await expect(page.locator('[data-start-here] [data-starts-here]')).toHaveCount(2);
+  await expect(page.locator('[data-home-ask]')).toHaveCount(0);
+  await expect(
+    card(page, STARTER_LISTING).getByRole('button', {
+      name: 'Start Full Body Starter today',
+      exact: true,
+    }),
+  ).toBeVisible();
 });
 
 test.describe('a Start the server refuses', () => {

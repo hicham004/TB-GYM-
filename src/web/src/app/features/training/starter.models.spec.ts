@@ -108,6 +108,7 @@ describe('the starter as its trainee follows it (CX11b1)', () => {
         kind: 'start',
         line: null,
         startName: 'Start Full Body Starter today',
+        startsLater: null,
         open: null,
         carryOn: null,
         stopLabel: 'Stop Full Body Starter',
@@ -132,6 +133,15 @@ describe('the starter as its trainee follows it (CX11b1)', () => {
         'You follow Home Starter.',
       );
       expect(starterFoot(HOME, toStarter(followingHomeStarter()), 'en-GB').kind).toBe('following');
+    });
+
+    it('names the day a later start falls on, from the first run’s day (CX13c)', () => {
+      const later = starterFoot(FULL_BODY, toStarter(starterView()), 'en-GB', '2026-12-03');
+      expect(later.startName).toBe('Start Full Body Starter on Thursday');
+      expect(later.startsLater).toEqual({ date: '2026-12-03', weekday: 'Thursday' });
+      expect(
+        starterFoot(FULL_BODY, toStarter(starterView()), 'en-GB', null).startsLater,
+      ).toBeNull();
     });
 
     it('reads the follow’s version as a number', () => {

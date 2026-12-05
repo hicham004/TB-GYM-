@@ -2800,9 +2800,15 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   first session's page); "{done} of {total} sessions done" with "Open {session}" or "Carry on", and the text button
   "Stop {program}" (asked in the kit's dialog, then a toast); "All {total} sessions done on {day}." with "Run it
   again, a little heavier"; or "You follow {program}." with no button. Its filled button is the hero's accent, and
-  "Free", the lines and Stop are `--tb-on-brand`. A program's Start (trainee fix plan CX15) asks "Start {program}?",
+  "Free", the lines and Stop are `--tb-on-brand`. Since CX13c2 the shelf reads the first run beside the programs (not
+  on Max): while days are kept that start the follow after today, "Start today" reads "Start on {weekday}" ("Start
+  on Thursday", named "Start {program} on Thursday"), which follows on that day, stays on the shelf with the card
+  followed and toasts "{program} starts on Thursday."; and under the Start here cards, while a gym's program stands
+  there and none at home, "No home program yet. **I want one**", which keeps the ask and then reads "Thanks. TB Gym
+  has noted it.". A program's Start (trainee fix plan CX15) asks "Start {program}?",
   with "You're over 45 and new to hard training. …" under it for a program worked out from maxes when the trainee's
-  birth date and first-run answer say so, then the health self-check (§5 M2) before anything is sent. `ui/icon.ts` keeps its glyphs for the
+  birth date and how long they trained say so (the coded answer first, CX13c2), then the health self-check (§5 M2)
+  before anything is sent. `ui/icon.ts` keeps its glyphs for the
   coach's sidebar and the pages that use them. A mark on the night ground is `--tb-accent`, which holds
   3.8:1 there for any colour a coach can pick: enough for a mark, never used for text.
 - **Unread.** A 10 px dot in `--tb-accent` with a 2 px night edge, on the Messages drawing or the coach's
@@ -3076,8 +3082,16 @@ an answer", the bar with the session letters chalked under their days, "Your *we
 tomorrow, Thu 3 Dec"), the green card ({Coach}'s card once filled; "**{name}** · by {Coach}"; the shelf's fact line;
 "Why this one: …"; "{Coach} wrote it for exactly that start."; the goal's line), Day A open with its moves (each
 opening its demo) and the other days folded, the lime **Open my week** (the page's one filled action) and the text
-"I'd rather log my own workouts". Refusals say the server's sentence under the button. CX13c2 adds "Start today
-instead", "I want one", the paid pick's card and price, and Your answers' "Answer the questions".
+"I'd rather log my own workouts". Refusals say the server's sentence under the button. Since CX13c2: beside a start
+line that is not today, the link-look "Start today instead" reads the week again from today and then offers "Start on
+{day} instead" (one button whose words change, so it keeps the focus); while the place is not asked, "Written for a
+gym. No home program yet. **I want one**" stands above the actions and thanks once tapped. A pick that needs Pro shows
+its own card first, with no start line and no Open my week: the bar keeps the days with no letters, the card ends with
+the shelf's price line (and "Get Pro" while asks are open), and "Day A" lists its moves' names and sets to read, with
+no demo; then on Free the lime "Start with {starter}, free" turns the reveal to the free starter, whose own Open my
+week follows it, and on Pro the lime "See it on Programs" ends the run with the answers and opens the shelf. Your
+answers (M8) gains, while the run may run again, the follow line and the outlined "Answer the questions", which opens
+`/start` at its first question, Back leaving to Me.
 
 **M2. Workout player (full rebuild of the logger)**
 - One exercise at a time, with a swipe or Next.
@@ -3546,7 +3560,11 @@ wrote it for exactly that start."; the goal's lines ("For losing fat, food matte
 muscle twice a week, a little heavier each time.", "Then the same moves, a little heavier each week."); "Day A ·
 Thursday"; "Open my week"; "I'd rather log my own workouts"; "TB Gym has no program to start here right now.";
 "Your week couldn't be saved. Try again." ("This couldn't be saved. Try again." for "Just log my workouts"); "This
-couldn't load. Try again.", "Try again", "Go to Today", "Open Today"; "This day couldn't load."
+couldn't load. Try again.", "Try again", "Go to Today", "Open Today"; "This day couldn't load." Since CX13c2: "Start
+today instead", "Start on {day} instead"; "Written for a gym. No home program yet." and on the shelf "No home program
+yet.", each with "I want one", then "Thanks. TB Gym has noted it." ("This couldn't be saved. Try again." when not
+sent); "Day A" over a paid pick's moves; "Start with {starter}, free"; "See it on Programs"; "Get Pro"; Your answers'
+"Answer the questions"; the shelf's "Start on {weekday}" and its toast "{program} starts on {weekday}.".
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

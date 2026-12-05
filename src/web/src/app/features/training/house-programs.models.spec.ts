@@ -25,6 +25,7 @@ import {
   underPass,
 } from '../../../testing/house-program-fixtures';
 import { toHouseOffer, toHousePlans } from '../account/house-plans.models';
+import type { ShelfFirstRun } from './house-programs.models';
 import {
   allMaxesTyped,
   blockBefore,
@@ -33,6 +34,7 @@ import {
   equipmentLine,
   equipmentWord,
   factsLine,
+  homeAskShown,
   laterBlock,
   levelWords,
   liftList,
@@ -50,7 +52,9 @@ import {
   runningStranded,
   sessionLine,
   setsText,
+  shelfHomeLead,
   startHerePrograms,
+  starterStartDay,
   startQuestion,
   startRefusal,
   suitsShown,
@@ -815,5 +819,43 @@ describe('typing a max', () => {
       message: 'The app couldn’t connect. Check your connection and try again.',
       stale: false,
     });
+  });
+});
+
+describe('the shelf and the first run (the trainee fix plan’s CX13c2)', () => {
+  const run = (overrides: Partial<ShelfFirstRun> = {}): ShelfFirstRun => ({
+    today: '2026-12-02',
+    startsOn: '2026-12-03',
+    askPlace: false,
+    answers: { days: ['Thursday', 'Saturday'] },
+    ...overrides,
+  });
+
+  it('starts a start-here card on the first run’s day while days are kept and it falls after today', () => {
+    expect(starterStartDay(run())).toBe('2026-12-03');
+    expect(starterStartDay(run({ startsOn: '2026-12-08' }))).toBe('2026-12-08');
+  });
+
+  it('keeps “Start today” with no days kept, today chosen, or the first run not read', () => {
+    expect(starterStartDay(run({ answers: { days: [] }, startsOn: null }))).toBeNull();
+    expect(starterStartDay(run({ answers: { days: [] } }))).toBeNull();
+    expect(starterStartDay(run({ startsOn: '2026-12-02' }))).toBeNull();
+    expect(starterStartDay(run({ startsOn: null }))).toBeNull();
+    expect(starterStartDay(null)).toBeNull();
+  });
+
+  it('asks for a home program while a gym’s starts here and none at home', () => {
+    const gym = toHouseProgram(starterProgram());
+    const home = toHouseProgram(homeStarter());
+    expect(gym.place).toBe('Gym');
+    expect(home.place).toBe('Home');
+    expect(homeAskShown([gym], run())).toBe(true);
+    expect(homeAskShown([gym], run({ askPlace: true }))).toBe(false);
+    expect(homeAskShown([gym, home], run())).toBe(false);
+    expect(homeAskShown([home], run())).toBe(false);
+    // No start-here card (none offered, or Max), or the first run not read: no ask.
+    expect(homeAskShown([], run())).toBe(false);
+    expect(homeAskShown([gym], null)).toBe(false);
+    expect(shelfHomeLead()).toBe('No home program yet.');
   });
 });

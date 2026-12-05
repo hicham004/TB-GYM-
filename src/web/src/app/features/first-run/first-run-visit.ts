@@ -4,6 +4,12 @@ import { Injectable } from '@angular/core';
 export const HANDED_OVER = 'firstRunHandedOver';
 
 /**
+ * The navigation state Your answers' "Answer the questions" opens the first run with (CX13c item 9): it starts on its
+ * first question, with no first screen behind it.
+ */
+export const ANSWER_AGAIN = 'firstRunAgain';
+
+/**
  * Whether Today still hands a trainee to the first run in this visit (the trainee fix plan's CX13c, item 2): once a
  * hand-off found the first run no longer due, or the person chose "Go to Today", Today stays Today until the app is
  * opened again. Kept in memory only, for the account it was said for, so a sign-out or another account starts afresh.

@@ -194,6 +194,8 @@ async function openMyProfile(
       },
       // A trainee off Max's first run and answers (CX13a); the page reads the first run for them alone.
       'GET /api/client-profile/me/first-run': (route) => json(route, 200, firstRunRead(profile)),
+      // Your answers' "Answer the questions" line names TB Gym's coach once a card is filled (CX13c2): none here.
+      'GET /api/house/coach': (route) => route.fulfill({ status: 204 }),
       'PUT /api/client-profile/me/answers': (route) => {
         const body = route.request().postDataJSON() as Record<string, unknown>;
         writes.answers.push(body);
@@ -663,6 +665,14 @@ for (const view of TRAINEE_VIEWS) {
     await expect(yourAnswer(page, 'days').locator('.use')).toHaveText('Used for your week');
     await expect(yourAnswer(page, 'goal').locator('.value')).toHaveText('To lose fat');
     await expect(yourAnswer(page, 'unit').locator('.value')).toHaveText('Not chosen yet');
+    // The first run may run again (CX13c2): its line, and the outlined way to its first question.
+    await expect(page.locator('[data-again-line]')).toHaveText(
+      'Three questions, then TB Gym’s program for you. Free.',
+    );
+    await expect(page.getByRole('link', { name: 'Answer the questions' })).toHaveAttribute(
+      'href',
+      '/start?step=experience',
+    );
     // About you under the answers, with no height while none is kept.
     await expect(page.locator('.panel-head h2')).toHaveText(['About you']);
     await expect(page.locator('.groups')).not.toContainText('Height');

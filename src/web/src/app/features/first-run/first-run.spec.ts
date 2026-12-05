@@ -12,6 +12,7 @@ import { ApiClient } from '../../core/api/api-client';
 import type {
   FirstRunPreviewRequest,
   FirstRunView,
+  HousePlansView,
   HouseProgramsView,
 } from '../../core/api/generated';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -30,28 +31,36 @@ import {
 } from '../../../testing/first-run-fixtures';
 import {
   homeStarter,
+  houseProgram,
+  housePlansView,
   houseSessionView,
   housePrograms,
   HOME_STARTER_LISTING,
+  proPass,
   starterProgram,
   starterSessionId,
   STARTER_LISTING,
 } from '../../../testing/house-program-fixtures';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
+import { HousePlansApi } from '../account/house-plans-api';
+import { toHousePlans } from '../account/house-plans.models';
 import { AnswersApi } from '../answers/answers-api';
 import { toFirstRun, toFirstRunPreview } from '../answers/answers.models';
 import { HouseProgramsApi } from '../training/house-programs-api';
 import { factsLine, toHousePrograms, toHouseProgram } from '../training/house-programs.models';
 import { StarterApi } from '../training/starter-api';
 import { FirstRunPage } from './first-run';
-import { HANDED_OVER, FirstRunVisit } from './first-run-visit';
+import { ANSWER_AGAIN, HANDED_OVER, FirstRunVisit } from './first-run-visit';
 
 @Component({ template: '<p data-today>Today</p>' })
 class TodayStub {}
 
 @Component({ template: '<p data-before>Before</p>' })
 class BeforeStub {}
+
+@Component({ template: '<p data-shelf>Programs</p>' })
+class ShelfStub {}
 
 const textOf = (element: Element | null | undefined) =>
   (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -64,10 +73,14 @@ interface Options {
   firstRun?: Mock;
   preview?: Mock;
   end?: Mock;
+  askForHomeProgram?: Mock;
   programs?: HouseProgramsView | 'fails';
+  plans?: HousePlansView | 'fails';
   coach?: HouseCoach | null;
   /** Opened by Today's hand-off (a replaced entry with the state saying so), not from another page. */
   handedOver?: boolean;
+  /** Opened by Your answers' "Answer the questions" (item 9), at its first question with the state saying so. */
+  again?: boolean;
   url?: string;
 }
 
@@ -87,6 +100,7 @@ async function render(options: Options = {}) {
   const end =
     options.end ??
     vi.fn(() => Promise.resolve(finishedProfile({ selfDirected: true, firstRunDue: false })));
+  const askForHomeProgram = options.askForHomeProgram ?? vi.fn(() => Promise.resolve());
   const accept = vi.fn();
   const session = vi.fn((sessionId: string) => of(houseSessionView({ sessionId })));
   const motion = fakeMotion();
@@ -98,10 +112,21 @@ async function render(options: Options = {}) {
           { path: '', component: TodayStub },
           { path: 'before', component: BeforeStub },
           { path: 'start', component: FirstRunPage },
+          { path: 'training/house-programs', component: ShelfStub },
         ],
         withRouterConfig({ canceledNavigationResolution: 'computed' }),
       ),
-      { provide: AnswersApi, useValue: { firstRun, preview, end } },
+      { provide: AnswersApi, useValue: { firstRun, preview, end, askForHomeProgram } },
+      {
+        provide: HousePlansApi,
+        useValue: {
+          plans: vi.fn(() =>
+            options.plans === 'fails'
+              ? throwError(() => refusal(500))
+              : of(toHousePlans(options.plans ?? housePlansView())),
+          ),
+        },
+      },
       {
         provide: HouseProgramsApi,
         useValue: {
@@ -139,13 +164,30 @@ async function render(options: Options = {}) {
   router.setUpLocationChangeListener();
   if (options.handedOver) {
     await router.navigate(['/start'], { replaceUrl: true, state: { [HANDED_OVER]: true } });
+  } else if (options.again) {
+    await router.navigate(['/start'], {
+      queryParams: { step: 'experience' },
+      state: { [ANSWER_AGAIN]: true },
+    });
   } else {
     await harness.navigateByUrl(options.url ?? '/start');
   }
   await turns(harness.fixture);
   const location = TestBed.inject(Location);
   const host = () => harness.routeNativeElement as HTMLElement;
-  return { harness, host, router, location, firstRun, preview, end, accept, session, motion };
+  return {
+    harness,
+    host,
+    router,
+    location,
+    firstRun,
+    preview,
+    end,
+    askForHomeProgram,
+    accept,
+    session,
+    motion,
+  };
 }
 
 type Rendered = Awaited<ReturnType<typeof render>>;
@@ -452,27 +494,258 @@ describe('FirstRunPage (CX13c)', () => {
       expect(page.router.url).toBe('/');
     });
 
-    it('a pick that needs Pro shows the free starter beside it, read again by its listing', async () => {
+    it('a pick that needs Pro on Free shows its card to read, its price, then the free starter beside it', async () => {
       const preview = vi.fn((request: FirstRunPreviewRequest) =>
         Promise.resolve(toFirstRunPreview(paidPreviewView(request))),
       );
       const page = await render({ preview });
       await toReveal(page, { experience: 'MoreThanThreeYears' });
-      const card = page.host().querySelector('[data-week-card]')!;
+      const card = () => page.host().querySelector('[data-week-card]')!;
 
+      // The paid program first: no start line, no Open my week, its price and Day A to read, no demo.
+      expect(preview).toHaveBeenCalledTimes(1);
+      expect(textOf(card().querySelector('#first-run-program strong'))).toBe(paidChoice().name);
+      expect(textOf(card().querySelector('[data-why]'))).toBe(
+        'Why this one: you’ve trained for more than three years, and it’s 2 days a week, as you chose.',
+      );
+      expect(textOf(card().querySelector('[data-price-line]'))).toBe(
+        'With Pro · USD 47.50 for 4 weeks',
+      );
+      expect(card().querySelector('[data-get-pro]')?.getAttribute('aria-label')).toBe(
+        'Get Pro, to start Strength Base 1',
+      );
+      expect(page.host().querySelector('[data-start-line]')).toBeNull();
+      expect(page.host().querySelector('[data-start-toggle]')).toBeNull();
+      expect(page.host().querySelector('[data-open-week]')).toBeNull();
+      expect(page.host().querySelector('[data-day-open]')).toBeNull();
+      const day = page.host().querySelector('[data-read-day]')!;
+      expect(textOf(day.querySelector('h2'))).toBe('Day A');
+      expect(Array.from(day.querySelectorAll('li')).map(textOf)).toEqual([
+        'Back squat · 3 × 5',
+        'Barbell row · 2 × 8–12',
+      ]);
+      expect(day.querySelector('button')).toBeNull();
+      expect(page.session).not.toHaveBeenCalled();
+      // The bar keeps the days chosen, with no letters for a week the first run cannot start.
+      expect(
+        Array.from(page.host().querySelectorAll('app-week-bar .session')).map(textOf).join(''),
+      ).toBe('');
+
+      // "Start with Full Body Starter, free" turns the reveal to the starter, read by its listing.
+      const startWith = page.host().querySelector<HTMLButtonElement>('[data-start-with-starter]')!;
+      expect(textOf(startWith)).toBe('Start with Full Body Starter, free');
+      expect(startWith.classList).toContain('tb-button--accent');
+      await tap(page, '[data-start-with-starter]');
       expect(preview).toHaveBeenCalledTimes(2);
       expect(preview.mock.calls[1][0]).toEqual(
         expect.objectContaining({ listingId: STARTER_LISTING }),
       );
-      expect(textOf(card.querySelector('#first-run-program strong'))).toBe('Full Body Starter');
-      expect(textOf(card.querySelector('[data-why]'))).toBe(
+      expect(textOf(card().querySelector('#first-run-program strong'))).toBe('Full Body Starter');
+      expect(card().querySelector('[data-price-line]')).toBeNull();
+      expect(textOf(card().querySelector('[data-why]'))).toBe(
         `Why this one: it’s free, while ${paidChoice().name} comes with Pro, and it’s 3 days a week, more than you chose.`,
       );
+      expect(textOf(page.host().querySelector('[data-start-line]'))).toBe(
+        'Starts tomorrow, Thu 3 Dec',
+      );
+      expect(document.activeElement).toBe(page.host().querySelector('h1'));
 
       await tap(page, '[data-open-week]');
       expect(page.end).toHaveBeenCalledWith(
         expect.objectContaining({ starterListingId: STARTER_LISTING, startsOn: '2026-12-03' }),
       );
+    });
+
+    it('a pick that needs Pro says “paying opens soon” while asks are closed, and no Get Pro', async () => {
+      const preview = vi.fn((request: FirstRunPreviewRequest) =>
+        Promise.resolve(toFirstRunPreview(paidPreviewView(request))),
+      );
+      const page = await render({ preview, plans: housePlansView({ asksOpen: false }) });
+      await toReveal(page, { experience: 'OneToThreeYears' });
+
+      expect(textOf(page.host().querySelector('[data-price-line]'))).toBe(
+        'With Pro · USD 47.50 for 4 weeks · paying opens soon',
+      );
+      expect(page.host().querySelector('[data-get-pro]')).toBeNull();
+    });
+
+    it('a pick that needs Pro on Pro: “See it on Programs” ends with the answers and opens the shelf', async () => {
+      const preview = vi.fn((request: FirstRunPreviewRequest) =>
+        Promise.resolve(toFirstRunPreview(paidPreviewView(request))),
+      );
+      const page = await render({
+        preview,
+        programs: housePrograms({ pass: proPass(), programs: [starterProgram(), houseProgram()] }),
+      });
+      await toReveal(page, { experience: 'MoreThanThreeYears' });
+
+      expect(page.host().querySelector('[data-price-line]')).toBeNull();
+      expect(page.host().querySelector('[data-start-with-starter]')).toBeNull();
+      expect(page.host().querySelector('[data-open-week]')).toBeNull();
+      await tap(page, '[data-see-programs]');
+
+      expect(page.end).toHaveBeenCalledTimes(1);
+      expect(page.end).toHaveBeenCalledWith(
+        expect.objectContaining({
+          answers: expect.objectContaining({ experience: 'MoreThanThreeYears' }),
+          starterListingId: null,
+          startsOn: null,
+        }),
+      );
+      expect(page.router.url).toBe('/training/house-programs');
+      // Back from the shelf leaves the first run, never to a question.
+      page.location.back();
+      await turns(page.harness.fixture);
+      expect(page.router.url).toBe('/before');
+    });
+
+    it('“Start today instead” reads the week from today, then offers the first day back', async () => {
+      const page = await render();
+      await toReveal(page);
+      const toggle = () => page.host().querySelector<HTMLButtonElement>('[data-start-toggle]');
+
+      expect(textOf(toggle())).toBe('Start today instead');
+      expect(page.host().querySelector('[data-start-line]')?.getAttribute('aria-live')).toBe(
+        'polite',
+      );
+      const pressed = toggle()!;
+      pressed.focus();
+      await tap(page, '[data-start-toggle]');
+
+      expect(page.preview).toHaveBeenCalledTimes(2);
+      expect(page.preview.mock.calls[1][0]).toEqual(
+        expect.objectContaining({ startsOn: '2026-12-02' }),
+      );
+      expect(textOf(page.host().querySelector('[data-start-line]'))).toBe(
+        'Starts today, Wed 2 Dec',
+      );
+      expect(textOf(toggle())).toBe('Start on Thu 3 Dec instead');
+      // The same button, so the focus stays on it while the week is read again.
+      expect(toggle()).toBe(pressed);
+      expect(document.activeElement).toBe(pressed);
+      expect(textOf(page.host().querySelector('[data-day-open] h2'))).toBe('Day A · Wednesday');
+
+      await tap(page, '[data-open-week]');
+      expect(page.end).toHaveBeenCalledWith(expect.objectContaining({ startsOn: '2026-12-02' }));
+    });
+
+    it('“Start on {day} instead” reads the week again without today', async () => {
+      const page = await render();
+      await toReveal(page);
+      await tap(page, '[data-start-toggle]');
+      await tap(page, '[data-start-toggle]');
+
+      expect(page.preview).toHaveBeenCalledTimes(3);
+      expect(page.preview.mock.calls[2][0]).not.toHaveProperty('startsOn');
+      expect(textOf(page.host().querySelector('[data-start-line]'))).toBe(
+        'Starts tomorrow, Thu 3 Dec',
+      );
+      expect(textOf(page.host().querySelector('[data-start-toggle]'))).toBe('Start today instead');
+    });
+
+    it('offers no other start day while the week starts today, or today is not on offer', async () => {
+      const today = await render({
+        preview: vi.fn((request: FirstRunPreviewRequest) =>
+          Promise.resolve(toFirstRunPreview(previewView({ ...request, startsOn: '2026-12-02' }))),
+        ),
+      });
+      await toReveal(today, { days: ['Wednesday', 'Saturday'] });
+      expect(textOf(today.host().querySelector('[data-start-line]'))).toBe(
+        'Starts today, Wed 2 Dec',
+      );
+      expect(today.host().querySelector('[data-start-toggle]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const closed = await render({
+        preview: vi.fn((request: FirstRunPreviewRequest) => {
+          const view = previewView(request);
+          return Promise.resolve(
+            toFirstRunPreview({ ...view, week: { ...view.week!, startTodayApplies: false } }),
+          );
+        }),
+      });
+      await toReveal(closed);
+      expect(closed.host().querySelector('[data-start-toggle]')).toBeNull();
+    });
+
+    it('a changed answer forgets “Start today instead”', async () => {
+      const page = await render();
+      await toReveal(page);
+      await tap(page, '[data-start-toggle]');
+      await tap(page, '[data-change-answer]');
+      await answer(page, 'NeverOrNotForYears');
+      await tap(page, '[data-next]');
+      await answer(page, 'BuildMuscle');
+
+      expect(page.preview.mock.lastCall![0]).not.toHaveProperty('startsOn');
+      expect(textOf(page.host().querySelector('[data-start-line]'))).toBe(
+        'Starts tomorrow, Thu 3 Dec',
+      );
+    });
+
+    it('“I want one” keeps the home ask while the place is not asked, then thanks them', async () => {
+      const page = await render();
+      await toReveal(page);
+      const ask = page.host().querySelector('[data-home-ask]')!;
+
+      expect(textOf(ask)).toBe('Written for a gym. No home program yet. I want one');
+      const button = ask.querySelector<HTMLButtonElement>('[data-home-ask-button]')!;
+      button.click();
+      button.click();
+      await turns(page.harness.fixture);
+
+      expect(page.askForHomeProgram).toHaveBeenCalledTimes(1);
+      expect(textOf(page.host().querySelector('[data-home-ask]'))).toBe(
+        'Written for a gym. No home program yet. Thanks. TB Gym has noted it.',
+      );
+      expect(document.activeElement).toBe(page.host().querySelector('[data-home-ask-thanks]'));
+      expect(page.end).not.toHaveBeenCalled();
+    });
+
+    it('reads the version again after the home ask, so “Open my week” is not refused as stale', async () => {
+      const firstRun = vi
+        .fn()
+        .mockResolvedValueOnce(toFirstRun(firstRunView()))
+        .mockResolvedValueOnce(toFirstRun(firstRunView({ version: 5 })));
+      const page = await render({ firstRun });
+      await toReveal(page);
+
+      await tap(page, '[data-home-ask-button]');
+      await tap(page, '[data-open-week]');
+
+      expect(firstRun).toHaveBeenCalledTimes(2);
+      expect(page.end).toHaveBeenCalledTimes(1);
+      expect(page.end.mock.calls[0][0].version).toBe(5);
+    });
+
+    it('says when the home ask could not be sent, with the button still there', async () => {
+      const page = await render({ askForHomeProgram: vi.fn(() => Promise.reject(refusal(0))) });
+      await toReveal(page);
+
+      await tap(page, '[data-home-ask-button]');
+
+      expect(textOf(page.host().querySelector('[data-home-ask-problem]'))).toBe(
+        'This couldn’t be saved. Try again.',
+      );
+      expect(page.host().querySelector('[data-home-ask-button]')).not.toBeNull();
+    });
+
+    it('offers no home ask while where they train is asked', async () => {
+      const home = starterChoice({ listingId: HOME_STARTER_LISTING, name: 'Home Starter' });
+      const page = await render({
+        run: {
+          askPlace: true,
+          matches: [
+            { experience: 'UnderAYear', place: 'Gym', program: starterChoice() },
+            { experience: 'UnderAYear', place: 'HomeWithNothing', program: home },
+          ],
+        },
+        programs: housePrograms({ programs: [starterProgram(), homeStarter()] }),
+      });
+      await toReveal(page, { place: 'Gym' });
+
+      expect(page.host().querySelector('[data-week-card]')).not.toBeNull();
+      expect(page.host().querySelector('[data-home-ask]')).toBeNull();
     });
 
     it('says when no program starts here, and their own workouts still end the run', async () => {
@@ -608,6 +881,47 @@ describe('FirstRunPage (CX13c)', () => {
       expect(
         page.host().querySelector('[data-choice="UnderAYear"]')?.getAttribute('aria-pressed'),
       ).toBe('true');
+    });
+
+    it('opened from Your answers, starts on the first question with their answers, and Back leaves', async () => {
+      const page = await render({
+        again: true,
+        run: {
+          due: false,
+          ended: true,
+          answers: {
+            experience: 'UnderAYear',
+            place: null,
+            days: ['Thursday', 'Saturday'],
+            daysPerWeek: 2,
+            daysPerWeekNotSure: false,
+            goal: 'LoseFat',
+          },
+        },
+      });
+
+      expect(step(page)).toBe('experience');
+      expect(page.location.path()).toBe('/start?step=experience');
+      expect(
+        page.host().querySelector('[data-choice="UnderAYear"]')?.getAttribute('aria-pressed'),
+      ).toBe('true');
+      await tap(page, '[data-back]');
+      expect(page.router.url).toBe('/before');
+    });
+
+    it('opened from Your answers, ends on Today with Back from it leaving to where they came from', async () => {
+      const page = await render({ again: true });
+      await answer(page, 'UnderAYear');
+      for (const name of ['Thursday', 'Saturday']) await day(page, name);
+      await tap(page, '[data-next]');
+      await answer(page, 'BuildMuscle');
+      expect(step(page)).toBe('reveal');
+
+      await tap(page, '[data-own-workouts]');
+      expect(page.router.url).toBe('/');
+      page.location.back();
+      await turns(page.harness.fixture);
+      expect(page.router.url).toBe('/before');
     });
 
     it('a later step opened with nothing answered in this visit starts at the first screen', async () => {

@@ -1,11 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
 import type { BodyweightUnit, ClientSelfProfile, TraineeAnswers } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
+import type { HouseCoach } from '../../core/house/house-coach';
+import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { formSummary, press, settle } from '../../../testing/dom';
 import { finishedProfile } from '../../../testing/intake-fixtures';
@@ -115,6 +118,8 @@ interface Options {
   getSelfProfile?: ReturnType<typeof vi.fn>;
   preview?: ReturnType<typeof vi.fn>;
   weekStartsOn?: string;
+  /** TB Gym's coach card (CX19c): none named unless told. */
+  coach?: HouseCoach | null;
 }
 
 async function render(profile: ClientSelfProfile = trainee(), options: Options = {}) {
@@ -132,9 +137,19 @@ async function render(profile: ClientSelfProfile = trainee(), options: Options =
     vi.fn((request: ChangeRequest) =>
       Promise.resolve(trainee(fromRequest(request), request.version + 1)),
     );
+  const coachCard = signal<HouseCoach | null>(null);
+  const coaches = {
+    card: coachCard.asReadonly(),
+    read: vi.fn(() => {
+      coachCard.set(options.coach ?? null);
+      return Promise.resolve(options.coach ?? null);
+    }),
+  };
   await TestBed.configureTestingModule({
     imports: [YourAnswers],
     providers: [
+      provideRouter([]),
+      { provide: HouseCoachStore, useValue: coaches },
       {
         provide: AnswersApi,
         useValue: {
@@ -159,11 +174,14 @@ async function render(profile: ClientSelfProfile = trainee(), options: Options =
     fixture.componentRef.setInput('profile', next);
   });
   fixture.componentRef.setInput('profile', profile);
-  fixture.componentRef.setInput('firstRun', options.firstRun ?? firstRun());
+  fixture.componentRef.setInput(
+    'firstRun',
+    options.firstRun === undefined ? firstRun() : options.firstRun,
+  );
   fixture.componentRef.setInput('weekStartsOn', options.weekStartsOn ?? 'Monday');
   await settle(fixture);
   const host = fixture.nativeElement as HTMLElement;
-  return { fixture, host, change, changes, updateWeightUnit };
+  return { fixture, host, change, changes, updateWeightUnit, coaches };
 }
 
 const rowText = (host: HTMLElement, key: string) =>
@@ -535,5 +553,50 @@ describe('YourAnswers', () => {
     press(sheet, 'Save');
     await settle(countOnly.fixture);
     expect(read).not.toHaveBeenCalled();
+  });
+
+  describe('the first run again (CX13c item 9)', () => {
+    it('offers “Answer the questions” while the first run may run, to its first question', async () => {
+      const { host, fixture, coaches } = await render();
+
+      const again = host.querySelector('[data-answer-again]')!;
+      expect(textOf(again.querySelector('[data-again-line]'))).toBe(
+        'Three questions, then TB Gym’s program for you. Free.',
+      );
+      const link = again.querySelector<HTMLAnchorElement>('[data-answer-the-questions]')!;
+      expect(textOf(link)).toBe('Answer the questions');
+      expect(link.classList).toContain('tb-button--outlined');
+      expect(link.getAttribute('href')).toBe('/start?step=experience');
+      expect(coaches.read).toHaveBeenCalled();
+
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      link.click();
+      await settle(fixture);
+      expect(String(navigate.mock.calls[0][0])).toBe('/start?step=experience');
+      expect(navigate.mock.calls[0][1]).toEqual(
+        expect.objectContaining({ state: { firstRunAgain: true } }),
+      );
+    });
+
+    it('says four questions while where they train is asked, and names the coach once the card is filled', async () => {
+      const { host } = await render(trainee(), {
+        firstRun: firstRun({ askPlace: true }),
+        coach: { firstName: 'Rami', lineOne: 'Twelve years coaching.', lineTwo: null },
+      });
+
+      expect(textOf(host.querySelector('[data-again-line]'))).toBe(
+        'Four questions, then Rami’s program for you. Free.',
+      );
+    });
+
+    it('offers nothing while the first run may not run, or is not read', async () => {
+      const closed = await render(trainee(), { firstRun: firstRun({ mayRun: false }) });
+      expect(closed.host.querySelector('[data-answer-again]')).toBeNull();
+      expect(closed.coaches.read).not.toHaveBeenCalled();
+      TestBed.resetTestingModule();
+
+      const unread = await render(trainee(), { firstRun: null });
+      expect(unread.host.querySelector('[data-answer-again]')).toBeNull();
+    });
   });
 });
