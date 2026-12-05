@@ -30,7 +30,7 @@ const TRAIN_CLOSED = {
   formStamp: null,
   callerSignUp: null,
 };
-const TRAIN_HEADLINE = 'Train with TB Gym. Free.';
+const TRAIN_HEADLINE = 'Your first week, in a minute.';
 
 const SIGNED_IN_COOKIES = [
   'tb-gym.auth=session',
@@ -191,11 +191,13 @@ test('/train is served as finished HTML to a visitor: its own title and preview 
   expect(response.headers()['x-robots-tag']).toBeUndefined();
   const html = await response.text();
   // Its own head, written by the build alone (trainee fix plan CX06a): one tag of each, none of the coaches'.
-  expect(html.match(/<title>[^<]*<\/title>/g)).toEqual(['<title>Train with TB Gym, free</title>']);
-  const description = 'Log your workouts and follow TB Gym’s programs.';
+  const title = 'Your first week of training, free · TB Gym';
+  expect(html.match(/<title>[^<]*<\/title>/g)).toEqual([`<title>${title}</title>`]);
+  const description =
+    'A few questions, and TB Gym’s coach puts a week of training on your days. Free.';
   for (const [attribute, name, content] of [
     ['name', 'description', description],
-    ['property', 'og:title', 'Train with TB Gym, free'],
+    ['property', 'og:title', title],
     ['property', 'og:description', description],
     ['property', 'og:image', '/images/og-train.jpg'],
     ['property', 'og:image:width', '1200'],
@@ -208,10 +210,28 @@ test('/train is served as finished HTML to a visitor: its own title and preview 
   }
   expect(html.match(/<meta[^>]*\sproperty="og:image:alt"[^>]*content="[^"]+"/g)).toHaveLength(1);
   expect(html).not.toMatch(/coach both sides/i);
-  // The open page a visitor meets first, with no word of a read the build never made.
-  expect(html).toMatch(/<h1[^>]*>\s*Train with TB Gym\. <em[^>]*>Free\.<\/em>/);
-  expect(html).toMatch(/<svg(?=[^>]*\sclass="train-bar")(?=[^>]*\saria-hidden="true")[^>]*>/);
-  expect(html).toMatch(/<a[^>]*href="\/train\/sign-up"[^>]*>\s*Create my free account/);
+  // The open page a visitor meets first, with no word of a read the build never made: phase B's first
+  // screen (CX13d), the week bar drawn with its seven letters, and both ways to the form as plain links.
+  expect(html).toMatch(/<h1[^>]*>\s*Your first week, <em[^>]*>in a minute\.<\/em>/);
+  expect(html).toMatch(
+    /<app-week-bar(?=[^>]*\sclass="train-bar")(?=[^>]*\saria-hidden="true")[^>]*>\s*<svg[^>]*\sclass="drawing"/,
+  );
+  expect(
+    [...html.matchAll(/<span[^>]*\sdata-day="(\w+)"[^>]*>\s*(\w)\s*<\/span>/g)].map(
+      (match) => `${match[1]} ${match[2]}`,
+    ),
+  ).toEqual([
+    'Monday M',
+    'Tuesday T',
+    'Wednesday W',
+    'Thursday T',
+    'Friday F',
+    'Saturday S',
+    'Sunday S',
+  ]);
+  expect(html).toMatch(/<a[^>]*href="\/train\/sign-up"[^>]*>\s*Start free/);
+  expect(html).toMatch(/<a[^>]*href="\/train\/sign-up"[^>]*>\s*Start without a plan/);
+  expect(pageText(html)).toMatch(/Only want a logbook\?/);
   expect(html).toMatch(/<a[^>]*href="\/auth\/sign-in\?returnUrl=%2Ftrain"[^>]*>\s*Sign in/);
   expect(pageText(html)).toMatch(/No card\. No app store\. It opens in your browser\./);
   expect(pageText(html)).not.toMatch(/Beirut|places are taken|opens soon|Checking sign-up/);
@@ -561,7 +581,7 @@ test('/train is taken over in place, then settles on the read: open, full and cl
   await expect(page.locator('[data-clock]')).toHaveText('Training days follow Beirut time.');
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('h1[data-arrived-with-the-page]')).toHaveText(TRAIN_HEADLINE);
-  await expect(page.getByRole('link', { name: 'Create my free account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Start free' })).toBeVisible();
   expect(await launchScreen()).toEqual({ launchScreen: false });
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 
@@ -571,7 +591,7 @@ test('/train is taken over in place, then settles on the read: open, full and cl
     'This week’s places are taken. We open more on Saturday.',
   );
   await expect(page.locator('h1[data-arrived-with-the-page]')).toHaveText(TRAIN_HEADLINE);
-  await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Start free' })).toHaveCount(0);
   expect(await launchScreen()).toEqual({ launchScreen: false });
 
   status = TRAIN_CLOSED;
@@ -585,9 +605,52 @@ test('/train is taken over in place, then settles on the read: open, full and cl
   // The pill is a plain link: the form opens and reads the status itself.
   status = TRAIN_OPEN;
   await page.reload();
-  await page.getByRole('link', { name: 'Create my free account' }).click();
+  await page.getByRole('link', { name: 'Start free' }).click();
   await expect(page).toHaveURL('/train/sign-up');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
+});
+
+// Trainee fix plan CX13d: phase B's first screen, as the build drew it, stays put when the app arrives.
+test('/train’s first screen keeps its place when the app takes it over: the week bar, the words and both ways in', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockSignedOut(page, {
+    'GET /api/auth/register/trainee': (route) => json(route, 200, TRAIN_OPEN),
+  });
+  // The app's entry waits until the page the build rendered has been measured.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/main.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/train', { waitUntil: 'commit' });
+
+  const parts = [
+    page.locator('app-week-bar.train-bar'),
+    page.getByRole('heading', { level: 1, name: TRAIN_HEADLINE }),
+    page.locator('.auth-lead'),
+    page.getByRole('link', { name: 'Start free' }),
+    page.getByRole('link', { name: 'Start without a plan' }),
+    page.getByText('No card. No app store. It opens in your browser.'),
+  ];
+  await expect(parts[1]).toBeVisible();
+  await waitForFonts(page);
+  const boxes = async () => Promise.all(parts.map(async (part) => (await part.boundingBox())!));
+  const before = await boxes();
+  await expect(page.locator('[data-clock]')).toHaveCount(0);
+  release();
+
+  // Live once the read is in: the clock line is the browser's alone.
+  await expect(page.locator('[data-clock]')).toHaveText('Training days follow Beirut time.');
+  const after = await boxes();
+  for (const [index, box] of after.entries()) {
+    expect(box.x, `part ${index}`).toBeCloseTo(before[index].x, 0);
+    expect(box.y, `part ${index}`).toBeCloseTo(before[index].y, 0);
+    expect(box.width, `part ${index}`).toBeCloseTo(before[index].width, 0);
+    expect(box.height, `part ${index}`).toBeCloseTo(before[index].height, 0);
+  }
 });
 
 test('what changed hydrates in place and keeps the website around it for a visitor', async ({

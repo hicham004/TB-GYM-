@@ -223,8 +223,10 @@ const SCREENS: {
       const failed = page.waitForResponse('**/api/auth/register/trainee');
       await page.reload();
       await failed;
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
-      await expect(page.getByRole('link', { name: 'Create my free account' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Your first week, in a minute.',
+      );
+      await expect(page.getByRole('link', { name: 'Start free' })).toBeVisible();
       await expect(page.getByRole('alert')).toHaveCount(0);
       await expect(page.locator('head meta[name="robots"]')).toHaveCount(0);
     },
@@ -370,7 +372,7 @@ test('sign-in is TB Gym’s, and while its own sign-up is open its last note is 
 
   await train.click();
   await expect(page).toHaveURL('/train');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your first week, in a minute.');
 });
 
 test('a refused sign-in names each field and moves focus to the summary', async ({ page }) => {

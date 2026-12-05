@@ -92,10 +92,15 @@ const WEBSITE_WITH_WHATSAPP = {
 };
 const WHATSAPP_LINK = 'https://wa.me/96170123456';
 
-/** The page's heading and lead (trainee fix plan CX06a), the same for every state. */
-const TRAIN_TITLE = 'Train with TB Gym. Free.';
+/** The page's heading and lead (trainee fix plan CX06a; phase B's since CX13d), alike in every state. */
+const TRAIN_TITLE = 'Your first week, in a minute.';
 const TRAIN_LEAD =
-  'Log every workout with last time’s numbers in front of you. Free, and it stays free. Programs by TB Gym’s coach come with Pro.';
+  'Sign up, answer a few questions, and TB Gym’s coach puts a week of training on the days you choose. Free, and it stays free.';
+/** The page's title, its preview's too (CX13d). */
+const TRAIN_PAGE_TITLE = 'Your first week of training, free · TB Gym';
+/** The lime pill, and the logbook's way to the same form (CX13d). */
+const PILL = 'Start free';
+const LOGBOOK = 'Start without a plan';
 /** The pill's line, for a visitor while a place is open. */
 const NO_CARD = 'No card. No app store. It opens in your browser.';
 const LEBANON = 'TB Gym’s own plans are for people who live in Lebanon.';
@@ -432,24 +437,41 @@ for (const width of [390, 1440]) {
     const asked = websiteAsked(page);
     await open(page, '/train', width);
 
-    await expect(page).toHaveTitle('Train with TB Gym, free');
+    await expect(page).toHaveTitle(TRAIN_PAGE_TITLE);
     await expect(page.locator('.auth-eyebrow')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(TRAIN_TITLE);
     await expect(page.locator('.auth-lead')).toHaveText(TRAIN_LEAD);
     await expect(page.locator('[data-offer]')).toHaveCount(0);
-    // The drawn bar above the heading, at most 120px high, read by no screen reader.
-    const bar = page.locator('svg.train-bar');
+    // The week's bar above the heading (CX13d), bare: its drawing at most 120px high, its seven letters
+    // Monday first under it, read by no screen reader and reached by no Tab.
+    const bar = page.locator('app-week-bar.train-bar');
     await expect(bar).toHaveAttribute('aria-hidden', 'true');
+    await expect(bar.locator('.letter')).toHaveText(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+    await expect(bar.locator('.plate, button')).toHaveCount(0);
+    const drawing = await bar.locator('svg.drawing').boundingBox();
+    expect(drawing?.height).toBeGreaterThan(0);
+    expect(drawing?.height).toBeLessThanOrEqual(120);
     const barBox = await bar.boundingBox();
-    expect(barBox?.height).toBeGreaterThan(0);
-    expect(barBox?.height).toBeLessThanOrEqual(120);
     expect((barBox?.y ?? 0) + (barBox?.height ?? 0)).toBeLessThanOrEqual(
       (await page.getByRole('heading', { level: 1 }).boundingBox())?.y ?? 0,
     );
+    // The seven letters keep one line at a phone's width and more.
+    const letterTops = await bar
+      .locator('.letter')
+      .evaluateAll((letters) => letters.map((letter) => letter.getBoundingClientRect().top));
+    expect(new Set(letterTops).size).toBe(1);
     // The one lime pill: 56px high, a plain link to the form.
-    const pill = page.getByRole('link', { name: 'Create my free account' });
+    const pill = page.getByRole('link', { name: PILL });
     await expect(pill).toHaveAttribute('href', '/train/sign-up');
     expect((await pill.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+    // Only want a logbook? The same form: nothing a visitor picks travels before the email (CLI-024).
+    await expect(page.locator('.train-way > [data-logbook]')).toHaveText(
+      `Only want a logbook? ${LOGBOOK}`,
+    );
+    await expect(page.getByRole('link', { name: LOGBOOK })).toHaveAttribute(
+      'href',
+      '/train/sign-up',
+    );
     await expect(page.getByText(NO_CARD)).toBeVisible();
     // Who sees what, Lebanon and the coaches' way below, then the clock once the status is read.
     await expect(page.locator('.train-below h2')).toHaveText('Who sees what');
@@ -476,7 +498,7 @@ for (const width of [390, 1440]) {
       returnUrl: '/train',
     });
     expect(
-      await target(page.locator('.auth-stack .auth-alt').getByRole('link', { name: 'Sign in' })),
+      await target(page.locator('.auth-stack > .auth-alt').getByRole('link', { name: 'Sign in' })),
     ).toEqual({
       path: '/auth/sign-in',
       returnUrl: '/train',
@@ -528,7 +550,7 @@ for (const width of [390, 1440]) {
     // The words above stay; the pill and its line go.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(TRAIN_TITLE);
     await expect(page.locator('.auth-lead')).toHaveText(TRAIN_LEAD);
-    await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: PILL })).toHaveCount(0);
     await expect(page.getByText(NO_CARD)).toHaveCount(0);
     await expect(page.locator('[data-who-sees]')).toBeVisible();
     // Write to us on WhatsApp after the sentence (T4); the link and the count share one read.
@@ -564,7 +586,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator('[data-who-sees]')).toBeVisible();
     await expect(page.locator('[data-lebanon]')).toHaveText(LEBANON);
     await expect(page.locator('[data-clock]')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: PILL })).toHaveCount(0);
     await expect(page.locator('.auth-submit')).toHaveCount(0);
     // Closed, Sign in goes where sign-in sends anyone, as before.
     expect(await target(closed.getByRole('link', { name: 'Sign in' }))).toEqual({
@@ -606,7 +628,7 @@ for (const width of [390, 1440]) {
       'href',
       '/train/sign-up',
     );
-    await expect(page.getByRole('link', { name: 'Create my free account' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: PILL })).toHaveCount(0);
     await expect(page.locator('.auth-alt')).toHaveCount(0);
     await expect(page.getByText(NO_CARD)).toHaveCount(0);
     await expect(page.getByText('Creating an account is free.')).toHaveCount(0);
@@ -919,11 +941,11 @@ test('search engines are told to leave /train out while sign-up is closed, never
 
   status = openStatus();
   await open(page, '/train');
-  await expect(page.getByRole('link', { name: 'Create my free account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: PILL })).toBeVisible();
   // The pill is drawn before the read: the Open answer first, then no tag.
   await expect(page.locator('[data-status="Open"]')).toBeVisible();
   await expect(robots(page)).toHaveCount(0);
-  await page.getByRole('link', { name: 'Create my free account' }).click();
+  await page.getByRole('link', { name: PILL }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
   await expect(robots(page)).toHaveCount(1);
   await expect(robots(page)).toHaveAttribute('content', 'noindex');
@@ -1208,7 +1230,7 @@ test('at 200% text on a 360px phone /train and its form reflow, open, full, clos
   await asVisitor(page, () => status);
   await open(page, '/train', 360);
   await bigText(page);
-  await expect(page.getByRole('link', { name: 'Create my free account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: PILL })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoOverlappingWords(page);
   await page.screenshot({ path: test.info().outputPath('train-open-200-360.png'), fullPage: true });
@@ -1451,7 +1473,7 @@ test('/train on a 320px phone keeps its first screen inside the phone, its pill 
 }) => {
   await asVisitor(page);
   await open(page, '/train', 320);
-  const pill = page.getByRole('link', { name: 'Create my free account' });
+  const pill = page.getByRole('link', { name: PILL });
   await expect(pill).toBeVisible();
   expect((await pill.boundingBox())?.height).toBeGreaterThanOrEqual(56);
   const against = await pillAgainstPage(pill);
@@ -1463,7 +1485,8 @@ test('/train on a 320px phone keeps its first screen inside the phone, its pill 
   await page.screenshot({ path: test.info().outputPath('train-open-320.png'), fullPage: true });
 
   // Arrival starts at the page's heading, as on sign-in; back to TB Gym, then the keyboard meets TB Gym,
-  // the header's Sign in, the pill and the other Sign in (a signed-out page has no skip link).
+  // the header's Sign in, the pill, the logbook's way and the other Sign in (a signed-out page has no
+  // skip link); the week bar is a picture and takes no Tab (CX13d).
   await expect(page.locator('main h1')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
@@ -1471,7 +1494,8 @@ test('/train on a 320px phone keeps its first screen inside the phone, its pill 
     page.locator('.auth__brand'),
     page.locator('.auth__header').getByRole('link', { name: 'Sign in' }),
     pill,
-    page.locator('.auth-stack .auth-alt').getByRole('link', { name: 'Sign in' }),
+    page.getByRole('link', { name: LOGBOOK }),
+    page.locator('.auth-stack > .auth-alt').getByRole('link', { name: 'Sign in' }),
   ].entries()) {
     if (index > 0) await page.keyboard.press('Tab');
     await expect(link).toBeFocused();
@@ -1491,12 +1515,19 @@ test('/train on a dark phone keeps its light page, its ink bar and a light brows
     'content',
     '#f5f3ea',
   );
-  // The shaft is drawn in the heading's ink, dark on the cream page.
-  const shaft = await page
-    .locator('.train-bar__shaft')
-    .evaluate((element) => getComputedStyle(element).fill);
-  expect(shaft).toBe('rgb(24, 45, 39)');
-  const against = await pillAgainstPage(page.getByRole('link', { name: 'Create my free account' }));
+  // The week bar's shaft is drawn in the heading's ink and its letters in the muted ink, dark on the
+  // cream page (CX13d).
+  const bar = page.locator('app-week-bar.train-bar');
+  expect(await bar.locator('.shaft').evaluate((element) => getComputedStyle(element).fill)).toBe(
+    'rgb(24, 45, 39)',
+  );
+  expect(
+    await bar
+      .locator('.letter')
+      .first()
+      .evaluate((element) => getComputedStyle(element).color),
+  ).toBe('rgb(79, 96, 87)');
+  const against = await pillAgainstPage(page.getByRole('link', { name: PILL }));
   expect(against.page).toBe('rgb(245, 243, 234)');
   expect(contrast(against.edge, against.page)).toBeGreaterThanOrEqual(3);
   await expectNoHorizontalOverflow(page);
@@ -1531,10 +1562,10 @@ test('/train names TB Gym’s coach first under the first screen once read, open
   // The build ships no photo; no initials stand in for one.
   await expect(card.locator('img')).toHaveCount(0);
   await expect(page.locator('.train-below > [data-coach-card] + h2')).toHaveText('Who sees what');
-  // Below the pill and its line, not on the first screen's way in.
-  const hint = await page.getByText(NO_CARD).boundingBox();
+  // Below the first screen (CX13d's words): under Already training with us?, not among the ways in.
+  const firstScreen = await page.locator('.auth-stack').boundingBox();
   const cardBox = await card.boundingBox();
-  expect(cardBox!.y).toBeGreaterThan(hint!.y + hint!.height);
+  expect(cardBox!.y).toBeGreaterThan(firstScreen!.y + firstScreen!.height);
   await expectNoHorizontalOverflow(page);
   await expectAccessible(page);
   await page.screenshot({ path: test.info().outputPath('train-coach-390.png'), fullPage: true });
@@ -1795,7 +1826,7 @@ test('/train counts a visitor once by its path and campaign tags alone, and its 
   expect(analytics.events).toHaveLength(1);
 
   // The pill opens the form, which counts itself; /train's time goes out as it closes.
-  await page.getByRole('link', { name: 'Create my free account' }).click();
+  await page.getByRole('link', { name: PILL }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create your account.');
   await expect
     .poll(() => analytics.events.filter((event) => event.n === 'pageview'))

@@ -28,11 +28,17 @@ export const CHANGELOG_TITLE = 'What changed';
 /** Sign-in's title, as the <h1> in features/auth/sign-in.html reads ("Welcome <em>back.</em>"). */
 export const SIGN_IN_TITLE = ['Welcome', 'back.'];
 
-/** `/train`'s title, as the <h1> in features/train/train.html reads ("Train with TB Gym. <em>Free.</em>"). */
-export const TRAIN_TITLE = ['Train with TB Gym.', 'Free.'];
+/**
+ * `/train`'s title, as the <h1> in features/train/train.html reads since CX13d ("Your first week,
+ * <em>in a minute.</em>").
+ */
+export const TRAIN_TITLE = ['Your first week,', 'in a minute.'];
 
 /** `/train`'s own preview (features/train/train-head.ts), which replaces the coaches' in its document. */
-export const TRAIN_PREVIEW = { title: 'Train with TB Gym, free', image: '/images/og-train.jpg' };
+export const TRAIN_PREVIEW = {
+  title: 'Your first week of training, free · TB Gym',
+  image: '/images/og-train.jpg',
+};
 
 /** A price or a currency, which `/train`'s document never holds (CX06a): prices wait for a public read. */
 const PRICE_OR_CURRENCY = /[$€£]|\b(?:USD|LBP|EUR|prices?)\b/i;
@@ -229,7 +235,7 @@ export function checkPrerender(
         `train/index.html does not hold the title "${TRAIN_TITLE.join(' ')}" as its <h1>.`,
       );
     }
-    // Its one way in is a plain link, so it opens the form before the app is live.
+    // Its ways in are plain links, so they open the form before the app is live.
     if (!/<a\s[^>]*href="\/train\/sign-up"/.test(train)) {
       findings.push('train/index.html holds no link to the form.');
     }

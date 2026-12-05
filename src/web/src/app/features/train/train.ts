@@ -18,11 +18,11 @@ import { type Params, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../core/auth/auth.store';
 import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
-import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
 import { Button, ButtonLink } from '../../ui/button';
+import { WeekBar } from '../../ui/week-bar';
 import { AuthFrame } from '../auth/auth-frame';
 import { HouseCoachCard } from '../house/house-coach-card';
 import { TrainApi } from './train-api';
@@ -34,10 +34,13 @@ const BACK_HERE: Params = { returnUrl: '/train' };
 
 /**
  * `/train` (notes plan N9a2, trainee fix plan CX06a): TB Gym's own training, for people with no coach.
- * The build renders it ahead of time for a visitor, with its own preview tags, and reads nothing while
- * doing so (no browser, no server behind it): a visitor's page, as built and as the browser first draws
- * it, is the open page with its one way in, so it shows before the app is live and a crawler that may
- * not fetch `/api/` still finds it. Once live it reads where sign-up stands (CLI-024) and settles: full
+ * Since CX13d its first screen speaks of the first week the first run builds (the coachless plan's 3.1):
+ * the bare week bar, "Your first week, in a minute.", Start free and the logbook's way in, both to the
+ * same form. It names no house, count, price or program, since the render cannot know them. The build
+ * renders it ahead of time for a visitor, with its own preview tags, and reads nothing while doing so
+ * (no browser, no server behind it): a visitor's page, as built and as the browser first draws it, is
+ * the open page with its ways in, so it shows before the app is live and a crawler that may not fetch
+ * `/api/` still finds it. Once live it reads where sign-up stands (CLI-024) and settles: full
  * or closed changes the pill's place alone, and a read that fails leaves the page as drawn. Someone
  * signed in gets the app's shell, waits for the read, and signs up with the account they have. Once the
  * read names TB Gym's coach (open or full, CX19c), their card stands above "Who sees what".
@@ -47,7 +50,7 @@ const BACK_HERE: Params = { returnUrl: '/train' };
  */
 @Component({
   selector: 'app-train',
-  imports: [AuthFrame, Button, ButtonLink, HouseCoachCard, RouterLink],
+  imports: [AuthFrame, Button, ButtonLink, HouseCoachCard, RouterLink, WeekBar],
   templateUrl: './train.html',
   styleUrls: ['../auth/auth.scss', './train.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,8 +76,6 @@ export class Train {
   /** The first read failed: a visitor's page stays as drawn, someone signed in is offered Try again. */
   protected readonly failed = signal(false);
   protected readonly reading = signal(false);
-  /** The paid plan with TB Gym's programs, from the one source of the tiers' names (Q3). */
-  protected readonly proName = houseTierName('ProPlus');
   /** Who at TB Gym can see what a trainee logs (D6), under its own heading. */
   protected readonly coachSees = TB_GYM_COACH_SEES;
   /**

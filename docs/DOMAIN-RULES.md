@@ -445,7 +445,9 @@ its one link to `/train` from it once the app has started, only while it is not 
 draws three for a visitor (a line under the hero, the phone Menu's last item and the facts) in the HTML the build
 writes, whatever sign-up's state, and asks nothing (the trainee fix plan's CX06b, Q5);
 `/train` itself is rendered ahead of time for a visitor (the trainee fix plan's CX06a): the build asks nothing and
-draws it open, with its own title and link preview, naming no house and no price, and once the app is live it settles
+draws it open, with its own title and link preview, naming no house and no price (since CX13d in phase B's words: a
+first week on the days chosen, "Start free" and "Start without a plan" both opening the same form, so nothing chosen
+there travels before the email is proven, and no count, coach, plan's name or program), and once the app is live it settles
 on the read (full: the house's weekday more places open; closed: "Sign-up opens soon." and nothing of the house, left
 out of search; a failed read keeps the page as drawn); and the form's date help names the youngest age before anything
 is sent. A new account's address meets the one rule for a new address (`EmailAddressRule` v1, the trainee fix plan's

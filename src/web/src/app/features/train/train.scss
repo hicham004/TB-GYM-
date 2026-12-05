@@ -23,39 +23,10 @@
   overflow-wrap: anywhere;
 }
 
-// `/train`'s drawn bar (CX06a): the column's width, at most 120px high, scaled by its viewBox.
+// `/train`'s week bar (CX13d, ui/week-bar.ts): the column's width, scaled by its own viewBox, in the light
+// page's ink whatever the phone's mode (the frame's <main> is light).
 .train-bar {
-  block-size: auto;
-  display: block;
-  inline-size: 100%;
   margin-block-end: var(--space-24);
-  max-block-size: 120px;
-}
-
-.train-bar__shaft {
-  fill: var(--home-ink);
-}
-
-.train-bar__sleeve {
-  fill: var(--home-muted);
-}
-
-// Open collars: drawn, not filled.
-.train-bar__collar {
-  fill: none;
-  stroke: var(--home-ink);
-  stroke-width: 3;
-}
-
-@media (forced-colors: active) {
-  .train-bar__shaft,
-  .train-bar__sleeve {
-    fill: CanvasText;
-  }
-
-  .train-bar__collar {
-    stroke: CanvasText;
-  }
 }
 
 .train-way {

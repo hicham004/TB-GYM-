@@ -6,7 +6,6 @@ import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser, TenantMembership } from '../../core/api/api.models';
 import { AuthStore } from '../../core/auth/auth.store';
-import { houseTierName } from '../../core/i18n/house-tier-names';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { WebsiteAnalytics } from '../../core/website/website-analytics';
 import { WebsiteSettingsStore } from '../../core/website/website-settings';
@@ -62,11 +61,15 @@ const HOUSE = membership('space-house', 'Juniper Yard', true);
 /** The wa.me link the website's settings give for a WhatsApp number that is set. */
 const WHATSAPP = 'https://wa.me/96170123456';
 
-/** The page's words (trainee fix plan CX06a), as a visitor reads them. */
-const TITLE = 'Train with TB Gym. Free.';
+/** The page's words (trainee fix plan CX06a; phase B's since CX13d), as a visitor reads them. */
+const TITLE = 'Your first week, in a minute.';
 const LEAD =
-  'Log every workout with last time’s numbers in front of you. Free, and it stays free. Programs by TB Gym’s coach come with Pro.';
+  'Sign up, answer a few questions, and TB Gym’s coach puts a week of training on the days you choose. Free, and it stays free.';
+const PILL = 'Start free';
+const LOGBOOK = 'Only want a logbook? Start without a plan';
 const NO_CARD = 'No card. No app store. It opens in your browser.';
+/** The pill's place while a place is open, line by line: the pill, the logbook's way, the line under them. */
+const OPEN_WAY = [PILL, LOGBOOK, NO_CARD];
 const LEBANON = 'TB Gym’s own plans are for people who live in Lebanon.';
 const COACHES = 'Coach other people? TB Gym is built for coaches too.';
 const SIGN_IN_HERE = '/auth/sign-in?returnUrl=%2Ftrain';
@@ -241,34 +244,59 @@ describe('Train', () => {
 
   // CX06a: the build renders a visitor's page with no API, so it is the open page before any read.
   describe('a visitor’s first screen', () => {
-    it('draws the open page at once, before the status is read: the bar, the lead, the pill and Sign in twice', async () => {
+    it('draws the open page at once, before the status is read: the week bar, the lead, both ways to the form and Sign in twice', async () => {
       const { host, status } = await render(() => new Subject<TrainSignUp>());
 
       expect(status).toHaveBeenCalledTimes(1);
       expect(host.querySelector('[role="status"]')).toBeNull();
-      const bar = query(host, 'svg.train-bar');
+      // The week's bar (CX13d), bare and a picture: Monday first, no day chosen, no plate, nothing to press.
+      const bar = query(host, 'app-week-bar.train-bar');
       expect(bar.getAttribute('aria-hidden')).toBe('true');
-      expect(bar.getAttribute('viewBox')).toBe('0 0 480 40');
-      // A bare bar: its sleeves, open collars and shaft, and no plate.
-      expect(bar.querySelectorAll('.train-bar__sleeve')).toHaveLength(2);
-      expect(bar.querySelectorAll('.train-bar__collar')).toHaveLength(2);
-      expect(bar.querySelectorAll('.train-bar__shaft')).toHaveLength(1);
-      expect(bar.querySelector('[class*="plate"]')).toBeNull();
+      expect(query(bar, 'svg.drawing').getAttribute('viewBox')).toBe('0 0 480 48');
+      expect(bar.querySelectorAll('.sleeve')).toHaveLength(2);
+      expect(bar.querySelectorAll('.collar')).toHaveLength(2);
+      expect(bar.querySelectorAll('.shaft')).toHaveLength(1);
+      expect(bar.querySelector('.plate')).toBeNull();
+      expect(
+        Array.from(bar.querySelectorAll('.letter')).map((letter) => [
+          letter.getAttribute('data-day'),
+          textOf(letter),
+        ]),
+      ).toEqual([
+        ['Monday', 'M'],
+        ['Tuesday', 'T'],
+        ['Wednesday', 'W'],
+        ['Thursday', 'T'],
+        ['Friday', 'F'],
+        ['Saturday', 'S'],
+        ['Sunday', 'S'],
+      ]);
+      expect(bar.querySelector('.letter.chosen')).toBeNull();
+      expect(bar.querySelector('button, [tabindex]')).toBeNull();
+      expect(Array.from(bar.querySelectorAll('.session')).map(textOf).join('')).toBe('');
+      // Above the heading.
+      expect(bar.compareDocumentPosition(query(host, 'h1'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(textOf(host.querySelector('h1'))).toBe(TITLE);
-      expect(textOf(host.querySelector('h1 em'))).toBe('Free.');
+      expect(textOf(host.querySelector('h1 em'))).toBe('in a minute.');
       expect(textOf(host.querySelector('.auth-lead'))).toBe(LEAD);
       // The one lime pill, a plain link, so it opens the form before the app is live.
       const pill = query<HTMLElement>(host, 'a.train-start');
-      expect(textOf(pill)).toBe('Create my free account');
+      expect(textOf(pill)).toBe(PILL);
       expect(pill.getAttribute('href')).toBe('/train/sign-up');
-      expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
+      // The logbook's way opens the same form: nothing a visitor picks travels before the email.
+      const logbook = query(host, '.train-way > [data-logbook]');
+      expect(textOf(logbook.querySelector('span'))).toBe('Only want a logbook?');
+      expect(query(logbook, 'a').getAttribute('href')).toBe('/train/sign-up');
+      expect(query(logbook, 'a').getAttribute('href')).toBe(pill.getAttribute('href'));
+      expect(pillPlace(host)).toEqual(OPEN_WAY);
       expect(textOf(query(host, '.auth-stack > .auth-alt span'))).toBe('Already training with us?');
       expect(headerLinks(host)).toEqual([
         ['TB.TB Gym', '/'],
         ['Sign in', SIGN_IN_HERE],
       ]);
       expect(links(host)).toEqual([
-        ['Create my free account', '/train/sign-up'],
+        [PILL, '/train/sign-up'],
+        ['Start without a plan', '/train/sign-up'],
         ['Sign in', SIGN_IN_HERE],
         ['See TB Gym for coaches →', '/'],
       ]);
@@ -324,7 +352,8 @@ describe('Train', () => {
       const order = [
         TITLE,
         LEAD,
-        'Create my free account',
+        PILL,
+        LOGBOOK,
         NO_CARD,
         'Already training with us?',
         'Sign in',
@@ -339,11 +368,17 @@ describe('Train', () => {
       expect(order).toEqual([...order].sort((a, b) => a - b));
     });
 
-    it('names Pro from the one source of the tiers’ names', async () => {
-      const { host } = await render(OPEN);
+    it('names no plan’s name or price on the first screen, and no house, count or coach before the read', async () => {
+      const { host } = await render(() => new Subject<TrainSignUp>());
 
-      expect(houseTierName('ProPlus')).toBe('Pro');
-      expect(textOf(query(host, '.auth-lead'))).toMatch(/come with Pro\.$/);
+      const firstScreen = ['h1', '.auth-lead', '.auth-stack']
+        .map((selector) => textOf(query(host, selector)))
+        .join(' ');
+      expect(firstScreen).not.toMatch(/\b(?:Pro|Max)\b/);
+      expect(firstScreen).not.toMatch(PRICE_OR_CURRENCY);
+      expect(firstScreen).not.toMatch(/\b(?:three|four|\d)\b/i);
+      expect(host.textContent).not.toContain('Juniper Yard');
+      expect(host.querySelector('[data-coach-card]')).toBeNull();
     });
 
     it('stays as drawn when the status cannot be read, with no robots tag and no retry', async () => {
@@ -354,7 +389,7 @@ describe('Train', () => {
       expect(status).toHaveBeenCalledTimes(1);
       expect(host.querySelector('[role="alert"]')).toBeNull();
       expect(host.textContent).not.toContain('Try again');
-      expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
+      expect(pillPlace(host)).toEqual(OPEN_WAY);
       expect(headerLinks(host)[1]).toEqual(['Sign in', SIGN_IN_HERE]);
       expect(host.querySelector('[data-clock]')).toBeNull();
       // A crawler that may not fetch /api/ still finds an indexable page; the form reads the status again.
@@ -364,7 +399,7 @@ describe('Train', () => {
     it('treats a session that ended by itself as a visitor, as the server does', async () => {
       const { host } = await render(OPEN, { user: MEMBER, ended: true });
 
-      expect(textOf(host.querySelector('a.train-start'))).toBe('Create my free account');
+      expect(textOf(host.querySelector('a.train-start'))).toBe(PILL);
       expect(headerLinks(host)[1]).toEqual(['Sign in', SIGN_IN_HERE]);
       expect(host.querySelector('.auth--embedded')).toBeNull();
     });
@@ -375,7 +410,7 @@ describe('Train', () => {
       const { host } = await render(OPEN);
 
       expect(query(host, '[data-status]').getAttribute('data-status')).toBe('Open');
-      expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
+      expect(pillPlace(host)).toEqual(OPEN_WAY);
       // The house's stored name is no longer shown: the lead says it all.
       expect(host.textContent).not.toContain('Juniper Yard');
     });
@@ -388,6 +423,8 @@ describe('Train', () => {
         'This week’s places are taken. We open more on Monday.',
       );
       expect(host.querySelector('a.train-start')).toBeNull();
+      // The logbook's way goes with the pill: its form takes no one this week either.
+      expect(host.querySelector('[data-logbook]')).toBeNull();
       expect(host.textContent).not.toContain(NO_CARD);
       expect(textOf(host.querySelector('h1'))).toBe(TITLE);
       expect(textOf(host.querySelector('.auth-lead'))).toBe(LEAD);
@@ -417,6 +454,7 @@ describe('Train', () => {
 
       expect(textOf(query(host, '[data-closed]'))).toBe('Sign-up opens soon.');
       expect(host.querySelector('a.train-start')).toBeNull();
+      expect(host.querySelector('[data-logbook]')).toBeNull();
       expect(textOf(query(host, '[data-closed] + .auth-muted'))).toBe(
         'If a coach invited you, open the link in their email instead.',
       );
@@ -497,6 +535,10 @@ describe('Train', () => {
         const below = query(host, '.train-below');
         const card = query(below, '[data-coach-card]');
         expect(below.firstElementChild).toBe(card);
+        // Below the first screen's last line, Already training with us? (open) or the full sentence.
+        expect(query(host, '.auth-stack').compareDocumentPosition(card)).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
         expect(card.nextElementSibling?.tagName).toBe('H2');
         expect(textOf(card.nextElementSibling)).toBe('Who sees what');
         expect(textOf(query(card, '[data-coach-name]'))).toBe('Rami, TB Gym’s coach');
@@ -575,7 +617,11 @@ describe('Train', () => {
       expect(settings.load).not.toHaveBeenCalled();
       expect(analytics.pageview).not.toHaveBeenCalled();
       expect(textOf(host.querySelector('h1'))).toBe(TITLE);
-      expect(pillPlace(host)).toEqual(['Create my free account', NO_CARD]);
+      expect(pillPlace(host)).toEqual(OPEN_WAY);
+      // The week bar draws with no browser: its seven letters are in the build's HTML.
+      expect(
+        Array.from(host.querySelectorAll('app-week-bar .letter')).map((letter) => textOf(letter)),
+      ).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
       expect(host.querySelector('[data-status]')).toBeNull();
       expect(robots()).toHaveLength(0);
     });
@@ -585,13 +631,15 @@ describe('Train', () => {
       await render(OPEN, { platform: 'server' });
 
       expect(previewTags()).toEqual([
-        ['Log your workouts and follow TB Gym’s programs.'],
-        ['Train with TB Gym, free'],
-        ['Log your workouts and follow TB Gym’s programs.'],
+        ['A few questions, and TB Gym’s coach puts a week of training on your days. Free.'],
+        ['Your first week of training, free · TB Gym'],
+        ['A few questions, and TB Gym’s coach puts a week of training on your days. Free.'],
         ['/images/og-train.jpg'],
         ['1200'],
         ['630'],
-        ['A barbell drawn in ink on a cream page, above the words Train with TB Gym, free.'],
+        [
+          'A barbell drawn in ink on a cream page with the seven days lettered under it, above the words Your first week of training, free.',
+        ],
       ]);
     });
 
@@ -622,6 +670,7 @@ describe('Train', () => {
       expect(host.querySelector('.auth--embedded')).not.toBeNull();
       expect(host.querySelector('.auth__header')).toBeNull();
       expect(host.querySelector('a.train-start')).toBeNull();
+      expect(host.querySelector('[data-logbook]')).toBeNull();
       expect(host.textContent).not.toContain(NO_CARD);
       expect(host.textContent).not.toContain('Already training with us?');
       expect(host.querySelector('[data-coaches]')).toBeNull();

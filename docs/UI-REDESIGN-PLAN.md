@@ -3454,6 +3454,13 @@ answers (M8) gains, while the run may run again, the follow line and the outline
   (Q2 (a)) TB Gym's coach's card (a 72 px round photo when the web build holds one, "{name}, TB Gym's coach" and up to
   two lines) stands first below the first screen, above Who sees what, once the live read answers open or full with
   the coach's name; it is never in the pre-rendered HTML and moves nothing on the first screen.
+  Since the trainee fix plan's CX13d (5 Dec 2026) the first screen speaks phase B's words: the bare week bar
+  (`ui/week-bar.ts`, Monday first, a picture), "Your first week, *in a minute.*", "Sign up, answer a few questions,
+  and TB Gym's coach puts a week of training on the days you choose. Free, and it stays free.", the lime pill
+  "Start free", then "Only want a logbook? Start without a plan" (the same form; the first run offers "Just log my
+  workouts" after the password), then "No card…" and Sign in as before. Its title and preview read "Your first
+  week of training, free · TB Gym" over a new picture at the same address. Full, closed and someone signed in keep
+  their states, and CX19c's card stays first below the first screen.
 
 ---
 

@@ -18,8 +18,9 @@ import {
  * admin makes sure of it: the week's places are set one above the ones taken. Sign-up also stays closed
  * while the house's exercise library is empty (T4), and a fresh demo's house holds no exercise, so its
  * owner adds one first. Confirming lands on Today, which hands the new trainee to the first run (CX13c): the house
- * offers a program to start here, its owner listing one when none is, and the trainee answers the questions, opens
- * their week and is back on Today, which a fresh browser opens again with no first run.
+ * offers a program to start here, its owner listing one before the sign-up when none is (the first run is due only
+ * then), and the trainee answers the questions, opens their week and is back on Today, which a fresh browser opens
+ * again with no first run.
  */
 requireLive();
 
@@ -75,9 +76,19 @@ async function exerciseInTheHouse(owner: Page): Promise<{ tenantId: string; exer
 
 /**
  * A program the first run can start (CX13a's StarterMatch, CX19a's facts): three weeks of two days, its weights by
- * feel, listed Start here at a gym for people new to it. A fresh demo's house lists none, so its owner publishes one.
+ * feel, listed Start here at a gym for people new to it. A fresh demo's house lists none, so its owner publishes one
+ * before anyone signs up: the first run is due only while the house offers one (CX13a), and /train's words promise
+ * that week (CX13d).
  */
 async function starterInTheHouse(owner: Page, tenantId: string, exerciseId: string): Promise<void> {
+  const offered = await api<{ startsHere: boolean; isOffered: boolean }[]>(
+    owner,
+    'GET',
+    '/api/training/house-programs',
+    { tenantId },
+  );
+  expect(offered.status).toBe(200);
+  if (offered.body.some((listing) => listing.startsHere && listing.isOffered)) return;
   const sets = [0, 1, 2].map((position) => ({
     position,
     setType: 'Normal',
@@ -189,6 +200,8 @@ test('a visitor signs up with six fields, fixes a wrong address, chooses a passw
   const owner = await ownerContext.newPage();
   await signIn(owner, HOUSE_OWNER_EMAIL);
   const { tenantId, exerciseId } = await exerciseInTheHouse(owner);
+  await starterInTheHouse(owner, tenantId, exerciseId);
+  await ownerContext.close();
 
   const status = await page.request.get('/api/auth/register/trainee');
   expect(status.status()).toBe(200);
@@ -197,11 +210,12 @@ test('a visitor signs up with six fields, fixes a wrong address, chooses a passw
   const email = uniqueEmail('trainee');
   // A first try with a mistyped address, put right with Fix it (CX07b).
   const typo = uniqueEmail('trainee-typo');
-  // From the page a visitor meets first (trainee fix plan CX06a): its pill opens the form.
+  // From the page a visitor meets first (trainee fix plan CX06a, phase B's words since CX13d): Start free
+  // opens the form, and the first run follows the password.
   await page.goto('/train');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your first week, in a minute.');
   await expect(page.locator('[data-clock]')).toBeVisible();
-  await page.getByRole('link', { name: 'Create my free account' }).click();
+  await page.getByRole('link', { name: 'Start free' }).click();
   await expect(page).toHaveURL('/train/sign-up');
   await page.getByLabel('First name').fill('Rana');
   await page.getByLabel('Last name').fill('Live');
@@ -276,17 +290,12 @@ test('a visitor signs up with six fields, fixes a wrong address, chooses a passw
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText('How do you want to start?', { timeout: 30_000 });
   await expect(page.locator('app-client-tabs')).toHaveCount(0);
-  // The house offers a program to start here: its owner lists one when none is, and the page is read again.
+  // The house offers the program to start here its owner listed before the sign-up.
   const run = await api<{ freeStarter: unknown }>(page, 'GET', '/api/client-profile/me/first-run', {
     tenantId,
   });
   expect(run.status).toBe(200);
-  if (run.body.freeStarter === null) {
-    await starterInTheHouse(owner, tenantId, exerciseId);
-    await page.reload();
-    await expect(heading).toHaveText('How do you want to start?', { timeout: 30_000 });
-  }
-  await ownerContext.close();
+  expect(run.body.freeStarter).not.toBeNull();
 
   await page.locator('[data-way="follow"]').click();
   await expect(heading).toHaveText('How long have you trained?');

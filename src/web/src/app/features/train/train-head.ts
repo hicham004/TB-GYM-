@@ -2,19 +2,20 @@ import { isPlatformServer } from '@angular/common';
 import { inject, PLATFORM_ID } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 
-/** The page's title, its route's too (trainee fix plan CX06a). */
-export const TRAIN_TITLE = $localize`Train with TB Gym, free`;
+/** The page's title, its route's too (trainee fix plan CX06a; phase B's words since CX13d). */
+export const TRAIN_TITLE = $localize`Your first week of training, free · TB Gym`;
 
 /**
  * `/train`'s own preview (CX06a): a shared link shows the trainee's page, not the coaches' advert that
- * `index.html` gives every other page. The picture is the page's drawn bar on its cream page with the
- * title, made once from the page's own drawing. It stays relative until a production origin exists
- * (`docs/LAUNCH-CHECKLIST.md`), and no price is ever written here.
+ * `index.html` gives every other page. The picture is the page's week bar on its cream page with the
+ * title, made once from the page's own drawing (again in CX13d, at the same address). It stays
+ * relative until a production origin exists (`docs/LAUNCH-CHECKLIST.md`), and no price is ever
+ * written here.
  */
 export const TRAIN_PREVIEW = {
-  description: $localize`Log your workouts and follow TB Gym’s programs.`,
+  description: $localize`A few questions, and TB Gym’s coach puts a week of training on your days. Free.`,
   image: '/images/og-train.jpg',
-  imageAlt: $localize`A barbell drawn in ink on a cream page, above the words Train with TB Gym, free.`,
+  imageAlt: $localize`A barbell drawn in ink on a cream page with the seven days lettered under it, above the words Your first week of training, free.`,
 } as const;
 
 /**

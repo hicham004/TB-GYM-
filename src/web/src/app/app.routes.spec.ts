@@ -124,7 +124,7 @@ describe('the app routes', () => {
     const pages = await (train.loadChildren as () => Promise<Routes>)();
     // The form's title fits a visitor creating an account and someone signing up with theirs alike.
     expect(pages.map((page) => [page.path, page.title])).toEqual([
-      ['', 'Train with TB Gym, free'],
+      ['', 'Your first week of training, free · TB Gym'],
       ['sign-up', 'Sign up | Train with TB Gym'],
     ]);
     expect(pages.map((page) => page.canActivate ?? page.canDeactivate ?? null)).toEqual([

@@ -2,7 +2,7 @@
   <!-- Someone signed in waits for the read, as before CX06a; a visitor's page is drawn at once. -->
   @if (signedIn() && signUp() === null) {
     @if (failed()) {
-      <h1 class="auth-title" i18n>Train with TB Gym. <em>Free.</em></h1>
+      <h1 class="auth-title" i18n>Your first week, <em>in a minute.</em></h1>
       <div class="auth-stack">
         <p class="auth-message auth-message--error" role="alert" i18n>
           This page couldn’t load. Check your connection and try again.
@@ -24,18 +24,12 @@
     }
   } @else {
     @let view = signUp();
-    <!-- A bare bar: its plates stand for sessions, from phase B. -->
-    <svg class="train-bar" viewBox="0 0 480 40" aria-hidden="true" focusable="false">
-      <rect class="train-bar__sleeve" x="6" y="13" width="84" height="14" rx="2" />
-      <rect class="train-bar__sleeve" x="390" y="13" width="84" height="14" rx="2" />
-      <rect class="train-bar__collar" x="92.5" y="5.5" width="13" height="29" rx="3" />
-      <rect class="train-bar__collar" x="374.5" y="5.5" width="13" height="29" rx="3" />
-      <rect class="train-bar__shaft" x="108" y="17" width="264" height="6" rx="1" />
-    </svg>
-    <h1 class="auth-title" i18n>Train with TB Gym. <em>Free.</em></h1>
+    <!-- The week's bar, bare (CX13d): a picture, its letters Monday first and no plate yet. -->
+    <app-week-bar class="train-bar" aria-hidden="true" />
+    <h1 class="auth-title" i18n>Your first week, <em>in a minute.</em></h1>
     <p class="auth-lead" i18n>
-      Log every workout with last time’s numbers in front of you. Free, and it stays free. Programs
-      by TB Gym’s coach come with {{ proName }}.
+      Sign up, answer a few questions, and TB Gym’s coach puts a week of training on the days you
+      choose. Free, and it stays free.
     </p>
     <div class="auth-stack" [attr.data-status]="view?.status">
       @if (view?.status === 'Closed') {
@@ -84,9 +78,18 @@
           >Sign up with this account</a
         >
       } @else {
-        <!-- A plain link, so it opens the form before the app is live (the form reads the status itself). -->
+        <!-- Plain links, so they open the form before the app is live (the form reads the status itself).
+             Both open the same form: nothing chosen here travels before the email is proven (CLI-024). -->
         <div class="train-way">
-          <a class="train-start" #pill routerLink="/train/sign-up" i18n>Create my free account</a>
+          <a class="train-start" #pill routerLink="/train/sign-up" i18n>Start free</a>
+          <p class="auth-alt" data-logbook>
+            <span i18n>Only want a logbook?</span>&ngsp;<a
+              class="auth-link"
+              routerLink="/train/sign-up"
+              i18n
+              >Start without a plan</a
+            >
+          </p>
           <p class="auth-hint" i18n>No card. No app store. It opens in your browser.</p>
         </div>
       }

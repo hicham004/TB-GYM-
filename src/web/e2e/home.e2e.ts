@@ -166,7 +166,9 @@ for (const [state, answer] of [
 
     await page.getByRole('link', { name: 'Start free' }).click();
     await expect(page).toHaveURL('/train');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Train with TB Gym. Free.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Your first week, in a minute.',
+    );
   });
 }
 

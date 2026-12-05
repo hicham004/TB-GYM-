@@ -76,13 +76,18 @@ ${STATE}
 </body></html>`;
 
 /** `/train`'s head (CX06a): the shared tags, with its own title and picture in place of the coaches'. */
-const TRAIN_HEAD = HEAD.replace('TB Gym: coach both sides of the week', 'Train with TB Gym, free')
+const TRAIN_HEAD = HEAD.replace(
+  'TB Gym: coach both sides of the week',
+  'Your first week of training, free · TB Gym',
+)
   .replace('/images/og-home.jpg', '/images/og-train.jpg')
-  .replace('<title>TB Gym</title>', '<title>Train with TB Gym, free</title>');
+  .replace('<title>TB Gym</title>', '<title>Your first week of training, free · TB Gym</title>');
 
 const TRAIN = `<!doctype html><html>${TRAIN_HEAD.replace('</head>', REGULAR + '</head>')}<body><app-root ng-version="22.2.1" ngh="3"><app-train>
-<h1 class="auth-title">Train with TB Gym. <em>Free.</em></h1><p class="auth-lead">Log every workout. Programs come with Pro.</p>
-<a class="train-start" href="/train/sign-up">Create my free account</a><p>TB Gym’s own plans are for people who live in Lebanon.</p></app-train></app-root>
+<app-week-bar class="train-bar" aria-hidden="true"><svg class="drawing" viewBox="0 0 480 48"></svg></app-week-bar>
+<h1 class="auth-title">Your first week, <em>in a minute.</em></h1><p class="auth-lead">Sign up, answer a few questions, and get a week of training.</p>
+<a class="train-start" href="/train/sign-up">Start free</a><p class="auth-alt"><span>Only want a logbook?</span> <a class="auth-link" href="/train/sign-up">Start without a plan</a></p>
+<p>TB Gym’s own plans are for people who live in Lebanon.</p></app-train></app-root>
 <script src="main-ABC.js" type="module" fetchpriority="low"></script>
 ${STATE}
 </body></html>`;
@@ -239,12 +244,12 @@ test('rejects a /train page that is missing, lost its title, its link to the for
   );
   const findings = inspect({
     ...BUILD,
-    'train/index.html': TRAIN.replace('<em>Free.</em>', '<em>Today.</em>')
-      .replace('href="/train/sign-up"', 'href="/auth/register"')
+    'train/index.html': TRAIN.replace('<em>in a minute.</em>', '<em>Today.</em>')
+      .replaceAll('href="/train/sign-up"', 'href="/auth/register"')
       .replace(' ngh="3"', ''),
   });
   assert.deepEqual(findings, [
-    'train/index.html does not hold the title "Train with TB Gym. Free." as its <h1>.',
+    'train/index.html does not hold the title "Your first week, in a minute." as its <h1>.',
     'train/index.html holds no link to the form.',
     'train/index.html was not rendered by Angular: <app-root> carries no hydration mark.',
   ]);
@@ -252,7 +257,7 @@ test('rejects a /train page that is missing, lost its title, its link to the for
 
 test('rejects a /train page that keeps the coaches’ preview or holds a preview tag twice', () => {
   const coachesHead = TRAIN.replace(
-    'content="Train with TB Gym, free"',
+    'content="Your first week of training, free · TB Gym"',
     'content="TB Gym: coach both sides of the week"',
   ).replace('/images/og-train.jpg', '/images/og-home.jpg');
   assert.deepEqual(inspect({ ...BUILD, 'train/index.html': coachesHead }), [
@@ -281,9 +286,9 @@ test('rejects a /train page that keeps the coaches’ preview or holds a preview
 
 test('rejects a /train page that names a price or a currency, in its words or its tags', () => {
   for (const [from, to] of [
-    ['Programs come with Pro.', 'Pro is $15 a month.'],
-    ['Programs come with Pro.', 'Pro costs 15 USD.'],
-    ['Programs come with Pro.', 'See our prices.'],
+    ['get a week of training.', 'get a week of training. Pro is $15 a month.'],
+    ['get a week of training.', 'get a week of training. Pro costs 15 USD.'],
+    ['get a week of training.', 'get a week of training. See our prices.'],
     ['content="One place."', 'content="Pro for 1,300,000 LBP."'],
   ]) {
     assert.deepEqual(
@@ -303,7 +308,7 @@ test('rejects a /train page that asks for the homepage’s faces, and a shell th
   );
   assert.match(
     inspect({ ...BUILD, 'index.csr.html': TRAIN }).join('\n'),
-    /index\.csr\.html holds page text \("Train with TB Gym\."\)/,
+    /index\.csr\.html holds page text \("Your first week,"\)/,
   );
 });
 

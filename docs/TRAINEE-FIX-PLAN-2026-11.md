@@ -9041,6 +9041,11 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   questions…". The other way: the coachless plan's "answer four questions, and {Coach}, TB Gym's coach, puts…", which
   needs the name in the build and four questions always. Recommendation: keep until the card and the home program are
   settled, then write them into the build.
+- **CX13d · /train's title and picture.** Built as the row wrote: "Your first week of training, free · TB Gym", with
+  "·", while the app's other titles end "| TB Gym" ("Your first week | TB Gym" on the first run); the new picture
+  reads "Your first week of training, *free*" under the TB Gym mark, the bar drawn with its seven letters, and its
+  alt says so. The other way: "| TB Gym" here too. Recommendation: keep, and settle one separator for every title in
+  the rename slice (the name is a placeholder).
 - **CX14a · one program week a house week.** Built: a house week holds the sessions of one program week, so "Week 1 of
   Full Body Starter", its count, the collars and the ring fall on the same day; a session left from last week is
   placed first and nothing of the next week joins it, which leaves a chosen day free that week. The other way: a queue
