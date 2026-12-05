@@ -59,8 +59,11 @@ import type { StarterApi } from '../training/starter-api';
 import { ownRefusal, shownWorkoutName, startRefusalWords } from '../training/own-workout.models';
 import {
   mapRoutines,
+  nextUpRoutine,
   ROUTINES_FRAGMENT,
+  routineLastDoneLine,
   routineStartRefusalWords,
+  todayRoutineOrder,
   type RoutineCard,
 } from '../training/workout-routines.models';
 import {
@@ -290,9 +293,21 @@ export class ClientToday {
   private readonly routinesSettled = signal(false);
   /** The routine whose workout is on its way to starting. */
   protected readonly startingRoutine = signal<string | null>(null);
-  /** Today offers three; past three, "All routines" opens Training's list. */
-  protected readonly todayRoutines = computed(
-    () => this.routines()?.slice(0, TODAY_ROUTINES) ?? [],
+  /**
+   * Next up on a logger's start card (CX14d item 3): the routine started longest ago, for a trainee of the house whom
+   * Max does not coach. It reads the routines Today already reads; null with none, and for anyone else.
+   */
+  protected readonly nextUp = computed(() =>
+    this.voice() === 'trainee' && this.startCard() ? nextUpRoutine(this.routines() ?? []) : null,
+  );
+  /** Next up's "last done Mon 16 Nov", as Training's list writes it; null before it was first started. */
+  protected readonly nextUpDone = computed(() => {
+    const routine = this.nextUp();
+    return routine ? routineLastDoneLine(routine, this.locale) : null;
+  });
+  /** Today offers three, Next up first (CX14d); past three, "All routines" opens Training's list. */
+  protected readonly todayRoutines = computed(() =>
+    todayRoutineOrder(this.routines() ?? [], this.nextUp(), TODAY_ROUTINES),
   );
   protected readonly moreRoutines = computed(() => (this.routines()?.length ?? 0) > TODAY_ROUTINES);
   protected readonly routinesFragment = ROUTINES_FRAGMENT;

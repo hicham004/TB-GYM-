@@ -2559,3 +2559,107 @@ test('a rest day of a trainee’s program says a session of this week still here
     fullPage: true,
   });
 });
+
+// ---------- the trainee fix plan's CX14d: a logger's Next up, and at most one ask on Today ----------
+
+/** What Chrome fires when a page can be installed, as Me's specs fake it: the install banner then has something to offer. */
+async function offerInstall(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    Object.assign(event, {
+      prompt: () => Promise.resolve(),
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    });
+    window.dispatchEvent(event);
+  });
+}
+
+for (const [width, height, text] of [
+  [390, 844, ''],
+  [360, 780, '200%'],
+] as const) {
+  test(`at ${width}px${text ? ` with ${text} text` : ''} a logger’s start card names Next up, the routine started longest ago, its start first (CX14d)`, async ({
+    page,
+  }) => {
+    await openTraineeToday(page, width, height, {
+      extra: {
+        'GET /api/training/me/routines': (route: Route) =>
+          json(
+            route,
+            200,
+            routinesView(
+              [
+                ['Push day', '2026-10-12'],
+                ['Legs', '2026-10-14'],
+                ['Core', '2026-10-13'],
+                ['Pull day', '2026-10-05'],
+              ].map(([name, lastStartedOn], index) =>
+                routineView({ routineId: `routine-${index + 1}`, name, lastStartedOn }),
+              ),
+              { limit: 50, isFreeLimit: false, canSave: true },
+            ),
+          ),
+      },
+    });
+    if (text) await page.addStyleTag({ content: `html { font-size: ${text} !important; }` });
+
+    const card = page.locator('section.today-card');
+    await expect(card.locator('[data-next-up]')).toHaveText(
+      'Next up · Pull day · last done Mon 5 Oct',
+    );
+    // Next up's start first, even past the first three saved; the others in the order saved.
+    await expect(card.locator('[data-start-routine]')).toHaveText(['Pull day', 'Push day', 'Legs']);
+    await expect(card.locator('[data-all-routines]')).toBeVisible();
+    await expect(card.locator('.today-action')).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+    await page.screenshot({
+      path: test.info().outputPath(`cx14d-today-next-up-${width}${text ? '-200' : ''}.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('a trainee on Free with nothing else to ask is offered the app in the ask’s place, under the day’s card (CX14d)', async ({
+  page,
+}) => {
+  await openTraineeToday(page, 390, 844);
+  await offerInstall(page);
+
+  const offer = page.getByRole('region', { name: 'Add TB Gym to your home screen' });
+  await expect(offer).toBeVisible();
+  await expect(page.locator('app-install-card')).toHaveCount(1);
+  // Under the day's card, ahead of Also today: the one ask.
+  const card = await page.locator('section.today-card').boundingBox();
+  const box = await offer.boundingBox();
+  const also = await page.locator('app-today-also').boundingBox();
+  expect(box!.y).toBeGreaterThan(card!.y + card!.height - 1);
+  expect(also!.y).toBeGreaterThanOrEqual(box!.y + box!.height - 1);
+  await expectNoHorizontalOverflow(page);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx14d-today-ask-install-390.png'),
+    fullPage: true,
+  });
+});
+
+test('on Pro with no program the Pro card is the one ask, and the app’s offer waits (CX14d)', async ({
+  page,
+}) => {
+  await openTraineeToday(page, 390, 844, {
+    tier: 'ProPlus',
+    extra: {
+      'GET /api/client-plan/me': (route: Route) => json(route, 200, ownPlans([RUNNING_PRO])),
+      'GET /api/house-plans/me': (route: Route) => json(route, 200, housePlans()),
+    },
+  });
+  await offerInstall(page);
+
+  await expect(page.locator('[data-pro-card]')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Add TB Gym to your home screen' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await page.screenshot({
+    path: test.info().outputPath('cx14d-today-ask-pro-390.png'),
+    fullPage: true,
+  });
+});

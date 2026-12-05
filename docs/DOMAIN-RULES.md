@@ -752,6 +752,10 @@ one key a payload for the page's life and the read's version (a stale version is
 the same key); nothing is kept on the phone. Its guard and the server let in a trainee off Max alone. Your answers
 opens it again at its first question while `mayRun` holds, and the shelf (CX13c2) starts a start-here program on the
 first chosen day the read gives (StarterFollow's window, TRN-038) and asks "I want one" while no home program stands.
+A logger (CX14d: a trainee off Max with no starter followed and no program, whose answers keep no days, count or
+mark) is asked at a workout's finish "How many days a week do you want to train?", 2, 3, 4 or "Not sure yet", sent
+through `PUT …/me/answers` as the count or the mark with every other answer as kept, under the profile's version (a
+stale one read again and sent once more); Today's week line then counts toward it and Me's answers say it.
 
 ## 3. Products, enrollments, payments, programs, and access
 
@@ -2030,7 +2034,10 @@ lift about {k} times.", its note where a coach's note shows; each guided set "Gu
 guide none. Its reps start at the guide (TRN-029 v4) and a guided set's rest runs the rest's clock as a program's set's
 does (the workout's id, its name and the exercise shown, so the plate opens the player there); any other set of one's
 own rests on nothing. Its finish asks no name, so it keeps the session's; history's row and the workout's page name
-its program where they say "Your own workout" of any other, and its actions stay a workout of one's own's.
+its program where they say "Your own workout" of any other, and its actions stay a workout of one's own's. Its finish (CX14d)
+is headed "Day A done." for a starter's session (the summary's `starterLetter`), and under the starting line says the
+summary's `next`, "Next: Saturday · Day B", the day in Today's words ("Today" on the same day) and a program's session
+by its name, after "Back at it. That's what counts." when `cameBack` holds; a coach's client's finish says neither.
 
 **TRN-039** Placing a starter's sessions on a trainee's house weeks (`StarterWeek` 2.0, the trainee fix plan's CX14a1;
 1.0, CX13a2's, placed week 1 alone, the same way). A pure, named and versioned rule in Training (`Key` "StarterWeek",

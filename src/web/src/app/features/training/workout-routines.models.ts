@@ -90,6 +90,39 @@ export function routineLastDoneLine(routine: RoutineCard, locale: string): strin
 }
 
 /**
+ * Next up on a logger's Today (the trainee fix plan's CX14d item 3): the routine started longest ago, by `lastStartedOn`
+ * (TRN-036). One never started counts as oldest; ties keep the order saved. Null with no routine.
+ */
+export function nextUpRoutine(routines: readonly RoutineCard[]): RoutineCard | null {
+  let chosen: RoutineCard | null = null;
+  for (const routine of routines) {
+    if (chosen === null || startedEarlier(routine, chosen)) chosen = routine;
+  }
+  return chosen;
+}
+
+/** `a` was last started strictly before `b`; never started is earliest of all. Days are `YYYY-MM-DD`. */
+function startedEarlier(a: RoutineCard, b: RoutineCard): boolean {
+  if (a.lastStartedOn === b.lastStartedOn) return false;
+  if (a.lastStartedOn === null) return true;
+  if (b.lastStartedOn === null) return false;
+  return a.lastStartedOn < b.lastStartedOn;
+}
+
+/**
+ * The routines Today offers (T10b's three): Next up first when there is one (CX14d), even past the first three saved,
+ * then the others in the order saved.
+ */
+export function todayRoutineOrder(
+  routines: readonly RoutineCard[],
+  first: RoutineCard | null,
+  count: number,
+): RoutineCard[] {
+  const rest = first ? routines.filter((routine) => routine.id !== first.id) : [...routines];
+  return [...(first ? [first] : []), ...rest].slice(0, count);
+}
+
+/**
  * What stands in a save's place once the trainee keeps as many routines as they may, as the server's
  * `routine_limit` says it: Free's number, or a paid plan's.
  */

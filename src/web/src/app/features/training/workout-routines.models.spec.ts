@@ -16,12 +16,14 @@ import {
   differsFromRoutine,
   mapRoutine,
   mapRoutines,
+  nextUpRoutine,
   routineChangeRefusalWords,
   routineExercisesLine,
   routineLastDoneLine,
   routineLimitWords,
   routineRefusal,
   routineStartRefusalWords,
+  todayRoutineOrder,
   withRoutine,
   workoutSteps,
 } from './workout-routines.models';
@@ -242,5 +244,29 @@ describe('saved routines on screen (the trainee fix plan’s T10b, D9)', () => {
         'any start’s words',
       );
     });
+  });
+});
+
+describe('Next up on a logger’s Today (the trainee fix plan’s CX14d item 3)', () => {
+  const routine = (id: string, lastStartedOn: string | null) =>
+    mapRoutine(routineView({ routineId: id, name: id, lastStartedOn }));
+
+  it('is the routine started longest ago, a never started one first of all, ties in the order saved', () => {
+    const push = routine('Push', '2026-10-12');
+    const pull = routine('Pull', '2026-10-05');
+    const legs = routine('Legs', '2026-10-14');
+    expect(nextUpRoutine([push, pull, legs])?.id).toBe('Pull');
+    expect(nextUpRoutine([push, routine('New', null), pull])?.id).toBe('New');
+    expect(nextUpRoutine([routine('A', null), routine('B', null)])?.id).toBe('A');
+    expect(nextUpRoutine([routine('A', '2026-10-05'), routine('B', '2026-10-05')])?.id).toBe('A');
+    expect(nextUpRoutine([])).toBeNull();
+  });
+
+  it('puts Next up first on Today, even past the first three, then the others in the order saved', () => {
+    const list = ['A', 'B', 'C', 'D'].map((id) => routine(id, null));
+    expect(todayRoutineOrder(list, list[3], 3).map((item) => item.id)).toEqual(['D', 'A', 'B']);
+    expect(todayRoutineOrder(list, list[1], 3).map((item) => item.id)).toEqual(['B', 'A', 'C']);
+    expect(todayRoutineOrder(list, null, 3).map((item) => item.id)).toEqual(['A', 'B', 'C']);
+    expect(todayRoutineOrder([], null, 3)).toEqual([]);
   });
 });

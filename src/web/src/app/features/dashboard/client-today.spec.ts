@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientAccessStore } from '../../core/access/client-access.store';
 import { ApiClient } from '../../core/api/api-client';
 import type { ClientSelfProfile, UpdateClientIntakeRequest } from '../../core/api/api.models';
+import { InstallPrompt, type InstallOffer } from '../../core/pwa/install-prompt';
 import type {
   ClientTrainingDayResult,
   HouseCoachCardView,
@@ -1952,6 +1953,87 @@ describe('ClientToday', () => {
       expect(focusRings(buttons[0]).at(-1)).toBe('var(--tb-on-brand)');
     });
 
+    describe('Next up (the trainee fix plan’s CX14d item 3)', () => {
+      const dated = (...items: [string, string | null][]) =>
+        routinesView(
+          items.map(([name, lastStartedOn], index) =>
+            routineView({ routineId: `routine-${index + 1}`, name, lastStartedOn }),
+          ),
+          { limit: 50, isFreeLimit: false, canSave: true },
+        );
+      const nextUp = (host: HTMLElement) => host.querySelector('.today-card [data-next-up]');
+
+      it('names the routine started longest ago above the routines, its start first, with when it was last done', async () => {
+        const { host } = await render(
+          withRoutines(
+            dated(
+              ['Push day', '2026-09-18'],
+              ['Pull day', '2026-09-10'],
+              ['Legs', '2026-09-20'],
+              ['Core', '2026-09-15'],
+            ),
+          ),
+        );
+
+        expect(textOf(nextUp(host))).toBe('Next up · Pull day · last done Thu 10 Sep');
+        expect(nextUp(host)!.querySelector('bdi')!.getAttribute('dir')).toBe('auto');
+        // Next up first, the others in the order saved; Start a workout keeps its place above them.
+        expect(starts(host).map((item) => textOf(item))).toEqual(['Pull day', 'Push day', 'Legs']);
+        expect(host.querySelector('a[data-all-routines]')).not.toBeNull();
+        const start = card(host).querySelector('button[data-start-own]')!;
+        expect(
+          start.compareDocumentPosition(nextUp(host)!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+          nextUp(host)!.compareDocumentPosition(starts(host)[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      });
+
+      it('counts one never started as oldest, keeps the order saved on a tie, and reaches past the first three', async () => {
+        const never = await render(
+          withRoutines(dated(['A', '2026-09-18'], ['B', null], ['C', null], ['D', '2026-09-01'])),
+        );
+        // Never started, so no "last done"; of the two never started, the first saved.
+        expect(textOf(nextUp(never.host))).toBe('Next up · B');
+        expect(starts(never.host).map((item) => textOf(item))).toEqual(['B', 'A', 'C']);
+        TestBed.resetTestingModule();
+
+        const tie = await render(
+          withRoutines(dated(['A', '2026-09-18'], ['B', '2026-09-10'], ['C', '2026-09-10'])),
+        );
+        expect(textOf(nextUp(tie.host))).toBe('Next up · B · last done Thu 10 Sep');
+        expect(starts(tie.host).map((item) => textOf(item))).toEqual(['B', 'A', 'C']);
+        TestBed.resetTestingModule();
+
+        const fourth = await render(
+          withRoutines(
+            dated(
+              ['A', '2026-09-18'],
+              ['B', '2026-09-19'],
+              ['C', '2026-09-20'],
+              ['D', '2026-09-02'],
+            ),
+          ),
+        );
+        expect(textOf(nextUp(fourth.host))).toBe('Next up · D · last done Wed 2 Sep');
+        expect(starts(fourth.host).map((item) => textOf(item))).toEqual(['D', 'A', 'B']);
+      });
+
+      it('names none for a trainee Max coaches, whose routines keep the order saved', async () => {
+        const { host } = await render({
+          ...maxTrainee(),
+          day: day(),
+          upcoming: nothingAssigned(),
+          ownApi: {
+            routines: vi.fn(() => of(dated(['A', '2026-09-18'], ['B', '2026-09-10']))),
+          },
+        });
+
+        expect(starts(host).map((item) => textOf(item))).toEqual(['A', 'B']);
+        expect(nextUp(host)).toBeNull();
+      });
+    });
+
     it('offers three, and past three links All routines to Training’s list', async () => {
       const { host } = await render(withRoutines(named('A', 'B', 'C', 'D')));
 
@@ -3833,6 +3915,91 @@ describe('ClientToday: the plan line and the Pro card (trainee fix plan CX02b)',
 });
 
 // ---------- Today is the week (trainee fix plan CX14b1) ----------
+
+describe('ClientToday: one ask (the trainee fix plan’s CX14d item 4)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  /** The browser offers to install the app, as the install card's specs fake it. */
+  const installable = () => ({
+    provide: InstallPrompt,
+    useValue: {
+      offer: signal<InstallOffer>('prompt'),
+      bannerOffer: signal<InstallOffer>('prompt'),
+      install: vi.fn(),
+      dismissBanner: vi.fn(),
+    },
+  });
+  const proPlan = vi.fn(() =>
+    of({
+      today: '2026-09-21',
+      plans: [
+        {
+          id: 'pro',
+          name: 'Pro+ Programs',
+          optionLabel: '4 weeks',
+          description: null,
+          startDate: '2026-09-14',
+          lastDay: '2026-10-11',
+          cancelledOn: null,
+          status: 'Active',
+          features: ['Training'],
+          houseTier: 'ProPlus',
+        },
+      ],
+      coachName: null,
+    }),
+  );
+  const banner = (host: HTMLElement) => host.querySelector('app-install-card section.install');
+
+  it('shows the Pro card and waits with the install banner while it shows', async () => {
+    const { host } = await render({
+      ...trainee({
+        getSelfProfile: vi.fn(() =>
+          of(finishedProfile({ selfDirected: true, houseTier: 'ProPlus' })),
+        ),
+        getOwnPlans: proPlan,
+      }),
+      day: day(),
+      upcoming: nothingAssigned(),
+      providers: [installable()],
+    });
+
+    expect(host.querySelector('[data-pro-card]')).not.toBeNull();
+    expect(banner(host)).toBeNull();
+  });
+
+  it('draws the install banner in the ask’s place under the day’s card while no other ask shows', async () => {
+    const { host } = await render({
+      ...trainee({
+        getOwnPlans: vi.fn(() => of({ today: '2026-09-21', plans: [], coachName: null })),
+      }),
+      day: day(),
+      upcoming: nothingAssigned(),
+      providers: [installable()],
+    });
+
+    expect(host.querySelector('[data-pro-card]')).toBeNull();
+    const ask = banner(host)!;
+    expect(ask).not.toBeNull();
+    expect(host.querySelectorAll('app-install-card')).toHaveLength(1);
+    // Under the day's card, ahead of Also today.
+    const below = host.querySelector('.today-below')!;
+    expect(below.contains(ask)).toBe(true);
+    const card = host.querySelector('section.today-card')!;
+    expect(card.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const also = below.querySelector('app-today-also')!;
+    expect(ask.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps a coach’s client’s banner at the page’s foot, as before', async () => {
+    const { host } = await render({ providers: [installable()] });
+
+    const ask = banner(host)!;
+    expect(ask).not.toBeNull();
+    expect(host.querySelectorAll('app-install-card')).toHaveLength(1);
+    expect(host.querySelector('.today-below')!.contains(ask)).toBe(false);
+  });
+});
 
 describe('ClientToday: TB Gym’s starter on Today, and a program’s session still here (trainee fix plan CX14b)', () => {
   afterEach(() => TestBed.resetTestingModule());

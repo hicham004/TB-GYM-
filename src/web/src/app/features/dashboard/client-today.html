@@ -686,6 +686,15 @@
                 <!-- Saved routines (T10b, D9): each an outlined start by its name, Start a workout the one
                      filled action; past three, Training's list. -->
                 @if (todayRoutines().length > 0) {
+                  <!-- A logger's Next up (CX14d item 3): the routine started longest ago, its start first below. -->
+                  @if (nextUp(); as next) {
+                    <p class="today-next-up" data-next-up>
+                      <strong i18n>Next up</strong> · <bdi dir="auto">{{ next.name }}</bdi>
+                      @if (nextUpDone(); as done) {
+                        · {{ done }}
+                      }
+                    </p>
+                  }
                   <ul class="today-routines" aria-label="Your routines" i18n-aria-label>
                     @for (routine of todayRoutines(); track routine.id) {
                       <li>
@@ -870,6 +879,11 @@
 
   <!-- Drawn once they and everything above have answered, so nothing above pushes them down. -->
   <div class="today-below" [class.today-below--waiting]="!belowDrawn()">
+    <!-- Today's one ask in TB Gym's own space (CX14d, the coachless plan's 3.4), under the day's card: the Pro card,
+         which the plan line draws above itself, first; the install banner only while no other ask shows. -->
+    @if (inHouse() && belowDrawn() && !proCardShown()) {
+      <app-install-card variant="banner" />
+    }
     @if (houseTrainee() && coreDrawn()) {
       <!-- A self-directed trainee's plan in a line, and on Pro with no program its card (CX02b): lazy. -->
       @defer (on immediate) {
@@ -887,6 +901,9 @@
     <app-today-also [today]="localDate()" [voice]="voice()" />
     <app-today-coach-message [today]="localDate()" [timeZone]="timeZone()" [voice]="voice()" />
   </div>
-  <!-- Only where the browser can install the app, never in the app itself, and gone for a month once dismissed. -->
-  <app-install-card variant="banner" />
+  <!-- Only where the browser can install the app, never in the app itself, and gone for a month once dismissed. A
+       coach's space keeps it at the page's foot; TB Gym's own space draws it in the ask's place above (CX14d). -->
+  @if (!inHouse()) {
+    <app-install-card variant="banner" />
+  }
 </div>

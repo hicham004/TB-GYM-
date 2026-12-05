@@ -3,9 +3,14 @@ import type { WorkoutFinishSummaryView, WorkoutStartingLineView } from '../../co
 import type { Motion } from '../../core/motion/motion';
 import {
   FINISH_MOMENT,
+  finishLine,
+  finishNext,
   finishRecordLines,
   finishSetsFigure,
+  finishStartingHeading,
   finishStartingLines,
+  finishTimeWords,
+  movesLogged,
   planFinishCounts,
   playFinishMoment,
   type FinishFormats,
@@ -177,6 +182,87 @@ describe('finishSetsFigure (T5a)', () => {
     expect(finishSetsFigure(0, 1, true)).toBe('0');
     expect(finishSetsFigure(3, 3, false)).toBe('3 / 3');
     expect(finishSetsFigure(0, 1, false)).toBe('0 / 1');
+  });
+});
+
+describe('the finish in TB Gym’s own space (trainee fix plan CX14d)', () => {
+  it('writes the time in whole minutes, under a minute and past an hour', () => {
+    expect(finishTimeWords(0)).toBe('under a minute');
+    expect(finishTimeWords('59')).toBe('under a minute');
+    expect(finishTimeWords(60)).toBe('1 min');
+    expect(finishTimeWords(119)).toBe('1 min');
+    expect(finishTimeWords(2040)).toBe('34 min');
+    expect(finishTimeWords(3599)).toBe('59 min');
+    expect(finishTimeWords(3600)).toBe('1 h');
+    expect(finishTimeWords('4320')).toBe('1 h 12 min');
+    expect(finishTimeWords(7260)).toBe('2 h 1 min');
+  });
+
+  it('makes the tiles one line, the sets and moves with their plurals, with no volume', () => {
+    expect(finishLine(summary({ durationSeconds: 2050, completedSetCount: '8' }), 4)).toBe(
+      '34 min · 8 sets · 4 moves',
+    );
+    expect(finishLine(summary({ durationSeconds: 30, completedSetCount: 1 }), 1)).toBe(
+      'under a minute · 1 set · 1 move',
+    );
+    expect(finishLine(summary({ durationSeconds: 4330 }), 6)).toBe(
+      '1 h 12 min · 11 sets · 6 moves',
+    );
+  });
+
+  it('counts the moves with a set logged, an exercise once however many rows it took', () => {
+    const set = (isCompleted: boolean) => ({ isCompleted });
+    expect(
+      movesLogged([
+        { actualExerciseId: 'squat', sets: [set(true), set(false)] },
+        { actualExerciseId: 'squat', sets: [set(true)] },
+        { actualExerciseId: 'row', sets: [set(false)] },
+        { actualExerciseId: 'press', sets: [set(true)] },
+      ]),
+    ).toBe(2);
+    expect(movesLogged([])).toBe(0);
+  });
+
+  it('heads the starting line with its moves and sets, an exercise in two units counted once', () => {
+    expect(
+      finishStartingHeading(
+        summary({
+          startingLines: [
+            line('Back squat', 3, 8, 60),
+            line('Back squat', '2', 5, 135, 'Pound'),
+            line('Pull-up', 2, 12, null),
+            line('Goblet squat', 1, 10, 14),
+          ],
+        }),
+      ),
+    ).toBe('Your starting line: 3 moves, 8 sets.');
+    expect(finishStartingHeading(summary({ startingLines: [line('Plank', 1, 1, null)] }))).toBe(
+      'Your starting line: 1 move, 1 set.',
+    );
+  });
+
+  it('says what comes next: Today, the weekday within six days, else the date; Day B or the session', () => {
+    const today = '2026-12-03';
+    expect(finishNext(null, today, 'en-US')).toBeNull();
+    expect(finishNext(undefined, today, 'en-US')).toBeNull();
+    expect(
+      finishNext({ date: '2026-12-05', name: 'Full Body Starter', letter: 'B' }, today, 'en-US'),
+    ).toEqual({ day: 'Saturday', session: 'Day B' });
+    expect(
+      finishNext({ date: '2026-12-03', name: 'Full Body Starter', letter: 'B' }, today, 'en-US'),
+    ).toEqual({ day: 'Today', session: 'Day B' });
+    expect(
+      finishNext({ date: '2026-12-04', name: 'Lower B', letter: null }, today, 'en-US'),
+    ).toEqual({
+      day: 'Friday',
+      session: 'Lower B',
+    });
+    expect(
+      finishNext({ date: '2026-12-10', name: 'Lower B', letter: null }, today, 'en-US'),
+    ).toEqual({
+      day: 'Thu 10 Dec',
+      session: 'Lower B',
+    });
   });
 });
 
@@ -357,6 +443,20 @@ describe('playFinishMoment', () => {
       ['11 / 12', 11],
       ['2,187.5', 2187.5],
     ]);
+  });
+
+  it('rises the house’s one line with the other parts and counts nothing up (CX14d)', () => {
+    page(true, true);
+    host.querySelector('.summary-stats')!.replaceWith(
+      Object.assign(document.createElement('p'), {
+        className: 'finish-line',
+        textContent: '50 min · 11 sets · 2 moves',
+      }),
+    );
+    const stub = motion(true);
+    playFinishMoment(host, summary(), stub, formats, true);
+    expect((animate.mock.contexts as Element[]).map(name)).toContain('p.finish-line');
+    expect(stub.countUp).not.toHaveBeenCalled();
   });
 
   it('holds each number at its final size while the digits run, then lets it go', () => {

@@ -4,6 +4,7 @@ import type {
   WorkoutStartingLineView,
 } from '../../core/api/generated';
 import { EASE, type Motion } from '../../core/motion/motion';
+import { daysBetween, starterDayWords } from '../dashboard/today-starter.models';
 import {
   bestOfEachKind,
   lineKey,
@@ -12,6 +13,7 @@ import {
   spokenMark,
   type RecordKind,
 } from './record-marks';
+import { countLines, movesWords, setsWords, startingLineHeading } from './workout-counts';
 
 /**
  * The finish (docs/MOTION-PLAN-2026-11.md, W4). The finish summary replaces the workout in one
@@ -21,7 +23,8 @@ import {
  * invented) and the share card lands last with its own spring (the summary's stylesheet sets its
  * delay, so there is one entrance, not two). Everything runs on the Web Animations API through
  * `Motion` (no GSAP), nothing blocks Back to Today or Share, and with reduced motion or the switch
- * on the summary and its numbers appear at once, as the template drew them.
+ * on the summary and its numbers appear at once, as the template drew them. In TB Gym's own space the tiles are one
+ * line (the trainee fix plan's CX14d): it rises with the other parts and nothing counts up.
  *
  * `planFinishCounts` reads what each number counts to (pure, tested); `playFinishMoment` plays the
  * moment on the rendered summary after the next render.
@@ -121,6 +124,78 @@ export function startingLineFigures(line: WorkoutStartingLineView, locale: strin
   return sets === 1
     ? $localize`1 set · ${best}:best:`
     : $localize`${sets}:sets: sets · best ${best}:best:`;
+}
+
+/**
+ * The finish's time in words (the trainee fix plan's CX14d, the coachless plan's 5.6): "under a minute", "34 min", and
+ * past an hour "1 h 12 min" or "1 h". Whole minutes, never rounded up, so a minute and a half reads "1 min".
+ */
+export function finishTimeWords(seconds: number | string): string {
+  const minutes = Math.floor(Math.max(0, Number(seconds) || 0) / 60);
+  if (minutes < 1) return $localize`under a minute`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return $localize`${minutes}:minutes: min`;
+  return rest === 0
+    ? $localize`${hours}:hours: h`
+    : $localize`${hours}:hours: h ${rest}:minutes: min`;
+}
+
+/**
+ * The finish's one line in TB Gym's own space (CX14d, the lead's call L91), in place of the tiles: "34 min · 8 sets ·
+ * 4 moves", the sets logged and the moves with a set logged, with no volume.
+ */
+export function finishLine(summary: WorkoutFinishSummaryView, moves: number): string {
+  return [
+    finishTimeWords(summary.durationSeconds),
+    setsWords(Number(summary.completedSetCount)),
+    movesWords(moves),
+  ].join(' · ');
+}
+
+/** The moves a workout logged a set of: each exercise once, however many rows it took. */
+export function movesLogged(
+  exercises: readonly {
+    readonly actualExerciseId: string;
+    readonly sets: readonly { readonly isCompleted: boolean }[];
+  }[],
+): number {
+  return new Set(
+    exercises
+      .filter((exercise) => exercise.sets.some((set) => set.isCompleted))
+      .map((exercise) => exercise.actualExerciseId),
+  ).size;
+}
+
+/** The starting line's heading in TB Gym's own space (CX14d): "Your starting line: 4 moves, 8 sets." */
+export function finishStartingHeading(summary: WorkoutFinishSummaryView): string {
+  return startingLineHeading(countLines(summary.startingLines ?? []));
+}
+
+/** "Next: Saturday · Day B" (CX14d), its two halves: the day as Today writes it and the session. */
+export interface FinishNext {
+  readonly day: string;
+  readonly session: string;
+}
+
+/**
+ * What comes next after a finish in TB Gym's own space (CX14a's `next`): the day as Today writes it ("Today", the
+ * weekday within six days, else "Thu 10 Dec"), and the starter's "Day B" or a program's session by its name.
+ */
+export function finishNext(
+  next: WorkoutFinishSummaryView['next'],
+  today: string,
+  locale: string,
+): FinishNext | null {
+  if (!next) return null;
+  const day =
+    daysBetween(today, next.date) === 0
+      ? $localize`:The finish's next session, on the same day:Today`
+      : starterDayWords(next.date, today, locale);
+  return {
+    day,
+    session: next.letter ? $localize`Day ${next.letter}:letter:` : next.name,
+  };
 }
 
 /** What each number counts to, from the summary's fields (a number or a string on the wire). */

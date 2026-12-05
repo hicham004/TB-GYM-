@@ -3503,6 +3503,89 @@ describe('TodayTraining, a program’s workout through the player’s basics (tr
     expect(summary.querySelector('app-share-teaser')).toBeNull();
   });
 
+  it('in TB Gym’s own space says one line, counts the starting line and names the program’s next session (CX14d)', async () => {
+    const { fixture, host } = await render(
+      {
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true }))),
+        completeMyWorkout: finishedWith({
+          durationSeconds: 4330,
+          startingLines: [
+            {
+              exerciseId: 'exercise-1',
+              exerciseName: 'Back squat',
+              unit: 'Kilogram',
+              setCount: 1,
+              repetitions: 6,
+              load: 100,
+            },
+          ],
+          next: { date: '2026-09-03', name: 'Lower B', letter: null },
+          cameBack: false,
+        }),
+      },
+      day(),
+      signal<string | null>('tenant-1'),
+      accountUnit(),
+      HOUSE,
+    );
+    press(host, 'Log set');
+    await settle(fixture);
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    const summary = query<HTMLElement>(host, '.finish-summary');
+    // A program's session keeps its eyebrow and its name; its day is the session's, never "Day A".
+    expect(Array.from(summary.querySelectorAll(':scope > p')).map((line) => textOf(line))).toEqual([
+      'SESSION COMPLETE',
+      'Lower A',
+      '1 h 12 min · 1 set · 1 move',
+      'Next time, these are the numbers to beat.',
+      'Next: Thu 3 Sep · Lower B',
+    ]);
+    expect(textOf(query(summary, 'h2'))).toBe('Workout done.');
+    expect(summary.querySelector('.summary-stats, [data-stat]')).toBeNull();
+    expect(textOf(query(summary, 'h3'))).toBe('Your starting line: 1 move, 1 set.');
+    expect(summary.querySelector('[data-came-back]')).toBeNull();
+    // A program's follower is never asked their days a week.
+    expect(summary.querySelector('app-finish-days')).toBeNull();
+  });
+
+  it('keeps a coach’s client’s tiles and heading, and says nothing of what comes next (CX14d)', async () => {
+    const { fixture, host } = await render({
+      completeMyWorkout: finishedWith({
+        startingLines: [
+          {
+            exerciseId: 'exercise-1',
+            exerciseName: 'Back squat',
+            unit: 'Kilogram',
+            setCount: 1,
+            repetitions: 6,
+            load: 100,
+          },
+        ],
+        starterLetter: 'A',
+        next: { date: '2026-08-27', name: 'Lower B', letter: null },
+        cameBack: true,
+      }),
+    });
+    press(host, 'Log set');
+    await settle(fixture);
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+
+    const summary = query<HTMLElement>(host, '.finish-summary');
+    expect(textOf(query(summary, 'h2'))).toBe('Workout done.');
+    expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1 / 1');
+    expect(textOf(query(summary, 'h3'))).toBe('Your starting line');
+    expect(
+      summary.querySelector('.finish-line, [data-finish-next], [data-came-back], app-finish-days'),
+    ).toBeNull();
+  });
+
   it('says "1 record" and "2 records", the word agreeing with its number, and lists records before starting lines (CX04)', async () => {
     const squat = personalRecord();
     const row = { ...personalRecord(), setPerformanceId: 'record-row', exerciseName: 'Row' };

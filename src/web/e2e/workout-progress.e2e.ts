@@ -8,6 +8,7 @@ import type {
   PoolExerciseView,
   PreviousExercisePerformanceView,
   RecordSetActualRequest,
+  WorkoutFinishSummaryView,
   WorkoutStartingLineView,
 } from '../src/app/core/api/generated';
 import { finishedProfile } from '../src/testing/intake-fixtures';
@@ -1428,6 +1429,8 @@ function ownServer(
     own?: readonly PoolExerciseView[];
     /** The lines the finish says the workout started (CX04); none unless a test says so. */
     startingLines?: readonly WorkoutStartingLineView[];
+    /** What the finish says comes next (CX14a's letter, next and came back); nothing unless a test says so. */
+    finish?: Pick<WorkoutFinishSummaryView, 'starterLetter' | 'next' | 'cameBack'>;
   } = {},
 ) {
   const pool = options.pool ?? POOL;
@@ -1554,6 +1557,7 @@ function ownServer(
             : [],
           personalRecords: [],
           startingLines: options.startingLines ?? [],
+          ...options.finish,
         },
       });
     },
@@ -2258,15 +2262,16 @@ test.describe('A workout of one’s own (N9b3)', () => {
       // its sets are counted without "of" (trainee fix plan T5a).
       await expect(summary.getByText('SESSION COMPLETE')).toHaveCount(0);
       await expect(summary.locator('.eyebrow')).toHaveCount(0);
-      await expect(summary.locator(':scope > p:not(.start-next)')).toHaveCount(0);
-      await expect(summary.locator('[data-stat="sets"] strong')).toHaveText('1');
-      await expect(summary.locator('[data-stat="sets"]')).toHaveText(/^1\s*sets logged$/);
-      await expect(summary.locator('[data-stat="volume"] strong')).toHaveText('200');
+      await expect(summary.locator(':scope > p:not(.start-next, .finish-line)')).toHaveCount(0);
+      // In TB Gym's own space the tiles are one line, with no volume (trainee fix plan CX14d).
+      await expect(summary.locator('.finish-line')).toHaveText('25 min · 1 set · 1 move');
+      await expect(summary.locator('[data-stat]')).toHaveCount(0);
       // A first workout is its starting line, said and never counted as "0 records" (CX04), and "Workout
       // done." holds the focus Finish workout had (B26).
       await expect(page.getByRole('heading', { name: /Workout done/ })).toBeFocused();
-      await expect(summary.locator('[data-stat="records"]')).toHaveCount(0);
-      await expect(summary.getByRole('heading', { name: 'Your starting line' })).toBeVisible();
+      await expect(
+        summary.getByRole('heading', { name: 'Your starting line: 1 move, 1 set.' }),
+      ).toBeVisible();
       await expect(summary.locator('.start-list li')).toHaveText([
         /^Goblet squat\s*1 set · 20 kg × 10$/,
       ]);
@@ -3155,6 +3160,168 @@ function pickerRow(sheet: Locator, name: string): Locator {
 // plays like a GIF too, in the player and as a thumbnail in the picker, granted only once it is seen.
 // The trainee fix plan's T10b (D9): while the house keeps routines, Finish workout? asks the workout's name, and
 // the finish screen saves it as a routine, every dialog dark over the player.
+// The trainee fix plan's CX14d: the finish in TB Gym's own space says one line, counts its starting line, says what
+// comes next after a coach's workout, and asks a logger their days a week once.
+test.describe('The finish says what comes next (the trainee fix plan’s CX14d)', () => {
+  /** Goblet squat with both sets logged, ready to finish. */
+  const logged = () =>
+    ownWorkout(
+      [ownExercise(POOL[0], 1, [ownSet('goblet', 1, true), ownSet('goblet', 2, true)])],
+      3,
+    );
+  /** Day A of Full Body Starter, started from its session, both sets logged (CX11b2). */
+  const coachLogged = (): OwnWorkoutView => ({
+    ...logged(),
+    name: 'Day A',
+    source: coachSourceView(),
+  });
+  const startingLine: WorkoutStartingLineView = {
+    exerciseId: 'goblet',
+    exerciseName: 'Goblet squat',
+    unit: 'Kilogram',
+    setCount: 2,
+    repetitions: 10,
+    load: 20,
+  };
+  const summary = (page: Page) => page.getByRole('region', { name: 'Workout summary' });
+  async function finish(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await page.getByRole('button', { name: 'Confirm finish' }).click();
+    await expect(summary(page).getByRole('heading', { level: 2 })).toBeFocused();
+  }
+  /** A trainee on Free with no starter and no program, who has given no days a week (CX13a's answers). */
+  const logger = (version = 9, kept: { daysPerWeek?: number | null } = {}) =>
+    finishedProfile({
+      selfDirected: true,
+      version,
+      answers: {
+        experience: 'UnderAYear',
+        place: null,
+        days: [],
+        daysPerWeek: kept.daysPerWeek ?? null,
+        daysPerWeekNotSure: false,
+        goal: 'GetStronger',
+      },
+    });
+  const finishParts =
+    '.finish-summary h2, .finish-summary .finish-line, .finish-summary h3, .start-list li, .start-next, .finish-next, app-finish-days h3, app-finish-days button, app-finish-days p, .finish-home';
+
+  for (const [width, height, text] of [
+    [390, 844, ''],
+    [360, 780, '32px'],
+  ] as const) {
+    test(`at ${width}px${text ? ' with 200% text' : ''} a coach’s workout finishes as “Day A done.” with its starting line counted and what comes next`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const server = ownServer(coachLogged(), {
+        startingLines: [startingLine],
+        finish: {
+          starterLetter: 'A',
+          next: { date: '2026-10-03', name: 'Full Body Starter', letter: 'B' },
+          cameBack: false,
+        },
+      });
+      await traineeSession(page, server.handlers);
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+      if (text)
+        await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+
+      await finish(page);
+
+      const done = summary(page);
+      await expect(done.getByRole('heading', { level: 2 })).toHaveText('Day A done.');
+      await expect(done.locator('.finish-line')).toHaveText('25 min · 2 sets · 1 move');
+      await expect(done.locator('[data-stat]')).toHaveCount(0);
+      await expect(
+        done.getByRole('heading', { name: 'Your starting line: 1 move, 2 sets.' }),
+      ).toBeVisible();
+      await expect(done.locator('[data-finish-next]')).toHaveText('Next: Saturday · Day B');
+      await expect(done.locator('[data-came-back]')).toHaveCount(0);
+      // The default profile keeps no answers: nothing is asked.
+      await expect(done.getByRole('group', { name: /days a week/ })).toHaveCount(0);
+      await waitForFonts(page);
+      expect.soft(await pastTheEdge(page, finishParts)).toEqual([]);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx14d-coach-finish-${width}${text ? '-200' : ''}.png`),
+        fullPage: true,
+      });
+    });
+
+    test(`at ${width}px${text ? ' with 200% text' : ''} a logger’s first finish asks their days a week, answered by keyboard`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const server = ownServer(logged(), { startingLines: [startingLine] });
+      const sent: unknown[] = [];
+      await traineeSession(page, {
+        ...server.handlers,
+        'GET /api/client-profile/me': (route) => json(route, 200, logger()),
+        'PUT /api/client-profile/me/answers': (route) => {
+          const body = route.request().postDataJSON() as { daysPerWeek: number | null };
+          sent.push(body);
+          return json(route, 200, logger(10, { daysPerWeek: body.daysPerWeek }));
+        },
+      });
+      await page.clock.install({ time: new Date('2026-09-30T08:10:00Z') });
+      await page.goto(`/training/today?sessionId=${OWN}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Goblet squat' })).toBeVisible();
+      if (text)
+        await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+
+      await finish(page);
+
+      const done = summary(page);
+      await expect(done.getByRole('heading', { level: 2 })).toHaveText('Workout done.');
+      await expect(done.locator('[data-finish-next]')).toHaveCount(0);
+      const group = done.getByRole('group', { name: 'How many days a week do you want to train?' });
+      await expect(group.getByRole('button')).toHaveText(['2', '3', '4', 'Not sure yet']);
+      for (const row of await group.getByRole('button').all()) {
+        expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      }
+      await waitForFonts(page);
+      expect.soft(await pastTheEdge(page, finishParts)).toEqual([]);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx14d-logger-question-${width}${text ? '-200' : ''}.png`),
+        fullPage: true,
+      });
+
+      // By keyboard: from "Workout done." to the first answer, then the next, and Enter sends it.
+      await page.keyboard.press('Tab');
+      await expect(group.getByRole('button', { name: '2', exact: true })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(group.getByRole('button', { name: '3', exact: true })).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      const kept = done.locator('[data-days-kept]');
+      await expect(kept).toHaveText('3 days a week. Today counts your week from now.');
+      await expect(kept).toBeFocused();
+      await expect(group).toHaveCount(0);
+      expect(sent).toEqual([
+        {
+          experience: 'UnderAYear',
+          place: null,
+          days: null,
+          daysPerWeek: 3,
+          daysPerWeekNotSure: null,
+          goal: 'GetStronger',
+          version: 9,
+        },
+      ]);
+      await expect(done.getByRole('link', { name: 'Back to Today' })).toBeVisible();
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx14d-logger-answered-${width}${text ? '-200' : ''}.png`),
+        fullPage: true,
+      });
+    });
+  }
+});
+
 test.describe('A rest after each set of one’s own (the trainee fix plan’s CX12)', () => {
   /** Mid-session on the house's day: every rest is read against this instant, which only the test moves. */
   const T0 = new Date('2026-09-30T08:10:00Z').getTime();

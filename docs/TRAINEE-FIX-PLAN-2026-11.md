@@ -9182,6 +9182,25 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   coach's client keeps the tiles.** The other way: the tiles for everyone. Recommendation: keep.
 - **CX14d · a Max trainee is never asked how many days a week they want to train:** their coach plans their week. The
   other way: every logger in TB Gym's space, Max included. Recommendation: keep.
+- **CX14d · a house program's finish keeps "SESSION COMPLETE" over its session's name,** as a program's finish has
+  it, with the one line under it; a workout of one's own, a coach's workout included, has none (T5a). The other way:
+  no kicker anywhere in TB Gym's own space. Recommendation: keep; it tells a program's session from one's own.
+- **CX14d · "Next: Today · Day B" when the next session falls on the day of the finish** (a second session the same
+  day); the row names only the weekday within six days and the date. The other way: the weekday's name. Recommendation:
+  keep; "Today" is what Today's card says.
+- **CX14d · the one ask's place.** Built: under the day's card and above the plan line, in TB Gym's own space the install
+  banner moved there from the page's foot (a Max trainee's too), drawn once the plan line has said whether the Pro card
+  shows, so the two never show together, even for a frame. The other way: the banner kept at the foot, hidden while the
+  Pro card shows. Recommendation: keep; the plan's order puts the ask under the card.
+- **CX14d · the finish's time in whole minutes, cut down:** "1 min" for 1 min 59 s, "under a minute" below one. The
+  other way: rounded to the nearest minute. Recommendation: keep; a finish never claims a minute not trained.
+- **CX14d · the days question's place and a late answer.** Built: after "Next:", before the share card and the
+  routine's save; asked again at the next finish until answered. A save that passes the 8 seconds says CX05a's words,
+  but the request is not withdrawn, so it may still land; the next finish then asks nothing. The other way: the question
+  first, under the one line. Recommendation: keep; the finish's facts come first.
+- **CX14d · the session's name line stays under "Day A done."** CX04's name line is kept, so a starter session named
+  "Day A" reads "Day A done." then "Day A" (the header names it too). The other way: no name line when it repeats the
+  heading. Recommendation: drop it when it repeats; a session with its own name ("Full body A") keeps it.
 - **CX14e · staff read "workouts" where the coachless plan says "sessions", since a logger's are workouts of their
   own, over the list's seven days and the page's week.** The other way: "sessions this week" everywhere.
   Recommendation: keep.

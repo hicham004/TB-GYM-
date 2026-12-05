@@ -3115,6 +3115,12 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   it to {Monday}" under its name when CX14a names a free day. Each is sent after a fresh antiforgery token; the day
   and the week are read again, and a refusal says the server's sentence (a stale version: "This week changed on
   another phone or tab. It's up to date now, so try again."). The bar is deferred and Today's core waits for it.
+- Trainee fix plan CX14d (2026-12-05): a logger's start card says "**Next up** · Pull day · last done Mon 5 Oct" above
+  the routines, the routine started longest ago (never started first, ties in the order saved), its start listed first
+  even past the first three; Max keeps the order saved. **One ask** under the day's card in TB Gym's own space: the Pro
+  card when it shows, else the install banner (moved there from the page's foot, drawn once the plan line has said
+  whether the Pro card shows); later asks (CX21's offers, CX29's calendar) take this one slot, in the order those
+  rows write here. A coach's client keeps the banner at the foot.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3180,6 +3186,14 @@ answers (M8) gains, while the run may run again, the follow line and the outline
   Its records tile reads "1 record" or "2 records" and is gone with no record; the lines a workout started follow
   under "Your starting line" ("3 sets · best 60 kg × 8"), unmarked; a note typed at Finish is kept, and "Workout
   done." takes focus (the trainee fix plan's CX04).
+  Since the trainee fix plan's CX14d, in TB Gym's own space the tiles are one line ("34 min · 8 sets · 4 moves", whole
+  minutes, nothing counting up), a starter's session is headed "Day A *done.*", the starting line's heading counts it
+  ("Your starting line: 4 moves, 8 sets."), a session done late adds "Back at it. That's what counts." and the server's
+  next session follows: "Next: **Saturday · Day B**" (Today's day words, "Today" on the same day; a program's session
+  by its name). A logger (no starter, no program, no days answered) is then asked "How many days a week do you want to
+  train?" (2, 3, 4, "Not sure yet", 48 px rows; CLI-032), sent with the profile's version, a conflict read again and
+  sent once more, the answer becoming one focused line. The finish's heading is held to 21vw so "Workout" stays whole
+  at 200% text on a narrow phone. A coach's client's finish is as before.
 - **A save that hangs** (the trainee fix plan's CX05a): every request the player waits on gives up after 8 seconds. A ✓
   out for a second says "Saving…" on its set's own line in the muted colour (other writes on the page's line, held
   still, or the picker's own line while it is open); at the limit "TB Gym didn’t answer in time, so this set may not

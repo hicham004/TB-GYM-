@@ -106,11 +106,16 @@ import { mapRoutines, type RoutineList } from './workout-routines.models';
 import { backToToday, playerCloseTarget } from './player-close';
 import {
   type FinishFormats,
+  finishLine,
+  finishNext,
   finishRecordLines,
+  finishStartingHeading,
   finishStartingLines,
   finishSetsFigure,
+  movesLogged,
   playFinishMoment,
 } from './finish-moment';
+import { FinishDays } from './finish-days';
 import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestClock } from './rest-clock';
@@ -251,6 +256,7 @@ const NOT_READ: DayRead = { read: false, failed: false };
   imports: [
     Button,
     DemoClip,
+    FinishDays,
     FinishQuestion,
     FinishRoutine,
     PoolPicker,
@@ -518,6 +524,31 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedOwn() && this.finishedWorkoutName() === OWN_WORKOUT_NAME
       ? null
       : this.finishedWorkoutName(),
+  );
+  /** The moves the finished workout logged a set of, which the finish's one line counts in the house (CX14d). */
+  protected readonly finishedMoves = signal(0);
+  /**
+   * A logger's days a week are asked at this finish (CX14d item 2, CLI-032): settled when the workout is finished, so
+   * the question stays to become its line once answered.
+   */
+  protected readonly daysAsked = signal(false);
+  /**
+   * The finish of a coach's workout says its day (CX14d): "Day A done." from the starter session it was started from,
+   * in TB Gym's own space only.
+   */
+  protected readonly finishedLetter = computed(() =>
+    this.plainWords() ? (this.finishSummary()?.starterLetter ?? null) : null,
+  );
+  /** "Next: Saturday · Day B" after a finish in TB Gym's own space (CX14d), the day as Today writes it. */
+  protected readonly finishedNext = computed(() => {
+    const summary = this.finishSummary();
+    const today = this.day()?.localDate;
+    if (!this.plainWords() || !summary || !today) return null;
+    return finishNext(summary.next, today, this.locale);
+  });
+  /** "Back at it. That's what counts." after a session done later than planned (CX14d). */
+  protected readonly cameBack = computed(
+    () => this.plainWords() && this.finishSummary()?.cameBack === true,
   );
   /** How the summary writes its time and its volume, so the count ends on the page's own strings (W4). */
   private readonly finishFormats: FinishFormats = {
@@ -2114,6 +2145,32 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.wakeLock = null;
   }
 
+  /** The finish's one line in TB Gym's own space (CX14d): "34 min · 8 sets · 4 moves". */
+  protected finishLineOf(summary: WorkoutFinishSummaryView): string {
+    return finishLine(summary, this.finishedMoves());
+  }
+
+  /** "Your starting line: 4 moves, 8 sets." in TB Gym's own space (CX14d). */
+  protected startingHeadingOf(summary: WorkoutFinishSummaryView): string {
+    return finishStartingHeading(summary);
+  }
+
+  /**
+   * A logger is asked their days a week at the finish (CX14d item 2): a trainee of the house whom Max does not coach,
+   * following no starter, with no program, whose answers hold no days, no count and no "Not sure yet".
+   */
+  private asksDays(): boolean {
+    if (!this.plainWords() || this.voice() !== 'trainee') return false;
+    if (this.day()?.starter || this.upcoming()?.hasAssignedProgram !== false) return false;
+    const answers = this.self.profile()?.answers;
+    return (
+      answers != null &&
+      answers.days.length === 0 &&
+      answers.daysPerWeek === null &&
+      !answers.daysPerWeekNotSure
+    );
+  }
+
   /** The summary's sets logged: "3 / 3" after a program's workout, "3" after one's own (T5a). */
   protected setsFigure(summary: WorkoutFinishSummaryView): string {
     return finishSetsFigure(
@@ -3051,6 +3108,8 @@ export class TodayTraining implements HoldsUnsavedWork {
           this.memory.forget(workoutId);
           const own = isOwnWorkout(shown);
           this.finishedOwn.set(own);
+          this.finishedMoves.set(movesLogged(shown.exercises));
+          this.daysAsked.set(this.asksDays());
           this.finishedWorkoutName.set(name ?? shown.name);
           this.finishedWorkout.set(
             isOwnWorkout(shown) ? { ...shown, name: name ?? shown.name } : null,
@@ -3548,6 +3607,8 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedWorkoutName.set('');
     this.finishedOwn.set(false);
     this.finishedWorkout.set(null);
+    this.finishedMoves.set(0);
+    this.daysAsked.set(false);
     this.routines.set(null);
     this.routinesReadFor = null;
     this.routinesPending = null;
@@ -3751,6 +3812,8 @@ export class TodayTraining implements HoldsUnsavedWork {
     this.finishedWorkoutName.set('');
     this.finishedOwn.set(false);
     this.finishedWorkout.set(null);
+    this.finishedMoves.set(0);
+    this.daysAsked.set(false);
     this.routines.set(null);
     this.routinesReadFor = null;
     this.routinesPending = null;

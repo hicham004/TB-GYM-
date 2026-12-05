@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { config, of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../../core/api/api-client';
-import type { TenantMembership } from '../../core/api/api.models';
+import type { TenantMembership, TraineeAnswers } from '../../core/api/api.models';
 import { AccountWeightUnit } from '../../core/auth/account-weight-unit';
 import { AuthStore } from '../../core/auth/auth.store';
 import { KeptOnThisPhone } from '../../core/auth/kept-on-this-phone';
@@ -65,6 +65,7 @@ import {
 } from '../../../testing/own-workout-fixtures';
 import { fakeShareCardMaker } from '../../../testing/share-card-maker-fake';
 import { ShareCardMaker } from '../share-cards/share-card-maker';
+import { AnswersApi } from '../answers/answers-api';
 import { ExercisePoolApi } from './exercise-pool-api';
 import { OwnExerciseApi } from './own-exercise-api';
 import { OwnWorkoutApi } from './own-workout-api';
@@ -2361,8 +2362,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
       expect(api.completeMyWorkout).toHaveBeenCalledExactlyOnceWith('own-1', { version: 5 });
       expect(textOf(query(host, '.finish-summary h2'))).toBe('Workout done.');
-      // Every set of one's own was the person's own: the count has no "of" (T5a).
-      expect(textOf(query(host, '.finish-summary [data-stat="sets"] strong'))).toBe('0');
+      // Every set of one's own was the person's own: the count has no "of" (T5a), in the house's one line (CX14d).
+      expect(textOf(query(host, '.finish-summary .finish-line'))).toBe('15 min · 0 sets · 0 moves');
     });
 
     it('counts the sets logged before finishing, and says only what stays true afterwards (T9c)', async () => {
@@ -3363,7 +3364,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         return query<HTMLElement>(host, '.finish-summary');
       };
 
-      it('says no SESSION COMPLETE, no name line saying Workout again, and its sets as one number', async () => {
+      it('says no SESSION COMPLETE, no name line saying Workout again, and its counts as one line (T5a, CX14d)', async () => {
         const { fixture } = await render({
           today: oneLogged(),
           api: { completeMyWorkout: completeMyWorkout() },
@@ -3374,10 +3375,15 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         expect(textOf(query(summary, 'h2'))).toBe('Workout done.');
         expect(summary.querySelector('.eyebrow')).toBeNull();
         expect(textOf(summary)).not.toContain('SESSION COMPLETE');
-        // Nothing between "Workout done." and the numbers: the name would only say "Workout" again.
-        expect(summary.querySelectorAll(':scope > p')).toHaveLength(0);
-        expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1');
-        expect(textOf(query(summary, '[data-stat="sets"] span'))).toBe('sets logged');
+        // Nothing between "Workout done." and the numbers: the name would only say "Workout" again. In TB Gym's own
+        // space the tiles are one line, the sets as one number and no volume (CX14d).
+        expect(
+          Array.from(summary.querySelectorAll(':scope > p')).map((line) => textOf(line)),
+        ).toEqual(['15 min · 1 set · 1 move']);
+        expect(query(summary, ':scope > p').classList).toContain('finish-line');
+        expect(summary.querySelector('.summary-stats, [data-stat]')).toBeNull();
+        // A trainee with no answers kept on the profile read is not asked their days (CX14d item 2).
+        expect(summary.querySelector('app-finish-days')).toBeNull();
       });
 
       it('says a first workout’s starting lines in kg, in lb and with no weight, and no records tile (CX04)', async () => {
@@ -3427,7 +3433,8 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
 
         expect(summary.querySelector('[data-stat="records"]')).toBeNull();
         expect(textOf(summary)).not.toContain('0 records');
-        expect(textOf(query(summary, 'h3'))).toBe('Your starting line');
+        // Counted in TB Gym's own space (CX14d): the goblet squat in kg and in lb is one move.
+        expect(textOf(query(summary, 'h3'))).toBe('Your starting line: 2 moves, 5 sets.');
         expect(
           Array.from(summary.querySelectorAll('.start-list li')).map((row) => textOf(row)),
         ).toEqual([
@@ -3455,8 +3462,7 @@ describe('TodayTraining, a workout of one’s own (notes plan N9b3, TRN-033)', (
         expect(summary.querySelector('.eyebrow')).toBeNull();
         expect(
           Array.from(summary.querySelectorAll(':scope > p')).map((line) => textOf(line)),
-        ).toEqual(['Legs']);
-        expect(textOf(query(summary, '[data-stat="sets"] strong'))).toBe('1');
+        ).toEqual(['Legs', '15 min · 1 set · 1 move']);
       });
     });
   });
@@ -4903,5 +4909,336 @@ describe('TodayTraining, the health self-check’s stop line (the trainee fix pl
       'Stop at once and get medical help if you feel chest pain, faintness, dizziness or unusual shortness of breath.',
     );
     expect(stopLine(host)!.getAttribute('role')).toBe('note');
+  });
+});
+
+/** A trainee's answers with no days a week kept, the profile at version 9 (CX13a's answers). */
+const noDays: TraineeAnswers = {
+  experience: 'UnderAYear',
+  place: null,
+  days: [],
+  daysPerWeek: null,
+  daysPerWeekNotSure: false,
+  goal: 'GetStronger',
+};
+
+/**
+ * The finish in TB Gym's own space says what comes next, and asks a logger their days a week (the trainee fix plan's
+ * CX14d, CLI-032, TRN-038).
+ */
+describe('TodayTraining, the finish says what comes next (the trainee fix plan’s CX14d)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  /** The answers' route faked: each change answers the profile with what it was sent, a version on. */
+  function answersApi(change?: ReturnType<typeof vi.fn>) {
+    const fake = {
+      change:
+        change ??
+        vi.fn((request: { daysPerWeek: number | null; daysPerWeekNotSure: boolean | null }) =>
+          Promise.resolve(
+            finishedProfile({
+              selfDirected: true,
+              version: 10,
+              answers: {
+                ...noDays,
+                daysPerWeek: request.daysPerWeek,
+                daysPerWeekNotSure: request.daysPerWeekNotSure === true,
+              },
+            }),
+          ),
+        ),
+    };
+    return { fake, provider: { provide: AnswersApi, useValue: fake } };
+  }
+
+  const oneLogged = () => ownDay(gobletWorkout({ exercises: [goblet([loggedOwnSetView()])] }));
+
+  async function finishIt(fixture: Awaited<ReturnType<typeof render>>['fixture']) {
+    const host = fixture.nativeElement as HTMLElement;
+    press(host, 'Finish workout');
+    await settle(fixture);
+    press(dialog()!, 'Confirm finish');
+    await settle(fixture);
+    await settle(fixture);
+    return query<HTMLElement>(host, '.finish-summary');
+  }
+
+  const question = (summary: HTMLElement) => summary.querySelector('[data-days-question]');
+  const answer = (summary: HTMLElement, key: string) =>
+    query<HTMLButtonElement>(summary, `[data-days="${key}"]`);
+
+  it('finishes a coach’s workout as its day, says it came back and what comes next, and asks no days', async () => {
+    const { fake, provider } = answersApi();
+    const { fixture, host } = await render({
+      today: { ...ownDay(coachWorkoutView()), starter: {} as never },
+      api: {
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, answers: noDays }))),
+        completeMyWorkout: vi.fn(() =>
+          of({
+            ...finished(),
+            id: COACH_WORKOUT_ID,
+            version: 4,
+            finishSummary: {
+              ...finished().finishSummary!,
+              durationSeconds: 2050,
+              completedSetCount: 8,
+              starterLetter: 'A',
+              cameBack: true,
+              next: { date: '2026-11-14', name: 'Full Body Starter', letter: 'B' },
+            },
+          }),
+        ),
+      },
+      providers: [provider],
+    });
+    document.body.append(host);
+
+    const summary = await finishIt(fixture);
+
+    const heading = query<HTMLElement>(summary, 'h2');
+    expect(textOf(heading)).toBe('Day A done.');
+    expect(textOf(query(heading, 'em'))).toBe('done.');
+    expect(document.activeElement).toBe(heading);
+    expect(summary.querySelector('.eyebrow')).toBeNull();
+    expect(textOf(query(summary, '.finish-line'))).toMatch(/^34 min · 8 sets · \d+ moves?$/);
+    expect(textOf(query(summary, '[data-came-back]'))).toBe('Back at it. That’s what counts.');
+    expect(textOf(query(summary, '[data-finish-next]'))).toBe('Next: Saturday · Day B');
+    expect(textOf(query(summary, '[data-finish-next] strong'))).toBe('Saturday · Day B');
+    // A starter's follower is never asked their days: the starter plans their week.
+    expect(question(summary)).toBeNull();
+    expect(fake.change).not.toHaveBeenCalled();
+  });
+
+  it('asks a logger with no days kept, and sends each answer alone under the profile’s version', async () => {
+    for (const [key, sent, line] of [
+      [
+        '3',
+        { daysPerWeek: 3, daysPerWeekNotSure: null },
+        '3 days a week. Today counts your week from now.',
+      ],
+      [
+        'not-sure',
+        { daysPerWeek: null, daysPerWeekNotSure: true },
+        'Not sure yet. Change it any time on Me.',
+      ],
+    ] as const) {
+      const { fake, provider } = answersApi();
+      const { fixture, host } = await render({
+        today: oneLogged(),
+        api: {
+          getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, answers: noDays }))),
+        },
+        providers: [provider],
+      });
+      document.body.append(host);
+      const summary = await finishIt(fixture);
+
+      expect(textOf(query(summary, '[data-days-question] h3'))).toBe(
+        'How many days a week do you want to train?',
+      );
+      expect(
+        Array.from(summary.querySelectorAll('[data-days]')).map((item) => textOf(item)),
+      ).toEqual(['2', '3', '4', 'Not sure yet']);
+      expect(query(summary, '[data-days-question]').getAttribute('role')).toBe('group');
+      // It never holds Back to Today.
+      expect(query(summary, 'a.finish-home').getAttribute('href')).toBe('/');
+
+      answer(summary, key).click();
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(fake.change).toHaveBeenCalledExactlyOnceWith({
+        experience: 'UnderAYear',
+        place: null,
+        days: null,
+        goal: 'GetStronger',
+        version: 9,
+        ...sent,
+      });
+      expect(question(summary)).toBeNull();
+      const kept = query<HTMLElement>(summary, '[data-days-kept]');
+      expect(textOf(kept)).toBe(line);
+      expect(document.activeElement).toBe(kept);
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('reads the profile again after a conflict and sends once more on its version', async () => {
+    const conflict = new HttpErrorResponse({
+      status: 409,
+      error: { code: 'concurrency_conflict', message: 'Changed.' },
+    });
+    const change = vi
+      .fn()
+      .mockImplementationOnce(() => Promise.reject(conflict))
+      .mockReturnValueOnce(
+        Promise.resolve(
+          finishedProfile({
+            selfDirected: true,
+            version: 12,
+            answers: { ...noDays, daysPerWeek: 4 },
+          }),
+        ),
+      );
+    const { provider } = answersApi(change);
+    const getSelfProfile = vi
+      .fn()
+      .mockReturnValueOnce(of(finishedProfile({ selfDirected: true, answers: noDays })))
+      .mockReturnValue(
+        of(
+          finishedProfile({
+            selfDirected: true,
+            version: 11,
+            answers: { ...noDays, goal: 'LoseFat' },
+          }),
+        ),
+      );
+    const { fixture } = await render({
+      today: oneLogged(),
+      api: { getSelfProfile },
+      providers: [provider],
+    });
+    const summary = await finishIt(fixture);
+
+    answer(summary, '4').click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(change).toHaveBeenCalledTimes(2);
+    expect(change.mock.calls[0][0]).toMatchObject({ daysPerWeek: 4, version: 9 });
+    // The answer laid over what the profile now keeps.
+    expect(change.mock.calls[1][0]).toMatchObject({ daysPerWeek: 4, goal: 'LoseFat', version: 11 });
+    expect(getSelfProfile).toHaveBeenCalledTimes(2);
+    expect(textOf(query(summary, '[data-days-kept]'))).toBe(
+      '4 days a week. Today counts your week from now.',
+    );
+  });
+
+  it('says a refusal on its line and keeps the answers', async () => {
+    const change = vi.fn(() =>
+      Promise.reject(
+        new HttpErrorResponse({
+          status: 400,
+          error: { code: 'answers_invalid', message: 'Choose 2 to 7 days a week.' },
+        }),
+      ),
+    );
+    const { provider } = answersApi(change);
+    const { fixture } = await render({
+      today: oneLogged(),
+      api: {
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, answers: noDays }))),
+      },
+      providers: [provider],
+    });
+    const summary = await finishIt(fixture);
+
+    answer(summary, '2').click();
+    await settle(fixture);
+    await settle(fixture);
+
+    expect(textOf(query(summary, '[data-days-problem]'))).not.toBe('');
+    expect(query(summary, '[data-days-problem]').getAttribute('role')).toBe('alert');
+    expect(summary.querySelectorAll('[data-days]')).toHaveLength(4);
+    expect(answer(summary, '2').disabled).toBe(false);
+    expect(summary.querySelector('[data-days-kept]')).toBeNull();
+  });
+
+  it('says CX05a’s words for other writes after eight seconds with no answer, and keeps the answers', async () => {
+    const change = vi.fn(() => new Promise<never>(() => undefined));
+    const { provider } = answersApi(change);
+    const { fixture } = await render({
+      today: oneLogged(),
+      api: {
+        getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, answers: noDays }))),
+      },
+      providers: [provider],
+    });
+    const summary = await finishIt(fixture);
+
+    fakeClocks();
+    answer(summary, '3').click();
+    await pass(fixture, PLAYER_WAIT_MS - 1);
+    expect(summary.querySelector('[data-days-problem]')).toBeNull();
+    await pass(fixture, 1);
+
+    expect(textOf(query(summary, '[data-days-problem]'))).toBe(CHANGE_TIMED_OUT);
+    expect(summary.querySelectorAll('[data-days]')).toHaveLength(4);
+    expect(summary.querySelector('[data-days-kept]')).toBeNull();
+  });
+
+  it('never asks once answered, a starter’s follower, a trainee Max coaches or one with a program', async () => {
+    const cases: Options[] = [
+      {
+        api: {
+          getSelfProfile: vi.fn(() =>
+            of(
+              finishedProfile({
+                selfDirected: true,
+                answers: { ...noDays, daysPerWeekNotSure: true },
+              }),
+            ),
+          ),
+        },
+      },
+      {
+        api: {
+          getSelfProfile: vi.fn(() =>
+            of(finishedProfile({ selfDirected: true, answers: { ...noDays, daysPerWeek: 3 } })),
+          ),
+        },
+      },
+      {
+        api: {
+          getSelfProfile: vi.fn(() =>
+            of(
+              finishedProfile({
+                selfDirected: true,
+                answers: { ...noDays, days: ['Monday', 'Thursday'], daysPerWeek: 2 },
+              }),
+            ),
+          ),
+        },
+      },
+      {
+        today: { ...oneLogged(), starter: {} as never },
+        api: {
+          getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, answers: noDays }))),
+        },
+      },
+      {
+        api: {
+          getSelfProfile: vi.fn(() =>
+            of(finishedProfile({ selfDirected: true, coachedByTheHouse: true, answers: noDays })),
+          ),
+        },
+      },
+      {
+        upcoming: { hasAssignedProgram: true },
+        api: {
+          getSelfProfile: vi.fn(() => of(finishedProfile({ selfDirected: true, answers: noDays }))),
+        },
+      },
+    ];
+    for (const options of cases) {
+      const { provider, fake } = answersApi();
+      const { fixture } = await render({
+        today: oneLogged(),
+        ...options,
+        providers: [provider],
+      });
+      const summary = await finishIt(fixture);
+      expect(question(summary)).toBeNull();
+      expect(summary.querySelector('app-finish-days')).toBeNull();
+      expect(fake.change).not.toHaveBeenCalled();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    }
   });
 });

@@ -15,6 +15,19 @@
   inline-size: 100%;
 }
 
+// A logger's Next up (the trainee fix plan's CX14d): one line above the routines, 8px under Start as they are, the
+// routines then 8px under it. On the hero it takes the card's own ink.
+.today-card .today-next-up {
+  font-size: var(--text-compact-size);
+  line-height: var(--text-compact-line-height);
+  margin-block: calc(-1 * var(--space-8)) 0;
+  overflow-wrap: anywhere;
+}
+
+.today-card--hero .today-next-up {
+  color: var(--tb-on-brand);
+}
+
 .today-card--hero .today-routine {
   border-color: color-mix(in srgb, var(--tb-on-brand) 55%, transparent);
   color: var(--tb-on-brand);

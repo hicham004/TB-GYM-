@@ -76,34 +76,44 @@
       @if (!finishedOwn()) {
         <p class="eyebrow" i18n>SESSION COMPLETE</p>
       }
-      <!-- Finish workout goes with the player, so the heading takes focus once the summary is drawn (B26). -->
-      <h2 tabindex="-1" i18n>Workout <em>done.</em></h2>
+      <!-- Finish workout goes with the player, so the heading takes focus once the summary is drawn (B26). A coach's
+           workout in TB Gym's own space says its day (CX14d). -->
+      @if (finishedLetter(); as letter) {
+        <h2 tabindex="-1" data-finish-day i18n>Day {{ letter }} <em>done.</em></h2>
+      } @else {
+        <h2 tabindex="-1" i18n>Workout <em>done.</em></h2>
+      }
       @if (finishedNameLine(); as name) {
         <p dir="auto">{{ name }}</p>
       }
-      <div class="summary-stats">
-        <div data-stat="time">
-          <strong>{{ clockLabel(summary.durationSeconds) }}</strong
-          ><span i18n>time</span>
-        </div>
-        <div data-stat="sets">
-          <strong>{{ setsFigure(summary) }}</strong
-          ><span i18n>sets logged</span>
-        </div>
-        <!-- No record, no tile: a first workout is a starting line, never "0 records" (CX04). -->
-        @if (summaryRecords().length) {
-          <div data-stat="records">
-            <strong>{{ summaryRecords().length }}</strong
-            ><span i18n>{summaryRecords().length, plural, =1 {record} other {records}}</span>
+      @if (plainWords()) {
+        <!-- In TB Gym's own space the tiles are one line, with no volume (CX14d, L91): it rises, nothing counts up. -->
+        <p class="finish-line" data-finish-line>{{ finishLineOf(summary) }}</p>
+      } @else {
+        <div class="summary-stats">
+          <div data-stat="time">
+            <strong>{{ clockLabel(summary.durationSeconds) }}</strong
+            ><span i18n>time</span>
           </div>
-        }
-        @for (volume of summary.volume; track volume.unit) {
-          <div data-stat="volume">
-            <strong>{{ volume.loadTimesRepetitions | number: '1.0-1' }}</strong
-            ><span i18n>{{ unitWord(volume.unit) }} lifted</span>
+          <div data-stat="sets">
+            <strong>{{ setsFigure(summary) }}</strong
+            ><span i18n>sets logged</span>
           </div>
-        }
-      </div>
+          <!-- No record, no tile: a first workout is a starting line, never "0 records" (CX04). -->
+          @if (summaryRecords().length) {
+            <div data-stat="records">
+              <strong>{{ summaryRecords().length }}</strong
+              ><span i18n>{summaryRecords().length, plural, =1 {record} other {records}}</span>
+            </div>
+          }
+          @for (volume of summary.volume; track volume.unit) {
+            <div data-stat="volume">
+              <strong>{{ volume.loadTimesRepetitions | number: '1.0-1' }}</strong
+              ><span i18n>{{ unitWord(volume.unit) }} lifted</span>
+            </div>
+          }
+        </div>
+      }
       @if (summaryRecords().length) {
         <h3 i18n>New records</h3>
         <!-- For each exercise one line a kind, its best set of that kind (T12b): the mark goes under
@@ -121,8 +131,13 @@
         </ul>
       }
       @if (summaryStartingLines().length) {
-        <!-- The lines this workout started (TRN-019): said, never marked or celebrated (ADR 0043). -->
-        <h3 i18n>Your starting line</h3>
+        <!-- The lines this workout started (TRN-019): said, never marked or celebrated (ADR 0043); counted in TB Gym's
+             own space (CX14d). -->
+        @if (plainWords()) {
+          <h3 data-starting-heading>{{ startingHeadingOf(summary) }}</h3>
+        } @else {
+          <h3 i18n>Your starting line</h3>
+        }
         <ul class="start-list">
           @for (line of summaryStartingLines(); track line.key) {
             <li>
@@ -133,6 +148,23 @@
           }
         </ul>
         <p class="start-next" i18n>Next time, these are the numbers to beat.</p>
+      }
+      <!-- What comes next, in TB Gym's own space (CX14d, L35): a session done late, then the next session. -->
+      @if (cameBack()) {
+        <p class="finish-came-back" data-came-back i18n>Back at it. That’s what counts.</p>
+      }
+      @if (finishedNext(); as next) {
+        <p class="finish-next" data-finish-next i18n>
+          Next:
+          <strong
+            >{{ next.day }} · <bdi dir="auto">{{ next.session }}</bdi></strong
+          >
+        </p>
+      }
+      <!-- A logger's days a week, asked at a finish until answered (CX14d item 2). Not deferred: a deferred file that
+           imports back from the player's chunk puts the bundler's namespace helper in the first download. -->
+      @if (daysAsked()) {
+        <app-finish-days />
       }
       @if (shareFacts().length) {
         <app-share-teaser [facts]="shareFacts()" />

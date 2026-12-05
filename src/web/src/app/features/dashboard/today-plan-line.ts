@@ -83,6 +83,8 @@ export class TodayPlanLine {
       );
       if (plans.status === 'fulfilled') this.plans.set(plans.value);
       if (house.status === 'fulfilled') this.house.set(house.value);
+      // Said before settling, so Today never draws the install banner in the ask's place for a frame (CX14d).
+      this.proCard.emit(this.news().pro !== null);
       this.settled.emit();
     });
   }
