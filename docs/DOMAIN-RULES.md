@@ -309,9 +309,12 @@ asked: the reset page asks it as it opens ("Checking your link…") and answers 
 the spent link's notice and no form, and a check that cannot reach the server offers Try again (CX08b).
 The phone rule (CX08b): a page keeps something about a person in the browser only through `KeptOnThisPhone`, under
 the account's id, in local storage while the browser holds the mark and in session storage otherwise, so an unticked
-sign-in keeps nothing past the browser (first run's "Not now", the health self-check's date, CLI-031, and the rest
-lengths of a workout of one's own, TRN-033, are the only such things; that "Not now" is T4b's card's, a Max trainee's
-alone since CX13c1, and the first run at `/start` keeps nothing on the phone). It is wiped, with the mark, at
+sign-in keeps nothing past the browser (first run's "Not now", the health self-check's date, CLI-031, the rest
+lengths of a workout of one's own, TRN-033, and "I'm fasting", CX38a, are the only such things; that "Not now" is
+T4b's card's, a Max trainee's alone since CX13c1, and the first run at `/start` keeps nothing on the phone).
+"I'm fasting" keeps the house day it was turned on (or "off"), the Hijri year Today's offer was put away and the
+`since` its end question kept on for; none of it is ever sent, logged, counted or put in a notice, since whether a
+person fasts can tell their faith, and it shows in TB Gym's own space alone. It is wiped, with the mark, at
 sign-out, at Sign out everywhere, when the account closes and when a session is found ended (an ended session
 cleared, or a check the API answers with nobody; a page served pre-rendered asks nothing and a failed check learns
 nothing, so neither wipes); another account's things go when someone else signs in, and a tab whose session ended

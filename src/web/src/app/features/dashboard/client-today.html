@@ -781,6 +781,11 @@
               }
             }
           }
+          <!-- While "I'm fasting" is on (CX38a item 3), on a card naming a session today or tomorrow and on the start
+               card: when to train around iftar, and in its first week, lighter. TB Gym's own space alone (L97). -->
+          @if (fastingLines(); as fasting) {
+            <app-fasting-day [weekOne]="fasting.weekOne" />
+          }
           <!-- {Coach}'s line on the starter's day (CX14b, L87): said to everyone, so labelled lightly with the first
                name from the coach card's settings, and unlabelled while they are empty. -->
           @if (coachLine(); as line) {
@@ -880,9 +885,19 @@
   <!-- Drawn once they and everything above have answered, so nothing above pushes them down. -->
   <div class="today-below" [class.today-below--waiting]="!belowDrawn()">
     <!-- Today's one ask in TB Gym's own space (CX14d, the coachless plan's 3.4), under the day's card: the Pro card,
-         which the plan line draws above itself, first; the install banner only while no other ask shows. -->
+         which the plan line draws above itself, first; then the fasting ask (CX38a); the install banner only while no
+         other ask shows. -->
     @if (inHouse() && belowDrawn() && !proCardShown()) {
-      <app-install-card variant="banner" />
+      @if (fastingAsk(); as ask) {
+        <app-fasting-offer
+          [ask]="ask"
+          [today]="localDate()"
+          (turnedOn)="fastingOnHere.set(true)"
+          (closed)="fastingAnswered()"
+        />
+      } @else {
+        <app-install-card variant="banner" />
+      }
     }
     @if (houseTrainee() && coreDrawn()) {
       <!-- A self-directed trainee's plan in a line, and on Pro with no program its card (CX02b): lazy. -->

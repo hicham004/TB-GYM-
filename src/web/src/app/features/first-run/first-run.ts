@@ -52,6 +52,8 @@ import {
   type FirstRunProgram,
 } from '../answers/answers.models';
 import { HomeAsk } from '../answers/home-ask';
+import { Fasting } from '../fasting/fasting';
+import { goalWords } from '../fasting/goal-words';
 import { HouseCoachCard } from '../house/house-coach-card';
 import { HouseProgramsApi } from '../training/house-programs-api';
 import {
@@ -73,7 +75,6 @@ import {
   daysLine,
   endRefusalKind,
   followWords,
-  goalLine,
   listingOf,
   movesLine,
   plannedPairs,
@@ -153,6 +154,8 @@ export class FirstRunPage {
   private readonly self = inject(ClientSelfStore);
   private readonly visit = inject(FirstRunVisit);
   private readonly auth = inject(AuthStore);
+  /** "I'm fasting" (CX38a), which words the reveal's goal line. */
+  private readonly fasting = inject(Fasting);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
@@ -313,7 +316,10 @@ export class FirstRunPage {
   });
   protected readonly by = computed(() => byLine(this.coachName()));
   protected readonly wrote = computed(() => wroteLine(this.coachName()));
-  protected readonly goal = computed(() => goalLine(this.draft().goal));
+  /** The goal's line on the reveal, through `goalWords`: "Keep your strength this month" while fasting (CX38a, L95). */
+  protected readonly goal = computed(() =>
+    goalWords(this.draft().goal, 'reveal', this.fasting.on()),
+  );
   protected readonly starts = computed(() => {
     const reveal = this.reveal();
     const run = this.run();

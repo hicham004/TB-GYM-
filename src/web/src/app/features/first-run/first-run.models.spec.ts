@@ -14,7 +14,6 @@ import {
   daysLine,
   endRefusalKind,
   followWords,
-  goalLine,
   listingOf,
   movesLine,
   plannedPairs,
@@ -218,16 +217,6 @@ describe('the reveal’s words (CX13c)', () => {
     expect(byLine(null)).toBe('· by TB Gym’s coach');
     expect(wroteLine('Rami')).toBe('Rami wrote it for exactly that start.');
     expect(wroteLine(null)).toBe('TB Gym’s coach wrote it for exactly that start.');
-  });
-
-  it('has a line for each goal but feeling fitter', () => {
-    expect(goalLine('LoseFat')).toBe('For losing fat, food matters as much as training.');
-    expect(goalLine('BuildMuscle')).toBe(
-      'Then every muscle twice a week, a little heavier each time.',
-    );
-    expect(goalLine('GetStronger')).toBe('Then the same moves, a little heavier each week.');
-    expect(goalLine('FeelFitter')).toBeNull();
-    expect(goalLine(null)).toBeNull();
   });
 
   it('knows the end’s refusals it answers in its own way', () => {

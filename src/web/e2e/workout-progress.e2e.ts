@@ -38,6 +38,7 @@ import {
   YOUTUBE_FRAME,
   YOUTUBE_WATCH,
 } from './demo-clip-support';
+import { keepFasting } from './fasting';
 import { answerHealthCheck, healthSheet, houseWorkspace } from './health-check';
 import { expect, json, mockSession, SIGNED_IN_USER, test, waitForFonts } from './support';
 import { docsPicture } from './docs-pictures';
@@ -4008,5 +4009,81 @@ test.describe('The health self-check over the player (the trainee fix plan’s C
     await expect(start).toBeFocused();
     expect(sent).toEqual([]);
     await expect(page.locator('[data-stop-line]')).toHaveCount(0);
+  });
+});
+
+test.describe('The fasting line in the player (the trainee fix plan’s CX38a)', () => {
+  const FASTING_LINE = 'Feel faint, shaky or confused? Stop training at once.';
+
+  /** Full Body Strength running in the player, with "I'm fasting" kept on this phone since `fasting`. */
+  async function openRunning(
+    page: Page,
+    width: number,
+    height: number,
+    options: { fasting?: string; coachsSpace?: boolean } = {},
+  ): Promise<void> {
+    await page.setViewportSize({ width, height });
+    if (options.fasting) {
+      await keepFasting(page, SIGNED_IN_USER.id, { fasting: options.fasting });
+    }
+    const reads = {
+      'GET /api/training/me/today': (route: Route) =>
+        json(route, 200, {
+          isAllowed: true,
+          accessReason: 'Granted',
+          localDate: '2026-09-30',
+          workouts: [workout],
+          ownWorkout: null,
+        }),
+      'GET /api/training/me/upcoming': (route: Route) => json(route, 200, nothingUnfinished),
+    };
+    if (options.coachsSpace) await session(page, reads);
+    else await traineeSession(page, { ...houseWorkspace('2026-09-30'), ...reads });
+    await page.clock.install({ time: new Date('2026-09-30T08:30:00Z') });
+    await page.goto('/training/today');
+    await expect(page.getByRole('heading', { level: 2, name: 'Back squat' })).toBeVisible();
+    await waitForFonts(page);
+  }
+
+  for (const [width, height, text] of [
+    [390, 844, ''],
+    [360, 780, '200%'],
+  ] as const) {
+    test(`at ${width}px${text ? ` with ${text} text` : ''} the line leads the workout as a quiet note while it is on`, async ({
+      page,
+    }) => {
+      await openRunning(page, width, height, { fasting: '2026-09-28' });
+      if (text) await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+
+      const line = page.locator('[data-fasting-line]');
+      await expect(line).toHaveText(FASTING_LINE);
+      await expect(line).toHaveAttribute('role', 'note');
+      await expect(line).not.toHaveAttribute('aria-live', /.*/);
+      // Before the first exercise, as the self-check's stop line stands.
+      const [lineTop, exerciseTop] = await Promise.all([
+        line.evaluate((element) => element.getBoundingClientRect().top),
+        page
+          .getByRole('heading', { level: 2, name: 'Back squat' })
+          .evaluate((element) => element.getBoundingClientRect().top),
+      ]);
+      expect(lineTop).toBeLessThan(exerciseTop);
+      expect(await pastTheEdge(page, '[data-fasting-line]')).toEqual([]);
+      await accessible(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx38a-player-fasting-${width}${text ? '-200' : ''}.png`),
+      });
+    });
+  }
+
+  test('off, the player has no fasting line', async ({ page }) => {
+    await openRunning(page, 390, 844);
+    await expect(page.locator('[data-fasting-line]')).toHaveCount(0);
+  });
+
+  test('in a coach’s space the player has no fasting line, even while this phone keeps it on', async ({
+    page,
+  }) => {
+    await openRunning(page, 390, 844, { fasting: '2026-09-28', coachsSpace: true });
+    await expect(page.locator('[data-fasting-line]')).toHaveCount(0);
   });
 });

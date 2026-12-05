@@ -6989,7 +6989,7 @@ Database:
 - The coach's targets sheet (`features/nutrition/targets-sheet.*`, `targets-result.html`) speaks in the third person ("About {name}", "What their body burns at rest") and posts to a coach's route. It asks what the energy model in force takes (NUT-015): version 2's four kinds of work (`features/nutrition/client-nutrition.models.ts`: "Seated" ("Mostly sitting: a desk, driving."), "Mixed" ("Up and about for part of the day."), "On their feet" ("Teaching, retail, nursing, serving.") and "Heavy manual" ("Building, farm, moving loads.")), or version 1's Seated, Mixed and Physical; production stays on version 1 until B8c's review (ADR 0008), while `SelfServeTarget` keeps version 2's table (CX39a L114). "Sex used by the formula" and "Steps a day, on average" are in `targets-sheet.ts`, whose comment says "No number is worked out in the browser". Its "How this was worked out" is the kit's disclosure (`ui/disclosure.ts`).
 - A weight is a weigh-in: Progress's `LogWeight` sheet (`features/progress/weigh-in-sheets.ts`). Once the owner publishes the body-data consent, `GET /api/progress/me/body-data-consent` says due for a trainee who has not said yes, and the sheet's Save first opens CX43b's yes dialog (`features/progress/body-data-yes.ts`, as CX43b names it); with no yes, nothing is kept. With no consent published, weigh-ins are kept as today (CX43a L103).
 - A Max trainee's meal plan carries the targets it was assigned with (NUT-006, NUT-009); the client's day read (`GET /api/nutrition/me/day`) sends them. AGENTS.md: manual coach overrides win.
-- CX38a's `goalWords` (`features/fasting/fasting.ts`) is the one function that words a goal, wrapping CX13b's words: while "I'm fasting" is on, a goal's line reads "Keep your strength this month", and a line that exists for losing fat gets nothing, so it does not show (CX38a item 6).
+- CX38a's `goalWords` (`features/fasting/goal-words.ts`) is the one function that words a goal, wrapping CX13b's words: while "I'm fasting" is on, a goal's line reads "Keep your strength this month", and a line that exists for losing fat gets nothing, so it does not show (CX38a item 6).
 
 **Builds.**
 
@@ -7073,7 +7073,7 @@ Database:
   - Lebanon's Cedar Food Guide, from "The Food-Based Dietary Guideline Manual for Promoting Healthy Eating in the Lebanese Adult Population" (2013), adopted by the Ministry of Public Health, as FAO's page gives it (`artifacts/coachless-review/reports/work/nsd/fao_fbdg_lb.txt`; https://www.fao.org/nutrition/education/dietary-guidelines/regions/countries/lebanon/en/): for Lebanese adults and a 2,000-calorie day, low-fat milk and dairy 3 servings; lean meats, eggs, legumes and unsalted nuts and seeds 5 to 6.5; fruit 2; vegetables 2 to 3; cereals at least 6, at least half of them whole grain; solid fats, oils, sugar and salt limited; safe water around 8 to 12 cups. The reuse terms of the guide's drawing are unknown.
 - The page's tokens (`src/web/src/styles/_tokens.scss`) hold no cream or forest of their own: in light `--tb-bg` is the cream ground and `--tb-brand` the forest; in dark `--tb-bg` turns dark and `--tb-ink` light.
 - CX08b1's `KeptOnThisPhone` (`core/auth/kept-on-this-phone.ts`) keeps a thing about a person on this phone (`keep(accountId, name, value)`, `read(accountId, name)`) under the account (`tb.me:<account id>:<name>`): in local storage while this browser holds the mark (a sign-in a trainee kept on this phone), otherwise in session storage, which lasts one tab. It wipes everything at sign-out, Sign out everywhere, the account's close and an ended session, and another account's things at its sign-in. A browser that refuses storage keeps nothing, and every page still works.
-- CX13a keeps the person's goal as a code on the own profile read (`answers.goal`: `LoseFat`, `BuildMuscle`, `GetStronger`, `FeelFitter`), and CX13b's `answers.models.ts` words it. CX38a's `goalWords` (`features/fasting/fasting.ts`) wraps those words and is the one function that words a goal: while "I'm fasting" is on, a goal's line reads "Keep your strength this month", and a line that exists for losing fat gets nothing, so it does not show (CX38a item 6).
+- CX13a keeps the person's goal as a code on the own profile read (`answers.goal`: `LoseFat`, `BuildMuscle`, `GetStronger`, `FeelFitter`), and CX13b's `answers.models.ts` words it. CX38a's `goalWords` (`features/fasting/goal-words.ts`) wraps those words and is the one function that words a goal: while "I'm fasting" is on, a goal's line reads "Keep your strength this month", and a line that exists for losing fat gets nothing, so it does not show (CX38a item 6).
 
 **Builds.**
 
@@ -7502,7 +7502,7 @@ The coachless review's questions, asked on its page with a recommendation each (
 | Q3 | What are the paid tiers called? | Free · Pro · Max, with "TB Gym's programs" under Pro and "coached by TB Gym" under Max. `ProPlus` stays the code's name, with one source of names on every screen and in the server's sentences. The app's maths goes inside Pro once it is built. Changes the tier names of 11 November. | CX02a1, CX02b, T15, CX03a, CX03b, CX06a, CX16b |
 | Q5 | How visible is the door on the homepage? | A line under the hero, "Training on your own? *Start free* →"; "Train on your own, free" last in the Menu; the facts sentence "Have a coach? They send you the invitation. No coach? Train with TB Gym, free."; no program, price or Max on the homepage. Replaces D7's homepage line; sign-in keeps D7's note. | CX06b |
 | Q8 | Staying signed in? | On the password page, "Keep me signed in on this phone", shown ticked, with "Not your phone? Untick this.": 30 days. What TB Gym keeps on a phone is stored under the account and wiped at sign-out, at Sign out everywhere, when a session is found to have ended and when another account signs in. Changes CLI-019. | CX05b, CX08a, CX08b |
-| Q14 | Ramadan this year? | Yes, as recommended: an opt-in "I'm fasting" switch, kept on the phone, shipped before about 8 February 2027; its iftar and suhoor plate only if Food is open by then. CX38 moves up: the date, not phase B's open questions, decides when its row is written into section 0. | CX38, moved up |
+| Q14 | Ramadan this year? | Yes, as recommended: an opt-in "I'm fasting" switch, kept on the phone, shipped before about 8 February 2027; its iftar and suhoor plate only if Food is open by then. CX38 moves up: the date, not phase B's open questions, decides when its row is written into section 0. | CX38, moved up: CX38a (the switch, Today and the player) and CX38b (Food's plate) |
 | Q1 | Food on Free? | Yes, with limits, so Pro and Max are worth more: perhaps calorie logs alone on Free. Later, a paid macro calculator from a photo of a meal, never on Free. The recommendation had no numbers, so what each plan holds is asked again before phase B. | phase B |
 | Q4 | The plate in the dock? | As recommended: START on training days (a tap opens the day and never starts it), the next day's letters before the first workout, a dinner face with food drawn on it and SAHTEIN on rest days after it, a full ring when the week is done. | phase B |
 | Q9 | Body data only after a yes? | As recommended: weigh-ins, measurements and photos are kept only after the person's explicit yes at the first one; TB Gym's coach sees them as D6 decided, and the yes says so. | phase B |
@@ -9366,6 +9366,22 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   the row and the page, and on Max the row and the Owner's line read as a coach's client's do (T15b). The other way: a
   Max trainee's line also counts the week's workouts. Recommendation: the owner's call (raised when phase B was
   registered, 4 December 2026).
+- **CX38a · which of Today's cards carry the fasting lines.** Built: a session due or running (a program's, the
+  starter's, one of one's own), a rest day whose next session is tomorrow or with a session of this week still here,
+  the starter's done or rest card (a paused or new week included) when its next session is tomorrow, and the start
+  card; not a workout already done today, a rest day with the next session further off, a week not yet shared,
+  "between programs" or a closed plan. The other way: every card while the switch is on. Recommendation: keep.
+- **CX38a · turned on before Ramadan begins by the calendar.** Built as the row says: the end question asks only when
+  the day it was turned on lies inside a Ramadan that has ended, so someone who turns it on on Me a few days early (in
+  Sha'ban) is never asked "Still fasting?" and keeps it on until they turn it off. The other way: also ask when that day
+  lies in the month before a Ramadan that has ended. Recommendation: the other way, a few lines in `fastingAskOn`.
+- **CX38a · the player's line on every workout.** Built: while it is on, every workout of TB Gym's own space carries
+  "Feel faint, shaky or confused? Stop training at once.", before its start and once done too. The other way: only
+  while a workout runs. Recommendation: keep; it is read before starting too.
+- **CX38a · on Pro with no program the Pro card stays the one ask all month.** Built as the row orders the slot: the
+  Pro card comes before the fasting offer, so such a trainee is not offered the switch on Today and finds it on Me. The
+  other way: the offer before the Pro card in Ramadan's first week. Recommendation: keep; choosing a program matters
+  more, and Me holds the switch.
 
 ## 4. Where each finding went
 

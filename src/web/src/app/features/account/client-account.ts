@@ -35,6 +35,7 @@ import { Icon } from '../../ui/icon';
 import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control';
 import { StatusPill } from '../../ui/status-pill';
 import { FOUNDING_COACH, FOUNDING_COACH_LINE } from '../billing/founding.models';
+import { FastingSwitch } from '../fasting/fasting-switch';
 import { InstallCard } from '../install/install-card';
 import { CloseAccount } from './close-account';
 
@@ -65,6 +66,7 @@ interface Behind<T> {
     Avatar,
     Button,
     CloseAccount,
+    FastingSwitch,
     Icon,
     InstallCard,
     NgTemplateOutlet,
@@ -150,6 +152,13 @@ export class ClientAccount {
   protected readonly preferenceError = signal<string | null>(null);
   /** A trainee nobody coaches (T3's voice) is told kg or lb is asked at the first weighted set (CX01). */
   protected readonly asksAtFirstSet = computed(() => this.self.voice() === 'trainee');
+  /**
+   * "I'm fasting" under Weights (CX38a item 2): a trainee of TB Gym's own space, Max included, in that space (L97);
+   * never a coach's client, nor anyone while the profile is unknown.
+   */
+  protected readonly fastingAsked = computed(
+    () => this.inHouse() && (this.self.voice() === 'trainee' || this.self.voice() === 'max'),
+  );
   /** A trainee off Max: My profile's row is Your answers (CX13b2); Max and a coach's client keep My profile. */
   protected readonly ownAnswers = computed(() => this.self.voice() === 'trainee');
 

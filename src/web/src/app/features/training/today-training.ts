@@ -120,6 +120,7 @@ import { playPlayerMoment } from './player-moment';
 import { weightNoteLine, type WeightNoteLine } from './weight-note-words';
 import { RestClock } from './rest-clock';
 import { REST_CHOICES, RestLengths } from './rest-lengths';
+import { Fasting } from '../fasting/fasting';
 import { HealthCheck } from './health-check';
 import { handedOver, stopLineWords } from './health-check.models';
 import { type KeptWorkout, WorkoutMemory } from './workout-memory';
@@ -415,6 +416,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   protected readonly plainWords = computed(
     () => this.tenants.selectedMembership()?.isHouse === true,
   );
+  /** "Feel faint, shaky or confused?" while "I'm fasting" is on (CX38a item 4), in TB Gym's own space alone (L97). */
+  protected readonly fastingLine = computed(() => this.plainWords() && this.fasting.on());
   private readonly coachSetWords: SetWords = {
     loadHead: $localize`Load`,
     loadName: $localize`Actual load`,
@@ -567,6 +570,8 @@ export class TodayTraining implements HoldsUnsavedWork {
   private readonly restLengths = inject(RestLengths);
   /** The health self-check before a program's session starts, and the stop line it leaves owed (CX15). */
   private readonly healthCheck = inject(HealthCheck);
+  /** "I'm fasting" (CX38a), kept on this phone. */
+  private readonly fasting = inject(Fasting);
   /** The self-check is open over Start workout: a second press opens no second one. */
   private askingHealth = false;
   protected readonly stopLineWords = stopLineWords();

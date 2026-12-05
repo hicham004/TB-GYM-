@@ -119,3 +119,7 @@
   font-size: var(--text-compact-size);
   overflow-wrap: anywhere;
 }
+// While "I'm fasting" is on (CX38a): the same quiet line, under the self-check's and closer to it when both show.
+.stop-line + .fasting-line {
+  margin-block-start: -0.375rem;
+}

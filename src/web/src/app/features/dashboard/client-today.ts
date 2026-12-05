@@ -52,6 +52,9 @@ import { Icon } from '../../ui/icon';
 import { UiMenu, type UiMenuItem } from '../../ui/menu';
 import { StatusLabel } from '../../ui/status-label';
 import { WeekBar, weekDays, weekdayOf, type Weekday } from '../../ui/week-bar';
+import { Fasting, fastingDayShown, type FastingAsk } from '../fasting/fasting';
+import { FastingDay } from '../fasting/fasting-day';
+import { FastingOffer } from '../fasting/fasting-offer';
 import { FirstRunVisit, HANDED_OVER } from '../first-run/first-run-visit';
 import { InstallCard } from '../install/install-card';
 import { OwnWorkoutApi } from '../training/own-workout-api';
@@ -129,6 +132,8 @@ export const TODAY_ROUTINES = 3;
     Button,
     ButtonLink,
     DatePipe,
+    FastingDay,
+    FastingOffer,
     Icon,
     InstallCard,
     UiMenu,
@@ -179,6 +184,8 @@ export class ClientToday {
   private readonly houseCoach = inject(HouseCoachStore);
   /** Whether Today still hands a due trainee to the first run in this visit (CX13c). */
   private readonly firstRunVisit = inject(FirstRunVisit);
+  /** "I'm fasting" (CX38a), kept on this phone: the day's lines and the ask below the card. */
+  private readonly fasting = inject(Fasting);
   /** The steps of the first draw that have risen in this visit (W9). */
   private readonly risen = new Set<TodayStep>();
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
@@ -495,6 +502,27 @@ export class ClientToday {
   protected readonly planLineSettled = signal(false);
   /** The Pro card shows, holding the page's filled button: Start a workout steps back to an outline. */
   protected readonly proCardShown = signal(false);
+  /** "I'm fasting" was turned on from the ask in this visit: it says so until Today is left (CX38a item 5). */
+  protected readonly fastingOnHere = signal(false);
+  /**
+   * The fasting lines in the day's card (CX38a item 3): a trainee of TB Gym's own space, Max included, in that space
+   * (L97), with the switch on, on a card that names a session today or tomorrow or the start card.
+   */
+  protected readonly fastingLines = computed(() => {
+    if (!this.inHouse() || !this.houseTrainee() || !this.fasting.on()) return null;
+    const today = this.localDate();
+    return fastingDayShown(this.card(), this.startCard(), today)
+      ? { weekOne: this.fasting.weekOne(today) }
+      : null;
+  });
+  /**
+   * The fasting ask in the ask slot (CX38a item 5, L94): after the Pro card, before the install banner; the offer on a
+   * house day in Ramadan, "on" once turned on here, the end question after the Ramadan that holds `since`.
+   */
+  protected readonly fastingAsk = computed<FastingAsk | null>(() => {
+    if (!this.inHouse() || !this.houseTrainee()) return null;
+    return this.fastingOnHere() ? 'on' : this.fasting.ask(this.localDate());
+  });
 
   /** The week and the day's card, drawn in one frame once both have answered. */
   protected readonly coreDrawn = drawnTogether(
@@ -955,6 +983,11 @@ export class ClientToday {
   /** Why Training is closed, in the words of who reads Today (T3b). */
   protected accessLabel(reason: string): string {
     return trainingReadAccessLabel(reason, this.voice());
+  }
+
+  /** The fasting ask was answered and its buttons went with it: focus moves to the day's card, or the page's heading. */
+  protected fastingAnswered(): void {
+    setTimeout(() => (this.trainingHeading() ?? this.heading())?.nativeElement.focus());
   }
 
   /** The first run's card has gone, with the profile as it now stands when it has one. */

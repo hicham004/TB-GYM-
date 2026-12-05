@@ -40,6 +40,7 @@ import {
   settle,
   toggleFold,
 } from '../../../testing/dom';
+import { fakeFasting } from '../../../testing/fasting';
 import { fakeHealthCheck } from '../../../testing/health-check';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import {
@@ -4909,6 +4910,45 @@ describe('TodayTraining, the health self-check’s stop line (the trainee fix pl
       'Stop at once and get medical help if you feel chest pain, faintness, dizziness or unusual shortness of breath.',
     );
     expect(stopLine(host)!.getAttribute('role')).toBe('note');
+  });
+});
+
+describe('TodayTraining, the fasting line (the trainee fix plan’s CX38a item 4)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  const fastingLine = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-fasting-line]');
+
+  it('says it in a workout of one’s own while “I’m fasting” is on, quietly, above the exercise', async () => {
+    const { host } = await render({ providers: [fakeFasting().provider] });
+
+    const line = fastingLine(host)!;
+    expect(textOf(line)).toBe('Feel faint, shaky or confused? Stop training at once.');
+    expect(line.getAttribute('role')).toBe('note');
+    expect(line.hasAttribute('aria-live')).toBe(false);
+    expect(line.parentElement!.classList).toContain('player-body');
+    expect(host.querySelector('[data-stop-line]')).toBeNull();
+  });
+
+  it('says it in a coach’s workout too, under the self-check’s stop line', async () => {
+    const health = fakeHealthCheck();
+    health.fake.owe(COACH_WORKOUT_ID);
+    const { host } = await render({
+      today: ownDay(coachWorkoutView()),
+      providers: [health.provider, fakeFasting().provider],
+    });
+
+    expect(fastingLine(host)!.previousElementSibling).toBe(host.querySelector('[data-stop-line]'));
+  });
+
+  it('says nothing while it is off', async () => {
+    const { host } = await render({ providers: [fakeFasting(null).provider] });
+
+    expect(host.querySelector('.player-body')).not.toBeNull();
+    expect(fastingLine(host)).toBeNull();
   });
 });
 

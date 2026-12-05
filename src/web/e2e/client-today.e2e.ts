@@ -21,6 +21,8 @@ import {
   trainingWeek,
   upcoming,
 } from './client-day-fixtures';
+import { fastingKey, keepFasting } from './fasting';
+import { keptOnThisPhone } from './health-check';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -2662,4 +2664,168 @@ test('on Pro with no program the Pro card is the one ask, and the app’s offer 
     path: test.info().outputPath('cx14d-today-ask-pro-390.png'),
     fullPage: true,
   });
+});
+
+// ---------- the trainee fix plan's CX38a: "I'm fasting" on Today ----------
+
+test.describe('“I’m fasting” on a trainee’s Today (the trainee fix plan’s CX38a)', () => {
+  /** A day of Ramadan 1448 by the Umm al-Qura calendar, as the house's day reads it. */
+  const RAMADAN_DAY = '2027-02-20';
+  /** A day after it, in Shawwal. */
+  const AFTER_RAMADAN = '2027-03-20';
+  const TIMING = 'Fasting: train 1 to 2 hours before iftar, or about 3 hours after.';
+  const WEEK_ONE = 'First week of fasting: keep your sessions lighter than usual.';
+  const DIABETES =
+    'Have diabetes, or take medicine for blood sugar or blood pressure? Ask your doctor before training while fasting.';
+  const INSTALL = 'Add TB Gym to your home screen';
+  const nothingOn = (localDate: string) => () => ({
+    ...STATES['nothing assigned'].day,
+    localDate,
+  });
+
+  /** Every request that could carry the switch to the server: none may. */
+  function writes(page: Page): string[] {
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (!path.startsWith('/api/')) return;
+      if (request.method() !== 'GET' || /fasting/i.test(request.postData() ?? '')) {
+        sent.push(`${request.method()} ${path}`);
+      }
+    });
+    return sent;
+  }
+
+  for (const [width, height, look] of [
+    [390, 844, 'light'],
+    [360, 780, '200%'],
+    [390, 844, 'dark'],
+  ] as const) {
+    test(`at ${width}px${look === 'light' ? '' : `, ${look},`} a day of Ramadan offers “I’m fasting” in the ask’s place; pressing it turns it on and the card says when to train`, async ({
+      page,
+    }) => {
+      if (look === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
+      const sent = writes(page);
+      await openTraineeToday(page, width, height, { day: nothingOn(RAMADAN_DAY) });
+      if (look === '200%') {
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      }
+      await offerInstall(page);
+
+      const offer = page.getByRole('region', { name: 'Fasting this month?' });
+      await expect(offer).toBeVisible();
+      await expect(offer.locator('p')).toHaveText(
+        'Turn on I’m fasting, and Today suggests when to train around iftar.',
+      );
+      await expect(offer.getByRole('button')).toHaveText(['I’m fasting', 'Not now']);
+      // One ask: the app's offer waits behind it.
+      await expect(page.getByRole('region', { name: INSTALL })).toHaveCount(0);
+      await expect(page.locator('app-fasting-day')).toHaveCount(0);
+      // Under the day's card, ahead of Also today, where the one ask stands (CX14d).
+      const card = (await page.locator('section.today-card').boundingBox())!;
+      const box = (await offer.boundingBox())!;
+      const also = (await page.locator('app-today-also').boundingBox())!;
+      expect(box.y).toBeGreaterThan(card.y + card.height - 1);
+      expect(also.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx38a-today-offer-${width}-${look}.png`),
+        fullPage: true,
+      });
+
+      await offer.getByRole('button', { name: 'I’m fasting' }).click();
+
+      const on = page.locator('[data-fasting-ask="on"]');
+      await expect(on.locator('h2')).toHaveText('I’m fasting is on. You can turn it off on Me.');
+      await expect(on.locator('h2')).toBeFocused();
+      await expect(on.locator('p')).toHaveText(DIABETES);
+      await expect(on.getByRole('button')).toHaveCount(0);
+      // The start card says when to train, and lighter in the first week.
+      await expect(page.locator('section.today-card app-fasting-day p')).toHaveText([
+        TIMING,
+        WEEK_ONE,
+      ]);
+      await expect(page.locator('app-fasting-day [aria-live], app-fasting-day [role]')).toHaveCount(
+        0,
+      );
+      expect((await keptOnThisPhone(page))[fastingKey(MAYA.id)]).toBe(RAMADAN_DAY);
+      expect(sent).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolations(page);
+      await page.screenshot({
+        path: test.info().outputPath(`cx38a-today-on-${width}-${look}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test('“Not now” puts the offer away until the next Ramadan, and the app’s offer takes its place', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, { day: nothingOn(RAMADAN_DAY) });
+    await offerInstall(page);
+
+    await page
+      .getByRole('region', { name: 'Fasting this month?' })
+      .getByRole('button', { name: 'Not now' })
+      .click();
+
+    await expect(page.locator('app-fasting-offer')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+    await expect(page.locator('#today-training-heading')).toBeFocused();
+    const kept = await keptOnThisPhone(page);
+    expect(kept[fastingKey(MAYA.id, 'fasting.offer')]).toBe('1448');
+    expect(kept[fastingKey(MAYA.id)]).toBeUndefined();
+    await expect(page.locator('app-fasting-day')).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.locator('#today-training-heading')).toHaveText('Your workout');
+    await expect(page.locator('app-fasting-offer')).toHaveCount(0);
+  });
+
+  test('a day outside Ramadan offers nothing, and the app’s offer keeps the ask', async ({
+    page,
+  }) => {
+    await openTraineeToday(page, 390, 844, { day: nothingOn(AFTER_RAMADAN) });
+    await offerInstall(page);
+
+    await expect(page.getByRole('region', { name: INSTALL })).toBeVisible();
+    await expect(page.locator('app-fasting-offer')).toHaveCount(0);
+  });
+
+  for (const [answer, kept, lines] of [
+    ['Keep it on', { fasting: RAMADAN_DAY, 'fasting.end': RAMADAN_DAY }, [TIMING]],
+    ['Turn it off', { fasting: 'off' }, []],
+  ] as const) {
+    test(`once Ramadan has ended Today asks whether they still fast: “${answer}”`, async ({
+      page,
+    }) => {
+      await keepFasting(page, MAYA.id, { fasting: RAMADAN_DAY });
+      await openTraineeToday(page, 390, 844, { day: nothingOn(AFTER_RAMADAN) });
+
+      const end = page.getByRole('region', { name: 'Ramadan has ended. Still fasting?' });
+      await expect(end).toBeVisible();
+      await expect(end.getByRole('button')).toHaveText(['Turn it off', 'Keep it on']);
+      // Still on until answered: the start card says when to train, past its first week.
+      await expect(page.locator('app-fasting-day p')).toHaveText([TIMING]);
+      await expectNoAxeViolations(page);
+      if (answer === 'Keep it on') {
+        await page.screenshot({
+          path: test.info().outputPath('cx38a-today-end-390.png'),
+          fullPage: true,
+        });
+      }
+
+      await end.getByRole('button', { name: answer }).click();
+
+      await expect(page.locator('app-fasting-offer')).toHaveCount(0);
+      await expect(page.locator('#today-training-heading')).toBeFocused();
+      await expect(page.locator('app-fasting-day p')).toHaveText([...lines]);
+      const phone = await keptOnThisPhone(page);
+      for (const [name, value] of Object.entries(kept)) {
+        expect(phone[fastingKey(MAYA.id, name as 'fasting' | 'fasting.end')]).toBe(value);
+      }
+    });
+  }
 });

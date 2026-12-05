@@ -209,6 +209,10 @@
           <p class="pref-hint" i18n>Not chosen yet</p>
         }
       </div>
+      <!-- "I'm fasting" (CX38a), a trainee's of TB Gym's own space alone: kept on this phone, never on the account. -->
+      @if (fastingAsked()) {
+        <app-fasting-switch />
+      }
       <!-- Present from the first render so the live region is registered before anything lands in it. -->
       <p class="pref-error" role="alert">{{ preferenceError() }}</p>
     </div>

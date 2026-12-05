@@ -3132,6 +3132,17 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   card when it shows, else the install banner (moved there from the page's foot, drawn once the plan line has said
   whether the Pro card shows); later asks (CX21's offers, CX29's calendar) take this one slot, in the order those
   rows write here. A coach's client keeps the banner at the foot.
+- Trainee fix plan CX38a (2026-12-05): while "I'm fasting" is on (M8), a trainee's day card that names a session today
+  or tomorrow, and the start card, say "Fasting: train 1 to 2 hours before iftar, or about 3 hours after." and, in the
+  first seven house days from the day it was turned on, "First week of fasting: keep your sessions lighter than
+  usual." (quiet text, never an alert); a rest day whose next session is further off says nothing. The one ask's order
+  is the Pro card, then the fasting ask, then the install banner. On a house day the Umm al-Qura calendar names
+  Ramadan, while the switch is off and the offer was not put away this Ramadan: "Fasting this month?" / "Turn on I'm
+  fasting, and Today suggests when to train around iftar." with the outlined "I'm fasting" and "Not now" (away until
+  the next Ramadan). Turned on there: "I'm fasting is on. You can turn it off on Me." with the diabetes line, until
+  Today is left. On, once the Ramadan holding its first day has ended: "Ramadan has ended. Still fasting?" with "Turn it
+  off" and "Keep it on". An answered ask hands the focus to the day card's heading; a browser without that calendar is
+  offered nothing. TB Gym's own space alone: a coach's client's Today is as before.
 
 **The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
 screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
@@ -3158,7 +3169,9 @@ the shelf's price line (and "Get Pro" while asks are open), and "Day A" lists it
 no demo; then on Free the lime "Start with {starter}, free" turns the reveal to the free starter, whose own Open my
 week follows it, and on Pro the lime "See it on Programs" ends the run with the answers and opens the shelf. Your
 answers (M8) gains, while the run may run again, the follow line and the outlined "Answer the questions", which opens
-`/start` at its first question, Back leaving to Me.
+`/start` at its first question, Back leaving to Me. Since CX38a, while "I'm fasting" is on, the reveal's goal line
+reads "Keep your strength this month" whatever the goal, so no losing-fat line shows; the goal question keeps its
+choices' words, as Your answers keeps the person's own answer (`goalWords`, `features/fasting/goal-words.ts`).
 
 **M2. Workout player (full rebuild of the logger)**
 - One exercise at a time, with a swipe or Next.
@@ -3253,6 +3266,9 @@ answers (M8) gains, while the run may run again, the follow line and the outline
   date stays on the phone, for a year. The first such workout the player then shows in progress carries one quiet line
   above the exercise, outside its two columns on a phone on its side, `role="note"`: "Stop at once and get medical
   help if you feel chest pain, faintness, dizziness or unusual shortness of breath."
+- **I'm fasting** (the trainee fix plan's CX38a): while it is on (M8), every workout in TB Gym's own space carries
+  "Feel faint, shaky or confused? Stop training at once." where the self-check's stop line stands, under it when both
+  show: the same quiet `role="note"` line, never a live region (`today-training-moments.scss`).
 
 **M3. Training**
 - The program overview (week x of y, sessions done/missed) and history with PRs.
@@ -3421,6 +3437,13 @@ answers (M8) gains, while the run may run again, the follow line and the outline
   a refusal stays in the sheet); the plates save on the account. About you follows with its Edit (no height box
   while none is kept and the profile is not Completed); Your goal and Your day and food show only holding an answer.
   A Max trainee and a coach's client keep My profile and its steps.
+- Trainee fix plan CX38a (2026-12-05): a trainee of TB Gym's own space, Max included, has under Weights the kit's
+  checkbox "I'm fasting", its hint tied to it: "Today suggests when to train around iftar, and to keep your first week
+  lighter. Kept only on this phone: signing out turns it off." It saves at once on this phone (CLI-019's phone rule),
+  never on the account. While it is on, under it: "Have diabetes, or take medicine for blood sugar or blood pressure?
+  Ask your doctor before training while fasting.", "Feel faint, shaky or confused? Stop training at once." and
+  "Sources: Aspetar's Ramadan guidelines · The British Dietetic Association", two links opening outside the app. Its
+  own lazy component (`features/fasting/fasting-switch.ts`); a coach's client has none.
 
 **My plan and Membership (`/plan`; critique B10a, notes plan N9c2, trainee fix plan CX02b)**
 - A coach's client reads My plan: each plan's brand card (its name, dates, what's included, Sessions so far for a
@@ -3676,6 +3699,14 @@ Dec" or "3 Nov 2025", and reads each day aloud as "Wednesday 2 December 2026". P
 decimal and tells the person "1 weigh-in in this period" or "12 weigh-ins in this period" where a coach reads "12 of
 84 days recorded". Month-first dates outside the profile and Progress wait for a later words pass (the inbox's days,
 workout note times, the Meals day, billing and admin dates).
+
+**I'm fasting** (trainee fix plan CX38a, 5 Dec 2026). The switch is "I'm fasting" on Me and on Today's offer, never
+"Ramadan mode"; Ramadan is named only by the offer's question ("Fasting this month?") and its end ("Ramadan has ended.
+Still fasting?"). Today's lines: "Fasting: train 1 to 2 hours before iftar, or about 3 hours after."; "First week of
+fasting: keep your sessions lighter than usual."; the safety lines "Have diabetes, or take medicine for blood sugar or
+blood pressure? Ask your doctor before training while fasting." and "Feel faint, shaky or confused? Stop training at
+once."; "Sources: Aspetar's Ramadan guidelines · The British Dietetic Association". While it is on, a line that words
+the goal reads "Keep your strength this month", never a losing-fat line; a question's own choices keep their words.
 
 Critique B1 (2026-10-27): coach screens say "workout", never "session", for a day's training, and
 "% of training max"; the client's own screens keep their words until a later pass.

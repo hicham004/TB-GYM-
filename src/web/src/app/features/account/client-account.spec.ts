@@ -12,9 +12,11 @@ import { TB_GYM_COACH_SEES } from '../../core/client-self/trainee-words';
 import { AuthStore } from '../../core/auth/auth.store';
 import { SessionActions } from '../../core/auth/session-actions';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import { WorkspaceCalendar } from '../../core/tenancy/workspace-calendar';
 import { WorkspaceBrandStore } from '../../core/theme/workspace-brand.store';
 import { spaceMark } from '../../shell/initials';
 import { click, press, settle } from '../../../testing/dom';
+import { keepFasting, keptFasting } from '../../../testing/fasting';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { HOUSE_NAME } from '../../../testing/platform-admin-fixtures';
 import { fakeClientAccess } from '../../../testing/today-fixtures';
@@ -165,6 +167,11 @@ async function render(
         },
       },
       { provide: WorkspaceBrandStore, useValue: brand },
+      // The house's day "I'm fasting" is turned on from (CX38a), a day in Ramadan 1448.
+      {
+        provide: WorkspaceCalendar,
+        useValue: { resolveToday: () => Promise.resolve('2027-02-20') },
+      },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(ClientAccount);
@@ -1317,5 +1324,101 @@ describe('ClientAccount preferences', () => {
     await settle(fixture);
     expect(radio(host, 'dark').checked).toBe(true);
     expect(radio(host, 'Pound').checked).toBe(true);
+  });
+});
+
+describe('ClientAccount: “I’m fasting” (the trainee fix plan’s CX38a item 2)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  const inHouse = { memberships: [HOUSE], selected: HOUSE.tenantId };
+  const textOf = (element: Element | null | undefined) =>
+    (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const box = (host: HTMLElement) =>
+    host.querySelector<HTMLInputElement>('app-fasting-switch input[type="checkbox"]');
+  const HINT =
+    'Today suggests when to train around iftar, and to keep your first week lighter. Kept only on this phone: signing out turns it off.';
+
+  it('gives a trainee of TB Gym’s own space, Max included, the box after Weights, unticked, with its hint', async () => {
+    for (const self of ['trainee', 'max'] as const) {
+      const { host } = await render({ ...inHouse, self });
+
+      const input = box(host)!;
+      expect(input, self).not.toBeNull();
+      expect(input.checked).toBe(false);
+      const label = host.querySelector(`label[for="${input.id}"]`);
+      expect(textOf(label)).toBe('I’m fasting');
+      const hint = host.querySelector(`#${input.getAttribute('aria-describedby')}`);
+      expect(textOf(hint)).toBe(HINT);
+      // A preference of its own after Appearance and Weights, inside the preferences' card.
+      const weights = host.querySelectorAll('.prefs > .pref')[1];
+      const fasting = host.querySelector('app-fasting-switch')!;
+      expect(fasting.parentElement!.classList).toContain('prefs');
+      expect(
+        weights.compareDocumentPosition(fasting) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(host.querySelector('[data-fasting-lines]')).toBeNull();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('gives no box to a coach’s client, nor while the profile cannot be read', async () => {
+    const coached = await render();
+    expect(coached.host.querySelector('app-fasting-switch')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const unknown = await render({ ...inHouse, self: 'unreadable' });
+    expect(unknown.host.querySelector('app-fasting-switch')).toBeNull();
+  });
+
+  it('saves at once on this phone alone, then shows the two lines and the sources; unticked, they go', async () => {
+    const { fixture, host, auth, api } = await render({ ...inHouse, self: 'trainee' });
+    const reads = api.getSelfProfile.mock.calls.length + api.getOwnCoach.mock.calls.length;
+
+    box(host)!.click();
+    await settle(fixture);
+
+    expect(keptFasting('maya')).toBe('2027-02-20');
+    expect(box(host)!.checked).toBe(true);
+    const lines = Array.from(host.querySelectorAll('[data-fasting-lines] p'), textOf);
+    expect(lines).toEqual([
+      'Have diabetes, or take medicine for blood sugar or blood pressure? Ask your doctor before training while fasting.',
+      'Feel faint, shaky or confused? Stop training at once.',
+      'Sources: Aspetar’s Ramadan guidelines (opens in a new tab) · The British Dietetic Association (opens in a new tab)',
+    ]);
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('[data-fasting-sources] a'));
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://pubmed.ncbi.nlm.nih.gov/37682254/',
+      'https://www.bda.uk.com/resource/sport-and-exercise-during-ramadan.html',
+    ]);
+    for (const link of links) {
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+    // Text, not alerts.
+    expect(
+      host.querySelector('[data-fasting-lines] [role], [data-fasting-lines] [aria-live]'),
+    ).toBeNull();
+    // Nothing goes to the account or the server.
+    expect(auth.updateThemeMode).not.toHaveBeenCalled();
+    expect(auth.updateWeightUnit).not.toHaveBeenCalled();
+    expect(api.getSelfProfile.mock.calls.length + api.getOwnCoach.mock.calls.length).toBe(reads);
+
+    box(host)!.click();
+    await settle(fixture);
+    expect(keptFasting('maya')).toBe('off');
+    expect(box(host)!.checked).toBe(false);
+    expect(host.querySelector('[data-fasting-lines]')).toBeNull();
+  });
+
+  it('shows the box ticked when this phone keeps it on', async () => {
+    keepFasting('maya', { since: '2027-02-12' });
+    const { host } = await render({ ...inHouse, self: 'max' });
+
+    expect(box(host)!.checked).toBe(true);
+    expect(host.querySelector('[data-fasting-lines]')).not.toBeNull();
   });
 });

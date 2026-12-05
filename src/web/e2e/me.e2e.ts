@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import { finishedProfile } from '../src/testing/intake-fixtures';
 import { personFacing } from './axe-target-size';
+import { houseWorkspace, keptOnThisPhone } from './health-check';
 import {
   expect,
   expectNoHorizontalOverflow,
@@ -3173,5 +3174,115 @@ test.describe('TB Gym’s website from a client’s side (notes plan N2)', () =>
     await expect(page.locator('#today-training-heading')).toHaveText('Nothing assigned yet');
     await expect(page.locator('app-home-header')).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  });
+});
+
+// ---------- "I'm fasting" on a trainee's Me (the trainee fix plan's CX38a item 2) ----------
+
+test.describe('“I’m fasting” on a trainee’s Me (trainee fix plan CX38a)', () => {
+  const FASTING_KEY = `tb.me:${MAYA.id}:fasting`;
+  const HINT =
+    'Today suggests when to train around iftar, and to keep your first week lighter. Kept only on this phone: signing out turns it off.';
+
+  for (const [width, height, look] of [
+    [390, 844, 'system'],
+    [360, 780, '200%'],
+    [390, 844, 'dark'],
+  ] as const) {
+    test(`at ${width}px${look === 'system' ? '' : `, ${look},`} the box turns on from the keyboard, keeps the day on this phone and sends nothing`, async ({
+      page,
+    }) => {
+      const sent: string[] = [];
+      page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (!path.startsWith('/api/')) return;
+        if (request.method() !== 'GET' || /fasting/i.test(request.postData() ?? '')) {
+          sent.push(`${request.method()} ${path}`);
+        }
+      });
+      await openMe(page, {
+        width,
+        height,
+        memberships: [HOUSE],
+        user: { preferredThemeMode: look === 'dark' ? 'dark' : 'system' },
+        // A day of Ramadan 1448 in the house's time zone, which the switch keeps as its first day.
+        extra: { ...TRAINEE, ...houseWorkspace('2027-02-20') },
+      });
+      if (look === '200%') {
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      }
+
+      const box = page.locator('app-fasting-switch');
+      const fasting = box.getByRole('checkbox', { name: 'I’m fasting' });
+      await expect(fasting).not.toBeChecked();
+      await expect(fasting).toHaveAccessibleDescription(HINT);
+      await expect(box.locator('[data-fasting-lines]')).toHaveCount(0);
+
+      await fasting.focus();
+      await page.keyboard.press('Space');
+
+      await expect(fasting).toBeChecked();
+      await expect(box.locator('[data-fasting-lines] > p')).toHaveText([
+        'Have diabetes, or take medicine for blood sugar or blood pressure? Ask your doctor before training while fasting.',
+        'Feel faint, shaky or confused? Stop training at once.',
+        'Sources: Aspetar’s Ramadan guidelines (opens in a new tab) · The British Dietetic Association (opens in a new tab)',
+      ]);
+      const sources = box.locator('[data-fasting-sources] a');
+      await expect(sources).toHaveCount(2);
+      for (const link of await sources.all()) {
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      }
+      await expect(sources.first()).toHaveAttribute(
+        'href',
+        'https://pubmed.ncbi.nlm.nih.gov/37682254/',
+      );
+      await expect(sources.last()).toHaveAttribute(
+        'href',
+        'https://www.bda.uk.com/resource/sport-and-exercise-during-ramadan.html',
+      );
+      // Text to read, never an alert.
+      await expect(box.locator('[role="alert"], [aria-live]')).toHaveCount(0);
+      expect((await keptOnThisPhone(page))[FASTING_KEY]).toBe('2027-02-20');
+      expect(sent).toEqual([]);
+      if (look === 'dark') await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+      await expectNoHorizontalOverflow(page);
+      await expectNoAxeViolationsWhereReached(page);
+      await box.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: test.info().outputPath(`cx38a-me-fasting-${width}-${look}.png`),
+        fullPage: true,
+      });
+
+      await page.keyboard.press('Space');
+      await expect(fasting).not.toBeChecked();
+      await expect(box.locator('[data-fasting-lines]')).toHaveCount(0);
+      expect((await keptOnThisPhone(page))[FASTING_KEY]).toBe('off');
+      expect(sent).toEqual([]);
+    });
+  }
+
+  test('sits after Weights; a Max trainee has it, a coach’s client does not', async ({ page }) => {
+    await openMe(page, {
+      memberships: [HOUSE],
+      extra: {
+        ...TRAINEE,
+        ...houseWorkspace('2027-02-20'),
+        'GET /api/client-profile/me': (route) =>
+          json(
+            route,
+            200,
+            finishedProfile({ selfDirected: true, coachedByTheHouse: true, houseTier: 'Max' }),
+          ),
+      },
+    });
+    await expect(page.locator('app-fasting-switch')).toBeVisible();
+    const weights = (await page.getByRole('group', { name: 'Weights' }).boundingBox())!;
+    const fasting = (await page.locator('app-fasting-switch').boundingBox())!;
+    expect(fasting.y).toBeGreaterThanOrEqual(weights.y + weights.height - 1);
+
+    await openMe(page);
+    await expect(page.getByRole('heading', { name: 'Me', level: 1 })).toBeVisible();
+    await expect(page.locator('app-fasting-switch')).toHaveCount(0);
   });
 });

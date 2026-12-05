@@ -333,6 +333,13 @@
             @if (stopLineShown(workout)) {
               <p class="stop-line" role="note" data-stop-line>{{ stopLineWords }}</p>
             }
+            <!-- While "I'm fasting" is on (CX38a item 4), in every workout of TB Gym's own space (L97): the same quiet
+                 line in the same place, under the self-check's. Never a live region. -->
+            @if (fastingLine()) {
+              <p class="stop-line fasting-line" role="note" data-fasting-line i18n>
+                Feel faint, shaky or confused? Stop training at once.
+              </p>
+            }
             @if (own && !workout.exercises.length) {
               <section class="own-empty" aria-labelledby="own-empty-heading">
                 @if (readOnly) {

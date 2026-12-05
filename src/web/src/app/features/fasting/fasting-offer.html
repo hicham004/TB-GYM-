@@ -1,0 +1,52 @@
+<section class="ask" [attr.aria-labelledby]="headingId" [attr.data-fasting-ask]="ask()">
+  @switch (ask()) {
+    @case ('offer') {
+      <h2 #heading [id]="headingId" tabindex="-1" i18n>Fasting this month?</h2>
+      <p i18n>Turn on I’m fasting, and Today suggests when to train around iftar.</p>
+      <div class="actions">
+        <button
+          appButton
+          type="button"
+          variant="outlined"
+          size="touch"
+          data-fasting-on
+          (click)="turnOn()"
+          i18n
+        >
+          I’m fasting
+        </button>
+        <button appButton type="button" variant="text" class="dismiss" (click)="notNow()" i18n>
+          Not now
+        </button>
+      </div>
+    }
+    @case ('on') {
+      <h2 #heading [id]="headingId" tabindex="-1" i18n>
+        I’m fasting is on. You can turn it off on Me.
+      </h2>
+      <p i18n>
+        Have diabetes, or take medicine for blood sugar or blood pressure? Ask your doctor before
+        training while fasting.
+      </p>
+    }
+    @case ('end') {
+      <h2 #heading [id]="headingId" tabindex="-1" i18n>Ramadan has ended. Still fasting?</h2>
+      <div class="actions">
+        <button
+          appButton
+          type="button"
+          variant="outlined"
+          size="touch"
+          data-fasting-off
+          (click)="turnOff()"
+          i18n
+        >
+          Turn it off
+        </button>
+        <button appButton type="button" variant="text" class="dismiss" (click)="keepOn()" i18n>
+          Keep it on
+        </button>
+      </div>
+    }
+  }
+</section>

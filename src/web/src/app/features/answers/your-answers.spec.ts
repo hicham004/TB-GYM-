@@ -11,6 +11,7 @@ import type { HouseCoach } from '../../core/house/house-coach';
 import { HouseCoachStore } from '../../core/house/house-coach.store';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { formSummary, press, settle } from '../../../testing/dom';
+import { keepFasting } from '../../../testing/fasting';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { AnswersApi } from './answers-api';
 import { NO_ANSWERS, type FirstRun, type FirstRunPreview } from './answers.models';
@@ -598,5 +599,29 @@ describe('YourAnswers', () => {
       const unread = await render(trainee(), { firstRun: null });
       expect(unread.host.querySelector('[data-answer-again]')).toBeNull();
     });
+  });
+});
+
+describe('YourAnswers while “I’m fasting” is on (the trainee fix plan’s CX38a, L95)', () => {
+  afterEach(() => {
+    document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+    sessionStorage.clear();
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps the person’s own goal with its Change, and the sheet’s choices keep their words', async () => {
+    keepFasting('user-1', { since: '2027-02-20' });
+    const { fixture, host } = await render();
+
+    expect(rowText(host, 'goal')).toBe('You want: To lose fat. Used to explain your program');
+    expect(textOf(host.querySelector('[data-change="goal"]'))).toBe('Change what you want');
+    const sheet = await openSheet(fixture, host, 'goal');
+    expect(Array.from(sheet.querySelectorAll('button.choice'), textOf)).toEqual([
+      'Lose fat',
+      'Build muscle',
+      'Get stronger',
+      'Feel fitter',
+    ]);
   });
 });

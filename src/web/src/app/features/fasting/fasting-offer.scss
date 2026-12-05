@@ -1,0 +1,45 @@
+// Today's fasting ask (CX38a): a quiet surface card, as the install banner it stands before, so it never outranks
+// the day's one button.
+:host {
+  display: block;
+}
+.ask {
+  background: var(--tb-surface);
+  border: 1px solid var(--tb-line);
+  border-radius: 18px;
+  box-sizing: border-box;
+  color: var(--tb-ink);
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-16);
+}
+h2,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+// It takes focus once its buttons go; it is not a control, so no ring is drawn.
+h2:focus {
+  outline: none;
+}
+p {
+  color: var(--tb-muted);
+  font-size: 0.9375rem;
+}
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-block-start: var(--space-8);
+}
+// The put-away sits at the end, as the install banner's "Not now" does.
+.dismiss {
+  margin-inline-start: auto;
+}

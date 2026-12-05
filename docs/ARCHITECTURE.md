@@ -297,7 +297,9 @@ The SPA uses ASP.NET Core Identity with a same-origin server cookie:
   (`core/auth/kept-on-this-phone.ts`, CLI-019's phone rule, the trainee fix plan's CX08b): under the account's id, in
   local storage only while the browser holds the nameless mark of a trainee's kept sign-in, else in session storage,
   and wiped by `AuthStore` at sign-out, at an ended session and at a check answering nobody, and by Sign out everywhere
-  and closing the account. The chosen workspace and display settings keep their own keys.
+  and closing the account. The chosen workspace and display settings keep their own keys. "I'm fasting" (the trainee
+  fix plan's CX38a, `features/fasting/`) is kept this way alone and never sent: the house day it was turned on and
+  its offer's put-aways, read by a root store in a lazy file that Me, Today, the player and the first run import.
 - State-changing requests validate ASP.NET Core antiforgery tokens. The framework cookie
   (`tb-gym-antiforgery`) is HTTP-only; `/api/auth/csrf` publishes the paired request token
   in the readable `XSRF-TOKEN` cookie, which Angular sends as `X-XSRF-TOKEN`. A missing or invalid

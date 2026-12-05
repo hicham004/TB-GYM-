@@ -37,6 +37,7 @@ import {
   settle,
   toggleFold,
 } from '../../../testing/dom';
+import { fakeFasting } from '../../../testing/fasting';
 import { fakeHealthCheck } from '../../../testing/health-check';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { personalRecord, programSummary } from '../../../testing/share-card-fixtures';
@@ -671,6 +672,52 @@ describe('TodayTraining interactions', () => {
         HOUSE,
       );
       expect(stopLine(reloaded.host)).toBeNull();
+    });
+
+    it('says “Stop training at once” under the stop line while “I’m fasting” is on (CX38a item 4)', async () => {
+      const health = fakeHealthCheck();
+      health.fake.owe('execution-1');
+      const fasting = fakeFasting();
+      const { host } = await render(
+        { getSelfProfile: vi.fn(trainee) },
+        day(),
+        undefined,
+        undefined,
+        HOUSE,
+        [health.provider, fasting.provider],
+      );
+
+      const line = host.querySelector<HTMLElement>('[data-fasting-line]')!;
+      expect(line.textContent!.trim()).toBe(
+        'Feel faint, shaky or confused? Stop training at once.',
+      );
+      expect(line.getAttribute('role')).toBe('note');
+      expect(line.hasAttribute('aria-live')).toBe(false);
+      expect(line.parentElement!.classList).toContain('player-body');
+      expect(line.previousElementSibling).toBe(stopLine(host));
+      expect(
+        line.compareDocumentPosition(host.querySelector('section.workout-exercise')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      TestBed.resetTestingModule();
+
+      // Off: no line. A coach's space: none, though the switch is the person's (L97).
+      const off = await render(
+        { getSelfProfile: vi.fn(trainee) },
+        day(),
+        undefined,
+        undefined,
+        HOUSE,
+        [fakeFasting(null).provider],
+      );
+      expect(off.host.querySelector('[data-fasting-line]')).toBeNull();
+      TestBed.resetTestingModule();
+
+      const coached = await render({}, day(), undefined, undefined, COACHS_SPACE, [
+        fakeFasting().provider,
+      ]);
+      expect(coached.host.querySelector('section.workout-exercise')).not.toBeNull();
+      expect(coached.host.querySelector('[data-fasting-line]')).toBeNull();
     });
   });
 

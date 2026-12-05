@@ -41,6 +41,7 @@ import {
   starterSessionId,
   STARTER_LISTING,
 } from '../../../testing/house-program-fixtures';
+import { keepFasting } from '../../../testing/fasting';
 import { finishedProfile } from '../../../testing/intake-fixtures';
 import { fakeMotion, provideFakeMotion } from '../../../testing/motion-fake';
 import { HousePlansApi } from '../account/house-plans-api';
@@ -975,5 +976,52 @@ describe('FirstRunPage (CX13c)', () => {
       expect(page.host().querySelector('[data-week-card]')).not.toBeNull();
       expect(page.host().querySelector('[data-facts]')).toBeNull();
     });
+  });
+});
+
+describe('FirstRunPage while “I’m fasting” is on (the trainee fix plan’s CX38a, L95)', () => {
+  afterEach(() => {
+    document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+    sessionStorage.clear();
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('words the reveal’s goal line “Keep your strength this month” for every goal; the question keeps its choices', async () => {
+    for (const goal of ['LoseFat', 'BuildMuscle', 'GetStronger', 'FeelFitter']) {
+      keepFasting('account-1', { since: '2027-02-20' });
+      const page = await render();
+      await tap(page, '[data-way="follow"]');
+      await answer(page, 'UnderAYear');
+      for (const name of ['Thursday', 'Saturday']) await day(page, name);
+      await tap(page, '[data-next]');
+
+      expect(step(page)).toBe('goal');
+      expect(Array.from(page.host().querySelectorAll('[data-choice]'), textOf)).toEqual([
+        'Lose fat',
+        'Build muscle',
+        'Get stronger',
+        'Feel fitter',
+      ]);
+
+      await answer(page, goal);
+      const card = page.host().querySelector('[data-week-card]')!;
+      expect(textOf(card.querySelector('[data-goal-line]')), goal).toBe(
+        'Keep your strength this month',
+      );
+      expect(textOf(page.host()).toLowerCase()).not.toMatch(/lose fat|losing fat/);
+      document.body.querySelectorAll('.cdk-overlay-container').forEach((node) => node.remove());
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('keeps the Lose fat line while it is off', async () => {
+    keepFasting('account-1', { since: null });
+    const page = await render();
+    await toReveal(page, { goal: 'LoseFat' });
+
+    expect(textOf(page.host().querySelector('[data-goal-line]'))).toBe(
+      'For losing fat, food matters as much as training.',
+    );
   });
 });

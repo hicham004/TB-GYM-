@@ -27,6 +27,7 @@ import type { UpcomingTraining } from '../training/training-read.models';
 import type { RenewalStatus } from './renewal.models';
 import { DRAWN_TOGETHER_PATIENCE_MS } from '../../ui/drawn-together';
 import { menuChoices, press, settle } from '../../../testing/dom';
+import { keepFasting, keptFasting } from '../../../testing/fasting';
 import {
   finishedProfile,
   halfwayProfile,
@@ -52,6 +53,7 @@ import {
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans } from '../account/house-plans.models';
 import type { HousePlansView } from '../../core/api/generated';
+import { FASTING_END_KEPT, FASTING_OFFER_KEPT } from '../fasting/fasting';
 import { FirstRunVisit, HANDED_OVER } from '../first-run/first-run-visit';
 import { ClientToday } from './client-today';
 import { PLAYER_PRELOAD, REVEAL_CLASS } from './open-moment';
@@ -4601,5 +4603,234 @@ describe('ClientToday: the bar, Pause this week and the move (trainee fix plan C
     expect(textOf(refused)).toBe('This week is over.');
     expect(refused?.getAttribute('role')).toBe('alert');
     expect(card(host).querySelector('.today-problem')).toBeNull();
+  });
+});
+
+describe('ClientToday: “I’m fasting” (the trainee fix plan’s CX38a items 3 and 5)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  /** A house day in Ramadan 1448 by the Umm al-Qura calendar, and one after it. */
+  const RAMADAN_DAY = '2027-02-20';
+  const AFTER_RAMADAN = '2027-03-20';
+  const TIMING = 'Fasting: train 1 to 2 hours before iftar, or about 3 hours after.';
+  const WEEK_ONE = 'First week of fasting: keep your sessions lighter than usual.';
+  const DIABETES =
+    'Have diabetes, or take medicine for blood sugar or blood pressure? Ask your doctor before training while fasting.';
+  const installable = () => ({
+    provide: InstallPrompt,
+    useValue: {
+      offer: signal<InstallOffer>('prompt'),
+      bannerOffer: signal<InstallOffer>('prompt'),
+      install: vi.fn(),
+      dismissBanner: vi.fn(),
+    },
+  });
+  /** The start card of a trainee with no program, on this house day. */
+  const startCardOn = (localDate: string) => ({
+    day: { ...day(), localDate },
+    upcoming: { ...nothingAssigned(), localDate },
+  });
+  const lines = (host: HTMLElement) =>
+    Array.from(host.querySelectorAll('section.today-card app-fasting-day p'), textOf);
+  const ask = (host: HTMLElement) => host.querySelector<HTMLElement>('[data-fasting-ask]');
+  const banner = (host: HTMLElement) => host.querySelector('app-install-card section.install');
+
+  it('says when to train around iftar on a session today, and in the first seven days “lighter”', async () => {
+    keepFasting('maya', { since: TODAY });
+    const { host } = await render({ ...trainee(), day: day([workout()]) });
+
+    expect(host.querySelector('section.today-card h2')?.textContent).toContain('Upper');
+    expect(lines(host)).toEqual([TIMING, WEEK_ONE]);
+    TestBed.resetTestingModule();
+
+    // Day 8 from `since`: the timing alone.
+    keepFasting('maya', { since: '2026-09-13' });
+    const later = await render({ ...trainee(), day: day([workout()]) });
+    expect(lines(later.host)).toEqual([TIMING]);
+  });
+
+  it('says it the day before a session and on the start card, never on a rest day whose session is further off', async () => {
+    keepFasting('maya', { since: '2026-09-01' });
+    const next = (date: string) =>
+      upcoming({ nextSession: { sessionId: 'session-2', date, name: 'Lower Body' } });
+
+    const before = await render({ ...trainee(), day: day(), upcoming: next('2026-09-21') });
+    expect(before.host.querySelector('section.today-card h2')?.textContent).toContain('Rest day');
+    expect(lines(before.host)).toEqual([TIMING]);
+    TestBed.resetTestingModule();
+
+    const further = await render({ ...trainee(), day: day(), upcoming: next('2026-09-23') });
+    expect(further.host.querySelector('section.today-card h2')?.textContent).toContain('Rest day');
+    expect(lines(further.host)).toEqual([]);
+    TestBed.resetTestingModule();
+
+    const start = await render({ ...trainee(), day: day(), upcoming: nothingAssigned() });
+    expect(start.host.querySelector('[data-start-own]')).not.toBeNull();
+    expect(lines(start.host)).toEqual([TIMING]);
+  });
+
+  it('says nothing while the switch is off', async () => {
+    const { host } = await render({ ...trainee(), day: day([workout()]) });
+
+    expect(host.querySelector('app-fasting-day')).toBeNull();
+  });
+
+  it('offers the switch in Ramadan in the ask’s place; “Not now” puts it away until the next Ramadan', async () => {
+    const { fixture, host } = await render({
+      ...trainee(),
+      ...startCardOn(RAMADAN_DAY),
+      providers: [installable()],
+    });
+
+    const offer = ask(host)!;
+    expect(offer.getAttribute('data-fasting-ask')).toBe('offer');
+    expect(host.querySelector('.today-below')!.contains(offer)).toBe(true);
+    expect(textOf(offer.querySelector('h2'))).toBe('Fasting this month?');
+    expect(textOf(offer.querySelector('p'))).toBe(
+      'Turn on I’m fasting, and Today suggests when to train around iftar.',
+    );
+    const buttons = Array.from(offer.querySelectorAll('button'));
+    expect(buttons.map(textOf)).toEqual(['I’m fasting', 'Not now']);
+    expect(buttons[0].classList).toContain('tb-button--outlined');
+    // The banner waits while the offer shows: one ask.
+    expect(banner(host)).toBeNull();
+    expect(lines(host)).toEqual([]);
+
+    press(offer, 'Not now');
+    await settle(fixture);
+
+    expect(ask(host)).toBeNull();
+    expect(keptFasting('maya', FASTING_OFFER_KEPT)).toBe('1448');
+    expect(banner(host)).not.toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('#today-training-heading'));
+    TestBed.resetTestingModule();
+
+    const again = await render({ ...trainee(), ...startCardOn('2027-03-01') });
+    expect(ask(again.host)).toBeNull();
+  });
+
+  it('turns it on from the offer: on until Today is left, with the diabetes line, and the card’s lines at once', async () => {
+    const { fixture, host } = await render({ ...trainee(), ...startCardOn(RAMADAN_DAY) });
+
+    press(ask(host)!, 'I’m fasting');
+    await settle(fixture);
+
+    const on = ask(host)!;
+    expect(on.getAttribute('data-fasting-ask')).toBe('on');
+    const heading = on.querySelector('h2')!;
+    expect(textOf(heading)).toBe('I’m fasting is on. You can turn it off on Me.');
+    expect(textOf(on.querySelector('p'))).toBe(DIABETES);
+    expect(on.querySelector('button')).toBeNull();
+    expect(document.activeElement).toBe(heading);
+    expect(keptFasting('maya')).toBe(RAMADAN_DAY);
+    expect(lines(host)).toEqual([TIMING, WEEK_ONE]);
+    TestBed.resetTestingModule();
+
+    // Today left and opened again: the switch stays on, and nothing is asked.
+    const back = await render({ ...trainee(), ...startCardOn(RAMADAN_DAY) });
+    expect(ask(back.host)).toBeNull();
+    expect(lines(back.host)).toEqual([TIMING, WEEK_ONE]);
+  });
+
+  it('asks once the Ramadan that holds `since` has ended: “Keep it on” or “Turn it off”', async () => {
+    keepFasting('maya', { since: RAMADAN_DAY });
+    const kept = await render({ ...trainee(), ...startCardOn(AFTER_RAMADAN) });
+
+    const end = ask(kept.host)!;
+    expect(end.getAttribute('data-fasting-ask')).toBe('end');
+    expect(textOf(end.querySelector('h2'))).toBe('Ramadan has ended. Still fasting?');
+    expect(Array.from(end.querySelectorAll('button'), textOf)).toEqual([
+      'Turn it off',
+      'Keep it on',
+    ]);
+    press(end, 'Keep it on');
+    await settle(kept.fixture);
+    expect(ask(kept.host)).toBeNull();
+    expect(keptFasting('maya', FASTING_END_KEPT)).toBe(RAMADAN_DAY);
+    expect(lines(kept.host)).toEqual([TIMING]);
+    TestBed.resetTestingModule();
+
+    sessionStorage.clear();
+    keepFasting('maya', { since: RAMADAN_DAY });
+    const off = await render({ ...trainee(), ...startCardOn(AFTER_RAMADAN) });
+    press(ask(off.host)!, 'Turn it off');
+    await settle(off.fixture);
+    expect(ask(off.host)).toBeNull();
+    expect(keptFasting('maya')).toBe('off');
+    expect(lines(off.host)).toEqual([]);
+  });
+
+  it('keeps the asks’ order: the Pro card, then the offer, then the install banner', async () => {
+    const proPlan = vi.fn(() =>
+      of({
+        today: RAMADAN_DAY,
+        plans: [
+          {
+            id: 'pro',
+            name: 'Pro+ Programs',
+            optionLabel: '4 weeks',
+            description: null,
+            startDate: '2027-02-14',
+            lastDay: '2027-03-13',
+            cancelledOn: null,
+            status: 'Active',
+            features: ['Training'],
+            houseTier: 'ProPlus',
+          },
+        ],
+        coachName: null,
+      }),
+    );
+    const pro = await render({
+      ...trainee({
+        getSelfProfile: vi.fn(() =>
+          of(finishedProfile({ selfDirected: true, houseTier: 'ProPlus' })),
+        ),
+        getOwnPlans: proPlan,
+      }),
+      ...startCardOn(RAMADAN_DAY),
+      providers: [installable()],
+    });
+    expect(pro.host.querySelector('[data-pro-card]')).not.toBeNull();
+    expect(ask(pro.host)).toBeNull();
+    expect(banner(pro.host)).toBeNull();
+    TestBed.resetTestingModule();
+
+    const free = await render({
+      ...trainee(),
+      ...startCardOn(RAMADAN_DAY),
+      providers: [installable()],
+    });
+    expect(ask(free.host)).not.toBeNull();
+    expect(banner(free.host)).toBeNull();
+    expect(free.host.querySelectorAll('.today-below > app-fasting-offer')).toHaveLength(1);
+  });
+
+  it('shows none of it outside TB Gym’s own space', async () => {
+    keepFasting('maya', { since: RAMADAN_DAY });
+    const { host } = await render({
+      day: { ...day([workout()]), localDate: RAMADAN_DAY },
+      upcoming: { ...upcoming(), localDate: RAMADAN_DAY },
+      providers: [installable()],
+    });
+
+    expect(host.querySelector('section.today-card h2')?.textContent).toContain('Upper');
+    expect(host.querySelector('app-fasting-day')).toBeNull();
+    expect(ask(host)).toBeNull();
+  });
+
+  it('gives a trainee Max coaches the lines too', async () => {
+    keepFasting('maya', { since: '2026-09-01' });
+    const { host } = await render({ ...maxTrainee(), day: day([workout()]) });
+
+    expect(lines(host)).toEqual([TIMING]);
   });
 });

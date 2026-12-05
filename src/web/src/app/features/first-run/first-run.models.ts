@@ -1,9 +1,4 @@
-import type {
-  DayOfWeek,
-  TraineeExperience,
-  TraineeGoal,
-  TraineePlace,
-} from '../../core/api/api.models';
+import type { DayOfWeek, TraineeExperience, TraineePlace } from '../../core/api/api.models';
 import type { FirstRunDaysFit, FirstRunLevelFit } from '../../core/api/generated';
 import { houseDay } from '../../core/i18n/house-dates';
 import { houseTierName } from '../../core/i18n/house-tier-names';
@@ -308,21 +303,6 @@ export function wroteLine(coach: string | null): string {
   return coach === null
     ? $localize`TB Gym’s coach wrote it for exactly that start.`
     : $localize`${coach}:coach: wrote it for exactly that start.`;
-}
-
-/** The goal's line on the reveal; none for feeling fitter. */
-export function goalLine(goal: TraineeGoal | null): string | null {
-  switch (goal) {
-    case 'LoseFat':
-      return $localize`For losing fat, food matters as much as training.`;
-    case 'BuildMuscle':
-      return $localize`Then every muscle twice a week, a little heavier each time.`;
-    case 'GetStronger':
-      return $localize`Then the same moves, a little heavier each week.`;
-    case 'FeelFitter':
-    case null:
-      return null;
-  }
 }
 
 /** "· by Rami" after the program's name on the green card, or "· by TB Gym’s coach" while the card names nobody. */

@@ -1,0 +1,37 @@
+<app-checkbox label="I’m fasting" i18n-label>
+  <input
+    type="checkbox"
+    appControl
+    [aria-describedby]="hintId"
+    [checked]="fasting.on()"
+    (change)="choose($any($event.target))"
+  />
+</app-checkbox>
+<p class="hint" [id]="hintId" i18n>
+  Today suggests when to train around iftar, and to keep your first week lighter. Kept only on this
+  phone: signing out turns it off.
+</p>
+<!-- Text, not alerts: they are there to read while it is on, and nothing moves. -->
+@if (fasting.on()) {
+  <div class="lines" data-fasting-lines>
+    <p i18n>
+      Have diabetes, or take medicine for blood sugar or blood pressure? Ask your doctor before
+      training while fasting.
+    </p>
+    <p i18n>Feel faint, shaky or confused? Stop training at once.</p>
+    <p class="sources" data-fasting-sources>
+      <ng-container i18n>Sources:</ng-container>&ngsp;<a
+        [href]="aspetar"
+        target="_blank"
+        rel="noopener noreferrer"
+        ><ng-container i18n>Aspetar’s Ramadan guidelines</ng-container
+        ><span class="tb-visually-hidden" i18n> (opens in a new tab)</span></a
+      >
+      ·
+      <a [href]="bda" target="_blank" rel="noopener noreferrer"
+        ><ng-container i18n>The British Dietetic Association</ng-container
+        ><span class="tb-visually-hidden" i18n> (opens in a new tab)</span></a
+      >
+    </p>
+  </div>
+}

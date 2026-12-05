@@ -1,0 +1,38 @@
+// Me's "I'm fasting" (CX38a): a preference row as Appearance and Weights are, with its own lines under it.
+:host {
+  border-block-start: 1px solid var(--tb-line);
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-16);
+}
+p {
+  margin: 0;
+}
+.hint {
+  color: var(--tb-muted);
+  font-size: 0.8125rem;
+}
+.lines {
+  display: grid;
+  gap: var(--space-8);
+  font-size: 0.875rem;
+}
+.sources {
+  color: var(--tb-muted);
+  font-size: 0.8125rem;
+}
+.sources a {
+  color: var(--tb-accent-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+  // A 44 px target where the line allows it, without moving the words around it.
+  padding-block: 0.6rem;
+}
+.sources a:hover {
+  text-decoration-thickness: 2px;
+}
+.sources a:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid var(--tb-focus);
+}
