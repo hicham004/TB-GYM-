@@ -204,6 +204,11 @@ public sealed record OwnCoachLineView(string Text, string What, DateOnly ShownOn
 /// <param name="Answers">
 /// A self-directed trainee's answers (CLI-032, the trainee fix plan's CX13a), on Max too; null for anyone else.
 /// </param>
+/// <param name="FirstRunDue">
+/// Whether the first run is due (CLI-032): a self-directed trainee whom Max does not coach, on a tier, whose first run
+/// has not ended, while the house offers a start-here program, with no program block running or to come, no unfinished
+/// starter followed and no finished workout. False for anyone else.
+/// </param>
 public sealed record ClientSelfProfile(
     Guid Id,
     string FirstName,
@@ -230,7 +235,8 @@ public sealed record ClientSelfProfile(
     bool CoachedByTheHouse = false,
     bool HealthStepOpen = true,
     TraineeTier? HouseTier = null,
-    TraineeAnswersView? Answers = null);
+    TraineeAnswersView? Answers = null,
+    bool FirstRunDue = false);
 
 /// <summary>
 /// The house's tier a trainee is on (SUB-019) as the Clients module names it: Free, Pro+ (Pro on screens, the owner's

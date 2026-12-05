@@ -8900,6 +8900,20 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   CX13b never send these): "Choose two days or more.", "Choose from 2 to 7 days a week.", "Send your days, a number of
   days a week or Not sure yet: one of them.", "You've chosen your days, so change the days themselves.", "Where you
   train isn't asked now." and "An answer you've given can be changed, not left empty." Recommendation: keep.
+- **CX13a2 · a finished starter still followed.** Built: a run asking for a starter is closed (`first_run_closed`)
+  only by a block running or to come or by a starter followed and not finished, as `due` reads "unfinished". Once
+  every session of the followed starter is done, a run may ask for one, and CX11a1's follow then answers in its own
+  words ("You've started {program} already. Carry on with it, or stop it to start again from week 1."). The other
+  way: `first_run_closed` for any starter followed, finished or not. Recommendation: keep: CX11a1's sentence says
+  what to do next.
+- **CX13a2 · a place once kept is always sent.** Built: a run of the questions needs a place while the place is
+  asked or once one is kept, even after the house withdraws its home starter, as a kept answer is changed and never
+  emptied (item 3). The other way: take no place once none is asked, and keep the old one. Recommendation: keep; the
+  screens of CX13b send the kept place back.
+- **CX13a2 · words the plan did not give for a refused run** (a 400 on the field; the screens of CX13b never send
+  these): "Choose how long you've trained.", "Choose where you train.", "Choose what you're training for.", "Choose
+  one of the answers given.", "That program isn't on offer for your answers.", "Start on the day offered, or today.",
+  "Answer the questions to start a program." and "A start day comes with a program." Recommendation: keep.
 - **CX13b · the lines on Your answers.** Built: the coachless plan's words, with "used for your plate" and "and
   reminders" left out until Food and reminders read an answer ("Used to explain your program", "Used for your week").
   Your gym's plates reads Me's own line, "Body weight and lifting weights start in this unit. You can switch inside a

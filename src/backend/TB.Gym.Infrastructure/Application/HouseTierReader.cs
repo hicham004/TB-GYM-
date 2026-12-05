@@ -30,11 +30,28 @@ internal sealed class HouseTierReader(
     public async Task<HouseTier?> TierAsync(
         Guid clientProfileId,
         IReadOnlyList<FeatureAccessDecision>? decisions,
+        CancellationToken cancellationToken) =>
+        (await TierTodayAsync(clientProfileId, decisions, cancellationToken)).Tier;
+
+    /// <summary>
+    /// The tier of a self-directed trainee with the house's day it was read on (CLI-032: the first run's due reads that
+    /// day, so the own profile asks the house's zone once); both null, with nothing read, for anyone who is not
+    /// self-directed, and the day null outside the house.
+    /// </summary>
+    public async Task<(HouseTier? Tier, DateOnly? Today)> TraineeTierTodayAsync(
+        Guid clientProfileId,
+        bool isSelfDirected,
+        CancellationToken cancellationToken) =>
+        isSelfDirected ? await TierTodayAsync(clientProfileId, decisions: null, cancellationToken) : (null, null);
+
+    private async Task<(HouseTier? Tier, DateOnly? Today)> TierTodayAsync(
+        Guid clientProfileId,
+        IReadOnlyList<FeatureAccessDecision>? decisions,
         CancellationToken cancellationToken)
     {
         if (!tenantContext.HasTenant)
         {
-            return null;
+            return (null, null);
         }
 
         var tenantId = tenantContext.TenantId;
@@ -44,18 +61,18 @@ internal sealed class HouseTierReader(
             .SingleOrDefaultAsync(cancellationToken);
         if (house is null)
         {
-            return null;
-        }
-
-        decisions ??= await featureAccess.EvaluateAllAsync(tenantId, clientProfileId, cancellationToken);
-        if (Excluded(decisions))
-        {
-            return null;
+            return (null, null);
         }
 
         var today = PaymentDay.Of(clock.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(house.TimeZoneId));
+        decisions ??= await featureAccess.EvaluateAllAsync(tenantId, clientProfileId, cancellationToken);
+        if (Excluded(decisions))
+        {
+            return (null, today);
+        }
+
         var tiers = await GrantingTiersAsync([clientProfileId], today, cancellationToken);
-        return tiers[clientProfileId];
+        return (tiers[clientProfileId], today);
     }
 
     /// <summary>

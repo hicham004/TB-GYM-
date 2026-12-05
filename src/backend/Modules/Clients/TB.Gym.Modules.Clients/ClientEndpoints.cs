@@ -324,6 +324,49 @@ public static class ClientEndpoints
         .ProducesProblem(StatusCodes.Status409Conflict)
         .RequireRateLimiting(RateLimitPolicies.RoutineWrite);
 
+        // The first run (CLI-032, the trainee fix plan's CX13a): its read, the reveal's read and its end, for the same
+        // trainee alone; anyone else reads 404.
+        selfGroup.MapGet("/me/first-run", async (IFirstRunService service, CancellationToken cancellationToken) =>
+            await service.GetFirstRunAsync(cancellationToken) is { } view ? Results.Ok(view) : Results.NotFound())
+        .WithName("GetOwnFirstRun")
+        .Produces<FirstRunView>()
+        .Produces(StatusCodes.Status404NotFound);
+
+        // The reveal writes nothing; a POST keeps the answers out of addresses and access logs.
+        selfGroup.MapPost("/me/first-run/preview", async (
+            FirstRunPreviewRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IFirstRunService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.PreviewAsync(request, cancellationToken));
+        })
+        .WithName("PreviewOwnFirstRun")
+        .Produces<FirstRunPreviewView>()
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesValidationProblem()
+        .RequireRateLimiting(RateLimitPolicies.RoutineWrite);
+
+        selfGroup.MapPost("/me/first-run", async (
+            EndFirstRunRequest request,
+            HttpContext context,
+            IAntiforgery antiforgery,
+            IFirstRunService service,
+            CancellationToken cancellationToken) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+            return ToResult(await service.EndAsync(request, cancellationToken));
+        })
+        .WithName("EndOwnFirstRun")
+        .Produces<ClientSelfProfile>()
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .ProducesValidationProblem()
+        .ProducesProblem(StatusCodes.Status409Conflict)
+        .RequireRateLimiting(RateLimitPolicies.RoutineWrite);
+
         // A client leaves the workspace themselves (ADR 0027). Their access ends with this request.
         selfGroup.MapPost("/me/leave", async (
             LeaveWorkspaceRequest request,
@@ -360,6 +403,21 @@ public static class ClientEndpoints
 
         return endpoints;
     }
+
+    private static IResult ToResult(FirstRunCommandResult result) =>
+        result.Status switch
+        {
+            FirstRunCommandStatus.Success => Results.Ok((object?)result.Preview ?? result.SelfProfile),
+            FirstRunCommandStatus.NotFound => Results.NotFound(),
+            FirstRunCommandStatus.Forbidden => Results.Forbid(),
+            FirstRunCommandStatus.Invalid => Results.ValidationProblem(
+                result.Errors ?? new Dictionary<string, string[]>()),
+            _ => Results.Conflict(new
+            {
+                code = result.Code ?? "concurrency_conflict",
+                message = result.Message ?? "The client profile was changed by another request.",
+            }),
+        };
 
     private static IResult ToResult(ClientCommandResult result) =>
         result.Status switch

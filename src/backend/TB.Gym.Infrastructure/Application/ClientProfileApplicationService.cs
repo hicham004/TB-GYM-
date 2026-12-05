@@ -103,7 +103,7 @@ internal sealed class ClientProfileApplicationService(
                 dbContext.Entry(profile).Property(client => client.Version).OriginalValue = request.Version;
                 // The trainee's tier and so whether the house coaches them today (CLI-026, SUB-021), read before anything
                 // changes; no read for anyone who is not self-directed.
-                var tier = new TierRead(await houseTiers.TraineeTierAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
+                var tier = TierRead.Of(await houseTiers.TraineeTierTodayAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
                 var coachedOnMax = tier.CoachedOnMax;
                 // Null while the client waits for a coach: the owner gives them one here, themselves included.
                 var previousCoachUserId = profile.AssignedCoachUserId;
@@ -736,7 +736,7 @@ internal sealed class ClientProfileApplicationService(
             }
 
             // After the house's age, whose refusal is about a value: the Health step's is about the plan (CLI-028).
-            var tier = new TierRead(await houseTiers.TraineeTierAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
+            var tier = TierRead.Of(await houseTiers.TraineeTierTodayAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
             dbContext.Entry(profile).Property(client => client.Version).OriginalValue = request.Version;
             var changedFields = profile.UpdateIntake(
                 request.ToInput(),
@@ -833,7 +833,7 @@ internal sealed class ClientProfileApplicationService(
             }
 
             // After the house's age, as the intake's own save weighs them (CLI-028).
-            var tier = new TierRead(await houseTiers.TraineeTierAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
+            var tier = TierRead.Of(await houseTiers.TraineeTierTodayAsync(profile.Id, profile.IsSelfDirected, cancellationToken));
             dbContext.Entry(profile).Property(client => client.Version).OriginalValue = request.Intake.Version;
             var changedFields = profile.CompleteOnboarding(
                 request.Intake.ToInput(),
@@ -966,9 +966,12 @@ internal sealed class ClientProfileApplicationService(
     /// A tier a request already read for a self-directed trainee (null for anyone else), told apart from no read at
     /// all, so a coach's client or a blocked trainee, whose tier is null, is not read twice.
     /// </summary>
-    private readonly record struct TierRead(HouseTier? Tier)
+    /// <param name="Today">The house's day the tier was read on (null outside the house), which the first run's due reads.</param>
+    private readonly record struct TierRead(HouseTier? Tier, DateOnly? Today = null)
     {
         public bool CoachedOnMax => HouseTierRule.CoachesTheTrainee(Tier);
+
+        public static TierRead Of((HouseTier? Tier, DateOnly? Today) read) => new(read.Tier, read.Today);
     }
 
     /// <summary>
@@ -979,36 +982,56 @@ internal sealed class ClientProfileApplicationService(
         !profile.IsSelfDirected || coachedOnMax;
 
     /// <summary>
-    /// The person's own profile, with their tier, whether the house coaches them today and whether their Health step is
-    /// open (SUB-019, CLI-026, CLI-028): read from the house's plans for a self-directed trainee alone, unless the
-    /// caller read it.
+    /// The person's own profile, with their tier, whether the house coaches them today, whether their Health step is
+    /// open (SUB-019, CLI-026, CLI-028) and whether their first run is due (CLI-032): read from the house's plans for a
+    /// self-directed trainee alone, unless the caller read it.
     /// </summary>
     private async Task<ClientSelfProfile> ToSelfProfileAsync(
         ClientProfile client,
         TierRead? read,
         CancellationToken cancellationToken)
     {
-        var tier = read is { } known
-            ? known.Tier
-            : await houseTiers.TraineeTierAsync(client.Id, client.IsSelfDirected, cancellationToken);
+        var (tier, today) = read is { } known
+            ? (known.Tier, known.Today)
+            : await houseTiers.TraineeTierTodayAsync(client.Id, client.IsSelfDirected, cancellationToken);
         var coached = HouseTierRule.CoachesTheTrainee(tier);
         return ToSelfProfile(client) with
         {
             CoachedByTheHouse = coached,
             HealthStepOpen = HealthStepOpen(client, coached),
             HouseTier = HouseTierReader.ToTraineeTier(tier),
+            FirstRunDue = await FirstRunDueAsync(client, tier, today, cancellationToken),
         };
     }
 
     /// <summary>
-    /// The person's own profile for a request that already read their tier (<paramref name="tier"/>, null for a coach's
-    /// client or a blocked trainee): the first run's routes (CLI-032) answer with it.
+    /// Whether the first run is due (CLI-032). The profile's own facts first: a current self-directed trainee on a tier
+    /// whom Max does not coach, whose first run has not ended; only then one tagged query of the house's rows
+    /// (<see cref="FirstRunStandingReader"/>), so anyone else costs nothing more.
+    /// </summary>
+    private async Task<bool> FirstRunDueAsync(
+        ClientProfile client,
+        HouseTier? tier,
+        DateOnly? today,
+        CancellationToken cancellationToken) =>
+        client.IsSelfDirected &&
+        client.ReleasedAtUtc is null &&
+        client.FirstRunEndedAtUtc is null &&
+        tier is not null &&
+        !HouseTierRule.CoachesTheTrainee(tier) &&
+        today is { } houseToday &&
+        (await FirstRunStandingReader.ReadAsync(dbContext, client.Id, houseToday, cancellationToken)).Due;
+
+    /// <summary>
+    /// The person's own profile for a request that already read their tier and the house's day (<paramref name="tier"/>,
+    /// null for a coach's client or a blocked trainee): the first run's routes (CLI-032) answer with it.
     /// </summary>
     internal Task<ClientSelfProfile> SelfProfileAsync(
         ClientProfile client,
         HouseTier? tier,
+        DateOnly? today,
         CancellationToken cancellationToken) =>
-        ToSelfProfileAsync(client, new TierRead(tier), cancellationToken);
+        ToSelfProfileAsync(client, new TierRead(tier, today), cancellationToken);
 
     private Task<CoachClientDetails> ToCoachDetailsAsync(
         ClientProfile client,

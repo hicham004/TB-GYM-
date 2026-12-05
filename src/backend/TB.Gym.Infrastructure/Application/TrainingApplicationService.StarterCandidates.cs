@@ -17,7 +17,15 @@ internal sealed partial class TrainingApplicationService
     /// sends it, its order, its name as its latest version has it, its listing id and its days a week (week 1's distinct
     /// day offsets). The workspace in scope's alone; nothing outside the house is ever offered.
     /// </summary>
-    internal async Task<IReadOnlyList<StarterMatchCandidate>> StarterMatchCandidatesAsync(CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<StarterMatchCandidate>> StarterMatchCandidatesAsync(CancellationToken cancellationToken) =>
+        [.. (await FirstRunProgramsAsync(cancellationToken)).Select(program => program.Candidate)];
+
+    /// <summary>
+    /// The same programs for the first run (CLI-032, CX13a): each as StarterMatch weighs it, with its latest published
+    /// version, whether that version works a weight out from a max, and week 1's sessions in order (by place) with their
+    /// day offsets, which StarterWeek places (TRN-039).
+    /// </summary>
+    internal async Task<IReadOnlyList<FirstRunProgram>> FirstRunProgramsAsync(CancellationToken cancellationToken)
     {
         var listings = await dbContext.HouseProgramListings.AsNoTracking()
             .TagWith(StarterCandidatesTag)
@@ -43,18 +51,39 @@ internal sealed partial class TrainingApplicationService
             .Select(listing =>
             {
                 var version = versions[listing.TemplateId];
-                return new StarterMatchCandidate(
-                    listing.Id,
-                    version.NameSnapshot,
-                    listing.Level,
-                    listing.Place,
-                    StartsHereNow(listing, version),
-                    listing.ShelfOrder,
-                    WeekOneDays(version),
-                    listing.RunPosition);
+                var weekOne = version.Weeks.OrderBy(week => week.WeekNumber).FirstOrDefault() is { } first
+                    ? first.Sessions
+                        .OrderBy(session => session.Position)
+                        .ThenBy(session => session.Id)
+                        .Select(session => new FirstRunWeekSession(session.Id, session.Name, session.DayOffset))
+                        .ToArray()
+                    : [];
+                return new FirstRunProgram(
+                    new StarterMatchCandidate(
+                        listing.Id,
+                        version.NameSnapshot,
+                        listing.Level,
+                        listing.Place,
+                        StartsHereNow(listing, version),
+                        listing.ShelfOrder,
+                        WeekOneDays(version),
+                        listing.RunPosition),
+                    version.Id,
+                    LiftsNeedingMax(version).Any(),
+                    weekOne);
             })
             .ToArray();
     }
+
+    /// <summary>
+    /// CX11a1's follow of the starter, for the first run's end (CLI-032): the same checks and write, under the trainee's
+    /// row lock and in the transaction the caller holds, so the answers, the end and the follow are kept together or not
+    /// at all. The refusal in CX11a1's words, or null once the follow stands.
+    /// </summary>
+    internal async Task<TrainingCommandResult?> FollowStarterUnderCallersLockAsync(
+        FollowStarterRequest request,
+        CancellationToken cancellationToken) =>
+        (await FollowUnderLockAsync(request, cancellationToken)).Refusal;
 
     /// <summary>A program's days a week: the distinct days its first week's sessions fall on.</summary>
     private static int WeekOneDays(ProgramTemplateVersion version) =>
@@ -62,3 +91,16 @@ internal sealed partial class TrainingApplicationService
             ? first.Sessions.Select(session => session.DayOffset).Distinct().Count()
             : 0;
 }
+
+/// <summary>
+/// An offered program as the first run reads it (CLI-032): StarterMatch's candidate, its latest published version, whether
+/// that version reads maxes, and week 1's sessions in order.
+/// </summary>
+internal sealed record FirstRunProgram(
+    StarterMatchCandidate Candidate,
+    Guid TemplateVersionId,
+    bool ReadsMaxes,
+    IReadOnlyList<FirstRunWeekSession> WeekOne);
+
+/// <summary>A session of week 1: its id in the program, its name and its day in the program's week.</summary>
+internal sealed record FirstRunWeekSession(Guid SessionId, string Name, int DayOffset);

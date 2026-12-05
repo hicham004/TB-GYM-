@@ -1149,7 +1149,14 @@ The trainee fix plan's CX13a1 keeps a trainee's answers on their profile (CLI-03
 Training answers the candidates through its own listing read (`TrainingApplicationService.StarterMatchCandidatesAsync`,
 tagged, reached as the concrete service, which DI registers once for both its interface and itself), and the answers
 map to StarterMatch's codes by name, so neither module references the other. The read of the shelf is made only when a
-place not yet kept arrives; a change costs no read otherwise.
+place not yet kept arrives; a change costs no read otherwise. CX13a2 adds the first run (`/api/client-profile/me/first-run`,
+its preview and its end) to the same service: Training's `FirstRunProgramsAsync` gives each candidate with its latest
+version and week 1's sessions, `StarterWeek` 1.0 (TRN-039, pure, in Training) places them, and the end runs CX11a1's
+follow core (`FollowStarterUnderCallersLockAsync`) under the trainee's row lock and inside the end's own transaction, so
+the answers, the end and the follow commit together. Clients keeps its own fit codes, mapped by name (a domain test pins
+the pairs). The own profile's `firstRunDue` takes the house's today from the tier read it already makes
+(`HouseTierReader.TraineeTierTodayAsync`) and adds one tagged query (`FirstRunStandingReader`) only while the profile's
+fields leave the run possible.
 
 On the web (B4a) every screen shows the server's ending-soon flag and counts no days of its own: the list
 reads `planStatus`, the chat panel and the client's record the `PlanEndingSoon` item. The record's header

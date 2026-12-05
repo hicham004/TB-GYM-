@@ -264,6 +264,80 @@ public sealed class CX13TraineeAnswersDomainTests
         }
     }
 
+    [TestMethod]
+    public void CX13EachFitOfTheRevealHasStarterMatchsCounterpartByName()
+    {
+        CollectionAssert.AreEquivalent(Enum.GetNames<StarterLevelFit>(), Enum.GetNames<FirstRunLevelFit>());
+        CollectionAssert.AreEquivalent(Enum.GetNames<StarterPlaceFit>(), Enum.GetNames<FirstRunPlaceFit>());
+        CollectionAssert.AreEquivalent(Enum.GetNames<StarterDaysFit>(), Enum.GetNames<FirstRunDaysFit>());
+    }
+
+    [TestMethod]
+    public void CX13ARunsFingerprintBindsItsPayloadWhateverTheDaysOrder()
+    {
+        var listing = Guid.Parse("30000000-0000-0000-0000-00000000c13a");
+        var answers = new FirstRunAnswers(
+            TraineeExperience.UnderAYear, null, [DayOfWeek.Thursday, DayOfWeek.Monday], TraineeGoal.BuildMuscle);
+        var profileId = Guid.Parse("40000000-0000-0000-0000-00000000c13a");
+        var first = FirstRunRule.Fingerprint(HouseId, profileId, answers, listing, null);
+        Assert.AreEqual(64, first.Length);
+        Assert.AreEqual(first, first.ToLowerInvariant());
+
+        // The days in another order, or sent twice, are the same run.
+        Assert.AreEqual(first, FirstRunRule.Fingerprint(
+            HouseId, profileId, answers with { Days = [DayOfWeek.Monday, DayOfWeek.Thursday, DayOfWeek.Monday] }, listing, null));
+
+        // Another answer, way, starter, day, profile or workspace is another run.
+        string[] others =
+        [
+            FirstRunRule.Fingerprint(HouseId, profileId, answers with { Goal = TraineeGoal.LoseFat }, listing, null),
+            FirstRunRule.Fingerprint(HouseId, profileId, answers with { Days = [DayOfWeek.Monday, DayOfWeek.Friday] }, listing, null),
+            FirstRunRule.Fingerprint(HouseId, profileId, answers, null, null),
+            FirstRunRule.Fingerprint(HouseId, profileId, null, null, null),
+            FirstRunRule.Fingerprint(HouseId, profileId, answers, Guid.NewGuid(), null),
+            FirstRunRule.Fingerprint(HouseId, profileId, answers, listing, new DateOnly(2026, 12, 9)),
+            FirstRunRule.Fingerprint(HouseId, Guid.NewGuid(), answers, listing, null),
+            FirstRunRule.Fingerprint(Guid.NewGuid(), profileId, answers, listing, null),
+        ];
+        Assert.DoesNotContain(first, others);
+        Assert.HasCount(others.Length, others.Distinct());
+    }
+
+    [TestMethod]
+    public void CX13WholeAnswersRefuseAMissingUnknownOrUnaskedAnswerOnItsField()
+    {
+        DayOfWeek[] two = [DayOfWeek.Monday, DayOfWeek.Thursday];
+        void Refused(Action check, string field, string message)
+        {
+            var refusal = Assert.ThrowsExactly<TraineeAnswerRefusedException>(check);
+            Assert.AreEqual((field, message), (refusal.Field, refusal.Message));
+        }
+
+        Refused(() => FirstRunRule.EnsureWhole(null, null, two, TraineeGoal.LoseFat, false, false),
+            "experience", FirstRunRule.ExperienceMissingMessage);
+        Refused(() => FirstRunRule.EnsureWhole((TraineeExperience)9, null, two, TraineeGoal.LoseFat, false, false),
+            "experience", FirstRunRule.UnknownAnswerMessage);
+        Refused(() => FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, TraineePlace.Gym, two, TraineeGoal.LoseFat, false, false),
+            "place", TraineeAnswersRule.PlaceNotAskedMessage);
+        Refused(() => FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, null, two, TraineeGoal.LoseFat, true, false),
+            "place", FirstRunRule.PlaceMissingMessage);
+        Refused(() => FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, null, two, TraineeGoal.LoseFat, false, true),
+            "place", FirstRunRule.PlaceMissingMessage);
+        Refused(() => FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, null, [DayOfWeek.Monday, DayOfWeek.Monday], TraineeGoal.LoseFat, false, false),
+            "days", TraineeAnswersRule.TwoDaysMessage);
+        Refused(() => FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, null, null, TraineeGoal.LoseFat, false, false),
+            "days", TraineeAnswersRule.TwoDaysMessage);
+        Refused(() => FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, null, [DayOfWeek.Monday, (DayOfWeek)8], TraineeGoal.LoseFat, false, false),
+            "days", FirstRunRule.UnknownAnswerMessage);
+        Refused(() => FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, null, two, null, false, false),
+            "goal", FirstRunRule.GoalMissingMessage);
+
+        // Whole: a place while asked, or once kept though no longer asked; none while neither.
+        FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, TraineePlace.HomeWithNothing, two, TraineeGoal.LoseFat, true, false);
+        FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, TraineePlace.Gym, two, TraineeGoal.LoseFat, false, true);
+        FirstRunRule.EnsureWhole(TraineeExperience.UnderAYear, null, two, TraineeGoal.LoseFat, false, false);
+    }
+
     private static ClientProfile Trainee() =>
         ClientProfile.CreateForHouseSignUp(
             HouseId, TraineeUserId, OwnerUserId, "Maya", "Khoury", "maya@example.test", new DateOnly(1995, 6, 1));

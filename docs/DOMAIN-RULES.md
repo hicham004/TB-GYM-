@@ -700,8 +700,33 @@ a place not yet kept while no start-here program at home is offered (StarterMatc
 something appends a `ClientProfileChange` naming the fields, never their values, and no answer reaches a log, a
 notice or analytics. The first run's end (`FirstRunEndedAtUtc`, set once) and the key and fingerprint of the last
 run of the questions kept (`RunCommandId`, unique in the space; `RunFingerprint`, the SHA-256 of its normalized
-payload in lower-case hex, as Messaging's) are kept here too; the first run's due, read, preview and end that write
-them, and the week placed on the days, are CX13a2's (not built yet). Database checks keep each list of names, the
+payload in lower-case hex, as Messaging's: the space, the profile, the way, each answer's code, the days as one set,
+the starter and the start day, never the version) are kept here too. The first run (CX13a2) is due (`firstRunDue` on
+the own profile, false for anyone else) for a current trainee of the house on a tier, whom Max does not coach, while
+it has not ended, the house offers a start-here program as the shelf sends it (TRN-037), no program block of theirs
+runs or is to come, no starter of theirs is followed unfinished (TRN-038) and no workout of theirs is finished; the
+own profile reads it in one tagged query more, and only while the profile's own fields leave it possible.
+`GET /api/client-profile/me/first-run` reads it: due; `mayRun` (a run may follow a starter now: the same without the
+end and the workout); ended; the starter followed now; whether the place is asked; the house's today and week start;
+the start day the days kept give; the free starter at the place kept; StarterMatch's pick for each experience (and
+place, when asked) with the rule's key and version; the profile's version and the answers. `POST
+.../first-run/preview { experience, place, days, goal, listingId?, startsOn? }` writes nothing: whole answers (an
+experience, a goal, two days or more, a place while asked or once kept and never else; else 400 on the field) give
+StarterMatch's pick and fits, beside a pick that needs Pro the free starter at that place, and the week of the pick or
+of that starter (400 `listingId` for any other) from the start day, the first chosen day from today or today itself
+("Start today instead"; 400 `startsOn` for any other), each session with its letter, name and date by StarterWeek 1.0
+(TRN-039). `POST .../first-run { answers?, starterListingId?, startsOn?, version, idempotencyKey }` ends a run one of
+three ways, and answers the own profile: neither ("Just log my workouts": the end alone, and after an end nothing),
+the answers alone, or the answers and the run's free starter followed from the day offered or today. It is refused in
+this order: 404 for anyone else; 400 for an empty key, a starter without answers or a day without a starter; then,
+under the trainee's row lock, the key (the same payload answers the run as it stands, two at once included; another
+409 `idempotency_conflict`); a stale version 409 `concurrency_conflict`; the answers 400 as the preview's; with a
+starter, a block running or to come or a starter followed unfinished 409 `first_run_closed`, a program other than the
+run's free starter 409 `first_run_not_offered`, a day neither offered nor today 409 `first_run_start_day`; then
+TRN-038's follow under the same lock, in its own words (Training closed 403). The answers, the end, the key and
+fingerprint, one history row naming the fields, and the follow are kept in one transaction, or nothing is; a run after
+the end keeps its key and answers and leaves the end where it was. The three routes serve whom the answers' routes
+serve, the two writes with antiforgery and the routine-write limit. Database checks keep each list of names, the
 days and their count, the count's range, the mark alone, the key, end and fingerprint together, and every one of
 these columns empty (the mark false) on a profile that is not self-directed. The platform admin's House read counts
 the house's current trainees who asked for a program at home (`homeProgramAsks`), never who. Closing an account
@@ -1970,6 +1995,20 @@ guide none. Its reps start at the guide (TRN-029 v4) and a guided set's rest run
 does (the workout's id, its name and the exercise shown, so the plate opens the player there); any other set of one's
 own rests on nothing. Its finish asks no name, so it keeps the session's; history's row and the workout's page name
 its program where they say "Your own workout" of any other, and its actions stay a workout of one's own's.
+
+**TRN-039** Placing a starter's first week on a trainee's days (`StarterWeek` 1.0, the trainee fix plan's CX13a2; CX14a
+raises it to 2.0). A pure, named and versioned rule in Training (`Key` "StarterWeek", `Version` "1.0") with fixed
+reference tests; Infrastructure feeds it the start day, the house week's first weekday (`WeekStartsOn`), the weekdays
+the trainee chose (from Clients, by value) and week 1's sessions in order (by place) with their `dayOffset`. Every date
+is a house day. The start day is today when today is chosen, else the next chosen day (never more than six on), and
+none with no day chosen. Session A falls on the start day. With days chosen the others go, in order, on chosen days
+after it in the start day's house week, taking the placement whose smallest gap is largest (the gap from the week's last
+session to the next house week's first chosen day counted too; the earliest wins a tie); a chosen day left over carries
+nothing, and sessions left over go on the next house weeks' chosen days, the earliest first. With no day chosen each
+session falls on its own weekday from the week's first day, in order, on the first such day after the session before
+it (one written for the same day falls with it). Each session's letter is A to Z by its place, then its number. The
+first run's preview (CLI-032) shows the dates; the follow keeps only its start day (TRN-038), and the starter's read
+does not use them yet.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 
