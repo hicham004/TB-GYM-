@@ -392,7 +392,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         var thisWeek = await CX11a3WeekEndsTodayAsync(setup.House.TenantId, today);
         using var talia = await N9a1TraineeAsync(setup.House.TenantId, "cx11a3-d-migration-talia@example.test", "Talia", "Wexford", address: "198.51.100.233");
         var follow = await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today, Guid.NewGuid());
-        var dayB = (await CX11a2SessionsAsync(setup.Starter.Id))[1];
+        // Day A: the session this week places (today), which CX14a's checks let move.
+        var dayA = (await CX11a2SessionsAsync(setup.Starter.Id))[0];
         Assert.AreEqual(7L, await A7ScalarAsync(schemaSql));
 
         await using var scope = RequiredFactory.Services.CreateAsyncScope();
@@ -428,7 +429,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var paused = await CX11a3OkAsync(CX11a3PauseAsync(talia.Client, follow.FollowId, thisWeek, follow.Version));
         await AssertStopsAsync("a paused week");
         var back = await CX11a3OkAsync(CX11a3ResumeAsync(talia.Client, follow.FollowId, thisWeek, paused.Follow!.Version));
-        await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, follow.FollowId, dayB, today, back.Follow!.Version));
+        await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, follow.FollowId, dayA, today, back.Follow!.Version));
         await AssertStopsAsync("a moved session");
         Assert.AreEqual((0L, 1L), await CX11a3DaysOfAsync(follow.FollowId));
     }

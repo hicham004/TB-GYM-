@@ -61,11 +61,12 @@ public sealed partial class Phase3TrainingWorkflowTests
             read.Sessions.ToArray());
         Assert.AreEqual(((Guid?)a1, 0, 4, false), (read.NextSessionId, read.DoneCount, read.SessionCount, read.IsFinished));
 
-        // Day B of week 1 moved to tomorrow, and next week, which holds it, paused.
-        var moved = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, follow.FollowId, b1, nextWeek, follow.Version));
+        // Day A of week 1, the session this week places (today, CX14a), moved to tomorrow, and next week, which holds it,
+        // paused.
+        var moved = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, follow.FollowId, a1, nextWeek, follow.Version));
         var paused = await CX11a3OkAsync(CX11a3PauseAsync(talia.Client, follow.FollowId, nextWeek, moved.Follow!.Version));
         CollectionAssert.AreEqual(new[] { nextWeek }, paused.PausedWeeks.ToArray());
-        Assert.AreEqual((DateOnly?)nextWeek, paused.Sessions[1].MovedTo);
+        Assert.AreEqual((DateOnly?)nextWeek, paused.Sessions[0].MovedTo);
 
         // Day A of week 1 done; week 2's Day A discarded and its Day B removed, neither counting; Day B of week 1 running.
         var a1Done = await CX11a2DoneAsync(talia.Client, await CX11a2StartedAsync(talia.Client, a1));
@@ -107,7 +108,7 @@ public sealed partial class Phase3TrainingWorkflowTests
                 finished.IsFinished, finished.FinishedOn));
         CollectionAssert.AreEqual(new DateOnly?[] { today, today, later, later }, finished.Sessions.Select(item => item.DoneOn).ToArray());
         CollectionAssert.AreEqual(new[] { nextWeek }, finished.PausedWeeks.ToArray());
-        Assert.AreEqual((DateOnly?)nextWeek, finished.Sessions[1].MovedTo);
+        Assert.AreEqual((DateOnly?)nextWeek, finished.Sessions[0].MovedTo);
 
         // Followed again: the new follow starts clean, nothing done, paused or moved; the ended one keeps its days.
         var again = await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, later, Guid.NewGuid());
@@ -159,8 +160,8 @@ public sealed partial class Phase3TrainingWorkflowTests
         var (none, _) = await ReadsAsync();
         CollectionAssert.AreEqual(CX11a3OneQueryATag, none, "none done");
 
-        // A move, a pause and all six done: the same five reads.
-        var moved = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, follow.FollowId, sessions[5], today.AddDays(3), follow.Version));
+        // A move (Day A, placed today, to a free day of next week), a pause and all six done: the same five reads.
+        var moved = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, follow.FollowId, sessions[0], today.AddDays(2), follow.Version));
         await CX11a3OkAsync(CX11a3PauseAsync(talia.Client, follow.FollowId, today.AddDays(8), moved.Follow!.Version));
         foreach (var session in sessions)
         {
@@ -307,15 +308,16 @@ public sealed partial class Phase3TrainingWorkflowTests
         var (a1, b1, a2, b2) = (sessions[0], sessions[1], sessions[2], sessions[3]);
         var id = follow.FollowId;
 
-        // Today, then six days on: one row, the second move replacing the first.
-        var moved = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, b1, today, follow.Version));
-        Assert.AreEqual((DateOnly?)today, moved.Sessions[1].MovedTo);
-        var replaced = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, b1, today.AddDays(6), moved.Follow!.Version));
-        Assert.AreEqual(((DateOnly?)today.AddDays(6), 1L), (replaced.Sessions[1].MovedTo, (await CX11a3DaysOfAsync(id)).Moves));
+        // Day A, the session this week places (today, CX14a): today, then six days on, one row, the second move replacing
+        // the first.
+        var moved = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, a1, today, follow.Version));
+        Assert.AreEqual((DateOnly?)today, moved.Sessions[0].MovedTo);
+        var replaced = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, a1, today.AddDays(6), moved.Follow!.Version));
+        Assert.AreEqual(((DateOnly?)today.AddDays(6), 1L), (replaced.Sessions[0].MovedTo, (await CX11a3DaysOfAsync(id)).Moves));
         var version = replaced.Follow!.Version;
 
         // The same day again, whatever version comes: nothing written.
-        Assert.AreEqual(version, (await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, b1, today.AddDays(6), follow.Version))).Follow!.Version);
+        Assert.AreEqual(version, (await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, a1, today.AddDays(6), follow.Version))).Follow!.Version);
 
         // Seven days on and yesterday: refused.
         foreach (var day in new[] { today.AddDays(7), today.AddDays(-1) })
@@ -326,12 +328,9 @@ public sealed partial class Phase3TrainingWorkflowTests
                 $"{day}");
         }
 
-        // Next week paused: a day in it refused, today taken.
+        // Next week paused, Day A's move into it kept: a day in it refused (before CX14a's checks, which week 2 would fail).
         version = (await CX11a3OkAsync(CX11a3PauseAsync(talia.Client, id, today.AddDays(1), version))).Follow!.Version;
         Assert.AreEqual("That week is paused.", await CX11a3FieldAsync(CX11a3MoveAsync(talia.Client, id, a2, today.AddDays(3), version), "movedTo"));
-        var a2Moved = await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, a2, today, version));
-        Assert.AreEqual((DateOnly?)today, a2Moved.Sessions[2].MovedTo);
-        version = a2Moved.Follow!.Version;
 
         // A stale version: refused.
         Assert.AreEqual(
@@ -346,29 +345,29 @@ public sealed partial class Phase3TrainingWorkflowTests
             Assert.AreEqual(HttpStatusCode.NotFound, (await CX11a3PutBackAsync(talia.Client, id, other, version)).StatusCode);
         }
 
-        // A move and a pause refuse no start: Day B, moved into the paused week, starts today and is dated today. Begun,
+        // A move and a pause refuse no start: Day A, moved into the paused week, starts today and is dated today. Begun,
         // its day stays, forward and back.
-        var running = await CX11a2StartedAsync(talia.Client, b1);
+        var running = await CX11a2StartedAsync(talia.Client, a1);
         Assert.AreEqual((Guid?)id, running.Source!.FollowId);
         Assert.AreEqual(
             new HouseSessionWorkoutView(running.WorkoutExecutionId, WorkoutExecutionStatus.InProgress, today),
-            (await CX11a3SessionAsync(talia.Client, b1)).Workout);
-        var begun = ("starter_session_begun", "You've begun Day B of week 1, so its day stays.");
-        Assert.AreEqual(begun, await A7ConflictAsync(await CX11a3MoveAsync(talia.Client, id, b1, today, version)));
-        Assert.AreEqual(begun, await A7ConflictAsync(await CX11a3PutBackAsync(talia.Client, id, b1, version)));
+            (await CX11a3SessionAsync(talia.Client, a1)).Workout);
+        var begun = ("starter_session_begun", "You've begun Day A of week 1, so its day stays.");
+        Assert.AreEqual(begun, await A7ConflictAsync(await CX11a3MoveAsync(talia.Client, id, a1, today, version)));
+        Assert.AreEqual(begun, await A7ConflictAsync(await CX11a3PutBackAsync(talia.Client, id, a1, version)));
 
         // Discarded, it is put back on its own day; again, whatever version comes, nothing written.
         await AssertStatusAsync(await T9aDiscardAsync(talia.Client, running.WorkoutExecutionId, running.Version), HttpStatusCode.NoContent);
-        var back = await CX11a3OkAsync(CX11a3PutBackAsync(talia.Client, id, b1, version));
-        Assert.AreEqual(((DateOnly?)null, 1L), (back.Sessions[1].MovedTo, (await CX11a3DaysOfAsync(id)).Moves));
-        Assert.AreEqual(back.Follow!.Version, (await CX11a3OkAsync(CX11a3PutBackAsync(talia.Client, id, b1, follow.Version))).Follow!.Version);
+        var back = await CX11a3OkAsync(CX11a3PutBackAsync(talia.Client, id, a1, version));
+        Assert.AreEqual(((DateOnly?)null, 0L), (back.Sessions[0].MovedTo, (await CX11a3DaysOfAsync(id)).Moves));
+        Assert.AreEqual(back.Follow!.Version, (await CX11a3OkAsync(CX11a3PutBackAsync(talia.Client, id, a1, follow.Version))).Follow!.Version);
 
         // Done, a session never moved keeps its day too.
-        await CX11a2DoneAsync(talia.Client, await CX11a2StartedAsync(talia.Client, a1));
+        await CX11a2DoneAsync(talia.Client, await CX11a2StartedAsync(talia.Client, b1));
         Assert.AreEqual(
-            ("starter_session_begun", "You've begun Day A of week 1, so its day stays."),
-            await A7ConflictAsync(await CX11a3MoveAsync(talia.Client, id, a1, today, back.Follow.Version)));
-        Assert.AreEqual((1L, 1L), await CX11a3DaysOfAsync(id));
+            ("starter_session_begun", "You've begun Day B of week 1, so its day stays."),
+            await A7ConflictAsync(await CX11a3MoveAsync(talia.Client, id, b1, today, back.Follow.Version)));
+        Assert.AreEqual((1L, 0L), await CX11a3DaysOfAsync(id));
     }
 
     // ---------- 5. the same change twice at once ----------
@@ -378,10 +377,13 @@ public sealed partial class Phase3TrainingWorkflowTests
     {
         var today = N9b1FStartAtMidday();
         using var setup = await CX11a2HouseAsync("a3race");
-        var thisWeek = await CX11a3WeekEndsTodayAsync(setup.House.TenantId, today);
+        await CX11a3WeekEndsTodayAsync(setup.House.TenantId, today);
+        // The week after next: a paused week places nothing (CX14a), so this week's Day A stays this week's to move.
+        var weekAfterNext = today.AddDays(8);
         using var talia = await N9a1TraineeAsync(setup.House.TenantId, "cx11a3-race-talia@example.test", "Talia", "Wexford", address: "198.51.100.226");
         var follow = await CX11aFollowedAsync(talia.Client, setup.StarterListing.ListingId, setup.Starter.Id, today, Guid.NewGuid());
-        var b1 = (await CX11a2SessionsAsync(setup.Starter.Id))[1];
+        // Day A: the session this week places (today, CX14a), so CX14a's checks let both through.
+        var a1 = (await CX11a2SessionsAsync(setup.Starter.Id))[0];
 
         // Both pass every check and meet at the follow's version: one writes, the other reads what stands.
         async Task<StarterView[]> TwiceAtOnceAsync(HttpMethod method, string url, object body)
@@ -404,18 +406,18 @@ public sealed partial class Phase3TrainingWorkflowTests
             return [await CX11aStarterOkAsync(answers[0]), await CX11aStarterOkAsync(answers[1])];
         }
 
-        var pauses = await TwiceAtOnceAsync(HttpMethod.Put, CX11a3PauseUrl(follow.FollowId, thisWeek), new { version = follow.Version });
+        var pauses = await TwiceAtOnceAsync(HttpMethod.Put, CX11a3PauseUrl(follow.FollowId, weekAfterNext), new { version = follow.Version });
         foreach (var answer in pauses)
         {
-            CollectionAssert.AreEqual(new[] { thisWeek }, answer.PausedWeeks.ToArray());
+            CollectionAssert.AreEqual(new[] { weekAfterNext }, answer.PausedWeeks.ToArray());
         }
 
         var version = (await CX11a3ReadAsync(talia.Client)).Follow!.Version;
         var moves = await TwiceAtOnceAsync(
             HttpMethod.Put,
-            CX11a3MoveUrl(follow.FollowId, b1),
+            CX11a3MoveUrl(follow.FollowId, a1),
             new { movedTo = N9c3ADay(today.AddDays(1)), version });
-        Assert.IsTrue(moves.All(answer => answer.Sessions[1].MovedTo == today.AddDays(1)));
+        Assert.IsTrue(moves.All(answer => answer.Sessions[0].MovedTo == today.AddDays(1)));
         Assert.AreEqual((1L, 1L), await CX11a3DaysOfAsync(follow.FollowId));
     }
 
@@ -433,7 +435,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var id = follow.FollowId;
         var nextWeek = today.AddDays(1);
         var version = (await CX11a3OkAsync(CX11a3PauseAsync(talia.Client, id, nextWeek, follow.Version))).Follow!.Version;
-        version = (await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, sessions[1], today, version))).Follow!.Version;
+        version = (await CX11a3OkAsync(CX11a3MoveAsync(talia.Client, id, sessions[0], today, version))).Follow!.Version;
         Assert.IsNull((await CX11aStoppedAsync(talia.Client, id, version)).Follow);
 
         // Every change, one that would write nothing included, answers that its days stay.
@@ -446,8 +448,8 @@ public sealed partial class Phase3TrainingWorkflowTests
             ("the week paused already", () => CX11a3PauseAsync(talia.Client, id, nextWeek, version)),
             ("the week taken back", () => CX11a3ResumeAsync(talia.Client, id, nextWeek, version)),
             ("another move", () => CX11a3MoveAsync(talia.Client, id, sessions[2], today, version)),
-            ("the move as it is", () => CX11a3MoveAsync(talia.Client, id, sessions[1], today, version)),
-            ("the move put back", () => CX11a3PutBackAsync(talia.Client, id, sessions[1], version)),
+            ("the move as it is", () => CX11a3MoveAsync(talia.Client, id, sessions[0], today, version)),
+            ("the move put back", () => CX11a3PutBackAsync(talia.Client, id, sessions[0], version)),
         })
         {
             Assert.AreEqual(ended, await A7ConflictAsync(await sending()), what);

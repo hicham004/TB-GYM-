@@ -616,7 +616,7 @@ public sealed partial class Phase3TrainingWorkflowTests
         var paid = CX13aProgram(house.PaidListing.ListingId, CX13aPaidName, startsHere: false, readsMaxes: true);
         var later = CX13aDays(today.AddDays(3), today.AddDays(5));
         string Week(Guid listingId, DateOnly startsOn, bool startToday, string first, DateOnly a, string second, DateOnly b) =>
-            $"{listingId} from {N9c3ADay(startsOn)} today:{startToday} StarterWeek 1.0: {first} {N9c3ADay(a)}, {second} {N9c3ADay(b)}";
+            $"{listingId} from {N9c3ADay(startsOn)} today:{startToday} StarterWeek 2.0: {first} {N9c3ADay(a)}, {second} {N9c3ADay(b)}";
 
         // The house's week ends today. A newcomer choosing two later days: the free starter at their level, place not
         // asked, the same days; Day A on the first chosen day, Day B on the next; "Start today instead" applies.

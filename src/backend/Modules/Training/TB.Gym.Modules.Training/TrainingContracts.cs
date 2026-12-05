@@ -1373,12 +1373,105 @@ public sealed record ProgramEditPreviewView(
 /// The client's unfinished workout of their own (TRN-033), whichever day it was started, so Today can offer to carry
 /// on with it; null when there is none or training is closed. <c>Workouts</c> stays the program's sessions of the day.
 /// </param>
+/// <param name="Starter">
+/// TB Gym's starter as its follower's day holds it (TRN-039, the trainee fix plan's CX14a), for a trainee of the house who
+/// follows it and whom no program block covers today (a running program comes first); null for anyone else, and from the
+/// day after its last session was finished.
+/// </param>
 public sealed record ClientTrainingDayResult(
     bool IsAllowed,
     string AccessReason,
     DateOnly LocalDate,
     IReadOnlyList<ClientWorkoutView> Workouts,
-    OwnWorkoutView? OwnWorkout = null);
+    OwnWorkoutView? OwnWorkout = null,
+    ClientStarterDayView? Starter = null);
+
+/// <summary>
+/// The followed starter on the follower's day (TRN-039, `StarterWeek` 2.0, CX14a): the facts Today and the plate read.
+/// Nothing in it counts a miss.
+/// </summary>
+/// <param name="ProgramName">The followed version's name.</param>
+/// <param name="FollowId">The follow, which CX11a3's writes name.</param>
+/// <param name="Version">The follow's version, which CX11a3's writes send.</param>
+/// <param name="WeekOf">This house week's first day, which a pause names.</param>
+/// <param name="ProgramWeek">The program week this house week holds.</param>
+/// <param name="WeekCount">The program's weeks.</param>
+/// <param name="WeekSessionCount">The sessions of that program week.</param>
+/// <param name="WeekDoneCount">Those finished, whenever they were.</param>
+/// <param name="DoneCount">The starter's sessions finished of all.</param>
+/// <param name="StartsOn">The follow's start day.</param>
+/// <param name="Paused">This house week is paused.</param>
+/// <param name="NewWeek">Today is the house week's first day and the week places a session after today.</param>
+/// <param name="MinutesPerSession">The listing's minutes a session; null when not typed (TRN-034).</param>
+/// <param name="Due">The session placed today, else the earliest placed earlier this week and not finished (still here).</param>
+/// <param name="DoneToday">A session finished today.</param>
+/// <param name="WeekDoneToday">That session finished its program week.</param>
+/// <param name="Next">The first session placed after today, at most eight weeks on.</param>
+/// <param name="FirstDoneOn">The day its first session ever was finished.</param>
+/// <param name="Finished">Every session is finished (today: the day after, the starter is gone from the day).</param>
+public sealed record ClientStarterDayView(
+    string ProgramName,
+    Guid FollowId,
+    uint Version,
+    DateOnly WeekOf,
+    string Rule,
+    string RuleVersion,
+    int ProgramWeek,
+    int WeekCount,
+    int WeekSessionCount,
+    int WeekDoneCount,
+    int DoneCount,
+    int SessionCount,
+    DateOnly StartsOn,
+    bool Paused,
+    bool NewWeek,
+    int? MinutesPerSession,
+    ClientStarterDueView? Due,
+    ClientStarterSessionView? DoneToday,
+    bool WeekDoneToday,
+    ClientStarterSessionView? Next,
+    DateOnly? FirstDoneOn,
+    bool Finished);
+
+/// <summary>A session of the followed starter on a day (CX14a).</summary>
+/// <param name="Letter">A, B, … by its place in its program week.</param>
+/// <param name="Name">The session's name, as the page before a session names it ("Day A").</param>
+/// <param name="WeekNumber">Its program week, so a screen can say "Day A of week 2".</param>
+/// <param name="Day">The day it is placed on; the day it was done once done.</param>
+/// <param name="ExerciseCount">The exercises a start would take now: those in use in the house's library (LIB-004).</param>
+public sealed record ClientStarterSessionView(
+    Guid SessionId,
+    string Letter,
+    string Name,
+    int WeekNumber,
+    DateOnly Day,
+    int ExerciseCount);
+
+/// <summary>The starter's session due (CX14a), with what a start would take.</summary>
+/// <param name="StillHere">Placed on an earlier day of this week and not finished: due until the week ends (L83).</param>
+/// <param name="Exercises">The moves a start would take, in order.</param>
+/// <param name="MoveTo">
+/// While it is still here, the first day after today, within the next six days, outside a paused week, with no other
+/// session, this week or the next: the day "Move it to" names and CX11a3's move sends; null when there is none.
+/// </param>
+public sealed record ClientStarterDueView(
+    Guid SessionId,
+    string Letter,
+    string Name,
+    int WeekNumber,
+    DateOnly Day,
+    int ExerciseCount,
+    bool StillHere,
+    IReadOnlyList<ClientStarterExerciseView> Exercises,
+    DateOnly? MoveTo);
+
+/// <summary>A move of the session due: the library's name, its guide (`SessionGuide`) and last time (TRN-029).</summary>
+/// <param name="LastTime">The trainee's own last sets of it before today, in the unit they were logged in; null the first time.</param>
+public sealed record ClientStarterExerciseView(
+    Guid ExerciseId,
+    string Name,
+    SessionGuideExerciseView Guide,
+    PreviousExercisePerformanceView? LastTime);
 
 public sealed record ClientTrainingWeekView(
     bool IsAllowed,

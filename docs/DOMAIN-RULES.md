@@ -724,8 +724,9 @@ place, when asked) with the rule's key and version; the profile's version and th
 experience, a goal, two days or more, a place while asked or once kept and never else; else 400 on the field) give
 StarterMatch's pick and fits, beside a pick that needs Pro the free starter at that place, and the week of the pick or
 of that starter (400 `listingId` for any other) from the start day, the first chosen day from today or today itself
-("Start today instead"; 400 `startsOn` for any other), each session with its letter, name and date by StarterWeek 1.0
-(TRN-039). `POST .../first-run { answers?, starterListingId?, startsOn?, version, idempotencyKey }` ends a run one of
+("Start today instead"; 400 `startsOn` for any other), each session with its letter, name and date by StarterWeek 2.0
+(TRN-039, as Today places them).
+`POST .../first-run { answers?, starterListingId?, startsOn?, version, idempotencyKey }` ends a run one of
 three ways, and answers the own profile: neither ("Just log my workouts": the end alone, and after an end nothing),
 the answers alone, or the answers and the run's free starter followed from the day offered or today. It is refused in
 this order: 404 for anyone else; 400 for an empty key, a starter without answers or a day without a starter; then,
@@ -1984,11 +1985,16 @@ the week by its first day, a {weekday}."), this week or one of the next three an
 a session of the follow's version (else 404) to a day from today to six days on (400 "Move it to a day from today to
 {day}."), not in a paused week (400 "That week is paused."), a second move replacing the first, and `DELETE` puts it
 back; a session running or done keeps its day both ways (409 `starter_session_begun`, "You've begun {session}, so its
-day stays."). An ended follow answers 409 `starter_ended`, "You stopped {program}, so its days stay as they were." The
+day stays."). Since CX14a1 a move that would change something is then, after the version check, refused 409
+`starter_session_not_this_week`, "Only this week's sessions can be moved.", unless `StarterWeek` 2.0 places the session
+this week or it is still here (one this week moved on into the next counts), and 409 `starter_move_day`, "Pick a day in
+the next six days with no other session.", when another session stands on that day, this week as placed or done, or
+next week as it stands with nothing more done (TRN-039, L84); a move into the next house week passes both.
+An ended follow answers 409 `starter_ended`, "You stopped {program}, so its days stay as they were." The
 days are dates alone (`StarterFollowPauses`, `StarterFollowMoves`), with no reason; a pause takes a week holding a moved
 session, a later first day keeps an earlier pause, and neither refuses a start nor dates a workout (TRN-035): what they
-show and count is CX14a's. Each route answers 404 outside the house and for another person's follow, 403 with Training
-closed; the writes validate antiforgery and refuse a released trainee. Triggers keep the rows in the house, a moved
+show and count is `StarterWeek`'s (TRN-039), where a coach's workout finished counts its session done on the day it was
+done. Each route answers 404 outside the house and for another person's follow, 403 with Training closed; the writes validate antiforgery and refuse a released trainee. Triggers keep the rows in the house, a moved
 session one of the follow's version, a row's week and session as written, and all of it frozen once the follow ends.
 `GET /api/training/me/house-sessions/{sessionId}` reads a session before it starts (`HouseSessionView`): one of the
 trainee's follow, a try's Day A, or any session of an offered start-here program's latest version they do not follow;
@@ -2014,19 +2020,37 @@ does (the workout's id, its name and the exercise shown, so the plate opens the 
 own rests on nothing. Its finish asks no name, so it keeps the session's; history's row and the workout's page name
 its program where they say "Your own workout" of any other, and its actions stay a workout of one's own's.
 
-**TRN-039** Placing a starter's first week on a trainee's days (`StarterWeek` 1.0, the trainee fix plan's CX13a2; CX14a
-raises it to 2.0). A pure, named and versioned rule in Training (`Key` "StarterWeek", `Version` "1.0") with fixed
-reference tests; Infrastructure feeds it the start day, the house week's first weekday (`WeekStartsOn`), the weekdays
-the trainee chose (from Clients, by value) and week 1's sessions in order (by place) with their `dayOffset`. Every date
-is a house day. The start day is today when today is chosen, else the next chosen day (never more than six on), and
-none with no day chosen. Session A falls on the start day. With days chosen the others go, in order, on chosen days
-after it in the start day's house week, taking the placement whose smallest gap is largest (the gap from the week's last
-session to the next house week's first chosen day counted too; the earliest wins a tie); a chosen day left over carries
-nothing, and sessions left over go on the next house weeks' chosen days, the earliest first. With no day chosen each
-session falls on its own weekday from the week's first day, in order, on the first such day after the session before
-it (one written for the same day falls with it). Each session's letter is A to Z by its place, then its number. The
-first run's preview (CLI-032) shows the dates; the follow keeps only its start day (TRN-038), and the starter's read
-does not use them yet.
+**TRN-039** Placing a starter's sessions on a trainee's house weeks (`StarterWeek` 2.0, the trainee fix plan's CX14a1;
+1.0, CX13a2's, placed week 1 alone, the same way). A pure, named and versioned rule in Training (`Key` "StarterWeek",
+`Version` "2.0") with fixed reference tests; Infrastructure feeds it the house's today and `WeekStartsOn`, the follow's
+start day, the weekdays the trainee chose (from Clients, by value), the version's sessions by week and place with their
+`dayOffset`, the day each was done (a finished workout of the follow, on the day it was done, TRN-035; done twice, the
+first counts), the paused weeks and the moved sessions (TRN-038). Every date is a house day and a week is
+`[weekOf, weekOf + 7)`. The start day is today when today is chosen, else the next chosen day (never more than six on),
+and none with no day chosen. One program week a house week (L82): the lowest with a session not done when the house
+week began; nothing is placed before the start day's week, in a paused week, or once all are done. Its sessions not
+done then go in order. With days chosen, the first on the week's first chosen day on or after the start day (Day A on
+the start day itself in its week, chosen or not), the others on later chosen days, taking the placement whose smallest
+gap is largest (the gap to the next house week's first chosen day counted; the earliest wins a tie); a chosen day left
+over carries nothing, and a session left over waits for the next week, placed first there with nothing of the next
+program week beside it. With no day chosen each session falls on its own weekday, in order (one written for the same
+day falls with it); the first whose day has passed waits, with those after it. A moved session stands on its new day
+in that day's week, its old day holding nothing (the days moved sessions hold are left out of the chosen days); a move
+whose week passed with the session not done no longer counts. A session done before its day counts done and frees the
+day; a done one shows on the day it was done. A placed session not done is due on its day and still here after it
+until its week ends (L83); "Move it to" is the first day from tomorrow to six days on, outside a paused week, on which
+no other session stands (this week as placed or done, next week as it stands with nothing more done), or none. The next
+session is this week's next after today, else the first a later week places as if every session placed before were
+done, paused weeks skipped, at most eight weeks on. Each session's letter is A to Z by its place, then its number. The
+first run's preview (CLI-032) shows week 1's dates as Today places them. Today's read (`GET /api/training/me/today`)
+carries `starter` for a current self-directed trainee of the house with a live follow whom no program block covers
+today (L85: one neither completed nor cancelled whose plan still grants comes first): the program's name (the followed
+version's), the follow's id and version, `weekOf`, the rule's key and version, the program week, the weeks, the week's
+sessions and those done, the sessions done of all, the start day, `paused`, `newWeek` (today is the week's first day
+and a session is placed after it), the listing's minutes, `due` (with its moves in use in the library, each with the
+library's name, its `SessionGuide` v1 guide and last time before today, TRN-029, and, while still here, `moveTo`),
+`doneToday`, `weekDoneToday`, `next`, the first day one was done and `finished`. It is shown on the day the last session
+is done and is null from the next, and for anyone else; a coach's client's read asks nothing more.
 
 ## 5. Strength, 1RM, RPE, RIR, and progression
 

@@ -200,6 +200,8 @@ internal sealed partial class TrainingApplicationService
 
         // Carry on (TRN-033): the client's unfinished workout of their own, beside the day's sessions.
         var ownWorkout = await ReadUnfinishedOwnWorkoutAsync(client.Id, cancellationToken);
+        // TB Gym's starter on its follower's day (CX14a); null, with no query, for a coach's client.
+        var starter = await ReadStarterDayAsync(client, today, cancellationToken);
         var schedule = await (
             from session in dbContext.TrainingSessions.AsNoTracking()
             join week in dbContext.MesocycleWeeks.AsNoTracking()
@@ -253,7 +255,7 @@ internal sealed partial class TrainingApplicationService
         schedule = schedule.Where(item => !closedPrograms.Contains(item.MesocycleId)).ToList();
         if (schedule.Count == 0)
         {
-            return new ClientTrainingDayResult(true, access.Reason.ToString(), today, [], ownWorkout);
+            return new ClientTrainingDayResult(true, access.Reason.ToString(), today, [], ownWorkout, starter);
         }
 
         var sessionIds = schedule.Select(item => item.SessionId).ToArray();
@@ -323,7 +325,7 @@ internal sealed partial class TrainingApplicationService
                     weightNotes,
                     instructions);
         }).ToArray();
-        return new ClientTrainingDayResult(true, access.Reason.ToString(), today, workouts, ownWorkout);
+        return new ClientTrainingDayResult(true, access.Reason.ToString(), today, workouts, ownWorkout, starter);
     }
 
     public async Task<TrainingCommandResult> StartWorkoutAsync(

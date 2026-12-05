@@ -287,7 +287,8 @@ public sealed class StarterFollowMove : TenantEntity
 /// <summary>
 /// The rules and words of a follow's days (TRN-038, the trainee fix plan's CX11a3; the coachless plan's default 10): its
 /// first day, a paused house week and a moved session, kept as dates alone. The house's week is the one Today's week strip
-/// draws, from its <c>WeekStartsOn</c>. What a pause or a move shows and counts is CX14a's <c>StarterWeek</c>.
+/// draws, from its <c>WeekStartsOn</c>. What a pause or a move shows and counts is <see cref="StarterWeek"/> 2.0's (CX14a),
+/// which also checks that a moved session is this week's and that its new day holds no other.
 /// </summary>
 public static class StarterDaysRule
 {
@@ -310,6 +311,16 @@ public static class StarterDaysRule
     public const string PauseWindowMessage = "Pause this week or one of the next three.";
 
     public const string PausedWeekMessage = "That week is paused.";
+
+    /// <summary>CX14a: another session stands on the day a move names (<see cref="StarterWeek.MoveRefusal"/>).</summary>
+    public const string MoveDayCode = "starter_move_day";
+
+    public const string MoveDayMessage = "Pick a day in the next six days with no other session.";
+
+    /// <summary>CX14a: the session a move names is neither placed nor still here this week.</summary>
+    public const string NotThisWeekCode = "starter_session_not_this_week";
+
+    public const string NotThisWeekMessage = "Only this week's sessions can be moved.";
 
     /// <summary>The first day of the house week that holds <paramref name="day"/>.</summary>
     public static DateOnly WeekOf(DateOnly day, DayOfWeek weekStartsOn) =>

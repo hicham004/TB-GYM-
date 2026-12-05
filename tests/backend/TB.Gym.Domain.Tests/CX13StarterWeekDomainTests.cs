@@ -35,9 +35,10 @@ public sealed class CX13StarterWeekDomainTests
     private static readonly int[] ThreeSessions = [0, 2, 4];
     private static readonly int[] LetterPlaces = [0, 1, 2, 25, 26];
 
+    /// <summary>CX14a raised the rule to 2.0, which places week 1 as 1.0 did: every case below stands unchanged.</summary>
     [TestMethod]
     public void CX13TheRuleIsNamedAndVersioned() =>
-        Assert.AreEqual(("StarterWeek", "1.0"), (StarterWeek.Key, StarterWeek.Version));
+        Assert.AreEqual(("StarterWeek", "2.0"), (StarterWeek.Key, StarterWeek.Version));
 
     [TestMethod]
     public void CX13ThursdayAndSaturdayFromAWednesdayGiveThursdayAndSaturday()

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TB.Gym.Infrastructure.Persistence;
+using TB.Gym.Modules.Clients;
 using TB.Gym.Modules.Training;
 
 namespace TB.Gym.Infrastructure.Application;
@@ -206,7 +207,8 @@ internal sealed partial class TrainingApplicationService
             return Invalid("movedTo", StarterDaysRule.MoveWindowMessage(target.Today));
         }
 
-        var weekOf = StarterDaysRule.WeekOf(request.MovedTo, (await CalendarAsync(cancellationToken)).WeekStartsOn);
+        var weekStartsOn = (await CalendarAsync(cancellationToken)).WeekStartsOn;
+        var weekOf = StarterDaysRule.WeekOf(request.MovedTo, weekStartsOn);
         if (await dbContext.StarterFollowPauses.AsNoTracking()
                 .AnyAsync(item => item.StarterFollowId == follow.Id && item.WeekOf == weekOf, cancellationToken))
         {
@@ -216,6 +218,11 @@ internal sealed partial class TrainingApplicationService
         if (request.Version != follow.Version)
         {
             return ConcurrencyConflict();
+        }
+
+        if (await StarterMoveDayRefusalAsync(target, sessionId, request.MovedTo, weekStartsOn, cancellationToken) is { } dayRefusal)
+        {
+            return dayRefusal;
         }
 
         dbContext.Entry(follow).Property(item => item.Version).OriginalValue = request.Version;
@@ -423,48 +430,7 @@ internal sealed partial class TrainingApplicationService
             return new StarterView(true, reason, today, null, [], null, 0, 0, false, null, []);
         }
 
-        var followId = live.Follow.Id;
-        var versionId = live.Follow.TemplateVersionId;
-        var pool = HousePool.InUse(dbContext);
-        var sessions = await (
-                from session in dbContext.ProgramTemplateSessions.AsNoTracking()
-                join week in dbContext.ProgramTemplateWeeks.AsNoTracking()
-                    on new { session.TenantId, Id = session.TemplateWeekId } equals new { week.TenantId, week.Id }
-                where week.TemplateVersionId == versionId
-                orderby week.WeekNumber, session.Position
-                select new
-                {
-                    session.Id,
-                    week.WeekNumber,
-                    session.Position,
-                    session.Name,
-                    session.DayOffset,
-                    // The moves a start would take now: those in use in the house's library (LIB-004).
-                    ExerciseCount = dbContext.ProgramTemplateExercises.Count(exercise =>
-                        exercise.TemplateSessionId == session.Id && pool.Any(item => item.Id == exercise.ExerciseId)),
-                })
-            .TagWith(StarterSessionsTag)
-            .ToListAsync(cancellationToken);
-        // A workout of this follow decides a session, as on Training (TRN-020): one discarded or removed counts nothing.
-        var workouts = await dbContext.WorkoutExecutions.AsNoTracking()
-            .Where(item => item.StarterFollowId == followId &&
-                           item.SourceTemplateSessionId != null &&
-                           (item.Status == WorkoutExecutionStatus.InProgress ||
-                            item.Status == WorkoutExecutionStatus.Completed))
-            .Select(item => new { item.Id, SessionId = item.SourceTemplateSessionId!.Value, item.Status, item.StartedOn })
-            .TagWith(StarterWorkoutsTag)
-            .ToListAsync(cancellationToken);
-        var pausedWeeks = await dbContext.StarterFollowPauses.AsNoTracking()
-            .Where(item => item.StarterFollowId == followId)
-            .OrderBy(item => item.WeekOf)
-            .Select(item => item.WeekOf)
-            .TagWith(StarterPausesTag)
-            .ToListAsync(cancellationToken);
-        var moves = await dbContext.StarterFollowMoves.AsNoTracking()
-            .Where(item => item.StarterFollowId == followId)
-            .Select(item => new { item.TemplateSessionId, item.MovedTo })
-            .TagWith(StarterMovesTag)
-            .ToDictionaryAsync(item => item.TemplateSessionId, item => item.MovedTo, cancellationToken);
+        var (sessions, workouts, pausedWeeks, moves) = await StarterFactsAsync(live.Follow, cancellationToken);
 
         // One running or finished workout a session of a follow at most (UX_WorkoutExecutions_StarterSessionOnce).
         var bySession = workouts
@@ -510,6 +476,103 @@ internal sealed partial class TrainingApplicationService
     }
 
     /// <summary>
+    /// What became of a follow, set-based, one tagged query each however many sessions are done: its version's sessions
+    /// with the moves a start would take (by week, then place in the week), its workouts that run or are finished, its
+    /// paused weeks (earliest first) and its moved days. The starter's read, the day read and the move's checks share it.
+    /// </summary>
+    private async Task<StarterFacts> StarterFactsAsync(StarterFollow follow, CancellationToken cancellationToken)
+    {
+        var followId = follow.Id;
+        var versionId = follow.TemplateVersionId;
+        var pool = HousePool.InUse(dbContext);
+        var sessions = await (
+                from session in dbContext.ProgramTemplateSessions.AsNoTracking()
+                join week in dbContext.ProgramTemplateWeeks.AsNoTracking()
+                    on new { session.TenantId, Id = session.TemplateWeekId } equals new { week.TenantId, week.Id }
+                where week.TemplateVersionId == versionId
+                orderby week.WeekNumber, session.Position
+                select new StarterSessionFact(
+                    session.Id,
+                    week.WeekNumber,
+                    session.Position,
+                    session.Name,
+                    session.DayOffset,
+                    // The moves a start would take now: those in use in the house's library (LIB-004).
+                    dbContext.ProgramTemplateExercises.Count(exercise =>
+                        exercise.TemplateSessionId == session.Id && pool.Any(item => item.Id == exercise.ExerciseId))))
+            .TagWith(StarterSessionsTag)
+            .ToListAsync(cancellationToken);
+        // A workout of this follow decides a session, as on Training (TRN-020): one discarded or removed counts nothing.
+        var workouts = await dbContext.WorkoutExecutions.AsNoTracking()
+            .Where(item => item.StarterFollowId == followId &&
+                           item.SourceTemplateSessionId != null &&
+                           (item.Status == WorkoutExecutionStatus.InProgress ||
+                            item.Status == WorkoutExecutionStatus.Completed))
+            .Select(item => new StarterWorkoutFact(item.Id, item.SourceTemplateSessionId!.Value, item.Status, item.StartedOn))
+            .TagWith(StarterWorkoutsTag)
+            .ToListAsync(cancellationToken);
+        var pausedWeeks = await dbContext.StarterFollowPauses.AsNoTracking()
+            .Where(item => item.StarterFollowId == followId)
+            .OrderBy(item => item.WeekOf)
+            .Select(item => item.WeekOf)
+            .TagWith(StarterPausesTag)
+            .ToListAsync(cancellationToken);
+        var moves = await dbContext.StarterFollowMoves.AsNoTracking()
+            .Where(item => item.StarterFollowId == followId)
+            .Select(item => new { item.TemplateSessionId, item.MovedTo })
+            .TagWith(StarterMovesTag)
+            .ToDictionaryAsync(item => item.TemplateSessionId, item => item.MovedTo, cancellationToken);
+        return new StarterFacts(sessions, workouts, pausedWeeks, moves);
+    }
+
+    /// <summary>
+    /// `StarterWeek` 2.0's input (TRN-039) from a follow's facts, the house's day and week start and the trainee's chosen
+    /// weekdays (Clients' answers, as plain values): a coach's workout finished counts as its session done on the day it
+    /// was done (TRN-035).
+    /// </summary>
+    private static StarterWeekInput StarterWeekInputOf(
+        StarterFollow follow,
+        StarterFacts facts,
+        DateOnly today,
+        DayOfWeek weekStartsOn,
+        IReadOnlyCollection<DayOfWeek> chosenDays) =>
+        new(
+            today,
+            weekStartsOn,
+            follow.StartsOn,
+            chosenDays,
+            [.. facts.Sessions.Select(session => new StarterWeekSession(session.Id, session.WeekNumber, session.DayOffset))],
+            [
+                .. facts.Workouts
+                    .Where(workout => workout.Status == WorkoutExecutionStatus.Completed)
+                    .Select(workout => new StarterWeekFinish(workout.SessionId, workout.StartedOn)),
+            ],
+            facts.PausedWeeks,
+            facts.Moves);
+
+    /// <summary>
+    /// CX14a's two checks on a move that would change something (L84), after CX11a3's own refusals: the session is placed
+    /// or still here this week (409 <c>starter_session_not_this_week</c>), and no other session stands on the new day, this
+    /// week or the next (409 <c>starter_move_day</c>). Null lets the move through.
+    /// </summary>
+    private async Task<TrainingCommandResult?> StarterMoveDayRefusalAsync(
+        StarterDayTarget target,
+        Guid sessionId,
+        DateOnly movedTo,
+        DayOfWeek weekStartsOn,
+        CancellationToken cancellationToken)
+    {
+        var facts = await StarterFactsAsync(target.Follow, cancellationToken);
+        var input = StarterWeekInputOf(target.Follow, facts, target.Today, weekStartsOn, target.ChosenDays);
+        return StarterWeek.MoveRefusal(input, sessionId, movedTo) switch
+        {
+            StarterMoveRefusal.NotThisWeek => Conflict(StarterDaysRule.NotThisWeekCode, StarterDaysRule.NotThisWeekMessage),
+            StarterMoveRefusal.DayTaken => Conflict(StarterDaysRule.MoveDayCode, StarterDaysRule.MoveDayMessage),
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// The follow a change of its days names, in the order every such route answers: 404 for anyone but the house's own
     /// self-directed trainee and for another person's follow; 403 with Training closed; a released trainee refused; 409
     /// <c>starter_ended</c> for a follow that ended. The follow comes back tracked.
@@ -539,7 +602,7 @@ internal sealed partial class TrainingApplicationService
 
         await coachClientScope.EnsureNotReleasedAsync(client.Id, cancellationToken);
         return follow.IsLive
-            ? (new StarterDayTarget(follow, client.Id, today), null)
+            ? (new StarterDayTarget(follow, client.Id, today, TraineeAnswersRule.FromBits(client.TrainingDays)), null)
             : (null, await StarterEndedConflictAsync(follow, cancellationToken));
     }
 
@@ -628,5 +691,21 @@ internal sealed partial class TrainingApplicationService
 
     /// <param name="Follow">The live follow, tracked.</param>
     /// <param name="Today">The house's day.</param>
-    private sealed record StarterDayTarget(StarterFollow Follow, Guid ClientId, DateOnly Today);
+    /// <param name="ChosenDays">The trainee's chosen weekdays (their answers, CLI-032), which CX14a's move checks place by.</param>
+    private sealed record StarterDayTarget(
+        StarterFollow Follow,
+        Guid ClientId,
+        DateOnly Today,
+        IReadOnlyList<DayOfWeek> ChosenDays);
+
+    private sealed record StarterFacts(
+        IReadOnlyList<StarterSessionFact> Sessions,
+        IReadOnlyList<StarterWorkoutFact> Workouts,
+        IReadOnlyList<DateOnly> PausedWeeks,
+        IReadOnlyDictionary<Guid, DateOnly> Moves);
+
+    /// <param name="ExerciseCount">The moves a start would take now: those in use in the house's library (LIB-004).</param>
+    private sealed record StarterSessionFact(Guid Id, int WeekNumber, int Position, string Name, int DayOffset, int ExerciseCount);
+
+    private sealed record StarterWorkoutFact(Guid Id, Guid SessionId, WorkoutExecutionStatus Status, DateOnly StartedOn);
 }

@@ -536,6 +536,11 @@ session one of the follow's version, a row's week or session unchanged and every
 change moves the follow's version (`MutationSequence`). The starter's read is five tagged queries (`starter-follow`,
 `starter-sessions`, `starter-workouts`, `starter-pauses`, `starter-moves`) however many sessions are done; the read of a
 house session before it starts reuses the start's lookup, the pool's demos and words, last time and `SessionGuide`.
+CX14a1 composes the starter's day in Infrastructure (`TrainingApplicationService.StarterDay.cs`): the follow's four
+tagged fact reads, Clients' chosen weekdays by value and the listing's minutes feed `StarterWeek` 2.0 (TRN-039, pure, in
+Training), which also gives CX11a3's move its two day checks. Today's `starter` adds `starter-day-follow` and
+`starter-day-program`, and with a session due `starter-day-exercises`, `starter-day-names` and last time; a coach's client
+asks nothing more.
 On the web (CX11b1) the starter's calls (read, follow with a key made once a tap, stop, a session's read) are the lazy
 `features/training/starter-api.ts`, outside `ApiClient`, and a session's start is `OwnWorkoutApi.startFromHouseSession`;
 each write waits for `CsrfService.refresh()`. The shelf reads the starter beside its programs when it shows Start here,
@@ -1151,7 +1156,7 @@ tagged, reached as the concrete service, which DI registers once for both its in
 map to StarterMatch's codes by name, so neither module references the other. The read of the shelf is made only when a
 place not yet kept arrives; a change costs no read otherwise. CX13a2 adds the first run (`/api/client-profile/me/first-run`,
 its preview and its end) to the same service: Training's `FirstRunProgramsAsync` gives each candidate with its latest
-version and week 1's sessions, `StarterWeek` 1.0 (TRN-039, pure, in Training) places them, and the end runs CX11a1's
+version and week 1's sessions, `StarterWeek` (TRN-039, pure, in Training; 2.0 since CX14a1, the days Today shows) places them, and the end runs CX11a1's
 follow core (`FollowStarterUnderCallersLockAsync`) under the trainee's row lock and inside the end's own transaction, so
 the answers, the end and the follow commit together. Clients keeps its own fit codes, mapped by name (a domain test pins
 the pairs). The own profile's `firstRunDue` takes the house's today from the tier read it already makes
