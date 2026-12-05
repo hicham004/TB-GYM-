@@ -1,7 +1,8 @@
 import { DatePipe, formatDate } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID, signal } from '@angular/core';
 import { houseDay } from '../core/i18n/house-dates';
-import { bodyweightShown, bodyweightTenths } from '../core/units/body-units';
+import { bodyweightShown, tenthsChange } from '../core/units/body-units';
+import { toDate } from './calendar';
 import { UiDisclosure, UiDisclosureContent } from './disclosure';
 
 export interface TrendPoint {
@@ -42,6 +43,7 @@ export const TREND_MINIMUM_OBSERVATIONS = 3;
 // The SVG's own coordinate space. Dots are placed as a share of it (see `dotLeft`, `dotTop`).
 const WIDTH = 720;
 const HEIGHT = 240;
+const DAY = 86_400_000;
 
 @Component({
   selector: 'app-trend-chart',
@@ -50,15 +52,19 @@ const HEIGHT = 240;
     <div class="trend-chart">
       @if (hasData()) {
         @if (readings(); as pair) {
-          <div class="readings">
+          <!-- One change on the card (trainee fix plan CX42d): while the card shows the weekly means' change beside
+               its figure, the readings show their two weigh-ins with no chip between them. -->
+          <div class="readings" [class.no-change]="changeShownBeside()">
             <p>
               <span class="reading-date">{{ pair.first.date | date: 'd MMM' }}</span>
               <span class="reading-value">{{ pair.firstShown }} {{ unit() }}</span>
             </p>
-            <span class="change"
-              >{{ pair.delta > 0 ? '+' : pair.delta < 0 ? '−' : '' }}{{ pair.change }}
-              {{ unit() }}</span
-            >
+            @if (!changeShownBeside()) {
+              <span class="change"
+                >{{ pair.delta > 0 ? '+' : pair.delta < 0 ? '−' : '' }}{{ pair.change }}
+                {{ unit() }}</span
+              >
+            }
             <p class="end" [class.scrubbed]="pair.scrubbed">
               <span class="reading-date">{{
                 pair.last.date | date: (pair.scrubbed ? 'EEE d MMM' : 'd MMM')
@@ -155,8 +161,11 @@ const HEIGHT = 240;
         }
         <div class="legend">
           @if (!sparse()) {
-            <span><i class="trend-key"></i><ng-container i18n>Trend estimate</ng-container></span
-            ><span><i class="week-key"></i><ng-container i18n>Weekly average</ng-container></span>
+            <!-- The trend is named only while its line is drawn (CX42d). -->
+            @if (lineDrawn()) {
+              <span><i class="trend-key"></i><ng-container i18n>Trend estimate</ng-container></span>
+            }
+            <span><i class="week-key"></i><ng-container i18n>Weekly average</ng-container></span>
           }
           <span><i class="dot-key"></i><ng-container i18n>Weigh-in</ng-container></span>
         </div>
@@ -295,9 +304,13 @@ const HEIGHT = 240;
       .readings .end {
         text-align: end;
       }
+      .readings.no-change {
+        grid-template-columns: 1fr 1fr;
+      }
       /* A phone at 200% text has no room for the three side by side: first, change and last stack. */
       @container trend (inline-size < 16rem) {
-        .readings {
+        .readings,
+        .readings.no-change {
           grid-template-columns: 1fr;
           justify-items: start;
         }
@@ -408,6 +421,16 @@ export class TrendChart {
   readonly audience = input<'self' | 'coach'>('self');
   /** Today in the page's own days, so Chart values writes a day as the app does ("Wed 2 Dec"). */
   readonly today = input.required<string>();
+  /**
+   * The trend's warm-up in days, as the view sends it (PRG-007): two estimates further apart than this start the line
+   * again, since the later one is worked out from its own weigh-ins alone. The chart holds no number of its own.
+   */
+  readonly warmupDays = input.required<number>();
+  /**
+   * The card already shows a change beside its figure (the weekly means', PRG-005), so the readings show no chip of
+   * their own (trainee fix plan CX42d). Without it, as in All or within one week, the chip stays.
+   */
+  readonly changeShownBeside = input(false);
   private readonly locale = inject(LOCALE_ID);
   protected readonly width = WIDTH;
   protected readonly height = HEIGHT;
@@ -472,8 +495,7 @@ export class TrendChart {
     const last = scrub ?? { ...observed[observed.length - 1], estimate: false };
     // The change is worked out from the two weights as shown, a tenth each, so the three numbers
     // add up and no sign stands beside "0.0"; rounding the tenths' difference drops float noise.
-    const delta =
-      Math.round((bodyweightTenths(last.value) - bodyweightTenths(first.value)) * 10) / 10 || 0;
+    const delta = tenthsChange(first.value, last.value);
     return {
       first,
       last,
@@ -529,21 +551,32 @@ export class TrendChart {
       .map((mark, index) => `${index === 0 ? 'M' : 'L'}${mark.x.toFixed(1)} ${mark.y.toFixed(1)}`)
       .join(' '),
   );
-  /** The trend's runs: consecutive days with an estimate, a gap starting a new run. */
+  /**
+   * The trend's runs (trainee fix plan CX42d, PRG-007): its estimates joined in date order, whatever the days between
+   * them, since an estimate exists only on a weigh-in's day and the line between two is how a trend reads. A run breaks
+   * only where two estimates lie further apart than the warm-up, past which the later starts again from its own
+   * weigh-ins. A day without an estimate gains no value.
+   */
   private readonly runs = computed<ChartMark[][]>(() => {
     const runs: ChartMark[][] = [];
     let run: ChartMark[] = [];
+    let previous: number | null = null;
+    const warmup = this.warmupDays();
     this.points().forEach((point, index) => {
-      if (point.estimate === null) {
-        if (run.length) runs.push(run);
+      if (point.estimate === null) return;
+      const day = toDate(point.date).getTime();
+      if (previous !== null && (day - previous) / DAY > warmup && run.length) {
+        runs.push(run);
         run = [];
-        return;
       }
       run.push({ x: this.x(index), y: this.y(point.estimate) });
+      previous = day;
     });
     if (run.length) runs.push(run);
     return runs;
   });
+  /** A line is drawn once a run joins two estimates; a lone estimate draws nothing. */
+  readonly lineDrawn = computed(() => this.runs().some((run) => run.length > 1));
   readonly line = computed(() =>
     this.runs()
       .map((run) =>

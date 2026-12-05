@@ -38,6 +38,10 @@ function configure(account: CurrentUser = maya) {
       server.preferredWeightUnit = unit;
       return of({ ...server });
     }),
+    updateOwnWeightLine: vi.fn((hidden: boolean) => {
+      server.hidesWeightLine = hidden;
+      return of({ ...server });
+    }),
   };
   TestBed.configureTestingModule({ providers: [{ provide: ApiClient, useValue: api }] });
   return { api, server };
@@ -217,6 +221,70 @@ describe('AuthStore personal settings', () => {
 
     expect(api.updateOwnWeightUnit).not.toHaveBeenCalled();
     expect(auth.user()).toBeNull();
+  });
+
+  // Hide my weight line (trainee fix plan CX42d, PRG-016): the account's own wish, through the same one queue.
+  it('keeps Hide my weight line on the account, saved in turn after the setting before it', async () => {
+    const theme = new Subject<CurrentUser>();
+    const { api, server } = configure();
+    api.updateOwnThemeMode.mockImplementation((mode) => {
+      server.preferredThemeMode = mode;
+      return theme;
+    });
+    const auth = TestBed.inject(AuthStore);
+    await auth.initialize();
+
+    const first = auth.updateThemeMode('dark');
+    const hide = auth.updateWeightLine(true);
+    await drain();
+    expect(api.updateOwnWeightLine).not.toHaveBeenCalled();
+
+    theme.next({ ...server });
+    theme.complete();
+    await first;
+    await hide;
+
+    expect(api.updateOwnWeightLine).toHaveBeenCalledWith(true);
+    expect(auth.user()).toMatchObject({ preferredThemeMode: 'dark', hidesWeightLine: true });
+    await auth.updateWeightLine(false);
+    expect(auth.user()?.hidesWeightLine).toBe(false);
+  });
+
+  it('applies Hide my weight line only to the session that asked for it', async () => {
+    const reply = new Subject<CurrentUser>();
+    const { api, server } = configure();
+    api.updateOwnWeightLine.mockImplementation(() => reply);
+    const auth = TestBed.inject(AuthStore);
+    await auth.initialize();
+
+    const saving = auth.updateWeightLine(true);
+    await drain();
+    await auth.logout();
+    reply.next({ ...server, hidesWeightLine: true });
+    reply.complete();
+    await saving;
+    expect(auth.user()).toBeNull();
+
+    // Another account's reply is never applied to the one on screen.
+    TestBed.resetTestingModule();
+    const other = configure();
+    other.api.updateOwnWeightLine.mockImplementation(() =>
+      of({ ...other.server, id: 'user-someone-else', hidesWeightLine: true }),
+    );
+    const next = TestBed.inject(AuthStore);
+    await next.initialize();
+    await next.updateWeightLine(true);
+    expect(next.user()).toMatchObject({ id: 'user-maya', hidesWeightLine: false });
+  });
+
+  it('tells the caller of a refused Hide my weight line and leaves the account as it was', async () => {
+    const { api } = configure();
+    api.updateOwnWeightLine.mockImplementation(() => throwError(() => new Error('refused')));
+    const auth = TestBed.inject(AuthStore);
+    await auth.initialize();
+
+    await expect(auth.updateWeightLine(true)).rejects.toThrow('refused');
+    expect(auth.user()?.hidesWeightLine).toBe(false);
   });
 
   it('ignores a reply that describes another account', async () => {

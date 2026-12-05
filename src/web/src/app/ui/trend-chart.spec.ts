@@ -12,6 +12,8 @@ interface ChartOptions {
   audience?: 'self' | 'coach';
   unit?: string;
   today?: string;
+  warmupDays?: number;
+  changeShownBeside?: boolean;
 }
 
 async function render(points: TrendPoint[], options: ChartOptions = {}): Promise<HTMLElement> {
@@ -24,7 +26,11 @@ async function mount(points: TrendPoint[], options: ChartOptions = {}) {
   fixture.componentRef.setInput('weeks', options.weeks ?? []);
   fixture.componentRef.setInput('unit', options.unit ?? 'kg');
   fixture.componentRef.setInput('today', options.today ?? '2026-10-10');
+  fixture.componentRef.setInput('warmupDays', options.warmupDays ?? 90);
   if (options.audience) fixture.componentRef.setInput('audience', options.audience);
+  if (options.changeShownBeside !== undefined) {
+    fixture.componentRef.setInput('changeShownBeside', options.changeShownBeside);
+  }
   await settle(fixture);
   return { fixture, host: fixture.nativeElement as HTMLElement, flush: () => settle(fixture) };
 }
@@ -33,6 +39,24 @@ const read = (host: HTMLElement) => (host.textContent ?? '').replace(/\s+/g, ' '
 const texts = (host: HTMLElement, selector: string) =>
   Array.from(host.querySelectorAll(selector)).map((item) => item.textContent?.trim());
 const legend = (host: HTMLElement) => texts(host, '.legend span');
+/** The trend line's path as drawn: how many pieces it starts and how many segments it joins. */
+const linePath = (host: HTMLElement) => {
+  const d = host.querySelector('.trend-line')?.getAttribute('d') ?? '';
+  return { starts: (d.match(/M/g) ?? []).length, segments: (d.match(/L/g) ?? []).length };
+};
+/**
+ * Every day from `from` to `to` as the server sends them (PRG-002): a weigh-in and its estimate on the days named,
+ * nothing on the others, since the trend is worked out only for a day with a weigh-in.
+ */
+function daysWith(from: string, to: string, weighIns: Record<string, number>): TrendPoint[] {
+  const points: TrendPoint[] = [];
+  for (let date = new Date(`${from}T00:00:00Z`); ; date.setUTCDate(date.getUTCDate() + 1)) {
+    const iso = date.toISOString().slice(0, 10);
+    const value = weighIns[iso] ?? null;
+    points.push(day(iso, value, value === null ? null : value + 0.1));
+    if (iso === to) return points;
+  }
+}
 
 describe('TrendChart', () => {
   afterEach(() => TestBed.resetTestingModule());
@@ -139,6 +163,131 @@ describe('TrendChart', () => {
     expect(host.querySelector('.trend-area')?.getAttribute('d')).toMatch(
       /^M16\.0 240 L16\.0 .* L704\.0 240 Z$/,
     );
+  });
+
+  /**
+   * The trend line drawn (trainee fix plan CX42d, the coachless review's B21): an estimate exists only on a weigh-in's
+   * day, so the line joins the estimates in date order and breaks only past the trend's warm-up (PRG-007).
+   */
+  describe('the trend line (CX42d)', () => {
+    const tester = { '2026-11-28': 82.4, '2026-11-30': 82.1, '2026-12-02': 81.5 };
+
+    it('joins weigh-ins two days apart into one line of two segments, with its area, and names it', async () => {
+      const { fixture, host } = await mount(daysWith('2026-11-26', '2026-12-03', tester), {
+        today: '2026-12-03',
+      });
+
+      expect(linePath(host)).toEqual({ starts: 1, segments: 2 });
+      // One soft area under the joined line, down to the plot's floor.
+      const area = host.querySelector('.trend-area')?.getAttribute('d') ?? '';
+      expect((area.match(/M/g) ?? []).length).toBe(1);
+      expect(area).toMatch(/Z$/);
+      expect(legend(host)).toEqual(['Trend estimate', 'Weekly average', 'Weigh-in']);
+      // A day with no weigh-in gains no value and no row in Chart values.
+      await toggleFold(fixture, host, 'Chart values');
+      expect(
+        Array.from(host.querySelectorAll('.values tbody th')).map((cell) => cell.textContent),
+      ).toEqual(['Sat 28 Nov', 'Mon 30 Nov', 'Wed 2 Dec']);
+      expect(host.querySelectorAll('.observation')).toHaveLength(3);
+    });
+
+    it('joins a weigh-in a day as before', async () => {
+      const host = await render(
+        daysWith('2026-11-28', '2026-12-01', {
+          '2026-11-28': 82,
+          '2026-11-29': 81.9,
+          '2026-11-30': 81.8,
+          '2026-12-01': 81.6,
+        }),
+      );
+
+      expect(linePath(host)).toEqual({ starts: 1, segments: 3 });
+    });
+
+    it('breaks the line only where two estimates lie further apart than the warm-up passed in', async () => {
+      // 3 Jan to 3 Apr is 90 days, to 4 Apr 91.
+      const within = await render(
+        [day('2026-01-01', 82, 82), day('2026-01-03', 81.8, 81.9), day('2026-04-03', 80, 80.5)],
+        { warmupDays: 90 },
+      );
+      expect(linePath(within)).toEqual({ starts: 1, segments: 2 });
+
+      const past = await render(
+        [day('2026-01-01', 82, 82), day('2026-01-03', 81.8, 81.9), day('2026-04-04', 80, 80.5)],
+        { warmupDays: 90 },
+      );
+      expect(linePath(past)).toEqual({ starts: 2, segments: 1 });
+      // The area keeps the run of two; the lone estimate after the gap has none.
+      const area = past.querySelector('.trend-area')?.getAttribute('d') ?? '';
+      expect((area.match(/M/g) ?? []).length).toBe(1);
+      expect(legend(past)).toContain('Trend estimate');
+
+      // The number is the view's: a shorter warm-up breaks the same days sooner.
+      const short = await render(
+        [day('2026-01-01', 82, 82), day('2026-01-03', 81.8, 81.9), day('2026-01-10', 80, 80.5)],
+        { warmupDays: 6 },
+      );
+      expect(linePath(short)).toEqual({ starts: 2, segments: 1 });
+    });
+
+    it('names no trend while no line is drawn: every weigh-in past the warm-up from the last', async () => {
+      const host = await render(
+        [day('2026-01-01', 82, 82), day('2026-04-05', 81, 81.2), day('2026-07-10', 80, 80.4)],
+        { warmupDays: 90 },
+      );
+
+      expect(linePath(host)).toEqual({ starts: 3, segments: 0 });
+      expect(host.querySelector('.trend-area')?.getAttribute('d')).toBe('');
+      expect(legend(host)).toEqual(['Weekly average', 'Weigh-in']);
+      expect(host.querySelectorAll('.observation')).toHaveLength(3);
+    });
+  });
+
+  /**
+   * One change on the weight card (CX42d, PRG-005): while the card shows the weekly means' change beside its figure,
+   * the readings show their two weigh-ins and no chip; without it, the chip stays.
+   */
+  describe('one change figure (CX42d)', () => {
+    const points = [
+      day('2026-09-21', 82, 82),
+      day('2026-09-24', 81.8, 81.9),
+      day('2026-09-28', 81.5, 81.7),
+    ];
+    const lastReading = (host: HTMLElement) =>
+      texts(host, '.readings .end > span').join(' · ').replace(/\s+/g, ' ');
+
+    it('shows the two weigh-ins with no chip while the card shows a change', async () => {
+      const { host, flush } = await mount(points, { changeShownBeside: true });
+
+      expect(texts(host, '.reading-value')).toEqual(['82.0 kg', '81.5 kg']);
+      expect(host.querySelector('.change')).toBeNull();
+      expect(host.querySelector('.readings')?.classList.contains('no-change')).toBe(true);
+
+      // The scrub still moves the latest reading.
+      const slider = query<HTMLElement>(host, '.scrub');
+      slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      await flush();
+      expect(lastReading(host)).toBe('Thu 24 Sep · 81.8 kg');
+      expect(host.querySelector('.change')).toBeNull();
+    });
+
+    it('keeps the chip when the card shows none, and by default', async () => {
+      const told = await render(points, { changeShownBeside: false });
+      expect(told.querySelector('.change')?.textContent?.trim()).toBe('−0.5 kg');
+      expect(told.querySelector('.readings')?.classList.contains('no-change')).toBe(false);
+
+      const untold = await render(points);
+      expect(untold.querySelector('.change')?.textContent?.trim()).toBe('−0.5 kg');
+    });
+
+    it('drops the chip from two readings too', async () => {
+      const host = await render([day('2026-09-21', 82, 82), day('2026-09-28', 81.5, 81.6)], {
+        changeShownBeside: true,
+      });
+
+      expect(texts(host, '.reading-value')).toEqual(['82.0 kg', '81.5 kg']);
+      expect(host.querySelector('.change')).toBeNull();
+    });
   });
 
   /**

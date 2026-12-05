@@ -37,15 +37,37 @@ export function lengthCentimeters(
  * `formatNumber` reads them, never from a float times ten (81.95 × 10 is 819.4999…).
  */
 export function bodyweightTenths(value: number): number {
-  const size = Math.abs(value);
-  const shifted = Number(`${size}e1`);
-  const tenths = Math.round(Number.isFinite(shifted) ? shifted : size * 10);
-  return tenths === 0 ? 0 : (Math.sign(value) * tenths) / 10;
+  return toTenth(value);
 }
 
 /** "78.0": a body weight as every screen shows it, to one decimal, in the reader's number format. */
 export function bodyweightShown(value: number, locale: string): string {
   return formatNumber(bodyweightTenths(value), locale, '1.1-1');
+}
+
+/**
+ * A girth or a body fat to the tenth a screen shows (PRG-009, trainee fix plan CX42d), half away from zero and read
+ * from the number's digits as a body weight is: 31.5 in read in centimetres is 80.01, so "80.0".
+ */
+export function measurementTenths(value: number): number {
+  return toTenth(value);
+}
+
+/** "80.0": a girth or a body fat as every screen shows it, to one decimal, in the reader's number format. */
+export function measurementShown(value: number, locale: string): string {
+  return formatNumber(measurementTenths(value), locale, '1.1-1');
+}
+
+/** The change between two values as shown, a tenth each, so the three numbers add up and "0.0" has no sign. */
+export function tenthsChange(from: number, to: number): number {
+  return Math.round((toTenth(to) - toTenth(from)) * 10) / 10 || 0;
+}
+
+function toTenth(value: number): number {
+  const size = Math.abs(value);
+  const shifted = Number(`${size}e1`);
+  const tenths = Math.round(Number.isFinite(shifted) ? shifted : size * 10);
+  return tenths === 0 ? 0 : (Math.sign(value) * tenths) / 10;
 }
 
 /**

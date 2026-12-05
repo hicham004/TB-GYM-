@@ -4,6 +4,7 @@ import {
   mayaMeasurements,
   mayaPhotos,
   mayaWeighIns,
+  measurement,
   observation,
   photo,
   progressView,
@@ -219,9 +220,47 @@ describe('measurements', () => {
 
     expect(days.map((day) => day.date)).toEqual(['2026-10-03', '2026-09-05']);
     expect(days[0].rows.map((row) => row.name)).toEqual(['Waist', 'Hips', 'Body fat']);
-    expect(days[0].rows.map((row) => row.value)).toEqual(['82 cm', '96 cm', '22 %']);
+    expect(days[0].rows.map((row) => row.value)).toEqual(['82.0 cm', '96.0 cm', '22.0 %']);
+    expect(days[1].rows[0].value).toBe('83.5 cm');
     expect(days[1].rows[0].entered).toBe('Entered as 32.9 in');
     expect(days[1].rows[0].addedBy).toBe('Added by your coach');
+  });
+
+  it('writes each measurement to one decimal, half away from zero, and keeps “Entered as” as typed (CX42d)', () => {
+    const days = measurementDays(
+      {
+        ...progressMeasurements(),
+        days: [
+          {
+            date: '2026-10-03',
+            measurements: [
+              // 31.5 in read in centimetres is 80.01.
+              measurement({
+                measurementType: 'Waist',
+                measurementDate: '2026-10-03',
+                displayValue: 80.01,
+                enteredValue: 31.5,
+                enteredUnit: 'Inch',
+                canonicalValue: 80.01,
+              }),
+              measurement({
+                measurementType: 'BodyFatPercentage',
+                measurementDate: '2026-10-03',
+                displayUnit: 'Percent',
+                displayValue: 18.25,
+                enteredValue: 18.25,
+                enteredUnit: 'Percent',
+                canonicalValue: 18.25,
+              }),
+            ],
+          },
+        ],
+      },
+      coach,
+    );
+
+    expect(days[0].rows.map((row) => row.value)).toEqual(['80.0 cm', '18.3 %']);
+    expect(days[0].rows.map((row) => row.entered)).toEqual(['Entered as 31.5 in', null]);
   });
 
   it('is empty before anything is read, and drops a day with nothing on it', () => {

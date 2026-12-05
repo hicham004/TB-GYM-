@@ -12,8 +12,9 @@ import { EASE, type Motion, type Stop } from '../../core/motion/motion';
  * page is as the template drew it, and the scrub in the chart works without motion.
  *
  * The line is drawn by revealing the chart's SVG with a clip-path that sweeps from the line's first
- * day to its last, not by a dash along the path: a day without an estimate breaks the line into
- * subpaths, and a dash restarts at each, so a dash draw would show every piece at once.
+ * day to its last, not by a dash along the path: two estimates further apart than the trend's warm-up
+ * break the line into subpaths (trainee fix plan CX42d), and a dash restarts at each, so a dash draw
+ * would show every piece at once.
  */
 
 /** The row of the motion plan this moment belongs to, so `tb-motion-off = W13` turns it off alone. */

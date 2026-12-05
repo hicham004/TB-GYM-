@@ -367,7 +367,7 @@ describe('Your entries', () => {
         'Hips',
         'Body fat',
       ]);
-      expect(all(days[0], '.value').map(textOf)).toEqual(['82 cm', '96 cm', '22 %']);
+      expect(all(days[0], '.value').map(textOf)).toEqual(['82.0 cm', '96.0 cm', '22.0 %']);
     });
 
     it('lands on a tab named in the address, and reads only that one', async () => {

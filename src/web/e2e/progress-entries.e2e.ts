@@ -429,6 +429,23 @@ for (const width of [390, 1440]) {
     });
   });
 
+  test(`at ${width}px a measurement reads one decimal, and what was typed in the other unit as typed (CX42d)`, async ({
+    page,
+  }) => {
+    await openEntries(page, '/progress?tab=measurements', { width });
+
+    const days = page.locator('[data-pane="measurements"] [data-day]');
+    await expect(days.nth(0).locator('[data-measurement] .value')).toHaveText([
+      '82.0 cm',
+      '96.0 cm',
+      '22.0 %',
+    ]);
+    // 32.9 in is 83.566 cm, stored and read as 83.5 here; the line keeps the typed inches.
+    await expect(days.nth(1).locator('[data-measurement] .value')).toHaveText(['83.5 cm']);
+    await expect(days.nth(1).locator('[data-measurement]')).toContainText('Entered as 32.9 in');
+    await expectNoHorizontalOverflow(page);
+  });
+
   test(`the photos tab shows each day's set at ${width}px and passes axe`, async ({ page }) => {
     await openEntries(page, '/progress?tab=photos', { width });
 

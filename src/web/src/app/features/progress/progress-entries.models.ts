@@ -9,6 +9,7 @@ import {
   CENTIMETERS_PER_INCH,
   GIRTH_CM,
   lengthCentimeters,
+  measurementShown,
   POUNDS_TO_KILOGRAMS,
   rangeInOtherUnit,
   WEIGHT_KG,
@@ -366,8 +367,9 @@ export interface MeasurementRow {
   readonly type: MeasurementType;
   readonly name: string;
   readonly version: number;
-  /** "82 cm", in the unit the page shows. */
+  /** "82.0 cm", in the unit the page shows, to one decimal for every reader (CX42d, PRG-009). */
   readonly value: string;
+  /** "Entered as 31.5 in" when it was typed in the other unit, as typed. */
   readonly entered: string | null;
   readonly addedBy: string;
   readonly measurement: BodyMeasurement;
@@ -393,7 +395,7 @@ export function measurementDays(
         type: measurement.measurementType,
         name: measurementName(measurement.measurementType),
         version: measurement.version,
-        value: `${number(measurement.displayValue, audience.locale)} ${lengthWord(measurement.displayUnit)}`,
+        value: `${measurementShown(measurement.displayValue, audience.locale)} ${lengthWord(measurement.displayUnit)}`,
         entered:
           measurement.enteredUnit === measurement.displayUnit
             ? null

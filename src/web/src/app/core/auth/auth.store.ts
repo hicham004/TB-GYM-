@@ -205,6 +205,11 @@ export class AuthStore {
     return this.saveSetting(() => this.api.updateOwnWeightUnit(unit));
   }
 
+  /** The door for Hide my weight line (`AccountWeightLine`, a lazy file): saved in the one queue as the unit is. */
+  updateWeightLine(hidden: boolean): Promise<void> {
+    return this.saveSetting(() => this.api.updateOwnWeightLine(hidden));
+  }
+
   /**
    * One personal setting, saved after any earlier one has settled. The reply is the whole account,
    * and it is applied only to the session that asked: a sign-out or another account in between

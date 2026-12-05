@@ -61,6 +61,11 @@
 .card-foot .log-button {
   margin-inline-start: 0;
 }
+// Hide my weight line (CX42d): a text button beside "+ Log weight"; a failed save said under it.
+.weight-line-failed {
+  color: var(--tb-danger, #9b3a23);
+  margin: 0.5rem 0 0;
+}
 .weight-line .all-entries {
   margin-block-start: 0.5rem;
 }

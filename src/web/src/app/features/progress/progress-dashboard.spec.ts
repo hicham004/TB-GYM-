@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { type Provider, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ import { UiSheet } from '../../ui/sheet';
 import { mapProgressDashboard, previewAssetIds } from './progress-dashboard.models';
 import { By } from '@angular/platform-browser';
 import { EntrySheets } from './entry-sheets';
+import { TrendChart } from '../../ui/trend-chart';
 
 const WEEKLY_CHANGE = {
   methodKey: 'BodyweightChangeWeeklyMean',
@@ -2465,6 +2466,349 @@ describe('ProgressDashboardView in TB Gym’s own space (CX42c)', () => {
       expect(host.querySelector('.record-mark')).not.toBeNull();
       expect(host.querySelector('[data-starting-lines]')).toBeNull();
       expect(host.querySelector('.footnote')).not.toBeNull();
+    });
+  });
+});
+
+/**
+ * Trainee fix plan CX42d: the weight line drawn and one change figure for every reader (L102), measurements to one
+ * decimal, and "Hide my weight line" on the person's own Progress in TB Gym's own space (PRG-016, L98).
+ */
+describe('ProgressDashboardView, the weight line (CX42d)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const textOf = (element: Element | null) =>
+    (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const trainee = () => vi.fn(() => of(finishedProfile({ selfDirected: true })));
+  const noRecords = () =>
+    vi.fn(() =>
+      of({ isAllowed: true, accessReason: 'Granted', items: [], startingLineOnly: false } as never),
+    );
+  /** The weight read with the view's own warm-up, which the chart is given (PRG-007). */
+  const weighIns = (warmupDays: number) =>
+    vi.fn(() =>
+      of({
+        clientProfileId: 'client-1',
+        timeZoneId: 'Asia/Beirut',
+        weekStartsOn: 'Monday',
+        displayUnit: 'Kilogram',
+        from: '2026-06-01',
+        toExclusive: '2026-08-23',
+        days: [
+          {
+            date: '2026-08-18',
+            observation: { id: 'obs-0' },
+            displayValue: 82.4,
+            trendEstimate: 82.4,
+          },
+          {
+            date: '2026-08-20',
+            observation: { id: 'obs-1' },
+            displayValue: 82.1,
+            trendEstimate: 82.2,
+          },
+          {
+            date: '2026-08-22',
+            observation: { id: 'obs-2' },
+            displayValue: 81.5,
+            trendEstimate: 81.9,
+          },
+        ],
+        weeks: [],
+        trend: { ...TREND, warmupDays },
+      } as never),
+    );
+  const chartOf = (fixture: ComponentFixture<unknown>) =>
+    fixture.debugElement.query(By.directive(TrendChart))?.componentInstance as TrendChart;
+
+  /** The signed-in account, whose `hidesWeightLine` a save answers with, as `AuthStore` applies the reply. */
+  function account(hidden: boolean, refuse = false) {
+    const user = signal({ id: 'user-nour', hidesWeightLine: hidden });
+    const updateWeightLine = vi.fn(async (next: boolean) => {
+      if (refuse) throw new Error('offline');
+      user.set({ ...user(), hidesWeightLine: next });
+    });
+    return {
+      user,
+      updateWeightLine,
+      provider: {
+        provide: AuthStore,
+        useValue: { weightUnit: signal('Kilogram'), user, updateWeightLine },
+      },
+    };
+  }
+
+  const house = (
+    signedIn: ReturnType<typeof account>,
+    dashboard: ProgressDashboardContract = contract(),
+    api: Partial<ApiClient> = {},
+  ) =>
+    renderWith(
+      of(dashboard),
+      {
+        getSelfProfile: trainee() as never,
+        getMyTrainingPersonalRecords: noRecords() as never,
+        getMyProgress: weighIns(90) as never,
+        ...api,
+      },
+      { house: true, providers: [signedIn.provider] },
+    );
+
+  describe('the chart, for every reader (L102)', () => {
+    it('passes the view’s warm-up to the chart and says the card shows a change, for the person', async () => {
+      const { fixture } = await renderWith(of(contract()), {
+        getMyProgress: weighIns(90) as never,
+      });
+
+      const chart = chartOf(fixture);
+      expect(chart.warmupDays()).toBe(90);
+      expect(chart.changeShownBeside()).toBe(true);
+      expect(fixture.nativeElement.querySelector('app-trend-chart .change')).toBeNull();
+      // The card's one change: the weekly means'.
+      expect(textOf(fixture.nativeElement.querySelector('.weight-figure .delta'))).toBe(
+        '↓ 1.0 kg since 5 Aug',
+      );
+    });
+
+    it('passes the warm-up and the change to the chart for a coach’s read too', async () => {
+      const { fixture } = await renderWith(
+        of(contract()),
+        {
+          getClientProgressDashboard: vi.fn(() => of(contract())) as never,
+          getClientProgress: weighIns(7) as never,
+          getClientTrainingPersonalRecords: noRecords() as never,
+        },
+        { clientId: 'client-9' },
+      );
+
+      const chart = chartOf(fixture);
+      expect(chart.warmupDays()).toBe(7);
+      expect(chart.changeShownBeside()).toBe(true);
+      expect(fixture.nativeElement.querySelector('[data-hide-weight-line]')).toBeNull();
+    });
+
+    it('keeps the chart’s change while the card shows none: within one week, and in All', async () => {
+      const bodyweight = { ...contract().bodyweight, weeklyChange: null };
+      const { fixture } = await renderWith(of(contract({ bodyweight })), {
+        getMyProgress: weighIns(90) as never,
+      });
+      expect(chartOf(fixture).changeShownBeside()).toBe(false);
+      expect(textOf(fixture.nativeElement.querySelector('app-trend-chart .change'))).toBe(
+        '−0.9 kg',
+      );
+
+      TestBed.resetTestingModule();
+      const all = await renderWith(of(contract()), {
+        getMyProgress: weighIns(90) as never,
+        getMyBodyweightSpan: vi.fn(() => of({ firstDate: null, lastDate: null })) as never,
+      });
+      press(all.host, 'All');
+      await settle(all.fixture);
+      expect(textOf(all.host.querySelector('.weight-figure .delta'))).toBe(
+        'Recorded from 18 Aug 2026',
+      );
+      expect(chartOf(all.fixture).changeShownBeside()).toBe(false);
+      expect(all.host.querySelector('app-trend-chart .change')).not.toBeNull();
+    });
+  });
+
+  describe('measurements to one decimal, for every reader', () => {
+    const girths = {
+      measurements: [
+        {
+          measurementType: 'Waist',
+          displayUnit: 'Centimetre',
+          latestDate: '2026-08-22',
+          // 31.5 in read in centimetres.
+          latestDisplayValue: '80.01',
+          change: {
+            fromDate: '2026-08-02',
+            fromValue: '80.26',
+            toDate: '2026-08-22',
+            toValue: '80.01',
+            delta: '-0.25',
+          },
+          observationCount: '2',
+        },
+        {
+          measurementType: 'BodyFatPercentage',
+          displayUnit: 'Percent',
+          latestDate: '2026-08-22',
+          latestDisplayValue: '18.25',
+          change: {
+            fromDate: '2026-08-02',
+            fromValue: '18',
+            toDate: '2026-08-22',
+            toValue: '18.25',
+            delta: '0.25',
+          },
+          observationCount: '2',
+        },
+      ],
+      observedDayCount: '2',
+    };
+    const lines = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('.measurement-list li')).map((line) => [
+        textOf(line.querySelector('strong')),
+        textOf(line.querySelector('.measurement-delta')),
+      ]);
+
+    it('writes each figure and its change from the values as shown', async () => {
+      const { host } = await renderWith(of(contract({ measurements: girths })));
+
+      // 80.3 to 80.0 is 0.3 down, never the 0.25 between the stored values.
+      expect(lines(host)).toEqual([
+        ['80.0 cm', '-0.3 since 2 Aug'],
+        ['18.3 %', '+0.3 since 2 Aug'],
+      ]);
+    });
+
+    it('writes them so in a coach’s read', async () => {
+      const dashboard = contract({ measurements: girths });
+      const { host } = await renderWith(
+        of(dashboard),
+        {
+          getClientProgressDashboard: vi.fn(() => of(dashboard)) as never,
+          getClientProgress: weighIns(90) as never,
+          getClientTrainingPersonalRecords: noRecords() as never,
+        },
+        { clientId: 'client-9' },
+      );
+
+      expect(lines(host)[0]).toEqual(['80.0 cm', '-0.3 since 2 Aug']);
+    });
+  });
+
+  describe('Hide my weight line, in TB Gym’s own space', () => {
+    const card = (host: HTMLElement) => query(host, '[data-weight-line]');
+
+    it('offers Hide beside + Log weight while the card shows a weight', async () => {
+      const { host } = await house(account(false));
+
+      const foot = query(card(host), '.card-foot');
+      expect(Array.from(foot.querySelectorAll('button')).map((button) => textOf(button))).toEqual([
+        '+ Log weight',
+        'Hide my weight line',
+      ]);
+      expect(card(host).querySelector('[data-figure]')).not.toBeNull();
+      expect(card(host).querySelector('app-trend-chart')).not.toBeNull();
+    });
+
+    it('hides the figure, its change, the chart and All weigh-ins once saved, keeps + Log weight and the switch, and focuses the heading', async () => {
+      const signedIn = account(false);
+      const { fixture, host } = await house(signedIn);
+
+      press(host, 'Hide my weight line');
+      await settle(fixture);
+
+      expect(signedIn.updateWeightLine).toHaveBeenCalledWith(true);
+      expect(textOf(card(host).querySelector('[data-weight-hidden]'))).toBe(
+        'Your weight line is hidden.',
+      );
+      for (const part of [
+        '[data-figure]',
+        '.delta',
+        '.context',
+        'app-trend-chart',
+        '.date-span',
+        'app-disclosure',
+      ]) {
+        expect(card(host).querySelector(part), part).toBeNull();
+      }
+      expect(card(host).textContent).not.toContain('81.5');
+      expect(Array.from(card(host).querySelectorAll('button')).map((b) => textOf(b))).toEqual([
+        '+ Log weight',
+        'Show my weight line',
+      ]);
+      expect(host.querySelector('[data-period] .range')).not.toBeNull();
+      expect(document.activeElement?.id).toBe('weight-heading');
+      expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('draws nothing of the weight from the first frame for an account that hid it, and Show brings it back at once', async () => {
+      const signedIn = account(true);
+      const getMyProgress = weighIns(90);
+      const { fixture, host } = await house(signedIn, contract(), {
+        getMyProgress: getMyProgress as never,
+      });
+
+      expect(card(host).querySelector('[data-figure]')).toBeNull();
+      expect(card(host).querySelector('app-trend-chart')).toBeNull();
+      expect(host.textContent).not.toContain('81.5');
+      expect(textOf(card(host).querySelector('[data-weight-hidden]'))).toBe(
+        'Your weight line is hidden.',
+      );
+      const reads = getMyProgress.mock.calls.length;
+
+      press(host, 'Show my weight line');
+      await settle(fixture);
+
+      expect(signedIn.updateWeightLine).toHaveBeenCalledWith(false);
+      expect(textOf(card(host).querySelector('[data-figure]'))).toBe('81.5');
+      expect(card(host).querySelector('app-trend-chart')).not.toBeNull();
+      expect(card(host).querySelector('[data-weight-hidden]')).toBeNull();
+      // Nothing is read again: the weigh-ins were there all along.
+      expect(getMyProgress.mock.calls.length).toBe(reads);
+      expect(document.activeElement?.id).toBe('weight-heading');
+    });
+
+    it('says a failed save under the button and leaves the card as it was', async () => {
+      const signedIn = account(false, true);
+      const { fixture, host } = await house(signedIn);
+
+      const hide = press(host, 'Hide my weight line');
+      hide.focus();
+      await settle(fixture);
+
+      expect(signedIn.updateWeightLine).toHaveBeenCalledWith(true);
+      const failed = query(card(host), '[data-weight-line-failed]');
+      expect(textOf(failed)).toBe('That didn’t save. Try again.');
+      expect(failed.getAttribute('role')).toBe('alert');
+      expect(card(host).querySelector('[data-figure]')).not.toBeNull();
+      expect(card(host).querySelector('[data-weight-hidden]')).toBeNull();
+      expect(document.activeElement).toBe(hide);
+    });
+
+    it('keeps the hidden card’s Show with no weigh-in in the period, and offers no Hide while nothing is shown', async () => {
+      const empty = contract({ ...emptySections });
+      const none = vi.fn(() =>
+        of({ displayUnit: 'Kilogram', days: [], weeks: [], trend: TREND } as never),
+      );
+      const shown = await house(account(false), empty, { getMyProgress: none as never });
+      expect(shown.host.querySelector('[data-hide-weight-line]')).toBeNull();
+      expect(shown.host.querySelector('[data-weigh-in-optional]')).not.toBeNull();
+
+      TestBed.resetTestingModule();
+      const hidden = await house(account(true), empty, { getMyProgress: none as never });
+      expect(hidden.host.querySelector('[data-show-weight-line]')).not.toBeNull();
+      expect(hidden.host.querySelector('[data-weigh-in-optional]')).toBeNull();
+    });
+
+    it('shows no switch on a coach’s client’s own Progress, whatever the account says', async () => {
+      const { host } = await renderWith(
+        of(contract()),
+        { getMyProgress: weighIns(90) as never },
+        { providers: [account(true).provider] },
+      );
+
+      expect(host.querySelector('[data-hide-weight-line], [data-show-weight-line]')).toBeNull();
+      expect(host.querySelector('[data-weight-hidden]')).toBeNull();
+      expect(host.querySelector('[data-figure]')).not.toBeNull();
+    });
+
+    it('shows no switch on a coach’s read, whatever the coach’s own account says', async () => {
+      const { host } = await renderWith(
+        of(contract()),
+        {
+          getClientProgressDashboard: vi.fn(() => of(contract())) as never,
+          getClientProgress: weighIns(90) as never,
+          getClientTrainingPersonalRecords: noRecords() as never,
+        },
+        { clientId: 'client-9', house: true, providers: [account(true).provider] },
+      );
+
+      expect(host.querySelector('[data-hide-weight-line], [data-show-weight-line]')).toBeNull();
+      expect(host.querySelector('[data-figure]')).not.toBeNull();
     });
   });
 });

@@ -3368,7 +3368,7 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   stands beside "0.0". What was typed still shows as typed ("Entered as 172 lb"). Under the weight the person reads
   "Last weighed 2 Dec · 3 weigh-ins in this period"; a coach keeps "12 of 84 days recorded". All entries writes its
   days as Your entries does ("Wed 2 Dec", the year for another year), and Chart values as the app does.
-  Measurements keep up to two decimals (CX42).
+  Measurements kept up to two decimals until CX42d.
 - Trainee fix plan CX42c: the person's own Progress in TB Gym's own space (Free, Pro, Max, and a client the house
   invited) reads, under "Progress" and its lede: "Your lifts" first, all-time, with its ⓘ (the records list as built;
   "Your starting line" while one workout lies behind it, each lift's best set with no mark, then "Next time, these are
@@ -3382,6 +3382,17 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   client's own Progress and a coach's read keep the page above (L100). On every Progress the weight chart's first
   reading, its change and its last stack when the chart is narrower than 16rem (a phone at 200% text), so none runs
   past the card.
+- Trainee fix plan CX42d, for every reader (L102): the trend line joins the estimates across the days between
+  weigh-ins and breaks only where two lie further apart than the warm-up the view sends (PRG-007); the legend names
+  "Trend estimate" only while a line is drawn. The weight card shows one change, the weekly means' beside the figure;
+  the readings show their two weigh-ins with no chip between them, and the chip only while the card shows none (All,
+  or one week). Measurements read to one decimal on Progress and Your entries ("80.0 cm"), each change from the two
+  values as shown, "Entered as 31.5 in" as typed. On the person's own Progress in TB Gym's own space, "Hide my weight
+  line" stands beside "+ Log weight" while the card shows a weight; saved on the account (PRG-016), the card then reads
+  "Your weight line is hidden." with "+ Log weight" and "Show my weight line", and nothing of the weight, its span or
+  All weigh-ins; the range switch stays in the period's row. The heading takes focus after each change, and a failed
+  save reads "That didn’t save. Try again." under the button. A coach's client's own Progress and a coach's read show
+  no switch.
 
 **M6. Check-in**
 - A step-by-step form (one question per screen, a progress bar), photo capture, and a
@@ -3638,6 +3649,7 @@ appendix A.
 | Finished workouts *(Training)* | Your logbook *(TB Gym's own space, Max included; trainee fix plan CX42b)* |
 | Personal records, All entries *(Progress)* | Your lifts ("Your starting line" after one workout), All weigh-ins *(the person's own Progress in TB Gym's own space; CX42c)* |
 | Your weight trend; Bodyweight *(Progress)* | Your weight line *(the same; CX42c)* |
+| `hidesWeightLine` *(the account)* | Hide my weight line, Show my weight line, "Your weight line is hidden." *(the same; CX42d)* |
 | Target: *(a program's set, in the player)* | Guide: *(a coach's workout's set, CX11b2; the guide is never a prescription)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a

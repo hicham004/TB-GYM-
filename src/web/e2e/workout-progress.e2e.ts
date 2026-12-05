@@ -344,7 +344,9 @@ for (const width of [390, 1440]) {
       'Last weighed 28 Sep · 2 weigh-ins in this period',
     );
     await expect(page.locator('.readings .reading-value')).toHaveText(['82.4 kg', '81.5 kg']);
-    await expect(page.locator('.readings .change')).toHaveText('−0.9 kg');
+    // One change on the card (CX42d): the weekly means' beside the figure, so the readings show no chip.
+    await expect(page.locator('.weight-figure .delta')).toHaveText('↓ 0.9 kg since 21 Sep');
+    await expect(page.locator('.readings .change')).toHaveCount(0);
     // Records by strength (T12b): each lift once, its PR with the estimate the server sent, then its
     // heaviest weight; the ⓘ beside the heading says what a record is.
     const records = page.locator('.record-list');
@@ -363,6 +365,9 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('button', { name: '4 w' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'All', exact: true }).click();
     await expect(page.getByText('Showing all recorded weight entries')).toBeVisible();
+    // In All the card says where the weigh-ins begin and shows no change, so the readings' chip comes back.
+    await expect(page.locator('.weight-figure .delta')).toHaveText('Recorded from 21 Sep 2026');
+    await expect(page.locator('.readings .change')).toHaveText('−0.9 kg');
     await page.getByRole('button', { name: /Log weight/ }).click();
     await expect(page.getByRole('heading', { name: 'Log weight' })).toBeVisible();
     await page.keyboard.press('Escape');
@@ -797,6 +802,194 @@ test('by keyboard a trainee’s Progress reads in its own order: the ⓘ, Open T
   await page.screenshot({ path: test.info().outputPath('cx42c-keyboard-390.png') });
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Log weight' })).toBeVisible();
+});
+
+// The trainee fix plan's CX42d: the trend line drawn across the days between weigh-ins, one change on the weight card,
+// and "Hide my weight line" on a trainee's own Progress in TB Gym's own space (PRG-016).
+
+/** Weigh-ins two days apart, as the testers logged them: an estimate on each weigh-in's day, nothing between. */
+const twoDaysApart = {
+  ...progress,
+  from: '2026-07-08',
+  days: ['2026-09-24', '2026-09-25', '2026-09-26', '2026-09-27', '2026-09-28'].map(
+    (date, index) => {
+      const value = [82.6, null, 82.1, null, 81.5][index];
+      return value === null
+        ? {
+            date,
+            observation: null,
+            displayValue: null,
+            trendEstimate: null,
+            trendSampleCount: null,
+          }
+        : {
+            date,
+            observation: {
+              ...progress.days[0].observation,
+              id: `weight-${date}`,
+              measurementDate: date,
+              valueKilograms: value,
+              enteredValue: value,
+            },
+            displayValue: value,
+            trendEstimate: value + 0.2,
+            trendSampleCount: 3 + index,
+          };
+    },
+  ),
+  weeks: [
+    {
+      weekStart: '2026-09-21',
+      weekEndExclusive: '2026-09-28',
+      meanKilograms: 82.4,
+      displayMean: 82.4,
+      observedDayCount: 2,
+    },
+  ],
+  trend: { ...progress.trend, warmupDays: 90 },
+};
+
+/** A Pro trainee's own Progress with three weigh-ins; `hidden` is the account's wish as the session holds it. */
+async function weightLineProgress(page: Page, hidden = false): Promise<{ saves: boolean[] }> {
+  const saves: boolean[] = [];
+  let hides = hidden;
+  await traineeSession(
+    page,
+    {
+      'GET /api/progress/me/dashboard': (route) =>
+        json(route, 200, {
+          ...freeDashboard,
+          reach: undefined,
+          from: '2026-07-08',
+          windowDayCount: 84,
+          bodyweight: {
+            ...freeDashboard.bodyweight,
+            weeklyChange: { ...freeDashboard.bodyweight.weeklyChange, fromDate: '2026-09-24' },
+          },
+        }),
+      'GET /api/progress/me': (route) => json(route, 200, twoDaysApart),
+      'GET /api/training/me/personal-records': (route) =>
+        json(route, 200, {
+          isAllowed: true,
+          accessReason: 'Granted',
+          items: laterLifts,
+          startingLineOnly: false,
+        }),
+      'PUT /api/auth/me/weight-line': (route) => {
+        hides = (route.request().postDataJSON() as { hidden: boolean }).hidden;
+        saves.push(hides);
+        return json(route, 200, {
+          ...SIGNED_IN_USER,
+          displayName: 'Nour Khalil',
+          hidesWeightLine: hides,
+        });
+      },
+    },
+    { hidesWeightLine: hidden },
+  );
+  await page.goto('/progress/dashboard');
+  await expect(page.getByRole('heading', { level: 2, name: 'Your weight line' })).toBeVisible();
+  return { saves };
+}
+
+for (const { name, width, height, dark, large } of [
+  { name: '390', width: 390, height: 844, dark: false, large: false },
+  { name: '360-200', width: 360, height: 800, dark: false, large: true },
+  { name: '390-dark', width: 390, height: 844, dark: true, large: false },
+]) {
+  test(`at ${name} three weigh-ins two days apart draw the trend line, the card shows one change, and the line hides and shows (CX42d)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    if (dark) await page.emulateMedia({ colorScheme: 'dark' });
+    const { saves } = await weightLineProgress(page);
+    if (large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const card = page.locator('[data-weight-line]');
+    // The line joins the three estimates across the days between them, with a drawn length, and is named.
+    const line = card.locator('app-trend-chart path.trend-line');
+    await expect(line).toHaveAttribute('d', /^M[^M]+$/);
+    expect(await line.evaluate((path: SVGPathElement) => path.getTotalLength())).toBeGreaterThan(
+      100,
+    );
+    await expect(card.locator('.legend')).toContainText('Trend estimate');
+    // One change: the weekly means' beside the figure, and none between the readings.
+    await expect(card.locator('.weight-figure .delta')).toHaveText('↓ 0.9 kg since 24 Sep');
+    await expect(card.locator('.readings .change')).toHaveCount(0);
+    await expect(card.locator('.readings .reading-value')).toHaveText(['82.6 kg', '81.5 kg']);
+    await expect(card.locator('.card-foot').getByRole('button')).toHaveText([
+      '+ Log weight',
+      'Hide my weight line',
+    ]);
+    await waitForFonts(page);
+    expect(await pastTheEdge(page, HOUSE_PARTS)).toEqual([]);
+    await axeClean(page);
+    await card.screenshot({ path: test.info().outputPath(`cx42d-line-${name}.png`) });
+
+    await card.getByRole('button', { name: 'Hide my weight line' }).click();
+    await expect(card.locator('[data-weight-hidden]')).toHaveText('Your weight line is hidden.');
+    expect(saves).toEqual([true]);
+    for (const part of ['[data-figure]', '.context', 'app-trend-chart', '.date-span', 'summary']) {
+      await expect(card.locator(part), part).toHaveCount(0);
+    }
+    await expect(card).not.toContainText('81.5');
+    await expect(card.locator('.card-foot').getByRole('button')).toHaveText([
+      '+ Log weight',
+      'Show my weight line',
+    ]);
+    // The heading takes focus, since the button pressed is gone; the switch still sets the other sections.
+    await expect(card.getByRole('heading', { name: 'Your weight line' })).toBeFocused();
+    await expect(page.locator('[data-period]').getByRole('button')).toHaveText([
+      '4 w',
+      '12 w',
+      'All',
+    ]);
+    expect(await pastTheEdge(page, HOUSE_PARTS)).toEqual([]);
+    await axeClean(page);
+    await card.screenshot({ path: test.info().outputPath(`cx42d-hidden-${name}.png`) });
+
+    await card.getByRole('button', { name: 'Show my weight line' }).click();
+    await expect(card.locator('.weight-figure [data-figure]')).toHaveText('81.5');
+    await expect(card.locator('app-trend-chart path.trend-line')).toHaveAttribute('d', /^M/);
+    expect(saves).toEqual([true, false]);
+    await expect(card.getByRole('heading', { name: 'Your weight line' })).toBeFocused();
+  });
+}
+
+test('an account that hid its weight line opens Progress with it hidden, and by keyboard shows and hides it again (CX42d)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { saves } = await weightLineProgress(page, true);
+  const card = page.locator('[data-weight-line]');
+  await expect(card.locator('[data-weight-hidden]')).toHaveText('Your weight line is hidden.');
+  await expect(card.locator('[data-figure]')).toHaveCount(0);
+  await expect(card.locator('app-trend-chart')).toHaveCount(0);
+
+  const logWeight = card.getByRole('button', { name: '+ Log weight' });
+  await logWeight.focus();
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('button', { name: 'Show my weight line' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(card.locator('.weight-figure [data-figure]')).toHaveText('81.5');
+  await expect(card.getByRole('heading', { name: 'Your weight line' })).toBeFocused();
+
+  // From the heading, through the chart's slider and Chart values, to the card's foot: Log weight, then Hide.
+  const reached: string[] = [];
+  for (let step = 0; step < 5; step++) {
+    await page.keyboard.press('Tab');
+    reached.push(
+      await page.evaluate(() =>
+        (document.activeElement?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      ),
+    );
+  }
+  expect(reached[reached.indexOf('+ Log weight') + 1]).toBe('Hide my weight line');
+  await card.getByRole('button', { name: 'Hide my weight line' }).focus();
+  await page.screenshot({ path: test.info().outputPath('cx42d-keyboard-390.png') });
+  await page.keyboard.press('Enter');
+  await expect(card.locator('[data-weight-hidden]')).toBeVisible();
+  expect(saves).toEqual([false, true]);
 });
 
 const workoutSet = (position: number, id: string) => ({

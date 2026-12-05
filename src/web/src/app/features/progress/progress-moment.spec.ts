@@ -1,6 +1,9 @@
+import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Motion } from '../../core/motion/motion';
+import { settle } from '../../../testing/dom';
 import { fakeMotion } from '../../../testing/motion-fake';
+import { TrendChart } from '../../ui/trend-chart';
 import {
   BAR_DURATION,
   BAR_STAGGER,
@@ -228,6 +231,53 @@ describe('progress moment (W13)', () => {
       'app-bar-chart',
       'app-trend-chart',
     ]);
+  });
+
+  it('sweeps the trend line joined across the days with no weigh-in, the dots appearing under the pen (CX42d)', async () => {
+    // Weigh-ins two days apart, as the testers logged them: an estimate on each, none between.
+    const fixture = TestBed.createComponent(TrendChart);
+    fixture.componentRef.setInput(
+      'points',
+      ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'].map((date, index) =>
+        index % 2 === 0
+          ? { date, value: 82.4 - index * 0.2, estimate: 82.4 - index * 0.1 }
+          : { date, value: null, estimate: null },
+      ),
+    );
+    fixture.componentRef.setInput('weeks', []);
+    fixture.componentRef.setInput('today', '2026-12-02');
+    fixture.componentRef.setInput('warmupDays', 90);
+    await settle(fixture);
+    host.remove();
+    host = document.createElement('div');
+    // The test bed's own host carries no selector: the chart's drawing goes inside one, as the page has it.
+    const chart = document.createElement('app-trend-chart');
+    chart.append(fixture.nativeElement as HTMLElement);
+    host.append(chart);
+    document.body.append(host);
+    const line = host.querySelector<SVGPathElement>('app-trend-chart path.trend-line')!;
+    // One drawn line from the first weigh-in's day to the last, across the days between.
+    expect(line.getAttribute('d')).toMatch(/^M16\.0 [\d.]+ L360\.0 [\d.]+ L704\.0 [\d.]+$/);
+    boxed(line, 16, 688);
+
+    drawProgress(host, fakeMotion({ allowed: true }) as unknown as Motion, null);
+
+    const calls = animate.mock.calls as unknown as [Keyframe[], KeyframeAnimationOptions][];
+    const targets = (animate.mock.contexts as Element[]).map(name);
+    expect(targets.filter((target) => target === 'svg')).toHaveLength(1);
+    expect(calls[targets.indexOf('svg')][0]).toEqual([
+      { clipPath: 'inset(0 97.78% 0 0)' },
+      { clipPath: 'inset(0 2.22% 0 0)' },
+    ]);
+    const dots = targets.flatMap((target, index) => (target === 'i.observation' ? [index] : []));
+    expect(dots.map((index) => Math.round(calls[index][1].delay as number))).toEqual([
+      0,
+      LINE_DURATION * 0.5,
+      LINE_DURATION,
+    ]);
+    // The soft area under the joined line fades in as the line finishes.
+    expect(calls[targets.indexOf('path.trend-area')][1].delay).toBe(LINE_DURATION - 200);
+    TestBed.resetTestingModule();
   });
 
   it('leaves the page as the template drew it where motion is not allowed', () => {

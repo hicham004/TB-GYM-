@@ -2680,6 +2680,8 @@ mean of the week holding the range's first weigh-in, each workspace week taken w
 profile's active weigh-ins, sent with both weeks and their day counts for coach and client alike and
 naming that first weigh-in's day. It is the same figure as "since start" when the chart begins at the
 start, and absent while the range's weigh-ins sit in one week, when the chart says where it begins.
+The weight card shows that one change: the chart's readings show their own (first to latest weigh-in) only while
+the card shows none, in All or within one week (trainee fix plan CX42d, for every reader).
 
 **PRG-006** Training, diet, subscription, and progress views synchronize through shared
 identifiers and authoritative periods, not copied date fields. A period change triggers a
@@ -2688,6 +2690,9 @@ validated rescheduling workflow and identifies any logs that would become out of
 **PRG-007** `BodyweightTrendEwma` v2 is a time-aware estimate with a 10-day time constant and
 a per-output-date 90-day warm-up. It is unavailable below three observations in the requested
 window. The same observation date has the same rounded estimate across display windows.
+Screens join the trend's estimates from one weigh-in day to the next and break the line only where two lie
+further apart than the warm-up the view sends (`trend.warmupDays`; trainee fix plan CX42d); a day with no
+weigh-in gains no estimate and no row in Chart values.
 
 **PRG-008** Personal progress is entitlement-independent, but a blocked workspace
 relationship denies coach-facing progress reads and writes without denying the client's own
@@ -2696,6 +2701,8 @@ access in that workspace.
 **PRG-009** Body measurements are unique per tenant, client, local date, and enum type.
 Girths store canonical centimetres and accept centimetres/inches; body fat stores and accepts
 percent only. Entered value/unit and append-only corrections are retained.
+Screens show a measurement to one decimal, half away from zero (`measurementShown`, trainee fix plan CX42d), its
+change worked out from the two values as shown, and the entered value and unit as typed ("Entered as 31.5 in").
 
 **PRG-010** Missing measurement types are absent rows, never inferred values. Canonical girths
 must be 10-300 centimetres and body fat 1-75 percent.
@@ -2744,6 +2751,10 @@ sign-out and when the person comes back. Nothing stored changes and nothing is r
 corrected and read as before, by the person and by staff, and staff reads never read the wish. It reaches no log,
 analytics or notice, since a wish to hide one's weight can itself say something about the person. The migration's
 way back stops while any account holds it. Closing an account leaves it as CLI-027 leaves the theme and the unit.
+On screen (CX42d) "Hide my weight line" sits at the weight card's foot on that Progress while the card shows a weight,
+and is saved before the card changes. Hidden, the card reads "Your weight line is hidden." with "Show my weight line"
+and draws no figure, change, "Last weighed" line, chart or All weigh-ins; "+ Log weight" and the range switch stay.
+Your entries, Today, Me and every staff read never read it, and a coach's client's own Progress shows no switch.
 
 ## 8. Messaging, notifications, media, and libraries
 

@@ -1,5 +1,5 @@
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
-import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -26,6 +26,7 @@ import type {
   FeatureAccessReason,
   MeasurementType,
 } from '../../core/api/generated';
+import { AccountWeightLine } from '../../core/auth/account-weight-line';
 import { AuthStore } from '../../core/auth/auth.store';
 import {
   ClientSelfStore,
@@ -42,6 +43,7 @@ import {
   previewAssetIds,
   startWords,
   type ChartRange,
+  type DashboardChange,
   type ProgressDashboard,
   weightChangeWords,
 } from './progress-dashboard.models';
@@ -58,7 +60,7 @@ import { recordListExercises } from '../training/record-marks';
 import { recordsStartingLines } from '../training/starting-lines.models';
 import { EntrySheets } from './entry-sheets';
 import { dayWords, weighInRows, type Audience } from './progress-entries.models';
-import { bodyweightShown } from '../../core/units/body-units';
+import { bodyweightShown, measurementShown, tenthsChange } from '../../core/units/body-units';
 
 @Component({
   selector: 'app-progress-dashboard',
@@ -68,7 +70,6 @@ import { bodyweightShown } from '../../core/units/body-units';
     IconButton,
     Icon,
     DatePipe,
-    DecimalPipe,
     EntrySheets,
     NgTemplateOutlet,
     RouterLink,
@@ -89,6 +90,7 @@ export class ProgressDashboardView {
   readonly readOnly = input(false);
   private readonly api = inject(ApiClient);
   private readonly auth = inject(AuthStore);
+  private readonly weightLine = inject(AccountWeightLine);
   private readonly csrf = inject(CsrfService);
   private readonly locale = inject(LOCALE_ID);
   private readonly tenants = inject(TenantStore);
@@ -102,6 +104,7 @@ export class ProgressDashboardView {
   /** The page has drawn itself once (W13); later reads fade the charts in instead. */
   private drawn = false;
   private stopDraw: Stop | null = null;
+  private destroyed = false;
 
   /** Free's name in the reach line (Q3, trainee plan CX03a), from the one source. */
   protected readonly freeName = houseTierName('Free');
@@ -182,6 +185,21 @@ export class ProgressDashboardView {
       ? weightChangeWords(view.bodyweight.weeklyChange, view.displayUnit, this.locale)
       : null;
   });
+  /**
+   * The card shows that change beside its figure (not in All, nor while the range's weigh-ins sit in one week), so
+   * the chart's readings show none of their own: one change on the card, for every reader (CX42d, PRG-005, L102).
+   */
+  protected readonly changeBeside = computed(
+    () => this.range() !== 'all' && this.weightChange() !== null,
+  );
+  /**
+   * Hide my weight line (CX42d, PRG-016): the person's own Progress in TB Gym's own space alone, read from the account
+   * in the session so a hidden line never flashes. A coach's client's own Progress and every coach's read show no switch.
+   */
+  protected readonly weightHidden = computed(() => this.house() && this.weightLine.hidden());
+  protected readonly weightLineSaving = signal(false);
+  /** The last Hide or Show did not save: the card is as it was, and says so under the button. */
+  protected readonly weightLineFailed = signal(false);
   /** Where the client started and the change since, for their coach only (critique B6). */
   protected readonly start = computed(() => {
     const view = this.dashboard();
@@ -270,11 +288,49 @@ export class ProgressDashboardView {
     return type === 'BodyFatPercentage' ? $localize`Body fat` : type;
   }
 
+  /** "80.0": a girth or a body fat to one decimal, for every reader (CX42d, PRG-009). */
+  protected girth(value: number): string {
+    return measurementShown(value, this.locale);
+  }
+
+  /** "+0.3" or "-1.0": the change between the two values as shown, so the numbers on the line add up. */
+  protected girthChange(change: DashboardChange): string {
+    const delta = tenthsChange(change.fromValue, change.toValue);
+    return `${delta > 0 ? '+' : ''}${measurementShown(delta, this.locale)}`;
+  }
+
+  /**
+   * Hides or shows the weight line (CX42d). It is saved on the account first, and the card changes once the account
+   * answers; then its heading takes focus, since the button pressed is gone. A failed save leaves the card as it was.
+   */
+  protected async setWeightLine(hidden: boolean): Promise<void> {
+    if (this.weightLineSaving()) return;
+    this.weightLineSaving.set(true);
+    this.weightLineFailed.set(false);
+    let saved = false;
+    try {
+      await this.weightLine.save(hidden);
+      saved = true;
+    } catch {
+      if (!this.destroyed) this.weightLineFailed.set(true);
+    } finally {
+      if (!this.destroyed) this.weightLineSaving.set(false);
+    }
+    if (!saved || this.destroyed) return;
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('#weight-heading')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   constructor() {
     effect(() => {
       if (this.settled()) untracked(() => this.answered.emit());
     });
-    inject(DestroyRef).onDestroy(() => this.stopDraw?.());
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.stopDraw?.();
+    });
     this.scope.onReset(() => this.resetTenantState());
     effect(() => {
       this.scope.epoch();
@@ -296,6 +352,7 @@ export class ProgressDashboardView {
       this.error.set(null);
       this.loading.set(false);
       this.voice.set('unknown');
+      this.weightLineFailed.set(false);
       if (key !== null) {
         // Asked here, not in load(), so a range tap or a logged weight never asks again.
         if (clientId === null) void this.readVoice();
@@ -557,6 +614,7 @@ export class ProgressDashboardView {
     this.error.set(null);
     this.grantedPreviewIds.set(new Set());
     this.voice.set('unknown');
+    this.weightLineFailed.set(false);
   }
 }
 

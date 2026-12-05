@@ -110,14 +110,54 @@
 
         <section class="hero-card weight-line" aria-labelledby="weight-heading" data-weight-line>
           <div class="section-top">
-            <h2 id="weight-heading" i18n>Your weight line</h2>
-            <ng-container [ngTemplateOutlet]="dateSpan" />
+            <!-- Takes focus once Hide or Show has changed the card, since the button pressed is gone (CX42d). -->
+            <h2 id="weight-heading" tabindex="-1" i18n>Your weight line</h2>
+            @if (!weightHidden()) {
+              <ng-container [ngTemplateOutlet]="dateSpan" />
+            }
           </div>
-          <ng-container [ngTemplateOutlet]="weightBody" />
+          @if (weightHidden()) {
+            <!-- Hide my weight line (CX42d, PRG-016): nothing of the weight is drawn; weigh-ins are kept as before. -->
+            <p class="lead-line" data-weight-hidden i18n>Your weight line is hidden.</p>
+          } @else {
+            <ng-container [ngTemplateOutlet]="weightBody" />
+          }
           <div class="card-foot">
             <ng-container [ngTemplateOutlet]="logWeight" />
+            @if (weightHidden()) {
+              <button
+                appButton
+                type="button"
+                variant="text"
+                size="touch"
+                [loading]="weightLineSaving()"
+                (click)="setWeightLine(false)"
+                data-show-weight-line
+                i18n
+              >
+                Show my weight line
+              </button>
+            } @else if (entries().length) {
+              <button
+                appButton
+                type="button"
+                variant="text"
+                size="touch"
+                [loading]="weightLineSaving()"
+                (click)="setWeightLine(true)"
+                data-hide-weight-line
+                i18n
+              >
+                Hide my weight line
+              </button>
+            }
           </div>
-          @if (entries().length) {
+          @if (weightLineFailed()) {
+            <p class="weight-line-failed" role="alert" data-weight-line-failed i18n>
+              That didn’t save. Try again.
+            </p>
+          }
+          @if (entries().length && !weightHidden()) {
             <app-disclosure class="all-entries" label="All weigh-ins" i18n-label>
               <ng-template appDisclosureContent>
                 <ng-container [ngTemplateOutlet]="entryList" />
@@ -453,6 +493,8 @@
         [unit]="view.displayUnit === 'Kilogram' ? 'kg' : 'lb'"
         [audience]="coachMode() ? 'coach' : 'self'"
         [today]="today()"
+        [warmupDays]="progress()!.trend.warmupDays"
+        [changeShownBeside]="changeBeside()"
       />
     }
   }
@@ -510,8 +552,9 @@
       @for (measurement of view.measurements; track measurement.measurementType) {
         <li>
           <span>{{ measurementLabel(measurement.measurementType) }}</span>
+          <!-- One decimal for every reader (CX42d, PRG-009); Your entries keeps the value as typed. -->
           <strong
-            >{{ measurement.latestDisplayValue | number: '1.0-2' }}
+            >{{ girth(measurement.latestDisplayValue) }}
             <small>{{
               measurement.displayUnit === 'Percent'
                 ? '%'
@@ -522,8 +565,7 @@
           >
           @if (measurement.change; as change) {
             <small class="measurement-delta"
-              >{{ change.delta > 0 ? '+' : '' }}{{ change.delta | number: '1.0-2' }} since
-              {{ change.fromDate | date: 'd MMM' }}</small
+              >{{ girthChange(change) }} since {{ change.fromDate | date: 'd MMM' }}</small
             >
           } @else {
             <small i18n>First entry</small>

@@ -610,6 +610,64 @@ for (const [width, height] of [
   });
 }
 
+/**
+ * The trainee fix plan's CX42d, for every reader (L102): the trend line joins the estimates across the days between
+ * weigh-ins (the server sends every day of the range, an estimate only on a weigh-in's), the card shows one change,
+ * and a measurement reads one decimal. "Hide my weight line" is the person's own, never in a coach's read.
+ */
+function everyDay(): typeof progress {
+  const days: (typeof progress)['days'] = [];
+  const logged = new Map(progress.days.map((day) => [day.date, day]));
+  for (let date = new Date('2026-09-08T00:00:00Z'); date <= new Date('2026-10-01T00:00:00Z');) {
+    const iso = date.toISOString().slice(0, 10);
+    days.push(
+      logged.get(iso) ??
+        ({
+          date: iso,
+          observation: null,
+          displayValue: null,
+          trendEstimate: null,
+          trendSampleCount: null,
+        } as unknown as (typeof progress)['days'][number]),
+    );
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+  return { ...progress, days };
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  test(`at ${width}px a coach’s read draws the trend line across the days between weigh-ins, with one change, no switch and measurements to one decimal (CX42d)`, async ({
+    page,
+  }) => {
+    await openProfile(page, width, height, {
+      path: `/clients/${ID}/progress`,
+      extra: { [`GET /api/progress/clients/${ID}`]: (route) => json(route, 200, everyDay()) },
+    });
+
+    const line = page.locator('app-trend-chart path.trend-line');
+    await expect(line).toHaveAttribute('d', /^M[^M]+$/);
+    expect(await line.evaluate((path: SVGPathElement) => path.getTotalLength())).toBeGreaterThan(
+      300,
+    );
+    await expect(page.locator('app-trend-chart .legend')).toContainText('Trend estimate');
+    await expect(page.locator('.weight-figure .delta')).toHaveText('↓ 3.4 kg since 12 Aug');
+    await expect(page.locator('app-trend-chart .change')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /weight line/ })).toHaveCount(0);
+    await expect(page.locator('.measurement-list strong')).toHaveText(['73.2 cm']);
+    await expect(page.locator('.measurement-list .measurement-delta')).toHaveText(
+      '-2.3 since 14 Aug',
+    );
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.locator('app-trend-chart').screenshot({
+      path: test.info().outputPath(`cx42d-coach-line-${width}.png`),
+    });
+  });
+}
+
 test('a coach logs a weight for the client from Entries and corrections, in the client’s name', async ({
   page,
 }) => {
