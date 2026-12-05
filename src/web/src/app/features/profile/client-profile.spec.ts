@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,8 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { UnsavedWork } from '../../core/forms/unsaved-work';
 import { field, fill, formSummary, press, settle, type } from '../../../testing/dom';
+import { AnswersApi } from '../answers/answers-api';
+import type { FirstRun } from '../answers/answers.models';
 import {
   finishedProfile,
   halfwayProfile,
@@ -21,10 +24,40 @@ import { ClientProfilePage } from './client-profile';
 
 interface Options {
   api?: Partial<Record<keyof ApiClient, unknown>>;
+  /** The answers' routes (CX13b2): the first run's read, a change, the reveal. */
+  answers?: Partial<Record<keyof AnswersApi, unknown>>;
   unit?: BodyweightUnit;
   /** Whether the account already chose its unit (T4b); never, unless a test says so. */
   chosen?: boolean;
   currentDate?: string;
+}
+
+/** The first run's read for a trainee off Max: nothing asked of the place, no starter followed. */
+function firstRunRead(overrides: Partial<FirstRun> = {}): FirstRun {
+  return {
+    due: false,
+    mayRun: true,
+    ended: true,
+    following: null,
+    askPlace: false,
+    today: '2026-10-10',
+    weekStartsOn: 'Monday',
+    startsOn: null,
+    freeStarter: null,
+    matches: [],
+    rule: 'StarterMatch',
+    ruleVersion: '1.0',
+    version: 4,
+    answers: {
+      experience: null,
+      place: null,
+      days: [],
+      daysPerWeek: null,
+      daysPerWeekNotSure: false,
+      goal: null,
+    },
+    ...overrides,
+  };
 }
 
 const PHONE_WORDS =
@@ -54,6 +87,17 @@ async function render(initial: ClientSelfProfile = newProfile(), options: Option
       },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
       {
+        provide: AnswersApi,
+        useValue: {
+          firstRun: vi.fn(() => Promise.resolve(firstRunRead())),
+          change: vi.fn((request: { version: number }) =>
+            Promise.resolve({ ...initial, version: request.version + 1 }),
+          ),
+          preview: vi.fn(),
+          ...options.answers,
+        },
+      },
+      {
         provide: TenantStore,
         useValue: {
           selectedTenantId: tenantId,
@@ -81,6 +125,7 @@ async function render(initial: ClientSelfProfile = newProfile(), options: Option
     fixture,
     host: fixture.nativeElement as HTMLElement,
     api: TestBed.inject(ApiClient) as unknown as Record<string, ReturnType<typeof vi.fn>>,
+    answersApi: TestBed.inject(AnswersApi) as unknown as Record<string, ReturnType<typeof vi.fn>>,
     auth: TestBed.inject(AuthStore) as unknown as { updateWeightUnit: ReturnType<typeof vi.fn> },
     tenantId,
     page: fixture.componentInstance,
@@ -550,48 +595,74 @@ describe('ClientProfilePage', () => {
       );
     });
 
-    it('speaks to a trainee of TB Gym’s own space with no coach, on the page and in each step', async () => {
-      const { fixture, host } = await render(newProfile(TRAINEE));
-
-      expect(pageLede(host)).toBe(
-        'A few short questions about you and your training. Your answers are saved at the end of each step.',
-      );
-      expect(stepLede(host)).toBe('So TB Gym knows who you are.');
-      expect(textOf(host)).toContain('So TB Gym can reach you about your plan.');
-      expect(textOf(host)).not.toContain('your coach');
-      fixture.destroy();
-      TestBed.resetTestingModule();
-
-      const halfway = await render(halfwayProfile(TRAINEE));
-      expect(textOf(halfway.host.querySelector('#intake-step-heading'))).toBe('Your day and food');
-      expect(stepLede(halfway.host)).toBe('All of this is optional.');
-      press(halfway.host, 'Back');
-      await settle(halfway.fixture);
-      expect(stepLede(halfway.host)).toBe('What do you want out of training?');
+    it('reads Your answers to a trainee off Max, never the steps, whether not started, in progress or set up (CX13b2)', async () => {
+      for (const profile of [
+        newProfile(TRAINEE),
+        halfwayProfile(TRAINEE),
+        finishedProfile(TRAINEE),
+      ]) {
+        const { fixture, host } = await render(profile);
+        expect(textOf(host.querySelector('h1'))).toBe('Your answers');
+        expect(pageLede(host)).toBe('What you told TB Gym, and what each answer is used for.');
+        expect(host.querySelector('app-intake-steps')).toBeNull();
+        expect(host.querySelector('app-your-answers')).not.toBeNull();
+        expect(textOf(host)).not.toContain('Set up your profile');
+        expect(textOf(host)).not.toContain('your coach');
+        // About you comes under the answers.
+        expect(textOf(host.querySelector('.panel-head h2'))).toBe('About you');
+        expect(TestBed.inject(Title).getTitle()).toBe('Your answers | TB Gym');
+        fixture.destroy();
+        TestBed.resetTestingModule();
+      }
     });
 
-    it('tells a trainee their answers are saved, never that a coach has them, once set up', async () => {
-      const { fixture, host } = await render(
-        halfwayProfile({ ...TRAINEE, workType: 'Teacher', allergies: 'None' }),
+    it('speaks to a trainee in TB Gym’s words in their sheets, and lets a name be fixed with no height', async () => {
+      const { fixture, host, api } = await render(
+        newProfile({ ...TRAINEE, birthDate: '1996-04-02' }),
       );
 
-      fill(host, 'Weight', '61');
-      await settle(fixture);
-      press(host, 'Finish setting up');
-      await settle(fixture);
-
-      expect(textOf(host.querySelector('.done-text'))).toBe(
-        'Your answers are saved. You can change them any time from Me.',
-      );
-      press(host, 'See my answers');
-      await settle(fixture);
-      expect(pageLede(host)).toBe('Your details and answers. Change your answers with Edit.');
-
-      // The sheets carry the same voice through the answers' cards.
       (host.querySelector('[data-edit="about"]') as HTMLButtonElement).click();
       await settle(fixture);
-      expect(textOf(dialog())).toContain('So TB Gym can reach you about your plan.');
-      expect(textOf(dialog())).not.toContain('your coach');
+      const sheet = dialog()!;
+      expect(textOf(sheet)).toContain('So TB Gym can reach you about your plan.');
+      expect(textOf(sheet)).not.toContain('your coach');
+      // No height kept and nothing set up: the box is not asked.
+      expect(() => field(sheet, 'Height')).toThrow('No field is labelled');
+      fill(sheet, 'First name', 'Rania');
+      await settle(fixture);
+      press(sheet, 'Save changes');
+      await settle(fixture);
+
+      expect(api['updateSelfIntake']).toHaveBeenCalledWith(
+        expect.objectContaining({
+          firstName: 'Rania',
+          birthDate: '1996-04-02',
+          heightValue: null,
+          goals: null,
+        }),
+      );
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps a trainee’s date of birth by its own check, in the server’s words', async () => {
+      const { fixture, host, api } = await render(
+        newProfile({ ...TRAINEE, birthDate: '1996-04-02' }),
+      );
+
+      (host.querySelector('[data-edit="about"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      const sheet = dialog()!;
+      type(sheet, 'input.day', '');
+      type(sheet, 'input.month', '');
+      type(sheet, 'input.year', '');
+      await settle(fixture);
+      press(sheet, 'Save changes');
+      await settle(fixture);
+
+      expect(api['updateSelfIntake']).not.toHaveBeenCalled();
+      expect(textOf(sheet)).toContain(
+        'Your date of birth stays on your profile. Change it if it is wrong.',
+      );
     });
 
     it('keeps a coach’s words for a trainee whom Max coaches', async () => {
@@ -667,62 +738,55 @@ describe('ClientProfilePage', () => {
     const progressNames = (host: HTMLElement) =>
       Array.from(host.querySelectorAll('.progress .name')).map(textOf);
 
-    it('answers four steps, without Health, each carrying the saved health answers as they are', async () => {
-      const { fixture, host, api } = await render(newProfile(offMax));
+    it('shows About you with no height, and leaves out Goal and Day and food while they hold nothing (CX13b2)', async () => {
+      const { host } = await render(newProfile({ ...offMax, birthDate: '1996-04-02' }));
 
-      expect(textOf(host.querySelector('.kicker'))).toBe('Step 1 of 4');
-      expect(progressNames(host)).toEqual(['About you', 'Goal', 'Day and food', 'Weight']);
-      expect(host.querySelectorAll('.progress .item')).toHaveLength(4);
+      expect(Array.from(host.querySelectorAll('.panel-head h2')).map(textOf)).toEqual([
+        'About you',
+      ]);
+      const about = textOf(host.querySelector('.groups'));
+      expect(about).toContain('Date of birth');
+      expect(about).not.toContain('Height');
+      expect(host.querySelectorAll('[data-edit]')).toHaveLength(1);
+      expect(host.querySelector('.progress')).toBeNull();
+      TestBed.resetTestingModule();
 
-      typeDate(host, '2', '4', '1996');
-      fill(host, 'Height', '168');
-      await settle(fixture);
-      press(host, 'Continue');
-      await settle(fixture);
-      expect(textOf(host.querySelector('.kicker'))).toBe('Step 2 of 4');
-      fill(host, 'Goals', 'Get stronger.');
-      await settle(fixture);
-      press(host, 'Continue');
-      await settle(fixture);
-      expect(textOf(host.querySelector('#intake-step-heading'))).toBe('Your day and food');
-      expect(textOf(host.querySelector('.kicker'))).toBe('Step 3 of 4');
-      press(host, 'Continue');
-      await settle(fixture);
-
-      expect(textOf(host.querySelector('#intake-step-heading'))).toBe('Where you start');
-      expect(textOf(host.querySelector('.kicker'))).toBe('Step 4 of 4');
-      expect(host.querySelector('.privacy')).toBeNull();
-      expect(api['updateSelfIntake']).toHaveBeenCalledTimes(3);
-      for (const [request] of api['updateSelfIntake'].mock.calls) {
-        expect(request).toMatchObject(nothingSaved);
-      }
-
-      press(host, 'Back');
-      await settle(fixture);
-      expect(textOf(host.querySelector('#intake-step-heading'))).toBe('Your day and food');
+      // A height and a goal kept show, each with Edit; Day and food still holds nothing.
+      const kept = await render(halfwayProfile(offMax));
+      expect(Array.from(kept.host.querySelectorAll('.panel-head h2')).map(textOf)).toEqual([
+        'About you',
+        'Your goal',
+      ]);
+      expect(textOf(kept.host.querySelector('.groups'))).toContain('168 cm');
+      expect(kept.host.querySelectorAll('[data-edit]')).toHaveLength(2);
     });
 
-    it('picks up on Weight once Day and food is done, and sends answers saved on Max untouched', async () => {
-      const { fixture, host, api } = await render(
-        halfwayProfile({ ...offMax, workType: 'Teacher', medications: 'Ventolin' }),
-      );
+    it('keeps a set-up trainee’s height and goal required, as the server does', async () => {
+      const { fixture, host, api } = await render(finishedProfile(offMax));
 
-      expect(textOf(host.querySelector('.kicker'))).toBe('Step 4 of 4');
-      expect(textOf(host.querySelector('#intake-step-heading'))).toBe('Where you start');
-      fill(host, 'Weight', '64');
+      (host.querySelector('[data-edit="about"]') as HTMLButtonElement).click();
       await settle(fixture);
-      press(host, 'Finish setting up');
+      let sheet = dialog()!;
+      fill(sheet, 'Height', '');
+      await settle(fixture);
+      press(sheet, 'Save changes');
+      await settle(fixture);
+      expect(textOf(sheet)).toContain('Enter a height.');
+      press(sheet, 'Not now');
+      await settle(fixture);
+      // Typed work: the sheet asks before it is dropped.
+      press(dialog()!, 'Discard');
       await settle(fixture);
 
-      expect(api['completeSelfOnboarding']).toHaveBeenCalledWith(
-        expect.objectContaining({
-          intake: expect.objectContaining({
-            allergies: null,
-            medications: 'Ventolin',
-            previousInjuries: null,
-          }),
-        }),
-      );
+      (host.querySelector('[data-edit="goal"]') as HTMLButtonElement).click();
+      await settle(fixture);
+      sheet = dialog()!;
+      fill(sheet, 'Goals', '');
+      await settle(fixture);
+      press(sheet, 'Save changes');
+      await settle(fixture);
+      expect(textOf(sheet)).toContain('Write at least one goal, even a short one.');
+      expect(api['updateSelfIntake']).not.toHaveBeenCalled();
     });
 
     it('has all five steps again on Max', async () => {
@@ -786,9 +850,13 @@ describe('ClientProfilePage', () => {
       );
     });
 
-    it('moves on to Weight and says why when Max ends under the health step, and asks nothing on leaving', async () => {
-      const open = halfwayProfile({ selfDirected: true, workType: 'Teacher' });
-      const closed = { ...open, healthStepOpen: false };
+    it('turns to Your answers when Max ends under the health step, says why, and asks nothing on leaving', async () => {
+      const open = halfwayProfile({
+        selfDirected: true,
+        coachedByTheHouse: true,
+        workType: 'Teacher',
+      });
+      const closed = { ...open, coachedByTheHouse: false, healthStepOpen: false };
       const getSelfProfile = vi.fn().mockReturnValueOnce(of(open)).mockReturnValue(of(closed));
       const { fixture, host, api, page } = await render(open, {
         api: { getSelfProfile, updateSelfIntake: vi.fn(() => throwError(closedRefusal)) },
@@ -804,29 +872,23 @@ describe('ClientProfilePage', () => {
         expect.objectContaining({ allergies: 'Shellfish' }),
       );
       expect(getSelfProfile).toHaveBeenCalledTimes(2);
-      expect(textOf(host.querySelector('#intake-step-heading'))).toBe('Where you start');
-      expect(textOf(host.querySelector('.kicker'))).toBe('Step 4 of 4');
-      expect(progressNames(host)).not.toContain('Health');
-      expect(textOf(formSummary(host))).toBe(
+      // Off Max now: no steps, but their answers, with the reason in a toast.
+      expect(host.querySelector('app-intake-steps')).toBeNull();
+      expect(textOf(host.querySelector('h1'))).toBe('Your answers');
+      expect(host.querySelector('app-your-answers')).not.toBeNull();
+      expect(toast()).toContain(
         'Health answers open on Max, TB Gym’s coaching. Your other answers can still be saved.',
       );
-      expect(document.activeElement).toBe(formSummary(host));
       // What was typed on the closed step can never be saved, so leaving asks nothing.
       expect(await page.canLeave()).toBe(true);
       expect(dialog()).toBeNull();
-
-      fill(host, 'Weight', '64');
-      await settle(fixture);
-      press(host, 'Finish setting up');
-      await settle(fixture);
-      expect(api['completeSelfOnboarding']).toHaveBeenCalledWith(
-        expect.objectContaining({ intake: expect.objectContaining({ allergies: null }) }),
-      );
     });
 
     it('keeps the health sheet open with the words when Max ends under it, closes its Edit, and sends nothing more', async () => {
-      const open = finishedProfile({ selfDirected: true });
-      const closed = { ...open, healthStepOpen: false };
+      // On Max when the sheet opens, off Max by the time it saves: the page turns to Your answers with the sheet
+      // still open on its words (CX13b2).
+      const open = finishedProfile({ selfDirected: true, coachedByTheHouse: true });
+      const closed = { ...open, coachedByTheHouse: false, healthStepOpen: false };
       const getSelfProfile = vi.fn().mockReturnValueOnce(of(open)).mockReturnValue(of(closed));
       const updateSelfIntake = vi.fn(() => throwError(closedRefusal));
       const { fixture, host } = await render(open, { api: { getSelfProfile, updateSelfIntake } });
@@ -853,6 +915,7 @@ describe('ClientProfilePage', () => {
       expect(textOf(host.querySelector('[data-health-closed]'))).toContain(
         'so these can’t be changed now.',
       );
+      expect(textOf(host.querySelector('h1'))).toBe('Your answers');
 
       // The read already says it is refused: Save changes says so again and sends nothing.
       press(sheet, 'Save changes');

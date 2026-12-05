@@ -25,10 +25,11 @@ import {
   groupTitle,
   healthClosedNote,
   healthOpen,
-  intakeGroups,
+  heightAsked,
   listWords,
   missingForSetup,
   setupItemLabel,
+  shownGroups,
   SELF_UNKNOWN,
   type AnswerRow,
   type IntakeGroup,
@@ -78,9 +79,10 @@ export class IntakeProfile extends GuardedSheets {
 
   /**
    * The cards. While the profile's Health step is closed (a trainee of TB Gym's own space off Max, N9c5a),
-   * its card is left out with nothing saved, and read with no Edit when answers are.
+   * its card is left out with nothing saved, and read with no Edit when answers are. Such a trainee reading their
+   * own sees Your goal and Your day and food only while they hold an answer (CX13b2).
    */
-  protected readonly groups = computed(() => intakeGroups(this.profile()));
+  protected readonly groups = computed(() => shownGroups(this.profile(), this.subject()));
   protected readonly healthOpen = computed(() => healthOpen(this.profile()));
   protected readonly closedNote = healthClosedNote();
   protected readonly notAdded = $localize`Not added`;
@@ -88,15 +90,19 @@ export class IntakeProfile extends GuardedSheets {
 
   protected readonly rows = computed<Record<IntakeGroup, AnswerRow[]>>(() => {
     const profile = this.profile();
+    // A trainee off Max is shown a height only once one is kept or the profile is set up (CX13b2).
+    const height = heightAsked(profile, this.subject());
     return {
-      about: answerRows(profile, 'about', this.locale, this.today()),
+      about: answerRows(profile, 'about', this.locale, this.today()).filter(
+        (row) => height || row.key !== 'height',
+      ),
       goal: answerRows(profile, 'goal', this.locale),
       life: answerRows(profile, 'life', this.locale),
       health: answerRows(profile, 'health', this.locale),
     };
   });
 
-  /** Only a coach reads a profile that is not finished; the client is still in the steps then. */
+  /** Only a coach reads a profile that is not finished; the client is in the steps then, or on Your answers (CX13b2). */
   protected readonly setup = computed(() => {
     const subject = this.subject();
     if (subject.kind !== 'client' || this.setupOptional()) return null;

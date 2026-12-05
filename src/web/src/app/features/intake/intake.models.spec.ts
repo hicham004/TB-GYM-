@@ -9,6 +9,8 @@ import {
 import {
   allErrors,
   answerRows,
+  answersAreOptional,
+  answersRequired,
   firstOpenStep,
   firstRunRequest,
   followSaved,
@@ -17,6 +19,7 @@ import {
   healthClosedNote,
   healthClosedRefusal,
   healthOpen,
+  heightAsked,
   heightCentimeters,
   intakeGroups,
   intakeSteps,
@@ -26,6 +29,7 @@ import {
   mergeSteps,
   missingForSetup,
   setupItemLabel,
+  shownGroups,
   stepAfter,
   stepErrors,
   stepLede,
@@ -36,6 +40,7 @@ import {
   valuesFromProfile,
   weightKilograms,
   withSavedHealth,
+  type IntakeSubject,
   type IntakeValues,
 } from './intake.models';
 
@@ -709,5 +714,100 @@ describe('the answers as a person reads them', () => {
       null,
       null,
     ]);
+  });
+});
+
+describe('a trainee off Max, whose answers are their profile (CX13b2)', () => {
+  const TRAINEE: IntakeSubject = { kind: 'self', voice: 'trainee' };
+  const MAX: IntakeSubject = { kind: 'self', voice: 'max' };
+  const CLIENT: IntakeSubject = { kind: 'self', voice: 'client' };
+  const UNKNOWN: IntakeSubject = { kind: 'self', voice: 'unknown' };
+  const STAFF: IntakeSubject = { kind: 'client', name: 'Rana' };
+
+  it('is only a trainee off Max reading their own answers', () => {
+    expect([TRAINEE, MAX, CLIENT, UNKNOWN, STAFF].map(answersAreOptional)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('holds a sheet to the date of birth, height and a goal once set up, or on one’s own unless off Max', () => {
+    const notStarted = newProfile();
+    const halfway = halfwayProfile();
+    const done = finishedProfile();
+    expect(answersRequired(notStarted, TRAINEE)).toBe(false);
+    expect(answersRequired(halfway, TRAINEE)).toBe(false);
+    // A finished profile keeps its height and goal required for everyone (CLI-004, SEC-3).
+    expect(answersRequired(done, TRAINEE)).toBe(true);
+    expect(answersRequired(notStarted, MAX)).toBe(true);
+    expect(answersRequired(notStarted, CLIENT)).toBe(true);
+    expect(answersRequired(notStarted, UNKNOWN)).toBe(true);
+    expect(answersRequired(notStarted, STAFF)).toBe(false);
+    expect(answersRequired(done, STAFF)).toBe(true);
+  });
+
+  it('lets a name be fixed with no height, and keeps the date of birth by its own check', () => {
+    const lenientTrainee = {
+      today: TODAY,
+      required: false,
+      savedPhone: '',
+      whose: 'self',
+      birthDateStays: true,
+    } as const;
+    const kept = valuesFromProfile(newProfile({ birthDate: '1996-04-02' }), DEFAULTS);
+    expect(stepErrors('about', typed({ firstName: 'Rania' }, kept), lenientTrainee)).toEqual({});
+
+    // Emptied: refused in the server's own words (T1a), the height still free.
+    const emptied = typed({ birthDate: '', birthStatus: 'empty' }, kept);
+    expect(stepErrors('about', emptied, lenientTrainee)).toEqual({
+      birthDate: ['Your date of birth stays on your profile. Change it if it is wrong.'],
+    });
+    // Without the flag nothing holds it (the staff's sheet of a client setting up).
+    expect(stepErrors('about', emptied, LENIENT)).toEqual({});
+    // A required one still reads the required words.
+    expect(
+      stepErrors('about', emptied, { ...lenientTrainee, required: true })['birthDate'],
+    ).toEqual(['Enter a date of birth: day, month and year.']);
+  });
+
+  it('asks a height only once one is kept or the profile is set up', () => {
+    expect(heightAsked(newProfile(), TRAINEE)).toBe(false);
+    expect(heightAsked(newProfile({ onboardingStatus: 'InProgress' }), TRAINEE)).toBe(false);
+    expect(heightAsked(halfwayProfile(), TRAINEE)).toBe(true);
+    expect(
+      heightAsked(finishedProfile({ heightEnteredValue: null, heightEnteredUnit: null }), TRAINEE),
+    ).toBe(true);
+    expect(heightAsked(newProfile(), MAX)).toBe(true);
+    expect(heightAsked(newProfile(), STAFF)).toBe(true);
+  });
+
+  it('shows Your goal and Your day and food only while they hold an answer', () => {
+    const closed = {
+      healthStepOpen: false,
+      allergies: null,
+      medications: null,
+      previousInjuries: null,
+    };
+    expect(shownGroups(newProfile(closed), TRAINEE)).toEqual(['about']);
+    expect(
+      shownGroups(newProfile({ ...closed, trainingBackground: 'Ran before.' }), TRAINEE),
+    ).toEqual(['about', 'goal']);
+    expect(shownGroups(newProfile({ ...closed, averageDailySteps: 4000 }), TRAINEE)).toEqual([
+      'about',
+      'life',
+    ]);
+    // Held health answers stay readable, as for everyone (N9c5a).
+    expect(shownGroups(finishedProfile({ healthStepOpen: false }), TRAINEE)).toEqual([
+      'about',
+      'goal',
+      'life',
+      'health',
+    ]);
+    // Everyone else keeps every card.
+    expect(shownGroups(newProfile(), MAX)).toEqual(['about', 'goal', 'life', 'health']);
+    expect(shownGroups(newProfile(closed), STAFF)).toEqual(intakeGroups(newProfile(closed)));
   });
 });

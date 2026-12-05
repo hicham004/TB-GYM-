@@ -6,7 +6,9 @@
         <span i18n>Me</span>
       </a>
       <h1 #heading tabindex="-1">
-        @if (settingUp()) {
+        @if (ownAnswers()) {
+          <ng-container i18n>Your answers</ng-container>
+        } @else if (settingUp()) {
           <ng-container i18n>Set up your profile</ng-container>
         } @else {
           <ng-container i18n>My profile</ng-container>
@@ -15,7 +17,9 @@
       <!-- Their coach's words for a coach's client and a trainee Max coaches; otherwise words true for
            a trainee and for anyone while the profile is unread (T3). -->
       <p class="lede">
-        @if (settingUp()) {
+        @if (ownAnswers()) {
+          <ng-container i18n>What you told TB Gym, and what each answer is used for.</ng-container>
+        } @else if (settingUp()) {
           @if (voice() === 'trainee') {
             <ng-container i18n>
               A few short questions about you and your training. Your answers are saved at the end
@@ -52,7 +56,8 @@
     }
     @default {
       @if (profile(); as client) {
-        @if (justFinished()) {
+        <!-- A trainee off Max has no set-up, whatever their status: their answers are their profile (CX13b2). -->
+        @if (justFinished() && !ownAnswers()) {
           <section class="panel done" aria-labelledby="done-heading">
             <h2 id="done-heading">
               <app-icon name="check-circle" class="done-icon" />
@@ -75,7 +80,7 @@
               </button>
             </div>
           </section>
-        } @else if (settingUp()) {
+        } @else if (settingUp() && !ownAnswers()) {
           <app-intake-steps
             [profile]="client"
             [saver]="saver"
@@ -87,6 +92,15 @@
             (dirtyChange)="setStepsDirty($event)"
           />
         } @else {
+          @if (ownAnswers()) {
+            <app-your-answers
+              [profile]="client"
+              [firstRun]="firstRun()"
+              [weekStartsOn]="weekStartsOn()"
+              (profileChange)="acceptAnswers($event)"
+            />
+          }
+          <!-- Kept across the change to Your answers, so a sheet open when Max ends stays open with its words. -->
           <app-intake-profile
             [profile]="client"
             [saver]="saver"

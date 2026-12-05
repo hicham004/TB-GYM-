@@ -3301,6 +3301,15 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   (focus stays on the switch; the step then holds unsaved work); Progress's sheets keep the number. A person's own
   finish with a starting weight, while the account never chose a unit, makes that weight's unit the account's
   (`AccountWeightUnit.adopt`, CLI-017); a staff sheet never does.
+- Trainee fix plan CX13b2, Your answers: for a trainee off Max, Me's row reads "Your answers" / "What you told TB Gym,
+  and your details", and `/profile` is Your answers (tab "Your answers | TB Gym"), never the set-up steps, whatever
+  the status: a row an answer (how long they trained, where, only while the place is asked or kept, their days, what
+  they want, their gym's plates), each with its use and an outlined Change opening a sheet with the question
+  (`features/answers/answer-question.ts`; the days on the week's bar, two or more) or CX01's two plates, Save and Not
+  now. Save sends the answers as they stand under the profile's version (a conflict re-reads and sends once more;
+  a refusal stays in the sheet); the plates save on the account. About you follows with its Edit (no height box
+  while none is kept and the profile is not Completed); Your goal and Your day and food show only holding an answer.
+  A Max trainee and a coach's client keep My profile and its steps.
 
 **My plan and Membership (`/plan`; critique B10a, notes plan N9c2, trainee fix plan CX02b)**
 - A coach's client reads My plan: each plan's brand card (its name, dates, what's included, Sessions so far for a
@@ -3489,7 +3498,18 @@ trainee keeps a coach's client's words where a coach is meant. Staff keep their 
 three years"; "A gym" ("At a gym" after Trains), "At home, with dumbbells", "At home, with nothing"; "Lose fat",
 "Build muscle", "Get stronger", "Feel fitter" ("To lose fat"… after Wants); the days chosen in the house's week
 order ("Thu, Sat", all seven "Every day"), "{n} days a week" for a count alone, "Not sure yet" for the mark, and
-"Not answered yet" for none. Your answers' own words come with CX13b2.
+"Not answered yet" for none.
+
+**Your answers** (trainee fix plan CX13b2, 5 Dec 2026). Me's row "Your answers" / "What you told TB Gym, and your
+details"; the page's lede "What you told TB Gym, and what each answer is used for."; the rows "You've trained" ·
+"Used to pick your program", "Where you train" · "Used to pick your program's moves", "Your days" · "Used for your
+week", "You want" · "Used to explain your program", "Your gym's plates" · Me's line or "Asked at your first weighted
+set"; Change, named "Change your days" and so on. The sheets are titled by their question ("How long have you
+trained?", "Where will you train?", "Which days suit you?", "What do you want most?", "Your gym's plates: kg or lb");
+the days add "Tap two or more. You can move them any week.", "Pick a second day: two days at least." for one and the
+days' names for more, and refuse one with "Choose two days or more."; a save says "Your answer was saved."; a failed
+one "Your answer wasn't saved. Try again." ("Your gym's plates weren't saved. Try again."). A change that moves the
+reveal's pick off the starter followed: "Your program keeps running. {name} is on Programs for after it."
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

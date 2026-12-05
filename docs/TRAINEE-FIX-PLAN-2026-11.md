@@ -8953,6 +8953,17 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   {Coach} checks it with the bar's drawing (the line above).
 - **CX13b1 · Their answers comes first on the staff's intake,** above About {name}, since it is what a self-directed
   trainee told TB Gym. The other way: after the intake's own cards. Recommendation: keep.
+- **CX13b2 · words the plan did not give for Your answers' sheets:** each sheet titled by its question ("Which days
+  suit you?" and so on), "Pick a second day: two days at least." under one day picked and the days' names under more,
+  "Your answer was saved.", "Your answer wasn't saved. Try again.", "Your gym's plates weren't saved. Try again.", the
+  place row's "At a gym" (the staff's form after "Where you train"), and on the plates' sheet Me's own line in place of
+  the player's "Change it any time on Me.". Recommendation: keep.
+- **CX13b2 · the days' sheet only picks days.** Built: Save with no day picked keeps a count or "Not sure yet" and
+  closes; two or more days replace either, and once days are kept the sheet cannot go back to a count or the mark. The
+  other way: a "Not sure yet" choice or a count in the sheet. Recommendation: keep; the first run (CX13c) asks the mark,
+  and a program's week reads days.
+- **CX13b2 · Max ending under a set-up step turns the page to Your answers** with the server's refusal in a toast, as
+  the step it was said on is gone. The other way: keep the steps on screen until the person leaves. Recommendation: keep.
 - **CX13c · the goal's lines.** Built: "For losing fat, food matters as much as training." (the coachless plan's),
   "Then every muscle twice a week, a little heavier each time." and "Then the same moves, a little heavier each week."
   (the coachless page review's fix, with no food in it), and none for Feel fitter. For {Coach} and the owner to
@@ -9349,7 +9360,7 @@ true for all.
 | `features/notifications/notifications.html:75` | "When your coach sets up a program, shares a week or leaves a note on a workout, it shows here." | "News about your plan and your account shows here." | as today |
 | `features/account/client-account.html:103`; `features/notifications/notification-preferences.html:56` | "Emails from your coach and quiet hours"; "Email me about my coaching plan" | For everyone: "Emails about your plan and quiet hours"; "Email me about my plan" | the same |
 | `features/account/client-account.html:191` | "Your coaches" | For everyone: "Where you train" | the same |
-| `features/profile/client-profile.html:21, 25, 32, 35, 63, 67` | "A few short questions so your coach can plan for you. …"; "What your coach knows about you. …"; "Your coach has your answers and can plan around them. …" | "A few short questions about you and your training. Your answers are saved at the end of each step."; "Your details and answers. Change your answers with Edit."; "Your answers are saved. You can change them any time from Me." (CX45b1, for everyone: "saved at the end of each step", "Change your answers with Edit.") | as today |
+| `features/profile/client-profile.html:21, 25, 32, 35, 63, 67` | "A few short questions so your coach can plan for you. …"; "What your coach knows about you. …"; "Your coach has your answers and can plan around them. …" | "A few short questions about you and your training. Your answers are saved at the end of each step."; "Your details and answers. Change your answers with Edit."; "Your answers are saved. You can change them any time from Me." (CX45b1, for everyone: "saved at the end of each step", "Change your answers with Edit."). Off Max since CX13b2, no steps and no "You're all set": "Your answers" (the tab "Your answers \| TB Gym"), "What you told TB Gym, and what each answer is used for.", and Me's row "Your answers" / "What you told TB Gym, and your details" in place of "My profile" | as today |
 | `features/intake/intake.models.ts:260, 262, 264`; `intake-fields.ts:312` | "So your coach knows who they are working with."; "What do you want out of coaching? Your coach builds your plan around it."; "So your plan fits the way you live and eat. …"; "So your coach can reach you." | "So TB Gym knows who you are."; "What do you want out of training?"; "All of this is optional."; "So TB Gym can reach you about your plan." | as today |
 | `features/progress/photo-sheets.ts:230, 395, 494`; `entry-sheets.ts:412`; `progress-entries.html:337` | "Your coach can see these photos. …"; "… your coach cannot see it."; "It leaves your coach's view. …"; "Photo removed. Your coach can no longer see it."; "Your coach cannot see these. …" | "TB Gym's coach can see these photos. …"; "… TB Gym's coach cannot see it."; "It leaves TB Gym's coach's view. …"; "Photo removed. TB Gym's coach can no longer see it."; "TB Gym's coach cannot see these. …" | as today |
 | `features/progress/progress-entries.models.ts:55` | "Added by your coach" | "Added by TB Gym" | as today |

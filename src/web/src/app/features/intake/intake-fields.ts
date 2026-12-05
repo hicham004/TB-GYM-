@@ -82,31 +82,33 @@ import {
           (status)="set({ birthStatus: $event })"
           (touched)="touched.emit('birthDate')"
         />
-        <app-field [label]="heightLabel" [errors]="errors()['heightValue'] ?? null">
-          <div class="value-unit">
-            <input
-              #heightBox
-              appControl
-              name="heightValue"
-              type="number"
-              inputmode="decimal"
-              min="0"
-              step="any"
-              [value]="values().heightValue ?? ''"
-              (input)="set({ heightValue: numberOrNull($any($event.target).valueAsNumber) })"
-              (blur)="touched.emit('heightValue')"
-            />
-            <app-segmented-control
-              [label]="heightUnitLabel"
-              [hideLabel]="true"
-              [options]="heightUnits"
-              [selected]="values().heightUnit"
-              (selectedChange)="
-                emptyOnSwitch({ heightUnit: $any($event), heightValue: null }, heightBox)
-              "
-            />
-          </div>
-        </app-field>
+        @if (askHeight()) {
+          <app-field [label]="heightLabel" [errors]="errors()['heightValue'] ?? null">
+            <div class="value-unit">
+              <input
+                #heightBox
+                appControl
+                name="heightValue"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="any"
+                [value]="values().heightValue ?? ''"
+                (input)="set({ heightValue: numberOrNull($any($event.target).valueAsNumber) })"
+                (blur)="touched.emit('heightValue')"
+              />
+              <app-segmented-control
+                [label]="heightUnitLabel"
+                [hideLabel]="true"
+                [options]="heightUnits"
+                [selected]="values().heightUnit"
+                (selectedChange)="
+                  emptyOnSwitch({ heightUnit: $any($event), heightValue: null }, heightBox)
+                "
+              />
+            </div>
+          </app-field>
+        }
       }
       @case ('goal') {
         <app-field [label]="goalsLabel" [help]="goalsHelp" [errors]="errors()['goals'] ?? null">
@@ -315,6 +317,8 @@ export class IntakeFields {
   readonly today = input.required<IsoDate>();
   readonly firstDay = input<number | null>(null);
   readonly subject = input<IntakeSubject>(SELF_UNKNOWN);
+  /** Whether the About step asks the height: a trainee off Max is asked it only once one is kept (CX13b2). */
+  readonly askHeight = input(true);
   /** A box was left; the page then lets that box's message show. */
   readonly touched = output<string>();
 

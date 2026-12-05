@@ -150,6 +150,8 @@ export class ClientAccount {
   protected readonly preferenceError = signal<string | null>(null);
   /** A trainee nobody coaches (T3's voice) is told kg or lb is asked at the first weighted set (CX01). */
   protected readonly asksAtFirstSet = computed(() => this.self.voice() === 'trainee');
+  /** A trainee off Max: My profile's row is Your answers (CX13b2); Max and a coach's client keep My profile. */
+  protected readonly ownAnswers = computed(() => this.self.voice() === 'trainee');
 
   protected readonly displayName = computed(() => this.auth.user()?.displayName ?? '');
   protected readonly email = computed(() => this.auth.user()?.email ?? '');

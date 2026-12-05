@@ -918,6 +918,8 @@ describe('ClientAccount', () => {
     const onMax = { self: 'max' as const, memberships: [HOUSE], selected: HOUSE.tenantId };
     const profileHint = (host: HTMLElement) =>
       textOf(host.querySelector('a[href="/profile"] small'));
+    const profileRow = (host: HTMLElement) =>
+      textOf(host.querySelector('a[href="/profile"] strong'));
 
     it('reads their coach as a coach’s client does: the coach’s read, and Message', async () => {
       const { host, api } = await render(onMax);
@@ -979,13 +981,15 @@ describe('ClientAccount', () => {
       expect(host.textContent).not.toContain('coached by TB Gym');
     });
 
-    it('names no health details on My profile’s row while the Health step is closed', async () => {
+    it('names the row Your answers for a trainee off Max, and My profile on Max and for a coach’s client (CX13b2)', async () => {
       const free = await render({
         self: 'trainee',
         memberships: [HOUSE],
         selected: HOUSE.tenantId,
       });
-      expect(profileHint(free.host)).toBe('Your goals and contact info');
+      expect(profileRow(free.host)).toBe('Your answers');
+      expect(profileHint(free.host)).toBe('What you told TB Gym, and your details');
+      expect(free.host.querySelector('a[href="/profile"]')).not.toBeNull();
       TestBed.resetTestingModule();
 
       const max = await render({
@@ -997,25 +1001,30 @@ describe('ClientAccount', () => {
         memberships: [HOUSE],
         selected: HOUSE.tenantId,
       });
+      expect(profileRow(max.host)).toBe('My profile');
       expect(profileHint(max.host)).toBe('Your goals, health details and contact info');
       TestBed.resetTestingModule();
 
       const client = await render();
+      expect(profileRow(client.host)).toBe('My profile');
       expect(profileHint(client.host)).toBe('Your goals, health details and contact info');
     });
 
-    it('names health details while the profile is read, or when it cannot be', async () => {
+    it('names My profile with health details while the profile is read, or when it cannot be', async () => {
       const self = new Subject<ClientSelfProfile>();
       const reading = await render({ self, memberships: [HOUSE], selected: HOUSE.tenantId });
+      expect(profileRow(reading.host)).toBe('My profile');
       expect(profileHint(reading.host)).toBe('Your goals, health details and contact info');
 
       self.next(finishedProfile({ selfDirected: true, healthStepOpen: false }));
       self.complete();
       await settle(reading.fixture);
-      expect(profileHint(reading.host)).toBe('Your goals and contact info');
+      expect(profileRow(reading.host)).toBe('Your answers');
+      expect(profileHint(reading.host)).toBe('What you told TB Gym, and your details');
       TestBed.resetTestingModule();
 
       const unreadable = await render({ self: 'unreadable' });
+      expect(profileRow(unreadable.host)).toBe('My profile');
       expect(profileHint(unreadable.host)).toBe('Your goals, health details and contact info');
     });
 
@@ -1051,19 +1060,21 @@ describe('ClientAccount', () => {
       expect(planRow(unreadable.host)).toBe('My plan');
     });
 
-    it('names health details again in another space, once the house’s closed step is left', async () => {
+    it('names My profile with health details again in another space, once the house is left', async () => {
       const { fixture, host, api, selectedTenantId } = await render({
         self: 'trainee',
         memberships: [ATLAS, HOUSE],
         selected: HOUSE.tenantId,
       });
-      expect(profileHint(host)).toBe('Your goals and contact info');
+      expect(profileRow(host)).toBe('Your answers');
 
       api.getSelfProfile.mockReturnValue(of(finishedProfile()));
       selectedTenantId.set(ATLAS.tenantId);
       fixture.detectChanges();
+      expect(profileRow(host)).toBe('My profile');
       expect(profileHint(host)).toBe('Your goals, health details and contact info');
       await settle(fixture);
+      expect(profileRow(host)).toBe('My profile');
       expect(profileHint(host)).toBe('Your goals, health details and contact info');
     });
   });

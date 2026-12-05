@@ -11,6 +11,7 @@ import {
   TemplateRef,
   viewChild,
 } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
@@ -30,6 +31,10 @@ import { UiConfirm } from '../../ui/confirm';
 import { UiDialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
 import { Skeleton } from '../../ui/skeleton';
+import { UiToast } from '../../ui/toast';
+import { AnswersApi } from '../answers/answers-api';
+import type { FirstRun } from '../answers/answers.models';
+import { YourAnswers } from '../answers/your-answers';
 import { IntakeProfile } from '../intake/intake-profile';
 import { IntakeSteps } from '../intake/intake-steps';
 import {
@@ -44,10 +49,24 @@ import {
  * My profile (R5.3b, M8). A new client answers a few short questions as steps, each saved at its end;
  * once those are done the page shows the answers as cards with an Edit on each. The page owns the
  * profile and every write, as its own workspace's, so a late answer never lands in another workspace.
+ *
+ * A trainee of TB Gym's own space whom Max does not coach reads it as Your answers (the trainee fix plan's CX13b2;
+ * the coachless plan's R12): no set-up steps, whatever their status, but their answers to TB Gym's questions, each
+ * with Change, and then About you as the cards draw it, holding them only to what the server holds them to.
  */
 @Component({
   selector: 'app-client-profile-page',
-  imports: [Button, ButtonLink, Icon, IntakeProfile, IntakeSteps, RouterLink, Skeleton, UiConfirm],
+  imports: [
+    Button,
+    ButtonLink,
+    Icon,
+    IntakeProfile,
+    IntakeSteps,
+    RouterLink,
+    Skeleton,
+    UiConfirm,
+    YourAnswers,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './client-profile.html',
   styleUrl: './client-profile.scss',
@@ -59,6 +78,9 @@ export class ClientProfilePage implements HoldsUnsavedWork {
   private readonly tenants = inject(TenantStore);
   private readonly auth = inject(AuthStore);
   private readonly units = inject(AccountWeightUnit);
+  private readonly answersApi = inject(AnswersApi);
+  private readonly pageTitle = inject(Title);
+  private readonly toast = inject(UiToast);
   private readonly dialogs = inject(UiDialog);
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
@@ -74,6 +96,8 @@ export class ClientProfilePage implements HoldsUnsavedWork {
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly profile = signal<ClientSelfProfile | null>(null);
   private readonly workspace = signal<WorkspaceDetails | null>(null);
+  /** The first run's read, for Your answers (where they train asked, the starter followed); null when unread. */
+  protected readonly firstRun = signal<FirstRun | null>(null);
   /** Set when the last step has just finished setting up, to say so before the answers. */
   protected readonly justFinished = signal(false);
   private readonly stepsDirty = signal(false);
@@ -81,6 +105,7 @@ export class ClientProfilePage implements HoldsUnsavedWork {
   /** Today in the coaching space, never the browser's: the adult rule is decided there. */
   protected readonly today = computed(() => this.workspace()?.currentDate ?? deviceToday());
   protected readonly firstDay = computed(() => isoWeekdayOfName(this.workspace()?.weekStartsOn));
+  protected readonly weekStartsOn = computed(() => this.workspace()?.weekStartsOn ?? null);
   protected readonly weightUnit = this.auth.weightUnit;
   protected readonly spaceName = computed(
     () => this.tenants.selectedMembership()?.tenantName ?? '',
@@ -98,6 +123,8 @@ export class ClientProfilePage implements HoldsUnsavedWork {
   protected readonly coachVoice = computed(
     () => this.voice() === 'client' || this.voice() === 'max',
   );
+  /** A trainee off Max: the page is Your answers, with no set-up steps (CX13b2). */
+  protected readonly ownAnswers = computed(() => this.voice() === 'trainee');
   /** The answers are the person's own, in their voice, for the steps and the sheets. */
   protected readonly subject = computed<IntakeSubject>(() => ({
     kind: 'self',
@@ -120,8 +147,9 @@ export class ClientProfilePage implements HoldsUnsavedWork {
         true,
       );
       // The starting weight's unit becomes the account's while none was chosen (CX45b1, as a pick in the
-      // player does): only the person's own finish, only once it succeeded, never over a chosen unit.
-      if (outcome.ok) this.units.adopt(request.initialBodyweightUnit);
+      // player does): only the person's own finish, only once it succeeded, never over a chosen unit. A trainee
+      // off Max has no set-up, so it never reaches them (CX13b2): their unit comes from the first weighted set.
+      if (outcome.ok && !this.ownAnswers()) this.units.adopt(request.initialBodyweightUnit);
       return outcome;
     },
   };
@@ -133,11 +161,16 @@ export class ClientProfilePage implements HoldsUnsavedWork {
       this.loadedTenantId = null;
       this.profile.set(null);
       this.workspace.set(null);
+      this.firstRun.set(null);
       this.state.set('loading');
       this.justFinished.set(false);
       this.stepsDirty.set(false);
     });
     afterNextRender(() => this.heading()?.nativeElement.focus({ preventScroll: true }));
+    // The route's title is My profile's; a trainee off Max's tab says Your answers once the page knows.
+    effect(() => {
+      if (this.ownAnswers()) this.pageTitle.setTitle($localize`Your answers | TB Gym`);
+    });
     effect(() => {
       this.scope.epoch();
       const tenantId = this.tenants.selectedTenantId();
@@ -154,7 +187,8 @@ export class ClientProfilePage implements HoldsUnsavedWork {
 
   /** Asks before the router, a workspace switch or a sign-out drops answers typed on a step (plan §9). */
   async canLeave(): Promise<boolean> {
-    if (!this.stepsDirty()) return true;
+    // Your answers has no steps: a Max that ended under one took them away with what was typed.
+    if (!this.stepsDirty() || this.ownAnswers()) return true;
     const dialog = this.dialogs.open<boolean>(this.leaveDialog(), {
       title: $localize`Leave without saving?`,
       closeLabel: this.closeLabel,
@@ -164,7 +198,7 @@ export class ClientProfilePage implements HoldsUnsavedWork {
   }
 
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.stepsDirty()) {
+    if (this.stepsDirty() && !this.ownAnswers()) {
       event.preventDefault();
       event.returnValue = '';
     }
@@ -181,8 +215,15 @@ export class ClientProfilePage implements HoldsUnsavedWork {
             firstValueFrom(this.api.getWorkspace()).catch(() => null),
           ]),
         );
+        // Your answers reads the first run too (where they train asked, the starter followed); a failed read
+        // leaves the place row to a place kept and reads no reveal.
+        const firstRun =
+          voiceOf(profile) === 'trainee'
+            ? await owner.wait(this.answersApi.firstRun().catch(() => null))
+            : null;
         this.profile.set(profile);
         this.workspace.set(workspace);
+        this.firstRun.set(firstRun);
         this.state.set('ready');
       } catch {
         if (!owner.current) return;
@@ -193,6 +234,11 @@ export class ClientProfilePage implements HoldsUnsavedWork {
 
   protected showAnswers(): void {
     this.justFinished.set(false);
+  }
+
+  /** Your answers' change, or the profile read again after a conflict. */
+  protected acceptAnswers(profile: ClientSelfProfile): void {
+    this.profile.set(profile);
   }
 
   private async write(
@@ -220,8 +266,15 @@ export class ClientProfilePage implements HoldsUnsavedWork {
             // again so the step and its Edit close; a failed read keeps the page as it is.
             const fresh = await firstValueFrom(this.api.getSelfProfile()).catch(() => null);
             if (!owner.current) return { ok: false, message: '' };
+            const steps = this.settingUp() && !this.ownAnswers();
             if (fresh) this.profile.set(fresh);
-            return { ok: false, message: healthClosedRefusal(this.subject()) };
+            const message = healthClosedRefusal(this.subject());
+            // Max ended under a step: the page is Your answers now and the step is gone, so the toast says why.
+            if (steps && this.ownAnswers()) {
+              this.stepsDirty.set(false);
+              this.toast.show(message);
+            }
+            return { ok: false, message };
           }
           return { ok: false, message: apiErrorMessage(error, fallback) };
         }

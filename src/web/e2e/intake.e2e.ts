@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import type { CoachClientDetails, ClientSelfProfile } from '../src/app/core/api/api.models';
 import { personFacing } from './axe-target-size';
 import {
@@ -48,6 +48,8 @@ type Handler = (route: Route) => Promise<void> | void;
 interface Writes {
   saved: Record<string, unknown>[];
   completed: Record<string, unknown>[];
+  /** A trainee's answers sent (PUT /api/client-profile/me/answers, CX13b2). */
+  answers: Record<string, unknown>[];
 }
 
 const HEALTH = ['allergies', 'medications', 'previousInjuries'] as const;
@@ -98,6 +100,43 @@ function applyIntake<T extends ClientSelfProfile>(profile: T, body: Record<strin
   };
 }
 
+/** What the server would hold after a trainee's answers (CLI-032): days chosen set the count and clear the mark. */
+function applyAnswers<T extends ClientSelfProfile>(profile: T, body: Record<string, unknown>): T {
+  const days = (body['days'] as string[] | null) ?? [];
+  return {
+    ...profile,
+    answers: {
+      experience: body['experience'],
+      place: body['place'],
+      days,
+      daysPerWeek: days.length > 0 ? days.length : (body['daysPerWeek'] as number | null),
+      daysPerWeekNotSure: days.length === 0 && body['daysPerWeekNotSure'] === true,
+      goal: body['goal'],
+    } as ClientSelfProfile['answers'],
+    version: profile.version + 1,
+  };
+}
+
+/** The first run's read for a trainee of the house who already ended it, with no starter followed. */
+function firstRunRead(profile: ClientSelfProfile) {
+  return {
+    due: false,
+    mayRun: true,
+    ended: true,
+    following: null,
+    askPlace: false,
+    today: NOW.slice(0, 10),
+    weekStartsOn: 'Monday',
+    startsOn: null,
+    freeStarter: null,
+    matches: [],
+    rule: 'StarterMatch',
+    ruleVersion: '1.0',
+    version: profile.version,
+    answers: profile.answers,
+  };
+}
+
 async function openMyProfile(
   page: Page,
   width: number,
@@ -116,7 +155,7 @@ async function openMyProfile(
   await page.setViewportSize({ width, height: options.height ?? 900 });
   let profile = options.profile ?? newProfile();
   let maxEnds = options.maxEndsOnSave === true;
-  const writes: Writes = { saved: [], completed: [] };
+  const writes: Writes = { saved: [], completed: [], answers: [] };
   await mockSession(page, {
     memberships: [ATLAS_CLIENT],
     user: RANA,
@@ -140,7 +179,7 @@ async function openMyProfile(
         }
         if (maxEnds) {
           maxEnds = false;
-          profile = { ...profile, healthStepOpen: false };
+          profile = { ...profile, coachedByTheHouse: false, healthStepOpen: false };
         }
         if (refusesHealth(profile, body)) return json(route, 409, HEALTH_CLOSED);
         profile = applyIntake(profile, body);
@@ -151,6 +190,14 @@ async function openMyProfile(
         writes.completed.push(body);
         if (refusesHealth(profile, body.intake)) return json(route, 409, HEALTH_CLOSED);
         profile = { ...applyIntake(profile, body.intake), onboardingStatus: 'Completed' };
+        return json(route, 200, profile);
+      },
+      // A trainee off Max's first run and answers (CX13a); the page reads the first run for them alone.
+      'GET /api/client-profile/me/first-run': (route) => json(route, 200, firstRunRead(profile)),
+      'PUT /api/client-profile/me/answers': (route) => {
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        writes.answers.push(body);
+        profile = applyAnswers(profile, body);
         return json(route, 200, profile);
       },
       ...(options.extra ?? {}),
@@ -559,90 +606,192 @@ async function expectProgressFilled(page: Page) {
   expect(Math.abs(last.x + last.width - (list.x + list.width))).toBeLessThan(1);
 }
 
-test('a Free trainee answers four steps, without Health, and every save sends the held health answers back as they are', async ({
-  page,
-}) => {
-  // An answer given while on Max earlier stays as it is: never emptied, never changed.
-  const writes = await openMyProfile(page, 390, {
-    profile: newProfile({ ...OFF_MAX, medications: 'Ventolin' }),
+/** The answers a Free trainee gave at their first run: a count of days kept, no days chosen yet. */
+const KEPT_ANSWERS = {
+  experience: 'UnderAYear',
+  place: null,
+  days: [],
+  daysPerWeek: 3,
+  daysPerWeekNotSure: false,
+  goal: 'LoseFat',
+} as const;
+
+/** Each trainee case runs on a phone, on a small phone at 200% text, and dark (CX13b2). */
+const TRAINEE_VIEWS = [
+  { name: '390px', width: 390, dark: false, large: false },
+  { name: '360px at 200% text', width: 360, dark: false, large: true },
+  { name: '390px, dark', width: 390, dark: true, large: false },
+] as const;
+
+const yourAnswer = (page: Page, key: string) => page.locator(`[data-answer="${key}"]`);
+
+/** Two boxes share no point: a row's words and its Change stay apart at any text size. */
+async function expectApart(a: Locator, b: Locator) {
+  const one = (await a.boundingBox())!;
+  const two = (await b.boundingBox())!;
+  const apart =
+    one.x + one.width <= two.x + 0.5 ||
+    two.x + two.width <= one.x + 0.5 ||
+    one.y + one.height <= two.y + 0.5 ||
+    two.y + two.height <= one.y + 0.5;
+  expect(apart).toBe(true);
+}
+
+for (const view of TRAINEE_VIEWS) {
+  test(`a Free trainee reads Your answers, never the steps, and changes their days on the bar by keyboard at ${view.name}`, async ({
+    page,
+  }) => {
+    const writes = await openMyProfile(page, view.width, {
+      profile: newProfile({ ...OFF_MAX, birthDate: '1996-04-02', answers: { ...KEPT_ANSWERS } }),
+      dark: view.dark,
+    });
+    if (view.large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your answers');
+    await expect(page).toHaveTitle('Your answers | TB Gym');
+    await expect(pageLede(page)).toHaveText(
+      'What you told TB Gym, and what each answer is used for.',
+    );
+    // No set-up for a trainee off Max: no steps, no "Set up your profile", no coach.
+    await expect(page.locator('app-intake-steps')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('Set up your profile');
+    await expect(page.locator('main')).not.toContainText('your coach');
+    // No place asked or kept: four rows, each with what it is used for and a Change.
+    await expect(page.locator('[data-answer]')).toHaveCount(4);
+    await expect(yourAnswer(page, 'experience').locator('.value')).toHaveText('Under a year');
+    await expect(yourAnswer(page, 'days').locator('.value')).toHaveText('3 days a week');
+    await expect(yourAnswer(page, 'days').locator('.use')).toHaveText('Used for your week');
+    await expect(yourAnswer(page, 'goal').locator('.value')).toHaveText('To lose fat');
+    await expect(yourAnswer(page, 'unit').locator('.value')).toHaveText('Not chosen yet');
+    // About you under the answers, with no height while none is kept.
+    await expect(page.locator('.panel-head h2')).toHaveText(['About you']);
+    await expect(page.locator('.groups')).not.toContainText('Height');
+    await expectNoHorizontalOverflow(page);
+    for (const key of ['experience', 'days', 'goal', 'unit']) {
+      await expectApart(
+        yourAnswer(page, key).locator('.text'),
+        yourAnswer(page, key).locator('[data-change]'),
+      );
+    }
+    await axe(page);
+    const shot = `${view.width}${view.large ? '-200' : ''}${view.dark ? '-dark' : ''}`;
+    await page.screenshot({ path: `test-results/cx13b2-your-answers-${shot}.png`, fullPage: true });
+
+    const change = page.getByRole('button', { name: 'Change your days' });
+    await change.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Which days suit you?' });
+    await expect(sheet).toBeVisible();
+    // A count kept: the bar opens with no day picked, and two or more replace the count.
+    const monday = sheet.getByRole('button', { name: 'Monday', exact: true });
+    await expect(monday).toHaveAttribute('aria-pressed', 'false');
+    await monday.focus();
+    await page.keyboard.press('Space');
+    await expect(sheet.locator('.line')).toHaveText('Pick a second day: two days at least.');
+    for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight');
+    await expect(sheet.getByRole('button', { name: 'Thursday', exact: true })).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(sheet.locator('.line')).toHaveText('Monday and Thursday.');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({ path: `test-results/cx13b2-days-sheet-${shot}.png` });
+
+    await sheet.getByRole('button', { name: 'Save', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('app-toast-host, .tb-toast-host')).toContainText(
+      'Your answer was saved.',
+    );
+    // The answers as they stand, the days in place of the count, on the version read.
+    expect(writes.answers).toEqual([
+      {
+        experience: 'UnderAYear',
+        place: null,
+        days: ['Monday', 'Thursday'],
+        daysPerWeek: null,
+        daysPerWeekNotSure: null,
+        goal: 'LoseFat',
+        version: 4,
+      },
+    ]);
+    await expect(yourAnswer(page, 'days').locator('.value')).toHaveText('Mon, Thu');
   });
 
-  await expect(page.locator('.kicker')).toHaveText('Step 1 of 4');
-  await expect(page).toHaveTitle(/^About you \(step 1 of 4\)/);
-  // TB Gym's own words, with no coach (T3).
-  await expect(pageLede(page)).toHaveText(
-    'A few short questions about you and your training. Your answers are saved at the end of each step.',
-  );
-  await expect(stepLede(page)).toHaveText('So TB Gym knows who you are.');
-  await expect(page.getByText('So TB Gym can reach you about your plan.')).toBeVisible();
-  await expect(page.locator('main')).not.toContainText('your coach');
-  await expect(page.locator('.progress .item')).toHaveCount(4);
-  await expectProgressFilled(page);
-  await expectNoHorizontalOverflow(page);
-  await axe(page);
-  await page.screenshot({ path: 'test-results/n9c5b-free-step-about-390.png', fullPage: true });
+  test(`a Free trainee fixes their name on About you, with no height asked, at ${view.name}`, async ({
+    page,
+  }) => {
+    const writes = await openMyProfile(page, view.width, {
+      profile: newProfile({ ...OFF_MAX, birthDate: '1996-04-02', medications: 'Ventolin' }),
+      dark: view.dark,
+    });
+    if (view.large) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 
-  await typeBirthDate(page, '2', '4', '1996');
-  await page.getByLabel('Height', { exact: true }).fill('168');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await stepHeading(page, 'Your goal');
-  await expect(page.locator('.kicker')).toHaveText('Step 2 of 4');
-  await expect(stepLede(page)).toHaveText('What do you want out of training?');
-  await page.getByLabel('Goals').fill('Squat my bodyweight.');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await stepHeading(page, 'Your day and food');
-  await expect(page.locator('.kicker')).toHaveText('Step 3 of 4');
-  await expect(stepLede(page)).toHaveText('All of this is optional.');
-  await page.getByRole('button', { name: 'Continue' }).click();
+    // Nothing answered yet: each row says so, and still has its Change.
+    await expect(yourAnswer(page, 'goal').locator('.value')).toHaveText('Not answered yet');
+    // A health answer given on Max earlier is still read, closed, with no Edit.
+    await expect(page.locator('.panel-head h2')).toHaveText(['About you', 'Your health']);
+    await expect(page.locator('[data-health-closed]')).toHaveText(CLOSED_NOTE);
+    await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(1);
 
-  await stepHeading(page, 'Where you start');
-  await expect(page.locator('.kicker')).toHaveText('Step 4 of 4');
-  await expect(page.locator('.privacy')).toHaveCount(0);
-  await page.getByLabel('Weight', { exact: true }).fill('62.5');
-  await axe(page);
-  await page.getByRole('button', { name: 'Finish setting up' }).click();
-  await expect(page.getByRole('heading', { name: 'You’re all set, Rana' })).toBeVisible();
-  await expect(page.locator('.done-text')).toHaveText(
-    'Your answers are saved. You can change them any time from Me.',
-  );
+    const edit = page.getByRole('button', { name: 'Edit About you' });
+    await edit.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByText('So TB Gym can reach you about your plan.')).toBeVisible();
+    await expect(sheet.getByLabel('Height', { exact: true })).toHaveCount(0);
+    const first = sheet.getByLabel('First name');
+    await first.focus();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('Rania');
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    const shot = `${view.width}${view.large ? '-200' : ''}${view.dark ? '-dark' : ''}`;
+    await page.screenshot({ path: `test-results/cx13b2-about-sheet-${shot}.png` });
+    await page.keyboard.press('Enter');
 
-  const held = { allergies: null, medications: 'Ventolin', previousInjuries: null };
-  expect(writes.saved).toHaveLength(3);
-  for (const body of writes.saved) expect(body).toMatchObject(held);
-  expect(writes.completed).toEqual([
-    expect.objectContaining({ intake: expect.objectContaining(held) }),
-  ]);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes.saved).toEqual([
+      expect.objectContaining({
+        firstName: 'Rania',
+        birthDate: '1996-04-02',
+        heightValue: null,
+        goals: null,
+        medications: 'Ventolin',
+      }),
+    ]);
+    await expect(page.locator('.answer', { hasText: 'Name' })).toContainText('Rania');
+    // Still their answers: saving About you starts no set-up.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your answers');
+    await expect(page.locator('app-intake-steps')).toHaveCount(0);
+  });
+}
 
-  // The answer held is still read, on its own card, with no Edit.
-  await page.getByRole('button', { name: 'See my answers' }).click();
+test('a set-up Free trainee reads Your answers over the cards they gave, the held health answers with no Edit', async ({
+  page,
+}) => {
+  await openMyProfile(page, 1440, { profile: finishedProfile(OFF_MAX) });
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your answers');
+  await expect(page.locator('[data-your-answers]')).toBeVisible();
+  // Each card that holds an answer shows; height stays, as a set-up profile keeps it (CLI-004).
   await expect(page.locator('.panel-head h2')).toHaveText([
     'About you',
     'Your goal',
     'Your day and food',
     'Your health',
   ]);
-  await expect(page.locator('[data-health-closed]')).toHaveText(CLOSED_NOTE);
-  await expect(page.getByRole('button', { name: 'Edit Your health' })).toHaveCount(0);
+  await expect(page.locator('.groups')).toContainText('Height');
+  const health = page.locator('section.panel', { has: page.locator('#intake-health') });
+  await expect(health.locator('[data-health-closed]')).toHaveText(CLOSED_NOTE);
+  await expect(health.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(3);
-  await expect(pageLede(page)).toHaveText(
-    'Your details and answers. Change your answers with Edit.',
-  );
-});
-
-test('a Free trainee’s four steps follow dark mode, reflow at 200% text and read right to left', async ({
-  page,
-}) => {
-  await openMyProfile(page, 390, { profile: halfwayProfile(OFF_MAX), dark: true });
-
-  await expect(page.locator('.kicker')).toHaveText('Step 3 of 4');
-  await expect(page.locator('.progress .item.done')).toHaveCount(2);
-  await expectProgressFilled(page);
-  await axe(page);
-  await page.screenshot({ path: 'test-results/n9c5b-free-step-dark-390.png', fullPage: true });
-
-  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await expectNoHorizontalOverflow(page);
-  await page.screenshot({ path: 'test-results/n9c5b-free-step-200-390.png', fullPage: true });
+  await axe(page);
+  await page.screenshot({
+    path: 'test-results/cx13b2-your-answers-set-up-1440.png',
+    fullPage: true,
+  });
 
   await useRtl(page);
   await expectNoHorizontalOverflow(page);
@@ -744,7 +893,7 @@ test.describe('when Max ends under the Health step', () => {
   // The browser logs the refused request itself; what matters is what the page says and does.
   test.use({ allowedConsoleErrors: { patterns: [/status of 409 .*\/api\/client-profile/] } });
 
-  test('the first run says why on Weight, the step is gone, and leaving asks nothing', async ({
+  test('the page turns to Your answers and says why, the steps are gone, and leaving asks nothing', async ({
     page,
   }) => {
     const writes = await openMyProfile(page, 390, {
@@ -756,15 +905,14 @@ test.describe('when Max ends under the Health step', () => {
     await page.getByLabel('Allergies (optional)').fill('Shellfish');
     await page.getByRole('button', { name: 'Continue' }).click();
 
-    const refusal = page.locator('app-form-summary');
-    await expect(refusal).toHaveText(CLOSED_REFUSAL);
-    await expect(refusal).toBeFocused();
-    await stepHeading(page, 'Where you start');
-    await expect(page.locator('.kicker')).toHaveText('Step 4 of 4');
-    await expect(page.locator('.progress .item')).toHaveCount(4);
+    // Off Max now: no set-up, but their answers, with the reason in a toast (CX13b2).
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your answers');
+    await expect(page.locator('app-toast-host, .tb-toast-host')).toContainText(CLOSED_REFUSAL);
+    await expect(page.locator('app-intake-steps')).toHaveCount(0);
+    await expect(page.locator('[data-your-answers]')).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await axe(page);
-    await page.screenshot({ path: 'test-results/n9c5b-health-closed-step-390.png' });
+    await page.screenshot({ path: 'test-results/cx13b2-health-closed-step-390.png' });
 
     // Nothing typed on the closed step can be saved, so the leave warning stays off.
     await page.getByRole('link', { name: 'Me', exact: true }).first().click();
@@ -812,6 +960,8 @@ test.describe('when Max ends under the Health step', () => {
     await expect(page.locator('[data-health-closed]')).toHaveText(CLOSED_NOTE);
     await expect(page.getByRole('button', { name: 'Edit Your health' })).toHaveCount(0);
     await expect(page.locator('.answer', { hasText: 'Allergies' })).toContainText('Peanuts');
+    // Off Max now, the page above the cards is their answers (CX13b2).
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your answers');
   });
 });
 
@@ -836,7 +986,7 @@ async function openClientIntake(
   await page.setViewportSize({ width: options.width ?? 1440, height: 900 });
   let details = options.details ?? coachView();
   let maxEnds = options.maxEndsOnSave === true;
-  const writes: Writes = { saved: [], completed: [] };
+  const writes: Writes = { saved: [], completed: [], answers: [] };
   await mockSession(page, {
     memberships: [OWNER_MEMBERSHIP],
     user: OWNER,

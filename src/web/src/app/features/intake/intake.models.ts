@@ -233,6 +233,55 @@ export type IntakeSubject =
 /** The person themselves before their profile says who they are: words true for anyone. */
 export const SELF_UNKNOWN: IntakeSubject = { kind: 'self', voice: 'unknown' };
 
+/**
+ * A trainee of TB Gym's own space whom Max does not coach, reading their own answers (the trainee fix plan's CX13b2;
+ * the coachless plan's R12): they have no set-up, their answers are their profile, and nothing is asked that nothing
+ * uses. A Max trainee, a coach's client and the staff are not.
+ */
+export function answersAreOptional(subject: IntakeSubject): boolean {
+  return subject.kind === 'self' && subject.voice === 'trainee';
+}
+
+/**
+ * Whether a sheet holds the date of birth, the height and a goal required: once the profile is set up (CLI-004,
+ * SEC-3), and on the person's own sheets unless they are a trainee off Max, who is held only to what the server holds
+ * them to. Staff filling in what they know of a client still setting up may leave them empty.
+ */
+export function answersRequired(profile: ClientIntakeProfile, subject: IntakeSubject): boolean {
+  return (
+    profile.onboardingStatus === 'Completed' ||
+    (subject.kind === 'self' && !answersAreOptional(subject))
+  );
+}
+
+/** Whether the height is shown and asked: always, but for a trainee off Max only once one is kept or set up. */
+export function heightAsked(profile: ClientIntakeProfile, subject: IntakeSubject): boolean {
+  return (
+    !answersAreOptional(subject) ||
+    profile.heightEnteredValue !== null ||
+    profile.onboardingStatus === 'Completed'
+  );
+}
+
+/**
+ * The cards a finished profile shows its reader. A trainee off Max sees Your goal and Your day and food only while
+ * they hold an answer, so nothing kept is hidden from its owner and nothing unused is asked; Health follows
+ * `intakeGroups` for everyone.
+ */
+export function shownGroups(
+  profile: ClientIntakeProfile,
+  subject: IntakeSubject,
+): readonly IntakeGroup[] {
+  const groups = intakeGroups(profile);
+  if (!answersAreOptional(subject)) return groups;
+  const filled = (value: string | null) => (value ?? '').trim() !== '';
+  return groups.filter((group) => {
+    if (group === 'goal') return filled(profile.goals) || filled(profile.trainingBackground);
+    if (group === 'life') return isStepDone('life', profile);
+    return true;
+  });
+}
+
 export function groupTitle(step: IntakeStepId, subject: IntakeSubject): string {
   if (subject.kind === 'self') {
     switch (step) {
@@ -436,6 +485,11 @@ export interface IntakeCheck {
   savedPhone: string;
   /** The person's own answers (My profile, in any voice) or a client's, read by staff: the age line follows. */
   whose: IntakeSubject['kind'];
+  /**
+   * The date of birth stays even where it is not required (a trainee off Max, CX13b2): the server refuses a
+   * self-directed trainee's intake that empties it (T1a), so the sheet says so first, in the server's words.
+   */
+  birthDateStays?: boolean;
 }
 
 const STEPS = { min: 0, max: 100_000 } as const;
@@ -522,8 +576,15 @@ function birthDateErrors(values: IntakeValues, check: IntakeCheck): IntakeErrors
     case 'invalid':
       return { birthDate: [$localize`That day does not exist. Check the day and the month.`] };
     case 'empty':
-      return check.required
-        ? { birthDate: [$localize`Enter a date of birth: day, month and year.`] }
+      if (check.required) {
+        return { birthDate: [$localize`Enter a date of birth: day, month and year.`] };
+      }
+      return check.birthDateStays
+        ? {
+            birthDate: [
+              $localize`Your date of birth stays on your profile. Change it if it is wrong.`,
+            ],
+          }
         : {};
     case 'valid':
       if (!isIsoDate(values.birthDate)) return {};

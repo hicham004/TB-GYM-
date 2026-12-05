@@ -1822,7 +1822,7 @@ test.describe('a trainee of the house whom Max coaches, on Me (notes plan N9c5b)
     [390, 844],
     [1440, 900],
   ] as const) {
-    test(`a trainee on Free keeps Me’s self-directed card at ${width}px, and My profile names no health details`, async ({
+    test(`a trainee on Free keeps Me’s self-directed card at ${width}px, and reads Your answers where My profile was (CX13b2)`, async ({
       page,
     }) => {
       const coachReads: string[] = [];
@@ -1843,9 +1843,14 @@ test.describe('a trainee of the house whom Max coaches, on Me (notes plan N9c5b)
       await expect(page.getByRole('link', { name: /My plan/ })).toHaveCount(0);
       await expect(page.locator('a.coach')).toHaveCount(0);
       expect(coachReads).toEqual([]);
-      const profile = page.getByRole('link', { name: /My profile/ });
-      await expect(profile.locator('small')).toHaveText('Your goals and contact info');
-      await expect(profile).toHaveAccessibleName(/^My profile\s*,\s*Your goals and contact info$/);
+      // Off Max, their profile is their answers, with no set-up (CX13b2).
+      await expect(page.getByRole('link', { name: /My profile/ })).toHaveCount(0);
+      const profile = page.getByRole('link', { name: /^Your answers/ });
+      await expect(profile).toHaveAttribute('href', '/profile');
+      await expect(profile.locator('small')).toHaveText('What you told TB Gym, and your details');
+      await expect(profile).toHaveAccessibleName(
+        /^Your answers\s*,\s*What you told TB Gym, and your details$/,
+      );
       await expectNoHorizontalOverflow(page);
       await expectNoAxeViolationsWhereReached(page);
       await page.screenshot({

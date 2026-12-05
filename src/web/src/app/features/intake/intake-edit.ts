@@ -23,8 +23,11 @@ import { Icon } from '../../ui/icon';
 import { ModalFooter, modalFormId } from '../../ui/modal-footer';
 import { IntakeFields } from './intake-fields';
 import {
+  answersAreOptional,
+  answersRequired,
   followSaved,
   hasChanges,
+  heightAsked,
   healthClosedRefusal,
   healthOpen,
   healthPrivacy,
@@ -72,6 +75,7 @@ import {
         [today]="today()"
         [firstDay]="firstDay()"
         [subject]="subject()"
+        [askHeight]="askHeight()"
         (touched)="attempt.touch($event)"
       />
 
@@ -183,15 +187,19 @@ export class IntakeEdit {
   );
 
   /**
-   * The date of birth, height and a goal are asked for once a profile is finished; a coach filling in
-   * what they know of a client who is still setting up may leave them empty.
+   * The date of birth, height and a goal are asked for once a profile is finished, and on a person's own sheets
+   * unless they are a trainee off Max (CX13b2), whose date of birth only stays; a coach filling in what they know of
+   * a client who is still setting up may leave them empty.
    */
   private readonly check = computed<IntakeCheck>(() => ({
     today: this.today(),
-    required: this.profile().onboardingStatus === 'Completed' || this.subject().kind === 'self',
+    required: answersRequired(this.profile(), this.subject()),
     savedPhone: this.saved().phoneNumber,
     whose: this.subject().kind,
+    birthDateStays: answersAreOptional(this.subject()),
   }));
+  /** A trainee off Max is asked a height only once one is kept or the profile is set up (CX13b2). */
+  protected readonly askHeight = computed(() => heightAsked(this.profile(), this.subject()));
   private readonly errors = computed(() => stepErrors(this.step(), this.values(), this.check()));
   protected readonly problemCount = computed(() => Object.keys(this.errors()).length);
   protected readonly shown = computed(() =>

@@ -1524,7 +1524,8 @@ function toClientSummary(value: ContractClientSummary): ClientSummary {
   };
 }
 
-function toSelfProfile(value: ContractClientSelfProfile): ClientSelfProfile {
+/** The own profile with its numbers as numbers; shared with the answers' lazy routes (CX13b2). */
+export function toSelfProfile(value: ContractClientSelfProfile): ClientSelfProfile {
   return {
     ...value,
     heightCentimeters: toNullableNumber(value.heightCentimeters),

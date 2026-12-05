@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import type { TrainingLoadUnit } from '../../core/api/generated/types.gen';
 
 interface Plate {
@@ -24,6 +24,7 @@ interface Plate {
           type="button"
           class="plate"
           [attr.data-unit]="plate.unit"
+          [attr.aria-pressed]="selected() === undefined ? null : selected() === plate.unit"
           (click)="answer.emit(plate.unit)"
         >
           <svg class="disc" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
@@ -35,7 +36,7 @@ interface Plate {
         </button>
       }
     </div>
-    <p class="note">{{ note }}</p>
+    <p class="note">{{ note() }}</p>
   `,
   styles: `
     :host {
@@ -127,14 +128,37 @@ interface Plate {
     .plate:active .rim {
       fill: var(--tb-accent-soft);
     }
+
+    // A sheet that marks the unit kept (Your answers, CX13b2): the plate picked has the accent's rim.
+    .plate[aria-pressed='true'] .rim {
+      fill: var(--tb-accent-soft);
+      stroke: var(--tb-accent-ink);
+      stroke-width: 5;
+    }
+
+    .plate[aria-pressed='true'] .stamp {
+      color: var(--tb-accent-ink);
+    }
+
+    @media (forced-colors: active) {
+      .plate[aria-pressed='true'] .rim {
+        stroke: Highlight;
+      }
+    }
   `,
 })
 export class UnitPlates {
-  /** The unit picked; the dialog closes on it. */
+  /**
+   * The unit marked as picked (`aria-pressed`) where a sheet holds the choice until its Save (Your answers, CX13b2);
+   * left unset in the player, whose dialog closes on the tap.
+   */
+  readonly selected = input<TrainingLoadUnit | null | undefined>(undefined);
+  /** The line under the plates. */
+  readonly note = input($localize`Change it any time on Me.`);
+  /** The unit picked; the player's dialog closes on it. */
   readonly answer = output<TrainingLoadUnit>();
 
   protected readonly lead = $localize`Pick what your gym’s plates say.`;
-  protected readonly note = $localize`Change it any time on Me.`;
   protected readonly plates: readonly Plate[] = [
     { unit: 'Kilogram', stamp: $localize`20 kg` },
     { unit: 'Pound', stamp: $localize`45 lb` },
