@@ -9,6 +9,8 @@ import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { deviceToday, isoWeekdayOfName } from '../../ui/calendar';
 import { StatusLabel } from '../../ui/status-label';
+import { anyAnswerKept } from '../answers/answers.models';
+import { TheirAnswers } from '../answers/their-answers';
 import { IntakeProfile } from '../intake/intake-profile';
 import {
   healthClosedRefusal,
@@ -28,10 +30,14 @@ import { ClientWorkspaceContext } from './client-workspace.context';
  * weight. Every write is this page's own workspace's: if the coach switches workspace while one is on
  * its way, the answer is dropped, never shown on another client. A trainee of TB Gym's own space off
  * Max has their Health step closed (N9c5a, the client's `healthStepOpen`): its card is read, not edited.
+ *
+ * A trainee's coded answers (CLI-032) are theirs alone: their coach reads them on one read-only card, "Their
+ * answers" (CX13b), for a trainee off Max and for a Max trainee whose answers are kept. A trainee off Max has no
+ * set-up (the coachless plan's R12), so their header carries no set-up status.
  */
 @Component({
   selector: 'app-client-intake',
-  imports: [IntakeProfile, StatusLabel],
+  imports: [IntakeProfile, StatusLabel, TheirAnswers],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (context.profile(); as client) {
@@ -45,6 +51,11 @@ import { ClientWorkspaceContext } from './client-workspace.context';
                   {{ client.firstName }} is a former client, so these answers can be read but not
                   changed.
                 </ng-container>
+              } @else if (context.onTheirOwn()) {
+                <ng-container i18n>
+                  The details and answers {{ client.firstName }} gave TB Gym. Correct any of them
+                  with Edit.
+                </ng-container>
               } @else {
                 <ng-container i18n>
                   The answers {{ client.firstName }} gave when setting up. Correct any of them with
@@ -53,12 +64,21 @@ import { ClientWorkspaceContext } from './client-workspace.context';
               }
             </p>
           </div>
-          <app-status-label
-            [label]="onboardingStatusLabel(client.onboardingStatus)"
-            [tone]="client.onboardingStatus === 'Completed' ? 'success' : 'neutral'"
-            [marker]="client.onboardingStatus === 'Completed' ? 'check' : 'dot'"
-          />
+          @if (!context.onTheirOwn()) {
+            <app-status-label
+              [label]="onboardingStatusLabel(client.onboardingStatus)"
+              [tone]="client.onboardingStatus === 'Completed' ? 'success' : 'neutral'"
+              [marker]="client.onboardingStatus === 'Completed' ? 'check' : 'dot'"
+            />
+          }
         </header>
+        @if (theirAnswers(); as answers) {
+          <app-their-answers
+            [answers]="answers"
+            [firstName]="client.firstName"
+            [weekStartsOn]="weekStartsOn()"
+          />
+        }
         <app-intake-profile
           [profile]="client"
           [saver]="saver"
@@ -125,6 +145,16 @@ export class ClientIntake {
   protected readonly firstDay = computed(() =>
     isoWeekdayOfName(this.context.workspace()?.weekStartsOn),
   );
+  protected readonly weekStartsOn = computed(() => this.context.workspace()?.weekStartsOn ?? null);
+  /**
+   * The answers the server sends, which it sends only to whoever may coach a trainee of TB Gym's own space: on a
+   * card for a trainee off Max, and for a Max trainee only once one is kept.
+   */
+  protected readonly theirAnswers = computed(() => {
+    const answers = this.context.profile()?.answers ?? null;
+    if (answers === null) return null;
+    return this.context.onTheirOwn() || anyAnswerKept(answers) ? answers : null;
+  });
 
   protected readonly saver: IntakeSaver = {
     save: (request) =>

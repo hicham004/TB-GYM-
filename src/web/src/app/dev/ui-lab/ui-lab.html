@@ -189,6 +189,40 @@
     </div>
   </section>
 
+  <section class="lab-section" aria-labelledby="lab-week-bar-title" data-lab-week-bar>
+    <h2 id="lab-week-bar-title" class="tb-text-section-title" i18n>The week’s barbell</h2>
+    <p class="lab-caption" i18n>
+      A plate means one session: each planned session is a pair of outlined plates, one on each
+      sleeve. The days are chalk letters along the shaft.
+    </p>
+    <div class="lab-week-bars">
+      <div class="lab-week-bar" data-week-bar="bare">
+        <h3 class="lab-group-title" i18n>Two sessions, Thursday and Saturday</h3>
+        <app-week-bar
+          [days]="labWeek"
+          [chosen]="labPlanned"
+          [sessions]="labPlannedSessions"
+          [planned]="2"
+        />
+      </div>
+      <div class="lab-week-bar" data-week-bar="pickable">
+        <h3 class="lab-group-title" id="lab-week-days" i18n>Which days suit you?</h3>
+        <app-week-bar
+          [days]="labWeek"
+          [(chosen)]="labDays"
+          [sessions]="labSessions()"
+          [planned]="labDays().length"
+          [pickable]="true"
+          label="Which days suit you?"
+          i18n-label
+        />
+        <p class="lab-caption" data-week-bar-picked i18n>
+          {labDays().length, plural, =1 {1 day picked} other {{{ labDays().length }} days picked}}
+        </p>
+      </div>
+    </div>
+  </section>
+
   <section class="lab-section" aria-labelledby="lab-overlays-title">
     <h2 id="lab-overlays-title" class="tb-text-section-title" i18n>Sheet, dialog and toast</h2>
     <p class="lab-caption" i18n>

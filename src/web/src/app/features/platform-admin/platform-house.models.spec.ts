@@ -50,7 +50,7 @@ const BEIRUT: HouseWorkspace = {
 
 /**
  * This week's sign-up: Monday 9 to Sunday 15 November, open, 8 places taken and 3 waiting, 12 exercises in
- * the library and 2 documents to accept.
+ * the library, 2 documents to accept and 5 asks for a home program.
  */
 const week = (overrides: Partial<HouseSignUp> = {}): HouseSignUp => ({
   status: 'Open',
@@ -60,6 +60,7 @@ const week = (overrides: Partial<HouseSignUp> = {}): HouseSignUp => ({
   waitingForConfirmation: 3,
   exercisesInUse: 12,
   documentsToAccept: 2,
+  homeProgramAsks: 5,
   ...overrides,
 });
 
@@ -102,13 +103,19 @@ describe('The house as the platform admin reads it (notes plan N9a2)', () => {
             waitingForConfirmation: '0',
             exercisesInUse: '0',
             documentsToAccept: '1',
+            homeProgramAsks: '0',
           },
         }),
       );
 
       expect(read.settings[0].version).toBe(12);
       expect(read.signUp).toEqual(
-        week({ waitingForConfirmation: 0, exercisesInUse: 0, documentsToAccept: 1 }),
+        week({
+          waitingForConfirmation: 0,
+          exercisesInUse: 0,
+          documentsToAccept: 1,
+          homeProgramAsks: 0,
+        }),
       );
     });
 

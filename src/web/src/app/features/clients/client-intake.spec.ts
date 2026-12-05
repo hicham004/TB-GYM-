@@ -302,6 +302,144 @@ describe('ClientIntake (the coach’s view)', () => {
     );
   });
 
+  describe('a trainee’s answers (CX13b)', () => {
+    const ANSWERS = {
+      experience: 'UnderAYear',
+      place: 'Gym',
+      days: ['Thursday', 'Saturday'],
+      daysPerWeek: 2,
+      daysPerWeekNotSure: false,
+      goal: 'LoseFat',
+    } as const;
+    const NONE = {
+      experience: null,
+      place: null,
+      days: [],
+      daysPerWeek: null,
+      daysPerWeekNotSure: false,
+      goal: null,
+    } as const;
+    const trainee = (
+      answers: CoachClientDetails['answers'],
+      houseTier: CoachClientDetails['houseTier'] = 'Free',
+      profile = finishedProfile(),
+    ) => ({ ...coachView(profile), trainee: true, houseTier, answers }) as CoachClientDetails;
+    const card = (host: HTMLElement) => host.querySelector('[data-their-answers]');
+    const rows = (host: HTMLElement) =>
+      Array.from(card(host)?.querySelectorAll('.answer') ?? [], (row) => [
+        textOf(row.querySelector('dt')),
+        textOf(row.querySelector('dd')),
+      ]);
+
+    it('reads a trainee off Max’s answers on one card with no Edit, with no set-up status and TB Gym’s lede', async () => {
+      const { host } = await render(trainee(ANSWERS));
+
+      expect(textOf(card(host)?.querySelector('h2'))).toBe('Their answers');
+      expect(rows(host)).toEqual([
+        ['Trained', 'Under a year'],
+        ['Trains', 'At a gym'],
+        ['Days', 'Thu, Sat'],
+        ['Wants', 'To lose fat'],
+      ]);
+      expect(textOf(card(host)?.querySelector('[data-only-they]'))).toBe(
+        'Only Rana changes these.',
+      );
+      expect(card(host)?.querySelectorAll('button')).toHaveLength(0);
+      expect(textOf(host.querySelector('.lede'))).toBe(
+        'The details and answers Rana gave TB Gym. Correct any of them with Edit.',
+      );
+      expect(host.querySelector('app-status-label')).toBeNull();
+      // The card comes first, then the details' cards with their Edits.
+      expect(host.querySelector('app-their-answers + app-intake-profile')).not.toBeNull();
+      expect(host.querySelectorAll('[data-edit]')).toHaveLength(4);
+    });
+
+    it('orders the days by the house’s week and reads all seven as Every day', async () => {
+      const { host, context, fixture } = await render(
+        trainee({ ...ANSWERS, days: ['Monday', 'Saturday'] }),
+      );
+      expect(rows(host)[2]).toEqual(['Days', 'Mon, Sat']);
+
+      context.workspace.set(workspace({ weekStartsOn: 'Saturday' }));
+      await settle(fixture);
+      expect(rows(host)[2]).toEqual(['Days', 'Sat, Mon']);
+
+      context.profile.set(
+        trainee({
+          ...ANSWERS,
+          days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+          daysPerWeek: 7,
+        }),
+      );
+      await settle(fixture);
+      expect(rows(host)[2]).toEqual(['Days', 'Every day']);
+    });
+
+    it('reads a count kept alone, the Not sure yet mark, and Not answered yet for what is missing', async () => {
+      const { host, context, fixture } = await render(
+        trainee({ ...NONE, experience: 'MoreThanThreeYears', daysPerWeek: 3 }),
+      );
+      // Where they train shows only once kept: the question is not always asked.
+      expect(rows(host)).toEqual([
+        ['Trained', 'More than three years'],
+        ['Days', '3 days a week'],
+        ['Wants', 'Not answered yet'],
+      ]);
+
+      context.profile.set(trainee({ ...NONE, daysPerWeekNotSure: true, goal: 'FeelFitter' }));
+      await settle(fixture);
+      expect(rows(host)).toEqual([
+        ['Trained', 'Not answered yet'],
+        ['Days', 'Not sure yet'],
+        ['Wants', 'To feel fitter'],
+      ]);
+
+      // A trainee off Max who has answered nothing still has the card, every answer not given yet.
+      context.profile.set(trainee(NONE, 'Free', newProfile()));
+      await settle(fixture);
+      expect(rows(host)).toEqual([
+        ['Trained', 'Not answered yet'],
+        ['Days', 'Not answered yet'],
+        ['Wants', 'Not answered yet'],
+      ]);
+      expect(host.querySelector('app-status-label')).toBeNull();
+    });
+
+    it('reads a Max trainee’s kept answers on the card, keeping the set-up status and the old lede', async () => {
+      const { host, context, fixture } = await render(
+        trainee({ ...ANSWERS, place: 'HomeWithDumbbells', goal: 'GetStronger' }, 'Max'),
+      );
+      expect(rows(host)).toEqual([
+        ['Trained', 'Under a year'],
+        ['Trains', 'At home, with dumbbells'],
+        ['Days', 'Thu, Sat'],
+        ['Wants', 'To get stronger'],
+      ]);
+      expect(textOf(host.querySelector('app-status-label'))).toContain('Completed');
+      expect(textOf(host.querySelector('.lede'))).toBe(
+        'The answers Rana gave when setting up. Correct any of them with Edit.',
+      );
+
+      // On Max with nothing kept, there is no card.
+      context.profile.set(trainee(NONE, 'Max'));
+      await settle(fixture);
+      expect(card(host)).toBeNull();
+    });
+
+    it('draws no card when the server sends no answers: a coach’s client, or a reader who does not coach them', async () => {
+      const client = await render(coachView());
+      expect(card(client.host)).toBeNull();
+      expect(textOf(client.host.querySelector('.lede'))).toBe(
+        'The answers Rana gave when setting up. Correct any of them with Edit.',
+      );
+      expect(client.host.querySelector('app-status-label')).not.toBeNull();
+
+      TestBed.resetTestingModule();
+      const notCoaching = await render({ ...trainee(null), mayCoach: false });
+      expect(card(notCoaching.host)).toBeNull();
+    });
+  });
+
   it('corrects a date of birth that is not an adult’s before the server has to', async () => {
     const { fixture, host, api } = await render();
 

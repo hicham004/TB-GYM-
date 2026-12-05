@@ -1084,6 +1084,63 @@ test('the coach of a Free trainee with no health answers held sees no Health car
   await axe(page);
 });
 
+// ---------- the coach's view of a trainee's answers (CX13b) ----------
+
+for (const width of [390, 1440]) {
+  test(`the coach reads a Free trainee’s answers on one card, with no Edit and no set-up status, at ${width}px`, async ({
+    page,
+  }) => {
+    await openClientIntake(page, {
+      width,
+      details: {
+        ...coachView(finishedProfile()),
+        healthStepOpen: false,
+        trainee: true,
+        houseTier: 'Free',
+        answers: {
+          experience: 'UnderAYear',
+          place: 'Gym',
+          days: ['Thursday', 'Saturday'],
+          daysPerWeek: 2,
+          daysPerWeekNotSure: false,
+          goal: 'LoseFat',
+        },
+      },
+    });
+
+    await expect(page.getByText('The details and answers Rana gave TB Gym.')).toBeVisible();
+    await expect(page.locator('app-client-intake app-status-label')).toHaveCount(0);
+    const card = page.locator('[data-their-answers]');
+    await expect(card.getByRole('heading', { level: 2, name: 'Their answers' })).toBeVisible();
+    await expect(card.locator('dt')).toHaveText(['Trained', 'Trains', 'Days', 'Wants']);
+    await expect(card.locator('dd')).toHaveText([
+      'Under a year',
+      'At a gym',
+      'Thu, Sat',
+      'To lose fat',
+    ]);
+    await expect(card.locator('[data-only-they]')).toHaveText('Only Rana changes these.');
+    await expect(card.getByRole('button')).toHaveCount(0);
+    await expect(page.locator('.panel-head h2')).toHaveText([
+      'About Rana',
+      'Rana’s goal',
+      'Rana’s day and food',
+      'Rana’s health',
+    ]);
+    await expectNoHorizontalOverflow(page);
+    await axe(page);
+    await page.screenshot({
+      path: `test-results/cx13b-coach-answers-${width}.png`,
+      fullPage: true,
+    });
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.reload();
+    await expect(card.locator('dd').first()).toHaveText('Under a year');
+    await axe(page);
+  });
+}
+
 test.describe('when a client’s Max ends under the coach’s health sheet', () => {
   test.use({ allowedConsoleErrors: { patterns: [/status of 409 .*\/api\/clients\//] } });
 

@@ -40,6 +40,9 @@ export function newProfile(overrides: Partial<ClientSelfProfile> = {}): ClientSe
     // Max coaches today `coachedByTheHouse: true` as well (N9c5a).
     selfDirected: false,
     coachedByTheHouse: false,
+    // No answers kept and no first run due (CLI-032, CX13a), so no other spec meets the first run.
+    answers: null,
+    firstRunDue: false,
     ...overrides,
   };
 }
@@ -98,13 +101,14 @@ export function finishedProfile(overrides: Partial<ClientSelfProfile> = {}): Cli
 export const COACH_USER_ID = '00000000-0000-4000-8000-0000000000aa';
 
 /**
- * What the coach reads: the same answers plus what only a coach holds. `selfDirected` is the client's own
- * read's alone, so it is left out, as the server leaves it out.
+ * What the coach reads: the same answers plus what only a coach holds. `selfDirected`, `coachedByTheHouse` and
+ * `firstRunDue` are the client's own read's alone, so they are left out, as the server leaves them out.
  */
 export function coachView(profile: ClientIntakeProfile = finishedProfile()): CoachClientDetails {
   const answers: ClientSelfProfile = { ...profile };
   delete answers.selfDirected;
   delete answers.coachedByTheHouse;
+  delete answers.firstRunDue;
   return {
     ...answers,
     userId: 'user-rana',

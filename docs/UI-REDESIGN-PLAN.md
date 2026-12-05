@@ -1826,6 +1826,15 @@ Tokens are theme-ready from R1, so this costs little later.
   ring and the disabled look stay. "How these statuses work" (the new `info` glyph before its words, outside its
   name), "See this month and last" and the feed's "Show all" take it; the app's other text buttons keep the text
   look.
+- Built in the trainee fix plan's CX13b1: `WeekBar` (`ui/week-bar.ts`, `app-week-bar`), the week's barbell, named so
+  because §5 M0 calls the dock "the client's bar". A plate means one session: each planned session is a pair of
+  outlined plates (the accent ink, on the page's ground), one on each sleeve, at most seven; the collars stay open.
+  The drawing is an `aria-hidden` SVG scaled by its viewBox; the days are text under it, each day's first letter in
+  the muted ink, a chosen one circled in ink, a session's letter (A, B…) under its day. Pickable, the letters are
+  buttons named by their day with `aria-pressed`, one tab stop that the arrows move (mirrored right to left), 44 px
+  where seven fit and 40 px on a 320 px phone, in a row centred on the shaft where seven fit and wrapping at 200%
+  text. A new pair pops in (`Motion.pop`). It reads no `window` or `dataset`, so a build-time render draws it. Shown
+  in the lab, bare and pickable; CX14b extends it in place.
 - Built in R6.2a: two more packages, `@angular/platform-server` and `@angular/ssr`, pinned to the
   installed Angular version, for one thing only: the production build renders the homepage as finished
   HTML (`index.html`) and keeps the plain shell as `index.csr.html`; there is no Node server. nginx serves
@@ -2270,6 +2279,13 @@ limited to the coach's assigned clients.
   what {name} logs, books their plans, and coaches them on Max.", "You see …" to the named Owner, "Nobody is named
   yet." beside Choose a coach) and "Remove from TB Gym" (its dialog "Remove {name} from TB Gym?", Remove
   permanently). The intake has no set-up banner off Max.
+- Trainee fix plan CX13b1 (CLI-032): a trainee's coded answers on the intake, first, as one read-only card, **Their
+  answers**: "Trained · Under a year", "Trains · At a gym" (only once kept), "Days · Thu, Sat" ("3 days a week" or
+  "Not sure yet" when only a count or the mark is kept), "Wants · To lose fat", "Not answered yet" for a missing one,
+  then "Only {first name} changes these." It is drawn for a trainee off Max and for a Max trainee whose answers are
+  kept, from what the server sends, so only to whoever may coach them. Off Max the header has no set-up status and the
+  lede reads "The details and answers {name} gave TB Gym. Correct any of them with Edit." A coach's client's intake is
+  as before.
 
 **C4. Program builder (full rebuild): the coach's main tool**
 - Job: "Build a great program fast."
@@ -3464,6 +3480,16 @@ trainee keeps a coach's client's words where a coach is meant. Staff keep their 
 | End coaching, End coaching permanently | Remove from TB Gym, Remove permanently |
 | Not set up yet, Setting up is not finished | not shown off Max |
 | Nobody needs attention right now, Show all clients (an empty list) | No Free trainee needs attention right now, Show every Free trainee (a tier chosen) |
+| The answers {name} gave when setting up. *(the intake's lede)* | The details and answers {name} gave TB Gym. *(off Max, CX13b1)* |
+| *(no coded answers)* | Their answers: Trained, Trains, Days, Wants; "Only {first name} changes these." *(CX13b1)* |
+| *(no such tile)* | Asked for a home program: "Trainees who tapped I want one" *(the House page, CX13b1)* |
+
+**The answers' words** (trainee fix plan CX13b1, 5 Dec 2026). A trainee's coded answers (CLI-032) read, from
+`features/answers/answers.models.ts`: "Never, or not for years", "Under a year", "One to three years", "More than
+three years"; "A gym" ("At a gym" after Trains), "At home, with dumbbells", "At home, with nothing"; "Lose fat",
+"Build muscle", "Get stronger", "Feel fitter" ("To lose fat"… after Wants); the days chosen in the house's week
+order ("Thu, Sat", all seven "Every day"), "{n} days a week" for a count alone, "Not sure yet" for the mark, and
+"Not answered yet" for none. Your answers' own words come with CX13b2.
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or

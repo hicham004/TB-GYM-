@@ -55,6 +55,8 @@ export interface HouseSignUp {
   readonly exercisesInUse: number;
   /** The documents someone signing up is asked to accept: one per kind in force for a trainee. */
   readonly documentsToAccept: number;
+  /** Current trainees who tapped "I want one", a program at home (CLI-032, the trainee fix plan's CX13a). */
+  readonly homeProgramAsks: number;
 }
 
 export function toHouseAdmin(view: HouseAdminView): HouseAdmin {
@@ -96,6 +98,7 @@ function toHouseSignUp(view: HouseSignUpView): HouseSignUp {
     waitingForConfirmation: toNumber(view.waitingForConfirmation),
     exercisesInUse: toNumber(view.exercisesInUse),
     documentsToAccept: toNumber(view.documentsToAccept),
+    homeProgramAsks: toNumber(view.homeProgramAsks),
   };
 }
 

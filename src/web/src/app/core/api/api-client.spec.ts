@@ -112,6 +112,76 @@ describe('ApiClient contract mapping', () => {
     ]);
   });
 
+  it('reads a trainee’s answers with their count as a number, and no answers and no first run when missing (CX13b)', () => {
+    const answer = (extra: Record<string, unknown>) => ({
+      id: 'client-a',
+      firstName: 'Mira',
+      lastName: 'Haddad',
+      email: 'mira@example.test',
+      phoneNumber: null,
+      birthDate: null,
+      heightCentimeters: null,
+      heightEnteredValue: null,
+      heightEnteredUnit: null,
+      workType: null,
+      averageDailySteps: null,
+      trainingBackground: null,
+      foodPreferences: null,
+      foodAversions: null,
+      goals: null,
+      allergies: null,
+      medications: null,
+      previousInjuries: null,
+      onboardingStatus: 'NotStarted',
+      onboardingCompletedAtUtc: null,
+      version: 1,
+      ...extra,
+    });
+    const answers = {
+      experience: 'UnderAYear',
+      place: null,
+      days: ['Thursday', 'Saturday'],
+      daysPerWeek: '2',
+      daysPerWeekNotSure: false,
+      goal: 'LoseFat',
+    };
+    api.getSelfProfile().subscribe((profile) => {
+      expect(profile.answers).toEqual({ ...answers, daysPerWeek: 2 });
+      expect(profile.firstRunDue).toBe(true);
+    });
+    http
+      .expectOne('/api/client-profile/me')
+      .flush(answer({ selfDirected: true, answers, firstRunDue: true }));
+
+    api.getSelfProfile().subscribe((profile) => {
+      expect(profile.answers).toBeNull();
+      expect(profile.firstRunDue).toBe(false);
+    });
+    http.expectOne('/api/client-profile/me').flush(answer({}));
+
+    api.getClient('client-a').subscribe((client) => {
+      expect(client.answers).toEqual({
+        ...answers,
+        daysPerWeek: null,
+        daysPerWeekNotSure: true,
+        days: [],
+      });
+    });
+    http.expectOne('/api/clients/client-a').flush({
+      ...answer({}),
+      userId: 'user-a',
+      coachNotes: null,
+      isCoachBlocked: false,
+      assignedCoachUserId: null,
+      assignedCoachName: '',
+      mayCoach: true,
+      release: null,
+      trainee: true,
+      houseTier: 'Free',
+      answers: { ...answers, days: [], daysPerWeek: null, daysPerWeekNotSure: true },
+    });
+  });
+
   it('normalizes immutable commercial money, payments, and concurrency values', () => {
     api.getClientCommercialOverview('client-a').subscribe((overview) => {
       const enrollment = overview.enrollments[0];

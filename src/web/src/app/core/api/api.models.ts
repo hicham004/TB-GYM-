@@ -31,6 +31,9 @@ import type {
   SetOfferAvailabilityRequest as ContractSetOfferAvailabilityRequest,
   TenantMembershipSummary,
   TenantRole as ContractTenantRole,
+  TraineeExperience as ContractTraineeExperience,
+  TraineeGoal as ContractTraineeGoal,
+  TraineePlace as ContractTraineePlace,
   TraineeTier as ContractTraineeTier,
   UpdateClientIntakeRequest as ContractUpdateClientIntakeRequest,
   UpdateCoachingProductRequest as ContractUpdateCoachingProductRequest,
@@ -43,6 +46,24 @@ export type InvitationStatus = ContractInvitationStatus;
 export type ClientOnboardingStatus = ContractClientOnboardingStatus;
 export type LengthUnit = ContractLengthUnit;
 export type BodyweightUnit = ContractBodyweightUnit;
+export type TraineeExperience = ContractTraineeExperience;
+export type TraineePlace = ContractTraineePlace;
+export type TraineeGoal = ContractTraineeGoal;
+
+/**
+ * A self-directed trainee's answers (CLI-032, the trainee fix plan's CX13a), as their own profile and their named
+ * coach read them: each null until answered. The days a week are one answer kept one of three ways: the weekdays
+ * chosen (`days`, with their count in `daysPerWeek`), a count given alone, or the "Not sure yet" mark.
+ */
+export interface TraineeAnswers {
+  experience: TraineeExperience | null;
+  place: TraineePlace | null;
+  /** The weekdays chosen, as the server lists them (Monday first); empty while none are kept. */
+  days: readonly DayOfWeek[];
+  daysPerWeek: number | null;
+  daysPerWeekNotSure: boolean;
+  goal: TraineeGoal | null;
+}
 export type CoachingFeature = ContractCoachingFeature;
 export type OfferDurationUnit = ContractOfferDurationUnit;
 export type ManualPaymentMethod = ContractManualPaymentMethod;
@@ -209,6 +230,11 @@ export interface CoachClientDetails extends ClientIntakeProfile {
   trainee?: boolean;
   /** Free, ProPlus or Max; null while no tier grants (a blocked trainee) and for anyone who is not a trainee. */
   houseTier?: ContractTraineeTier | null;
+  /**
+   * A self-directed trainee's answers (CLI-032), on the private side: null when `mayCoach` is false and for anyone but
+   * a trainee of TB Gym's own space. Optional, as many test doubles build a client without it.
+   */
+  answers?: TraineeAnswers | null;
 }
 
 /** Who ended a former client's relationship: the owner, or the client themselves (ADR 0027). */
@@ -246,6 +272,10 @@ export interface ClientSelfProfile extends ClientIntakeProfile {
    * coach's client, outside the house and for a blocked trainee.
    */
   houseTier?: ContractTraineeTier | null;
+  /** The person's own answers (CLI-032): null for anyone but a self-directed trainee. */
+  answers?: TraineeAnswers | null;
+  /** Whether the first run is due (CLI-032): only ever true for a trainee whom Max does not coach. */
+  firstRunDue?: boolean;
 }
 
 export interface ProductCatalog {

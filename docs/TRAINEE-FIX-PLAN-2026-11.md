@@ -117,7 +117,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX12 | Rest clock in own workouts | No owner decision: plan-final's CX12, kept on the phone so TRN-033's checks stay. Left out: a rest heard on a locked phone, and a −15 s. | Done · 2026-12-05 · 8e6f31b; two lines added to Waiting for the owner |
 | CX13a1 | The first run · the server: five answers kept on the profile, their change and the home ask, the named coach's read, the House page's count | Split from CX13a by its chat (2026-12-05): item 1, item 2's `answers`, items 3, 8 and 9. The coachless plan's R12 and R25. The answers are the person's alone, so ADR 0004's staff correction does not reach them (the lead's call). Left out: the first run due, its reads and its end (CX13a2). | Done · 2026-12-05 · 2c45d43; one line added to Waiting for the owner |
 | CX13a2 | The first run · the server: the first run due on the account, the reveal's reads, one step to the week | Split from CX13a by its chat (2026-12-05): item 2's `firstRunDue` and items 4 to 7. The coachless plan's default 2. Left out: "started from" in CX23a's TraineeCohorts v2 (one line with CX11a2's). | Done · 2026-12-05 · 4225522; three lines added to Waiting for the owner |
-| CX13b | The first run · on screen: the bar, the questions as parts, Your answers on Me, the staff's card, the House page's count | The coachless plan's R12 (a default): no set-up for a trainee off Max; the answers are the profile. Left out: nothing. | Open |
+| CX13b1 | The first run · on screen: the bar, the answers' words, the staff's card, the House page's count | Split from CX13b by its chat (2026-12-05): items 1 and 2, item 3's `answers.models.ts` (each code's words, the days, a count, the mark and the staff's rows), items 5 and 6. The coachless plan's R12 (a default): no set-up status for a trainee off Max. Left out: the questions as parts, `answers-api.ts`, the requests, each answer's line and Your answers on Me (CX13b2). | Open |
+| CX13b2 | The first run · on screen: the questions as parts, Your answers on Me | Split from CX13b by its chat (2026-12-05): item 3's `answer-question.ts`, `answers-api.ts`, the requests and each answer's line, and item 4. The coachless plan's R12 (a default): no set-up for a trainee off Max; the answers are the profile. Left out: nothing. | Open |
 | CX13c | The first run · on screen: the ways in, the questions on the bar, the reveal with {Coach}'s card, Open my week, the shelf's "Start on {day}" and "I want one"; T4b's card for Max alone | Q2 (a): the card on the reveal once its settings are filled. Q3's names. Defaults 11 and 20. Left out: the goal's dinner plate and the food line (CX17c's plate guide, Pro's under the food ladder), the labelled line (CX14b), Try Day A free (CX20), the Max ways in (CX40). | Open |
 | CX13d | The first run · `/train` in phase B's words, with CX19c's card still first below the first screen | Q2 (a): CX19c's card stays first below the first screen. Left out: WhatsApp on /train (CX30); below the first screen, the program names, the three tiers with what each holds, and their prices (CX24's public read). | Open |
 | CX14a | Today is the week · the server: the starter's week (StarterWeek 2.0), a move's day checks, the day's facts, the bar's standing, the finish's next session | Q4 (a), 2 Dec, through the facts the plate reads. Defaults 9 and 10; R11. Left out: a screen to move a session to an earlier day, or more than six days ahead. | Open |
@@ -5458,6 +5459,20 @@ Also:
 - CX45b1's starting unit kept (a person's own finish of setting up adopts its weight's unit, `AccountWeightUnit.adopt` in `client-profile.ts`) no longer reaches a trainee off Max, who has no set-up: their unit comes from the first weighted set (CX01), Me or Your answers.
 - CX45b1's section 3 line on the name Today greets the person by stays the owner's call, and this row leaves it as built: a name fixed on About you shows on Your answers and the staff's screens, while Today and Me keep the account's name.
 
+**Split.** Its chat split it so (2026-12-05): CX13b1 builds item 1 (the regenerated client, its owned `answers` and
+`firstRunDue`, and the fixtures), item 2 (`ui/week-bar.ts` with `ui/week-bar.spec.ts`, shown bare and pickable in the
+UI lab), item 3's `answers.models.ts` (each code's words, the days in the house's order, a count, the mark, "Not
+answered yet" and the staff's rows), item 5 (`features/answers/their-answers.ts` on the staff's intake, its lede and
+no set-up status for a trainee off Max) and item 6 (the tile), with UI plan §4's kit line, §5 C3 and §6's staff
+words, and their tests (`week-bar.spec.ts`, `ui-lab.spec.ts`, `answers.models.spec.ts`, `client-intake.spec.ts`,
+`platform-house.spec.ts`, `platform-house.models.spec.ts` and `api-client.spec.ts`; `intake.e2e.ts`'s coach case,
+`platform-house.e2e.ts` and `ui-lab.e2e.ts`'s bar). The goal's choice words are `goalChoiceWords`, so CX38a's
+`goalWords` keeps its name. CX13b2 builds item 3's `answer-question.ts`, `answers-api.ts`, the requests and each
+answer's line, item 4 (Me's row and Your answers with its sheets), UI plan §5 M8 and §6's Your answers words, CLI-026's
+and CLI-017's lines, appendix A's rows, the rest of the tests (`answer-question.spec.ts`, `your-answers.spec.ts`,
+`answers-api.spec.ts`, `client-profile.spec.ts`, `intake.models.spec.ts`, `client-account.spec.ts`, `me.e2e.ts` and
+`intake.e2e.ts`'s Free trainee cases) and the live pass's trainee half.
+
 **Rules and docs.**
 
 - UI plan §5 M8: Me's row; `/profile` is Your answers for a trainee off Max; its sheets hold them to the server's rule.
@@ -8930,6 +8945,14 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   keeps running. {name} is on Programs for after it.", the staff's "Their answers" with "Trained", "Trains", "Days"
   and "Wants", "Only {first name} changes these.", "The details and answers {name} gave TB Gym. Correct any of them
   with Edit." and the tile "Asked for a home program" / "Trainees who tapped I want one". Recommendation: keep.
+- **CX13b1 · the bar's letters sit under the shaft.** Built: the drawing (shaft, sleeves, plates, open collars) is
+  a decoration scaled by its viewBox, and the day letters are text in a row under the shaft and as wide as it, so they
+  follow the reader's text size, are 44 px buttons when pickable and wrap at 200% text. Ink shaft and collars, muted
+  sleeves, plates outlined in the accent ink on the page's ground, a chosen day circled in ink. The other way: the
+  letters drawn on the shaft inside the picture, which cannot grow with the text or be buttons. Recommendation: keep;
+  {Coach} checks it with the bar's drawing (the line above).
+- **CX13b1 · Their answers comes first on the staff's intake,** above About {name}, since it is what a self-directed
+  trainee told TB Gym. The other way: after the intake's own cards. Recommendation: keep.
 - **CX13c · the goal's lines.** Built: "For losing fat, food matters as much as training." (the coachless plan's),
   "Then every muscle twice a week, a little heavier each time." and "Then the same moves, a little heavier each week."
   (the coachless page review's fix, with no food in it), and none for Feel fitter. For {Coach} and the owner to

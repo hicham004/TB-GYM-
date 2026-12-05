@@ -537,6 +537,16 @@ export type ChangeProductOfferPriceRequest = {
   idempotencyKey: string;
 };
 
+export type ChangeTraineeAnswersRequest = {
+  experience: null | TraineeExperience;
+  place: null | TraineePlace;
+  days: null | Array<DayOfWeek>;
+  daysPerWeek: null | number | string;
+  daysPerWeekNotSure: null | boolean;
+  goal: null | TraineeGoal;
+  version: number | string;
+};
+
 export type ChangeWorkoutRoutineRequest = {
   version: number | string;
   name?: null | string;
@@ -1111,6 +1121,8 @@ export type ClientSelfProfile = {
   coachedByTheHouse?: boolean;
   healthStepOpen?: boolean;
   houseTier?: null | TraineeTier;
+  answers?: null | TraineeAnswersView;
+  firstRunDue?: boolean;
 };
 
 export type ClientSessionState = 'Completed' | 'InProgress' | 'Missed' | 'Today' | 'Upcoming';
@@ -1500,6 +1512,7 @@ export type CoachClientDetails = {
   healthStepOpen?: boolean;
   trainee?: boolean;
   houseTier?: null | TraineeTier;
+  answers?: null | TraineeAnswersView;
 };
 
 export type CoachClientProgramView = {
@@ -2308,6 +2321,14 @@ export type EmailActionResponse = {
   emailAvailable: boolean;
 };
 
+export type EndFirstRunRequest = {
+  answers: null | FirstRunAnswers;
+  starterListingId: null | string;
+  startsOn: null | string;
+  version: number | string;
+  idempotencyKey: string;
+};
+
 export type EndFoundingRequest = {
   reason: string;
 };
@@ -2528,6 +2549,92 @@ export type FeatureAccessReason =
 export type FinishedProgramsVisibilityView = {
   canSeeFinishedPrograms: boolean;
   version: number | string;
+};
+
+export type FirstRunAnswers = {
+  experience: null | TraineeExperience;
+  place: null | TraineePlace;
+  days: null | Array<DayOfWeek>;
+  goal: null | TraineeGoal;
+};
+
+export type FirstRunDaysFit = 'Fewer' | 'Same' | 'More' | 'NotGiven';
+
+export type FirstRunFollowingView = {
+  followId: string;
+  listingId: string;
+  name: string;
+};
+
+export type FirstRunLevelFit = 'Matched' | 'Below';
+
+export type FirstRunMatchView = {
+  experience: TraineeExperience;
+  place: null | TraineePlace;
+  program: null | FirstRunProgramView;
+};
+
+export type FirstRunPlaceFit = 'Matched' | 'NotOffered' | 'NotAsked';
+
+export type FirstRunPreviewRequest = {
+  experience: null | TraineeExperience;
+  place: null | TraineePlace;
+  days: null | Array<DayOfWeek>;
+  goal: null | TraineeGoal;
+  listingId?: null | string;
+  startsOn?: null | string;
+};
+
+export type FirstRunPreviewView = {
+  pick: null | FirstRunProgramView;
+  levelFit: null | FirstRunLevelFit;
+  placeFit: null | FirstRunPlaceFit;
+  daysFit: null | FirstRunDaysFit;
+  freeStarter: null | FirstRunProgramView;
+  rule: string;
+  ruleVersion: string;
+  week: null | FirstRunWeekView;
+};
+
+export type FirstRunProgramView = {
+  listingId: string;
+  name: string;
+  startsHere: boolean;
+  readsMaxes: boolean;
+  sessionsAWeek: number | string;
+};
+
+export type FirstRunSessionView = {
+  letter: string;
+  sessionId: string;
+  name: string;
+  date: string;
+};
+
+export type FirstRunView = {
+  due: boolean;
+  mayRun: boolean;
+  ended: boolean;
+  following: null | FirstRunFollowingView;
+  askPlace: boolean;
+  today: string;
+  weekStartsOn: DayOfWeek;
+  startsOn: null | string;
+  freeStarter: null | FirstRunProgramView;
+  matches: Array<FirstRunMatchView>;
+  rule: string;
+  ruleVersion: string;
+  version: number | string;
+  answers: TraineeAnswersView;
+};
+
+export type FirstRunWeekView = {
+  listingId: string;
+  startsOn: string;
+  startTodayApplies: boolean;
+  sessions: Array<FirstRunSessionView>;
+  placing: string;
+  placingVersion: string;
 };
 
 export type FollowStarterRequest = {
@@ -2967,6 +3074,7 @@ export type HouseSignUpView = {
   waitingForConfirmation: number | string;
   exercisesInUse: number | string;
   documentsToAccept: number | string;
+  homeProgramAsks: number | string;
 };
 
 export type HouseTier = 'Free' | 'ProPlus' | 'Max';
@@ -5206,12 +5314,24 @@ export type TodayTrainingCoverageView = {
   nextBlockStartDate: null | string;
 };
 
+export type TraineeAnswersView = {
+  experience: null | TraineeExperience;
+  place: null | TraineePlace;
+  days: Array<DayOfWeek>;
+  daysPerWeek: null | number | string;
+  daysPerWeekNotSure: boolean;
+  goal: null | TraineeGoal;
+};
+
 export type TraineeCallerSignUp = 'Waiting' | 'Joined';
 
 export type TraineeCohortCountView = {
   count: number | string;
   soFar: boolean;
 };
+
+export type TraineeExperience =
+  'NeverOrNotForYears' | 'UnderAYear' | 'OneToThreeYears' | 'MoreThanThreeYears';
 
 export type TraineeFirstWeeksView = {
   rule: string;
@@ -5232,6 +5352,10 @@ export type TraineeFirstWeekView = {
   asked?: null | TraineeCohortCountView;
   paid?: null | TraineeCohortCountView;
 };
+
+export type TraineeGoal = 'LoseFat' | 'BuildMuscle' | 'GetStronger' | 'FeelFitter';
+
+export type TraineePlace = 'Gym' | 'HomeWithDumbbells' | 'HomeWithNothing';
 
 export type TraineeRegistrationResponse = {
   email: string;
@@ -8096,6 +8220,161 @@ export type UpdateOwnClientIntakeResponses = {
 
 export type UpdateOwnClientIntakeResponse =
   UpdateOwnClientIntakeResponses[keyof UpdateOwnClientIntakeResponses];
+
+export type ChangeOwnTraineeAnswersData = {
+  body: ChangeTraineeAnswersRequest;
+  path?: never;
+  query?: never;
+  url: '/api/client-profile/me/answers';
+};
+
+export type ChangeOwnTraineeAnswersErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type ChangeOwnTraineeAnswersError =
+  ChangeOwnTraineeAnswersErrors[keyof ChangeOwnTraineeAnswersErrors];
+
+export type ChangeOwnTraineeAnswersResponses = {
+  /**
+   * OK
+   */
+  200: ClientSelfProfile;
+};
+
+export type ChangeOwnTraineeAnswersResponse =
+  ChangeOwnTraineeAnswersResponses[keyof ChangeOwnTraineeAnswersResponses];
+
+export type AskForHomeProgramData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/client-profile/me/home-program';
+};
+
+export type AskForHomeProgramErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type AskForHomeProgramError = AskForHomeProgramErrors[keyof AskForHomeProgramErrors];
+
+export type AskForHomeProgramResponses = {
+  /**
+   * No Content
+   */
+  204: void;
+};
+
+export type AskForHomeProgramResponse =
+  AskForHomeProgramResponses[keyof AskForHomeProgramResponses];
+
+export type GetOwnFirstRunData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/client-profile/me/first-run';
+};
+
+export type GetOwnFirstRunErrors = {
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type GetOwnFirstRunResponses = {
+  /**
+   * OK
+   */
+  200: FirstRunView;
+};
+
+export type GetOwnFirstRunResponse = GetOwnFirstRunResponses[keyof GetOwnFirstRunResponses];
+
+export type EndOwnFirstRunData = {
+  body: EndFirstRunRequest;
+  path?: never;
+  query?: never;
+  url: '/api/client-profile/me/first-run';
+};
+
+export type EndOwnFirstRunErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Forbidden
+   */
+  403: unknown;
+  /**
+   * Not Found
+   */
+  404: unknown;
+  /**
+   * Conflict
+   */
+  409: ProblemDetails;
+};
+
+export type EndOwnFirstRunError = EndOwnFirstRunErrors[keyof EndOwnFirstRunErrors];
+
+export type EndOwnFirstRunResponses = {
+  /**
+   * OK
+   */
+  200: ClientSelfProfile;
+};
+
+export type EndOwnFirstRunResponse = EndOwnFirstRunResponses[keyof EndOwnFirstRunResponses];
+
+export type PreviewOwnFirstRunData = {
+  body: FirstRunPreviewRequest;
+  path?: never;
+  query?: never;
+  url: '/api/client-profile/me/first-run/preview';
+};
+
+export type PreviewOwnFirstRunErrors = {
+  /**
+   * Bad Request
+   */
+  400: HttpValidationProblemDetails;
+  /**
+   * Not Found
+   */
+  404: unknown;
+};
+
+export type PreviewOwnFirstRunError = PreviewOwnFirstRunErrors[keyof PreviewOwnFirstRunErrors];
+
+export type PreviewOwnFirstRunResponses = {
+  /**
+   * OK
+   */
+  200: FirstRunPreviewView;
+};
+
+export type PreviewOwnFirstRunResponse =
+  PreviewOwnFirstRunResponses[keyof PreviewOwnFirstRunResponses];
 
 export type LeaveWorkspaceData = {
   body: LeaveWorkspaceRequest;

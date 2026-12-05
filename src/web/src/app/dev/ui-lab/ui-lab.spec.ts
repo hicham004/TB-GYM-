@@ -77,6 +77,33 @@ describe('UiLab', () => {
     expect(text(fixture)).toContain('Activity tells the story behind the numbers.');
   });
 
+  it('shows the week’s barbell bare and pickable, a day picked bringing its pair (CX13b)', async () => {
+    const { fixture, host } = await render();
+
+    const bare = query<HTMLElement>(host, '[data-week-bar="bare"] app-week-bar');
+    expect(bare.querySelectorAll('.plate')).toHaveLength(4);
+    expect(bare.querySelectorAll('button')).toHaveLength(0);
+    expect(
+      Array.from(
+        bare.querySelectorAll('.day'),
+        (day) => day.querySelector('.session')?.textContent,
+      ),
+    ).toEqual(['', '', '', 'A', '', 'B', '']);
+
+    const pickable = query<HTMLElement>(host, '[data-week-bar="pickable"] app-week-bar');
+    const row = query<HTMLElement>(pickable, '[role="toolbar"]');
+    expect(row.getAttribute('aria-label')).toBe('Which days suit you?');
+    expect(pickable.querySelectorAll('.plate')).toHaveLength(2);
+    expect(text(fixture)).toContain('1 day picked');
+    query<HTMLButtonElement>(pickable, 'button[aria-label="Friday"]').click();
+    await settle(fixture);
+    expect(pickable.querySelectorAll('.plate')).toHaveLength(4);
+    expect(query(pickable, 'button[aria-label="Friday"]').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(text(fixture)).toContain('2 days picked');
+  });
+
   it('shows a reason only for the field that was left', async () => {
     const { fixture, host } = await render();
 

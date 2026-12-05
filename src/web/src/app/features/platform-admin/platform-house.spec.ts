@@ -149,7 +149,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
       expect(api.getHouse).toHaveBeenCalledTimes(1);
     });
 
-    it('shows where sign-up stands this week: its days, the server’s answer, the three counts and the documents', async () => {
+    it('shows where sign-up stands this week: its days, the server’s answer, the four counts and the documents', async () => {
       const { host } = await render();
 
       const signUp = query<HTMLElement>(host, '[data-sign-up]');
@@ -169,6 +169,8 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
         ['Places taken', '8', 'of 23 this week'],
         ['Waiting', '3', 'Email not confirmed yet, or confirmed into a full week'],
         ['Exercises in use', '12', 'In the house’s exercise library'],
+        // The trainees who tapped "I want one", a program at home (CX13b).
+        ['Asked for a home program', '5', 'Trainees who tapped I want one'],
       ]);
       // After the counts, what someone signing up is asked to accept (T4).
       expect(signUp.querySelector('.tiles + [data-documents]')).not.toBeNull();
@@ -192,7 +194,7 @@ describe('House, the platform admin’s page (notes plan N9a2)', () => {
       expect(textOf(signUp.querySelector('[data-sign-up-line]'))).toBe(
         'The exercise library is empty, so sign-up stays closed.',
       );
-      expect(textOf(signUp.querySelector('app-stat-tile:last-child .value'))).toBe('0');
+      expect(textOf(signUp.querySelector('app-stat-tile:nth-child(3) .value'))).toBe('0');
     });
 
     it('names the settings and the empty exercise library when both keep sign-up closed (T4)', async () => {
@@ -1165,6 +1167,7 @@ describe('PlatformHouseApi (notes plan N9a2)', () => {
           waitingForConfirmation: '3',
           exercisesInUse: '4',
           documentsToAccept: '2',
+          homeProgramAsks: '6',
         },
       }),
     );
@@ -1176,6 +1179,7 @@ describe('PlatformHouseApi (notes plan N9a2)', () => {
     expect(house.signUp?.waitingForConfirmation).toBe(3);
     expect(house.signUp?.exercisesInUse).toBe(4);
     expect(house.signUp?.documentsToAccept).toBe(2);
+    expect(house.signUp?.homeProgramAsks).toBe(6);
   });
 
   it('puts one setting at the version read, with null to empty it', async () => {

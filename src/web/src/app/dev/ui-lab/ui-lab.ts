@@ -48,6 +48,7 @@ import { Tag } from '../../ui/tag';
 import { UiTabPane, UiTabs } from '../../ui/tabs';
 import { TimeInput } from '../../ui/time-input';
 import { UiToast } from '../../ui/toast';
+import { WeekBar, weekDays, type Weekday } from '../../ui/week-bar';
 import {
   ARABIC,
   AVATAR_SAMPLES,
@@ -99,6 +100,7 @@ export const LAB_SAVE_DELAY_MS = 1200;
     UiSelect,
     UiTabPane,
     UiTabs,
+    WeekBar,
   ],
   templateUrl: './ui-lab.html',
   styleUrls: ['./ui-lab.scss', './ui-lab-kit.scss'],
@@ -138,6 +140,21 @@ export class UiLab {
     { value: 'quarter', label: '3 months' },
   ];
   protected readonly selectedPeriod = signal('week');
+  /** The week's barbell (CX13b): a house week from Monday, two sessions planned, and a row to pick days on. */
+  protected readonly labWeek = weekDays('Monday');
+  protected readonly labPlanned: readonly Weekday[] = ['Thursday', 'Saturday'];
+  protected readonly labPlannedSessions: Partial<Record<Weekday, string>> = {
+    Thursday: 'A',
+    Saturday: 'B',
+  };
+  protected readonly labDays = signal<readonly Weekday[]>(['Tuesday']);
+  /** Each day picked takes the next session's letter, as the first run's days do. */
+  protected readonly labSessions = computed(
+    () =>
+      Object.fromEntries(
+        this.labDays().map((day, index) => [day, String.fromCharCode(65 + index)]),
+      ) as Partial<Record<Weekday, string>>,
+  );
   protected readonly selectedKitTab = signal<string | undefined>('overview');
   protected readonly viewOptions: readonly SegmentOption[] = [
     { value: 'grid', label: 'Cards', icon: 'grid' },

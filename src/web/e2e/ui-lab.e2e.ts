@@ -151,6 +151,103 @@ test('records the screenshot environment', async ({ browser }) => {
   console.log(`Screenshot environment: ${environment}`);
 });
 
+/** The pickable week’s barbell’s letters: their boxes, rounded to the pixel. */
+async function weekBarLetters(bar: Locator) {
+  return bar.getByRole('button').evaluateAll((letters) =>
+    letters.map((letter) => {
+      const box = letter.getBoundingClientRect();
+      return {
+        left: Math.round(box.left),
+        right: Math.round(box.right),
+        top: Math.round(box.top),
+        width: box.width,
+        height: box.height,
+      };
+    }),
+  );
+}
+
+test('the week’s barbell: seven letters in a line on a phone, wrapping at 200% text, one tab stop, axe in light and dark (CX13b)', async ({
+  page,
+}) => {
+  await openLab(page, { width: 390 });
+  const bar = page.locator('[data-week-bar="pickable"] app-week-bar');
+  await expect(bar.getByRole('toolbar', { name: 'Which days suit you?' })).toBeVisible();
+  await expect(bar.getByRole('button')).toHaveCount(7);
+
+  // A 320 px phone's content box (288 px) holds seven at 40 px; a 390 px phone's (358 px) seven at 44 px.
+  for (const [inside, size] of [
+    [288, 40],
+    [358, 44],
+  ] as const) {
+    await bar.evaluate((element, width) => {
+      (element as HTMLElement).style.inlineSize = `${width}px`;
+    }, inside);
+    const letters = await weekBarLetters(bar);
+    expect(new Set(letters.map((letter) => letter.top)).size, `${inside}px`).toBe(1);
+    for (const letter of letters) {
+      expect(letter.width, `${inside}px`).toBeGreaterThanOrEqual(size - 0.5);
+      expect(letter.height, `${inside}px`).toBeGreaterThanOrEqual(43.5);
+    }
+    for (let index = 1; index < letters.length; index++) {
+      expect(letters[index].left).toBeGreaterThanOrEqual(letters[index - 1].right);
+    }
+  }
+  await bar.evaluate((element) => ((element as HTMLElement).style.inlineSize = ''));
+
+  // One tab stop: the arrows move it, Space picks the day it is on and a pair arrives.
+  const plates = bar.locator('.plate');
+  await expect(plates).toHaveCount(2);
+  await bar.getByRole('button', { name: 'Monday' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(bar.getByRole('button', { name: 'Thursday' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(bar.getByRole('button', { name: 'Thursday' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(plates).toHaveCount(4);
+  await page.keyboard.press('Shift+Tab');
+  await expect(bar.getByRole('button', { name: 'Thursday' })).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(bar.getByRole('button', { name: 'Thursday' })).toBeFocused();
+
+  const section = page.locator('[data-lab-week-bar]');
+  const scan = async () =>
+    (
+      await new AxeBuilder({ page })
+        .include('[data-lab-week-bar]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+        .analyze()
+    ).violations.map((violation) => violation.id);
+  expect(await scan()).toEqual([]);
+  await section.screenshot({ path: 'test-results/cx13b-week-bar-390.png' });
+
+  // 200% text: the letters wrap onto more rows, none over another, nothing past the screen.
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await expect
+    .poll(async () => new Set((await weekBarLetters(bar)).map((letter) => letter.top)).size)
+    .toBeGreaterThan(1);
+  const wrapped = await weekBarLetters(bar);
+  for (const [index, letter] of wrapped.entries()) {
+    for (const other of wrapped.slice(index + 1)) {
+      const apart =
+        other.left >= letter.right ||
+        letter.left >= other.right ||
+        other.top >= letter.top + letter.height - 0.5;
+      expect(apart).toBe(true);
+    }
+  }
+  await expectNoHorizontalOverflow(page);
+  await section.screenshot({ path: 'test-results/cx13b-week-bar-390-200.png' });
+
+  await openLab(page, { width: 390, mode: 'dark' });
+  expect(await scan()).toEqual([]);
+  await section.screenshot({ path: 'test-results/cx13b-week-bar-390-dark.png' });
+});
+
 for (const width of WIDTHS) {
   for (const dir of DIRECTIONS) {
     test(`at ${width}px ${dir}: no sideways scroll, no axe violations, stable rendering`, async ({

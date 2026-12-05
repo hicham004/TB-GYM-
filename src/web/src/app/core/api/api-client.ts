@@ -42,6 +42,7 @@ import {
   RegistrationResponse,
   SessionPack,
   TenantMembership,
+  TraineeAnswers,
   UpdateClientIntakeRequest,
   WorkspaceDetails,
   AssignProductRequest,
@@ -1534,6 +1535,8 @@ function toSelfProfile(value: ContractClientSelfProfile): ClientSelfProfile {
     healthStepOpen: value.healthStepOpen !== false,
     coachedByTheHouse: value.coachedByTheHouse === true,
     houseTier: value.houseTier ?? null,
+    answers: toTraineeAnswers(value.answers),
+    firstRunDue: value.firstRunDue === true,
   };
 }
 
@@ -1550,6 +1553,22 @@ export function toCoachClient(value: ContractCoachClientDetails): CoachClientDet
     healthStepOpen: value.healthStepOpen !== false,
     trainee: value.trainee === true,
     houseTier: value.houseTier ?? null,
+    answers: toTraineeAnswers(value.answers),
+  };
+}
+
+/** A trainee's answers (CLI-032) with their count as a number; null when the server sends none. */
+export function toTraineeAnswers(
+  value: Phase3Contracts.TraineeAnswersView | null | undefined,
+): TraineeAnswers | null {
+  if (!value) return null;
+  return {
+    experience: value.experience ?? null,
+    place: value.place ?? null,
+    days: value.days ?? [],
+    daysPerWeek: toNullableNumber(value.daysPerWeek ?? null),
+    daysPerWeekNotSure: value.daysPerWeekNotSure === true,
+    goal: value.goal ?? null,
   };
 }
 
