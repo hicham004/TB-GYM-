@@ -1,8 +1,9 @@
 import type { Browser, Page } from '@playwright/test';
 import {
-  ACCOUNTS,
   acceptLegalDocuments,
+  ACCOUNTS,
   api,
+  endFirstRun,
   expect,
   memberships,
   requireLive,
@@ -253,6 +254,8 @@ async function signUpTrainee(browser: Browser, page: Page): Promise<string> {
   expect(
     (await api(page, 'PUT', '/api/auth/me/weight-unit', { body: { unit: 'Kilogram' } })).status,
   ).toBeLessThan(300);
+  // A new trainee's first run is due: ended with nothing, so Today stays Today (CX13c).
+  await endFirstRun(page, tenantId);
   return tenantId;
 }
 

@@ -20,14 +20,13 @@ import { CsrfService } from '../../core/security/csrf.service';
 import { TenantAsyncScope } from '../../core/tenancy/tenant-async-scope';
 import { TenantStore } from '../../core/tenancy/tenant.store';
 import { Button, ButtonLink } from '../../ui/button';
-import { UiDisclosure, UiDisclosureContent } from '../../ui/disclosure';
 import { EmptyState } from '../../ui/empty-state';
 import { Icon } from '../../ui/icon';
 import { Skeleton } from '../../ui/skeleton';
 import { NotFound } from '../not-found/not-found';
-import { ExerciseDemo } from './exercise-demo';
 import { poolExerciseIdFrom } from './exercise-pool.models';
 import { HealthCheck } from './health-check';
+import { HouseSessionMoves } from './house-session-moves';
 import { toHouseSession, type HouseSession } from './house-session.models';
 import { OwnWorkoutApi } from './own-workout-api';
 import { ownRefusal, ownTrainingClosedWords, startRefusalWords } from './own-workout.models';
@@ -57,13 +56,11 @@ export function openedFrom(state: unknown): SessionOpenedFrom {
     Button,
     ButtonLink,
     EmptyState,
-    ExerciseDemo,
+    HouseSessionMoves,
     Icon,
     NotFound,
     RouterLink,
     Skeleton,
-    UiDisclosure,
-    UiDisclosureContent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './house-session.html',

@@ -447,7 +447,10 @@ export class ClientTabs {
       : null;
   }
 
-  /** The navigation that drew this dock came from the workout player, which draws no dock. */
+  /**
+   * The navigation that drew this dock came from a page that draws none: the workout player, or the first
+   * run (CX13c), whose end may have followed a starter, so the day is read again either way.
+   */
   private cameBackFromPlayer(): boolean {
     const previous = untracked(this.router.lastSuccessfulNavigation)?.previousNavigation;
     if (!previous) return false;

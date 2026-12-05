@@ -45,6 +45,7 @@ import { VideoPlayer } from './video-player';
         [class.compact]="compact()"
         [class.touch]="touch()"
         [class.tile]="tile()"
+        [class.inline]="inline()"
         [attr.aria-label]="label()"
         [disabled]="opening()"
         (click)="open()"
@@ -159,6 +160,15 @@ import { VideoPlayer } from './video-player';
       padding: 0;
     }
 
+    // The page's own words as the button (the first run's moves): their size and ink, the play mark after them.
+    .demo.inline {
+      color: inherit;
+      font-size: inherit;
+      font-weight: inherit;
+      gap: 0.5rem;
+      text-align: start;
+    }
+
     .demo.tile:focus-visible {
       outline-offset: -3px;
       outline-width: 3px;
@@ -253,6 +263,8 @@ export class ExerciseDemo {
   readonly touch = input(false, { transform: booleanAttribute });
   /** The whole of a tile: the page draws what is inside the button, and the button is named for it. */
   readonly tile = input(false, { transform: booleanAttribute });
+  /** The page's words inside the button, in their own size and ink, named as a tile is (CX13c). */
+  readonly inline = input(false, { transform: booleanAttribute });
   /**
    * The sheet stays through the phone's Back, for a page that closes what is on top of it itself: the workout
    * player, whose picker shows this (CX05b). Elsewhere Back closes it as the page goes.
@@ -267,7 +279,8 @@ export class ExerciseDemo {
 
   /** Its name where its words are not enough; a tile's starts with the words it shows (WCAG 2.5.3). */
   protected readonly label = computed(() => {
-    if (this.tile()) return $localize`Watch demo: ${this.exerciseName()}:exercise:`;
+    if (this.tile() || this.inline())
+      return $localize`Watch demo: ${this.exerciseName()}:exercise:`;
     return this.compact() ? $localize`Watch the ${this.exerciseName()}:exercise: demo` : null;
   });
   protected readonly altText = computed(

@@ -42,6 +42,7 @@ import { Button, ButtonLink } from '../../ui/button';
 import { drawnTogether } from '../../ui/drawn-together';
 import { Icon } from '../../ui/icon';
 import { StatusLabel } from '../../ui/status-label';
+import { FirstRunVisit, HANDED_OVER } from '../first-run/first-run-visit';
 import { InstallCard } from '../install/install-card';
 import { OwnWorkoutApi } from '../training/own-workout-api';
 import { ownRefusal, shownWorkoutName, startRefusalWords } from '../training/own-workout.models';
@@ -147,6 +148,8 @@ export class ClientToday {
   private readonly environment = inject(EnvironmentInjector);
   private readonly injector = inject(Injector);
   private readonly preload = inject(PLAYER_PRELOAD);
+  /** Whether Today still hands a due trainee to the first run in this visit (CX13c). */
+  private readonly firstRunVisit = inject(FirstRunVisit);
   /** The steps of the first draw that have risen in this visit (W9). */
   private readonly risen = new Set<TodayStep>();
   private readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
@@ -186,17 +189,20 @@ export class ClientToday {
   /** The first run was put away: on this device ("Not now", a unit alone) or in this visit. */
   private readonly firstRunClosed = signal(false);
   /**
-   * Three quick questions above the day's card for a trainee of TB Gym's own space, Max included, while
-   * their profile is not started (trainee fix plan T4b); never for a coach's client.
+   * Three quick questions above the day's card for a trainee of TB Gym's own space whom Max coaches, while
+   * their profile is not started (trainee fix plan T4b; Max's alone since CX13c, whose first run is a trainee's
+   * off Max); never for a coach's client.
    */
   protected readonly firstRun = computed(() => {
     const profile = this.ownProfile();
-    return this.houseTrainee() &&
+    return this.voice() === 'max' &&
       profile?.onboardingStatus === 'NotStarted' &&
       !this.firstRunClosed()
       ? profile
       : null;
   });
+  /** Today is handing the trainee to the first run (CX13c item 2): nothing of the day is drawn meanwhile. */
+  private readonly handingOver = signal(false);
   /** The client's own profile could not be read: nobody's coach is named, since it may be a trainee. */
   protected readonly selfUnknown = signal(false);
   /**
@@ -349,7 +355,7 @@ export class ClientToday {
 
   /** The week and the day's card, drawn in one frame once both have answered. */
   protected readonly coreDrawn = drawnTogether(
-    () => this.trainingAnswered(),
+    () => this.trainingAnswered() && !this.handingOver(),
     // The profile too (T4b): it decides whether the first run's card stands above the day's card, which
     // must not arrive after it and push it down; the patience still bounds a slow profile.
     () =>
@@ -424,6 +430,7 @@ export class ClientToday {
       this.houseTrainee.set(false);
       this.ownProfile.set(null);
       this.firstRunClosed.set(false);
+      this.handingOver.set(false);
       this.selfUnknown.set(false);
       this.voice.set('unknown');
       this.coachLoading.set(true);
@@ -832,6 +839,10 @@ export class ClientToday {
           if (owner.current) this.selfUnknown.set(true);
           throw new Error('The client profile could not be read.');
         }
+        if (owner.current && this.handsOver(self)) {
+          await this.handOver();
+          if (this.handingOver()) return;
+        }
         if (owner.current) {
           this.voice.set(voiceOf(self));
           this.houseTrainee.set(self.selfDirected === true);
@@ -861,6 +872,33 @@ export class ClientToday {
         if (owner.current) this.coachLoading.set(false);
       }
     });
+  }
+
+  /**
+   * Whether the profile asks for the first run (CLI-032, CX13a's `firstRunDue`): a trainee of TB Gym's own space whom
+   * Max does not coach, while Today still hands over in this visit.
+   */
+  private handsOver(self: ClientSelfProfile): boolean {
+    return (
+      self.firstRunDue === true &&
+      voiceOf(self) === 'trainee' &&
+      this.firstRunVisit.mayHandOver(this.auth.user()?.id)
+    );
+  }
+
+  /**
+   * Hands the trainee to the first run (CX13c item 2), in place of Today's own entry, before the day is drawn: every
+   * way in reaches it through Today. A navigation that does not end there leaves Today drawn and hands over no more.
+   */
+  private async handOver(): Promise<void> {
+    this.handingOver.set(true);
+    const ended = await this.router
+      .navigate(['/start'], { replaceUrl: true, state: { [HANDED_OVER]: true } })
+      .catch(() => false);
+    if (ended !== true && !this.destroyRef.destroyed) {
+      this.firstRunVisit.stayOnToday(this.auth.user()?.id);
+      this.handingOver.set(false);
+    }
   }
 
   /** A failure leaves `renewal` null, and Today shows the plain closed-access card instead. */
@@ -904,6 +942,7 @@ export class ClientToday {
     this.houseTrainee.set(false);
     this.ownProfile.set(null);
     this.firstRunClosed.set(false);
+    this.handingOver.set(false);
     this.selfUnknown.set(false);
     this.voice.set('unknown');
     this.coachLoading.set(true);

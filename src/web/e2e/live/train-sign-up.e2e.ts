@@ -17,7 +17,9 @@ import {
  * platform-admin-payment.e2e.ts; without it the file is skipped. A fresh demo's house has room, and the
  * admin makes sure of it: the week's places are set one above the ones taken. Sign-up also stays closed
  * while the house's exercise library is empty (T4), and a fresh demo's house holds no exercise, so its
- * owner adds one first. Confirming lands on Today with the first run's three questions (T4b).
+ * owner adds one first. Confirming lands on Today, which hands the new trainee to the first run (CX13c): the house
+ * offers a program to start here, its owner listing one when none is, and the trainee answers the questions, opens
+ * their week and is back on Today, which a fresh browser opens again with no first run.
  */
 requireLive();
 
@@ -47,18 +49,108 @@ const GOBLET_SQUAT = {
   mediaAssetIds: [],
 };
 
-/** The house's library holds an exercise in use: read first, since a name is unique in a space. */
-async function exerciseInTheHouse(owner: Page): Promise<void> {
+/**
+ * The house's library holds an exercise in use: read first, since a name is unique in a space. Answers the house and
+ * an exercise of its library, for a program to start here.
+ */
+async function exerciseInTheHouse(owner: Page): Promise<{ tenantId: string; exerciseId: string }> {
   const spaces = await api<{ tenantId: string; isHouse?: boolean }[]>(owner, 'GET', '/api/tenants');
   expect(spaces.status).toBe(200);
   const house = spaces.body.find((space) => space.isHouse === true);
   expect(house, `${HOUSE_OWNER_EMAIL} is a member of the house`).toBeDefined();
   const tenantId = house!.tenantId;
-  const library = await api<{ items?: unknown[] }>(owner, 'GET', '/api/exercises', { tenantId });
+  const library = await api<{ items?: { id: string }[] }>(owner, 'GET', '/api/exercises', {
+    tenantId,
+  });
   expect(library.status).toBe(200);
-  if ((library.body.items?.length ?? 0) > 0) return;
-  const made = await api(owner, 'POST', '/api/exercises', { body: GOBLET_SQUAT, tenantId });
+  const first = library.body.items?.[0];
+  if (first) return { tenantId, exerciseId: first.id };
+  const made = await api<{ id: string }>(owner, 'POST', '/api/exercises', {
+    body: GOBLET_SQUAT,
+    tenantId,
+  });
   expect([200, 201], `exercise ${JSON.stringify(made.body)}`).toContain(made.status);
+  return { tenantId, exerciseId: made.body.id };
+}
+
+/**
+ * A program the first run can start (CX13a's StarterMatch, CX19a's facts): three weeks of two days, its weights by
+ * feel, listed Start here at a gym for people new to it. A fresh demo's house lists none, so its owner publishes one.
+ */
+async function starterInTheHouse(owner: Page, tenantId: string, exerciseId: string): Promise<void> {
+  const sets = [0, 1, 2].map((position) => ({
+    position,
+    setType: 'Normal',
+    repetitionsMinimum: 8,
+    repetitionsMaximum: 10,
+    loadStrategy: 'None',
+    directLoad: null,
+    loadUnit: null,
+    percentageWorkingMax: null,
+    targetRpe: null,
+    targetRir: null,
+    exertionDisplayPreference: 'Rpe',
+    restSeconds: 90,
+    tempo: null,
+    coachNotes: null,
+    manualLoadOverride: null,
+  }));
+  const move = {
+    exerciseId,
+    position: 0,
+    isMainLift: false,
+    modificationPolicy: 'Locked',
+    coachNotes: null,
+    approvedAlternativeExerciseIds: [],
+    sets,
+  };
+  const content = {
+    name: 'Live Starter',
+    description: 'Two full-body days a week, no maxes needed.',
+    weeks: [1, 2, 3].map((week) => ({
+      label: `Week ${week}`,
+      isPublished: true,
+      sessions: [
+        { name: 'Day A', dayOffset: 0, coachNotes: null, exercises: [move] },
+        { name: 'Day B', dayOffset: 3, coachNotes: null, exercises: [move] },
+      ],
+    })),
+  };
+  const draft = await api<{ id: string; version: unknown }>(
+    owner,
+    'POST',
+    '/api/training/program-drafts',
+    {
+      tenantId,
+      body: { templateId: null, sourceVersionId: null, templateVersionNumber: null, content },
+    },
+  );
+  expect(draft.status, `draft ${JSON.stringify(draft.body)}`).toBe(200);
+  const published = await api<{ templateId: string }>(
+    owner,
+    'POST',
+    `/api/training/program-drafts/${draft.body.id}/publish`,
+    { tenantId, body: { version: draft.body.version, replaceNewer: false } },
+  );
+  expect(published.status, `publish ${JSON.stringify(published.body)}`).toBe(200);
+  const listed = await api(
+    owner,
+    'PUT',
+    `/api/training/templates/${published.body.templateId}/house-listing`,
+    {
+      tenantId,
+      body: {
+        suits: 'New to the gym, two days a week.',
+        promise: 'Three weeks, two days a week.',
+        minutesPerSession: 45,
+        level: 'NewToTheGym',
+        place: 'Gym',
+        startsHere: true,
+        shelfOrder: null,
+      },
+    },
+  );
+  expect(listed.status, `listing ${JSON.stringify(listed.body)}`).toBe(200);
 }
 
 async function setting(admin: Page, name: string, value: string): Promise<void> {
@@ -96,8 +188,7 @@ test('a visitor signs up with six fields, fixes a wrong address, chooses a passw
   });
   const owner = await ownerContext.newPage();
   await signIn(owner, HOUSE_OWNER_EMAIL);
-  await exerciseInTheHouse(owner);
-  await ownerContext.close();
+  const { tenantId, exerciseId } = await exerciseInTheHouse(owner);
 
   const status = await page.request.get('/api/auth/register/trainee');
   expect(status.status()).toBe(200);
@@ -179,17 +270,57 @@ test('a visitor signs up with six fields, fixes a wrong address, chooses a passw
   // Enter in the password field sends the form.
   await password.press('Enter');
 
-  await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+  // Today hands the new trainee to the first run, in place of its own entry (CX13c).
+  await page.waitForURL((url) => url.pathname === '/start', { timeout: 30_000 });
   expect(page.url()).not.toContain('code=');
-  // Today drawn once the trainee's profile answered: the start of a workout of their own (N9b3), and in
-  // TB Gym's own space no chip, the word Me under the initials (CX03b2).
-  await expect(page.locator('section.today-card [data-start-own]')).toBeVisible({
-    timeout: 30_000,
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('How do you want to start?', { timeout: 30_000 });
+  await expect(page.locator('app-client-tabs')).toHaveCount(0);
+  // The house offers a program to start here: its owner lists one when none is, and the page is read again.
+  const run = await api<{ freeStarter: unknown }>(page, 'GET', '/api/client-profile/me/first-run', {
+    tenantId,
   });
+  expect(run.status).toBe(200);
+  if (run.body.freeStarter === null) {
+    await starterInTheHouse(owner, tenantId, exerciseId);
+    await page.reload();
+    await expect(heading).toHaveText('How do you want to start?', { timeout: 30_000 });
+  }
+  await ownerContext.close();
+
+  await page.locator('[data-way="follow"]').click();
+  await expect(heading).toHaveText('How long have you trained?');
+  await page.getByRole('button', { name: 'Never, or not for years', exact: true }).click();
+  // Where they train is asked only while the house offers a program at home.
+  await expect(heading).toHaveText(/Where will you train\?|Which days suit you\?/);
+  if ((await heading.textContent())?.includes('Where')) {
+    await page.getByRole('button', { name: 'A gym', exact: true }).click();
+  }
+  await expect(heading).toHaveText('Which days suit you?');
+  await page.locator('button.letter[data-day="Monday"]').click();
+  await page.locator('button.letter[data-day="Thursday"]').click();
+  await page.locator('[data-next]').click();
+  await expect(heading).toHaveText('What do you want most?');
+  await page.getByRole('button', { name: 'Get stronger', exact: true }).click();
+  await expect(heading).toHaveText('Your week.');
+  await expect(page.locator('[data-week-card]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-day-open]')).toBeVisible();
+  await page.getByRole('button', { name: 'Open my week' }).click();
+
+  // Back on Today: in TB Gym's own space no chip, the word Me under the initials (CX03b2), and no first run.
+  await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+  await expect(page.locator('#today-training-heading')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('a.today-me .today-me-word')).toHaveText('Me');
   await expect(page.locator('.today-coach')).toHaveCount(0);
-  // A new trainee is asked the first run's three quick questions on Today (T4b).
-  await expect(page.getByText('What are you training for?', { exact: true })).toBeVisible();
+  await expect(page.locator('app-today-first-run')).toHaveCount(0);
+  const ended = await api<{ due: boolean; following: unknown }>(
+    page,
+    'GET',
+    '/api/client-profile/me/first-run',
+    { tenantId },
+  );
+  expect(ended.body.due).toBe(false);
+  expect(ended.body.following).not.toBeNull();
 
   // Kept on this phone (CX08b): the sign-in cookie lasts about 30 days, and the phone holds the nameless mark.
   const signInCookie = (await page.context().cookies()).find((cookie) =>
@@ -206,8 +337,8 @@ test('a visitor signs up with six fields, fixes a wrong address, chooses a passw
   await page.context().clearCookies();
   await page.context().addCookies(kept);
   await page.goto('/');
-  await expect(page.locator('section.today-card [data-start-own]')).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(page.locator('#today-training-heading')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('a.today-me .today-me-word')).toHaveText('Me');
+  // The first run has ended: this browser opens Today and stays there.
+  await expect(page).toHaveURL(/\/$/);
 });

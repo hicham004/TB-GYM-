@@ -35,6 +35,7 @@ import { day, fakeClientAccess, TODAY, upcoming, workout } from '../../../testin
 import { HousePlansApi } from '../account/house-plans-api';
 import { toHousePlans } from '../account/house-plans.models';
 import type { HousePlansView } from '../../core/api/generated';
+import { FirstRunVisit, HANDED_OVER } from '../first-run/first-run-visit';
 import { ClientToday } from './client-today';
 import { PLAYER_PRELOAD, REVEAL_CLASS } from './open-moment';
 import { firstRunClosedHere } from './today-first-run';
@@ -1622,7 +1623,7 @@ describe('ClientToday', () => {
     });
   });
 
-  describe('the first run (trainee fix plan T4b)', () => {
+  describe('the first run’s card for a trainee Max coaches (trainee fix plan T4b)', () => {
     afterEach(() => {
       localStorage.clear();
       sessionStorage.clear();
@@ -1631,6 +1632,8 @@ describe('ClientToday', () => {
     const firstRun = (host: HTMLElement) => host.querySelector<HTMLElement>('app-today-first-run');
     const notStarted = (overrides: Partial<ClientSelfProfile> = {}) =>
       vi.fn(() => of(newTraineeProfile(overrides)));
+    /** Max coaches them: T4b's card is theirs alone since CX13c (a trainee off Max has the first run at /start). */
+    const MAX = { coachedByTheHouse: true, healthStepOpen: true } as const;
     const following = (first: Node, second: Node) =>
       (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     /** Picks the answer `label` to the question `legend`, as a person clicks it. */
@@ -1644,9 +1647,9 @@ describe('ClientToday', () => {
       option?.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
     };
 
-    it('asks a trainee who has answered nothing three quick questions, under the week and above their workout', async () => {
+    it('asks a trainee Max coaches who has answered nothing three quick questions, under the week and above the day', async () => {
       const { host } = await render({
-        ...trainee({ getSelfProfile: notStarted() }),
+        ...maxTrainee({ getSelfProfile: notStarted(MAX) }),
         day: day(),
         upcoming: nothingAssigned(),
       });
@@ -1663,12 +1666,8 @@ describe('ClientToday', () => {
       expect(host.querySelector('.today-card')?.contains(heading)).toBe(true);
     });
 
-    it('asks a trainee Max coaches too, above a session scheduled today', async () => {
-      const { host } = await render(
-        maxTrainee({
-          getSelfProfile: notStarted({ coachedByTheHouse: true, healthStepOpen: true }),
-        }),
-      );
+    it('asks above a session scheduled today', async () => {
+      const { host } = await render(maxTrainee({ getSelfProfile: notStarted(MAX) }));
 
       const card = firstRun(host)!;
       expect(card).not.toBeNull();
@@ -1685,7 +1684,7 @@ describe('ClientToday', () => {
       expect(host.querySelector('#today-training-heading')).toBeNull();
       expect(firstRun(host)).toBeNull();
 
-      profile.next(newTraineeProfile({ coachedByTheHouse: true, healthStepOpen: true }));
+      profile.next(newTraineeProfile(MAX));
       profile.complete();
       await settle(fixture);
       const card = firstRun(host)!;
@@ -1695,17 +1694,20 @@ describe('ClientToday', () => {
       expect(following(card, heading)).toBe(true);
     });
 
-    it('never asks a coach’s client, a trainee who started or finished setting up, or anyone whose profile can’t be read', async () => {
+    it('never asks a coach’s client, a trainee off Max, a trainee who started or finished setting up, or anyone whose profile can’t be read', async () => {
       const cases: [string, Parameters<typeof render>[0]][] = [
         [
           'a coach’s client not started',
           { api: { getSelfProfile: vi.fn(() => of(newProfile())) } },
         ],
+        ['a trainee off Max not started', trainee({ getSelfProfile: notStarted() })],
         [
-          'a trainee in progress',
-          trainee({ getSelfProfile: vi.fn(() => of(halfwayProfile({ selfDirected: true }))) }),
+          'a Max trainee in progress',
+          maxTrainee({
+            getSelfProfile: vi.fn(() => of(halfwayProfile({ selfDirected: true, ...MAX }))),
+          }),
         ],
-        ['a trainee finished', trainee()],
+        ['a Max trainee finished', maxTrainee()],
         [
           'an unread profile',
           trainee({
@@ -1723,7 +1725,7 @@ describe('ClientToday', () => {
 
     it('goes on Not now and stays away on this device for that account, not for another', async () => {
       const options = {
-        ...trainee({ getSelfProfile: notStarted() }),
+        ...maxTrainee({ getSelfProfile: notStarted(MAX) }),
         day: day(),
         upcoming: nothingAssigned(),
       };
@@ -1758,6 +1760,7 @@ describe('ClientToday', () => {
       const updateSelfIntake = vi.fn((request: UpdateClientIntakeRequest) =>
         of(
           newTraineeProfile({
+            ...MAX,
             goals: request.goals,
             trainingBackground: request.trainingBackground,
             onboardingStatus: 'InProgress',
@@ -1766,7 +1769,7 @@ describe('ClientToday', () => {
         ),
       );
       const { fixture, host } = await render({
-        ...trainee({ getSelfProfile: notStarted(), updateSelfIntake }),
+        ...maxTrainee({ getSelfProfile: notStarted(MAX), updateSelfIntake }),
         day: day(),
         upcoming: nothingAssigned(),
       });
@@ -1793,6 +1796,75 @@ describe('ClientToday', () => {
       expect(document.activeElement).toBe(heading);
       // Nothing is kept on the device: the profile's InProgress keeps it away everywhere.
       expect(firstRunClosedHere(TestBed.inject(KeptOnThisPhone), 'maya')).toBe(false);
+    });
+  });
+
+  describe('the hand-off to the first run (trainee fix plan CX13c)', () => {
+    const due = (overrides: Partial<ClientSelfProfile> = {}) =>
+      vi.fn(() => of(finishedProfile({ selfDirected: true, firstRunDue: true, ...overrides })));
+    let navigate: ReturnType<typeof vi.spyOn> | null = null;
+    /** The router's answer to the hand-off: `true` once the first run has opened. */
+    const handOff = (answer: boolean) => {
+      navigate = vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(answer);
+      return navigate;
+    };
+    afterEach(() => {
+      navigate?.mockRestore();
+      navigate = null;
+    });
+
+    it('hands a trainee off Max whose first run is due to /start, in place of Today, before the day is drawn', async () => {
+      const spy = handOff(true);
+      const { host } = await render({ ...trainee({ getSelfProfile: due() }), day: day() });
+
+      expect(spy).toHaveBeenCalledExactlyOnceWith(['/start'], {
+        replaceUrl: true,
+        state: { [HANDED_OVER]: true },
+      });
+      expect(host.querySelector('#today-training-heading')).toBeNull();
+      expect(host.querySelector('app-today-first-run')).toBeNull();
+    });
+
+    it('draws Today when the hand-off does not go through, and hands over no more in this visit', async () => {
+      const spy = handOff(false);
+      const { host } = await render({ ...trainee({ getSelfProfile: due() }), day: day() });
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('#today-training-heading')).not.toBeNull();
+      expect(TestBed.inject(FirstRunVisit).mayHandOver('maya')).toBe(false);
+    });
+
+    it('stays on Today once the first run sent the person back in this visit', async () => {
+      const spy = handOff(true);
+      const visit = new FirstRunVisit();
+      visit.stayOnToday('maya');
+      const { host } = await render({
+        ...trainee({ getSelfProfile: due() }),
+        day: day(),
+        providers: [{ provide: FirstRunVisit, useValue: visit }],
+      });
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(host.querySelector('#today-training-heading')).not.toBeNull();
+    });
+
+    it('never hands over a trainee Max coaches, a coach’s client, or a trainee whose first run is not due', async () => {
+      const cases: [string, Parameters<typeof render>[0]][] = [
+        ['a Max trainee', maxTrainee({ getSelfProfile: due({ coachedByTheHouse: true }) })],
+        [
+          'a coach’s client',
+          { api: { getSelfProfile: vi.fn(() => of(finishedProfile({ firstRunDue: true }))) } },
+        ],
+        ['a trainee not due', trainee()],
+      ];
+      for (const [who, options] of cases) {
+        const spy = handOff(true);
+        const { host } = await render({ ...options, day: day() });
+        expect(spy, who).not.toHaveBeenCalledWith(['/start'], expect.anything());
+        expect(host.querySelector('#today-training-heading'), who).not.toBeNull();
+        spy.mockRestore();
+        TestBed.resetTestingModule();
+      }
     });
   });
 

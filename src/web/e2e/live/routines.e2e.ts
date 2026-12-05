@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { api, expect, requireLive, signIn, test, uniqueEmail } from './support';
+import { api, endFirstRun, expect, requireLive, signIn, test, uniqueEmail } from './support';
 
 /**
  * A trainee's routines on screen (the trainee fix plan's T10b, on T10a's routes, decision D9), against the real API
@@ -208,6 +208,8 @@ test('a trainee saves a finished workout as Push day, starts it from Today, and 
   expect(
     (await api(page, 'PUT', '/api/auth/me/weight-unit', { body: { unit: 'Kilogram' } })).status,
   ).toBeLessThan(300);
+  // A new trainee's first run is due: ended with nothing, so Today stays Today (CX13c).
+  await endFirstRun(page, tenantId);
   const pool = await api<{ items: { id: string; name: string }[] }>(
     page,
     'GET',

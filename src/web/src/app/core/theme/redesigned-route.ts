@@ -45,17 +45,18 @@ export function wantsFullScreen(root: ActivatedRouteSnapshot): boolean {
 }
 
 /**
- * The addresses of the routes that carry `FULL_SCREEN`, from the app's root. They sit in lazy route
- * files the router does not hold when the app starts, so they are listed here, and a test keeps the
- * list equal to the routes that carry the mark.
+ * The addresses of the routes that carry `FULL_SCREEN`, from the app's root: the workout player and
+ * the first run (`start`, trainee fix plan CX13c), whose screens keep their step in the query. They
+ * sit in lazy route files the router does not hold when the app starts, so they are listed here, and
+ * a test keeps the list equal to the routes that carry the mark.
  */
-export const FULL_SCREEN_PATHS: readonly string[] = ['training/today'];
+export const FULL_SCREEN_PATHS: readonly string[] = ['training/today', 'start'];
 
 /**
  * Whether the address the app starts at fills the whole screen, asked before the router has
- * recognised anything: a reload of the workout player must not draw the client's bar, nor its frame,
- * for the moment before its first navigation ends (plan R7.1a). Whatever its query; from the first
- * navigation's end on, the route decides (`wantsFullScreen`).
+ * recognised anything: a reload of the workout player or the first run must not draw the client's
+ * bar, nor its frame, for the moment before its first navigation ends (plan R7.1a). Whatever its
+ * query; from the first navigation's end on, the route decides (`wantsFullScreen`).
  */
 export function startsFullScreen(address: string): boolean {
   const path = address.split(/[?#]/, 1)[0].replace(/^\/+|\/+$/g, '');

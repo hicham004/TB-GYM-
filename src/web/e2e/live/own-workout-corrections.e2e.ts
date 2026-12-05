@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { api, expect, requireLive, signIn, test, uniqueEmail } from './support';
+import { api, endFirstRun, expect, requireLive, signIn, test, uniqueEmail } from './support';
 
 /**
  * A trainee corrects their own workouts (the trainee fix plan's T9c, on T9a's and T9b's routes, decision D5),
@@ -204,6 +204,8 @@ test('a trainee discards a workout started by mistake, then corrects 800 kg to 8
   expect(
     (await api(page, 'PUT', '/api/auth/me/weight-unit', { body: { unit: 'Kilogram' } })).status,
   ).toBeLessThan(300);
+  // A new trainee's first run is due: ended with nothing, so Today stays Today (CX13c).
+  await endFirstRun(page, tenantId);
   const pool = await api<{ items: { id: string; name: string }[] }>(
     page,
     'GET',

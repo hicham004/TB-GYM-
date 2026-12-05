@@ -1490,9 +1490,10 @@ test.describe('a start the server refuses', () => {
   });
 });
 
-// Trainee fix plan T4b, build 2: a trainee whose profile is not started is asked three quick questions above
-// their workout; Save sends the unit to the account and the two answers through the intake, and the card goes.
-test('a trainee who has answered nothing is asked three quick questions at 390px and 320px, and Save puts them away', async ({
+// Trainee fix plan T4b, build 2: a trainee Max coaches whose profile is not started is asked three quick questions
+// above their workout (Max's alone since CX13c: a trainee off Max has the first run at /start); Save sends the unit to
+// the account and the two answers through the intake, and the card goes.
+test('a trainee Max coaches who has answered nothing is asked three quick questions at 390px and 320px, and Save puts them away', async ({
   page,
 }) => {
   const sent: Record<string, unknown>[] = [];
@@ -1505,9 +1506,11 @@ test('a trainee who has answered nothing is asked three quick questions at 390px
       units.push((request.postDataJSON() as { unit: string }).unit);
     }
   });
+  const max = { coachedByTheHouse: true, healthStepOpen: true };
   await openTraineeToday(page, 390, 844, {
+    max: 'coached',
     extra: {
-      'GET /api/client-profile/me': (route: Route) => json(route, 200, newTraineeProfile()),
+      'GET /api/client-profile/me': (route: Route) => json(route, 200, newTraineeProfile(max)),
       // The server keeps the answers and moves the profile on from NotStarted, so the card never returns.
       'PUT /api/client-profile/me/intake': (route: Route) => {
         const request = route.request().postDataJSON() as Record<string, unknown>;
@@ -1516,6 +1519,7 @@ test('a trainee who has answered nothing is asked three quick questions at 390px
           route,
           200,
           newTraineeProfile({
+            ...max,
             goals: request['goals'] as string,
             trainingBackground: request['trainingBackground'] as string,
             onboardingStatus: 'InProgress',

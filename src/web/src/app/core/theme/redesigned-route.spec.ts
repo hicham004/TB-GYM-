@@ -7,6 +7,7 @@ import {
 } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { routes as appRoutes } from '../../app.routes';
+import { firstRunRoutes } from '../../features/first-run/first-run.routes';
 import { trainingRoutes } from '../../features/training/training.routes';
 import {
   FULL_SCREEN,
@@ -65,6 +66,13 @@ describe('startsFullScreen', () => {
     expect(startsFullScreen('/training/today#set-2')).toBe(true);
   });
 
+  // Trainee fix plan CX13c: the first run is full screen too, at any of its steps.
+  it('knows the first run from its address, whatever its step', () => {
+    expect(startsFullScreen('/start')).toBe(true);
+    expect(startsFullScreen('/start?step=days')).toBe(true);
+    expect(startsFullScreen('start/')).toBe(true);
+  });
+
   it('knows no other page as the player', () => {
     expect(startsFullScreen('')).toBe(false);
     expect(startsFullScreen('/')).toBe(false);
@@ -72,6 +80,8 @@ describe('startsFullScreen', () => {
     expect(startsFullScreen('/training/workouts/workout-1')).toBe(false);
     expect(startsFullScreen('/today')).toBe(false);
     expect(startsFullScreen('/training/today-plan')).toBe(false);
+    expect(startsFullScreen('/starter')).toBe(false);
+    expect(startsFullScreen('/start/more')).toBe(false);
   });
 
   /**
@@ -88,10 +98,11 @@ describe('startsFullScreen', () => {
       }
     };
     walk(
-      appRoutes.filter((route) => route.path !== 'training'),
+      appRoutes.filter((route) => route.path !== 'training' && route.path !== 'start'),
       '',
     );
     walk(trainingRoutes, 'training');
+    walk(firstRunRoutes, 'start');
     expect(marked.sort()).toEqual([...FULL_SCREEN_PATHS].sort());
   });
 });

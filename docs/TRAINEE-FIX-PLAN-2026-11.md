@@ -119,7 +119,8 @@ and say where they went; T16c and T22 still wait for the owner.
 | CX13a2 | The first run · the server: the first run due on the account, the reveal's reads, one step to the week | Split from CX13a by its chat (2026-12-05): item 2's `firstRunDue` and items 4 to 7. The coachless plan's default 2. Left out: "started from" in CX23a's TraineeCohorts v2 (one line with CX11a2's). | Done · 2026-12-05 · 4225522; three lines added to Waiting for the owner |
 | CX13b1 | The first run · on screen: the bar, the answers' words, the staff's card, the House page's count | Split from CX13b by its chat (2026-12-05): items 1 and 2, item 3's `answers.models.ts` (each code's words, the days, a count, the mark and the staff's rows), items 5 and 6. The coachless plan's R12 (a default): no set-up status for a trainee off Max. Left out: the questions as parts, `answers-api.ts`, the requests, each answer's line and Your answers on Me (CX13b2). | Done · 2026-12-05 · 87cc831; two lines added to Waiting for the owner |
 | CX13b2 | The first run · on screen: the questions as parts, Your answers on Me | Split from CX13b by its chat (2026-12-05): item 3's `answer-question.ts`, `answers-api.ts`, the requests and each answer's line, and item 4. The coachless plan's R12 (a default): no set-up for a trainee off Max; the answers are the profile. Left out: nothing. | Done · 2026-12-05 · 6895fe3; 3 lines added to Waiting for the owner |
-| CX13c | The first run · on screen: the ways in, the questions on the bar, the reveal with {Coach}'s card, Open my week, the shelf's "Start on {day}" and "I want one"; T4b's card for Max alone | Q2 (a): the card on the reveal once its settings are filled. Q3's names. Defaults 11 and 20. Left out: the goal's dinner plate and the food line (CX17c's plate guide, Pro's under the food ladder), the labelled line (CX14b), Try Day A free (CX20), the Max ways in (CX40). | Open |
+| CX13c1 | The first run · on screen: `/start` and Today's hand-off, the two ways, the questions on the bar, the free starter's reveal with {Coach}'s card, Open my week; T4b's card for Max alone | Split from CX13c by its chat (2026-12-05): items 1 to 5 (the reveal for the free starter, without "Start today instead" and "I want one"), 7, 8 and 10. Q2 (a): the card on the reveal once its settings are filled. Q3's names. Defaults 11 and 20. Left out: item 5's two edges, items 6, 9, 11 and 12 (CX13c2); the goal's dinner plate and the food line (CX17c's plate guide, Pro's under the food ladder), the labelled line (CX14b), Try Day A free (CX20), the Max ways in (CX40). | Open |
+| CX13c2 | The first run · on screen: "Start today instead" and "I want one" on the reveal, the paid pick, Your answers' "Answer the questions", the shelf's "Start on {day}" and "I want one", the over-45 line's coded experience | Split from CX13c by its chat (2026-12-05): item 5's two edges and items 6, 9, 11 and 12. Q2 (a), Q3's names, defaults 11 and 20 as CX13c1. Left out: as CX13c1's. | Open |
 | CX13d | The first run · `/train` in phase B's words, with CX19c's card still first below the first screen | Q2 (a): CX19c's card stays first below the first screen. Left out: WhatsApp on /train (CX30); below the first screen, the program names, the three tiers with what each holds, and their prices (CX24's public read). | Open |
 | CX14a | Today is the week · the server: the starter's week (StarterWeek 2.0), a move's day checks, the day's facts, the bar's standing, the finish's next session | Q4 (a), 2 Dec, through the facts the plate reads. Defaults 9 and 10; R11. Left out: a screen to move a session to an earlier day, or more than six days ahead. | Open |
 | CX14b | Today is the week · on Today: the M0 edit, the bar, the starter's card, still here, Pause this week, the Pro card beside the starter, the way back's "Open my week" | Q4 (a): START on a starter's day, a tap opening the day, never starting it; a program's session still here keeps the rest day's plate. The coachless plan's labelled lines, with Q2 (a)'s first name once CX19c's card settings hold it. Rule 5: the Pro card's "Choose a program" outlined beside START. Left out: a coach's client's missed session on Today; L21 (CX20). | Open |
@@ -5677,6 +5678,23 @@ Built on CX13a and CX13b, after CX11b1, CX15, CX16b2 and CX19c. Coaches' spaces 
 
 **Split, if the session runs short.** First, items 1 to 5 (the reveal for the free starter, without "Start today instead" and "I want one"), 7, 8 and 10, with their tests and live check. Then item 5's two edges and items 6, 9, 11 and 12.
 
+**Split.** Its chat split it so (2026-12-05): CX13c1 builds items 1 to 5 without "Start today instead" and "I want one"
+(`features/first-run/`: the route file with its guard, the page, `first-run-day.ts`, `first-run-visit.ts` and the pure
+`first-run.models.ts`; CX11b1's moves list moved into `features/training/house-session-moves.ts`, which the page
+before a session and the reveal's days share; Today's hand-off in `client-today.ts`), item 7, item 8 and item 10, with
+UI plan §5's first-run screen and M1, §6's words, CLI-017, CLI-019, CLI-024 and CLI-032's lines, section 3's
+superseded calls, the live helper (`e2e/live/support.ts`'s `endFirstRun`, called by `routines`,
+`own-workout-corrections` and `records-by-strength`) and `train-sign-up.e2e.ts` through the first run, and their tests
+(`first-run.spec.ts`, `first-run.models.spec.ts`, `first-run.routes.spec.ts`, `client-today.spec.ts`,
+`app.routes.spec.ts`, `redesigned-route.spec.ts`; `e2e/first-run.e2e.ts` and `client-today.e2e.ts`'s T4b case on
+Max). Until CX13c2, a pick that needs Pro shows the free starter's reveal at once, read again by its listing, with
+"Why this one: it's free, while {pick} comes with Pro, …" (section 3). CX13c2 builds item 5's "Start today instead" and
+"Written for a gym. No home program yet. I want one", item 6 (the paid pick's card and price, "Start with {starter},
+free", Pro's "See it on Programs"), item 9 (Your answers' "Answer the questions"), item 11 (the shelf) and item 12 (the
+over-45 line), with UI plan §5 M0's shelf lines, CLI-031's line and the rest of the tests (`your-answers.spec.ts`,
+`house-programs.spec.ts`, `house-programs.models.spec.ts`, the over-45 table, `house-programs.e2e.ts`, `e2e/support.ts`'s
+first-run read for the shelf) and its live check.
+
 **Rules and docs.**
 
 - UI plan §5:
@@ -7520,7 +7538,7 @@ each is the owner's to overturn.
 | L18 | Booking in one step closes the trainee's open ask of that tier. | Leave it open. | T14a |
 | L19 | No Max offer or booking while the house has no Coach. | Allow it. | T20a |
 | L20 | One mailbox takes one place a week, worked out for Gmail, Proton and Fastmail only, whose own help pages say a tag reaches the same mailbox. | No rule at all, which OWASP's advice leans to; or every domain, which is unsafe. | T2a |
-| L21 | The first run asks three things. "Days a week" waits. | Ask it now: no field holds it and nothing uses it. | T4 |
+| L21 | The first run asks three things. "Days a week" waits. Superseded by CX13a and CX13c1: the first run asks the days themselves, on the bar, and a trainee off Max meets it at `/start`. | Ask it now: no field holds it and nothing uses it. | T4 |
 | L22 | The starter program leads a new trainee's Today. | "Start a workout" leads. | CX13c, CX14b |
 | L23 | The house's numbers page is for its staff, not the platform admin. | The admin's House page. | T23 |
 | L24 | No kit-wide danger button; the closing dialog styles its own. | A new kit variant, which reaches coaches' dialogs. | T2b |
@@ -8000,7 +8018,8 @@ Rows add their lines here: the row, the question, what was built, the other way,
   settings and its exercise library holds an exercise in use." The House page's count of documents is what someone
   new is asked; a person who already holds a TB Gym account and accepted the platform's documents is asked fewer. The
   other way: other words, or a count per person. Recommendation: keep.
-- **T4b · who is asked the first run.** The row says "a trainee's Today". Built: every trainee of TB Gym's own space
+- **T4b · who is asked the first run.** Superseded by CX13c1: T4b's card is a Max trainee's alone, and a trainee off
+  Max has the first run at `/start`. The row says "a trainee's Today". Built: every trainee of TB Gym's own space
   (Free, Pro+ and Max) while the profile is not started, never a coach's client. The other way: Free and Pro+ only,
   since a Max trainee's coach asks in My profile. Recommendation: keep; the two answers help TB Gym's coach too, and
   My profile then carries on from them.
@@ -8983,6 +9002,25 @@ Phase B's specs add these (registered on 4 December 2026; a row's chat adds its 
   - "Your week couldn't be saved. Try again." and "This couldn't load. Try again.";
   - "Go to Today" and "Answer the questions".
   Recommendation: keep.
+- **CX13c1 · the "Why this one" sentences.** Built, one reason for each experience answer: "you're starting fresh",
+  "you've trained for under a year", "you've trained for a year or more", "you've trained for more than three years";
+  with levelFit Below, an experienced answer adds ", and it's the nearest TB Gym has to your level for now" (a newcomer's
+  reason stays as it is, true either way). The days clause: Same, ", and it's {n} days a week, as you chose"; Fewer,
+  ", and it's {n} days a week, more than you chose"; More, ", and it leaves your other days for workouts of your own";
+  NotGiven, none. The free starter beside a pick that needs Pro: "it's free, while {pick} comes with Pro", with its own
+  days weighed. For {Coach} and the owner to reword. Recommendation: keep.
+- **CX13c1 · a pick that needs Pro, until CX13c2.** Built: the reveal reads the preview again for the free starter it
+  offers beside the pick and shows that starter's week at once, with the line above; there is no paid card, price or
+  "Start with {starter}, free" yet. The other way: hold such a person on "TB Gym has no program to start here right
+  now." until CX13c2. Recommendation: keep; CX13c2 puts the paid card first.
+- **CX13c1 · a list of days follows the reader's language**, as Your answers' sheet does (CX13b2): "Monday, Wednesday,
+  and Friday" in US English, "Monday, Wednesday and Friday" in British English. The plan's example has no comma before
+  "and". The other way: British English's lists everywhere, as Food's lines are. Recommendation: one rule for the
+  whole app, decided once with the words pass.
+- **CX13c1 · words the plan did not give:** "TB Gym has no program to start here right now." (a reveal with no starter
+  to show), "This couldn't be saved. Try again." ("Just log my workouts" not sent), "This day couldn't load." (a day's
+  moves not read), Day A's line under the bar as "Day A: Goblet squat and Push-up.", and the screen reader's
+  "Loading your first week…" and "Loading the day's moves…". Recommendation: keep.
 - **CX13d · /train's lead line.** Built nameless and count-free: "Sign up, answer a few questions, and TB Gym's coach
   puts a week of training on the days you choose. Free, and it stays free." The shared link likewise reads "A few
   questions…". The other way: the coachless plan's "answer four questions, and {Coach}, TB Gym's coach, puts…", which

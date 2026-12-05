@@ -5,6 +5,7 @@ import { routes } from './app.routes';
 import { serverRoutes } from './app.routes.server';
 import {
   authGuard,
+  clientGuard,
   houseMatchGuard,
   memberGuard,
   ownerGuard,
@@ -14,6 +15,7 @@ import {
 import { confirmBeforeLeaving, confirmSheetLeave } from './core/forms/leave-guard';
 import { REDESIGNED, WEBSITE_PAGE } from './core/theme/redesigned-route';
 import { Home } from './features/home/home';
+import { firstRunRoutes } from './features/first-run/first-run.routes';
 import { FirstWeeks } from './features/month/first-weeks';
 import { NotFound } from './features/not-found/not-found';
 import { platformAdminGuard } from './features/platform-admin/platform-admin.guard';
@@ -47,6 +49,17 @@ describe('the app routes', () => {
   it('opens Messages and Notifications only to someone with a role in the workspace', () => {
     expect(route('messages').canActivate).toContain(memberGuard);
     expect(route('notifications').canActivate).toContain(memberGuard);
+  });
+
+  // Trainee fix plan CX13c: the first run, a client's alone, lazy, its own guard and marks in its route file.
+  it('opens the first run at /start to a signed-in client, from its own lazy routes, before the not-found page', async () => {
+    const start = route('start');
+    expect(routes.filter((item) => item.path === 'start')).toHaveLength(1);
+    expect(start.canActivate).toEqual([authGuard, clientGuard]);
+    expect(start.loadComponent).toBeUndefined();
+    expect(await (start.loadChildren as () => Promise<Routes>)()).toBe(firstRunRoutes);
+    expect(serverRoutes.map((item) => item.path)).not.toContain('start');
+    expect(routes.indexOf(start)).toBeLessThan(routes.findIndex((item) => item.path === '**'));
   });
 
   // Trainee fix plan CX23b: the house's first weeks, the house's Owner's alone (L34), drawn as This month is.

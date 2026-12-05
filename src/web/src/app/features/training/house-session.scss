@@ -1,5 +1,6 @@
 // A session of TB Gym's program before it starts (trainee fix plan CX11b1): the way back, the program and week over
-// the session's name, its moves as cards with their sets, last time, demo and how it is done, then the one action.
+// the session's name, its moves (`HouseSessionMoves`, cards with their sets, last time, demo and how it is done),
+// then the one action.
 // Brand v2 tokens only, so it follows light or dark mode; logical properties only, so it reads right to left.
 :host {
   color: var(--tb-ink);
@@ -16,14 +17,8 @@
   max-inline-size: 44rem;
 }
 h1,
-h2,
-p,
-ol {
+p {
   margin: 0;
-}
-ol {
-  list-style: none;
-  padding: 0;
 }
 p {
   overflow-wrap: anywhere;
@@ -83,57 +78,9 @@ h1:focus {
 .lede {
   font-weight: 600;
 }
-.session-note,
-.move-note,
-.how-text {
+.session-note {
   line-height: 1.55;
   white-space: pre-line;
-}
-.muted,
-.previous span {
-  color: var(--tb-muted);
-}
-
-// ---------- the moves ----------
-
-.moves {
-  display: grid;
-  gap: var(--space-12);
-}
-.move {
-  display: grid;
-  gap: var(--space-8);
-  padding: 1rem 1.25rem;
-}
-.move h2 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-.move.out h2 {
-  color: var(--tb-muted);
-}
-.sets {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-// Last time as the player says it: the day, then the weight and reps.
-.previous {
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-  gap: 0 var(--space-8);
-}
-.tools {
-  align-items: start;
-  display: grid;
-  gap: var(--space-4);
-  justify-items: start;
-}
-.how {
-  inline-size: 100%;
 }
 
 // ---------- the one action ----------
@@ -191,7 +138,6 @@ h1:focus {
 }
 
 @media (forced-colors: active) {
-  .move,
   .problem {
     border: 1px solid CanvasText;
   }

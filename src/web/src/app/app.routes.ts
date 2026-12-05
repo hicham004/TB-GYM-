@@ -184,6 +184,14 @@ export const routes: Routes = [
       import('./features/profile/client-profile').then((module) => module.ClientProfilePage),
   },
   {
+    // The first run (trainee fix plan CX13c): Today hands a trainee of TB Gym's own space to it while it is due.
+    // Its own guard, title and full-screen mark are in its lazy route file.
+    path: 'start',
+    canActivate: [authGuard, clientGuard],
+    loadChildren: () =>
+      import('./features/first-run/first-run.routes').then((module) => module.firstRunRoutes),
+  },
+  {
     // The client's own reading of their plan (critique B10a), from Me.
     path: 'plan',
     canActivate: [authGuard, clientGuard],

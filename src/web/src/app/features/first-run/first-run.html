@@ -1,0 +1,306 @@
+<div class="first-run tb-theme" [attr.data-step]="state() === 'ready' ? step() : state()">
+  @switch (state()) {
+    @case ('ready') {
+      @switch (step()) {
+        @case ('way') {
+          <app-week-bar class="bar" [days]="week()" />
+          <h1 #heading tabindex="-1" i18n>How do you want to <span class="serif">start?</span></h1>
+          <!-- The two ways are the way out: no third while Max is off (default 20), and no Not now. -->
+          <div class="rows thumb">
+            <button
+              type="button"
+              class="row"
+              [disabled]="ending() !== null"
+              (click)="follow()"
+              data-way="follow"
+            >
+              <span class="row-words">
+                <span class="row-title" i18n>Follow a program</span>
+                <span class="row-line" data-follow-line>{{ followLine() }}</span>
+              </span>
+              <app-icon name="chevron-right" class="row-icon" />
+            </button>
+            <button
+              type="button"
+              class="row"
+              [disabled]="ending() !== null"
+              [attr.aria-busy]="ending() === 'nothing' ? true : null"
+              (click)="end('nothing')"
+              data-way="log"
+            >
+              <span class="row-words">
+                <span class="row-title" i18n>Just log my workouts</span>
+                <span class="row-line" i18n>No questions. Straight to the logbook.</span>
+              </span>
+              <app-icon name="chevron-right" class="row-icon" />
+            </button>
+            @if (problem(); as said) {
+              <ng-container *ngTemplateOutlet="refusal; context: { $implicit: said }" />
+            }
+          </div>
+        }
+        @case ('reveal') {
+          <div class="top">
+            <button type="button" class="back" (click)="changeAnswer()" data-change-answer>
+              <app-icon name="chevron-right" class="back-icon" />
+              <span i18n>Change an answer</span>
+            </button>
+          </div>
+          <app-week-bar
+            class="bar"
+            [days]="week()"
+            [chosen]="draft().days"
+            [sessions]="letters()"
+            [planned]="days().length"
+          />
+          <h1 #heading tabindex="-1" i18n>Your <span class="serif">week.</span></h1>
+          @switch (previewState()) {
+            @case ('failed') {
+              <div class="failed">
+                <p role="alert" i18n>This couldn’t load. Try again.</p>
+                <button
+                  appButton
+                  type="button"
+                  variant="outlined"
+                  size="touch"
+                  (click)="readPreview()"
+                  i18n
+                >
+                  Try again
+                </button>
+              </div>
+            }
+            @case ('ready') {
+              @if (reveal(); as shown) {
+                <p class="starts" data-start-line>{{ starts() }}</p>
+                <section class="card" aria-labelledby="first-run-program" data-week-card>
+                  @if (coach(); as named) {
+                    <app-house-coach-card [coach]="named" />
+                  }
+                  <p class="program" id="first-run-program">
+                    <strong
+                      ><bdi dir="auto">{{ shown.program.name }}</bdi></strong
+                    >
+                    <span class="by" data-by> {{ by() }}</span>
+                  </p>
+                  @if (facts(); as line) {
+                    <p class="facts" data-facts>{{ line }}</p>
+                  }
+                  <p data-why>{{ shown.why }}</p>
+                  <p data-wrote>{{ wrote() }}</p>
+                  @if (goal(); as line) {
+                    <p class="goal" data-goal-line>{{ line }}</p>
+                  }
+                </section>
+
+                @for (day of days(); track day.sessionId; let first = $first) {
+                  @if (first) {
+                    <section
+                      class="day"
+                      [attr.aria-labelledby]="'first-run-day-' + day.letter"
+                      data-day-open
+                    >
+                      <h2 [id]="'first-run-day-' + day.letter">{{ day.heading }}</h2>
+                      <app-first-run-day
+                        [sessionId]="day.sessionId"
+                        [today]="run()?.today ?? null"
+                      />
+                    </section>
+                  } @else {
+                    <app-disclosure class="day folded" [label]="day.heading" data-day-folded>
+                      <ng-template appDisclosureContent>
+                        <app-first-run-day
+                          [sessionId]="day.sessionId"
+                          [today]="run()?.today ?? null"
+                        />
+                      </ng-template>
+                    </app-disclosure>
+                  }
+                }
+
+                <div class="actions">
+                  <button
+                    appButton
+                    type="button"
+                    variant="accent"
+                    size="touch"
+                    class="open-week"
+                    [loading]="ending() === 'week'"
+                    [disabled]="ending() !== null && ending() !== 'week'"
+                    (click)="end('week')"
+                    data-open-week
+                    i18n
+                  >
+                    Open my week
+                  </button>
+                  @if (problem(); as said) {
+                    <ng-container *ngTemplateOutlet="refusal; context: { $implicit: said }" />
+                  }
+                  <button
+                    appButton
+                    type="button"
+                    variant="text"
+                    size="touch"
+                    [loading]="ending() === 'answers'"
+                    [disabled]="ending() !== null && ending() !== 'answers'"
+                    (click)="end('answers')"
+                    data-own-workouts
+                    i18n
+                  >
+                    I’d rather log my own workouts
+                  </button>
+                </div>
+              } @else {
+                <p class="failed" role="alert" data-no-program i18n>
+                  TB Gym has no program to start here right now.
+                </p>
+                <div class="actions">
+                  <button
+                    appButton
+                    type="button"
+                    variant="text"
+                    size="touch"
+                    [loading]="ending() === 'answers'"
+                    (click)="end('answers')"
+                    data-own-workouts
+                    i18n
+                  >
+                    I’d rather log my own workouts
+                  </button>
+                </div>
+              }
+            }
+            @default {
+              <div class="bones" aria-busy="true">
+                <span class="tb-visually-hidden">{{ loadingLabel }}</span>
+                <div class="bone card-bone"></div>
+                <div class="bone"></div>
+              </div>
+            }
+          }
+        }
+        @default {
+          <div class="top">
+            <button type="button" class="back" (click)="back()" data-back>
+              <app-icon name="chevron-right" class="back-icon" />
+              <span i18n>Back</span>
+            </button>
+            <p class="counter" data-counter>{{ counter() }}</p>
+          </div>
+          @switch (step()) {
+            @case ('experience') {
+              <h1 #heading tabindex="-1" i18n>
+                How long have you <span class="serif">trained?</span>
+              </h1>
+            }
+            @case ('place') {
+              <h1 #heading tabindex="-1" i18n>Where will you <span class="serif">train?</span></h1>
+            }
+            @case ('days') {
+              <h1 #heading tabindex="-1" i18n>Which days <span class="serif">suit you?</span></h1>
+              <p class="help" i18n>Tap two or more. You can move them any week.</p>
+            }
+            @case ('goal') {
+              <h1 #heading tabindex="-1" i18n>What do you want <span class="serif">most?</span></h1>
+            }
+          }
+          <app-week-bar
+            class="bar"
+            [days]="week()"
+            [chosen]="draft().days"
+            (chosenChange)="pickDays($event)"
+            [planned]="pairs()"
+            [pickable]="step() === 'days'"
+            [label]="daysName"
+          />
+          <!-- What the answers so far change under the bar: the program's name, then Day A's moves. -->
+          @if (pointer(); as program) {
+            @if (draft().experience !== null) {
+              @if (program.readsMaxes) {
+                <p class="chalk" data-points-to i18n>
+                  That points to
+                  <strong
+                    ><bdi dir="auto">{{ program.name }}</bdi></strong
+                  >: weights worked out from your best lifts.
+                </p>
+              } @else {
+                <p class="chalk" data-points-to i18n>
+                  That points to
+                  <strong
+                    ><bdi dir="auto">{{ program.name }}</bdi></strong
+                  >: you pick each weight by feel.
+                </p>
+              }
+            }
+          }
+          @if (moves(); as line) {
+            <p class="quiet" dir="auto" data-moves>{{ line }}</p>
+          }
+          <p class="line" aria-live="polite" data-line>{{ line() }}</p>
+          <div class="thumb">
+            @if (question(); as asked) {
+              @if (asked === 'days') {
+                @if (enoughDays()) {
+                  <button type="button" class="row next" (click)="next()" data-next>
+                    <span class="row-title" i18n>Next</span>
+                    <app-icon name="chevron-right" class="row-icon" />
+                  </button>
+                }
+              } @else {
+                <app-answer-question
+                  [question]="asked"
+                  [answers]="draft()"
+                  (answersChange)="answered(asked, $event)"
+                  [weekStartsOn]="run()?.weekStartsOn ?? null"
+                />
+              }
+            }
+          </div>
+        }
+      }
+    }
+    @default {
+      <!-- The first read on its way, or failed: the bar and grey rows. -->
+      <app-week-bar class="bar" />
+      <div class="rows thumb" [attr.aria-busy]="state() === 'loading' ? true : null">
+        @if (state() === 'loading') {
+          <span class="tb-visually-hidden">{{ loadingLabel }}</span>
+        }
+        @for (bone of bones; track bone) {
+          <div class="bone row-bone"></div>
+        }
+        @if (state() === 'failed') {
+          <div class="failed" data-load-failed>
+            <p role="alert" i18n>This couldn’t load. Try again.</p>
+            <div class="failed-actions">
+              <button appButton type="button" variant="outlined" size="touch" (click)="load()" i18n>
+                Try again
+              </button>
+              <button
+                appButton
+                type="button"
+                variant="text"
+                size="touch"
+                (click)="goToToday()"
+                i18n
+              >
+                Go to Today
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  }
+</div>
+
+<ng-template #refusal let-said>
+  <div class="problem" role="alert" data-end-problem>
+    <p>{{ said.text }}</p>
+    @if (said.openToday) {
+      <button appButton type="button" variant="outlined" size="touch" (click)="openToday()" i18n>
+        Open Today
+      </button>
+    }
+  </div>
+</ng-template>

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test as base, type Page } from '@playwright/test';
 
 /**
@@ -143,6 +144,32 @@ export async function memberships(
   );
   expect(result.status).toBe(200);
   return result.body;
+}
+
+/**
+ * Ends a new trainee's first run with nothing (CLI-032, the trainee fix plan's CX13c), as "Just log my workouts"
+ * does, so Today stays Today for a spec about something else: while it is due, Today hands the trainee to /start.
+ */
+export async function endFirstRun(page: Page, tenantId: string): Promise<void> {
+  const run = await api<{ due: boolean; version: number }>(
+    page,
+    'GET',
+    '/api/client-profile/me/first-run',
+    { tenantId },
+  );
+  expect(run.status, JSON.stringify(run.body)).toBe(200);
+  if (!run.body.due) return;
+  const ended = await api(page, 'POST', '/api/client-profile/me/first-run', {
+    tenantId,
+    body: {
+      answers: null,
+      starterListingId: null,
+      startsOn: null,
+      version: run.body.version,
+      idempotencyKey: randomUUID(),
+    },
+  });
+  expect(ended.status, JSON.stringify(ended.body)).toBe(200);
 }
 
 /** Collects console errors so a spec can assert the page stayed quiet. */

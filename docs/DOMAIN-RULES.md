@@ -209,7 +209,8 @@ the migration counts an account already on pounds as chosen), and the account re
 default nobody chose is told apart from a choice. Since T4b (the lead's call L2) one unit serves body weight and lifts:
 Me names the control "Weights", the player starts on a chosen unit where nothing in the workout names one, a person's
 first pick in a workout while none was chosen is saved as the account's, and a trainee of the house is asked it once
-on Today's first run, beside two intake answers (goals and training background) saved through the intake route.
+on Today's first run, beside two intake answers (goals and training background) saved through the intake route; since
+CX13c1 that card is a Max trainee's alone (a trainee off Max has the first run at `/start`, CLI-032).
 Since CX01 Me's Weights shows neither kg nor lb until the account chose one ("Not chosen yet", and to a trainee nobody
 coaches (CLI-026, not on Max) "Not chosen yet · asked at your first weighted set"), so a first tap on either is saved and marks it chosen; the
 player's control and the first run's question read "Your gym’s plates: kg or lb". Since CX45b1 a person's own finish of
@@ -302,7 +303,8 @@ the spent link's notice and no form, and a check that cannot reach the server of
 The phone rule (CX08b): a page keeps something about a person in the browser only through `KeptOnThisPhone`, under
 the account's id, in local storage while the browser holds the mark and in session storage otherwise, so an unticked
 sign-in keeps nothing past the browser (first run's "Not now", the health self-check's date, CLI-031, and the rest
-lengths of a workout of one's own, TRN-033, are the only such things). It is wiped, with the mark, at
+lengths of a workout of one's own, TRN-033, are the only such things; that "Not now" is T4b's card's, a Max trainee's
+alone since CX13c1, and the first run at `/start` keeps nothing on the phone). It is wiped, with the mark, at
 sign-out, at Sign out everywhere, when the account closes and when a session is found ended (an ended session
 cleared, or a check the API answers with nobody; a page served pre-rendered asks nothing and a failed check learns
 nothing, so neither wipes); another account's things go when someone else signs in, and a tab whose session ended
@@ -474,7 +476,7 @@ the documents in force for a trainee (CLI-010) before anything is written, then 
 replaces any password with the one chosen (which rotates the security stamp, so that link and every older one are
 spent), clears the failed count and any lock, takes the name the sign-up holds, records the acceptances and gives the
 place; the person is then signed in (for 30 days unless they untick the box, CLI-019, CX08a), unless the platform
-blocked the account (L26). The page the link opens confirms
+blocked the account (L26), and Today opens the first run while it is due (CLI-032, CX13c1). The page the link opens confirms
 nothing by being opened (T2b, E21), so a mail scanner that runs it takes no place: it reads the link, asks the password
 and the documents, and confirms on the person's tap (a coach's registration asks the same since T2c, CLI-029). The membership and the client
 profile are created when that email is confirmed, in the confirmation's transaction, which is when the place is
@@ -735,7 +737,12 @@ serve, the two writes with antiforgery and the routine-write limit. Database che
 days and their count, the count's range, the mark alone, the key, end and fingerprint together, and every one of
 these columns empty (the mark false) on a profile that is not self-directed. The platform admin's House read counts
 the house's current trainees who asked for a program at home (`homeProgramAsks`), never who. Closing an account
-empties the answers, the mark, the fingerprint and the home ask and keeps the end and the key (CLI-027).
+empties the answers, the mark, the fingerprint and the home ask and keeps the end and the key (CLI-027). On screen
+(CX13c1): Today hands a trainee whose first run is due to `/start` before its core draws, in place of its own entry
+and once a visit; the page asks the questions one a screen on the week's bar, reads the reveal from the preview (a pick
+that needs Pro shows the free starter beside it, read again by its listing) and ends the run with one request under
+one key a payload for the page's life and the read's version (a stale version is read again and sent once more under
+the same key); nothing is kept on the phone. Its guard and the server let in a trainee off Max alone.
 
 ## 3. Products, enrollments, payments, programs, and access
 

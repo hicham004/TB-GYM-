@@ -3056,6 +3056,28 @@ owner's look on his phone at the gate R7.2g; R7.3 is optional. Each row names th
   in TB Gym's own space the initials carry the word "Me" under them (the link's name stays "Me: {name}") and no
   placeholder is drawn while the coach is read. A workout of one's own that nobody named reads "Your workout" on its
   card. A coach's client's header is as before.
+- Trainee fix plan CX13c1 (2026-12-05): while a trainee off Max has the first run due (CLI-032), Today hands them to
+  `/start` in place of its own entry before its core draws, once a visit; T4b's "Three quick questions" card is a Max
+  trainee's alone. A coach's client's Today is as before.
+
+**The first run (`/start`)** (trainee fix plan CX13c1, 2026-12-05). A trainee off Max, full screen (no dock), each
+screen a history entry with its step in the query; the page walks back through its own entries when the run ends, so
+Back from Today lands on no question, and a reload at a later step opens the first screen (nothing is kept on the
+phone). The first screen: the bare bar, "How do you want to *start?*" and two large rows, "Follow a program" / "Four
+questions, then {Coach}'s program for you. Free." ("Three questions" while the place is not asked; "TB Gym's" while
+the coach's card is not filled) and "Just log my workouts" / "No questions. Straight to the logbook.", which ends the
+run with nothing and opens Today. No "Not now". The questions, one a screen, each with "← Back" and "1 of 4" at the
+top, the heading with its one serif word, the bar (pickable on the days), the line under it and the answers at the
+thumb (CX13b2's rows; a tap picks and moves on): "How long have you *trained?*" (then "That points to **{name}**: you
+pick each weight by feel." or "…: weights worked out from your best lifts."), "Where will you *train?*" only while
+asked (then Day A's moves in one quiet line), "Which days *suit you?*" ("Next" from two days, the line saying what the
+days do against the program's sessions), "What do you want *most?*", whose tap opens the reveal. The reveal: "← Change
+an answer", the bar with the session letters chalked under their days, "Your *week.*", the start line ("Starts
+tomorrow, Thu 3 Dec"), the green card ({Coach}'s card once filled; "**{name}** · by {Coach}"; the shelf's fact line;
+"Why this one: …"; "{Coach} wrote it for exactly that start."; the goal's line), Day A open with its moves (each
+opening its demo) and the other days folded, the lime **Open my week** (the page's one filled action) and the text
+"I'd rather log my own workouts". Refusals say the server's sentence under the button. CX13c2 adds "Start today
+instead", "I want one", the paid pick's card and price, and Your answers' "Answer the questions".
 
 **M2. Workout player (full rebuild of the logger)**
 - One exercise at a time, with a swipe or Next.
@@ -3510,6 +3532,21 @@ the days add "Tap two or more. You can move them any week.", "Pick a second day:
 days' names for more, and refuse one with "Choose two days or more."; a save says "Your answer was saved."; a failed
 one "Your answer wasn't saved. Try again." ("Your gym's plates weren't saved. Try again."). A change that moves the
 reveal's pick off the starter followed: "Your program keeps running. {name} is on Programs for after it."
+
+**The first run** (trainee fix plan CX13c1, 5 Dec 2026). The tab "Your first week | TB Gym"; "How do you want to
+start?"; "Follow a program" / "Four questions, then {Coach}'s program for you. Free." ("Three questions…", "…then TB
+Gym's program for you. Free."); "Just log my workouts" / "No questions. Straight to the logbook."; "Back", "1 of 4";
+"That points to {name}: you pick each weight by feel." / "…: weights worked out from your best lifts."; "Day A: Goblet
+squat and Push-up."; the days' lines ("{name} is {n} days a week. Can you find a second day?", "…another day?",
+"Thursday and Saturday. Two is enough to start; you can move them any week.", "{days}. You can move them any week.",
+"{name} has {n} sessions a week. Your other days can be workouts of your own."); "Next"; "Change an answer"; "Your
+week."; "Starts today, Wed 2 Dec" / "Starts tomorrow, Thu 3 Dec" / "Starts Sat 5 Dec"; "· by {Coach}" ("· by TB
+Gym's coach"); "Why this one: {reason}, and {days}." (the sentences in the trainee fix plan's section 3); "{Coach}
+wrote it for exactly that start."; the goal's lines ("For losing fat, food matters as much as training.", "Then every
+muscle twice a week, a little heavier each time.", "Then the same moves, a little heavier each week."); "Day A ·
+Thursday"; "Open my week"; "I'd rather log my own workouts"; "TB Gym has no program to start here right now.";
+"Your week couldn't be saved. Try again." ("This couldn't be saved. Try again." for "Just log my workouts"); "This
+couldn't load. Try again.", "Try again", "Go to Today", "Open Today"; "This day couldn't load."
 
 **The age and the phone** (trainee fix plan CX45b1, 4 Dec 2026). On My profile, in every voice, a date of birth under
 18 reads "You have to be 18 or older."; the staff's intake sheets and Invite a client keep "Clients have to be 18 or
