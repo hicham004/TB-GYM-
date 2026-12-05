@@ -353,10 +353,18 @@ export class LegalPublish {
   protected readonly audience = computed(() => legalAudienceLine(this.entry().kind));
   protected readonly replacesLine = computed(() => {
     const replaces = this.replaces();
+    // The body-data consent is asked at a trainee's next new entry, never at joining, and a replaced version's yes
+    // no longer counts (CX43b, PRG-017).
+    const bodyData = this.entry().kind === 'BodyDataConsent';
     if (!replaces) {
-      return $localize`Nothing of this kind is in force yet. People who join from now on are asked to accept this version.`;
+      return bodyData
+        ? $localize`Nothing of this kind is in force yet. From now on, people who train with TB Gym are asked to accept this version at their next weigh-in, measurement or photo.`
+        : $localize`Nothing of this kind is in force yet. People who join from now on are asked to accept this version.`;
     }
-    return $localize`This replaces version ${replaces.version}:version: (${inForceLine(replaces, this.locale)}:since:, ${acceptanceClause(replaces.acceptances)}:accepted:). People who join from now on are asked to accept this version; nobody who joined before is asked again yet.`;
+    const was = $localize`This replaces version ${replaces.version}:version: (${inForceLine(replaces, this.locale)}:since:, ${acceptanceClause(replaces.acceptances)}:accepted:).`;
+    return bodyData
+      ? `${was} ${$localize`People who train with TB Gym are asked to accept this version at their next weigh-in, measurement or photo, also those who accepted an earlier one.`}`
+      : `${was} ${$localize`People who join from now on are asked to accept this version; nobody who joined before is asked again yet.`}`;
   });
   protected readonly confirmLine = computed(() => {
     const entry = this.entry();

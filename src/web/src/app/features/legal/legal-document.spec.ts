@@ -77,6 +77,15 @@ describe('LegalDocument', () => {
     expect(host.querySelector('.legal-page__foot')).not.toBeNull();
   });
 
+  it('names the body-data consent as the legal pages do (CX43b)', async () => {
+    const { host, title } = await render(() =>
+      of({ ...PUBLISHED, id: 'body-data-1', kind: 'BodyDataConsent' as const }),
+    );
+
+    expect(textOf(host.querySelector('h1'))).toBe('Body data consent');
+    expect(title.getTitle()).toBe('Body data consent | TB Gym');
+  });
+
   /** A replaced version stays readable, as people accepted it; it says it was replaced. */
   it('says when a replaced version was in force', async () => {
     const { host } = await render(

@@ -5,8 +5,15 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import {
+  bodyDataDialog,
+  bodyDataDue,
+  BODY_DATA_NOT_DUE,
+  removeOverlays,
+} from '../../../testing/body-data-fixtures';
 import { formSummary, press, settle } from '../../../testing/dom';
 import { mayaPhotos, photo, TODAY } from '../../../testing/progress-fixtures';
+import { BodyDataConsentApi } from './body-data-consent-api';
 import { AddPhotos, PhotoView } from './photo-sheets';
 import { ProgressEntriesApi } from './progress-entries-api';
 import { photoLists, type Audience } from './progress-entries.models';
@@ -17,7 +24,19 @@ const trainee: Audience = { ...client, voice: 'trainee' };
 
 type Api = Partial<Record<keyof ProgressEntriesApi, ReturnType<typeof vi.fn>>>;
 
-async function render<T>(component: Type<T>, inputs: Record<string, unknown>, api: Api = {}) {
+/** The body-data yes's two calls (CX43b), whether the sheet opens in TB Gym's own space, and for whom. */
+interface Consent {
+  house?: boolean;
+  read?: ReturnType<typeof vi.fn>;
+  accept?: ReturnType<typeof vi.fn>;
+}
+
+async function render<T>(
+  component: Type<T>,
+  inputs: Record<string, unknown>,
+  api: Api = {},
+  consent: Consent = {},
+) {
   await TestBed.configureTestingModule({
     imports: [component],
     providers: [
@@ -27,7 +46,17 @@ async function render<T>(component: Type<T>, inputs: Record<string, unknown>, ap
         provide: TenantStore,
         useValue: {
           selectedTenantId: signal('tenant-1'),
-          selectedMembership: signal({ tenantName: 'Atlas Performance' }),
+          selectedMembership: signal({
+            tenantName: 'Atlas Performance',
+            isHouse: consent.house === true,
+          }),
+        },
+      },
+      {
+        provide: BodyDataConsentApi,
+        useValue: {
+          read: consent.read ?? vi.fn(() => Promise.resolve(BODY_DATA_NOT_DUE)),
+          accept: consent.accept ?? vi.fn(() => Promise.resolve()),
         },
       },
     ],
@@ -465,3 +494,148 @@ async function chooseDay(
   }
   throw new Error(`The calendar never showed ${iso}.`);
 }
+
+describe('Add photos, the body-data yes in TB Gym’s own space (CX43b)', () => {
+  afterEach(() => {
+    removeOverlays();
+    TestBed.resetTestingModule();
+  });
+
+  const wanted = () =>
+    refusal(409, 'body_data_consent_required', 'Say yes first, in the server’s words.');
+
+  async function chosen(
+    consent: Consent,
+    addPhoto: ReturnType<typeof vi.fn> = vi.fn(() => of(photo())),
+    inputs: Record<string, unknown> = {},
+  ) {
+    const rendered = await render(
+      AddPhotos,
+      { audience: trainee, ...inputs },
+      { addPhoto },
+      {
+        house: true,
+        ...consent,
+      },
+    );
+    const closed = vi.fn();
+    rendered.fixture.componentInstance.closed.subscribe(closed);
+    await choose(rendered.fixture, rendered.host, 'Front', file('front.jpg'));
+    await choose(rendered.fixture, rendered.host, 'Side', file('side.jpg'));
+    press(rendered.host, 'Save photos');
+    await settle(rendered.fixture);
+    return { ...rendered, addPhoto, closed };
+  }
+
+  it('asks once before its first upload, uploads nothing before the yes, then every photo', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const accept = vi.fn(() => Promise.resolve());
+    const { fixture, addPhoto, closed } = await chosen({ read, accept });
+
+    expect(read).toHaveBeenCalledOnce();
+    expect(addPhoto).not.toHaveBeenCalled();
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+
+    expect(accept).toHaveBeenCalledOnce();
+    expect(addPhoto.mock.calls.map(([, pose]) => pose)).toEqual(['Front', 'Side']);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('uploads nothing on Not now and keeps the photos chosen', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const { fixture, host, addPhoto, closed } = await chosen({ read });
+
+    press(bodyDataDialog()!, 'Not now');
+    await settle(fixture);
+
+    expect(addPhoto).not.toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
+    expect(textOf(host.querySelector('[data-slot="Front"] .file'))).toContain('front.jpg');
+    expect(textOf(host.querySelector('[data-slot="Side"] .file'))).toContain('side.jpg');
+    expect(textOf(formSummary(host))).toBe('Nothing is kept until you say yes.');
+  });
+
+  it('uploads nothing when the yes could not be recorded', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const accept = vi.fn(() => Promise.reject(refusal(500, 'oops')));
+    const { fixture, host, addPhoto } = await chosen({ read, accept });
+
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+    expect(addPhoto).not.toHaveBeenCalled();
+    expect(textOf(formSummary(host))).toBe(
+      'Your answer couldn’t be saved, so nothing was kept. Try again.',
+    );
+  });
+
+  it('asks nothing when its read failed: Save uploads', async () => {
+    const read = vi.fn(() => Promise.reject(refusal(0, 'offline')));
+    const { addPhoto, closed } = await chosen({ read });
+    expect(bodyDataDialog()).toBeNull();
+    expect(addPhoto).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('reads again and asks again when the version was replaced while the sheet was open', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const accept = vi
+      .fn()
+      .mockRejectedValueOnce(refusal(404, 'gone'))
+      .mockResolvedValueOnce(undefined);
+    const { fixture, addPhoto, closed } = await chosen({ read, accept });
+
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(addPhoto).not.toHaveBeenCalled();
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+    expect(addPhoto).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('on the server’s 409 stops at the first photo, asks, then uploads them all once more', async () => {
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(BODY_DATA_NOT_DUE)
+      .mockResolvedValueOnce(bodyDataDue());
+    const addPhoto = vi.fn().mockReturnValueOnce(throwError(wanted)).mockReturnValue(of(photo()));
+    const { fixture, host, closed } = await chosen({ read }, addPhoto);
+
+    expect(addPhoto).toHaveBeenCalledOnce();
+    expect(host.querySelector('.slot-problem')).toBeNull();
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+
+    expect(addPhoto.mock.calls.map(([, pose]) => pose)).toEqual(['Front', 'Front', 'Side']);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('asks nothing while the yes is not due, as built', async () => {
+    const { addPhoto, closed } = await chosen({});
+    expect(bodyDataDialog()).toBeNull();
+    expect(addPhoto).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('a coach’s sheet never reads or asks; the server’s sentence marks the photos', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const addPhoto = vi.fn(() => throwError(wanted));
+    const { host } = await chosen({ read }, addPhoto, { audience: coach, clientId: 'client-9' });
+
+    expect(read).not.toHaveBeenCalled();
+    expect(bodyDataDialog()).toBeNull();
+    expect(addPhoto).toHaveBeenCalledTimes(2);
+    expect(textOf(host.querySelector('[data-slot="Front"] .slot-problem'))).toBe(
+      'Say yes first, in the server’s words.',
+    );
+  });
+
+  it('a client outside TB Gym’s space never reads', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const { addPhoto } = await chosen({ read, house: false }, undefined, { audience: client });
+    expect(read).not.toHaveBeenCalled();
+    expect(addPhoto).toHaveBeenCalledTimes(2);
+  });
+});

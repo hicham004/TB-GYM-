@@ -79,6 +79,7 @@ describe('the platform admin’s legal documents', () => {
       'Privacy Policy',
       'Health intake consent',
       'Consumer terms',
+      'Body data consent',
     ]);
     expect(groups[0].current.map((version) => version.id)).toEqual(['terms-2']);
     expect(groups[0].earlier.map((version) => version.id)).toEqual(['terms-1']);
@@ -88,6 +89,11 @@ describe('the platform admin’s legal documents', () => {
     expect(groups[3].current).toEqual([]);
     expect(groups[3].audience).toBe(
       'Asked of people who sign up to train with TB Gym, with no invitation.',
+    );
+    // The body-data consent last, asked at a trainee's first body data, never at joining (CX43b).
+    expect(groups[4].current).toEqual([]);
+    expect(groups[4].audience).toBe(
+      'Asked of people who train with TB Gym, at their first weigh-in, measurement or photo. Until a version is published, those are kept with no question.',
     );
   });
 
@@ -117,6 +123,8 @@ describe('the platform admin’s legal documents', () => {
     expect(defaultContext('HealthIntakeConsent')).toBe('Workspace');
     // Asked in TB Gym's own space alone, so accepted once per person like the Terms (notes plan N9a1).
     expect(defaultContext('ConsumerTerms')).toBe('Platform');
+    // The body-data consent too: TB Gym's own space alone asks it (CX43b).
+    expect(defaultContext('BodyDataConsent')).toBe('Platform');
   });
 
   it('refuses each field the server would, and a name this document already has', () => {

@@ -19,6 +19,7 @@ import { DateField } from '../../ui/date-field';
 import { FormSummary } from '../../ui/form-summary';
 import { ModalFooter } from '../../ui/modal-footer';
 import { Skeleton } from '../../ui/skeleton';
+import { BodyDataYes } from './body-data-yes';
 import { EntryActions, EntrySheet, ReasonPicker, SHEET_STYLES } from './entry-sheet';
 import {
   dayErrors,
@@ -54,11 +55,12 @@ const emptySlots = (): Slots => ({ Front: emptySlot, Side: emptySlot, Back: empt
  * Add progress photos as a set, in a sheet (R5.3c): one day, and a place for the front, side and back
  * shot. Each is optional, and each is its own upload, so one the server refuses (a front already
  * saved for that day, say) stays on screen with its reason while the others are saved. A second try
- * sends only the photos still to do.
+ * sends only the photos still to do. In TB Gym's own space the person's first ones wait for their
+ * body-data yes, asked once before the first upload (CX43b).
  */
 @Component({
   selector: 'app-add-photos',
-  imports: [Button, DateField, EntryActions, FormSummary],
+  imports: [BodyDataYes, Button, DateField, EntryActions, FormSummary],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [id]="formId" class="body" (submit)="$event.preventDefault(); submit()" novalidate>
@@ -138,6 +140,9 @@ const emptySlots = (): Slots => ({ Front: emptySlot, Side: emptySlot, Back: empt
           <ng-container i18n>Check what is marked above.</ng-container>
         }
       </app-form-summary>
+      @if (asksBodyData()) {
+        <app-body-data-yes [asks]="true" />
+      }
       <app-entry-actions
         [form]="formId"
         [saveLabel]="saveLabel"
@@ -289,14 +294,28 @@ export class AddPhotos extends EntrySheet {
       this.refuse();
       return;
     }
-    const poses = this.toDo();
-    if (poses.length === 0) {
+    if (this.toDo().length === 0) {
       // Everything chosen is already saved: nothing is left to send.
       this.closed.emit(this.saved());
       return;
     }
+    // One yes before the first upload, so no picture leaves the phone first; a sheet that does not ask sends at once.
+    if (this.asksBodyData() && !(await this.yesBeforeSave())) return;
+    const wanted = await this.sendPhotos();
+    if (wanted === null) return;
+    const refusal = entryRefusal(wanted, $localize`The photos could not be saved. Try again.`);
+    if (await this.yesAfterRefusal(refusal)) await this.sendPhotos();
+  }
+
+  /**
+   * Uploads the photos still to do, one by one. When the server keeps none for want of the body-data yes, the loop
+   * stops and answers that refusal, so the sheet asks and sends them again; otherwise null.
+   */
+  private async sendPhotos(): Promise<unknown> {
+    const poses = this.toDo();
     const day = this.day();
     const dayText = dayWords(day, this.today(), this.audience().locale);
+    let wanted: unknown = null;
     await this.scope.run('send', async (owner) => {
       this.busy.set(true);
       this.error.set(null);
@@ -323,6 +342,11 @@ export class AddPhotos extends EntrySheet {
             savedNow++;
           } catch (error) {
             if (!owner.current) return;
+            if (this.wantsYes(error)) {
+              this.setSlot(pose, { file, state: 'idle', message: null });
+              wanted = error;
+              break;
+            }
             failed++;
             this.setSlot(pose, {
               file,
@@ -340,6 +364,7 @@ export class AddPhotos extends EntrySheet {
           this.saved.update((count) => count + savedNow);
           this.changed.emit();
         }
+        if (wanted !== null) return;
         if (failed === 0) {
           this.closed.emit(this.saved());
         } else {
@@ -358,6 +383,7 @@ export class AddPhotos extends EntrySheet {
         if (owner.current) this.busy.set(false);
       }
     });
+    return wanted;
   }
 }
 

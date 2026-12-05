@@ -120,7 +120,9 @@ export class LegalDocuments extends GuardedSheets {
     if (published) {
       this.done(
         sheet,
-        $localize`${published.name}:document: version ${published.version}:version: is published. People who join from now on are asked to accept it.`,
+        published.kind === 'BodyDataConsent'
+          ? $localize`${published.name}:document: version ${published.version}:version: is published. People who train with TB Gym are asked to accept it at their next weigh-in, measurement or photo.`
+          : $localize`${published.name}:document: version ${published.version}:version: is published. People who join from now on are asked to accept it.`,
       );
       return;
     }
@@ -133,8 +135,12 @@ export class LegalDocuments extends GuardedSheets {
    */
   protected async withdraw(version: LegalVersion): Promise<void> {
     if (this.working()) return;
+    // The body-data consent is asked at a trainee's entries, not on joining (CX43b): with none in force, they are kept
+    // with no question (PRG-017).
     const yes = await this.ask(
-      $localize`Stop asking for the ${version.name}:document: version ${version.version}:version:? People who join from now on are no longer asked to accept it. Those who accepted it keep their acceptance, and the version stays readable.`,
+      version.kind === 'BodyDataConsent'
+        ? $localize`Stop asking for the ${version.name}:document: version ${version.version}:version:? People who train with TB Gym are no longer asked to accept it, and until another version is published their weigh-ins, measurements and photos are kept with no question. Those who accepted it keep their acceptance, and the version stays readable.`
+        : $localize`Stop asking for the ${version.name}:document: version ${version.version}:version:? People who join from now on are no longer asked to accept it. Those who accepted it keep their acceptance, and the version stays readable.`,
       $localize`Stop asking`,
       $localize`Keep it`,
       $localize`Stop asking for this version?`,

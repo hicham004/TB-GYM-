@@ -192,6 +192,44 @@ describe('LegalDocuments', () => {
     );
   });
 
+  /** The body-data consent is asked at a trainee's entries, not on joining (CX43b), and its two notices say so. */
+  it('says the body-data consent is asked at the next entry, and what stops when it is withdrawn', async () => {
+    const bodyData = version({ id: 'body-1', kind: 'BodyDataConsent', version: '1' });
+    const { fixture, host, api } = await render([() => of([bodyData])]);
+    api.publishLegalDocument.mockReturnValue(
+      of(version({ id: 'body-2', kind: 'BodyDataConsent', version: '2' })),
+    );
+
+    press(
+      query(host, '[data-version="body-1"]'),
+      'Stop asking for version 1 of the Body data consent',
+    );
+    await settle(fixture);
+    const question = overlay()!;
+    expect(textOf(question)).toContain(
+      'Stop asking for the Body data consent version 1? People who train with TB Gym are no longer asked to accept it, and until another version is published their weigh-ins, measurements and photos are kept with no question. Those who accepted it keep their acceptance, and the version stays readable.',
+    );
+    press(question, 'Keep it');
+    await settle(fixture);
+
+    press(query(host, '[data-version="body-1"]'), 'Publish a new version of the Body data consent');
+    await settle(fixture);
+    const sheet = overlay()!;
+    fill(sheet, 'Version name', '2');
+    fill(sheet, 'The document’s text', 'Placeholder text.');
+    fill(sheet, 'The sentence people tick', 'Placeholder sentence.');
+    tick(sheet, 'A qualified reviewer approved this exact text and sentence.');
+    await settle(fixture);
+    press(sheet, 'Publish this version');
+    await settle(fixture);
+    press(sheet, 'Publish now');
+    await settle(fixture);
+    await settle(fixture);
+    expect(document.body.textContent).toContain(
+      'Body data consent version 2 is published. People who train with TB Gym are asked to accept it at their next weigh-in, measurement or photo.',
+    );
+  });
+
   it('says why a withdrawal was refused, in the server’s words', async () => {
     const changed = new HttpErrorResponse({
       status: 409,

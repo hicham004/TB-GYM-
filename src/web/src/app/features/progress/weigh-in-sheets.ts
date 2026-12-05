@@ -18,6 +18,7 @@ import { Control, Field } from '../../ui/field';
 import { FormSummary } from '../../ui/form-summary';
 import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control';
 import { Skeleton } from '../../ui/skeleton';
+import { BodyDataYes } from './body-data-yes';
 import { EntryActions, EntrySheet, ReasonPicker, SHEET_STYLES } from './entry-sheet';
 import {
   dayErrors,
@@ -49,11 +50,12 @@ const MASS_UNITS: readonly SegmentOption[] = [
 /**
  * Log a weight, in a sheet (R5.3c): the number in the unit the person weighs in, and the day, which
  * is today unless they say otherwise. A day that already has a weight says so before anything is sent
- * and offers to correct that one instead, because the server keeps one weigh-in a day.
+ * and offers to correct that one instead, because the server keeps one weigh-in a day. In TB Gym's own
+ * space the person's first one waits for their body-data yes (CX43b).
  */
 @Component({
   selector: 'app-log-weight',
-  imports: [Control, DateField, EntryActions, Field, FormSummary, SegmentedControl],
+  imports: [BodyDataYes, Control, DateField, EntryActions, Field, FormSummary, SegmentedControl],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [id]="formId" class="body" (submit)="$event.preventDefault(); submit()" novalidate>
@@ -108,6 +110,9 @@ const MASS_UNITS: readonly SegmentOption[] = [
           <ng-container i18n>Check the fields marked above.</ng-container>
         }
       </app-form-summary>
+      @if (asksBodyData()) {
+        <app-body-data-yes [asks]="true" />
+      }
       <app-entry-actions
         [form]="formId"
         [saveLabel]="taken() ? correctLabel : saveLabel"
@@ -186,7 +191,7 @@ export class LogWeight extends EntrySheet {
     const unit = this.unit();
     const day = this.day();
     let saved: BodyweightObservation | null = null;
-    const ok = await this.send(
+    const ok = await this.keep(
       async (owner) => {
         saved = await owner.wait(
           firstValueFrom(

@@ -11,6 +11,7 @@ import {
   waitForFonts,
 } from './support';
 import { personFacing } from './axe-target-size';
+import { chooseOption } from './kit-controls';
 
 /**
  * The legal documents (audit INV-3, CLI-010) in a real browser: the platform admin's page and its Publish
@@ -154,7 +155,14 @@ for (const width of [1440, 390]) {
         'Asked of people who sign up to train with TB Gym, with no invitation.',
       );
       await expect(consumer.locator('[data-unpublished]')).toBeVisible();
-      await expect(page.locator('[data-legal-kind]')).toHaveCount(4);
+      // The body-data consent last of all (CX43b): asked at a trainee's first weigh-in, measurement or photo.
+      const bodyData = page.locator('[data-legal-kind="BodyDataConsent"]');
+      await expect(bodyData.getByRole('heading', { level: 2 })).toHaveText('Body data consent');
+      await expect(bodyData.locator('.panel-head .quiet')).toHaveText(
+        'Asked of people who train with TB Gym, at their first weigh-in, measurement or photo. Until a version is published, those are kept with no question.',
+      );
+      await expect(bodyData.locator('[data-unpublished]')).toBeVisible();
+      await expect(page.locator('[data-legal-kind]')).toHaveCount(5);
       await waitForFonts(page);
       await axe(page);
       await expectNoHorizontalOverflow(page);
@@ -193,6 +201,70 @@ for (const width of [1440, 390]) {
         expect.objectContaining({ version: '2026-12', replacesVersionId: 'terms-2' }),
       ]);
       await expect(page.locator('[data-version="terms-3"]')).toBeVisible();
+    });
+
+    test('the platform admin publishes the body-data consent, once per person (CX43b)', async ({
+      page,
+    }) => {
+      let versions = [adminVersion()];
+      const published: unknown[] = [];
+      await mockSession(page, {
+        user: ADMIN,
+        extra: {
+          'GET /api/platform-admin/legal-documents': (route) => json(route, 200, versions),
+          'POST /api/platform-admin/legal-documents': (route) => {
+            const body = route.request().postDataJSON() as { version: string };
+            published.push(body);
+            const made = adminVersion({
+              id: 'body-data-1',
+              kind: 'BodyDataConsent',
+              version: body.version,
+              acceptanceCount: 0,
+            });
+            versions = [made, ...versions];
+            return json(route, 200, made);
+          },
+        },
+      });
+      await page.goto('/admin/legal');
+      await page.locator('[data-publish]').click();
+      const sheet = page
+        .getByRole('dialog')
+        .filter({ hasText: 'Publish a legal document version' });
+      await chooseOption(sheet, 'Document', 'Body data consent');
+      await expect(sheet.getByLabel('Once per person')).toBeChecked();
+      await expect(sheet.locator('[data-audience]')).toHaveText(
+        'Asked of people who train with TB Gym, at their first weigh-in, measurement or photo. Until a version is published, those are kept with no question.',
+      );
+      await expect(sheet.locator('[data-replaces]')).toHaveText(
+        'Nothing of this kind is in force yet. From now on, people who train with TB Gym are asked to accept this version at their next weigh-in, measurement or photo.',
+      );
+      await sheet.getByLabel('Version name').fill('2026-12');
+      await sheet.getByLabel('The document’s text').fill(TEXT);
+      await sheet
+        .getByLabel('The sentence people tick')
+        .fill('Placeholder sentence, not legal wording.');
+      await sheet.getByLabel('A qualified reviewer approved this exact text and sentence.').check();
+      await sheet.getByRole('button', { name: 'Publish this version' }).click();
+      await expect(sheet.locator('[data-confirm]')).toContainText(
+        'Publish the Body data consent version 2026-12',
+      );
+      await sheet.getByRole('button', { name: 'Publish now' }).click();
+
+      await expect(
+        page.getByText('Body data consent version 2026-12 is published.', { exact: false }),
+      ).toBeVisible();
+      expect(published).toEqual([
+        expect.objectContaining({
+          kind: 'BodyDataConsent',
+          context: 'Platform',
+          version: '2026-12',
+          replacesVersionId: null,
+        }),
+      ]);
+      const bodyData = page.locator('[data-legal-kind="BodyDataConsent"]');
+      await expect(bodyData.locator('[data-version="body-data-1"]')).toBeVisible();
+      await expect(bodyData.locator('[data-unpublished]')).toHaveCount(0);
     });
 
     test('anyone reads a version as it was published, indents kept', async ({ page }) => {

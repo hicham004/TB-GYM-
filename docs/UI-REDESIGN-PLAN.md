@@ -2654,7 +2654,10 @@ limited to the coach's assigned clients.
   is read at `/legal/:id`, open to anyone in the website's frame (inside the shell once signed in), its line
   breaks and indents as published. Registration and an invitation show a Legal documents block, one box per
   document in force with the version's own sentence and a link that opens its text in a new tab, only once
-  one is published.
+  one is published. Since trainee fix plan CX43b the page lists five kinds, Body data consent last ("Asked of people
+  who train with TB Gym, at their first weigh-in, measurement or photo. Until a version is published, those are kept
+  with no question."), published Once per person by default; it is asked at a trainee's first new entry (M5), never
+  on joining, and the publish sheet's notice, its toast and Stop asking's question say so.
 - Built in notes plan N4a (CLI-021): the platform admin's **Coaches** (`/admin/coaches`, from Platform billing,
   the account menu and Me): every owner and coach of every coaching space as faces (name, email, "Owner · Atlas
   Performance", "2 lines · 1 waiting"), searched by coach, email or space; a row opens a sheet named after the
@@ -3393,6 +3396,16 @@ choices' words, as Your answers keeps the person's own answer (`goalWords`, `fea
   All weigh-ins; the range switch stays in the period's row. The heading takes focus after each change, and a failed
   save reads "That didn’t save. Try again." under the button. A coach's client's own Progress and a coach's read show
   no switch.
+- Trainee fix plan CX43b (Q9 (a), PRG-017): once the owner publishes the body-data consent, the person's own Log
+  weight, Log measurements and Add photos in TB Gym's own space read whether the yes is due as they open, and while it
+  is, Save first opens "Body data consent" over the sheet: the published version's sentence, "Read the Body data
+  consent (version {v})" opening its page in a new tab, D6's sentence (`TB_GYM_COACH_SEES`, whatever it reads then),
+  and "Not now" beside "Yes, keep them" (L107), stacked at 200% text. Yes records the acceptance, then the entry goes
+  with its own toast; Not now, × or Escape keeps what was typed and nothing else, "Nothing is kept until you say yes.",
+  focus back on Save; a failed yes reads "Your answer couldn’t be saved, so nothing was kept. Try again.". Log
+  measurements asks once for all its lines, Add photos once before its first upload; a version replaced meanwhile is
+  read and asked again, and the server's 409 opens it too. Once said, no sheet asks again. Coaches' sheets never ask:
+  the house's staff read the server's sentence in the sheet's summary.
 
 **M6. Check-in**
 - A step-by-step form (one question per screen, a progress bar), photo capture, and a
@@ -3650,6 +3663,7 @@ appendix A.
 | Personal records, All entries *(Progress)* | Your lifts ("Your starting line" after one workout), All weigh-ins *(the person's own Progress in TB Gym's own space; CX42c)* |
 | Your weight trend; Bodyweight *(Progress)* | Your weight line *(the same; CX42c)* |
 | `hidesWeightLine` *(the account)* | Hide my weight line, Show my weight line, "Your weight line is hidden." *(the same; CX42d)* |
+| `BodyDataConsent` *(a legal kind)*; `body_data_consent_required` | Body data consent; "Yes, keep them", "Not now", "Nothing is kept until you say yes." *(TB Gym's own space; CX43b)* |
 | Target: *(a program's set, in the player)* | Guide: *(a coach's workout's set, CX11b2; the guide is never a prescription)* |
 
 **The staff's words for a trainee** (trainee fix plan T15b, 3 Dec 2026). In TB Gym's own space the staff read a

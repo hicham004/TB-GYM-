@@ -311,6 +311,19 @@ export type BillingAmountsView = {
   grantedIncludedClients: number | string;
 };
 
+export type BodyDataConsentDocumentView = {
+  documentVersionId: string;
+  version: string;
+  acceptanceStatement: string;
+  contentUri: string;
+  inTheHouse: boolean;
+};
+
+export type BodyDataConsentView = {
+  due: boolean;
+  document?: null | BodyDataConsentDocumentView;
+};
+
 export type BodyMeasurementDayView = {
   date: string;
   measurements: Array<BodyMeasurementView>;
@@ -3275,7 +3288,7 @@ export type LegalDocumentAdminView = {
 };
 
 export type LegalDocumentKind =
-  'TermsOfService' | 'PrivacyPolicy' | 'HealthIntakeConsent' | 'ConsumerTerms';
+  'TermsOfService' | 'PrivacyPolicy' | 'HealthIntakeConsent' | 'ConsumerTerms' | 'BodyDataConsent';
 
 export type LegalDocumentText = {
   id: string;
@@ -14147,6 +14160,33 @@ export type GetOwnProgressDashboardResponses = {
 
 export type GetOwnProgressDashboardResponse =
   GetOwnProgressDashboardResponses[keyof GetOwnProgressDashboardResponses];
+
+export type GetOwnBodyDataConsentData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/progress/me/body-data-consent';
+};
+
+export type GetOwnBodyDataConsentErrors = {
+  /**
+   * Not Found
+   */
+  404: ProblemDetails;
+};
+
+export type GetOwnBodyDataConsentError =
+  GetOwnBodyDataConsentErrors[keyof GetOwnBodyDataConsentErrors];
+
+export type GetOwnBodyDataConsentResponses = {
+  /**
+   * OK
+   */
+  200: BodyDataConsentView;
+};
+
+export type GetOwnBodyDataConsentResponse =
+  GetOwnBodyDataConsentResponses[keyof GetOwnBodyDataConsentResponses];
 
 export type GetClientBodyweightSpanData = {
   body?: never;

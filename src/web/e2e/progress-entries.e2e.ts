@@ -19,12 +19,14 @@ import type {
   BodyweightObservation,
   ProgressPhoto,
 } from '../src/app/features/progress/progress.models';
+import { bodyDataDocument, bodyDataView } from '../src/testing/body-data-fixtures';
 import {
   expect,
   expectNoHorizontalOverflow,
   json,
   mockSession,
   OWNER_MEMBERSHIP,
+  pastTheEdge,
   SIGNED_IN_USER,
   test,
   useRtl,
@@ -61,6 +63,8 @@ interface Writes {
   measurements: unknown[];
   photos: string[];
   removals: unknown[];
+  /** The body-data yeses recorded (CX43b). */
+  consents: unknown[];
 }
 
 interface Options {
@@ -73,6 +77,8 @@ interface Options {
   refuseFront?: boolean;
   /** A trainee of TB Gym's own space reads the page (T3); a coach's client otherwise. */
   trainee?: boolean;
+  /** A body-data consent is published and the trainee has not said yes yet (CX43b). */
+  bodyDataDue?: boolean;
 }
 
 async function openEntries(page: Page, path = '/progress', options: Options = {}) {
@@ -86,13 +92,22 @@ async function openEntries(page: Page, path = '/progress', options: Options = {}
     measurements: [],
     photos: [],
     removals: [],
+    consents: [],
   };
   let weights: BodyweightObservation[] = options.empty ? [] : mayaWeighIns();
   let measurements: BodyMeasurement[] = options.empty ? [] : mayaMeasurements();
   let photos: ProgressPhoto[] = options.empty ? [] : mayaPhotos();
   let measurementCalls = 0;
 
+  let bodyDataDue = options.bodyDataDue === true;
   const extra: Record<string, (route: Route) => Promise<void> | void> = {
+    'GET /api/progress/me/body-data-consent': (route) =>
+      json(route, 200, bodyDataView(bodyDataDue ? bodyDataDocument() : null)),
+    'POST /api/legal/consents': (route) => {
+      writes.consents.push(route.request().postDataJSON());
+      bodyDataDue = false;
+      return json(route, 200, { id: 'acceptance-1' });
+    },
     'GET /api/client-access/me': (route) =>
       json(
         route,
@@ -602,4 +617,136 @@ test('invites the first weight when there are none, and says so for each tab', a
   await expectNoHorizontalOverflow(page);
   await axe(page);
   await page.screenshot({ path: 'test-results/r53c-empty-390.png', fullPage: true });
+});
+
+test.describe('the body-data yes before a trainee’s first entry (CX43b)', () => {
+  const yes = (page: Page) => page.getByRole('dialog', { name: 'Body data consent' });
+
+  async function asked(page: Page, options: Options = {}) {
+    const writes = await openEntries(page, '/progress', {
+      width: 390,
+      trainee: true,
+      bodyDataDue: true,
+      ...options,
+    });
+    await page.locator('[data-log-weight]').click();
+    const sheet = page.getByRole('dialog', { name: 'Log weight' });
+    await sheet.getByLabel('Weight').fill('80.4');
+    await sheet.getByRole('button', { name: 'Save weight' }).click();
+    await expect(yes(page)).toBeVisible();
+    return { writes, sheet };
+  }
+
+  test('asks over the sheet; Not now keeps nothing and what was typed, Yes keeps it', async ({
+    page,
+  }) => {
+    const { writes, sheet } = await asked(page);
+
+    const dialog = yes(page);
+    await expect(dialog.locator('.statement')).toHaveText(bodyDataDocument().statement);
+    // The visually hidden half is its own box, so the name reads "(version 1) , opens", as on the joining pages.
+    await expect(
+      dialog.getByRole('link', {
+        name: /^Read the Body data consent \(version 1\) ?, opens in a new tab$/,
+      }),
+    ).toHaveAttribute('target', '_blank');
+    await expect(dialog.locator('.sees')).toHaveText(
+      'TB Gym’s coach can see what you log: workouts, weigh-ins, measurements and photos.',
+    );
+    await axe(page);
+    await page.screenshot({ path: 'test-results/cx43b-yes-390.png' });
+
+    await dialog.getByRole('button', { name: 'Not now' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(sheet.locator('app-form-summary')).toHaveText(
+      'Nothing is kept until you say yes.',
+    );
+    await expect(sheet.getByLabel('Weight')).toHaveValue('80.4');
+    await expect(page.getByRole('button', { name: 'Save weight' })).toBeFocused();
+    expect(writes.weights).toEqual([]);
+    expect(writes.consents).toEqual([]);
+
+    await page.getByRole('button', { name: 'Save weight' }).click();
+    await yes(page).getByRole('button', { name: 'Yes, keep them' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(toast(page)).toContainText('Weight logged for today.');
+    expect(writes.consents).toEqual([{ documentVersionId: 'body-data-v1', tenantId: null }]);
+    expect(writes.weights).toEqual([{ value: 80.4, unit: 'Kilogram', measurementDate: null }]);
+
+    // Once the person said yes, no sheet asks again.
+    await page.getByRole('tab', { name: 'Measurements' }).click();
+    await page.locator('[data-log-measurements]').click();
+    const measurements = page.getByRole('dialog', { name: 'Log measurements' });
+    await measurements.getByLabel('Waist (cm)').fill('82');
+    await measurements.getByRole('button', { name: 'Save measurements' }).click();
+    await expect(measurements).toBeHidden();
+    await expect(yes(page)).toHaveCount(0);
+    expect(writes.measurements).toHaveLength(1);
+  });
+
+  test('by keyboard: the heading first, then Close, the link, Not now and Yes; Escape keeps nothing', async ({
+    page,
+  }) => {
+    const { writes, sheet } = await asked(page);
+
+    const dialog = yes(page);
+    await expect(dialog.getByRole('heading', { name: 'Body data consent' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('link', { name: /^Read the Body data consent/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Not now' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Yes, keep them' })).toBeFocused();
+    await page.screenshot({ path: 'test-results/cx43b-yes-keyboard-390.png' });
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('app-form-summary')).toHaveText(
+      'Nothing is kept until you say yes.',
+    );
+    expect(writes.weights).toEqual([]);
+
+    await page.getByRole('button', { name: 'Save weight' }).press('Enter');
+    await yes(page).getByRole('button', { name: 'Yes, keep them' }).press('Enter');
+    await expect(toast(page)).toContainText('Weight logged for today.');
+    expect(writes.weights).toHaveLength(1);
+  });
+
+  test('at 360px with 200% text the sentence wraps, the buttons stack and nothing scrolls sideways', async ({
+    page,
+  }) => {
+    await asked(page, { width: 360 });
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const dialog = yes(page);
+    await expect(dialog.getByRole('button', { name: 'Yes, keep them' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    expect(await pastTheEdge(page, '.tb-modal-pane--dialog *:not(.tb-visually-hidden)')).toEqual(
+      [],
+    );
+    const notNow = (await dialog.getByRole('button', { name: 'Not now' }).boundingBox())!;
+    const keep = (await dialog.getByRole('button', { name: 'Yes, keep them' }).boundingBox())!;
+    expect(keep.y).toBeGreaterThanOrEqual(notNow.y + notNow.height - 1);
+    await page.screenshot({ path: 'test-results/cx43b-yes-360-200.png' });
+  });
+
+  test('follows dark mode and passes axe', async ({ page }) => {
+    await asked(page, { dark: true });
+    await axe(page);
+    await page.screenshot({ path: 'test-results/cx43b-yes-dark-390.png' });
+  });
+
+  test('a coach’s client is never asked', async ({ page }) => {
+    const writes = await openEntries(page, '/progress', { width: 390, bodyDataDue: true });
+    await page.locator('[data-log-weight]').click();
+    const sheet = page.getByRole('dialog', { name: 'Log weight' });
+    await sheet.getByLabel('Weight').fill('80.4');
+    await sheet.getByRole('button', { name: 'Save weight' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(yes(page)).toHaveCount(0);
+    expect(writes.weights).toHaveLength(1);
+  });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   acceptedIds,
   keptTicks,
+  LEGAL_KINDS,
   LegalChoices,
   legalAudienceLine,
   legalContextClause,
@@ -41,6 +42,7 @@ describe('legal documents on screen', () => {
     expect(legalKindName('PrivacyPolicy')).toBe('Privacy Policy');
     expect(legalKindName('HealthIntakeConsent')).toBe('Health intake consent');
     expect(legalKindName('ConsumerTerms')).toBe('Consumer terms');
+    expect(legalKindName('BodyDataConsent')).toBe('Body data consent');
     expect(legalContextName('Platform')).toBe('Once per person');
     expect(legalContextName('Workspace')).toBe('In each coaching space they join');
     expect(legalContextClause('Platform')).toBe('once per person');
@@ -57,6 +59,11 @@ describe('legal documents on screen', () => {
     expect(legalAudienceLine('ConsumerTerms')).toBe(
       'Asked of people who sign up to train with TB Gym, with no invitation.',
     );
+    // The body-data consent is asked at no joining, only at a trainee's first body data (CX43b, PRG-017).
+    expect(legalAudienceLine('BodyDataConsent')).toBe(
+      'Asked of people who train with TB Gym, at their first weigh-in, measurement or photo. Until a version is published, those are kept with no question.',
+    );
+    expect(LEGAL_KINDS.at(-1)).toBe('BodyDataConsent');
   });
 
   it('reads the version the server sent, linking the app’s own page for it', () => {

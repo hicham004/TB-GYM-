@@ -66,7 +66,11 @@ async function render(options: Options = {}) {
       { provide: ApiClient, useValue: api },
       { provide: CsrfService, useValue: csrf },
       { provide: AuthStore, useValue: { weightUnit: signal(options.weightUnit ?? 'Kilogram') } },
-      { provide: TenantStore, useValue: { selectedTenantId: tenant } },
+      // A coach's client's space: the body-data yes is TB Gym's own space's alone (CX43b).
+      {
+        provide: TenantStore,
+        useValue: { selectedTenantId: tenant, selectedMembership: signal(null) },
+      },
       provideMediaUploads(options.uploadsOff),
     ],
   });

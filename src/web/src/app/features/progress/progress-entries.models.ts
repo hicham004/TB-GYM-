@@ -573,6 +573,12 @@ export function refusalOf(error: unknown): Refusal {
   return { status: error.status, code: typeof body?.code === 'string' ? body.code : null };
 }
 
+/**
+ * The server keeps no new weigh-in, measurement or photo of a trainee until their yes to the body-data consent in force
+ * (CX43a, PRG-017): a 409 with this code, and its own sentence for the reader.
+ */
+export const BODY_DATA_CONSENT_REQUIRED = 'body_data_consent_required';
+
 const STALE_CODES: readonly string[] = [
   'BodyweightVersionConflict',
   'StartingWeightVersionConflict',

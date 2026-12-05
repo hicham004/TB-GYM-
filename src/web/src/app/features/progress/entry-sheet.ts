@@ -21,12 +21,15 @@ import type { IsoDate } from '../../ui/calendar';
 import { Control, Field, type FieldDensity } from '../../ui/field';
 import { FormSummary } from '../../ui/form-summary';
 import { modalFormId } from '../../ui/modal-footer';
+import { BodyDataYes, type BodyDataAnswer } from './body-data-yes';
 import { ProgressEntriesApi } from './progress-entries-api';
 import {
+  BODY_DATA_CONSENT_REQUIRED,
   blockedProgressSentence,
   entryRefusal,
   isStale,
   REASON_LIMIT,
+  refusalOf,
   type Audience,
   type ReasonPick,
   type RefusalContext,
@@ -47,6 +50,9 @@ export abstract class EntrySheet {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly summary = viewChild(FormSummary);
+  /** The body-data yes, in the sheets that log a new weigh-in, measurement or photo while they ask (CX43b). */
+  private readonly bodyDataYes = viewChild(BodyDataYes);
+  private askingYes = false;
   /** A write started in one workspace is dropped, never sent to or answered into another (ADR 0026). */
   protected readonly scope = new TenantAsyncScope(() => this.tenants.selectedTenantId());
 
@@ -72,6 +78,13 @@ export abstract class EntrySheet {
    */
   protected readonly density = computed<FieldDensity>(() =>
     this.audience().coach ? 'standard' : 'touch',
+  );
+  /**
+   * Whether a new entry asks the body-data yes (the trainee fix plan's CX43b, PRG-017): the person's own sheet in TB
+   * Gym's own space. A coach's sheet never asks, and the house's staff read the server's sentence in its summary.
+   */
+  protected readonly asksBodyData = computed(
+    () => this.clientId() === null && this.tenants.selectedMembership()?.isHouse === true,
   );
 
   protected shows(field: string, messages: readonly string[]): boolean {
@@ -101,6 +114,13 @@ export abstract class EntrySheet {
     this.summary()?.focus();
   }
 
+  /** Save sits in the sheet's footer, outside the form, and names it. */
+  private focusSave(): void {
+    this.host.nativeElement.ownerDocument
+      .querySelector<HTMLElement>(`button[type="submit"][form="${this.formId}"]`)
+      ?.focus();
+  }
+
   /**
    * What a refusal is read with: the sheet's own context and, for a coach, why a blocked client's
    * entries are refused (critique B6), so a 403 says so instead of "Try again".
@@ -113,13 +133,93 @@ export abstract class EntrySheet {
   }
 
   /**
+   * Before a new entry is sent (CX43b): asks the body-data yes while this sheet asks and its read said it is due.
+   * True to send. Not now or a yes that could not be recorded says so in the summary, and nothing is sent.
+   */
+  protected async yesBeforeSave(): Promise<boolean> {
+    const yes = this.bodyDataYes();
+    if (!yes || !this.asksBodyData()) return true;
+    if (this.askingYes) return false;
+    this.askingYes = true;
+    try {
+      return this.heard(await yes.beforeSave(), null);
+    } finally {
+      this.askingYes = false;
+    }
+  }
+
+  /** Whether the server refused a new entry for want of the yes, on a sheet that may ask it now. */
+  protected wantsYes(error: unknown): boolean {
+    const { status, code } = refusalOf(error);
+    return (
+      status === 409 &&
+      code === BODY_DATA_CONSENT_REQUIRED &&
+      this.asksBodyData() &&
+      this.bodyDataYes() !== undefined
+    );
+  }
+
+  /**
+   * The server refused for want of the yes (a version published while the sheet was open): asks, reading the version
+   * first. True to send once more; otherwise the summary says why nothing was kept, the server's `refusal` when the
+   * version could not be read.
+   */
+  protected async yesAfterRefusal(refusal: string): Promise<boolean> {
+    const yes = this.bodyDataYes();
+    if (!yes) return false;
+    return this.heard(await yes.ask(), refusal);
+  }
+
+  private heard(answer: BodyDataAnswer, refusal: string | null): boolean {
+    switch (answer) {
+      case 'yes':
+        return true;
+      case 'notNow':
+        this.error.set($localize`Nothing is kept until you say yes.`);
+        this.focusSave();
+        return false;
+      case 'failed':
+        this.error.set($localize`Your answer couldn’t be saved, so nothing was kept. Try again.`);
+        this.focusSummary();
+        return false;
+      case 'unread':
+        this.error.set(refusal);
+        this.focusSummary();
+        return false;
+    }
+  }
+
+  /**
+   * Sends one new weigh-in (CX43b): the body-data yes first while it is due, and on the server's 409 for want of it the
+   * question, then the same entry once more after a yes. Answers true when the entry was kept.
+   */
+  protected async keep(
+    work: (owner: TenantOperation) => Promise<void>,
+    fallback: string,
+    context: RefusalContext = {},
+  ): Promise<boolean> {
+    // A sheet that does not ask sends at once, as before.
+    if (this.asksBodyData() && !(await this.yesBeforeSave())) return false;
+    let wanted: unknown = null;
+    const kept = await this.send(work, fallback, context, (error) => {
+      if (!this.wantsYes(error)) return false;
+      wanted = error;
+      return true;
+    });
+    if (kept || wanted === null) return kept;
+    if (!(await this.yesAfterRefusal(entryRefusal(wanted, fallback)))) return false;
+    return this.send(work, fallback, context);
+  }
+
+  /**
    * Runs one write: a fresh CSRF token first, the answer ignored if the workspace changed, a refusal
-   * kept on screen. Answers true when the write was made.
+   * kept on screen. Answers true when the write was made. A refusal `held` returns true for is left to the caller.
    */
   protected send(
     work: (owner: TenantOperation) => Promise<void>,
     fallback: string,
     context: RefusalContext = {},
+    held: (error: unknown) => boolean = () => false,
   ): Promise<boolean> {
     return this.scope.run(
       'send',
@@ -131,7 +231,7 @@ export abstract class EntrySheet {
           await owner.wait(work(owner));
           return true;
         } catch (error) {
-          if (!owner.current) return false;
+          if (!owner.current || held(error)) return false;
           this.error.set(entryRefusal(error, fallback, this.refusalContext(context)));
           if (isStale(error)) this.stale.emit();
           this.focusSummary();

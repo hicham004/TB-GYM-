@@ -18,12 +18,16 @@ export type LegalKind = LegalDocumentKind;
 export type LegalContext = LegalConsentContext;
 export type LegalAudience = ContractLegalAudience;
 
-/** The documents the platform admin can publish, in the order they are listed and asked. */
+/**
+ * The documents the platform admin can publish, in the order they are listed and asked. The body-data consent is
+ * last: it is never asked at joining, only at a trainee's first weigh-in, measurement or photo (CX43b, PRG-017).
+ */
 export const LEGAL_KINDS: readonly LegalKind[] = [
   'TermsOfService',
   'PrivacyPolicy',
   'HealthIntakeConsent',
   'ConsumerTerms',
+  'BodyDataConsent',
 ];
 
 /**
@@ -43,6 +47,8 @@ export function legalKindName(kind: LegalKind): string {
       return $localize`Health intake consent`;
     case 'ConsumerTerms':
       return $localize`Consumer terms`;
+    case 'BodyDataConsent':
+      return $localize`Body data consent`;
   }
 }
 
@@ -66,7 +72,8 @@ export function legalContextClause(context: LegalContext): string {
 
 /**
  * Who is asked to accept a document, as the server's rule (LegalAcceptanceRule) decides it. The consumer terms
- * are asked only where someone signs up to train with TB Gym itself (notes plan N9a1, ADR 0041).
+ * are asked only where someone signs up to train with TB Gym itself (notes plan N9a1, ADR 0041). The body-data
+ * consent is asked at no joining, only before a trainee's first body data is kept (BodyDataConsentGate, ADR 0044).
  */
 export function legalAudienceLine(kind: LegalKind): string {
   switch (kind) {
@@ -74,6 +81,8 @@ export function legalAudienceLine(kind: LegalKind): string {
       return $localize`Asked of clients when they accept an invitation.`;
     case 'ConsumerTerms':
       return $localize`Asked of people who sign up to train with TB Gym, with no invitation.`;
+    case 'BodyDataConsent':
+      return $localize`Asked of people who train with TB Gym, at their first weigh-in, measurement or photo. Until a version is published, those are kept with no question.`;
     case 'TermsOfService':
     case 'PrivacyPolicy':
       return $localize`Asked of everyone who creates a coaching space, accepts an invitation or signs up to train with TB Gym.`;

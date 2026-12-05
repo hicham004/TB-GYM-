@@ -211,6 +211,9 @@ export async function mockSession(
           // nothing kept and no home program offered, unless the spec answers otherwise. The profile says not due.
           'GET /api/client-profile/me/first-run': (route: Route) =>
             json(route, 200, firstRunView({ due: false, ended: true })),
+          // The body-data yes a trainee's entry sheets read as they open (CX43b): nothing published, so not due.
+          'GET /api/progress/me/body-data-consent': (route: Route) =>
+            json(route, 200, { due: false, document: null }),
         }
       : {}),
     // The coach's plate reads the day off Today (UI plan R9.2b): a coaching space with nobody waiting,

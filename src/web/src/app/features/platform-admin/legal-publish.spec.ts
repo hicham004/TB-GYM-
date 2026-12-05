@@ -235,6 +235,40 @@ describe('LegalPublish', () => {
     );
   });
 
+  /** CX43b: the body-data consent, asked at a trainee's next new body data and never at joining, once per person. */
+  it('offers the body-data consent, accepted once per person and asked at the next entry', async () => {
+    const sheet = await render();
+    const { fixture, host, api } = sheet;
+
+    await chooseOption(fixture, host, 'Document', 'Body data consent');
+    expect(field(host, 'Once per person').checked).toBe(true);
+    expect(textOf(host.querySelector('[data-audience]'))).toBe(
+      'Asked of people who train with TB Gym, at their first weigh-in, measurement or photo. Until a version is published, those are kept with no question.',
+    );
+    expect(textOf(host.querySelector('[data-replaces]'))).toBe(
+      'Nothing of this kind is in force yet. From now on, people who train with TB Gym are asked to accept this version at their next weigh-in, measurement or photo.',
+    );
+    await fillVersion(sheet);
+    await publish(sheet);
+    expect(api.publishLegalDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'BodyDataConsent',
+        context: 'Platform',
+        replacesVersionId: null,
+      }),
+    );
+
+    // A new version asks again, also those who said yes to the one it replaces (L105).
+    TestBed.resetTestingModule();
+    const replacing = await render({
+      versions: [{ ...CURRENT, id: 'body-1', kind: 'BodyDataConsent', name: 'Body data consent' }],
+    });
+    await chooseOption(replacing.fixture, replacing.host, 'Document', 'Body data consent');
+    expect(textOf(replacing.host.querySelector('[data-replaces]'))).toBe(
+      'This replaces version 2026-10 (In force since 1 Oct 2025, accepted 2 times). People who train with TB Gym are asked to accept this version at their next weigh-in, measurement or photo, also those who accepted an earlier one.',
+    );
+  });
+
   it('refuses an empty version itself: the first box marked takes focus and nothing is sent', async () => {
     const { fixture, host, api } = await render();
 

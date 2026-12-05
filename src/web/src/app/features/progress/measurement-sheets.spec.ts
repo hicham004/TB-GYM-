@@ -5,6 +5,12 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CsrfService } from '../../core/security/csrf.service';
 import { TenantStore } from '../../core/tenancy/tenant.store';
+import {
+  bodyDataDialog,
+  bodyDataDue,
+  BODY_DATA_NOT_DUE,
+  removeOverlays,
+} from '../../../testing/body-data-fixtures';
 import { fill, formSummary, press, settle } from '../../../testing/dom';
 import {
   measurement,
@@ -13,6 +19,7 @@ import {
   mayaMeasurements,
   TODAY,
 } from '../../../testing/progress-fixtures';
+import { BodyDataConsentApi } from './body-data-consent-api';
 import { CorrectMeasurement, LogMeasurements, MeasurementChanges } from './measurement-sheets';
 import { ProgressEntriesApi } from './progress-entries-api';
 import { measurementDays, type Audience } from './progress-entries.models';
@@ -21,13 +28,38 @@ const client: Audience = { coach: false, firstName: null, locale: 'en', voice: '
 
 type Api = Partial<Record<keyof ProgressEntriesApi, ReturnType<typeof vi.fn>>>;
 
-async function render<T>(component: Type<T>, inputs: Record<string, unknown>, api: Api = {}) {
+/** The body-data yes's two calls (CX43b), whether the sheet opens in TB Gym's own space, and for whom. */
+interface Consent {
+  house?: boolean;
+  read?: ReturnType<typeof vi.fn>;
+  accept?: ReturnType<typeof vi.fn>;
+}
+
+async function render<T>(
+  component: Type<T>,
+  inputs: Record<string, unknown>,
+  api: Api = {},
+  consent: Consent = {},
+) {
   await TestBed.configureTestingModule({
     imports: [component],
     providers: [
       { provide: ProgressEntriesApi, useValue: api },
       { provide: CsrfService, useValue: { refresh: vi.fn(() => Promise.resolve()) } },
-      { provide: TenantStore, useValue: { selectedTenantId: signal('tenant-1') } },
+      {
+        provide: TenantStore,
+        useValue: {
+          selectedTenantId: signal('tenant-1'),
+          selectedMembership: signal({ isHouse: consent.house === true }),
+        },
+      },
+      {
+        provide: BodyDataConsentApi,
+        useValue: {
+          read: consent.read ?? vi.fn(() => Promise.resolve(BODY_DATA_NOT_DUE)),
+          accept: consent.accept ?? vi.fn(() => Promise.resolve()),
+        },
+      },
     ],
   }).compileComponents();
   const fixture = TestBed.createComponent(component);
@@ -333,5 +365,160 @@ describe('Changes to a measurement', () => {
     );
 
     expect(textOf(host)).toContain('has not been corrected');
+  });
+});
+
+describe('Log measurements, the body-data yes in TB Gym’s own space (CX43b)', () => {
+  afterEach(() => {
+    removeOverlays();
+    TestBed.resetTestingModule();
+  });
+
+  const coach: Audience = { coach: true, firstName: 'Maya', locale: 'en', voice: 'unknown' };
+  const wanted = () =>
+    refusal(409, 'body_data_consent_required', 'Say yes first, in the server’s words.');
+
+  async function typed(
+    consent: Consent,
+    recordMeasurement: ReturnType<typeof vi.fn> = vi.fn(() => of(measurement())),
+    inputs: Record<string, unknown> = {},
+  ) {
+    const rendered = await render(
+      LogMeasurements,
+      inputs,
+      { recordMeasurement },
+      {
+        house: true,
+        ...consent,
+      },
+    );
+    const closed = vi.fn();
+    rendered.fixture.componentInstance.closed.subscribe(closed);
+    fill(rendered.host, 'Waist (cm)', '82');
+    fill(rendered.host, 'Hips (cm)', '96');
+    await settle(rendered.fixture);
+    press(rendered.host, 'Save measurements');
+    await settle(rendered.fixture);
+    return { ...rendered, recordMeasurement, closed };
+  }
+
+  it('asks once for all its lines, sends nothing before the yes, then every line', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const accept = vi.fn(() => Promise.resolve());
+    const { fixture, recordMeasurement, closed } = await typed({ read, accept });
+
+    expect(read).toHaveBeenCalledOnce();
+    expect(recordMeasurement).not.toHaveBeenCalled();
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+
+    expect(accept).toHaveBeenCalledOnce();
+    expect(recordMeasurement).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('sends nothing on Not now and keeps every line typed', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const { fixture, host, recordMeasurement, closed } = await typed({ read });
+
+    press(bodyDataDialog()!, 'Not now');
+    await settle(fixture);
+
+    expect(recordMeasurement).not.toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
+    expect(host.querySelector<HTMLInputElement>('input[name="Waist"]')!.value).toBe('82');
+    expect(host.querySelector<HTMLInputElement>('input[name="Hips"]')!.value).toBe('96');
+    expect(textOf(formSummary(host))).toBe('Nothing is kept until you say yes.');
+  });
+
+  it('sends nothing when the yes could not be recorded', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const accept = vi.fn(() => Promise.reject(refusal(500, 'oops')));
+    const { fixture, host, recordMeasurement } = await typed({ read, accept });
+
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+    expect(recordMeasurement).not.toHaveBeenCalled();
+    expect(textOf(formSummary(host))).toBe(
+      'Your answer couldn’t be saved, so nothing was kept. Try again.',
+    );
+  });
+
+  it('asks nothing when its read failed: Save sends', async () => {
+    const read = vi.fn(() => Promise.reject(refusal(0, 'offline')));
+    const { recordMeasurement, closed } = await typed({ read });
+    expect(bodyDataDialog()).toBeNull();
+    expect(recordMeasurement).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('reads again and asks again when the version was replaced while the sheet was open', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const accept = vi
+      .fn()
+      .mockRejectedValueOnce(refusal(404, 'gone'))
+      .mockResolvedValueOnce(undefined);
+    const { fixture, recordMeasurement, closed } = await typed({ read, accept });
+
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(recordMeasurement).not.toHaveBeenCalled();
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+    expect(recordMeasurement).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('on the server’s 409 stops at the first line, asks, then sends every line once more', async () => {
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(BODY_DATA_NOT_DUE)
+      .mockResolvedValueOnce(bodyDataDue());
+    const recordMeasurement = vi
+      .fn()
+      .mockReturnValueOnce(throwError(wanted))
+      .mockReturnValue(of(measurement()));
+    const { fixture, host, closed } = await typed({ read }, recordMeasurement);
+
+    expect(recordMeasurement).toHaveBeenCalledOnce();
+    expect(host.querySelector('app-field .problem, [role="alert"].problem')).toBeNull();
+    press(bodyDataDialog()!, 'Yes, keep them');
+    await settle(fixture);
+
+    expect(recordMeasurement.mock.calls.map(([, request]) => request.measurementType)).toEqual([
+      'Waist',
+      'Waist',
+      'Hips',
+    ]);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('asks nothing while the yes is not due, as built', async () => {
+    const { recordMeasurement, closed } = await typed({});
+    expect(bodyDataDialog()).toBeNull();
+    expect(recordMeasurement).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledWith(2);
+  });
+
+  it('a coach’s sheet never reads or asks; the server’s sentence marks the lines', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const recordMeasurement = vi.fn(() => throwError(wanted));
+    const { host } = await typed({ read }, recordMeasurement, {
+      audience: coach,
+      clientId: 'client-9',
+    });
+
+    expect(read).not.toHaveBeenCalled();
+    expect(bodyDataDialog()).toBeNull();
+    expect(recordMeasurement).toHaveBeenCalledTimes(2);
+    expect(textOf(host)).toContain('Say yes first, in the server’s words.');
+  });
+
+  it('a client outside TB Gym’s space never reads', async () => {
+    const read = vi.fn(() => Promise.resolve(bodyDataDue()));
+    const { recordMeasurement } = await typed({ read, house: false });
+    expect(read).not.toHaveBeenCalled();
+    expect(recordMeasurement).toHaveBeenCalledTimes(2);
   });
 });

@@ -19,6 +19,7 @@ import { Control, Field } from '../../ui/field';
 import { FormSummary } from '../../ui/form-summary';
 import { SegmentedControl, type SegmentOption } from '../../ui/segmented-control';
 import { Skeleton } from '../../ui/skeleton';
+import { BodyDataYes } from './body-data-yes';
 import { EntryActions, EntrySheet, ReasonPicker, SHEET_STYLES } from './entry-sheet';
 import {
   dayErrors,
@@ -56,11 +57,12 @@ const emptyLines = <T>(value: T): Lines<T> =>
  * hips, thigh, arm and body fat. A client measures them in one go, so each box is optional and
  * only the ones with a number are saved. A line the server refuses (one already recorded for that day,
  * say) stays on screen with its reason while the others are saved, and a second try sends only the
- * lines that are still to do.
+ * lines that are still to do. In TB Gym's own space the person's first ones wait for their body-data yes,
+ * asked once for all the lines (CX43b).
  */
 @Component({
   selector: 'app-log-measurements',
-  imports: [Control, DateField, EntryActions, Field, FormSummary, SegmentedControl],
+  imports: [BodyDataYes, Control, DateField, EntryActions, Field, FormSummary, SegmentedControl],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <form [id]="formId" class="body" (submit)="$event.preventDefault(); submit()" novalidate>
@@ -110,6 +112,9 @@ const emptyLines = <T>(value: T): Lines<T> =>
           <ng-container i18n>Check the fields marked above.</ng-container>
         }
       </app-form-summary>
+      @if (asksBodyData()) {
+        <app-body-data-yes [asks]="true" />
+      }
       <app-entry-actions
         [form]="formId"
         [saveLabel]="saveLabel"
@@ -194,10 +199,27 @@ export class LogMeasurements extends EntrySheet {
       this.refuse();
       return;
     }
+    // One yes for all the lines, before the first is sent; a sheet that does not ask sends at once (CX43b).
+    if (this.asksBodyData() && !(await this.yesBeforeSave())) return;
+    const wanted = await this.sendLines();
+    if (wanted === null) return;
+    if (await this.yesAfterRefusal(this.lineRefusal(wanted))) await this.sendLines();
+  }
+
+  private lineRefusal(error: unknown): string {
+    return entryRefusal(error, $localize`The measurements could not be saved. Try again.`);
+  }
+
+  /**
+   * Sends the lines still to do, one by one. When the server keeps none for want of the body-data yes, the loop stops
+   * and answers that refusal, so the sheet asks and sends the lines again; otherwise null.
+   */
+  private async sendLines(): Promise<unknown> {
     const day = this.day();
     const dayText = dayWords(day, this.today(), this.audience().locale);
     const girth = this.girth();
     const lines = this.filled();
+    let wanted: unknown = null;
     await this.scope.run('send', async (owner) => {
       this.busy.set(true);
       this.error.set(null);
@@ -222,6 +244,10 @@ export class LogMeasurements extends EntrySheet {
             savedNow++;
           } catch (error) {
             if (!owner.current) return;
+            if (this.wantsYes(error)) {
+              wanted = error;
+              break;
+            }
             failed++;
             this.mark(
               type,
@@ -239,6 +265,7 @@ export class LogMeasurements extends EntrySheet {
           this.saved.update((count) => count + savedNow);
           this.changed.emit();
         }
+        if (wanted !== null) return;
         if (failed === 0) {
           this.closed.emit(this.saved());
         } else {
@@ -257,6 +284,7 @@ export class LogMeasurements extends EntrySheet {
         if (owner.current) this.busy.set(false);
       }
     });
+    return wanted;
   }
 }
 
